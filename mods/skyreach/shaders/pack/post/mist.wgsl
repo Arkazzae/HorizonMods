@@ -170,7 +170,7 @@ fn post(input: PostInput) -> vec4<f32> {
     var seen = vec4<f32>(low.rgb * share + light, 1.0 - share);
 
     if frame.eye_in == 0u && lamp_seen[FALL_BOUNDS] != 0u {
-        let spray = fall_spray(direction, far, dither);
+        let spray = fall_spray(direction, far, screen_noise(input.pixel));
         seen = vec4<f32>(seen.rgb + seen.a * spray.rgb, seen.a * (1.0 - spray.a));
     }
     return seen;

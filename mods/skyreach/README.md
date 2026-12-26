@@ -21,10 +21,11 @@ It leaves world generation, game rules and server saves alone.
 - **Reflecting** and **Realistic** water use the visible height of nearby
   waterfalls to vary the speed of the strands and the strength of the waves.
   Turn on foam to see it ride the crests. Enable mist to see spray rise into
-  the wind. Hiding the top or bottom of a fall can reduce the effect.
-- **Lava** forms slow folds on a drop and a darker crust over pools. The
-  shader changes how the flow looks. Minecraft still controls how fast
-  fluids spread and how players interact with them.
+  the wind. Spray starts where a visible sheet meets a nearby pool. It
+  fades out of view when the camera loses sight of the impact.
+- **Lava** forms slow folds on a drop and a darker crust over pools.
+  Enable **Wind in plants and water** to see the surface rise and settle.
+  Minecraft still controls how fast fluids spread and how players interact with them.
 
 ## Build on Linux
 
@@ -67,3 +68,22 @@ back again to check that old patches of foam do not linger.
 View a lava stream from the front and from above. The folds should move
 downhill, with the crust turning slowly on level pools. Place magma blocks
 and a campfire nearby to check that neither takes on the flowing pattern.
+
+### Spray regression
+
+In a disposable test world on seed 24, use a pool with its top water blocks
+at Y 145. Put stone at (64, 163, 43) through (76, 163, 44), then place an
+11-block row of water at (65, 164, 43) through (75, 164, 43). Wait for the
+sheet to reach the pool. Use clear weather, time 3000, the default pack
+settings and a spectator with the default field of view.
+
+Run these commands against the offscreen test instance. Keep the camera
+still during export. The check needs Pillow and the directory printed by
+Horizon. It measures the change in mean brightness between frames in the
+spray region. Also watch the clip to confirm the plume is visible.
+
+```sh
+horizon-ctl command 'tp @s 83 150 30 43 9'
+horizon-ctl export start spray --size 1280x720 --fps 30 --frames 150
+python3 mods/skyreach/shaders/tools/check_spray.py /path/to/exports/spray
+```

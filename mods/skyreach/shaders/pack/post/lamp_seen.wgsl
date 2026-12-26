@@ -4,19 +4,25 @@
 fn measure_drop(uv: vec2<f32>) {
     let texel = vec2<i32>(uv * frame.resolution);
     let face = translucent_surface_at(texel);
-    if !face.present || face.data < 0.98 || face.smoothness < 0.98 { return; }
+    let pool = abs(face.data - 0.5) < 0.02;
+    if !face.present || (!pool && face.data < 0.98) || face.smoothness < 0.98 { return; }
     let center = (vec2<f32>(texel) + 0.5) / frame.resolution;
     let relative = view_position(center - frame.jitter * vec2<f32>(0.5, -0.5), depth_at(center));
     if length(relative.xz) > 58.0 { return; }
-    let p = relative + frame.camera_position - face.normal * 0.10;
+    let p = relative + frame.camera_position - face.normal * select(0.10, 0.0, pool);
     let cell = FALL_GRID + fall_cell(vec2<i32>(floor(p.xz)));
-    let height = u32(clamp(floor(p.y) + 4096.0, 1.0, 8190.0));
+    // An edge straddling a whole block can land on either side under
+    // temporal jitter. Measure eighths, then filter the result in spread_drop.
+    let height = u32(clamp(round((p.y + 4096.0) * 8.0), 1.0, 65534.0));
+    if pool {
+        atomicMax(&lamp_seen[FALL_POOL + (cell - FALL_GRID)], 65535u - height);
+        return;
+    }
     atomicMax(&lamp_seen[cell], height);
-    // The highest 16 bits select the lowest visible block. Keep the brightest
-    // sample on that block as the light scattered by the mist.
+    // The highest 16 bits select the lowest visible sample, breaking ties by brightness.
     let color = textureSampleLevel(scene_color, nearest_sampler, center, 0.0).rgb;
     let light = u32(clamp(luma(color) * 32767.0, 0.0, 65535.0));
-    atomicMax(&lamp_seen[cell + FALL_AREA], ((8192u - height) << 16u) | light);
+    atomicMax(&lamp_seen[cell + FALL_AREA], ((65535u - height) << 16u) | light);
 }
 
 fn compute(input: ComputeInput) {

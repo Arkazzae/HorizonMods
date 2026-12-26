@@ -90,8 +90,9 @@ fn lace(at: vec2<f32>) -> f32 {
 fn veil(side: f32, height: f32, detail: f32) -> f32 {
     let t = frame.time;
     let sway = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.11, height * 0.021 + t * 0.10), 0.0).r - 0.5;
-    let speed = 0.85 + 0.35 * sin(side * 1.7);
-    let s = side + sway * 0.52 + 0.075 * sin(height * 0.7 + t * 4.0 * speed);
+    // Vary the phase across the sheet, not its time multiplier. Otherwise
+    // adjacent pixels drift further apart for as long as the world runs.
+    let s = side + sway * 0.52 + 0.065 * sin(height * 0.7 + t * 3.8 + 1.4 * sin(side * 1.7));
     let ropes = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.21, height * 0.013 + t * 0.085), 0.0).r;
     let strands = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.62 + 0.3, height * 0.034 + t * 0.235), 0.0).g;
     let threads = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.55 + 0.7, height * 0.085 + t * 0.62), 0.0).g;
@@ -141,8 +142,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let view = -input.position / max(distance, 1e-3);
     let under = frame.eye_in == 1u;
     let lying = abs(input.normal.y) > 0.35;
-    // Only the side of water reports a fall. Glass, syrup, ice and the surface of a pool do not.
-    if !lying && !under && water_quality > 1u { set_surface(input.normal, 1.0, 1.0); }
+    // The scan needs both the falling sheet and the pool it hits.
+    if !under && water_quality > 1u && distance < 62.0 {
+        set_surface(input.normal, 1.0, select(1.0, 0.5, lying));
+    }
     var fall = Fall();
     if water_quality > 1u && !under && distance < 58.0 {
         fall = fall_at(p - input.normal * 0.10);
@@ -186,7 +189,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
     } else {
         // Both sides of a corner evaluate the same strand at the joint.
         let side = p.x + p.z;
-        let flow_y = p.y + force * (plunge - 4.0 * (sqrt(1.0 + plunge) - 1.0));
+        // Keep the moving texture anchored to the world when the lip leaves the view.
+        let flow_y = p.y + 0.75 * force * smoothstep(0.0, 5.0, plunge);
         let detail = 1.0 / (1.0 + distance * 0.02);
         white = veil(side, flow_y, detail);
         let bump = vec2<f32>(veil(side + 0.06, flow_y, detail), veil(side, flow_y + 0.25, detail)) - white;

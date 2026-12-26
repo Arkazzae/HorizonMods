@@ -11,20 +11,72 @@ fn spread_at(cell: vec3<i32>) -> vec4<f32> {
     return textureLoad(lamp_tint_previous, grid_texel(cell), 0);
 }
 
-// Scatter only from visible vertical sheets. Favour strong falls over small steps at their edges.
-// A separate plane keeps these writes independent of the two bounds being read.
+// A sliver of a side face can end in mid-air at the edge of the screen
+// or behind another strand. Only start spray at a nearby horizontal surface.
+fn pool_height(at: vec2<u32>, bottom: u32) -> u32 {
+    var lowest = 65535u;
+    for (var z = -2; z <= 2; z++) {
+        for (var x = -2; x <= 2; x++) {
+            let neighbor = fall_cell(vec2<i32>(at) + vec2<i32>(x, z));
+            let h = 65535u - atomicLoad(&lamp_seen[FALL_POOL + neighbor]);
+            if abs(i32(h) - i32(bottom)) <= 12 { lowest = min(lowest, h); }
+        }
+    }
+    return lowest;
+}
+
 fn spread_drop(at: vec2<u32>) {
-    let cell = FALL_GRID + at.x + 128u * at.y;
+    let column = at.x + 128u * at.y;
+    let cell = FALL_GRID + column;
     let top = atomicLoad(&lamp_seen[cell]);
-    if top == 0u { return; }
-    let bottom = 8192u - (atomicLoad(&lamp_seen[cell + FALL_AREA]) >> 16u);
-    let drop = min(top - bottom + 1u, 127u);
-    if drop < 3u { return; }
+    let history = FALL_HISTORY + column;
+    let state = atomicLoad(&lamp_seen[history]);
+    let remaining = state >> 24u;
+    if top == 0u && remaining == 0u { return; }
+    let sample = atomicLoad(&lamp_seen[cell + FALL_AREA]);
+    let bottom = 65535u - (sample >> 16u);
+    var pool = 65535u;
+    if top >= bottom + 16u { pool = pool_height(at, bottom); }
+    let last = unpack2x16float(atomicLoad(&lamp_seen[history + FALL_AREA]));
+    let nearby = length(frame.camera_motion) < 4.0 && frame.eye_in == 0u;
+    var foot = fall_foot(state);
+    var height = last.x;
+    var light = last.y;
+    var hold = remaining;
+    if pool != 65535u && top > pool + 16u {
+        let surface = f32(pool) * 0.125 - 4096.0;
+        let drop = min(127.0, f32(top - pool) * 0.125);
+        let brightness = f32(sample & 65535u) / 32767.0;
+        if remaining > 0u && nearby && abs(foot - surface) < 1.5 {
+            let weight = 1.0 - exp(-frame.delta_time * 7.0);
+            foot = mix(foot, surface, weight);
+            height = mix(height, drop, weight);
+            light = mix(light, brightness, weight * 0.5);
+            hold = FALL_HOLD;
+        } else {
+            // Require a second observation before a new edge displaces an existing one.
+            foot = surface;
+            height = drop;
+            light = brightness;
+            hold = 1u;
+        }
+    } else {
+        let elapsed = max(1u, u32(round(frame.delta_time * 1000.0)));
+        if !nearby || remaining <= elapsed + 1u {
+            atomicStore(&lamp_seen[history], 0u);
+            return;
+        }
+        hold -= elapsed;
+    }
+    let packed = u32(round((foot + 4096.0) * 2048.0));
+    atomicStore(&lamp_seen[history], packed | (hold << 24u));
+    atomicStore(&lamp_seen[history + FALL_AREA], pack2x16float(vec2<f32>(height, light)));
+    if hold == 1u { return; }
     // Recover the camera-relative foot from the wrapped grid. A single box
     // bounds the half-resolution march even if there are many waterfalls.
     let local = vec2<f32>(at) + 0.5 - frame.camera_position.xz;
     let xz = local - 128.0 * floor(local / 128.0 + 0.5);
-    let point = vec3<f32>(xz.x, f32(bottom) - 4096.0 - frame.camera_position.y, xz.y);
+    let point = vec3<f32>(xz.x, foot - frame.camera_position.y, xz.y);
     if length(point) < 64.0 {
         for (var axis = 0u; axis < 3u; axis++) {
             atomicMax(&lamp_seen[FALL_BOUNDS + axis], u32(ceil(64.0 - point[axis])));
@@ -38,7 +90,8 @@ fn spread_drop(at: vec2<u32>) {
             if r2 > span * span { continue; }
             let index = fall_cell(vec2<i32>(at) + vec2<i32>(x,z));
             let offset = u32(span - x) + 16u * u32(span - z);
-            let priority = (64u - u32(r2) + min(15u, drop)) * 256u + drop;
+            // A slightly taller sample must not steal a neighbour's impact.
+            let priority = (64u - u32(r2)) * 256u + u32(min(height, 14.0));
             atomicMax(&lamp_seen[FALL_GRID + 2u * FALL_AREA + index], priority * 256u + offset);
         }
     }

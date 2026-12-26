@@ -1,7 +1,7 @@
 schema = 1
 id = "skyreach"
 name = "Skyreach"
-version = "0.1.2"
+version = "0.1.3"
 api = "0.2"
 description = "Clouds, water, ice and local weather. / Chmury, woda, lód i lokalna pogoda."
 authors = ["Arkazzae"]
@@ -159,8 +159,8 @@ option = "bloom"
 # The colour of block light in tall worlds, see lamp_grid.wgsl.
 [[resource]]
 name = "lamp_seen"
-# Append three 128 x 128 planes for waterfall bounds and impacts, then six bounds for the spray.
-buffer = 1507608
+# Append six 128 x 128 planes for waterfall measurements, impacts and history, then six bounds.
+buffer = 1704216
 element = "atomic<u32>"
 keep = "world"
 
