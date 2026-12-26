@@ -90,44 +90,84 @@ fn lava_noise(p: vec2<f32>) -> vec2<f32> {
     return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
 }
 
-fn lava_skin(p: vec3<f32>, normal: vec3<f32>, distance: f32) -> vec3<f32> {
+// A viscous ridge has a broad crest and narrow grooves. Stretch it down a fall, and
+// let its centre travel faster than the edges without shearing the texture apart.
+fn lava_ridge(q: vec2<f32>, falling: bool, t: f32) -> f32 {
+    let v = q.y + select(0.0, 0.48 * t, falling);
+    let wave = q.x * 4.2 + 0.87 * sin(1.63 * v + q.x * 1.07) + 0.38 * sin(q.x * 2.8 - t * 0.55);
+    let roll = sin(wave + select(2.42 * v + 1.53 * sin(q.x - 1.15 * v + 0.26 * t) + 0.38 * t, 0.12 * v, falling));
+    let band = sin(q.x * 7.3 + 0.82 * sin(v * 2.29) - v * select(4.6, 0.41, falling));
+    return (0.12 * roll - 0.032 * roll * roll + 0.029 * band) * (0.85 + 0.15 * sin(2.4 * v + wave));
+}
+
+struct Lava {
+    color: vec3<f32>,
+    normal: vec3<f32>,
+}
+
+fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sky: f32) -> Lava {
     let near = 1.0 - smoothstep(25.0, 68.0, distance);
-    let distant = vec3<f32>(0.66, 0.077, 0.006);
-    if near <= 0.0 { return distant; }
+    let distant = vec3<f32>(0.53, 0.071, 0.006);
+    if near <= 0.0 { return Lava(distant, normal); }
 
     let t = frame.time;
     let falling = abs(normal.y) < 0.35;
-    var at = p.xz;
+    let u = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(abs(normal.z), 0.0, abs(normal.x)), falling);
+    let v = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0), falling);
+    // The two sides of a fall agree on the coordinate along the edge where they meet.
+    var at = select(p.xz, vec2<f32>(p.x + p.z, p.y), falling);
+    let raised = lava_ridge(at, falling, t);
+    let shift = vec2<f32>(dot(view, u), dot(view, v)) / max(0.60, dot(view, normal));
+    at += shift * raised * (0.73 * near);
+    let height = lava_ridge(at, falling, t);
+    let slope = vec2<f32>(lava_ridge(at + vec2<f32>(0.024, 0.0), falling, t) - height,
+                          lava_ridge(at + vec2<f32>(0.0, 0.024), falling, t) - height) / 0.024;
     var skin: vec2<f32>;
     if falling {
-        // Adjacent faces of a hanging strand meet at the same coordinate, even around a corner.
-        let side = p.x + p.z;
-        let y = p.y + 0.68 * t + 0.32 * sin(side * 3.8 + t * 0.72);
-        at = vec2<f32>(side * 1.5, y * 0.46);
-        at += (lava_noise(at * 0.81 - vec2<f32>(0.0, t * 0.073)) - 0.5) * 0.71;
+        let y = at.y + 0.48 * t + 0.48 * sin(at.x * 3.8 + t * 0.47) + 2.5 * height;
+        at = vec2<f32>(at.x, y * 0.33);
+        at += (lava_noise(at * 0.81 - vec2<f32>(0.0, t * 0.047)) - 0.5) * 0.71;
         skin = lava_noise(at * 1.36);
     } else {
         // On a slope the current follows gravity. On a pool broad eddies turn the crust.
         // Fade between two drifting samples, resetting each only while its weight is zero.
-        let roll = lava_noise(at * 0.42 + vec2<f32>(t * 0.033, -t * 0.041)) - 0.5;
-        let current = roll * 0.88 + normal.xz / max(0.22, length(normal.xz));
-        let phase = fract(vec2<f32>(0.0, 0.5) + t * 0.14);
-        at += roll * 0.9;
+        let roll = lava_noise(at * 0.42 + vec2<f32>(t * 0.026, -t * 0.036)) - 0.5;
+        let flow = smoothstep(0.17, 0.36, length(normal.xz));
+        let current = roll * 0.88 + normal.xz * (flow / max(0.22, length(normal.xz)));
+        let phase = fract(vec2<f32>(0.0, 0.5) + t * 0.13);
+        at += roll * 0.9 + vec2<f32>(0.35, 1.0) * height;
         let a = lava_noise((at - current * (phase.x - 0.5)) * 1.47);
         let b = lava_noise((at - current * (phase.y - 0.5)) * 1.47);
         skin = mix(a, b, abs(2.0 * phase.x - 1.0));
     }
-    let fine = lava_noise(at * 5.2 + skin * 1.52);
-    let grit = lava_noise(at * 12.0 + fine * 1.32);
-    let seam = abs(skin.x - 0.5 + 0.21 * (fine.x - 0.5) + 0.09 * (grit.y - 0.5));
-    let thick = seam + 0.28 * (skin.y - 0.46) + 0.23 * (fine.y - 0.5) + 0.10 * (grit.x - 0.5);
-    let crust = smoothstep(0.11, 0.34, thick + select(0.028, -0.02, falling));
-    let molten = mix(vec3<f32>(0.78, 0.039, 0.003), vec3<f32>(1.0, 0.166, 0.007),
+    let fine = lava_noise(at * 4.0 + skin * 1.25);
+    let grit = lava_noise(at * 10.0 + fine * 1.28);
+    let seam = abs(skin.x - 0.5 + 0.12 * (fine.x - 0.5) + 0.05 * (grit.y - 0.5));
+    let thick = seam + 0.24 * (skin.y - 0.46) + 0.16 * (fine.y - 0.5) + 0.08 * (grit.x - 0.5) - 0.33 * height;
+    let crust = smoothstep(0.11, 0.34, thick + select(0.03, -0.02, falling));
+    let molten = mix(vec3<f32>(0.74, 0.034, 0.003), vec3<f32>(1.0, 0.157, 0.007),
                      1.0 - smoothstep(0.01, 0.22, thick));
-    let core = (1.0 - smoothstep(0.0, 0.064, seam)) * (0.25 + 0.75 * fine.x);
-    let hot = molten + vec3<f32>(0.09, 0.38, 0.064) * core;
-    let cooled = vec3<f32>(0.031, 0.008, 0.006) * (0.35 + fine.y * 0.84 + grit.x * 0.5);
-    return mix(distant, mix(hot, cooled, crust), near);
+    let core = (1.0 - smoothstep(0.0, 0.06, seam)) * (0.25 + 0.75 * fine.x);
+    let hot = molten + vec3<f32>(0.09, 0.37, 0.061) * core;
+    let cooled = vec3<f32>(0.03, 0.008, 0.006) * (0.35 + fine.y * 0.84 + grit.x * 0.5);
+
+    // Dark grooves catch the reflected glow of the neighbouring roll. Only the liquid
+    // parts carry a sharp highlight. As the skin cools, that highlight spreads and fades.
+    let bent = slope + (fine - 0.5) * 0.21;
+    // A moving pool is triangulated by the game. Replace each triangle's tilt
+    // with the continuous slope above, retaining the underlying downhill grade.
+    let grade = smoothstep(0.13, 0.36, length(normal.xz));
+    let base = vec3<f32>(normal.x * grade, normal.y, normal.z * grade);
+    let n = normalize(base - (u * bent.x + v * bent.y) * near);
+    let away = reflect(-view, n);
+    let warmth = saturate(0.50 + height * 2.3 - slope.x * 0.49 - slope.y * 0.33);
+    let body = mix(hot, cooled, crust) * (0.42 + 0.76 * warmth);
+    let facing = select(away.y, dot(away, u * 0.90 + normal * 0.42), falling);
+    let broad = smoothstep(0.58, 0.96, facing);
+    let streak = smoothstep(0.926, 0.998, facing);
+    let gloss = (0.105 * broad + 0.36 * streak) * (1.0 - 0.78 * crust);
+    let shine = mix(vec3<f32>(1.0, 0.29, 0.045), vec3<f32>(1.0, 0.74, 0.38), sky) * gloss;
+    return Lava(mix(distant, body + shine, near), n);
 }
 
 fn material(input: MaterialInput) -> Surface {
@@ -273,7 +313,11 @@ fn material(input: MaterialInput) -> Surface {
         glow = albedo * glow_mask(input, 0.34) * strength * input.emission * 0.50 * pulse;
     } else if id == M_MOLTEN || input.fluid == 2u {
         // The molten sprite group also contains fire, campfires and solid magma.
-        if input.fluid == 2u { albedo = lava_skin(world(input.position), normal, distance); }
+        if input.fluid == 2u {
+            let lava = lava_skin(world(input.position), normal, view, distance, input.light.y * climate[C_TOP].w);
+            slanted = lava.normal;
+            albedo = lava.color;
+        }
         color = vec3<f32>(0.0);
         glow = albedo * strength * 1.1;
     } else if input.emission > 0.0 {

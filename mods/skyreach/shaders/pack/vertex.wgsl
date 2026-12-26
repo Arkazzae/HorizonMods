@@ -6,6 +6,19 @@ override waving: bool = true;
 fn vertex(input: VertexInput) -> vec3<f32> {
     if !waving { return input.position; }
     let p = input.position + frame.camera_position;
+    if input.fluid == 2u {
+        // Keep the bottom and all full-block joints pinned. Shared corners only depend on
+        // their world position, so the top and the walls remain joined on flowing edges.
+        let level = fract(p.y);
+        let free = smoothstep(0.03, 0.20, level) * (1.0 - smoothstep(0.90, 0.995, level));
+        let near = 1.0 - smoothstep(32.0, 65.0, length(input.position));
+        if free * near == 0.0 { return input.position; }
+        let t = frame.time;
+        let fold = sin(p.x * 1.27 + p.z * 0.83 - 0.56 * t + 0.6 * sin(p.z + t * 0.23));
+        let roll = sin(p.z * 1.89 - p.x * 0.54 + 0.42 * t);
+        let rise = clamp(fold * 0.068 + roll * 0.041 - 0.016, -level * 0.48, (1.0 - level) * 0.82);
+        return input.position + vec3<f32>(0.0, rise * free * near, 0.0);
+    }
     let h = heavens();
     if input.fluid == 1u {
         // Only the surface of the sea, which lies a ninth below the top of its block. The rule asks for nothing that may
