@@ -1,4 +1,4 @@
-# Contributing to Voxelworks
+# Contributing to MinecraftMods
 
 Use English for code, commits and PR titles. Keep player text in both English
 and Polish. Run `git config --local core.hooksPath .githooks` after cloning.

@@ -1,0 +1,41 @@
+"""The pack comes in two versions: the plain one, `pack/`, and one with ray tracing, for players who set "Ray Tracing: On".
+
+The second can't be the only one: its manifest alone would make the game keep a copy of the world on every graphics card
+that can trace rays, about 450 MB. It is the first with the files of `rays/` and the lines of `rays/changes.toml`.
+"""
+import shutil
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+PACK = HERE / "pack"
+RAYS = HERE / "rays"
+MANIFEST = "horizon-shaders.toml"
+
+
+def pack_files():
+    return sorted(p.relative_to(PACK).as_posix() for p in PACK.rglob("*") if p.is_file())
+
+
+def rays_files():
+    """What differs, name and content."""
+    text = (PACK / MANIFEST).read_text()
+    added = (('"lamp_relief", ', '"lamp_relief", "lamp_shadows", '), ('"water_quality", ', '"water_quality", "traced_mirrors", '))
+    for old, new in (*added, ("\n[budget]\n", None)):
+        assert text.count(old) == 1, f"{MANIFEST}: {old!r} must be there once"
+        text = text.replace(old, new) if new else text
+    changes = (RAYS / "changes.toml").read_text().split("\n\n", 1)[1]
+    table, option = changes.split("\n\n", 1)
+    text = text.replace("\n[budget]\n", f"\n{table}\n\n[budget]\n").rstrip("\n") + f"\n\n{option}"
+    files = {p.relative_to(RAYS).as_posix(): p.read_text() for p in sorted(RAYS.rglob("*.wgsl"))}
+    assert all((PACK / name).is_file() for name in files), "a file of rays/ has no plain version in pack/"
+    return {MANIFEST: text, **files}
+
+
+def write_rays_pack(folder):
+    """All of the second version, for the game or the checker."""
+    folder = Path(folder)
+    for name in pack_files():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(PACK / name, folder / name)
+    for name, text in rays_files().items():
+        (folder / name).write_text(text)

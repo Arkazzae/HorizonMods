@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Validate the default, preset, extreme and ray-traced shader variants."""
+import os, re, shutil, subprocess, sys, tempfile, tomllib
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+from variants import rays_files, write_rays_pack
+
+HERE = Path(__file__).resolve().parent.parent
+PACK = HERE / "pack"
+PRESETS = sorted((HERE / "presets").glob("*.txt"))
+
+
+def preset_values(path):
+    return dict(line.split("=", 1) for line in path.read_text().split())
+
+
+def with_defaults(text, values):
+    """The manifest with other defaults. The format has no presets, so a preset is checked as a pack of its own."""
+    options = {o["id"]: o for o in tomllib.loads(text)["options"]}
+    for key, value in values.items():
+        option = options.get(key) or sys.exit(f"presets: there is no option {key}")
+        if option["type"] == "bool":
+            new = "true" if value == "1" else "false"
+        elif option["type"] == "choice":
+            new = '"%s"' % option["values"][int(value)]
+        else:
+            new = str(float(value))
+        text, n = re.subn(r'(\[\[options\]\]\nid = "%s"\n(?:(?!\[\[).*\n)*?default = ).*' % key, lambda m: m[1] + new, text)
+        assert n == 1, key
+    return text
+
+
+def copy_pack(preset, folder):
+    shutil.copytree(PACK, folder, dirs_exist_ok=True)
+    manifest = Path(folder) / "horizon-shaders.toml"
+    manifest.write_text(with_defaults(manifest.read_text(), preset_values(HERE / "presets" / f"{preset}.txt")))
+
+
+def main():
+    if sys.argv[1:2] == ["--copy"]:
+        return copy_pack(sys.argv[2], sys.argv[3])
+    checker = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("HORIZON_SHADER", "horizon-shader")
+    with tempfile.TemporaryDirectory() as tmp:
+        jobs = [("defaults", PACK)]
+        for preset in PRESETS:
+            copy_pack(preset.stem, Path(tmp) / preset.stem)
+            jobs.append((preset.stem, Path(tmp) / preset.stem))
+        # The extremes: everything that can be off is off, then everything is at its most expensive.
+        options = tomllib.loads((PACK / "horizon-shaders.toml").read_text())["options"]
+        lowest = {o["id"]: {"bool": "0", "choice": "0"}.get(o["type"], str(o.get("min"))) for o in options}
+        highest = {o["id"]: {"bool": "1", "choice": str(len(o.get("values", "1")) - 1)}.get(o["type"], str(o.get("max"))) for o in options}
+        for name, values in (("everything off", lowest), ("everything on", highest)):
+            folder = Path(tmp) / name.replace(" ", "-")
+            shutil.copytree(PACK, folder)
+            (folder / "horizon-shaders.toml").write_text(with_defaults((PACK / "horizon-shaders.toml").read_text(), values))
+            jobs.append((name, folder))
+        # The version with ray tracing, as it comes, with none of its effects and with their best.
+        for value in ("On", "Off", "High"):
+            folder = Path(tmp) / f"rays-{value}"
+            write_rays_pack(folder)
+            manifest = folder / "horizon-shaders.toml"
+            values = next(o["values"] for o in tomllib.loads(manifest.read_text())["options"] if o["id"] == "lamp_shadows")
+            manifest.write_text(with_defaults(manifest.read_text(), {"lamp_shadows": values.index(value), "traced_mirrors": str(int(value != "Off"))}))
+            jobs.append((f"ray tracing {value.lower()}", folder))
+        # Three at a time: each takes seconds of one core.
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(lambda job: subprocess.run([checker, "check", job[1]], capture_output=True, text=True), jobs))
+        for (name, _), done in zip(jobs, results):
+            print(f"{name}: {(done.stdout + done.stderr).strip().splitlines()[0] if done.returncode == 0 else done.stdout + done.stderr}")
+            if done.returncode:
+                sys.exit(1)
+
+
+main()

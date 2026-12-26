@@ -1,0 +1,118 @@
+// Temporal smoothing: the world moves by a part of a pixel every frame, and this adds the frames up. Edges get smooth,
+// and the grain of shadows, mist and water turns into soft light. Temporal antialiasing as in Karis's talk (2014), with
+// the history held inside the spread of colours around the pixel (Salvi, 2016).
+//
+// The fourth number remembers two things: how far away the pixel was, so that a place a mob has just walked away from
+// doesn't keep the mob's colours, and for how many frames it has been gathering, so that a new place settles quickly.
+// Both fit into the whole numbers a half float holds exactly: 512 steps of distance, 8 of age.
+
+const SKY_AWAY: f32 = 30000.0;
+const OLDEST: f32 = 7.0;
+
+fn away(uv: vec2<f32>, depth: f32) -> f32 {
+    if depth <= 0.0 { return SKY_AWAY; }
+    let eye = frame.projection_inverse * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    return min(length(eye.xyz / eye.w), SKY_AWAY);
+}
+
+fn kept_as(distance: f32, age: f32) -> f32 {
+    return clamp(floor(log2(1.0 + distance) * 34.0), 0.0, 511.0) * 8.0 + clamp(floor(age + 0.5), 0.0, OLDEST) - 2048.0;
+}
+fn kept_away(kept: vec4<f32>) -> vec4<f32> { return exp2((floor((kept + 2048.0) / 8.0) + 0.5) / 34.0) - 1.0; }
+fn kept_age(kept: vec4<f32>) -> vec4<f32> { let k = kept + 2048.0; return k - floor(k / 8.0) * 8.0; }
+
+fn squeezed(c: vec3<f32>) -> vec3<f32> { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+fn stretched(c: vec3<f32>) -> vec3<f32> { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.004); }
+
+// The old picture through a Catmull-Rom curve, which keeps it sharp. Nine reads fold into five.
+fn remembered(uv: vec2<f32>) -> vec3<f32> {
+    let size = frame.resolution;
+    let at = uv * size;
+    let center = floor(at - 0.5) + 0.5;
+    let f = at - center;
+    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    let w3 = f * f * (-0.5 + 0.5 * f);
+    let w12 = w1 + w2;
+    let p0 = (center - 1.0) / size;
+    let p12 = (center + w2 / w12) / size;
+    let p3 = (center + 2.0) / size;
+    var sum = textureSampleLevel(steady_previous, linear_sampler, p12, 0.0).rgb * w12.x * w12.y;
+    sum += textureSampleLevel(steady_previous, linear_sampler, vec2<f32>(p12.x, p0.y), 0.0).rgb * w12.x * w0.y;
+    sum += textureSampleLevel(steady_previous, linear_sampler, vec2<f32>(p0.x, p12.y), 0.0).rgb * w0.x * w12.y;
+    sum += textureSampleLevel(steady_previous, linear_sampler, vec2<f32>(p3.x, p12.y), 0.0).rgb * w3.x * w12.y;
+    sum += textureSampleLevel(steady_previous, linear_sampler, vec2<f32>(p12.x, p3.y), 0.0).rgb * w12.x * w3.y;
+    let weight = w12.x * w12.y + w12.x * w0.y + w0.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    return max(sum / weight, vec3<f32>(0.0));
+}
+
+fn post(input: PostInput) -> vec4<f32> {
+    let now = squeezed(input.color.rgb);
+    let distance_now = away(input.uv, textureLoad(scene_depth, vec2<i32>(input.pixel), 0));
+    if frame.reset_reasons != 0u || frame.delta_time <= 0.0 { return vec4<f32>(input.color.rgb, kept_as(distance_now, 0.0)); }
+
+    // Colours around, and the nearest thing among them: an edge belongs to what stands in front.
+    let texel = vec2<i32>(input.pixel);
+    let last = vec2<i32>(frame.resolution) - 1;
+    var sum = vec3<f32>(0.0);
+    var squares = vec3<f32>(0.0);
+    var nearest = 0.0;
+    var farthest = 1.0;
+    var at = vec2<i32>(0);
+    for (var i = 0; i < 9; i += 1) {
+        let o = vec2<i32>(i % 3 - 1, i / 3 - 1);
+        let q = clamp(texel + o, vec2<i32>(0), last);
+        let c = squeezed(textureLoad(previous, q, 0).rgb);
+        sum += c;
+        squares += c * c;
+        let depth = textureLoad(scene_depth, q, 0);
+        if depth > nearest { nearest = depth; at = o; }
+        farthest = min(farthest, depth);
+    }
+    let mean = sum / 9.0;
+    let spread = sqrt(max(squares / 9.0 - mean * mean, vec3<f32>(0.0)));
+
+    // Where that thing was a frame ago.
+    let uv = input.uv + vec2<f32>(at) / frame.resolution;
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) - frame.jitter;
+    let eye = frame.projection_inverse * vec4<f32>(ndc, max(nearest, 1e-6), 1.0);
+    let position = (frame.view_inverse * vec4<f32>(eye.xyz / eye.w, 0.0)).xyz;
+    let motion = select(frame.camera_motion, vec3<f32>(0.0), nearest <= 0.0);
+    let before = frame.previous_view_projection * vec4<f32>(position + motion, 1.0);
+    let here = frame.projection * frame.view * vec4<f32>(position, 1.0);
+    let moved = (before.xy / before.w - here.xy / here.w) * vec2<f32>(0.5, -0.5);
+    let old_uv = input.uv + moved;
+    if before.w <= 0.0 || any(old_uv <= vec2<f32>(0.0)) || any(old_uv >= vec2<f32>(1.0)) { return vec4<f32>(input.color.rgb, kept_as(distance_now, 0.0)); }
+
+    // The distances around this place now and a frame ago. When they have nothing in common, something else stood here:
+    // the old colours go, and the first new picture is softened a little instead.
+    let step_in = length(position + motion) - length(position);
+    let near_now = away(uv, nearest) + step_in;
+    let far_now = away(input.uv, farthest) + step_in;
+    var near_then = SKY_AWAY;
+    var far_then = 0.0;
+    for (var i = 0; i < 4; i += 1) {
+        let corner = vec2<f32>(f32(i % 2) * 2.0 - 1.0, f32(i / 2) * 2.0 - 1.0) / frame.resolution;
+        let four = kept_away(textureGather(3, steady_previous, linear_sampler, old_uv + corner));
+        near_then = min(near_then, min(min(four.x, four.y), min(four.z, four.w)));
+        far_then = max(far_then, max(max(four.x, four.y), max(four.z, four.w)));
+    }
+    if far_then < near_now * 0.95 - 0.15 || near_then > far_now * 1.05 + 0.15 {
+        return vec4<f32>(stretched(mix(now, mean, 0.5)), kept_as(distance_now, 0.0));
+    }
+
+    let old = squeezed(remembered(old_uv));
+    let held = clamp(old, mean - spread * 1.25, mean + spread * 1.25);
+    let ages = kept_age(textureGather(3, steady_previous, linear_sampler, old_uv));
+    var age = min(min(ages.x, ages.y), min(ages.z, ages.w));
+    // Old colours that don't fit any more make the place young again.
+    let misfit = abs(old - held);
+    age = min(age, mix(OLDEST, 1.0, smoothstep(0.04, 0.16, max(misfit.r, max(misfit.g, misfit.b)))));
+    // The faster the picture moves, the less of the old one is worth keeping.
+    let speed = length(moved * frame.resolution);
+    var fresh = max(mix(0.07, 0.16, saturate(speed / 24.0)), select(1.0 / (age + 2.0), 0.0, age > OLDEST - 0.5));
+    // The sea moves by itself, and nothing tells how far. A long memory would smooth its ripples away.
+    if frame.min_y < -1000 && abs(position.y + frame.camera_position.y - SEA_LEVEL + 0.1) < 0.6 { fresh = max(fresh, 0.22); }
+    return vec4<f32>(stretched(mix(held, now, fresh)), kept_as(distance_now, age + 1.0));
+}

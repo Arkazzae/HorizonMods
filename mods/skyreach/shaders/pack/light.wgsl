@@ -1,0 +1,256 @@
+// How a surface is lit. Used by the terrain and by entities, so a mob standing in the snow matches the snow.
+// The sum is the one of art/vibe/engine.js: lamps * 1.5 + ambient + sky + sun, times the colour of the surface.
+
+override shadows: bool = true;
+override shadow_softness: u32 = 1u;
+override lamp_relief: bool = true;
+
+
+// The colour of the lamps around a point with this much block light, brightest channel 1, and how sure it is.
+fn lamp_color(position: vec3<f32>, level: f32) -> vec4<f32> {
+    let known = block_light_color(position);
+    if known.a > 0.02 {
+        return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 1e-3)), saturate(known.a * 2.5));
+    }
+    // Our own grid, a frame old: between two slices, each with bilinear filtering.
+    let at = (position + frame.camera_position) / GRID_CELL - climate[C_GRID_BEFORE].xyz - 0.5;
+    if any(at < vec3<f32>(0.0)) || any(at > vec3<f32>(f32(GRID) - 1.001)) { return vec4<f32>(0.0); }
+    let slice = floor(at.y);
+    let size = vec2<f32>(f32(GRID) * 8.0, f32(GRID) * 4.0);
+    let below = vec2<f32>(slice % 8.0, floor(slice / 8.0)) * f32(GRID) + at.xz + 0.5;
+    let above = vec2<f32>((slice + 1.0) % 8.0, floor((slice + 1.0) / 8.0)) * f32(GRID) + at.xz + 0.5;
+    let seen = mix(textureSampleLevel(lamp_tint_previous, noise_sampler, below / size, 0.0),
+        textureSampleLevel(lamp_tint_previous, noise_sampler, above / size, 0.0), at.y - slice);
+    // A patch of lichen can't be where bright light comes from: that is a lamp nobody has looked at yet.
+    let enough = select(1.0, smoothstep(0.03, 0.15, seen.a / max(level, 0.05)), lamp_relief);
+    return vec4<f32>(seen.rgb / max(max(seen.r, seen.g), max(seen.b, 1e-4)), saturate(seen.a * 25.0) * enough);
+}
+
+// The lamp whose light a place gets, where that can be told.
+struct Source {
+    color: vec3<f32>,
+    // The light there would be if it fell off evenly to all sides, 0-1.
+    level: f32,
+    // How much the surface faces the lamp, 0-1.
+    turned: f32,
+    // How sure it is that the light comes from there and nowhere else.
+    share: f32,
+}
+
+const NO_SOURCE: Source = Source(vec3<f32>(1.0), 0.0, 0.0, 0.0);
+
+// How well the block light at a place agrees with a lamp of level `lamp` so far away. It spreads in steps along the axes,
+// so behind a wall or round a corner there is less of it than the distance promises.
+fn reaches(level: f32, way: vec3<f32>, lamp: f32) -> f32 {
+    let steps = abs(way.x) + abs(way.y) + abs(way.z);
+    return 1.0 - smoothstep(0.10, 0.26, abs(level - lamp + max(steps - 0.5, 0.0) / 15.0));
+}
+
+fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
+    if !lamp_relief || level <= 0.0 { return NO_SOURCE; }
+    var sum = Source(vec3<f32>(0.0), 0.0, 0.0, 0.0);
+    var weights = 0.0;
+    for (var i = 0u; i < LAMPS; i += 1u) {
+        let lamp = climate[C_LAMPS + i * 2u];
+        if lamp.w <= 0.0 { break; }
+        let way = lamp.xyz - frame.camera_position - position;
+        let far2 = dot(way, way);
+        if far2 > 225.0 { continue; }
+        let far = sqrt(far2);
+        let color = climate[C_LAMPS + i * 2u + 1u];
+        let share = color.w * reaches(level, way, lamp.w);
+        if share <= 0.0 { continue; }
+        // Where two lamps explain the light equally well it comes from both, and the nearer one soon wins.
+        let weight = share * exp(-far * 0.7);
+        sum.color += color.rgb * weight;
+        sum.level += (lamp.w - far * 1.12 / 15.0) * weight;
+        sum.turned += saturate((dot(normal, way) / max(far, 0.1) + 0.4 + soft) / (1.4 + soft)) * weight;
+        sum.share = max(sum.share, share);
+        weights += weight;
+    }
+    if weights <= 0.0 { return NO_SOURCE; }
+    return Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
+}
+
+// What is lit now is a part of the submarine's cabin or somebody in it. The light there comes from its own lamps, which
+// aren't blocks, and the coloured ones outside have nothing to do with it.
+var<private> own_lamps: bool = false;
+
+// What rays say about the lamps around a place (lamp_rays.wgsl).
+struct Traced {
+    // The light that comes straight from the lamps the place can see.
+    direct: vec3<f32>,
+    // The colour of all lamps around, seen or not: what light bounces off the walls into the shadows.
+    around: vec3<f32>,
+    // How much of the lamplight here the rays account for, 0-1.
+    share: f32,
+}
+
+const NO_RAYS: Traced = Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0);
+
+// The colour a lamp's light has here, `share` is how sure it is. Under the open sky flames look redder, next to all that
+// blue. Strings of coloured bulbs add up to a pale pink there, so only a colour that is clearly one colour counts.
+fn lamp_hue(color: vec3<f32>, share: f32) -> vec3<f32> {
+    let surface = climate[C_SURFACE].x;
+    let flame = mix(FLAME, vec3<f32>(1.0, 0.50, 0.17), surface);
+    let pure = 1.0 - min(color.r, min(color.g, color.b));
+    return mix(flame, color, share * colored_lamps * mix(1.0, smoothstep(0.4, 0.8, pure) * 0.4, surface));
+}
+
+// Pools of light around the lamps, not one wash over the whole village.
+fn lamp_pool(level: f32) -> f32 {
+    return mix(1.0, pow(level, 0.9), climate[C_SURFACE].x) * lamp_falloff(level, climate[C_SURFACE].y);
+}
+
+// How bright flames are now.
+fn lamp_strength(position: vec3<f32>) -> f32 {
+    let flicker = 0.96 + 0.04 * sin(frame.time * 2.1 + (position.x + frame.camera_position.x) * 0.3);
+    return select(flicker, 1.0, reduced_flashing) * climate[C_SURFACE].w;
+}
+
+fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
+    return lamp_light_of(position, level, NO_SOURCE);
+}
+
+fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<f32> {
+    if block_level <= 0.0 { return vec3<f32>(0.0); }
+    // Block light makes diamonds with steps in them. The true distance fills them up to a round pool.
+    let level = mix(block_level, max(block_level, source.level), source.share);
+    // The brightest channel is 1, so a colour changes the hue of the light and not how far it reaches.
+    var around = vec4<f32>(0.0);
+    if !own_lamps { around = lamp_color(position, block_level); }
+    return lamp_hue(mix(around.rgb, source.color, source.share), max(around.a, source.share)) * lamp_pool(level) * lamp_strength(position);
+}
+
+// The light of the lamps on a surface: with rays the lamps it sees and a rest that comes round the corner from the walls,
+// without them a guess from the side the lamp must be on.
+const LAMP_REST: f32 = 0.34;
+
+fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
+    var rays = NO_RAYS;
+    if !own_lamps { rays = traced_lamps(position, face, normal, level, soft, screen); }
+    var light = vec3<f32>(0.0);
+    if rays.share < 1.0 {
+        // A face turned to the lamp gets more of its light than one it only brushes.
+        var source = NO_SOURCE;
+        if !own_lamps { source = source_of(position, normal, level, soft); }
+        light = lamp_light_of(position, level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, source.share);
+    }
+    if rays.share > 0.0 {
+        let rest = lamp_hue(rays.around, 1.0) * lamp_pool(level) * step(1e-3, level) * LAMP_REST * mix(shade, 1.0, 0.5);
+        // Where it is bright already, what the walls add hardly shows.
+        let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
+        light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), rays.share);
+    }
+    return light;
+}
+
+// 1 in the light, 0 in the shadow. The edge is sharp where a thing touches its shadow and gets wider with the distance
+// between them (after Fernando's percentage-closer soft shadows, 2005), but only as wide as a low sun in thin mist would
+// make it. Samples lie on a sunflower spiral, turned by a different angle in every pixel. Each one slides along the surface
+// that is being lit, so a wide edge never makes a flat field shade itself.
+const SUN_SPREAD: f32 = 0.045;
+const WIDEST: f32 = 1.1;
+
+fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>) -> f32 {
+    let gate = smoothstep(0.72, 1.0, sky_level);
+    let agree = climate[C_LIGHT].w;
+    if !shadows || agree <= 0.0 || sky_level <= 0.02 { return gate; }
+    let here = shadow_position(position);
+    let edge = smoothstep(0.93, 0.99, max(abs(here.x * 2.0 - 1.0), abs(here.y * 2.0 - 1.0)));
+    if edge >= 1.0 || here.z >= 1.0 { return gate; }
+    let sunward = frame.light_direction;
+    let facing = dot(normal, sunward);
+    // Texels get larger away from the camera, most of all along the line from it.
+    let k = frame.shadow_distortion;
+    let off = (frame.shadow_view_proj * vec4<f32>(position, 1.0)).xy;
+    let wider = 1.0 + length(off) * k / max(1.0 - k, 0.02);
+    let texel = frame.shadow_center_texel * wider * wider;
+    // The lower the light stands over the face, the longer a texel's step along it.
+    let start = position + normal * texel * (2.6 - 1.6 * saturate(facing)) + sunward * texel;
+
+    var lit = 0.0;
+    if shadow_softness == 0u {
+        let p = shadow_position(start);
+        lit = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z);
+    } else {
+        let right = normalize(cross(sunward, vec3<f32>(0.0, 1.0, 0.0)));
+        let up = cross(right, sunward);
+        let slide = -normal / max(facing, 0.12) * step(0.02, facing);
+        let turn = moving_noise(screen * frame.resolution) * 2.0 * PI;
+
+        // How far away is what stands in the light?
+        let rows = frame.shadow_view_proj;
+        let blocks = 1.0 / max(length(vec3<f32>(rows[0].z, rows[1].z, rows[2].z)), 1e-6);
+        let looks = select(4u, 6u, shadow_softness > 1u);
+        var gap = 0.0;
+        var hits = 0.0;
+        for (var i = 0u; i < looks; i += 1u) {
+            let angle = f32(i) * 2.39996 + turn;
+            let o = (right * cos(angle) + up * sin(angle)) * sqrt((f32(i) + 0.5) / f32(looks)) * WIDEST;
+            let p = shadow_position(start + o + sunward * dot(slide, o));
+            let there = textureLoad(shadow_map, clamp(vec2<i32>(p.xy * frame.shadow_resolution), vec2<i32>(0), vec2<i32>(i32(frame.shadow_resolution) - 1)), 0);
+            if there < p.z - 0.15 / blocks {
+                gap += (p.z - there) * blocks;
+                hits += 1.0;
+            }
+        }
+        let least = texel * 1.3;
+        let radius = clamp(gap / max(hits, 1.0) * SUN_SPREAD, least, max(WIDEST, least));
+        let samples = select(6u, 12u, shadow_softness > 1u);
+        for (var i = 0u; i < samples; i += 1u) {
+            let angle = f32(i) * 2.39996 + turn;
+            let o = (right * cos(angle) + up * sin(angle)) * sqrt((f32(i) + 0.5) / f32(samples)) * radius;
+            let p = shadow_position(start + o + sunward * dot(slide, o));
+            lit += textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z);
+        }
+        lit /= f32(samples);
+    }
+    // Light doesn't reach where the sky doesn't, even past the edge of the map.
+    lit *= smoothstep(0.0, 0.25, sky_level);
+    return mix(gate, mix(lit, gate, edge), agree);
+}
+
+struct Lit {
+    // Everything that lights the surface, and the part that came straight from the sun or moon.
+    total: vec3<f32>,
+    direct: vec3<f32>,
+    // The share of the sun or moon that gets past walls and clouds, whichever way the surface faces.
+    reach: f32,
+}
+
+// `soft` lets light creep around the edge, as it does in snow and leaves. `occlusion` is ambient occlusion.
+fn lit_surface(position: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>) -> Lit {
+    return lit_relief(position, normal, normal, levels, occlusion, soft, screen);
+}
+
+// The same for a face with a relief: light falls on `normal`, shadows on the flat `face`.
+fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>) -> Lit {
+    let shade = vibe_shade(normal);
+    var total = lamps_on(position, face, normal, levels.x, soft, shade, screen) * mix(occlusion, 1.0, 0.35);
+    // Daylight drowns lamps in the street, not in a room or under a deep roof.
+    total *= 1.0 + 0.9 * (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x;
+    total += climate[C_AMBIENT].rgb * occlusion * shade;
+    // Under the open sky the side towards the sun is warmer than the other one, and lit snow throws some light back up.
+    let side = dot(normal.xz, climate[C_SUN].xz);
+    var above = climate[C_SKY_LIGHT].rgb * (1.0 - 0.18 * side) + climate[C_GLOW].rgb * (0.10 + 0.20 * max(side, 0.0));
+    above += climate[C_BOUNCE].rgb * (0.5 - 0.5 * normal.y) * levels.y;
+    total += above * pow(levels.y, 1.4) * occlusion * shade;
+
+    var direct = vec3<f32>(0.0);
+    var reach = 0.0;
+    let from_light = dot(normal, climate[C_LIGHT_FROM].xyz);
+    let facing = saturate((from_light + soft) / (1.0 + soft));
+    if facing > 0.0 && any(climate[C_LIGHT].rgb > vec3<f32>(0.0)) {
+        // Light goes through a block of leaves, so it is what stands in front of that block that shades it.
+        let thin = soft > 0.6;
+        reach = sun_shadow(select(position, position + frame.light_direction * 0.9, thin), select(face, frame.light_direction, thin), levels.y, screen);
+        reach *= cloud_shade(position);
+        direct = climate[C_LIGHT].rgb * facing * reach;
+    }
+    // The lamps in the ceiling of the Inner Earth stand in for a sun. No shadow map follows them.
+    let ceiling = saturate(dot(normal, vec3<f32>(0.520, 0.720, 0.460)) + soft * 0.3);
+    direct += climate[C_CEILING].rgb * ceiling * occlusion;
+    total += direct + flash_light(position, normal, levels.y) * occlusion;
+    return Lit(total, direct, reach);
+}

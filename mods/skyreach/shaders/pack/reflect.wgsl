@@ -1,0 +1,99 @@
+// What smooth surfaces mirror: the sky with its clouds, the air of a cave, and what is on the screen.
+
+override water_quality: u32 = 2u;
+
+fn view_depth(position: vec3<f32>) -> f32 {
+    return -(frame.view * vec4<f32>(position, 1.0)).z;
+}
+
+fn depth_to_distance(depth: f32) -> f32 {
+    let p = frame.projection_inverse * vec4<f32>(0.0, 0.0, max(depth, 1e-6), 1.0);
+    return -p.z / p.w;
+}
+
+fn fresnel(view_up: f32, straight_on: f32) -> f32 {
+    return mix(straight_on, 1.0, pow(1.0 - saturate(view_up), 5.0));
+}
+
+// The sky along a mirrored ray, without the sun: whoever mirrors it knows how sharp its picture should be.
+fn mirrored_sky(direction: vec3<f32>) -> vec3<f32> {
+    let up = normalize(vec3<f32>(direction.x, max(abs(direction.y), 0.004), direction.z));
+    let high = textureSampleLevel(sky_dome, noise_sampler, dome_uv(up), 0.0);
+    return sky_gradient(up) * high.a + high.rgb;
+}
+
+// What a surface mirrors where the screen has no answer: the sky, dimmed where it doesn't reach, or the air of the cave.
+fn mirrored_air(direction: vec3<f32>, levels: vec2<f32>, near: vec3<f32>) -> vec3<f32> {
+    let open = climate[C_TOP].w * smoothstep(0.1, 0.9, levels.y);
+    var color = climate[C_FOG].rgb * 0.6 + climate[C_AMBIENT].rgb * 0.25;
+    if open > 0.0 { color = mix(color, mirrored_sky(direction), open); }
+    return color + near * 0.10;
+}
+
+// The same in a surface whose facets lean by `tilt` (root mean square along one axis). They smear the picture by twice their
+// tilt up and down, but sideways only as far as the ray is steep. `grain` is noise the temporal pass averages.
+fn mirrored_rough(way: vec3<f32>, tilt: f32, steep: f32, grain: f32, levels: vec2<f32>, near: vec3<f32>) -> vec3<f32> {
+    let aside = normalize(vec3<f32>(-way.z, 0.0, way.x + 1e-5)) * tilt * 2.0 * max(steep, 0.12);
+    var sum = vec3<f32>(0.0);
+    for (var i = 0u; i < 4u; i += 1u) {
+        let u = (f32(i) + grain) * 0.25;
+        let v = fract(u * 2.618034 + 0.37) * 2.0 - 1.0;
+        // Even steps through a bell curve.
+        let up = 0.62 * log(clamp(u, 0.02, 0.98) / (1.0 - clamp(u, 0.02, 0.98)));
+        sum += 0.25 * mirrored_air(normalize(vec3<f32>(way.x, max(abs(way.y + tilt * 2.0 * up), 0.004), way.z) + aside * v), levels, near);
+    }
+    // A bright cloud looks white in the sky, because film can't hold its tint. Mirrored by dark water it is dim enough for
+    // the tint to show, as brown stains, and so does the grey of its base. So what is bright or warm up there loses its
+    // tint here too, but not the glow of an evening.
+    let peak = max(sum.r, max(sum.g, sum.b)) * climate[C_AMBIENT].w;
+    let evening = saturate(luma(climate[C_GLOW].rgb) * 4.0);
+    let warm = smoothstep(-0.30, 0.0, (sum.r - sum.b) / max(max(sum.r, sum.b), 1e-4)) * climate[C_TOP].w * smoothstep(0.1, 0.9, levels.y);
+    return mix(sum, luma(sum) * vec3<f32>(0.86, 1.0, 1.16), max(smoothstep(0.15, 0.55, peak), warm) * mix(0.85, 0.25, evening));
+}
+
+fn mirrored(position: vec3<f32>, direction: vec3<f32>, levels: vec2<f32>, near: vec3<f32>) -> vec3<f32> {
+    let open = climate[C_TOP].w * smoothstep(0.1, 0.9, levels.y);
+    let body = saturate(dot(direction, climate[C_LIGHT_FROM].xyz));
+    return mirrored_air(direction, levels, near) + climate[C_LIGHT].rgb * smoothstep(0.9975, 0.9992, body) * 5.0 * open * cloud_shade(position);
+}
+
+struct Seen { color: vec3<f32>, share: f32 }
+
+// Follows a mirrored ray over the picture until it passes behind something. Cheap, but it only knows what is on the
+// screen, so the result fades out towards the edges. Screen-space reflections, as in every engine since about 2011.
+fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
+    let clip_from_world = frame.projection * frame.view;
+    var steps = select(20u, 34u, water_quality > 2u);
+    // What longer strides miss, a ray of ray_mirror.wgsl finds.
+    if rays_mirror() { steps = 14u; }
+    var near = 0.0;
+    var hit = -1.0;
+    for (var i = 0u; i < steps; i += 1u) {
+        let k = (f32(i) + 0.4 + dither * 0.6) / f32(steps);
+        let t = 0.12 + 150.0 * k * k * k * k + 9.0 * k * k + 1.0 * k;
+        let clip = clip_from_world * vec4<f32>(position + direction * t, 1.0);
+        if clip.w <= 0.05 { break; }
+        let uv = (clip.xy / clip.w + frame.jitter) * vec2<f32>(0.5, -0.5) + 0.5;
+        if any(uv <= vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0)) { break; }
+        let behind = clip.w - depth_to_distance(textureLoad(opaque_depth, vec2<i32>(uv * frame.resolution), 0));
+        // Things have some thickness, but not without end: a ray may pass behind a post and go on.
+        if behind > 0.0 && behind < 0.6 + (t - near) * 1.4 {
+            hit = t;
+            break;
+        }
+        near = t;
+    }
+    if hit < 0.0 { return Seen(vec3<f32>(0.0), 0.0); }
+    var far = hit;
+    for (var i = 0u; i < 6u; i += 1u) {
+        let middle = (near + far) * 0.5;
+        let clip = clip_from_world * vec4<f32>(position + direction * middle, 1.0);
+        let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+        if clip.w > depth_to_distance(textureLoad(opaque_depth, vec2<i32>(uv * frame.resolution), 0)) { far = middle; } else { near = middle; }
+    }
+    let clip = clip_from_world * vec4<f32>(position + direction * far, 1.0);
+    let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+    let margin = min(min(uv.x, 1.0 - uv.x) * 1.6, min(uv.y, 1.0 - uv.y));
+    let color = textureLoad(opaque_color, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.999)) * frame.resolution), 0).rgb;
+    return Seen(color, smoothstep(0.0, 0.10, margin));
+}

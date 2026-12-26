@@ -1,0 +1,764 @@
+schema = 1
+id = "skyreach"
+name = "Skyreach"
+version = "0.1.0"
+api = "0.2"
+description = "Clouds, water, ice and local weather. / Chmury, woda, lód i lokalna pogoda."
+authors = ["Arkazzae"]
+shared = ["common.wgsl"]
+
+# ---- Passes ----
+
+[[resource]]
+name = "climate"
+buffer = 18176
+element = "vec4<f32>"
+keep = "world"
+
+[kept]
+reach = 64
+
+[[before_world]]
+file = "climate.wgsl"
+files = ["palette.wgsl", "climate_layout.wgsl", "lamp_grid.wgsl"]
+dispatch = [1, 1, 1]
+workgroup = [1, 1, 1]
+reads = ["lamp_source_previous"]
+writes = ["climate", "lamp_seen"]
+
+# Clouds are worked out before the world draws: once for the picture and once as a map of the sky for reflections.
+[[resource]]
+name = "cloud_view"
+format = "rgba16float"
+scale = 0.5
+keep = "view"
+
+# The weather over the whole map, and the shadows of the clouds around the camera.
+[[resource]]
+name = "weather_map"
+format = "rgba16float"
+size = [192, 192]
+keep = "world"
+
+[[resource]]
+name = "cloud_shadow"
+format = "rgba16float"
+size = [128, 128]
+keep = "world"
+
+[[resource]]
+name = "sky_dome"
+format = "rgba16float"
+size = [256, 256]
+keep = "view"
+
+[[before_world]]
+file = "weather_map.wgsl"
+files = ["climate_layout.wgsl"]
+dispatch = [192, 192, 1]
+workgroup = [8, 8, 1]
+reads = ["climate", "weather_map_previous"]
+writes = ["weather_map"]
+
+[[before_world]]
+file = "sky_dome.wgsl"
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl", "aurora.wgsl", "dome.wgsl", "bolt.wgsl"]
+dispatch = [256, 256, 1]
+workgroup = [8, 8, 1]
+reads = ["climate", "weather_map", "sky_dome_previous"]
+writes = ["sky_dome", "cloud_shadow"]
+
+[[before_world]]
+file = "cloud_view.wgsl"
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl"]
+dispatch = "pixels"
+workgroup = [8, 8, 1]
+reads = ["climate", "weather_map", "cloud_view_previous"]
+writes = ["cloud_view"]
+
+[sky]
+file = "sky.wgsl"
+files = ["climate_layout.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
+reads = ["climate", "weather_map", "cloud_view"]
+clouds = false
+sun = false
+moon = false
+stars = false
+sun_path_rotation = 0.0
+
+[material]
+file = "material.wgsl"
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "light.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "water.wgsl", "ice.wgsl", "damp.wgsl"]
+reads = ["climate", "weather_map", "cloud_shadow", "lamp_tint_previous", "sky_dome", "wave_map_previous"]
+
+[vertex]
+file = "vertex.wgsl"
+files = ["waves.wgsl"]
+
+[entity]
+file = "entity.wgsl"
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "light.wgsl", "lamp_rays.wgsl"]
+reads = ["climate", "weather_map", "cloud_shadow", "lamp_tint_previous"]
+
+[weather]
+file = "weather.wgsl"
+files = ["palette.wgsl"]
+
+[frame]
+blend = "gamma"
+fog = "pack"
+jitter = "temporal"
+
+[shadow]
+resolution = 2048
+distance = 96.0
+option = "shadows"
+resolution_option = "shadow_resolution"
+distance_option = "shadow_distance"
+entities_option = "entity_shadows"
+
+[reflection]
+option = "water_mirror"
+
+[[resource]]
+name = "glow_8"
+format = "rgba16float"
+size = [320, 180]
+keep = "view"
+option = "bloom"
+
+[[resource]]
+name = "glow_16"
+format = "rgba16float"
+size = [160, 90]
+keep = "view"
+option = "bloom"
+
+[[resource]]
+name = "glow_32"
+format = "rgba16float"
+size = [80, 45]
+keep = "view"
+option = "bloom"
+
+[[resource]]
+name = "bloom_16"
+format = "rgba16float"
+size = [160, 90]
+keep = "view"
+option = "bloom"
+
+[[resource]]
+name = "bloom_8"
+format = "rgba16float"
+size = [320, 180]
+keep = "view"
+option = "bloom"
+
+# The colour of block light in tall worlds, see lamp_grid.wgsl.
+[[resource]]
+name = "lamp_seen"
+buffer = 1310976
+element = "atomic<u32>"
+keep = "world"
+
+[[resource]]
+name = "lamp_source"
+format = "rgba16float"
+size = [256, 256]
+keep = "world"
+
+[[resource]]
+name = "lamp_tint"
+format = "rgba16float"
+size = [256, 128]
+keep = "world"
+
+# The short waves of all water, see wave_bands.wgsl.
+[[resource]]
+name = "wave_rows"
+buffer = 2097152
+element = "vec4<f32>"
+keep = "world"
+
+[[resource]]
+name = "wave_map"
+format = "rgba16float"
+size = [528, 264]
+keep = "world"
+
+[[post]]
+file = "post/wave_rows.wgsl"
+files = ["waves.wgsl", "wave_bands.wgsl", "post/fourier.wgsl"]
+name = "Waves 1/2"
+compute = true
+dispatch = [128, 1024, 1]
+workgroup = [128, 1, 1]
+writes = ["wave_rows"]
+
+[[post]]
+file = "post/wave_columns.wgsl"
+files = ["wave_bands.wgsl", "post/fourier.wgsl"]
+name = "Waves 2/2"
+compute = true
+dispatch = [1024, 128, 1]
+workgroup = [1, 128, 1]
+reads = ["wave_rows"]
+writes = ["wave_map"]
+
+[[post]]
+file = "post/lamp_seen.wgsl"
+files = ["climate_layout.wgsl", "lamp_grid.wgsl"]
+name = "Lamp colours 1/2"
+compute = true
+dispatch = [320, 180, 1]
+workgroup = [8, 4, 1]
+reads = ["climate"]
+writes = ["lamp_seen"]
+
+[[post]]
+file = "post/lamp_spread.wgsl"
+files = ["climate_layout.wgsl", "lamp_grid.wgsl"]
+name = "Lamp colours 2/2"
+compute = true
+dispatch = [256, 128, 1]
+workgroup = [8, 8, 1]
+reads = ["climate", "lamp_source_previous", "lamp_tint_previous"]
+writes = ["lamp_seen", "lamp_source", "lamp_tint"]
+
+[[post]]
+file = "post/glow_half.wgsl"
+files = ["climate_layout.wgsl", "post/blur.wgsl"]
+reads = ["climate"]
+name = "Bloom 1/8"
+output = "glow_half"
+scale = 0.5
+option = "bloom"
+
+[[post]]
+file = "post/glow_quarter.wgsl"
+files = ["post/blur.wgsl"]
+name = "Bloom 2/8"
+output = "glow_quarter"
+scale = 0.25
+option = "bloom"
+
+[[post]]
+file = "post/glow_8.wgsl"
+files = ["post/blur.wgsl"]
+name = "Bloom 3/8"
+output = "glow_8"
+option = "bloom"
+
+[[post]]
+file = "post/glow_16.wgsl"
+files = ["post/blur.wgsl"]
+name = "Bloom 4/8"
+output = "glow_16"
+option = "bloom"
+reads = ["glow_8"]
+
+[[post]]
+file = "post/glow_32.wgsl"
+files = ["post/blur.wgsl"]
+name = "Bloom 5/8"
+output = "glow_32"
+option = "bloom"
+reads = ["glow_16"]
+
+[[post]]
+file = "post/bloom_16.wgsl"
+files = ["post/blur.wgsl"]
+name = "Bloom 6/8"
+output = "bloom_16"
+option = "bloom"
+reads = ["glow_16", "glow_32"]
+
+[[post]]
+file = "post/bloom_8.wgsl"
+files = ["post/blur.wgsl"]
+name = "Bloom 7/8"
+output = "bloom_8"
+option = "bloom"
+reads = ["glow_8", "bloom_16"]
+
+[[post]]
+file = "post/bloom_quarter.wgsl"
+files = ["post/blur.wgsl"]
+name = "Bloom 8/8"
+output = "bloom_quarter"
+scale = 0.25
+option = "bloom"
+reads = ["bloom_8"]
+
+[[post]]
+file = "post/mist.wgsl"
+files = ["climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "post/lamp_beam.wgsl"]
+name = "Mist"
+output = "mist"
+scale = 0.5
+option = "mist_quality"
+reads = ["climate", "cloud_shadow"]
+
+[[post]]
+file = "post/pillars.wgsl"
+files = ["climate_layout.wgsl"]
+name = "Light pillars"
+output = "pillar_light"
+scale = 0.25
+option = "bloom"
+reads = ["climate"]
+
+[[post]]
+file = "post/nooks.wgsl"
+files = ["climate_layout.wgsl"]
+name = "Nooks"
+output = "nook_shade"
+scale = 0.5
+option = "nooks"
+reads = ["climate"]
+
+[[post]]
+file = "post/compose.wgsl"
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl"]
+name = "Compose"
+reads = ["climate", "weather_map", "cloud_view"]
+
+[[resource]]
+name = "steady"
+format = "rgba16float"
+scale = 1
+keep = "view"
+option = "temporal"
+
+[[post]]
+file = "post/steady.wgsl"
+name = "Temporal smoothing"
+output = "steady"
+option = "temporal"
+reads = ["steady_previous"]
+
+[[post]]
+file = "post/sharpen.wgsl"
+name = "Sharpen"
+option = "temporal"
+reads = ["steady"]
+
+[[post]]
+file = "post/smooth_edges.wgsl"
+name = "Smooth edges"
+option = "smooth_edges"
+
+[[post]]
+file = "post/lens.wgsl"
+files = ["climate_layout.wgsl"]
+name = "Lens"
+reads = ["climate"]
+
+[tonemap]
+file = "tonemap.wgsl"
+
+[budget]
+gpu_ms = 4.0
+
+[[textures]]
+id = "noise"
+file = "noise.png"
+filter = "linear"
+wrap = "repeat"
+
+[[textures]]
+id = "cloud"
+file = "cloud.png"
+filter = "linear"
+wrap = "repeat"
+depth = 64
+
+[[textures]]
+id = "cloud_map"
+file = "cloud_map.png"
+filter = "linear"
+wrap = "repeat"
+
+# ---- Options. The format has no translations, so every description is in English and in Polish. ----
+
+[[pages]]
+id = "main"
+name = "Skyreach"
+columns = 2
+items = ["page:lighting", "page:sky", "page:air", "page:screen"]
+
+[[pages]]
+id = "lighting"
+name = "Lighting and water"
+description = "Shadows, lamps, snow, water. / Cienie, lampy, śnieg, woda."
+columns = 2
+items = ["shadows", "entity_shadows", "shadow_resolution", "shadow_distance", "shadow_softness", "nooks", "colored_lamps", "lamp_relief", "lamp_halos", "snow_sparkle", "waving", "water_quality", "wave_height", "water_foam", "water_mirror"]
+
+[[pages]]
+id = "sky"
+name = "Sky"
+description = "Clouds and the aurora. / Chmury i zorza."
+columns = 2
+items = ["cloud_quality", "cloud_amount", "aurora_quality", "aurora_brightness"]
+
+[[pages]]
+id = "air"
+name = "Fog and mist"
+description = "How thick the air is. / Gęstość powietrza."
+columns = 2
+items = ["mist_quality", "fog_scale"]
+
+[[pages]]
+id = "screen"
+name = "Picture"
+description = "Brightness, bloom, comfort. / Jasność, poświata, wygoda."
+columns = 2
+items = ["exposure_scale", "saturation_scale", "bloom", "bloom_strength", "temporal", "smooth_edges", "vignette", "underwater_waves", "reduced_flashing"]
+
+[[options]]
+id = "shadows"
+name = "Shadows"
+description = "Shadows of the sun and the moon. The most expensive option. / Cienie słońca i księżyca. Najdroższa opcja."
+type = "bool"
+default = true
+
+[[options]]
+id = "entity_shadows"
+name = "Mob shadows"
+description = "Mobs and players cast shadows. / Moby i gracze rzucają cień."
+type = "bool"
+default = true
+
+[[options]]
+id = "shadow_resolution"
+name = "Shadow detail"
+description = "Size of the shadow map. / Dokładność cieni."
+type = "choice"
+values = ["1024", "2048", "4096"]
+default = "2048"
+
+[[options]]
+id = "shadow_distance"
+name = "Shadow distance"
+description = "How far shadows reach, in blocks. / Zasięg cieni w blokach."
+type = "choice"
+values = ["48", "64", "96", "128", "192"]
+default = "96"
+
+[[options]]
+id = "shadow_softness"
+name = "Soft shadows"
+description = "How many samples soften the edge of a shadow. / Miękkość krawędzi cieni."
+type = "choice"
+values = ["Hard", "Soft", "Softer"]
+default = "Soft"
+
+[[options]]
+id = "nooks"
+name = "Shade in corners"
+description = "Soft shade where things meet, on the surface. / Miękki cień w zakamarkach, na powierzchni."
+type = "bool"
+default = true
+
+[[options]]
+id = "colored_lamps"
+name = "Coloured lamps"
+description = "How much crystals and lamps colour their surroundings. / Jak mocno kryształy i lampy barwią okolicę."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "lamp_relief"
+name = "Light from the lamps' side"
+description = "Lamplight falls from where the lamp is and makes a round pool. For real shadows set Ray Tracing to On and restart the game (RTX cards, over 1 GB of video memory). / Światło pada od strony lampy i tworzy okrągłą plamę. Prawdziwe cienie: Ray Tracing na On i restart gry (karty RTX, ponad 1 GB pamięci karty)."
+type = "bool"
+default = true
+
+[[options]]
+id = "lamp_halos"
+name = "Lamplight in the air"
+description = "Dust, steam and falling snow glow around lamps. Needs mist that moves. / Kurz, para i padający śnieg świecą wokół lamp. Wymaga ruchomej mgły."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "snow_sparkle"
+name = "Snow sparkle"
+description = "Single crystals flash in the snow. / Pojedyncze kryształki błyszczą na śniegu."
+type = "bool"
+default = true
+
+[[options]]
+id = "waving"
+name = "Wind in plants and water"
+description = "Leaves and grass sway, open water rises and falls. / Liście i trawa się kołyszą, a otwarta woda faluje."
+type = "bool"
+default = true
+
+[[options]]
+id = "water_quality"
+name = "Water"
+description = "Clear water shows the bottom and the light on it. Reflecting water also mirrors what is on the screen, and the highest setting has the most waves. / Przejrzysta woda pokazuje dno i światło na nim. Odbijająca pokazuje też to, co widać na ekranie, a najwyższa ma najwięcej fal."
+type = "choice"
+values = ["Simple", "Clear", "Reflecting", "Realistic"]
+default = "Realistic"
+
+[[options]]
+id = "wave_height"
+name = "Waves"
+description = "How rough water is. / Jak mocno faluje woda."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "water_foam"
+name = "Foam"
+description = "Foam at the shore, in falls and in a storm. / Piana przy brzegu, w wodospadach i w czasie zamieci."
+type = "bool"
+default = true
+
+[[options]]
+id = "water_mirror"
+name = "Water mirror"
+description = "Reflections of things outside the screen too. The world is drawn twice, so this costs a lot. / Odbija też to, czego nie widać na ekranie. Świat rysuje się dwa razy, więc to dużo kosztuje."
+type = "bool"
+default = false
+
+[[options]]
+id = "cloud_quality"
+name = "Clouds"
+description = "Clouds with a real volume. They mirror in water and their shadows run over the land. / Chmury z prawdziwą objętością. Odbijają się w wodzie, a ich cienie płyną po ziemi."
+type = "choice"
+values = ["Off", "Low", "Medium", "High"]
+default = "Medium"
+
+[[options]]
+id = "cloud_amount"
+name = "Cloud cover"
+description = "How much of the sky clouds take in fair weather. / Ile nieba zajmują chmury przy ładnej pogodzie."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "aurora_quality"
+name = "Aurora"
+description = "How many layers the aurora has. / Z ilu warstw jest zorza."
+type = "choice"
+values = ["Off", "Low", "Medium", "High"]
+default = "Medium"
+
+[[options]]
+id = "aurora_brightness"
+name = "Aurora brightness"
+description = "How bright the aurora is. / Jasność zorzy."
+type = "float"
+default = 1.0
+min = 0.25
+max = 2.0
+step = 0.05
+
+[[options]]
+id = "mist_quality"
+name = "Mist"
+description = "Moving mist and beams of light, or a plain layer near the ground. / Ruchoma mgła i smugi światła albo zwykła warstwa przy ziemi."
+type = "choice"
+values = ["Plain", "Moving", "Moving with sunbeams"]
+default = "Moving with sunbeams"
+
+[[options]]
+id = "fog_scale"
+name = "Fog density"
+description = "Less fog shows more, but the deep loses its mood. / Mniej mgły to dalszy widok, ale głębiny tracą nastrój."
+type = "float"
+default = 1.0
+min = 0.4
+max = 1.5
+step = 0.05
+
+[[options]]
+id = "exposure_scale"
+name = "Brightness"
+description = "Brightness of the whole picture. / Jasność całego obrazu."
+type = "float"
+default = 1.0
+min = 0.6
+max = 1.8
+step = 0.05
+
+[[options]]
+id = "saturation_scale"
+name = "Colour"
+description = "How colourful the picture is. / Nasycenie kolorów."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.05
+
+[[options]]
+id = "bloom"
+name = "Bloom"
+description = "Lamps, crystals and the sun glow. Light pillars need it. / Lampy, kryształy i słońce mają poświatę. Potrzebne też słupom światła."
+type = "bool"
+default = true
+
+[[options]]
+id = "bloom_strength"
+name = "Bloom strength"
+description = "How strong the glow is. / Siła poświaty."
+type = "float"
+default = 1.0
+min = 0.25
+max = 2.0
+step = 0.05
+
+[[options]]
+id = "temporal"
+name = "Temporal smoothing"
+description = "Adds up several frames: smooth edges, calm water, soft shadows. The game's own TAA doesn't work under this pack. / Składa kilka klatek: gładkie krawędzie, spokojna woda, miękkie cienie. TAA z gry nie działa z tą paczką."
+type = "bool"
+default = true
+resets = "view"
+
+[[options]]
+id = "smooth_edges"
+name = "Smooth edges"
+description = "A cheaper way to smooth edges, used while temporal smoothing is off. / Tańsze wygładzanie krawędzi, działa przy wyłączonym wygładzaniu z kilku klatek."
+type = "bool"
+default = true
+
+[[options]]
+id = "vignette"
+name = "Dark corners"
+description = "Slightly darker corners of the screen. / Lekko ciemniejsze rogi ekranu."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "underwater_waves"
+name = "Waves under water"
+description = "The picture sways under water. / Obraz faluje pod wodą."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "reduced_flashing"
+name = "Less flashing"
+description = "String lights fade slowly, nothing pulses, and lightning is a soft glow. / Lampki zmieniają się powoli, nic nie pulsuje, a piorun to łagodna poświata."
+type = "bool"
+default = false
+
+[[materials]]
+id = 3
+sprites = ["block/*amethyst*"]
+
+[[materials]]
+id = 2
+sprites = ["block/ice", "block/packed_ice", "block/blue_ice", "block/frosted_ice_*"]
+
+[[materials]]
+id = 1
+sprites = ["block/snow", "block/powder_snow", "block/grass_block_snow"]
+
+[[materials]]
+id = 11
+sprites = ["block/lava_*", "block/fire_0", "block/fire_1", "block/soul_fire_*", "block/campfire_fire", "block/soul_campfire_fire", "block/magma"]
+
+[[materials]]
+id = 16
+sprites = ["block/cave_vines*_lit"]
+
+[[materials]]
+id = 17
+sprites = ["block/glow_lichen"]
+
+[[materials]]
+id = 18
+sprites = ["block/tall_grass_top", "block/large_fern_top", "block/tall_seagrass_top"]
+
+[[materials]]
+id = 19
+sprites = ["block/vine"]
+
+[[materials]]
+id = 20
+sprites = ["block/*moss_block", "block/*moss_carpet*"]
+
+[[materials]]
+id = 15
+sprites = ["block/*_leaves", "block/*vine*", "block/*kelp*"]
+
+[[materials]]
+id = 8
+sprites = ["block/*fern*", "block/short_grass", "block/tall_grass_*", "block/*seagrass*", "block/*_sapling", "block/*_tulip", "block/*bush*", "block/*orchid", "block/allium", "block/*daisy", "block/azure_bluet", "block/*poppy", "block/dandelion", "block/cornflower", "block/lily_of_the_valley", "block/*orchid_*", "block/*mushroom", "block/oxeye_daisy", "block/*roots", "block/*crop*", "block/*wheat*", "block/*_bottom", "block/sugar_cane", "block/*_flower"]
+
+[[materials]]
+id = 5
+sprites = ["block/*torch*", "block/*lantern*", "block/*candle*_lit", "block/glowstone", "block/shroomlight", "block/end_rod", "block/*froglight*", "block/redstone_lamp_on"]
+
+[[lights]]
+color = [0.36, 0.86, 1.0]
+blocks = ["soul_*"]
+
+[[lights]]
+color = [1.0, 0.71, 0.38]
+blocks = ["*torch", "campfire", "fire", "*candle*", "furnace", "smoker", "blast_furnace", "jack_o_lantern"]
+
+[[lights]]
+color = [1.0, 0.84, 0.57]
+blocks = ["lantern", "*copper_lantern", "glowstone", "redstone_lamp"]
+
+[[lights]]
+color = [1.0, 0.45, 0.13]
+blocks = ["lava", "lava_cauldron", "magma_block"]
+
+[[lights]]
+color = [1.0, 0.67, 0.42]
+blocks = ["shroomlight", "ochre_froglight"]
+
+[[lights]]
+color = [0.72, 1.0, 0.66]
+blocks = ["verdant_froglight", "glow_lichen"]
+
+[[lights]]
+color = [1.0, 0.72, 0.93]
+blocks = ["pearlescent_froglight", "end_rod"]
+
+[[lights]]
+color = [0.62, 0.95, 1.0]
+blocks = ["sea_lantern", "conduit", "beacon", "sea_pickle"]
+
+[[lights]]
+color = [1.0, 0.77, 0.36]
+blocks = ["cave_vines*", "open_eyeblossom"]
+
+[[lights]]
+color = [0.78, 0.48, 1.0]
+blocks = ["*amethyst*", "nether_portal", "crying_obsidian", "respawn_anchor", "enchanting_table", "ender_chest"]
+
+[[lights]]
+color = [1.0, 0.2, 0.14]
+blocks = ["redstone_*", "*redstone_ore"]
+
+[[lights]]
+color = [0.2, 0.82, 0.9]
+blocks = ["sculk*"]

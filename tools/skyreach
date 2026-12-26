@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+src=$repo/mods/skyreach
+case ${1:-pack} in
+  test)
+    mkdir -p target
+    for module in weather lod pack air/mod; do
+      rustc -O --edition 2024 --test -D warnings "$src/mod/src/$module.rs" -o "target/${module%%/*}"
+      "target/${module%%/*}"
+    done
+    exec python3 "$src/shaders/tools/check.py" "${HORIZON_SHADER:-horizon-shader}" ;;
+  pack|native) ;;
+  *) echo "usage: tools/skyreach [test|pack|native]" >&2; exit 2 ;;
+esac
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage/skyreach" dist
+rsync -a --exclude .horizon --exclude target "$src/mod/" "$stage/skyreach/"
+python3 "$src/shaders/tools/bundle.py" "$stage/skyreach/assets/skyreach"
+if [[ ${1:-pack} == native ]]; then
+  "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-25-0342a42 --profile optimized --trust-native-code
+else
+  cd "$stage/skyreach"
+  file=target/horizon-mod/skyreach.hmod
+  # The CLI packages native mixins before handing compilation to the launcher.
+  cargo +1.99.1 horizon-mod build || test -s "$file"
+  cargo +1.99.1 horizon-mod check "$file"
+  cp "$file" "$repo/dist/skyreach.hmod"
+fi

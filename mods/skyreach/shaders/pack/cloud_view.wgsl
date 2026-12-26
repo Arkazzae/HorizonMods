@@ -1,0 +1,56 @@
+// The clouds of the picture, before the world draws: half its size, a different grain every frame, and most of the result
+// taken from the last frame. The sky stage lays them behind the terrain, so edges stay sharp and glass shows them too.
+
+fn ray(uv: vec2<f32>) -> vec3<f32> {
+    let clip = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.5, 1.0);
+    let far = frame.projection_inverse * clip;
+    let near = frame.projection_inverse * vec4<f32>(clip.xy, 1.0, 1.0);
+    return normalize((frame.view_inverse * vec4<f32>(far.xyz / far.w - near.xyz / near.w, 0.0)).xyz);
+}
+
+fn compute(input: ComputeInput) {
+    let size = textureDimensions(cloud_view);
+    let texel = input.cell.xy;
+    if !input.in_bounds || any(texel >= size) { return; }
+    var seen = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    let layer = climate[C_CLOUDS];
+    if cloud_quality == 0u || climate[C_TOP].w <= 0.01 {
+        textureStore(cloud_view, vec2<i32>(texel), seen);
+        return;
+    }
+    // Every frame looks through another corner of the texel (Roberts' R2 sequence, 2018).
+    let turn = f32(frame.frame_index % 64u);
+    let corner = fract(vec2<f32>(0.7548777, 0.5698403) * turn);
+    let direction = ray((vec2<f32>(texel) + corner) / vec2<f32>(size));
+    if direction.y > -0.2 || frame.camera_position.y > layer.x {
+        let dither = fract(hash21(vec2<f32>(texel)) + turn * 0.6180340);
+        let steps = array<u32, 4>(0u, 20u, 34u, 56u)[cloud_quality];
+        let now = clouds(frame.camera_position, direction, CLOUD_REACH, steps, dither);
+        let falling = curtains(frame.camera_position, direction, CLOUD_REACH, dither);
+        // It snows below the clouds: in front of them for whoever stands down there, and behind them for whoever is up here.
+        let up_here = frame.camera_position.y > layer.x;
+        let past = select(vec2<f32>(falling.through, 1.0), vec2<f32>(1.0, now.through), up_here);
+        seen = vec4<f32>(now.light * past.x + falling.light * past.y, now.through * falling.through);
+        // The light of lightning on whatever cloud and snow there is, however much of it this one ray found.
+        let of_cloud = (1.0 - now.through) * past.x + 0.1;
+        let of_snow = (1.0 - falling.through) * past.y;
+        let flash = FLASH * (now.flash * of_cloud + falling.flash * of_snow) / (of_cloud + of_snow);
+        seen = vec4<f32>(seen.rgb + flash * climate[C_FLASH].w * (1.0 - seen.a), seen.a);
+
+        // Where was this piece of cloud a frame ago?
+        let straight = ray((vec2<f32>(texel) + 0.5) / vec2<f32>(size));
+        let before = frame.previous_view_projection * vec4<f32>(straight * now.distance + frame.camera_motion, 1.0);
+        let uv = before.xy / before.w * vec2<f32>(0.5, -0.5) + 0.5;
+        if frame.reset_reasons == 0u && frame.delta_time > 0.0 && before.w > 0.0 && all(uv > vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0)) {
+            var old = textureSampleLevel(cloud_view_previous, linear_sampler, uv, 0.0);
+            // Lightning mustn't lag: the old picture gets as much more or less of it as there is now.
+            old = vec4<f32>(max(old.rgb + flash * (climate[C_FLASH].w - climate[C_BOLT].w) * (1.0 - old.a), vec3<f32>(0.0)), old.a);
+            // One distance can't be right for all of a ray. The more the clouds shift against each other, the less of the old
+            // picture is kept, or edges would trail behind in fast flight.
+            let shift = length(frame.camera_motion) / now.distance * frame.projection[1].y * f32(size.y) * 0.5;
+            let fresh = mix(clamp(1.0 - exp2(-frame.delta_time / 0.11), 0.045, 0.20), 0.60, saturate(shift / 2.5));
+            seen = mix(old, seen, fresh);
+        }
+    }
+    textureStore(cloud_view, vec2<i32>(texel), seen);
+}

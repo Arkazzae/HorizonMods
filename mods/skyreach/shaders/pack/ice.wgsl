@@ -1,0 +1,138 @@
+// Ice of the frozen bay and of the floes, seen from above under the open sky. The texture of the game repeats in every
+// block, which shows badly on a sheet a thousand blocks wide, so here the ice gets the marks real ice has: clear ice with
+// the dark sea under it, cracks and bubbles frozen inside, and snow the wind has laid down in drifts. All of it is drawn in
+// the texels of the game. Ice in caves and in walls keeps its own texture.
+
+struct Ice {
+    color: vec3<f32>,
+    alpha: f32,
+    // How much snow hides the surface, 0-1. Snow mirrors nothing.
+    snow: f32,
+    // Slight unevenness of the bare surface.
+    slope: vec2<f32>,
+}
+
+// Cracks: the borders between the cells of random points (Worley, 1996), which is how a sheet under tension breaks. Not
+// every border has given way, and `wander` keeps them from being straight. `width` is in blocks.
+fn cracks(at: vec2<f32>, size: f32, width: f32, broken: f32) -> f32 {
+    let wander = textureSampleLevel(noise, noise_sampler, at / (size * 7.0), 0.0).rg - 0.5;
+    // Longer than wide, so that long lines run through the sheet and short ones join them.
+    let q = vec2<f32>(dot(at, vec2<f32>(0.83, 0.56)), dot(at, vec2<f32>(-0.56, 0.83)) * 1.7) / size + wander * 0.22;
+    let home = floor(q);
+    var first = vec2<f32>(9.0);
+    var second = vec2<f32>(9.0);
+    var one = vec2<f32>(0.0);
+    var two = vec2<f32>(0.0);
+    for (var i = 0; i < 9; i += 1) {
+        let cell = home + vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
+        let point = cell + 0.15 + 0.7 * hash33(vec3<f32>(cell, size)).xy - q;
+        let far = dot(point, point);
+        if far < first.x {
+            second = first; two = one;
+            first = vec2<f32>(far); one = point;
+        } else if far < second.x {
+            second = vec2<f32>(far); two = point;
+        }
+    }
+    let border = dot(0.5 * (one + two), normalize(two - one)) * size * 0.75;
+    // Both sides of a border agree on whether it is broken.
+    let whole = hash21(floor((q + 0.5 * (one + two)) * 1.3) + size);
+    let grown = textureSampleLevel(noise, noise_sampler, at / (size * 6.0) + 0.21, 0.0).g;
+    return smoothstep(width, width * 0.2, border) * smoothstep(broken + 0.12, broken - 0.12, whole * 0.60 + grown * 0.50);
+}
+
+// The side of a floe: what the sun leaves of its light after a way through ice. Deeper is darker, the edge on top is
+// frosted. The light of the sky adds the blue, so the ice itself leans towards green.
+fn floe_side(input: MaterialInput) -> vec3<f32> {
+    let down = saturate(SEA_LEVEL - world(input.position).y);
+    let own = luma(input.albedo.rgb) / 0.45;
+    let deep = mix(vec3<f32>(0.26, 0.53, 0.64), vec3<f32>(0.05, 0.23, 0.32), sqrt(down)) * mix(1.0, own, 0.5);
+    return mix(deep, vec3<f32>(0.56, 0.78, 0.84), smoothstep(0.22, 0.10, down) * 0.5);
+}
+
+// How high the snow lies on the ice; below 0 it is bare. Drifts are long along the wind that brought them.
+fn snow_height(at: vec2<f32>) -> f32 {
+    let along = dot(at, WAVE_WIND);
+    let across = dot(at, vec2<f32>(-WAVE_WIND.y, WAVE_WIND.x));
+    let wide = textureSampleLevel(noise, noise_sampler, vec2<f32>(along / 190.0, across / 83.0), 0.0).r;
+    let drifts = textureSampleLevel(noise, noise_sampler, vec2<f32>(along / 43.0, across / 12.0) + wide * 0.35, 0.0).r;
+    let ridges = textureSampleLevel(noise, noise_sampler, vec2<f32>(along / 9.0, across / 2.6), 0.0).g;
+    return wide * 0.55 + drifts * 0.50 + (ridges - 0.5) * 0.10 + climate[C_WEATHER].x * 0.10 - 0.60;
+}
+
+// Texels of the game close by, but none smaller than a pixel far away, where they would only flicker.
+fn ice_texel(at: vec2<f32>, distance: f32) -> vec2<f32> {
+    return mix((floor(at * 16.0) + 0.5) / 16.0, at, smoothstep(14.0, 34.0, distance));
+}
+
+// A floe from under water: the light of the sky comes through where no snow lies on it.
+fn floe_below(input: MaterialInput) -> vec3<f32> {
+    let height = snow_height(ice_texel(world(input.position).xz, length(input.position)));
+    return mix(vec3<f32>(0.62, 1.15, 1.25), vec3<f32>(0.20, 0.42, 0.52), smoothstep(-0.02, 0.06, height));
+}
+
+// Bubbles that froze on their way up: small pale discs, crowded in a few places. `shift` is how far the view moves aside
+// for every block it goes down.
+fn bubbles(at: vec2<f32>, shift: vec2<f32>) -> f32 {
+    let crowd = smoothstep(0.62, 0.90, textureSampleLevel(noise, noise_sampler, at / 9.0, 0.0).g);
+    if crowd <= 0.0 { return 0.0; }
+    var sum = 0.0;
+    for (var i = 0u; i < 3u; i += 1u) {
+        let below = 0.10 + 0.22 * f32(i);
+        let q = (at + shift * below) * 9.0;
+        let chance = hash33(vec3<f32>(floor(q), f32(i) + 3.0));
+        let radius = 0.05 + 0.26 * chance.z * chance.z;
+        let far = length(fract(q) - 0.5 - (chance.xy - 0.5) * 0.4);
+        // Light catches their rims.
+        let disc = smoothstep(radius, radius * 0.5, far) * (0.70 + 0.30 * smoothstep(radius * 0.4, radius * 0.9, far));
+        sum = max(sum, disc * step(1.0 - 0.7 * crowd, chance.x) * (1.0 - 0.25 * f32(i)));
+    }
+    return sum;
+}
+
+fn open_ice(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>) -> Ice {
+    let p = world(input.position).xz;
+    let distance = length(input.position);
+    let texel = ice_texel(p, distance);
+    let close = smoothstep(34.0, 14.0, distance);
+
+    // What is frozen in moves against the surface as you walk past.
+    let inward = refract(-view, normal, 0.76);
+    let shift = inward.xz / max(-inward.y, 0.2);
+    let milky = smoothstep(0.45, 0.95, textureSampleLevel(noise, noise_sampler, p / 37.0 + 0.37, 0.0).r);
+    var line = 0.0;
+    var dots = 0.0;
+    if distance < 90.0 {
+        // Never thinner than a pixel, but paler instead.
+        let pixel = distance * 0.0016 / max(view.y, 0.06);
+        let wide = 0.030 + pixel;
+        let fade = 0.030 / wide * smoothstep(90.0, 45.0, distance);
+        line = cracks(p + shift * 0.05, 9.7, wide, 0.62) * (0.35 + 0.65 * fade);
+        // A crack goes down as a pale sheet, seen from the side.
+        line = max(line, cracks(p + shift * 0.30, 9.7, 0.20 + pixel, 0.62) * 0.26 * fade);
+        line = max(line, cracks(p + shift * 0.20 + 31.0, 3.4, wide * 0.6, 0.46) * 0.50 * fade);
+        dots = bubbles(p, shift) * close;
+    }
+
+    var ice: Ice;
+    ice.color = mix(vec3<f32>(0.020, 0.075, 0.105), vec3<f32>(0.13, 0.27, 0.34), milky);
+    ice.alpha = mix(0.34, 0.62, milky);
+    let pale = max(line, dots * 0.5);
+    ice.color = mix(ice.color, vec3<f32>(0.62, 0.76, 0.83), pale * 0.85);
+    ice.alpha = mix(ice.alpha, 0.92, pale);
+
+    // One kind of snow: thin at its edge, where the ice still darkens it, thick and white a step further in.
+    let height = snow_height(texel);
+    ice.snow = smoothstep(0.0, 0.012 + 0.0009 * distance, height);
+    let thick = smoothstep(0.0, 0.075, height);
+    // The side of a drift that faces the light is brighter.
+    let from_light = normalize(climate[C_LIGHT_FROM].xz + vec2<f32>(1e-4, 0.0));
+    let relief = clamp((height - snow_height(texel + from_light * 0.19)) * 9.0, -1.0, 1.0);
+    let grain = (hash21(floor(p * 16.0)) - 0.5) * 0.05 * close;
+    let white = mix(vec3<f32>(0.56, 0.68, 0.79), vec3<f32>(0.80, 0.84, 0.89), thick) * (1.0 + 0.16 * relief + grain);
+    ice.color = mix(ice.color, white, ice.snow);
+    ice.alpha = mix(ice.alpha, 1.0, ice.snow);
+    let bump = textureSampleLevel(noise, noise_sampler, p / 17.0, 0.0).rg - 0.5;
+    ice.slope = bump * 0.020;
+    return ice;
+}

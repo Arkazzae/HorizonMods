@@ -1,0 +1,11 @@
+shadow_resolution=1
+shadow_distance=2
+shadow_softness=1
+entity_shadows=1
+nooks=1
+water_quality=3
+cloud_quality=2
+aurora_quality=2
+mist_quality=2
+temporal=1
+smooth_edges=1

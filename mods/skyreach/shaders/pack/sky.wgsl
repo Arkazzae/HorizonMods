@@ -1,0 +1,92 @@
+// The polar sky: gradient, stars, aurora, a square sun and moon, and the halo of diamond dust. Port of the `sky`
+// shader of art/vibe/engine.js. Underground the gradient is the fog of the layer, so holes in the terrain don't glow.
+
+fn stars(direction: vec3<f32>) -> f32 {
+    let grid = vec2<f32>(atan2(direction.x, -direction.z) * 60.0, direction.y * 70.0);
+    let cell = floor(grid);
+    let seed = hash21(cell + 113.0);
+    if seed <= 0.975 { return 0.0; }
+    let twinkle = 0.6 + 0.4 * sin(frame.time * 2.0 + seed * 900.0);
+    let from_center = abs(fract(grid) - 0.5);
+    return twinkle * step(max(from_center.x, from_center.y), 0.13) * (seed - 0.97) * 40.0 * smoothstep(0.0, 0.12, direction.y);
+}
+
+struct Plane { at: vec2<f32>, facing: f32 }
+
+// Where a view ray meets the plane that carries a body of the sky, in units of its distance.
+fn plane_of(direction: vec3<f32>, body: vec3<f32>) -> Plane {
+    let facing = dot(direction, body);
+    let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), body) + vec3<f32>(0.0, 0.0, 1e-5));
+    let up = cross(body, right);
+    return Plane(vec2<f32>(dot(direction, right), dot(direction, up)) / max(facing, 1e-3), facing);
+}
+
+fn sun(direction: vec3<f32>) -> vec3<f32> {
+    let disc = climate[C_GLOW].w;
+    let plane = plane_of(direction, climate[C_SUN].xyz);
+    if disc <= 0.0 || plane.facing <= 0.0 { return vec3<f32>(0.0); }
+    let p = plane.at;
+    let texel = abs(floor(p * 90.0) + 0.5) / 90.0;
+    let m = max(texel.x, texel.y);
+    let shine = step(m, 0.05) * 7.0 + step(m, 0.075) * 0.5 + 0.22 * exp(-length(p) * 7.0);
+    var color = climate[C_SUN_COLOR].rgb * shine;
+
+    let dust = climate[C_SHAFTS].w;
+    if dust > 0.0 {
+        // Ice plates bend light by 22 degrees, red the least. Plates that fall flat gather it left and right of the sun
+        // into sun dogs, and their faces mirror it into a pillar above and below.
+        let angle = acos(min(plane.facing, 1.0));
+        let ring = vec3<f32>(bell(angle - 0.375, 0.016), bell(angle - 0.388, 0.018), bell(angle - 0.402, 0.022));
+        let dog = vec2<f32>((abs(p.x) - 0.404) * 34.0, p.y * 15.0);
+        let pillar = 0.5 * exp(-abs(p.x) * 46.0) * exp(-abs(p.y) * 4.5);
+        let circle = 0.12 * exp(-abs(p.y) * 70.0) * exp(-abs(p.x) * 1.6);
+        color += climate[C_SUN_COLOR].rgb * dust * (ring * 0.3 + vec3<f32>(1.0, 0.8, 0.6) * exp(-dot(dog, dog)) * 1.3 + pillar + circle);
+    }
+    return color * disc;
+}
+
+fn moon(direction: vec3<f32>) -> vec3<f32> {
+    let disc = climate[C_BELT].w;
+    let plane = plane_of(direction, climate[C_MOON].xyz);
+    if disc <= 0.0 || plane.facing <= 0.0 { return vec3<f32>(0.0); }
+    let p = plane.at;
+    let texel = floor(p * 110.0);
+    let m = max(abs(texel.x + 0.5), abs(texel.y + 0.5)) / 110.0;
+    let face = 0.75 + 0.35 * hash21(floor(texel / 2.0) + 57.0);
+    var color = step(m, 0.04) * vec3<f32>(0.95, 1.0, 1.12) * face * 1.3 + vec3<f32>(0.5, 0.62, 0.9) * 0.1 * exp(-length(p) * 9.0);
+    let dust = climate[C_SHAFTS].w;
+    color += vec3<f32>(0.5, 0.6, 0.85) * 0.16 * dust * bell(acos(min(plane.facing, 1.0)) - 0.388, 0.02);
+    return color * disc;
+}
+
+fn sky(input: SkyInput) -> vec4<f32> {
+    let d = input.direction;
+    var color = sky_gradient(d);
+    if d.y > 0.0 && climate[C_SUN].w > 0.0 {
+        color += stars(d) * climate[C_SUN].w;
+    }
+    if aurora_quality > 0u && d.y > 0.02 && climate[C_MOON].w > 0.0 {
+        let dither = fract(hash31(floor(d * 900.0)) + select(0.0, f32(frame.frame_index % 32u), temporal) * 0.6180340);
+        color += aurora(d, dither) * climate[C_MOON].w * aurora_brightness;
+    }
+    if d.y > -0.03 {
+        let above = smoothstep(-0.03, 0.02, d.y);
+        color += (sun(d) + moon(d)) * above;
+    }
+    if climate[C_TOP].w > 0.01 && frame.eye_in != 1u {
+        let high = cirrus(d);
+        color = color * (1.0 - high.a) + high.rgb;
+        // The clouds of this frame, drawn before the world at half its size.
+        let clip = frame.projection * frame.view * vec4<f32>(d, 0.0);
+        if cloud_quality > 0u && clip.w > 0.0 {
+            let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+            let low = textureSampleLevel(cloud_view, noise_sampler, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
+            color = color * low.a + low.rgb;
+        }
+    }
+    let engine = engine_fog_only();
+    if engine > 0.0 {
+        color = mix(color, frame.fog_color, engine);
+    }
+    return vec4<f32>(color, 1.0);
+}

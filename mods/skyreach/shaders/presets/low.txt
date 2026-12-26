@@ -1,0 +1,13 @@
+shadow_resolution=0
+shadow_distance=0
+shadow_softness=0
+entity_shadows=0
+nooks=0
+water_quality=0
+cloud_quality=1
+aurora_quality=1
+mist_quality=0
+temporal=0
+smooth_edges=1
+lamp_relief=0
+lamp_halos=0

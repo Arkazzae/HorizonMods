@@ -1,0 +1,57 @@
+// Second half of the lamp grid: remembers the glowing cells, lets their colour spread, one cell a frame, and tells
+// climate.wgsl which lamps are the nearest.
+
+fn moved(cell: vec3<i32>) -> vec3<i32> {
+    // The grid follows the camera, so last frame's cell may have had another place.
+    return cell + vec3<i32>(climate[C_GRID].xyz - climate[C_GRID_BEFORE].xyz);
+}
+
+fn spread_at(cell: vec3<i32>) -> vec4<f32> {
+    if !in_grid(cell) { return vec4<f32>(0.0); }
+    return textureLoad(lamp_tint_previous, grid_texel(cell), 0);
+}
+
+fn compute(input: ComputeInput) {
+    if !input.in_bounds || colored_lamps <= 0.0 || frame.min_y == -64 { return; }
+    let texel = vec2<i32>(input.cell.xy);
+    let cell = grid_cell(texel);
+    let old = moved(cell);
+
+    var source = vec4<f32>(0.0);
+    var middle = vec4<f32>(0.0);
+    if in_grid(old) {
+        source = textureLoad(lamp_source_previous, grid_texel(old), 0);
+        middle = textureLoad(lamp_source_previous, grid_texel(old) + vec2<i32>(0, 128), 0);
+    }
+
+    let index = grid_slot(cell);
+    var seen: array<f32, 10>;
+    for (var i = 0u; i < 10u; i += 1u) {
+        seen[i] = f32(atomicLoad(&lamp_seen[index + i]));
+        atomicStore(&lamp_seen[index + i], 0u);
+    }
+    if seen[3] > 0.0 {
+        let color = vec4<f32>(vec3<f32>(seen[0], seen[1], seen[2]) / (seen[3] * 255.0), seen[4] / 15.0);
+        source = mix(source, color, select(0.12, 1.0, source.a < 0.05));
+        let place = vec3<f32>(seen[6], seen[7], seen[8]) / (seen[9] * 255.0);
+        // The light of a lamp seen for the first time comes up within half a second.
+        middle = vec4<f32>(mix(middle.xyz, place, select(0.06, 1.0, middle.w <= 0.0)), min(middle.w + frame.delta_time * 2.0 + 0.002, 1.0));
+    } else if seen[5] > 0.0 {
+        // Looked there and saw no light. A lamp gone out fades, a small one that the net missed stays.
+        source *= 1.0 - 0.004 * min(seen[5], 4.0);
+    }
+    if source.a < 0.05 { middle.w = 0.0; }
+    textureStore(lamp_source, texel, source);
+    textureStore(lamp_source, texel + vec2<i32>(0, 128), middle);
+
+    if source.a > 0.12 && middle.w > 0.0 {
+        let place = (climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL;
+        let near = u32(clamp(4095.0 - length(place - frame.camera_position) * 32.0, 1.0, 4095.0));
+        atomicMax(&lamp_seen[nearest_slot(cell, climate[C_GRID].xyz)], (near << 15u) | grid_index(cell));
+    }
+
+    var around = spread_at(old + vec3<i32>(1, 0, 0)) + spread_at(old - vec3<i32>(1, 0, 0));
+    around += spread_at(old + vec3<i32>(0, 1, 0)) + spread_at(old - vec3<i32>(0, 1, 0));
+    around += spread_at(old + vec3<i32>(0, 0, 1)) + spread_at(old - vec3<i32>(0, 0, 1));
+    textureStore(lamp_tint, texel, around / 6.0 * 0.82 + vec4<f32>(source.rgb * source.a, source.a));
+}

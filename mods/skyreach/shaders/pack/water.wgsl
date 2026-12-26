@@ -1,0 +1,360 @@
+// Water, worked out the way light really meets it:
+//   - the surface is a sum of waves (waves.wgsl, ripples.wgsl), and what is too small for a pixel makes it rougher,
+//   - Fresnel's equations split light into what is mirrored and what goes in,
+//   - what goes in bends, loses its red first (Beer and Lambert's law) and picks up the colour of the water on the way,
+//   - the floor is covered with the light the waves gather,
+//   - the sun is mirrored by many small facets at once, which makes the glittering road below it.
+
+override water_mirror: bool = false;
+override water_foam: bool = true;
+
+const WATER_INDEX: f32 = 1.333;
+
+// Share of light that water mirrors, averaged over both polarisations. `ratio` is the index ahead over the one here.
+fn water_fresnel(cosine: f32, ratio: f32) -> f32 {
+    let c = saturate(cosine);
+    let g2 = ratio * ratio - 1.0 + c * c;
+    // From below, past 48.6 degrees, nothing gets out.
+    if g2 <= 0.0 { return 1.0; }
+    let g = sqrt(g2);
+    let a = (g - c) / (g + c);
+    let b = (c * (g + c) - 1.0) / (c * (g - c) + 1.0);
+    return 0.5 * a * a * (1.0 + b * b);
+}
+
+// The sun or moon in a surface whose slopes scatter by `rough` (mean square): the GGX lobe (Walter and others, 2007).
+fn glitter(normal: vec3<f32>, view: vec3<f32>, from_light: vec3<f32>, rough: f32) -> f32 {
+    let facing_light = dot(normal, from_light);
+    if facing_light <= 0.0 { return 0.0; }
+    let halfway = normalize(view + from_light);
+    // The disc itself is about three degrees wide.
+    let a2 = clamp(rough + 0.0016, 0.0016, 0.25);
+    let nh = saturate(dot(normal, halfway));
+    let d = nh * nh * (a2 - 1.0) + 1.0;
+    let nv = max(dot(normal, view), 0.04);
+    let shadowing = 0.5 / mix(2.0 * facing_light * nv, facing_light + nv, sqrt(a2));
+    return a2 / (d * d) * shadowing * facing_light * water_fresnel(dot(view, halfway), WATER_INDEX);
+}
+
+// Facets too small for the pixel flash one by one as they turn through the light. How bright they are together compared to
+// their average: dots that light up and die on their own, about as large as a pixel at every distance.
+fn sparks(at: vec2<f32>, along: vec2<f32>, across: vec2<f32>) -> f32 {
+    let size = log2(max(sqrt(length(along) * length(across)) * 2.6, 0.012));
+    var sum = 0.0;
+    for (var i = 0u; i < 2u; i += 1u) {
+        let level = floor(size) + f32(i);
+        // Every size of dots lies turned its own way, and its rows are shifted, so no net shows.
+        let angle = level * 2.4 + 0.7;
+        var q = vec2<f32>(dot(at, vec2<f32>(cos(angle), sin(angle))), dot(at, vec2<f32>(-sin(angle), cos(angle)))) / exp2(level);
+        q.x += hash21(vec2<f32>(floor(q.y), level)) * 17.0;
+        let chance = hash33(vec3<f32>(floor(q), level + 40.0));
+        let flash = pow(0.5 + 0.5 * sin(frame.time * (2.0 + 3.0 * chance.z) + chance.x * 6.2831853), 10.0) * 5.7;
+        let off = fract(q) - 0.5 - (chance.yz - 0.5) * 0.7;
+        sum += flash * exp(-dot(off, off) * 9.0) * 2.95 * select(1.0 - fract(size), fract(size), i == 1u);
+    }
+    return mix(1.0, sum, 0.80);
+}
+
+// Where the ocean under the ground ends, 1000 m down.
+const OCEAN_LEVEL: f32 = -32.0;
+
+struct Behind { color: vec3<f32>, position: vec3<f32>, sky: bool }
+
+// The picture behind the water at a place of the screen, and where in the world that is.
+fn behind_at(uv: vec2<f32>) -> Behind {
+    let inside = clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9995));
+    let texel = vec2<i32>(inside * frame.resolution);
+    let depth = textureLoad(opaque_depth, texel, 0);
+    let place = vec2<f32>(inside.x * 2.0 - 1.0, 1.0 - inside.y * 2.0) - frame.jitter;
+    let eye = frame.projection_inverse * vec4<f32>(place, max(depth, 1e-6), 1.0);
+    let position = (frame.view_inverse * vec4<f32>(eye.xyz / eye.w, 0.0)).xyz;
+    return Behind(textureLoad(opaque_color, texel, 0).rgb, position, depth <= 0.0);
+}
+
+fn screen_of(position: vec3<f32>) -> vec2<f32> {
+    let clip = frame.projection * frame.view * vec4<f32>(position, 1.0);
+    return (clip.xy / max(clip.w, 0.01) + frame.jitter) * vec2<f32>(0.5, -0.5) + 0.5;
+}
+
+// Threads of foam: two sheets of ridged noise that slide over each other.
+fn lace(at: vec2<f32>) -> f32 {
+    let t = frame.time * 0.05;
+    let one = textureSampleLevel(noise, noise_sampler, at / 7.0 + vec2<f32>(t, t * 0.6), 0.0).b;
+    let two = textureSampleLevel(noise, noise_sampler, at / 4.3 - vec2<f32>(t * 0.7, -t), 0.0).b;
+    let fine = textureSampleLevel(noise, noise_sampler, at / 1.9 + vec2<f32>(-t, t), 0.0).g;
+    return saturate(one * two * 1.5) * (0.55 + 0.75 * fine);
+}
+
+// Falling water: ropes that hang from the edge, tear into strands and fill with air. `side` is the place along the wall.
+// The higher the result, the whiter it is.
+fn veil(side: f32, height: f32, detail: f32) -> f32 {
+    let t = frame.time;
+    let sway = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.11, height * 0.021 + t * 0.10), 0.0).r - 0.5;
+    let s = side + sway * 0.38;
+    let ropes = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.21, height * 0.013 + t * 0.085), 0.0).r;
+    let strands = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.62 + 0.3, height * 0.034 + t * 0.235), 0.0).g;
+    let threads = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.55 + 0.7, height * 0.085 + t * 0.62), 0.0).g;
+    let drops = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 3.1, height * 0.42 + t * 3.1), 0.0).b;
+    // Broad sheets and thin places keep a wide fall from looking like a comb.
+    let sheets = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.043 + 0.4, height * 0.0045 + t * 0.03), 0.0).r - 0.5;
+    return ropes * 0.52 + strands * 0.40 + 0.06 + sheets * 0.42 + (threads - 0.5) * 0.34 * detail + (drops - 0.5) * 0.10 * detail;
+}
+
+// Light on the floor under water: 1 on average, more where waves gather the sun or the light of lamps close to the water.
+fn floor_light(position: vec3<f32>, depth: f32, light: Lit, near: vec3<f32>, sea: Sea) -> f32 {
+    let all = max(luma(light.total), 1e-3);
+    let gathered = saturate(luma(light.direct) / all * 1.15 + luma(near) / all * 0.6);
+    if gathered < 0.02 || depth > 26.0 { return 1.0; }
+    let from_light = select(climate[C_LIGHT_FROM].xyz, vec3<f32>(0.520, 0.720, 0.460), climate[C_CEILING].r > 0.0);
+    return mix(1.0, caustics(world(position), depth, from_light, sea), gathered);
+}
+
+fn water(input: MaterialInput) -> vec4<f32> {
+    let p = world(input.position);
+    let distance = length(input.position);
+    let view = -input.position / max(distance, 1e-3);
+    let under = frame.eye_in == 1u;
+    let lying = abs(input.normal.y) > 0.35;
+    // The sea under a floe or beside one. Ice is clear, so these faces show through it, but there is no air between the
+    // two: nothing to mirror and nothing that ripples.
+    let sealed = false;
+    // From below only the ice itself is there to see.
+    if sealed && under { return vec4<f32>(0.0); }
+
+    // ---- The surface ----
+    // The sides of a pixel on the water: narrow across the view and long along it.
+    let pixel = distance * 2.0 / (frame.projection[1][1] * frame.resolution.y);
+    let ahead = normalize(input.position.xz + vec2<f32>(1e-5, 0.0));
+    let along = ahead * pixel / max(abs(view.y), 0.025);
+    let across = vec2<f32>(-ahead.y, ahead.x) * pixel;
+    var sea = Sea(climate[C_WAVES].z * wave_height, climate[C_WAVES].y);
+    let open = climate[C_WAVES].x;
+    var normal = input.normal;
+    var ripple = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0);
+    var rushing = 0.0;
+    var foot = 0.0;
+    var white = 0.0;
+    var round_ = 1.0;
+    if sealed {
+        ripple.lost = 0.0;
+    } else if lying {
+        // Flowing water leans downhill and carries its waves along.
+        let lean = input.normal.xz * sign(input.normal.y);
+        let flow = length(lean);
+        // The corners of the blocks ride the swell, so the triangles of the sea lean too. That is no current.
+        let calm = SEA_LEVEL - 0.111;
+        let riding = abs(p.y - calm) < 0.75 && input.light.y > 0.25;
+        rushing = select(smoothstep(0.02, 0.25, flow), 0.0, riding);
+        // Still water ends a ninth below the top of its block. It only stands higher right beside water that falls into it.
+        if !riding { foot = smoothstep(0.885, 0.985, fract(p.y - 0.012)); }
+        let carried = p.xz - lean / max(flow, 1e-3) * frame.time * 2.6 * rushing;
+        sea.steep = sea.steep * (1.0 + rushing * 1.5) + foot * 0.16;
+        ripple = waves(carried, sea, along, across, water_quality > 1u);
+        let downhill = lean * rushing;
+        let up = normalize(vec3<f32>(downhill.x - ripple.slope.x, max(sqrt(1.0 - min(dot(downhill, downhill), 0.8)), 0.3), downhill.y - ripple.slope.y));
+        normal = up * sign(input.normal.y);
+    } else {
+        let side = select(p.x, p.z, abs(input.normal.x) > 0.5);
+        let detail = 1.0 / (1.0 + distance * 0.02);
+        white = veil(side, p.y, detail);
+        let bump = vec2<f32>(veil(side + 0.06, p.y, detail), veil(side, p.y + 0.25, detail)) - white;
+        let tilt = -bump * vec2<f32>(4.0, 1.2) * detail;
+        normal = normalize(input.normal + vec3<f32>(tilt.x * abs(input.normal.z), tilt.y, tilt.x * abs(input.normal.x)));
+        // The ropes are round: their sides turn away from the light above.
+        round_ = 1.0 + clamp(bump.x * 2.5 + bump.y * 1.5, -0.30, 0.30);
+        ripple.lost = 0.03;
+        rushing = 1.0;
+    }
+    // A wave that leans away from the eye would show its back.
+    let away = dot(normal, view);
+    if away < 0.02 { normal = normalize(normal + view * (0.02 - away)); }
+    let facing = saturate(dot(normal, view));
+
+    // Shadows of lamps lie on the bottom, on the water itself they are faint.
+    lamps_quick(1.0);
+    let light = lit_surface(input.position, vec3<f32>(0.0, 1.0, 0.0), input.light, 1.0, 0.0, input.screen);
+    lamps_exact();
+    let near = lamp_light(input.position, input.light.x);
+    let from_light = climate[C_LIGHT_FROM].xyz;
+    let sun_light = climate[C_LIGHT].rgb * light.reach;
+    // The ocean under the ground is black, from the port as well as from the cave above it. The climate only knows where the
+    // eye is, and up there it is still that of the Inner Earth with its bright turquoise lakes.
+    let abyss = p.y < OCEAN_LEVEL + 0.5;
+    let own = select(climate[C_WATER].rgb, vec3<f32>(0.0025, 0.0110, 0.0155), abyss);
+    let murk = select(0.035, 0.11, abyss);
+    let loss = climate[C_WATER_LOSS].rgb;
+    let body = own * (0.30 + 1.5 * light.total);
+
+    if under { return vec4<f32>(water_from_below(input, view, normal, ripple, near), 1.0); }
+
+    // ---- What it mirrors ----
+    // How much the facets inside the pixel lean along one axis. The lower the view, the more of those that lean towards
+    // the eye fill it: the mean of what is seen, for slopes that scatter like a bell curve (a fit of the integral).
+    let tilt = sqrt(ripple.lost * 0.5);
+    let steps = facing / max(tilt, 1e-4);
+    let leaning = tilt / (steps + 0.8 * exp(-steps));
+    let toward = normalize(view - normal * (facing - 1e-4));
+    let shown = normalize(normal + toward * leaning);
+    var share = water_fresnel(dot(shown, view), WATER_INDEX);
+    var reflected = vec3<f32>(0.0);
+    if sealed {
+        share = 0.0;
+    } else {
+        let straight = reflect(-view, shown);
+        let grain = moving_noise(input.screen * frame.resolution);
+        if water_quality > 1u {
+            reflected = mirrored_rough(straight, tilt, facing, grain, input.light, near);
+        } else {
+            reflected = mirrored_air(normalize(vec3<f32>(straight.x, abs(straight.y), straight.z)), input.light, near);
+        }
+        if water_mirror && frame.has_reflection == 1u && lying && abs(p.y - frame.water_plane) < 0.7 {
+            let seen = textureSampleLevel(reflection, reflection_sampler, input.screen - ripple.slope * 0.12 / (1.0 + distance * 0.05), 0.0);
+            reflected = mix(reflected, seen.rgb, seen.a);
+        } else if water_quality > 1u && share > 0.015 {
+            // Rays into the picture leave a rough surface in all directions it allows. The noise is smoothed over time.
+            let turn = grain * 6.2831853;
+            let spread = vec3<f32>(cos(turn), 0.0, sin(turn)) * tilt * 0.8 * fract(grain * 7.13);
+            var way = reflect(-view, normalize(shown + spread));
+            way.y = max(way.y, 0.01);
+            way = normalize(way);
+            let seen = on_screen(input.position, way, fract(grain * 3.7));
+            // Far away and straight down there is nothing to see of it.
+            let near_enough = smoothstep(100.0, 70.0, distance) * smoothstep(0.021, 0.035, share);
+            if rays_mirror() && seen.share < 0.98 && near_enough > 0.0 {
+                // The waves move the surface up and down, the rays only know it at rest.
+                let above = input.position + vec3<f32>(0.0, 0.03 + 0.3 * open * saturate(wave_height), 0.0);
+                let beyond = ray_mirror(above, way, input.screen, share * (1.0 - seen.share));
+                reflected = mix(reflected, beyond.color, beyond.share * near_enough);
+            }
+            reflected = mix(reflected, seen.color, seen.share);
+        }
+    }
+
+    // ---- What shines through ----
+    var color: vec3<f32>;
+    var alpha = 1.0;
+    var deep = 3.0;
+    // How far the straight view ray goes on under water.
+    var way = 3.0;
+    if water_quality == 0u {
+        color = body;
+        alpha = mix(0.80, 1.0, share);
+    } else {
+        // Straight on nothing moves, so blocks under water stay where they are. Only the waves bend the picture.
+        let straight = behind_at(input.screen);
+        way = length(straight.position - input.position);
+        var floor_seen = straight;
+        if lying && !sealed {
+            let flat_way = refract(-view, vec3<f32>(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
+            let broad = mix(ripple.slope, ripple.broad, 0.75);
+            let bent_way = refract(-view, normalize(vec3<f32>(-broad.x, 1.0, -broad.y)), 1.0 / WATER_INDEX);
+            let moved = behind_at(screen_of(straight.position + (bent_way - flat_way) * min(way, 9.0)));
+            // Not the things in front of the water, nor those that stand above it.
+            if dot(moved.position, -view) > distance - 0.05 && (moved.sky || moved.position.y < input.position.y + 0.05) { floor_seen = moved; }
+        }
+        var path = select(clamp(length(floor_seen.position - input.position), 0.0, 90.0), 90.0, floor_seen.sky);
+        deep = select(max(input.position.y - floor_seen.position.y, 0.0), 90.0, floor_seen.sky);
+        if !lying && !sealed {
+            // Falling water is a block thick, whatever lies behind it, and full of small bubbles.
+            path = min(path, 1.2);
+            deep = 0.0;
+        }
+        var picture = floor_seen.color;
+        if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
+        // Light came down through the water before it came back up to the eye.
+        let clear = exp(-loss * (path + deep * 0.6) - murk * path);
+        let filled = 1.0 - exp(-(loss * 0.45 + 0.085) * path);
+        color = picture * clear + body * filled;
+    }
+
+    // Light that enters the back of a wave leaves through its crest, greener than the deep because it went a shorter way.
+    let against = pow(saturate(dot(-view, normalize(vec3<f32>(from_light.x, 0.12, from_light.z)))), 3.0);
+    // High seas approach the full light, they don't hit it: a flat top would show as a patch with an edge.
+    let lifted = max(0.30 + ripple.height * 2.6 + dot(ripple.slope, -ahead) * 1.6, 0.0);
+    let crest = select(lifted, 1.0 - 0.45 * exp((0.55 - lifted) / 0.45), lifted > 0.55);
+    if !sealed {
+        let thin = own * mix(vec3<f32>(1.0), vec3<f32>(1.5, 1.6, 1.30), open);
+        let through = sun_light * (0.35 + 2.2 * against) + climate[C_SKY_LIGHT].rgb * input.light.y * 0.8;
+        color += through * thin * crest * crest * 1.05 * smoothstep(0.2, 2.0, deep);
+        // The lamps of the Inner Earth shine from above, so there the light only shifts between crests and troughs.
+        color += climate[C_CEILING].rgb * own * (crest * crest - 0.12) * 0.9 * smoothstep(0.2, 2.0, deep);
+    }
+    color = mix(color, reflected, share);
+
+    // ---- Foam ----
+    if water_foam && water_quality > 0u && !sealed {
+        var foam = 0.0;
+        if lying {
+            let threads = lace(p.xz + ripple.slope * 0.8);
+            // A thin torn seam where the water meets something, moving in and out. Still pools have next to none.
+            let lap = 0.20 + 0.08 * sin(frame.time * 0.8 + dot(p.xz, vec2<f32>(0.31, 0.23))) + ripple.height * 0.3;
+            let shore = 1.0 - smoothstep(0.0, max(lap * mix(0.7, 2.4, open), 0.04), way);
+            foam = shore * smoothstep(0.16, 0.55, threads + shore * 0.25) * mix(0.45, 1.0, open);
+            // White horses, in a storm only.
+            // They break where the crests are, and trail torn threads behind.
+            let breaking = smoothstep(0.75, 1.05, crest * 0.85 + (threads - 0.35) * 0.55);
+            foam = max(foam, climate[C_WAVES].w * saturate(wave_height) * breaking * (0.35 + 0.65 * threads));
+        }
+        var pale = light.total + vec3<f32>(0.01);
+        if lying {
+            let streaks = textureSampleLevel(noise, noise_sampler, p.xz * 0.23, 0.0).g;
+            foam = max(foam, rushing * smoothstep(0.62, 0.95, streaks) * 0.6);
+            if foot > 0.0 {
+                // Where a fall lands the water boils: churned white at the fall, torn into rings further out.
+                let t = frame.time;
+                let boil = textureSampleLevel(noise, noise_sampler, p.xz * 0.31 + vec2<f32>(t * 0.13, -t * 0.09), 0.0).r
+                    + textureSampleLevel(noise, noise_sampler, p.xz * 0.74 - vec2<f32>(t * 0.21, t * 0.17), 0.0).g;
+                foam = max(foam, smoothstep(0.75, 1.25, boil * 0.5 + foot * 0.85) * 0.95);
+                pale = mix(pale, luma(pale) * vec3<f32>(0.84, 0.99, 1.02) + body * 0.35, smoothstep(0.0, 0.3, foot));
+            }
+        } else {
+            // Thin water between the ropes is clear, the ropes are full of air.
+            foam = 0.10 + 0.86 * smoothstep(0.34, 0.74, white);
+            pale = pale * round_ * vec3<f32>(0.86, 0.97, 1.0) * (0.72 + 0.45 * smoothstep(0.40, 0.95, white)) + body * 0.35;
+        }
+        color = mix(color, pale * 0.80, saturate(foam) * 0.88);
+    }
+
+    // ---- The sun's road ----
+    if !sealed {
+        // Behind clouds the sun and the moon have no disc to mirror, only a bright place in the sky.
+        let disc = select(climate[C_BELT].w, climate[C_GLOW].w, climate[C_SUN_COLOR].w > 0.5);
+        var shine = min(glitter(normal, view, from_light, ripple.lost), 24.0);
+        if water_quality > 1u && shine > 0.02 { shine *= mix(1.0, sparks(p.xz, along, across), smoothstep(0.02, 0.30, shine)); }
+        color += sun_light * shine * climate[C_TOP].w * saturate(0.03 + disc);
+        // While the light of the day hands over to that of the night both are dark, but the sun still stands on the horizon.
+        let sun = climate[C_SUN].xyz;
+        let day = select(0.0, luma(climate[C_LIGHT].rgb), climate[C_SUN_COLOR].w > 0.5);
+        let dusk = climate[C_GLOW].w * climate[C_TOP].w * smoothstep(-0.05, 0.02, sun.y) * (1.0 - smoothstep(0.0, 0.40, day)) * smoothstep(0.5, 0.95, input.light.y);
+        if dusk > 0.01 {
+            var last = min(glitter(normal, view, normalize(vec3<f32>(sun.x, max(sun.y, 0.02), sun.z)), ripple.lost), 24.0);
+            if water_quality > 1u && last > 0.02 { last *= mix(1.0, sparks(p.xz, along, across), smoothstep(0.02, 0.30, last)); }
+            color += climate[C_SUN_COLOR].rgb * last * dusk;
+        }
+        if climate[C_CEILING].r > 0.0 {
+            color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.01), 8.0) * 0.6;
+        }
+    }
+    return vec4<f32>(fogged(color, input.position), alpha);
+}
+
+// Looking up from under water: a round window with the whole sky in it, and around it the underside mirrors the deep.
+fn water_from_below(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, ripple: Waves, near: vec3<f32>) -> vec3<f32> {
+    let facing = saturate(dot(normal, view));
+    let share = water_fresnel(facing, 1.0 / WATER_INDEX);
+    var inside = climate[C_FOG].rgb * 0.9 + near * climate[C_WATER].rgb;
+    if water_quality > 1u {
+        let seen = on_screen(input.position, reflect(-view, normal), moving_noise(input.screen * frame.resolution));
+        inside = mix(inside, seen.color, seen.share);
+    }
+    if share > 0.995 { return fogged(inside, input.position); }
+    let out_way = refract(-view, normal, WATER_INDEX);
+    let shift = ripple.slope * 0.35 / (1.0 + length(input.position) * 0.12);
+    let outside = behind_at(input.screen + shift);
+    var above = outside.color;
+    if outside.sky && climate[C_SURFACE].x > 0.0 {
+        let body = saturate(dot(out_way, climate[C_LIGHT_FROM].xyz));
+        above = mirrored_sky(out_way) + climate[C_LIGHT].rgb * (smoothstep(0.996, 0.999, body) * 6.0 + pow(body, 60.0) * 0.8);
+    }
+    return fogged(mix(above, inside, share), input.position);
+}

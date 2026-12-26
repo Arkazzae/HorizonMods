@@ -1,0 +1,242 @@
+//! A moving 4096-block window. Columns are stored by world cell modulo SIDE,
+//! so moving one cell only replaces the strip that entered the window.
+mod flow;
+mod pressure;
+mod water;
+
+const SIDE: usize = 64;
+const LEVELS: usize = 10;
+const AREA: usize = SIDE * SIDE;
+const CELLS: usize = AREA * LEVELS;
+const CUBE: f32 = 64.;
+const DT: f32 = 4.;
+const WARMTH: f32 = 267.;
+type Field = Vec<f32>;
+fn at(level: usize, z: usize, x: usize) -> usize {
+    (level * SIDE + z) * SIDE + x
+}
+fn column(x: i32, z: i32) -> usize {
+    z.rem_euclid(SIDE as i32) as usize * SIDE + x.rem_euclid(SIDE as i32) as usize
+}
+
+pub struct Air {
+    center: Option<[i32; 2]>,
+    warm: Field,
+    vapor: Field,
+    cloud: Field,
+    drops: Field,
+    wind: [Field; 3],
+    courant: [Field; 3],
+    next: [Field; 3],
+    pressure: pressure::Pressure,
+    flux: Field,
+    fallen: Field,
+    map: Vec<u32>,
+    stage: usize,
+    first: usize,
+}
+
+impl Default for Air {
+    fn default() -> Self {
+        let field = || vec![0.; CELLS];
+        let winds = || [field(), field(), field()];
+        Self {
+            center: None,
+            warm: field(),
+            vapor: field(),
+            cloud: field(),
+            drops: field(),
+            wind: winds(),
+            courant: winds(),
+            next: winds(),
+            pressure: pressure::Pressure::new(),
+            flux: field(),
+            fallen: vec![0.; AREA],
+            map: vec![0; AREA],
+            stage: 0,
+            first: 0,
+        }
+    }
+}
+
+impl Air {
+    fn move_to(&mut self, center: [i32; 2], rain: f32) {
+        if self.center == Some(center) {
+            return;
+        }
+        let half = SIDE as i32 / 2;
+        for z in center[1] - half..center[1] + half {
+            for x in center[0] - half..center[0] + half {
+                if self.center.is_some_and(|[a, b]| {
+                    (a - half..a + half).contains(&x) && (b - half..b + half).contains(&z)
+                }) {
+                    continue;
+                }
+                let c = column(x, z);
+                let patch = ((x as f64 * 0.43 + z as f64 * 0.18).sin()
+                    * (z as f64 * 0.37 - x as f64 * 0.08).cos()) as f32;
+                for l in 0..LEVELS {
+                    let i = l * AREA + c;
+                    let wet = (0.45 + patch * 0.48 + rain * 0.36).clamp(0., 1.);
+                    self.warm[i] = 0.22 * l as f32 + patch * 0.14;
+                    let sat = water::most(water::celsius(self.warm[i], l), l);
+                    self.vapor[i] = sat * (0.78 + 0.24 * wet);
+                    self.cloud[i] = if (2..=4).contains(&l) {
+                        (wet - 0.39).max(0.) * 0.38
+                    } else {
+                        0.
+                    };
+                    self.drops[i] = if l <= 3 { rain * wet * 0.05 } else { 0. };
+                    self.wind[0][i] = 0.0625;
+                    self.wind[1][i] = 0.;
+                    self.wind[2][i] = 0.03125;
+                }
+                self.fallen[c] = 0.;
+            }
+        }
+        self.center = Some(center);
+        self.project(rain);
+    }
+
+    fn project(&mut self, rain: f32) {
+        for c in 0..AREA {
+            let mut mass = 0.;
+            let mut height = 0.;
+            for l in 0..LEVELS {
+                let v = self.cloud[c + l * AREA];
+                mass += v;
+                height += v * l as f32;
+            }
+            let top = height / (mass.max(0.001) * (LEVELS - 1) as f32);
+            let coverage = (mass * 1.35 + rain * 0.17).min(1.);
+            let shower = rain * (0.22 + 0.78 * coverage + self.fallen[c] * 12.).min(1.);
+            let byte = |x: f32| (x.clamp(0., 1.) * 255.).round() as u32;
+            self.map[c] = byte(coverage) | (byte(top) << 8) | (byte(shower) << 16);
+        }
+    }
+
+    // One solver step per second, split across the client's twenty ticks.
+    pub fn tick(&mut self, [x, z]: [i32; 2], rain: f32) {
+        if self.stage == 0 || self.center.is_none() {
+            self.move_to([x.div_euclid(64), z.div_euclid(64)], rain);
+        }
+        let [x, up, z] = &mut self.wind;
+        match self.stage {
+            0..=3 => {
+                let field = match self.stage {
+                    0 => &mut self.warm,
+                    1 => &mut self.vapor,
+                    2 => &mut self.cloud,
+                    _ => &mut self.drops,
+                };
+                flow::carry(field, [x, up, z], &mut self.flux);
+            }
+            4..=6 => {
+                let axis = self.stage - 4;
+                flow::between(&mut self.courant, [x, up, z], axis);
+                self.next[axis].copy_from_slice([&*x, &*up, &*z][axis]);
+                let [a, b, c] = &self.courant;
+                flow::carry(&mut self.next[axis], [a, b, c], &mut self.flux);
+            }
+            7 => {
+                std::mem::swap(&mut self.wind, &mut self.next);
+                water::condense(
+                    &mut self.warm,
+                    &mut self.vapor,
+                    &mut self.cloud,
+                    &mut self.drops,
+                );
+            }
+            8 => water::fall(&mut self.drops, &mut self.fallen),
+            9 => {
+                for l in 0..LEVELS {
+                    let base = l as f32 * 0.22;
+                    let incoming = water::most(water::celsius(base, l), l) * (0.87 + rain * 0.18);
+                    for i in l * AREA..(l + 1) * AREA {
+                        self.vapor[i] += (incoming - self.vapor[i]) * 0.035;
+                        self.warm[i] += (base - self.warm[i]) * 0.03;
+                        if l > 0 {
+                            let buoyancy = (self.warm[i] - base) / WARMTH
+                                - 0.001 * (self.cloud[i] + self.drops[i]);
+                            up[i] = 0.96 * up[i] + buoyancy * 9.81 * DT * DT / CUBE;
+                        }
+                    }
+                    let layer = &mut up[l * AREA..(l + 1) * AREA];
+                    let mean = layer.iter().sum::<f32>() / AREA as f32;
+                    for v in layer {
+                        *v -= mean;
+                    }
+                }
+            }
+            10 => self.pressure.gather([x, up, z]),
+            11..=15 => self.pressure.solve(self.stage - 11),
+            16 => self.pressure.push([x, up, z]),
+            17 => {
+                for v in self.wind.iter_mut().flatten() {
+                    *v = v.clamp(-0.15, 0.15);
+                }
+            }
+            18 => self.project(rain),
+            _ => {}
+        }
+        self.stage = (self.stage + 1) % 20;
+    }
+
+    // 24 bits per cell fit exactly in an f32. Rows 6 and 7 carry the local weather.
+    pub fn send(&mut self, rows: &mut [[f32; 4]; 8]) {
+        rows[0][0] = (self.first + 1) as f32;
+        for i in 1..24 {
+            rows[i / 4][i % 4] = self.map[self.first] as f32;
+            self.first = (self.first + 1) % AREA;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn shift_retains_the_overlap_in_negative_coordinates() {
+        let mut air = Air::default();
+        air.move_to([-1, 0], 1.);
+        let old = air.map.clone();
+        air.move_to([0, 0], 1.);
+        assert_ne!(air.map, old);
+        for z in -32..32 {
+            for x in -32..31 {
+                let i = column(x, z);
+                assert_eq!(air.map[i], old[i]);
+            }
+        }
+    }
+    #[test]
+    fn solver_feeds_every_cell_and_stays_finite() {
+        let mut air = Air::default();
+        for _ in 0..400 {
+            air.tick([-6500, 8032], 1.);
+        }
+        assert!(
+            air.wind
+                .iter()
+                .flatten()
+                .all(|v| v.is_finite() && v.abs() <= 0.15)
+        );
+        assert!(
+            air.vapor
+                .iter()
+                .chain(&air.cloud)
+                .chain(&air.drops)
+                .all(|v| v.is_finite() && *v >= 0.)
+        );
+        assert!(air.map.iter().any(|&v| v >> 16 > 0));
+        let mut received = vec![0; AREA];
+        let mut rows = [[0.; 4]; 8];
+        for _ in 0..AREA.div_ceil(23) {
+            air.send(&mut rows);
+            for i in 1..24 {
+                received[(rows[0][0] as usize + i - 2) % AREA] = rows[i / 4][i % 4] as u32;
+            }
+        }
+        assert_eq!(received, air.map);
+    }
+}

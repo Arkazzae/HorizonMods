@@ -1,0 +1,46 @@
+// Things that move in the wind: water, leaves, grass. Corners at the same place always move the same way, so nothing
+// tears apart.
+
+override waving: bool = true;
+
+fn vertex(input: VertexInput) -> vec3<f32> {
+    if !waving { return input.position; }
+    let p = input.position + frame.camera_position;
+    let h = heavens();
+    if input.fluid == 1u {
+        // Only the surface of the sea, which lies a ninth below the top of its block. The rule asks for nothing that may
+        // differ between two blocks side by side, such as their light, or the water would tear there.
+        let calm = SEA_LEVEL - 0.111;
+        let away = length(input.position);
+        if abs(p.y - calm) > 0.03 || away > 120.0 { return input.position; }
+        let high = swell(p.xz, Sea(sea_steepness(h) * wave_height, sea_swell(h))).height - 0.06;
+        // Never over the edge of a floe, which stands a ninth of a block above calm water.
+        let rise = max(0.5 * (high + 0.09 - sqrt((high - 0.09) * (high - 0.09) + 0.006)), -0.6);
+        return input.position + vec3<f32>(0.0, rise * smoothstep(120.0, 70.0, away), 0.0);
+    }
+    let id = input.material;
+    let rooted = id == M_PLANT || id == M_PLANT_TOP || id == M_GLOW_PLANT;
+    let whole = id == M_LEAVES || id == M_GLOW_HANGING;
+    let away = length(input.position);
+    if (!rooted && !whole) || away > 90.0 { return input.position; }
+
+    let outside = smoothstep(0.4, 1.0, input.light.y);
+    // How much of the wind gets here. A plant has one light for all its corners. Faces of leaves that share a corner may
+    // have different ones, so leaves and hanging vines ask only how high they are, or they would come apart.
+    let open_air = select(outside, smoothstep(880.0, 940.0, p.y), whole);
+    let storm = saturate(h.blizzard * (0.65 + 0.35 * h.gust) + h.snow * 0.25);
+    let force = mix(0.30, select(1.0, 1.5, rooted), storm) * mix(0.25, 1.0, open_air);
+    let wind = normalize(h.wind + vec2<f32>(1e-4, 0.0));
+    let t = frame.time;
+    // Gusts run over the land, every plant answers with its own trembling. In a storm plants stay bent with the wind.
+    let gust = 0.5 + 0.5 * sin(dot(p.xz, wind) * 0.22 - t * 1.7 + 1.3 * sin(dot(p.xz, vec2<f32>(-wind.y, wind.x)) * 0.17));
+    let flutter = sin(t * 6.3 + p.x * 2.7 - p.z * 2.3 + p.y * 0.9) * storm * open_air;
+    let tremble = vec3<f32>(sin(t * 3.1 + p.x * 1.9 + p.y * 1.3), 0.5 * sin(t * 2.6 + p.z * 2.1 + p.x), sin(t * 2.8 + p.z * 1.7 - p.y * 1.1));
+    let bent = mix(gust, 0.45 + 0.55 * gust, storm);
+    let push = vec3<f32>(wind.x, -0.15, wind.y) * (bent * 0.13 + flutter * 0.022) + tremble * 0.030;
+    // A plant is rooted: the lower edge of its picture stays put, and the upper half of a tall one goes on from where the
+    // lower one ends. Leaves and hanging vines move whole, but little.
+    let height = 1.0 - saturate(input.uv.y) + select(0.0, 1.0, id == M_PLANT_TOP);
+    let share = select(height, 0.42, whole);
+    return input.position + push * force * share * smoothstep(90.0, 60.0, away);
+}

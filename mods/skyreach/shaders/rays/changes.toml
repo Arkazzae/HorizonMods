@@ -1,0 +1,19 @@
+# What the pack with ray tracing has besides its own lamp_rays.wgsl. tools/variants.py puts it into the manifest.
+
+[ray_tracing]
+lights = true
+
+[[options]]
+id = "lamp_shadows"
+name = "Lamp shadows"
+description = "Lamps throw shadows, traced with rays. High follows more lamps at once. / Lampy rzucają cienie, liczone promieniami. Wysokie śledzi więcej lamp naraz."
+type = "choice"
+default = "On"
+values = ["Off", "On", "High"]
+
+[[options]]
+id = "traced_mirrors"
+name = "Traced reflections"
+description = "Water, wet rock, ice and crystals also mirror what is outside the picture. Needs reflecting water. / Woda, mokra skała, lód i kryształy odbijają też to, czego nie widać na ekranie. Wymaga odbijającej wody."
+type = "bool"
+default = true
