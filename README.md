@@ -9,6 +9,7 @@
 | [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 | [Snowbound](mods/snowbound) | Host and players | [`tools/snowbound pack`](mods/snowbound#build-and-test) |
+| [Lifeline](mods/lifeline) | Host and players | [`tools/lifeline pack`](mods/lifeline#build-and-test) |
 | [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
 
 ## Install
@@ -20,7 +21,7 @@
 ## Settings
 
 Join a world once to create `config/<mod id>/client.toml`. Open **Options → Mods →
-Config** for Skyreach, Weatherfront or Sightline. Press **H** for the Voxtrail
+Config** for Skyreach, Weatherfront, Sightline or Lifeline. Press **H** for the Voxtrail
 mixer. Changes in these menus update the corresponding TOML file. To edit it
 by hand, close the game first. Choice numbers start at zero and colors use
 quoted hex values such as `"#f4efe2"`.
@@ -65,6 +66,14 @@ Raise huskies and reindeer, hitch a team and steer a sled over snow and ice.
 Bring a chest along or take a passenger.
 
 ![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
+
+## [Lifeline](mods/lifeline)
+
+Follow the heart on the locator bar and hold **Use** to revive a downed player.
+If time runs out, recover the gear from their body. A skeleton eventually
+takes its place. Bring a shovel if the bones are buried.
+
+![A teammate waiting for help and a heart on the locator bar](docs/lifeline.png)
 
 ## [Minecraft Christmas Furniture & Decor](mods/christmasdecor)
 

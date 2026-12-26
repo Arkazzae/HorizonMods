@@ -1,0 +1,23 @@
+{
+  "entity.lifeline.body": "Fallen player",
+  "container.lifeline.body": "%s’s gear",
+  "key.lifeline.give_up": "Give up",
+  "message.lifeline.fallen": "%s needs help!",
+  "message.lifeline.up": "%s is back on their feet thanks to %s.",
+  "message.lifeline.body": "Your gear is at XYZ %s, %s, %s (%s).",
+  "message.lifeline.take_all": "Sneak and use again to take everything that fits.",
+  "message.lifeline.private": "Only %s can take this gear.",
+  "message.lifeline.dig": "Use a shovel to uncover the remains.",
+  "message.lifeline.waiting": "Waiting for help · %s s",
+  "message.lifeline.being_revived": "Being revived · %s s",
+  "message.lifeline.give_up": "Hold %s for 2 s to give up",
+  "setting.lifeline.compass": "Hearts on the locator bar",
+  "setting.lifeline.marker": "Overhead marker",
+  "setting.lifeline.heart": "Heart and bar",
+  "setting.lifeline.bar": "Bar",
+  "setting.lifeline.off": "Off",
+  "setting.lifeline.outline": "Outline through walls",
+  "setting.lifeline.pulse": "Pulse the heart",
+  "setting.lifeline.waiting": "Waiting color",
+  "setting.lifeline.helping": "Revive color"
+}

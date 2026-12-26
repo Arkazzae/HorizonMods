@@ -1,0 +1,23 @@
+{
+  "entity.lifeline.body": "Ciało gracza",
+  "container.lifeline.body": "Ekwipunek gracza %s",
+  "key.lifeline.give_up": "Poddaj się",
+  "message.lifeline.fallen": "%s potrzebuje pomocy!",
+  "message.lifeline.up": "%s znów na nogach dzięki pomocy gracza %s.",
+  "message.lifeline.body": "Twoje rzeczy są na XYZ %s, %s, %s (%s).",
+  "message.lifeline.take_all": "Kucnij i użyj ponownie, żeby zabrać wszystko, co się zmieści.",
+  "message.lifeline.private": "Tylko %s może zabrać te rzeczy.",
+  "message.lifeline.dig": "Użyj łopaty, żeby odkopać szczątki.",
+  "message.lifeline.waiting": "Czekasz na pomoc · %s s",
+  "message.lifeline.being_revived": "Ktoś Cię podnosi · %s s",
+  "message.lifeline.give_up": "Przytrzymaj %s przez 2 s, żeby się poddać",
+  "setting.lifeline.compass": "Serca na pasku lokalizatora",
+  "setting.lifeline.marker": "Znacznik nad graczem",
+  "setting.lifeline.heart": "Serce i pasek",
+  "setting.lifeline.bar": "Pasek",
+  "setting.lifeline.off": "Wyłączony",
+  "setting.lifeline.outline": "Kontur przez ściany",
+  "setting.lifeline.pulse": "Pulsowanie serca",
+  "setting.lifeline.waiting": "Kolor oczekiwania",
+  "setting.lifeline.helping": "Kolor podnoszenia"
+}

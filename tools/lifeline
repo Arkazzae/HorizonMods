@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+cp shared/client_config.rs mods/lifeline/mod/src/
+cd mods/lifeline/mod
+case ${1:-pack} in
+  test)
+    cargo +1.99.1 test --lib --locked
+    ;;
+  pack)
+    cargo +1.99.1 horizon-mod build
+    file=target/horizon-mod/lifeline.hmod
+    cargo +1.99.1 horizon-mod check "$file"
+    mkdir -p "$repo/dist"
+    cp "$file" "$repo/dist/"
+    ;;
+  *) echo "usage: tools/lifeline [test|pack]" >&2; exit 2 ;;
+esac
