@@ -96,7 +96,7 @@ keep = "world"
 [[resource]]
 name = "local_light"
 format = "rgba16float"
-size = [320, 600]
+size = [320, 800]
 keep = "world"
 
 [[before_world]]
@@ -117,6 +117,7 @@ file = "lamps_visible.wgsl"
 files = ["local_lamps.wgsl"]
 dispatch = [40, 40, 40]
 workgroup = [8, 4, 4]
+reads = ["local_light_previous"]
 writes = ["local_sources", "local_light"]
 
 [material]
@@ -782,15 +783,43 @@ sprites = ["block/lantern", "block/*copper_lantern", "block/glowstone", "block/r
 
 [[materials]]
 id = 24
-sprites = ["block/soul_lantern"]
+sprites = ["block/soul_lantern", "block/soul_torch"]
 
 [[materials]]
 id = 25
 sprites = ["block/sea_lantern"]
 
 [[materials]]
+id = 26
+sprites = ["block/torch"]
+
+[[materials]]
+id = 27
+sprites = ["block/black_concrete", "block/black_wool", "block/black_terracotta", "block/obsidian", "block/coal_block"]
+
+[[materials]]
+id = 28
+sprites = ["block/red_concrete", "block/red_wool", "block/red_terracotta", "block/red_nether_bricks"]
+
+[[materials]]
+id = 29
+sprites = ["block/blue_concrete", "block/blue_wool", "block/lapis_block"]
+
+[[materials]]
+id = 30
+sprites = ["block/green_concrete", "block/green_wool", "block/green_terracotta"]
+
+[[materials]]
+id = 31
+sprites = ["block/white_concrete", "block/white_wool", "block/quartz_block_*", "block/calcite"]
+
+[[materials]]
+id = 32
+sprites = ["block/oak_planks", "block/spruce_planks", "block/jungle_planks", "block/birch_planks", "block/dark_oak_planks"]
+
+[[materials]]
 id = 5
-sprites = ["block/*torch*", "block/*candle*_lit", "block/shroomlight", "block/end_rod", "block/*froglight*"]
+sprites = ["block/redstone_torch*", "block/*candle*_lit", "block/shroomlight", "block/end_rod", "block/*froglight*"]
 
 [[lights]]
 color = [0.36, 0.86, 1.0]

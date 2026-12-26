@@ -327,8 +327,9 @@ of `--socket` to recheck a recording. Repeat with ray tracing on.
 
 At the standard Overworld build height, Skyreach reads Horizon's light
 volume for lamps outside the view. Near the player it also checks the
-blocks between a surface and nearby lanterns, sea lanterns, glowstone and
-lit redstone lamps. A 40-block cube stores visible light and its direction.
+blocks between a surface and nearby lanterns, torches, sea lanterns,
+glowstone and lit redstone lamps. A 40-block cube stores visible light,
+its direction and the light reflected from nearby surfaces.
 Each eight-block region tracks up to 32 sources. When the ray budget is
 full, one ray can check the strongest lamp visible from the local cell.
 
@@ -336,6 +337,13 @@ The grid treats partial blocks as whole cells. Glass lets light through
 and tinted glass blocks it. Slabs, fences, other light sources and
 resource packs that replace lamp sprites can give different results.
 Beyond the grid, light can still cross a thin wall.
+
+With **Light from the lamps' side** enabled, each open cell receives
+light from its six neighbours once per frame. A solid face reflects some
+light back into the room. Skyreach estimates reflectance from the block
+material. For example, white concrete reflects more light than black
+concrete, and red wool tints the light red. Unrecognised walls use a
+neutral grey. Reflections take a few frames to settle after a change.
 
 ### Two lit rooms
 
@@ -368,6 +376,39 @@ Swap the lantern types and repeat with `soul_lantern-<scene>.png`.
 Run `python3 mods/skyreach/shaders/tools/check_lamp_rooms.py /path/to/shots`
 for each ray tracing setting. Only the clear glass should let the panel
 change the colour of the floor, rear wall and ceiling.
+
+### Light around a corner
+
+Use the camera and settings from the two-room test. Build a partition
+that hides the lantern from the camera. Save the first shot as `night.png`.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 10 177 7 minecraft:white_concrete
+fill -6 171 -6 9 176 6 minecraft:air
+fill 3 171 -6 3 176 6 minecraft:white_concrete
+```
+
+Save each shot as `warm-<scene>.png` after the light settles.
+For the `turn` scene, take a second shot about a third of a second
+later with the suffix `-turn-1.png`. Keep the camera still.
+
+| Scene | Change |
+| --- | --- |
+| sealed | `setblock 5 171 2 minecraft:lantern` |
+| turn | `fill 3 171 3 3 176 6 minecraft:air` |
+| black | `fill -6 171 7 9 176 7 minecraft:black_concrete` |
+| red | `fill -6 171 7 9 176 7 minecraft:red_concrete` |
+| white | `fill -6 171 7 9 176 7 minecraft:white_concrete` |
+
+Remove the partition with `fill 3 171 -6 3 176 6 minecraft:air`, then
+rebuild it. Repeat the table with a soul lantern and the prefix `cool-`.
+Remove and rebuild the partition again and save `closed.png`.
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_bounce.py /path/to/shots`
+with each set of captures. The shaded side of the partition should pick
+up the wall colour only while the gap is open. Check the floor and
+ceiling for sharp steps along the edge of the light.
 
 ### Fog in custom dimensions
 

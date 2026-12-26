@@ -59,22 +59,29 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 }
 
 // The first plane stores visible light. The second stores the sum of its
-// directions and the weight that solid blocks intercepted.
+// directions and the weight that solid blocks intercepted. The other
+// planes hold the nearest visible emitter and the diffuse light.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
-    let size = vec2<f32>(320.0, 600.0);
+    let size = vec2<f32>(320.0, 800.0);
     let a = uv + 40.0 * vec2<f32>(y % 8.0, floor(y / 8.0));
     let b = uv + 40.0 * vec2<f32>((y + 1.0) % 8.0, floor((y + 1.0) / 8.0));
     return mix(textureSampleLevel(local_light, noise_sampler, a / size, 0.0),
         textureSampleLevel(local_light, noise_sampler, b / size, 0.0), fract(at.y));
 }
 
-fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, base: Source) -> Source {
+fn local_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
     let at = position + (frame.camera_position - local_corner()) + normal * 0.5 - 0.5;
     let edge = min(at, vec3<f32>(39.0) - at);
     let fade = smoothstep(0.0, 5.0, min(edge.x, min(edge.y, edge.z)));
-    if fade <= 0.0 { return base; }
+    return vec4<f32>(at, fade);
+}
+
+fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source) -> Source {
+    let probe = local_probe(position, normal);
+    if probe.w <= 0.0 { return base; }
+    let at = probe.xyz;
     let dir = local_sample(at, 200.0);
     if dir.w <= 0.0 { return base; }
     let light = local_sample(at, 0.0);
@@ -84,7 +91,11 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, base: Source) -> 
     let slope = dot(normal, dir.xyz) / weight;
     let incidence = saturate((slope + 0.1 * (1.0 - saturate(slope)) + 0.4 + soft) / (1.4 + soft));
     let energy = max(0.0, sqrt(min(light.a, 1.0)) - 0.0333 * saturate(slope)) * 0.84;
-    let take = fade * smoothstep(0.0, 0.04, dir.w) * smoothstep(0.0, 0.01, light.a);
+    // A fully blocked cell has zero visible weight. Falling back to the
+    // unoccluded grid there draws a staircase around every corner.
+    // Keep block light stronger than all tracked sources, e.g. nearby lava.
+    let explained = 1.0 - smoothstep(0.12, 0.35, level - sqrt(light.a + dir.w));
+    let take = probe.w * smoothstep(0.0, 0.04, dir.w) * explained;
     return Source(mix(base.color, hue, take), mix(base.level, energy, take),
         mix(base.turned, incidence, take), max(base.share, take));
 }
@@ -150,7 +161,7 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         if weights <= 0.0 { return NO_SOURCE; }
         return Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
     }
-    let base = screened(position, normal, soft, grid_light(position, normal, level, soft, field));
+    let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field));
     if weights <= 0.0 { return base; }
     let take = sum.share * smoothstep(0.0, 0.08, sum.level / weights);
     return Source(mix(base.color, sum.color / weights, take), mix(base.level, sum.level / weights, take),
@@ -213,9 +224,18 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
 const LAMP_REST: f32 = 0.34;
 
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
+    var bounce = vec3<f32>(0.0);
+    if lamp_relief && frame.min_y == -64 {
+        let probe = local_probe(position, face);
+        if probe.w > 0.0 {
+            let illumination = local_sample(probe.xyz, 600.0).rgb;
+            let power = max(illumination.r, max(illumination.g, illumination.b));
+            bounce = mix(FLAME * power, illumination, colored_lamps) * probe.w * climate[C_SURFACE].w;
+        }
+    }
     // A cached lamp can outlive the emitting block. The colour volume
     // provides a coarse range check even beyond the vanilla light diamond.
-    if level <= 0.0 && block_light_color(position).a <= 0.0 { return vec3<f32>(0.0); }
+    if level <= 0.0 && block_light_color(position).a <= 0.0 { return bounce; }
     let rays = traced_lamps(position, face, normal, level, soft, screen);
     var light = vec3<f32>(0.0);
     var traced = rays.share;
@@ -239,7 +259,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
         let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
         light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), traced);
     }
-    return light;
+    return light + bounce;
 }
 
 // 1 in the light, 0 in the shadow. The edge is sharp where a thing touches its shadow and gets wider with the distance

@@ -111,7 +111,7 @@ fn nearby_lamp(position: vec3<f32>) -> LocalLamp {
     }
     let lamp = textureLoad(local_light, local_texel(pos) + vec2<i32>(0, 400), 0);
     let id = u32(lamp.w);
-    let reach = select(select(15.0, 10.0, id == M_SOUL_LANTERN), 0.0, id == 0u);
+    let reach = select(local_reach(id), 0.0, id == 0u);
     return LocalLamp(lamp.xyz + (local_corner() - frame.camera_position), reach, horizon_decode(local_tint(id)));
 }
 

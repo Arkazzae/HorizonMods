@@ -9,7 +9,15 @@ fn local_corner() -> vec3<f32> {
     return floor(frame.camera_position / 8.0) * 8.0 - 16.0;
 }
 
+// The packed source key reserves two bits for M_LANTERN through M_TORCH.
+fn local_reach(id: u32) -> f32 {
+    if id == M_SOUL_LANTERN { return 10.0; }
+    if id == M_TORCH { return 14.0; }
+    return 15.0;
+}
+
 fn local_tint(id: u32) -> vec3<f32> {
+    if id == M_TORCH { return vec3<f32>(1.0, 0.71, 0.38); }
     if id == M_SOUL_LANTERN { return vec3<f32>(0.36, 0.86, 1.0); }
     if id == M_SEA_LANTERN { return vec3<f32>(0.62, 0.95, 1.0); }
     return vec3<f32>(1.0, 0.84, 0.57);

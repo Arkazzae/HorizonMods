@@ -4,8 +4,8 @@ fn compute(input: ComputeInput) {
     let pos = at - 16;
     let origin = block_cell(local_corner() - frame.camera_position + 0.5);
     let id = block_at(origin + pos).material;
-    if id < M_LANTERN || id > M_SEA_LANTERN { return; }
-    let range = select(15, 10, id == M_SOUL_LANTERN);
+    if id < M_LANTERN || id > M_TORCH { return; }
+    let range = i32(local_reach(id));
     let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));
     let last = min((pos + range) / 8, vec3<i32>(4));
     let key = u32(at.x | (at.y << 7u) | (at.z << 14u)) | ((id - M_LANTERN) << 21u);
