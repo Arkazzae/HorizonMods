@@ -315,3 +315,23 @@ The two lights on the far wall should stay steady when the third lamp in
 the row comes into view. Both checks track wall patches at 30 fps. Use
 `--export /path/to/frames` in place of `--socket` to recheck a recording.
 Repeat with ray tracing on.
+
+### Fog in custom dimensions
+
+A dimension can supply a different fog colour on consecutive frames. Check
+the indirect light on a stationary stone wall in air, away from moving
+shadows. Use a test dimension with a fog hook and record 80 frames at
+30 fps. Keep the camera still. Set the fog distance to 100 blocks and
+alternate these linear RGB values, counting from frame zero.
+
+- Start with cool fog (0.062, 0.11, 0.17).
+- Use warm fog (0.23, 0.14, 0.035) on frames 15, 17, 19 and 25 through 64.
+- Use cool fog on all other frames.
+
+Select a rectangle on the wall in pixels, left and top first. The check
+skips twelve warm-up frames and measures the change in red minus blue.
+The wall should warm gradually and start cooling when the fog switches back.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_fog.py /path/to/frames --box 966 210 1018 250
+```

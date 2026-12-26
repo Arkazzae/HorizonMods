@@ -75,10 +75,19 @@ fn compute(input: ComputeInput) {
     top = mix(top, lake.rgb, wet);
 
     if frame.dimension != 0 {
-        // The Nether, the End: we have no look for them, so take theirs.
         fog = vec4<f32>(frame.fog_color, 1.2 / max(frame.fog_environment.y, 16.0));
-        top = frame.fog_color * 0.8;
-        ambient = frame.fog_color * 0.25 + vec3<f32>(0.10, 0.09, 0.10);
+        // Custom dimensions can switch fog palettes in one frame. Filter
+        // the air before it also tints every wall. Keep medium changes instant.
+        if frame.dimension == 2 {
+            let previous = climate[C_DIMENSION_FOG];
+            let air = frame.eye_in == 0u && engine_fog_only() == 0.0;
+            if air && previous.w > 0.0 {
+                fog = mix(previous, fog, ease(0.35));
+            }
+            climate[C_DIMENSION_FOG] = select(vec4<f32>(0.0), fog, air);
+        }
+        top = fog.rgb * 0.8;
+        ambient = fog.rgb * 0.25 + vec3<f32>(0.10, 0.09, 0.10);
         exposure = 1.0;
     }
 
