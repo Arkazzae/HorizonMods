@@ -65,4 +65,8 @@ Bring a chest along or take a passenger.
 
 ![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
 
+## License
+
+This repository is licensed under the [MIT License](LICENSE).
+
 [Contributing](CONTRIBUTING.md)
