@@ -1,4 +1,4 @@
-# MinecraftMods
+# Minecraft Mods for Horizon Launcher
 
 **Work in progress.** I make these [Horizon](https://github.com/horizon-rust/horizon) mods for fun in my spare time. I wanted to share them while I work on getting them ready for production. I’m preparing the first release, **0.1.0**. For now you can build each mod from source. Feedback from your own worlds is welcome.
 
