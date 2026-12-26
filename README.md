@@ -1,17 +1,17 @@
 # MinecraftMods
 
-**Work in progress.** I make these [Horizon](https://github.com/horizon-rust/horizon) mods for fun in my spare time. I wanted to share them while I work on getting them ready for production. The downloads are early builds, and feedback from your own worlds is welcome.
+**Work in progress.** I make these [Horizon](https://github.com/horizon-rust/horizon) mods for fun in my spare time. I wanted to share them while I work on getting them ready for production. I’m preparing the first release, **0.1.0**. For now you can build each mod from source. Feedback from your own worlds is welcome.
 
-| Mod | Install on | Download |
+| Mod | Install on | Build from source |
 | --- | --- | --- |
-| [Skyreach](mods/skyreach) | Client | [skyreach.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/skyreach-v0.1.4/skyreach.hmod) |
-| [Voxtrail](mods/voxtrail) | Host and players | [voxtrail.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/voxtrail-v0.1.2/voxtrail.hmod) |
-| [Sightline](mods/sightline) | Client | [sightline.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/sightline-v0.1.0/sightline.hmod) |
+| [Skyreach](mods/skyreach) | Client | [`tools/skyreach pack`](mods/skyreach#build-on-linux) |
+| [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
+| [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 
 ## Install
 
 1. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
-2. Put the downloaded files in your instance's `horizon-native-mods` folder.
+2. Copy the built `.hmod` files from `dist/` in your instance's `horizon-native-mods` folder.
 3. Enable the mods in the launcher, build the native mods and start the game.
 
 ## [Skyreach](mods/skyreach)
@@ -38,4 +38,4 @@ Open **Options → Mods → Sightline → Config** to make it yours.
 
 ![A bee above a cherry grove with its name, health and ID](docs/sightline.png)
 
-[Releases](https://github.com/Arkazzae/MinecraftMods/releases) · [Contributing](CONTRIBUTING.md)
+[Contributing](CONTRIBUTING.md)

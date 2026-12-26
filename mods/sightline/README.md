@@ -1,7 +1,7 @@
 # Sightline
 
 A client-side label for the block or mob under your crosshair.
-[Download the preview](https://github.com/Arkazzae/MinecraftMods/releases/tag/sightline-v0.1.0)
+[Build the mod](#build-and-test)
 and follow the [installation steps](../../README.md#install). Only the player
 using the label needs Sightline.
 

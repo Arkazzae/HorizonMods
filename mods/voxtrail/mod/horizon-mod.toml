@@ -1,6 +1,6 @@
 id = "voxtrail"
 name = "Voxtrail"
-version = "0.1.2"
+version = "0.1.0"
 description = "Proximity voice chat and room acoustics for Minecraft sounds."
 authors = ["Arkazzae"]
 api = "0.2"
