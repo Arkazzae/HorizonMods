@@ -1,0 +1,47 @@
+# Skyreach
+
+Skyreach runs on the client. It uses the world's weather, biome and altitude.
+It leaves world generation, game rules and server saves alone.
+
+## Settings
+
+- **Adaptive distant terrain** uses Horizon's LOD renderer. With the toggle on,
+  a zero slider selects automatic range. A positive slider or a server limit
+  caps it. The range grows immediately and shrinks after ten seconds.
+  Turn the toggle off to use Horizon's slider alone.
+- **Local weather effects** adds morning mist, snow squalls and dust in dry
+  biomes. The simulation covers 64 × 64 columns, each ten cells high. Each
+  cell spans 64 blocks on every axis. The window follows the player. Clients
+  simulate the clouds independently, so two players can see different clouds.
+- **Shader Packs** controls the visual effects, including reflections, waves,
+  cracked ice and drifting snow. The shader pack is optional. Horizon's
+  explicit Ray Tracing setting selects the ray-traced variant on startup.
+
+## Build on Linux
+
+Use Rust 1.99.1, Python 3.11+, rsync, the Horizon mod CLI and the shader checker.
+The [manifest](mod/horizon-mod.toml) pins the game and mixin revisions.
+Run these commands from the repository root.
+
+```sh
+rustup toolchain install 1.99.1 --profile minimal
+cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --rev 0342a42bd8279d6d5ba4b06ef6f3271b797f5667 cargo-horizon-mod
+HORIZON_SHADER=/path/to/horizon-shader tools/skyreach test
+tools/skyreach pack
+```
+
+The CLI writes the archive before reporting that native mixins require the
+launcher. The script checks the archive and copies it to `dist/skyreach.hmod`.
+Use the [installation steps](../../README.md) to play.
+
+For development, `tools/skyreach native` compiles from source in the launcher's
+selected instance with native code enabled. Use a separate test instance with
+the pinned nightly installed. Set `HORIZON_LAUNCHER` if the launcher is outside
+your PATH.
+
+## Test scene
+
+On seed 24, look west from 928, 71, -388 at time 11800 for the coast in the
+README. For the ice test, put ice, packed ice and blue ice side by side under
+an open sky. Cracks and snow should cross both joins. For LOD, compare clear
+weather with a thunderstorm in a snowy biome after 11 seconds.
