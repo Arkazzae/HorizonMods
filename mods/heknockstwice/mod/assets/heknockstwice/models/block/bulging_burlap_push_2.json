@@ -1,0 +1,228 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "heknockstwice:block/winter_burlap",
+    "burlap": "heknockstwice:block/winter_burlap",
+    "stretched_burlap": "heknockstwice:block/stretched_burlap"
+  },
+  "elements": [
+    {
+      "from": [0, 0.02, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "up": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#burlap",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#burlap",
+          "cullface": "down"
+        },
+        "south": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#burlap",
+          "cullface": "south"
+        },
+        "north": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#burlap",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#burlap",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#burlap",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "from": [1, 2, 15.98],
+      "to": [15, 14, 18],
+      "faces": {
+        "up": {
+          "uv": [1, 0, 15, 2],
+          "texture": "#stretched_burlap"
+        },
+        "down": {
+          "uv": [1, 14, 15, 16],
+          "texture": "#stretched_burlap"
+        },
+        "south": {
+          "uv": [1, 2, 15, 14],
+          "texture": "#stretched_burlap"
+        },
+        "north": {
+          "uv": [1, 2, 15, 14],
+          "texture": "#stretched_burlap"
+        },
+        "west": {
+          "uv": [0, 2, 2, 14],
+          "texture": "#stretched_burlap"
+        },
+        "east": {
+          "uv": [14, 2, 16, 14],
+          "texture": "#stretched_burlap"
+        }
+      }
+    },
+    {
+      "from": [2, 5, 18],
+      "to": [5, 12, 21],
+      "faces": {
+        "up": {
+          "uv": [2, 2, 5, 5],
+          "texture": "#stretched_burlap"
+        },
+        "down": {
+          "uv": [2, 11, 5, 14],
+          "texture": "#stretched_burlap"
+        },
+        "south": {
+          "uv": [2, 4, 5, 11],
+          "texture": "#stretched_burlap"
+        },
+        "north": {
+          "uv": [11, 4, 14, 11],
+          "texture": "#stretched_burlap"
+        },
+        "west": {
+          "uv": [2, 4, 5, 11],
+          "texture": "#stretched_burlap"
+        },
+        "east": {
+          "uv": [11, 4, 14, 11],
+          "texture": "#stretched_burlap"
+        }
+      }
+    },
+    {
+      "from": [6, 6, 18],
+      "to": [8, 14, 22],
+      "faces": {
+        "up": {
+          "uv": [6, 2, 8, 6],
+          "texture": "#stretched_burlap"
+        },
+        "down": {
+          "uv": [6, 10, 8, 14],
+          "texture": "#stretched_burlap"
+        },
+        "south": {
+          "uv": [6, 2, 8, 10],
+          "texture": "#stretched_burlap"
+        },
+        "north": {
+          "uv": [8, 2, 10, 10],
+          "texture": "#stretched_burlap"
+        },
+        "west": {
+          "uv": [2, 2, 6, 10],
+          "texture": "#stretched_burlap"
+        },
+        "east": {
+          "uv": [10, 2, 14, 10],
+          "texture": "#stretched_burlap"
+        }
+      }
+    },
+    {
+      "from": [9, 6, 18],
+      "to": [11, 13, 21],
+      "faces": {
+        "up": {
+          "uv": [9, 2, 11, 5],
+          "texture": "#stretched_burlap"
+        },
+        "down": {
+          "uv": [9, 11, 11, 14],
+          "texture": "#stretched_burlap"
+        },
+        "south": {
+          "uv": [9, 3, 11, 10],
+          "texture": "#stretched_burlap"
+        },
+        "north": {
+          "uv": [5, 3, 7, 10],
+          "texture": "#stretched_burlap"
+        },
+        "west": {
+          "uv": [2, 3, 5, 10],
+          "texture": "#stretched_burlap"
+        },
+        "east": {
+          "uv": [11, 3, 14, 10],
+          "texture": "#stretched_burlap"
+        }
+      }
+    },
+    {
+      "from": [12, 4, 18],
+      "to": [14, 10, 20],
+      "faces": {
+        "up": {
+          "uv": [12, 2, 14, 4],
+          "texture": "#stretched_burlap"
+        },
+        "down": {
+          "uv": [12, 12, 14, 14],
+          "texture": "#stretched_burlap"
+        },
+        "south": {
+          "uv": [12, 6, 14, 12],
+          "texture": "#stretched_burlap"
+        },
+        "north": {
+          "uv": [2, 6, 4, 12],
+          "texture": "#stretched_burlap"
+        },
+        "west": {
+          "uv": [2, 6, 4, 12],
+          "texture": "#stretched_burlap"
+        },
+        "east": {
+          "uv": [12, 6, 14, 12],
+          "texture": "#stretched_burlap"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [30, 45, 0],
+      "translation": [-1.1659, 0.583, 0],
+      "scale": [0.5496, 0.5496, 0.5496]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.1818, 0.1818, 0.1818]
+    },
+    "fixed": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.3636, 0.3636, 0.3636]
+    },
+    "thirdperson_righthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.2727, 0.2727, 0.2727]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.2909, 0.2909, 0.2909]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.2909, 0.2909, 0.2909]
+    }
+  }
+}

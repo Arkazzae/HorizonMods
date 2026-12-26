@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "heknockstwice:block/giant_sewing_needle",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "heknockstwice:block/giant_sewing_needle"
+    },
+    "axis=z": {
+      "model": "heknockstwice:block/giant_sewing_needle",
+      "x": 90
+    }
+  }
+}

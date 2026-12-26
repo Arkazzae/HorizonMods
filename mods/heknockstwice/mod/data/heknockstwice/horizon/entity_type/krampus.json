@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:zombie",
+  "width": 1.4,
+  "height": 3.2,
+  "attributes": {
+    "minecraft:max_health": 200,
+    "minecraft:movement_speed": 0.2358,
+    "minecraft:follow_range": 48,
+    "minecraft:knockback_resistance": 0.9,
+    "minecraft:attack_damage": 10
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "minecraft:entity.warden.hurt",
+    "death": "minecraft:entity.warden.death",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": false,
+  "passenger_attachments": [
+    [
+      0,
+      1.5,
+      -0.95
+    ]
+  ]
+}

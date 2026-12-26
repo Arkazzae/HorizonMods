@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_log",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:white_wool",
+    "requires_tool": false
+  }
+}

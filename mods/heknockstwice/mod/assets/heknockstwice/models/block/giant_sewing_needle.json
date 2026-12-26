@@ -1,0 +1,41 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "heknockstwice:block/needle_steel",
+    "needle_steel": "heknockstwice:block/needle_steel"
+  },
+  "elements": [
+    {
+      "from": [5, 0, 5],
+      "to": [11, 16, 11],
+      "faces": {
+        "up": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#needle_steel",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#needle_steel",
+          "cullface": "down"
+        },
+        "south": {
+          "uv": [5, 0, 11, 16],
+          "texture": "#needle_steel"
+        },
+        "north": {
+          "uv": [5, 0, 11, 16],
+          "texture": "#needle_steel"
+        },
+        "west": {
+          "uv": [5, 0, 11, 16],
+          "texture": "#needle_steel"
+        },
+        "east": {
+          "uv": [5, 0, 11, 16],
+          "texture": "#needle_steel"
+        }
+      }
+    }
+  ]
+}

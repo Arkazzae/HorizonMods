@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "part=middle,facing=south": {
+      "model": "heknockstwice:block/ripped_burlap"
+    },
+    "part=middle,facing=west": {
+      "model": "heknockstwice:block/ripped_burlap",
+      "y": 90
+    },
+    "part=middle,facing=north": {
+      "model": "heknockstwice:block/ripped_burlap",
+      "y": 180
+    },
+    "part=middle,facing=east": {
+      "model": "heknockstwice:block/ripped_burlap",
+      "y": 270
+    },
+    "part=top,facing=south": {
+      "model": "heknockstwice:block/ripped_burlap_part_top"
+    },
+    "part=top,facing=west": {
+      "model": "heknockstwice:block/ripped_burlap_part_top",
+      "y": 90
+    },
+    "part=top,facing=north": {
+      "model": "heknockstwice:block/ripped_burlap_part_top",
+      "y": 180
+    },
+    "part=top,facing=east": {
+      "model": "heknockstwice:block/ripped_burlap_part_top",
+      "y": 270
+    },
+    "part=bottom,facing=south": {
+      "model": "heknockstwice:block/ripped_burlap_part_bottom"
+    },
+    "part=bottom,facing=west": {
+      "model": "heknockstwice:block/ripped_burlap_part_bottom",
+      "y": 90
+    },
+    "part=bottom,facing=north": {
+      "model": "heknockstwice:block/ripped_burlap_part_bottom",
+      "y": 180
+    },
+    "part=bottom,facing=east": {
+      "model": "heknockstwice:block/ripped_burlap_part_bottom",
+      "y": 270
+    }
+  }
+}

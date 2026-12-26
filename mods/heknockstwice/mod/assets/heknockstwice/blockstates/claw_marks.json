@@ -1,0 +1,42 @@
+{
+  "variants": {
+    "facing=south": [
+      {
+        "model": "heknockstwice:block/claw_marks"
+      },
+      {
+        "model": "heknockstwice:block/claw_marks_2"
+      }
+    ],
+    "facing=west": [
+      {
+        "model": "heknockstwice:block/claw_marks",
+        "y": 90
+      },
+      {
+        "model": "heknockstwice:block/claw_marks_2",
+        "y": 90
+      }
+    ],
+    "facing=north": [
+      {
+        "model": "heknockstwice:block/claw_marks",
+        "y": 180
+      },
+      {
+        "model": "heknockstwice:block/claw_marks_2",
+        "y": 180
+      }
+    ],
+    "facing=east": [
+      {
+        "model": "heknockstwice:block/claw_marks",
+        "y": 270
+      },
+      {
+        "model": "heknockstwice:block/claw_marks_2",
+        "y": 270
+      }
+    ]
+  }
+}

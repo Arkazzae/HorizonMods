@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "push=0,facing=south": {
+      "model": "heknockstwice:block/bulging_burlap"
+    },
+    "push=0,facing=west": {
+      "model": "heknockstwice:block/bulging_burlap",
+      "y": 90
+    },
+    "push=0,facing=north": {
+      "model": "heknockstwice:block/bulging_burlap",
+      "y": 180
+    },
+    "push=0,facing=east": {
+      "model": "heknockstwice:block/bulging_burlap",
+      "y": 270
+    },
+    "push=1,facing=south": {
+      "model": "heknockstwice:block/bulging_burlap_push_1"
+    },
+    "push=1,facing=west": {
+      "model": "heknockstwice:block/bulging_burlap_push_1",
+      "y": 90
+    },
+    "push=1,facing=north": {
+      "model": "heknockstwice:block/bulging_burlap_push_1",
+      "y": 180
+    },
+    "push=1,facing=east": {
+      "model": "heknockstwice:block/bulging_burlap_push_1",
+      "y": 270
+    },
+    "push=2,facing=south": {
+      "model": "heknockstwice:block/bulging_burlap_push_2"
+    },
+    "push=2,facing=west": {
+      "model": "heknockstwice:block/bulging_burlap_push_2",
+      "y": 90
+    },
+    "push=2,facing=north": {
+      "model": "heknockstwice:block/bulging_burlap_push_2",
+      "y": 180
+    },
+    "push=2,facing=east": {
+      "model": "heknockstwice:block/bulging_burlap_push_2",
+      "y": 270
+    },
+    "push=3,facing=south": {
+      "model": "heknockstwice:block/bulging_burlap_push_3"
+    },
+    "push=3,facing=west": {
+      "model": "heknockstwice:block/bulging_burlap_push_3",
+      "y": 90
+    },
+    "push=3,facing=north": {
+      "model": "heknockstwice:block/bulging_burlap_push_3",
+      "y": 180
+    },
+    "push=3,facing=east": {
+      "model": "heknockstwice:block/bulging_burlap_push_3",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,348 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "heknockstwice:block/winter_burlap",
+    "burlap": "heknockstwice:block/winter_burlap",
+    "twine": "heknockstwice:block/winter_twine",
+    "sack_void": "heknockstwice:block/sack_void",
+    "tag_paper": "heknockstwice:block/tag_paper",
+    "stretched_burlap": "heknockstwice:block/stretched_burlap"
+  },
+  "elements": [
+    {
+      "from": [2, 0.02, 2],
+      "to": [14, 9, 14],
+      "faces": {
+        "up": {
+          "uv": [2, 2, 14, 14],
+          "texture": "#burlap"
+        },
+        "down": {
+          "uv": [2, 2, 14, 14],
+          "texture": "#burlap",
+          "cullface": "down"
+        },
+        "south": {
+          "uv": [2, 7, 14, 16],
+          "texture": "#burlap"
+        },
+        "north": {
+          "uv": [2, 7, 14, 16],
+          "texture": "#burlap"
+        },
+        "west": {
+          "uv": [2, 7, 14, 16],
+          "texture": "#burlap"
+        },
+        "east": {
+          "uv": [2, 7, 14, 16],
+          "texture": "#burlap"
+        }
+      }
+    },
+    {
+      "from": [1, 1.02, 3],
+      "to": [15, 6.98, 13],
+      "faces": {
+        "up": {
+          "uv": [1, 3, 15, 13],
+          "texture": "#burlap"
+        },
+        "down": {
+          "uv": [1, 3, 15, 13],
+          "texture": "#burlap"
+        },
+        "south": {
+          "uv": [1, 9, 15, 15],
+          "texture": "#burlap"
+        },
+        "north": {
+          "uv": [1, 9, 15, 15],
+          "texture": "#burlap"
+        },
+        "west": {
+          "uv": [3, 9, 13, 15],
+          "texture": "#burlap"
+        },
+        "east": {
+          "uv": [3, 9, 13, 15],
+          "texture": "#burlap"
+        }
+      }
+    },
+    {
+      "from": [3.02, 1, 1],
+      "to": [13, 7, 15],
+      "faces": {
+        "up": {
+          "uv": [3, 1, 13, 15],
+          "texture": "#burlap"
+        },
+        "down": {
+          "uv": [3, 1, 13, 15],
+          "texture": "#burlap"
+        },
+        "south": {
+          "uv": [3, 9, 13, 15],
+          "texture": "#burlap"
+        },
+        "north": {
+          "uv": [3, 9, 13, 15],
+          "texture": "#burlap"
+        },
+        "west": {
+          "uv": [1, 9, 15, 15],
+          "texture": "#burlap"
+        },
+        "east": {
+          "uv": [1, 9, 15, 15],
+          "texture": "#burlap"
+        }
+      }
+    },
+    {
+      "from": [4, 9, 4],
+      "to": [12, 11, 12],
+      "faces": {
+        "up": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#burlap"
+        },
+        "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#burlap"
+        },
+        "south": {
+          "uv": [4, 5, 12, 7],
+          "texture": "#burlap"
+        },
+        "north": {
+          "uv": [4, 5, 12, 7],
+          "texture": "#burlap"
+        },
+        "west": {
+          "uv": [4, 5, 12, 7],
+          "texture": "#burlap"
+        },
+        "east": {
+          "uv": [4, 5, 12, 7],
+          "texture": "#burlap"
+        }
+      }
+    },
+    {
+      "from": [5, 11, 5],
+      "to": [11, 12, 11],
+      "faces": {
+        "up": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#twine"
+        },
+        "down": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#twine"
+        },
+        "south": {
+          "uv": [5, 4, 11, 5],
+          "texture": "#twine"
+        },
+        "north": {
+          "uv": [5, 4, 11, 5],
+          "texture": "#twine"
+        },
+        "west": {
+          "uv": [5, 4, 11, 5],
+          "texture": "#twine"
+        },
+        "east": {
+          "uv": [5, 4, 11, 5],
+          "texture": "#twine"
+        }
+      }
+    },
+    {
+      "from": [4, 12, 4],
+      "to": [12, 15, 12],
+      "faces": {
+        "up": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#burlap"
+        },
+        "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#burlap"
+        },
+        "south": {
+          "uv": [4, 1, 12, 4],
+          "texture": "#burlap"
+        },
+        "north": {
+          "uv": [4, 1, 12, 4],
+          "texture": "#burlap"
+        },
+        "west": {
+          "uv": [4, 1, 12, 4],
+          "texture": "#burlap"
+        },
+        "east": {
+          "uv": [4, 1, 12, 4],
+          "texture": "#burlap"
+        }
+      }
+    },
+    {
+      "from": [6, 15, 6],
+      "to": [10, 16, 10],
+      "faces": {
+        "up": {
+          "uv": [6, 6, 10, 10],
+          "texture": "#sack_void",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [6, 6, 10, 10],
+          "texture": "#sack_void"
+        },
+        "south": {
+          "uv": [6, 0, 10, 1],
+          "texture": "#sack_void"
+        },
+        "north": {
+          "uv": [6, 0, 10, 1],
+          "texture": "#sack_void"
+        },
+        "west": {
+          "uv": [6, 0, 10, 1],
+          "texture": "#sack_void"
+        },
+        "east": {
+          "uv": [6, 0, 10, 1],
+          "texture": "#sack_void"
+        }
+      }
+    },
+    {
+      "from": [9, 5, 15],
+      "to": [13, 9, 16],
+      "faces": {
+        "up": {
+          "uv": [9, 15, 13, 16],
+          "texture": "#tag_paper"
+        },
+        "down": {
+          "uv": [9, 0, 13, 1],
+          "texture": "#tag_paper"
+        },
+        "south": {
+          "uv": [9, 7, 13, 11],
+          "texture": "#tag_paper",
+          "cullface": "south"
+        },
+        "north": {
+          "uv": [3, 7, 7, 11],
+          "texture": "#tag_paper"
+        },
+        "west": {
+          "uv": [15, 7, 16, 11],
+          "texture": "#tag_paper"
+        },
+        "east": {
+          "uv": [0, 7, 1, 11],
+          "texture": "#tag_paper"
+        }
+      }
+    },
+    {
+      "from": [3, 2, 14],
+      "to": [7, 6, 18],
+      "faces": {
+        "up": {
+          "uv": [3, 12, 7, 16],
+          "texture": "#stretched_burlap"
+        },
+        "down": {
+          "uv": [3, 12, 7, 16],
+          "texture": "#stretched_burlap"
+        },
+        "south": {
+          "uv": [3, 10, 7, 14],
+          "texture": "#stretched_burlap"
+        },
+        "north": {
+          "uv": [9, 10, 13, 14],
+          "texture": "#stretched_burlap"
+        },
+        "west": {
+          "uv": [12, 10, 16, 14],
+          "texture": "#stretched_burlap"
+        },
+        "east": {
+          "uv": [12, 10, 16, 14],
+          "texture": "#stretched_burlap"
+        }
+      }
+    },
+    {
+      "from": [13, 3, 6],
+      "to": [18, 6, 9],
+      "faces": {
+        "up": {
+          "uv": [11, 6, 16, 9],
+          "texture": "#stretched_burlap"
+        },
+        "down": {
+          "uv": [11, 7, 16, 10],
+          "texture": "#stretched_burlap"
+        },
+        "south": {
+          "uv": [11, 10, 16, 13],
+          "texture": "#stretched_burlap"
+        },
+        "north": {
+          "uv": [11, 10, 16, 13],
+          "texture": "#stretched_burlap"
+        },
+        "west": {
+          "uv": [6, 10, 9, 13],
+          "texture": "#stretched_burlap"
+        },
+        "east": {
+          "uv": [7, 10, 10, 13],
+          "texture": "#stretched_burlap"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [30, 45, 0],
+      "translation": [-1.2296, 0, 0],
+      "scale": [0.5797, 0.5797, 0.5797]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.2353, 0.2353, 0.2353]
+    },
+    "fixed": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.4706, 0.4706, 0.4706]
+    },
+    "thirdperson_righthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.3529, 0.3529, 0.3529]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.3765, 0.3765, 0.3765]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.3765, 0.3765, 0.3765]
+    }
+  }
+}

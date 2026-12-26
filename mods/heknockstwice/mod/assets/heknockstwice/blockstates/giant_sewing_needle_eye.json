@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "heknockstwice:block/giant_sewing_needle_eye",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "heknockstwice:block/giant_sewing_needle_eye",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "heknockstwice:block/giant_sewing_needle_eye",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "heknockstwice:block/giant_sewing_needle_eye",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "heknockstwice:block/giant_sewing_needle_eye"
+    },
+    "facing=west": {
+      "model": "heknockstwice:block/giant_sewing_needle_eye",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

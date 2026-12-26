@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "heknockstwice:block/giant_button"
+    },
+    "facing=west": {
+      "model": "heknockstwice:block/giant_button",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "heknockstwice:block/giant_button",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "heknockstwice:block/giant_button",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_glass_pane_post",
+  "textures": {
+    "pane": "heknockstwice:block/rope_net",
+    "edge": "heknockstwice:block/net_edge"
+  }
+}

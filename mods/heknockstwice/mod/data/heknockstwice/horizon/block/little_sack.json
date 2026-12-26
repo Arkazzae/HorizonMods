@@ -1,0 +1,67 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 0.4,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:white_wool",
+    "requires_tool": false,
+    "occludes": false,
+    "push_reaction": "PUSH_PULL"
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "south": [
+        [0.0625, 0, 0.0625, 0.9375, 1, 0.9375]
+      ],
+      "west": [
+        [0.0625, 0, 0.0625, 0.9375, 1, 0.9375]
+      ],
+      "north": [
+        [0.0625, 0, 0.0625, 0.9375, 1, 0.9375]
+      ],
+      "east": [
+        [0.0625, 0, 0.0625, 0.9375, 1, 0.9375]
+      ]
+    },
+    "default": [
+      [0.0625, 0, 0.0625, 0.9375, 1, 0.9375]
+    ]
+  },
+  "collision_shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "south": [
+        [0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]
+      ],
+      "west": [
+        [0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]
+      ],
+      "north": [
+        [0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]
+      ],
+      "east": [
+        [0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]
+      ]
+    },
+    "default": [
+      [0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]
+    ]
+  },
+  "state_properties": {
+    "inside": {
+      "type": "enum",
+      "values": [
+        "still",
+        "kicks"
+      ]
+    }
+  },
+  "default_state": {
+    "inside": "still"
+  }
+}

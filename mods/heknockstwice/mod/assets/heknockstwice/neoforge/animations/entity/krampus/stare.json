@@ -1,0 +1,6 @@
+{"length":4,"loop":true,"animations":[
+{"bone":"eye_right","target":"scale","keyframes":[{"timestamp":0,"target":[0,0,0],"interpolation":"linear"}]},
+{"bone":"eye_left","target":"scale","keyframes":[{"timestamp":0,"target":[0,0,0],"interpolation":"linear"}]},
+{"bone":"copy1","target":"scale","keyframes":[{"timestamp":0,"target":[0,0,0],"interpolation":"linear"}]},
+{"bone":"copy2","target":"scale","keyframes":[{"timestamp":0,"target":[0,0,0],"interpolation":"linear"}]}
+]}

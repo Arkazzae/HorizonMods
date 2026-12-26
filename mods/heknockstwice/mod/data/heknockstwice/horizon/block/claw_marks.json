@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:ladder",
+  "properties": {
+    "hardness": 0.3,
+    "explosion_resistance": 0.3,
+    "sounds": "minecraft:stone",
+    "requires_tool": false,
+    "occludes": false,
+    "push_reaction": "POPPED"
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "south": [
+        [0, 0, 0, 1, 1, 0.0625]
+      ],
+      "west": [
+        [0.9375, 0, 0, 1, 1, 1]
+      ],
+      "north": [
+        [0, 0, 0.9375, 1, 1, 1]
+      ],
+      "east": [
+        [0, 0, 0, 0.0625, 1, 1]
+      ]
+    },
+    "default": [
+      [0, 0, 0, 1, 1, 0.0625]
+    ]
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

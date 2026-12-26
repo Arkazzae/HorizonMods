@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "heknockstwice:block/watching_eyes"
+    },
+    "facing=west": {
+      "model": "heknockstwice:block/watching_eyes",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "heknockstwice:block/watching_eyes",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "heknockstwice:block/watching_eyes",
+      "y": 270
+    }
+  }
+}

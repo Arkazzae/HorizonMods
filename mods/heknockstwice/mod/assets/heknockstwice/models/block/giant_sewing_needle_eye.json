@@ -1,0 +1,162 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "heknockstwice:block/needle_steel",
+    "needle_steel": "heknockstwice:block/needle_steel",
+    "twine": "heknockstwice:block/twine"
+  },
+  "elements": [
+    {
+      "from": [5, 0, 5],
+      "to": [11, 3, 11],
+      "faces": {
+        "up": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#needle_steel"
+        },
+        "down": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#needle_steel",
+          "cullface": "down"
+        },
+        "south": {
+          "uv": [5, 13, 11, 16],
+          "texture": "#needle_steel"
+        },
+        "north": {
+          "uv": [5, 13, 11, 16],
+          "texture": "#needle_steel"
+        },
+        "west": {
+          "uv": [5, 13, 11, 16],
+          "texture": "#needle_steel"
+        },
+        "east": {
+          "uv": [5, 13, 11, 16],
+          "texture": "#needle_steel"
+        }
+      }
+    },
+    {
+      "from": [4, 2, 5.02],
+      "to": [6, 14, 10.98],
+      "faces": {
+        "up": {
+          "uv": [4, 5, 6, 11],
+          "texture": "#needle_steel"
+        },
+        "down": {
+          "uv": [4, 5, 6, 11],
+          "texture": "#needle_steel"
+        },
+        "south": {
+          "uv": [4, 2, 6, 14],
+          "texture": "#needle_steel"
+        },
+        "north": {
+          "uv": [10, 2, 12, 14],
+          "texture": "#needle_steel"
+        },
+        "west": {
+          "uv": [5, 2, 11, 14],
+          "texture": "#needle_steel"
+        },
+        "east": {
+          "uv": [5, 2, 11, 14],
+          "texture": "#needle_steel"
+        }
+      }
+    },
+    {
+      "from": [10, 2, 5.02],
+      "to": [12, 14, 10.98],
+      "faces": {
+        "up": {
+          "uv": [10, 5, 12, 11],
+          "texture": "#needle_steel"
+        },
+        "down": {
+          "uv": [10, 5, 12, 11],
+          "texture": "#needle_steel"
+        },
+        "south": {
+          "uv": [10, 2, 12, 14],
+          "texture": "#needle_steel"
+        },
+        "north": {
+          "uv": [4, 2, 6, 14],
+          "texture": "#needle_steel"
+        },
+        "west": {
+          "uv": [5, 2, 11, 14],
+          "texture": "#needle_steel"
+        },
+        "east": {
+          "uv": [5, 2, 11, 14],
+          "texture": "#needle_steel"
+        }
+      }
+    },
+    {
+      "from": [5, 13, 5],
+      "to": [11, 16, 11],
+      "faces": {
+        "up": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#needle_steel",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [5, 5, 11, 11],
+          "texture": "#needle_steel"
+        },
+        "south": {
+          "uv": [5, 0, 11, 3],
+          "texture": "#needle_steel"
+        },
+        "north": {
+          "uv": [5, 0, 11, 3],
+          "texture": "#needle_steel"
+        },
+        "west": {
+          "uv": [5, 0, 11, 3],
+          "texture": "#needle_steel"
+        },
+        "east": {
+          "uv": [5, 0, 11, 3],
+          "texture": "#needle_steel"
+        }
+      }
+    },
+    {
+      "from": [6, 6, 2],
+      "to": [10, 9, 14],
+      "faces": {
+        "up": {
+          "uv": [6, 2, 10, 14],
+          "texture": "#twine"
+        },
+        "down": {
+          "uv": [6, 2, 10, 14],
+          "texture": "#twine"
+        },
+        "south": {
+          "uv": [6, 7, 10, 10],
+          "texture": "#twine"
+        },
+        "north": {
+          "uv": [6, 7, 10, 10],
+          "texture": "#twine"
+        },
+        "west": {
+          "uv": [2, 7, 14, 10],
+          "texture": "#twine"
+        },
+        "east": {
+          "uv": [2, 7, 14, 10],
+          "texture": "#twine"
+        }
+      }
+    }
+  ]
+}

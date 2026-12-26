@@ -11,6 +11,7 @@
 | [Snowbound](mods/snowbound) | Host and players | [`tools/snowbound pack`](mods/snowbound#build-and-test) |
 | [Lifeline](mods/lifeline) | Host and players | [`tools/lifeline pack`](mods/lifeline#build-and-test) |
 | [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
+| [He Knocks Twice](mods/heknockstwice) | Host and players | [`tools/heknockstwice pack`](mods/heknockstwice#build-and-test) |
 
 ## Install
 
@@ -21,7 +22,7 @@
 ## Settings
 
 Join a world once to create `config/<mod id>/client.toml`. Open **Options → Mods →
-Config** for Skyreach, Weatherfront, Sightline or Lifeline. Press **H** for the Voxtrail
+Config** for Skyreach, Weatherfront, Sightline, Lifeline or He Knocks Twice. Press **H** for the Voxtrail
 mixer. Changes in these menus update the corresponding TOML file. To edit it
 by hand, close the game first. Choice numbers start at zero and colors use
 quoted hex values such as `"#f4efe2"`.
@@ -85,6 +86,15 @@ standalone model collection and interactive offline gallery.
 ![A Christmas tree and presents between a glowing fireplace and a table set for six](docs/christmasdecor.png)
 
 *Captured at dusk in Horizon with [Skyreach](mods/skyreach).*
+
+## [He Knocks Twice](mods/heknockstwice)
+
+Sometimes you hear two knocks. Sometimes you look up and he’s already smiling.
+If the Postman or the Sack takes you, you have seven minutes to find your way home.
+
+![The Postman tilts his head and smiles through a cabin window at midnight](docs/heknockstwice.webp)
+
+*Captured in Horizon at midnight with [Skyreach](mods/skyreach).*
 
 ## License
 
