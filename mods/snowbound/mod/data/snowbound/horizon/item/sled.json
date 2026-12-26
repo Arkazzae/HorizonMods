@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:feather",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:lore": [
+      {
+        "translate": "item.snowbound.sled.tooltip",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

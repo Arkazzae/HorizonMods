@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:cat",
+  "width": 1.3,
+  "height": 0.8,
+  "attributes": {
+    "minecraft:max_health": 10,
+    "minecraft:movement_speed": 0,
+    "minecraft:follow_range": 0,
+    "minecraft:knockback_resistance": 1
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "none",
+    "death": "none",
+    "step": "none"
+  },
+  "shadow_radius": 0.9,
+  "allowed_in_peaceful": true,
+  "passenger_attachments": [
+    [
+      0,
+      0.56,
+      -0.78
+    ]
+  ]
+}

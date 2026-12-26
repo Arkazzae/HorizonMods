@@ -1,0 +1,19 @@
+{
+  "title": "itemGroup.snowbound",
+  "icon": "snowbound:dog_sled",
+  "items": [
+    "snowbound:sled",
+    "snowbound:dog_sled",
+    "snowbound:dog_food",
+    "snowbound:dog_harness",
+    "snowbound:dog_whistle",
+    "snowbound:trapper_saddle",
+    "snowbound:festive_saddle",
+    "snowbound:night_saddle",
+    "snowbound:bone_saddle",
+    "snowbound:pack_saddle",
+    "snowbound:husky_spawn_egg",
+    "snowbound:reindeer_spawn_egg",
+    "snowbound:reindeer_fur"
+  ]
+}

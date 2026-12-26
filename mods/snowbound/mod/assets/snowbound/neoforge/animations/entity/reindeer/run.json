@@ -1,0 +1,3291 @@
+{
+  "length": 0.6,
+  "loop": true,
+  "animations": [
+    {
+      "bone": "body",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            4.7,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0167,
+          "target": [
+            5.75,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            7.31,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            7.96,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            6.47,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            3.25,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2667,
+          "target": [
+            -2.21,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            -5.75,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            -7.31,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            -7.98,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            -7.19,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            -5.56,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5167,
+          "target": [
+            -1.94,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            0.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            4.7,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "body",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            0,
+            -5.003,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            0,
+            -3.958,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1167,
+          "target": [
+            0,
+            -2.183,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1667,
+          "target": [
+            0,
+            -1.03,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            0,
+            -0.306,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            0,
+            -0.563,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            0,
+            -1.094,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3667,
+          "target": [
+            0,
+            -2.271,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            0,
+            -4.04,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            0,
+            -4.77,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            0,
+            -5.275,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            0,
+            -5.486,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5833,
+          "target": [
+            0,
+            -5.237,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            0,
+            -5.003,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "leg_front_left",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0167,
+          "target": [
+            7.99,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0667,
+          "target": [
+            29.57,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1167,
+          "target": [
+            43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1833,
+          "target": [
+            43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2167,
+          "target": [
+            35.24,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2667,
+          "target": [
+            15.73,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            -7.99,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            -23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3667,
+          "target": [
+            -29.57,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4,
+          "target": [
+            -39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4167,
+          "target": [
+            -43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            -46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4833,
+          "target": [
+            -43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            -39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            -29.57,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            -23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5833,
+          "target": [
+            -7.99,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "lower_front_left",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            35,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            53.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            60.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2667,
+          "target": [
+            65.78,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            68.94,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            70,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            68.94,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.3333,
+          "target": [
+            65.78,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            60.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.3667,
+          "target": [
+            53.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.4,
+          "target": [
+            35,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "leg_front_right",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            27.04,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0167,
+          "target": [
+            33.09,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            42.02,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0667,
+          "target": [
+            44.63,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            45.75,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1333,
+          "target": [
+            41.34,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            37.21,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1833,
+          "target": [
+            25.72,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            18.71,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            3.21,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            -4.81,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            -20.17,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            -27.04,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3333,
+          "target": [
+            -38.14,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            -42.02,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            -45.89,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4167,
+          "target": [
+            -44.22,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            -41.34,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            -31.95,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4833,
+          "target": [
+            -25.72,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            -18.71,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5167,
+          "target": [
+            -11.13,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            4.81,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5667,
+          "target": [
+            12.68,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            27.04,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "lower_front_right",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0833,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            7.32,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1167,
+          "target": [
+            19.29,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1333,
+          "target": [
+            30.69,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1667,
+          "target": [
+            50.35,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            63.95,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            69.83,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2667,
+          "target": [
+            67.29,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            56.63,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3333,
+          "target": [
+            39.14,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3667,
+          "target": [
+            16.93,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            4.88,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "leg_back_left",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0167,
+          "target": [
+            -7.99,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            -23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0667,
+          "target": [
+            -29.57,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            -39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1167,
+          "target": [
+            -43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            -46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1833,
+          "target": [
+            -43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            -39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2167,
+          "target": [
+            -35.24,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            -23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2667,
+          "target": [
+            -15.73,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            7.99,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3667,
+          "target": [
+            29.57,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4,
+          "target": [
+            39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4167,
+          "target": [
+            43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4833,
+          "target": [
+            43.23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            39.84,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            29.57,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            23,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5833,
+          "target": [
+            7.99,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "lower_back_left",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            70,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.0167,
+          "target": [
+            68.94,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.0333,
+          "target": [
+            65.78,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            60.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.0667,
+          "target": [
+            53.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            35,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            35,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            53.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            60.62,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5667,
+          "target": [
+            65.78,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5833,
+          "target": [
+            68.94,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            70,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "leg_back_right",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            -27.04,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0167,
+          "target": [
+            -33.09,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            -42.02,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0667,
+          "target": [
+            -44.63,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            -45.75,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1333,
+          "target": [
+            -41.34,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            -37.21,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1833,
+          "target": [
+            -25.72,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            -18.71,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            -3.21,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            4.81,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            20.17,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            27.04,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3333,
+          "target": [
+            38.14,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            42.02,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            45.89,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4167,
+          "target": [
+            44.22,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            41.34,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            31.95,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4833,
+          "target": [
+            25.72,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            18.71,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5167,
+          "target": [
+            11.13,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            -4.81,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5667,
+          "target": [
+            -12.68,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            -27.04,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "lower_back_right",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            56.63,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0333,
+          "target": [
+            39.14,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            28.47,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0833,
+          "target": [
+            4.88,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            0,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4,
+          "target": [
+            7.32,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4167,
+          "target": [
+            19.29,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            30.69,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            50.35,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            63.95,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            69.83,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5667,
+          "target": [
+            67.29,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5833,
+          "target": [
+            62.92,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            56.63,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "tail",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            -60,
+            0,
+            0
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "neck",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            10.12,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0167,
+          "target": [
+            8.81,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            6.86,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.1,
+          "target": [
+            6.05,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            7.91,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2,
+          "target": [
+            11.93,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2667,
+          "target": [
+            18.76,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            23.19,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            25.14,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            25.98,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            24.99,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            22.95,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            20.07,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            16.7,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            14.95,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            10.12,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "head",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            -8,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            -5,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0833,
+          "target": [
+            -3.4,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            -2,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            -5,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            -11,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4167,
+          "target": [
+            -13.64,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4833,
+          "target": [
+            -13.64,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            -11.86,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5833,
+          "target": [
+            -9.04,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            -8,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "ear_left",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            0,
+            -44,
+            0
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "ear_right",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            0,
+            44,
+            0
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "saddle_pack_kettle",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            11.98,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.05,
+          "target": [
+            12.32,
+            0,
+            7.2
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            3.89,
+            0,
+            14.4
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            -8.43,
+            0,
+            7.2
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            -11.98,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3333,
+          "target": [
+            -12.59,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4167,
+          "target": [
+            -7.76,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            2.62,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            11.98,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "saddle_night_lamp_left",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            8.46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0667,
+          "target": [
+            13.97,
+            0,
+            3.47
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            11.65,
+            0,
+            5.4
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            -1.51,
+            0,
+            2.7
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            -8.46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            -14.36,
+            0,
+            4.14
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            -11.65,
+            0,
+            5.4
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            -5.86,
+            0,
+            4.68
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            8.46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "saddle_night_lamp_right",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            8.46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0667,
+          "target": [
+            13.97,
+            0,
+            -3.47
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.15,
+          "target": [
+            11.65,
+            0,
+            -5.4
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.25,
+          "target": [
+            -1.51,
+            0,
+            -2.7
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3,
+          "target": [
+            -8.46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3833,
+          "target": [
+            -14.36,
+            0,
+            -4.14
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            -11.65,
+            0,
+            -5.4
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5,
+          "target": [
+            -5.86,
+            0,
+            -4.68
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            8.46,
+            0,
+            0
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_0",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            172.26,
+            4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_0",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            2.4,
+            -28.753,
+            21.44
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.1333,
+          "target": [
+            2.4,
+            -24.938,
+            21.075
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2167,
+          "target": [
+            2.4,
+            -23.968,
+            21.183
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            2.4,
+            -24.725,
+            21.357
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            2.4,
+            -29.56,
+            21.706
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            2.4,
+            -29.843,
+            21.652
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            2.4,
+            -28.753,
+            21.44
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_0",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            3.4315
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            1,
+            1,
+            3.7968
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            3.4315
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_1",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            162.65,
+            4.59,
+            180
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            162.65,
+            4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_1",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            2.672,
+            -29.215,
+            18.051
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.1333,
+          "target": [
+            2.725,
+            -25.464,
+            17.52
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2167,
+          "target": [
+            2.713,
+            -24.328,
+            17.463
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            2.681,
+            -25.097,
+            17.594
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            2.632,
+            -30.096,
+            18.137
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            2.644,
+            -30.242,
+            18.209
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            2.672,
+            -29.215,
+            18.051
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_1",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            3.5623
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3333,
+          "target": [
+            1,
+            1,
+            3.9143
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            3.5623
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_2",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            153.95,
+            4.59,
+            180
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            153.95,
+            4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_2",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            2.945,
+            -30.277,
+            14.662
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0833,
+          "target": [
+            3.025,
+            -27.988,
+            14.237
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            3.011,
+            -25.267,
+            13.749
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            2.863,
+            -30.986,
+            14.487
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            2.9,
+            -31.079,
+            14.766
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            2.945,
+            -30.277,
+            14.662
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_2",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            3.7847
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            1,
+            1,
+            4.1222
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            1,
+            1,
+            3.8037
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            3.7847
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_3",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            146.37,
+            4.59,
+            180
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            146.37,
+            4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_3",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            3.217,
+            -31.939,
+            11.272
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            3.317,
+            -26.785,
+            10.011
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            3.096,
+            -32.416,
+            10.764
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5167,
+          "target": [
+            3.119,
+            -33.024,
+            11.275
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            3.217,
+            -31.939,
+            11.272
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_left_3",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            4.0839
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3667,
+          "target": [
+            1,
+            1,
+            4.4058
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            1,
+            1,
+            4.0922
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            4.0839
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_0",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            172.26,
+            -4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_0",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            -2.4,
+            -28.753,
+            21.44
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.1333,
+          "target": [
+            -2.4,
+            -24.938,
+            21.075
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2167,
+          "target": [
+            -2.4,
+            -23.968,
+            21.183
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            -2.4,
+            -24.725,
+            21.357
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            -2.4,
+            -29.56,
+            21.706
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            -2.4,
+            -29.843,
+            21.652
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            -2.4,
+            -28.753,
+            21.44
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_0",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            3.4315
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3167,
+          "target": [
+            1,
+            1,
+            3.7968
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            3.4315
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_1",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            162.65,
+            -4.59,
+            180
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            162.65,
+            -4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_1",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            -2.672,
+            -29.215,
+            18.051
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.1333,
+          "target": [
+            -2.725,
+            -25.464,
+            17.52
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2167,
+          "target": [
+            -2.713,
+            -24.328,
+            17.463
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.2833,
+          "target": [
+            -2.681,
+            -25.097,
+            17.594
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.4667,
+          "target": [
+            -2.632,
+            -30.096,
+            18.137
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            -2.644,
+            -30.242,
+            18.209
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            -2.672,
+            -29.215,
+            18.051
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_1",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            3.5623
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3333,
+          "target": [
+            1,
+            1,
+            3.9143
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            3.5623
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_2",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            153.95,
+            -4.59,
+            180
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            153.95,
+            -4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_2",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            -2.945,
+            -30.277,
+            14.662
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.0833,
+          "target": [
+            -3.025,
+            -27.988,
+            14.237
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            -3.011,
+            -25.267,
+            13.749
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.45,
+          "target": [
+            -2.863,
+            -30.986,
+            14.487
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.55,
+          "target": [
+            -2.9,
+            -31.079,
+            14.766
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            -2.945,
+            -30.277,
+            14.662
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_2",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            3.7847
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.35,
+          "target": [
+            1,
+            1,
+            4.1222
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            1,
+            1,
+            3.8037
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            3.7847
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_3",
+      "target": "rotation",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            146.37,
+            -4.59,
+            180
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            146.37,
+            -4.59,
+            180
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_3",
+      "target": "position",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            -3.217,
+            -31.939,
+            11.272
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.2333,
+          "target": [
+            -3.317,
+            -26.785,
+            10.011
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.4333,
+          "target": [
+            -3.096,
+            -32.416,
+            10.764
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5167,
+          "target": [
+            -3.119,
+            -33.024,
+            11.275
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            -3.217,
+            -31.939,
+            11.272
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    },
+    {
+      "bone": "rider_rein_right_3",
+      "target": "scale",
+      "keyframes": [
+        {
+          "timestamp": 0,
+          "target": [
+            1,
+            1,
+            4.0839
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.3667,
+          "target": [
+            1,
+            1,
+            4.4058
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.5333,
+          "target": [
+            1,
+            1,
+            4.0922
+          ],
+          "interpolation": "catmullrom"
+        },
+        {
+          "timestamp": 0.6,
+          "target": [
+            1,
+            1,
+            4.0839
+          ],
+          "interpolation": "catmullrom"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "snowbound:trapper_saddle",
+    "minecraft:bell"
+  ],
+  "result": {
+    "id": "snowbound:festive_saddle",
+    "count": 1
+  }
+}

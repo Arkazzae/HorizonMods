@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.7,
+  "height": 1.2,
+  "attributes": {
+    "minecraft:max_health": 16,
+    "minecraft:movement_speed": 0.2152,
+    "minecraft:follow_range": 16,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "snowbound:entity.husky.ambient",
+    "hurt": "snowbound:entity.husky.hurt",
+    "death": "minecraft:entity.wolf.death",
+    "step": "snowbound:entity.husky.step"
+  },
+  "shadow_radius": 0.66,
+  "allowed_in_peaceful": true
+}

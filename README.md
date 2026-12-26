@@ -8,6 +8,7 @@
 | [Weatherfront](mods/weatherfront) | Host and players | [`tools/weatherfront pack`](mods/weatherfront#build-and-test) |
 | [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
+| [Snowbound](mods/snowbound) | Host and players | [`tools/snowbound pack`](mods/snowbound#build-and-test) |
 
 ## Install
 
@@ -56,5 +57,12 @@ add health or light levels, or start with `???` and learn names as you explore.
 Open **Options → Mods → Sightline → Config** to make it yours.
 
 ![A bee above a cherry grove with its name, health and ID](docs/sightline.png)
+
+## [Snowbound](mods/snowbound)
+
+Raise huskies and reindeer, hitch a team and steer a sled over snow and ice.
+Bring a chest along or take a passenger.
+
+![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
 
 [Contributing](CONTRIBUTING.md)

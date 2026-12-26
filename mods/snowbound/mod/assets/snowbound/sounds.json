@@ -1,0 +1,361 @@
+{
+  "entity.husky.ambient": {
+    "sounds": [
+      {
+        "name": "snowbound:entity/husky/ambient1"
+      },
+      {
+        "name": "snowbound:ride/bark1"
+      },
+      {
+        "name": "snowbound:ride/bark2"
+      },
+      {
+        "name": "snowbound:ride/bark3"
+      },
+      {
+        "name": "snowbound:ride/bark4"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.husky.ambient"
+  },
+  "entity.husky.eat": {
+    "sounds": [
+      {
+        "name": "snowbound:entity/husky/eat"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.husky.eat"
+  },
+  "entity.husky.hurt": {
+    "sounds": [
+      {
+        "name": "snowbound:entity/husky/hurt"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.husky.hurt"
+  },
+  "entity.husky.step": {
+    "sounds": [
+      {
+        "name": "snowbound:entity/husky/step"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.husky.step"
+  },
+  "entity.reindeer.ambient": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/snort1"
+      },
+      {
+        "name": "snowbound:ride/snort2"
+      },
+      {
+        "name": "snowbound:ride/snort3"
+      },
+      {
+        "name": "snowbound:ride/snort4"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.reindeer.ambient"
+  },
+  "entity.reindeer.death": {
+    "sounds": [
+      {
+        "name": "snowbound:entity/reindeer/death1"
+      },
+      {
+        "name": "snowbound:entity/reindeer/death2"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.reindeer.death"
+  },
+  "entity.reindeer.hurt": {
+    "sounds": [
+      {
+        "name": "snowbound:entity/reindeer/hurt1"
+      },
+      {
+        "name": "snowbound:entity/reindeer/hurt2"
+      },
+      {
+        "name": "snowbound:entity/reindeer/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.reindeer.hurt"
+  },
+  "entity.reindeer.milk": {
+    "sounds": [
+      {
+        "name": "snowbound:entity/reindeer/milk1"
+      },
+      {
+        "name": "snowbound:entity/reindeer/milk2"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.reindeer.milk"
+  },
+  "entity.reindeer.step": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/hoof1"
+      },
+      {
+        "name": "snowbound:ride/hoof2"
+      },
+      {
+        "name": "snowbound:ride/hoof3"
+      },
+      {
+        "name": "snowbound:ride/hoof4"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.entity.reindeer.step"
+  },
+  "ride.bark": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/bark1"
+      },
+      {
+        "name": "snowbound:ride/bark2"
+      },
+      {
+        "name": "snowbound:ride/bark3"
+      },
+      {
+        "name": "snowbound:ride/bark4"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.bark"
+  },
+  "ride.bells": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/bells"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.bells"
+  },
+  "ride.brake": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/brake1"
+      },
+      {
+        "name": "snowbound:ride/brake2"
+      },
+      {
+        "name": "snowbound:ride/brake3"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.brake"
+  },
+  "ride.eager": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/eager1"
+      },
+      {
+        "name": "snowbound:ride/eager2"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.eager"
+  },
+  "ride.gallop": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/gallop"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.gallop"
+  },
+  "ride.hoof": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/hoof1"
+      },
+      {
+        "name": "snowbound:ride/hoof2"
+      },
+      {
+        "name": "snowbound:ride/hoof3"
+      },
+      {
+        "name": "snowbound:ride/hoof4"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.hoof"
+  },
+  "ride.land": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/land1"
+      },
+      {
+        "name": "snowbound:ride/land2"
+      },
+      {
+        "name": "snowbound:ride/land3"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.land"
+  },
+  "ride.leap": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/leap1"
+      },
+      {
+        "name": "snowbound:ride/leap2"
+      },
+      {
+        "name": "snowbound:ride/leap3"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.leap"
+  },
+  "ride.mount": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/mount1"
+      },
+      {
+        "name": "snowbound:ride/mount2"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.mount"
+  },
+  "ride.push": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/push1"
+      },
+      {
+        "name": "snowbound:ride/push2"
+      },
+      {
+        "name": "snowbound:ride/push3"
+      },
+      {
+        "name": "snowbound:ride/push4"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.push"
+  },
+  "ride.runners": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/runners"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.runners"
+  },
+  "ride.runners_ice": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/runners_ice"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.runners_ice"
+  },
+  "ride.runners_powder": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/runners_powder"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.runners_powder"
+  },
+  "ride.saddle": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/saddle1"
+      },
+      {
+        "name": "snowbound:ride/saddle2"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.saddle"
+  },
+  "ride.skid": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/skid1"
+      },
+      {
+        "name": "snowbound:ride/skid2"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.skid"
+  },
+  "ride.snort": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/snort1"
+      },
+      {
+        "name": "snowbound:ride/snort2"
+      },
+      {
+        "name": "snowbound:ride/snort3"
+      },
+      {
+        "name": "snowbound:ride/snort4"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.snort"
+  },
+  "ride.team": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/team"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.team"
+  },
+  "ride.team_leaves": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/team_leaves"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.team_leaves"
+  },
+  "ride.tumble": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/tumble1"
+      },
+      {
+        "name": "snowbound:ride/tumble2"
+      },
+      {
+        "name": "snowbound:ride/tumble3"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.tumble"
+  },
+  "ride.whistle": {
+    "sounds": [
+      {
+        "attenuation_distance": 48,
+        "name": "snowbound:ride/whistle1"
+      },
+      {
+        "attenuation_distance": 48,
+        "name": "snowbound:ride/whistle2"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.whistle"
+  },
+  "ride.wind": {
+    "sounds": [
+      {
+        "name": "snowbound:ride/wind"
+      }
+    ],
+    "subtitle": "subtitles.snowbound.ride.wind"
+  }
+}

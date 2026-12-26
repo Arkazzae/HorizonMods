@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "snowbound:sled",
+    "minecraft:lead",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "snowbound:dog_sled",
+    "count": 1
+  }
+}

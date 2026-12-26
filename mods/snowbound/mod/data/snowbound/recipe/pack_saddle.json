@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "snowbound:trapper_saddle",
+    "minecraft:chest",
+    "minecraft:chest"
+  ],
+  "result": {
+    "id": "snowbound:pack_saddle",
+    "count": 1
+  }
+}

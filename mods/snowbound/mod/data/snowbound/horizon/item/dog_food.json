@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:feather",
+  "components": {
+    "minecraft:lore": [
+      {
+        "translate": "item.snowbound.dog_food.tooltip",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

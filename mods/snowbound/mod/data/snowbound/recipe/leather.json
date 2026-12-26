@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "snowbound:reindeer_fur",
+    "snowbound:reindeer_fur"
+  ],
+  "result": {
+    "id": "minecraft:leather",
+    "count": 1
+  }
+}

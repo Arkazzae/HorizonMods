@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:saddle",
+    "minecraft:spruce_planks"
+  ],
+  "result": {
+    "id": "snowbound:trapper_saddle",
+    "count": 1
+  }
+}

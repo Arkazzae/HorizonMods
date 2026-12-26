@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#minecraft:fishes",
+    "minecraft:wheat"
+  ],
+  "result": {
+    "id": "snowbound:dog_food",
+    "count": 4
+  }
+}

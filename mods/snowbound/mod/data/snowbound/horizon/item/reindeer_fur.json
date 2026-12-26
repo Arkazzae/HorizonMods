@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:feather",
+  "components": {
+    "minecraft:lore": [
+      {
+        "translate": "item.snowbound.reindeer_fur.tooltip",
+        "color": "gray",
+        "italic": false
+      }
+    ]
+  }
+}

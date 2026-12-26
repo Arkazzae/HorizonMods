@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:leather",
+    "minecraft:string",
+    "minecraft:red_wool"
+  ],
+  "result": {
+    "id": "snowbound:dog_harness",
+    "count": 1
+  }
+}
