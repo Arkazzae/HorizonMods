@@ -118,8 +118,9 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
     let level = block_level + clamp(source.level - block_level, 0.0, 2.0 / 15.0) * relief;
     // The brightest channel is 1, so a colour changes the hue of the light and not how far it reaches.
     let around = lamp_color(position, block_level);
-    // Prefer the registered block colour to a reflected or overexposed texel.
-    let hue = mix(source.color, around.rgb, around.a);
+    // The engine colour grid crosses walls. Prefer a visible emitter whose
+    // distance fits the local light level, even beside a brighter hidden one.
+    let hue = mix(around.rgb, source.color, source.share);
     return lamp_hue(hue, max(around.a, source.share)) * lamp_pool(level) * lamp_strength(position);
 }
 
