@@ -7,8 +7,8 @@ import { playerSkins } from './lib/player-skins.mjs';
 import { lounge } from './lib/lounge.mjs';
 import { rugs } from './lib/rug.mjs';
 import { gifts } from './lib/gift-models.mjs';
-import { adventCandles, hotChocolate } from './lib/props.mjs';
-import { wreath } from './lib/advent-models.mjs';
+import { hotChocolate } from './lib/props.mjs';
+import { adventModels } from './lib/advent-models.mjs';
 import { hearthModels, campfireModel } from './lib/hearth-models.mjs';
 import { windows, winterView } from './lib/window-models.mjs';
 import { diningTables } from './lib/table-models.mjs';
@@ -123,8 +123,11 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
     hearths.push({id,name,model,png:png.toString('base64'),quads,pitch,hearth});
     return;
   }
-  if(id==='simple_wreath'){
-    advent.push({id,name,model,png:png.toString('base64'),quads,pitch});
+  if(id==='simple_wreath'||id==='advent_candles'){
+    const alt=id+(variant.flames?'_unlit':'_plain');
+    const alternate={id:alt,model:{...model,elements:variant.base},fixed:facesOf(variant.base).length,flames:variant.flames};
+    writeFileSync(new URL(assets+'models/block/'+alt+'.json',root),JSON.stringify(alternate.model,null,2)+'\n');
+    advent.push({id,name,model,png:png.toString('base64'),quads,pitch,alternate});
     return;
   }
   if(prefix==='tree_'){
@@ -486,16 +489,9 @@ const loot=rewards.map((id,i)=>({
   name:names[i],png:readFileSync(new URL('materials/'+id+'.png',import.meta.url),'base64'),
 }));
 const materials={};
-advent.push(adventCandles(new URL(assets,root),materials));
 series[1].unshift(...lounge(new URL(assets,root),materials));
 
-wreath(box,piece);
-for(const item of advent){
-  const candles=item.id==='advent_candles';
-  const elements=candles?item.model.elements.filter(e=>!e.light_emission):item.model.elements.slice(0,-3);
-  item.alternate={id:item.id+(candles?'_unlit':'_plain'),model:{...item.model,elements}};
-  writeFileSync(new URL(assets+'models/block/'+item.alternate.id+'.json',root),JSON.stringify(item.alternate.model,null,2)+'\n');
-}
+adventModels(piece);
 const mugFaces=hotChocolate(materials);
 const skins = playerSkins();
 const cube = ['up','down','south','north','west','east'].map(side=>{

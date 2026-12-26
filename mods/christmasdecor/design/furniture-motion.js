@@ -231,22 +231,21 @@ function pose(id,quads,t){
   return parts.flat().concat(props);
 }
 
-// The four flames come on from left to right. Preserve the collection pose at rest.
-function adventPose(id,quads,t){
+// Grow each flame from its wick. The cold model also gives the boundary
+// between the permanent foliage and the removable bow.
+function adventPose({fixed,flames},quads,t){
   if(t===1)return quads;
-  if(id==='simple_wreath'){
-    const ring=quads.slice(0,-18);
-    if(!t)return ring;
-    return ring.concat(moveFaces(quads.slice(-18),(x,y,z)=>[8+(x-8)*t,2.5+(y-2.5)*t,3+(z-3)*t]));
+  const base=quads.slice(0,fixed);
+  if(!t)return base;
+  const details=quads.slice(fixed);
+  if(!flames)return base.concat(moveFaces(details,(x,y,z)=>[8+(x-8)*t,4+(y-4)*t,4+(z-4)*t]));
+  const count=details.length/flames.length;
+  for(const [i,{x,y,z}] of flames.entries()){
+    const f=Math.max(0,Math.min(1,(flames.length+1)*t-i));
+    if(f)base.push(...moveFaces(details.slice(i*count,(i+1)*count),
+      (a,b,c)=>[x+(a-x)*f,y+(b-y)*f,z+(c-z)*f]));
   }
-  return quads.flatMap(face=>{
-    if(!face[1])return [face];
-    const x=Math.min(face[0][0],face[0][3],face[0][6]);
-    const n=Math.floor(x/4), floor=[10,13,11,8][n];
-    const f=Math.max(0,Math.min(1,5*t-n));
-    if(!f)return [];
-    return moveFaces([face],(a,b,c)=>[a,floor+(b-floor)*f,c]);
-  });
+  return base;
 }
 
 // The three views share a single fire. Smoke is a preview particle, never part of a block.

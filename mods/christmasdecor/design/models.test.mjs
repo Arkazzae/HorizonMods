@@ -334,3 +334,37 @@ test('inventory models keep the placed model in hand and fit inside one slot',()
   }
   assert.equal(unique.size,keys.length);
 });
+
+test('Advent decorations have a solid base, four removable flames and a detachable bow',()=>{
+  for(const [id,suffix] of [['advent_candles','_unlit'],['simple_wreath','_plain']]){
+    const path=assets+'/models/block/'+id;
+    const {elements}=json(path);
+    const base=json(path+suffix).elements;
+    assert.deepEqual(elements.slice(0,base.length),base);
+    assert.ok(!base.some(e=>e.light_emission));
+    const details=elements.slice(base.length);
+    assert.ok(details.length>0);
+    if(id==='advent_candles'){
+      const flames=new Set();
+      for(const {from,to,light_emission} of details){
+        assert.equal(light_emission,15);
+        flames.add([from[0]+to[0],from[2]+to[2]].join(','));
+      }
+      assert.equal(flames.size,4);
+    }else{
+      assert.ok(details.every(e=>e.from[2]>=3&&!e.light_emission));
+      assert.ok(!base.some(e=>e.from[0]<10&&e.to[0]>6&&e.from[1]<10&&e.to[1]>6));
+    }
+    for(const [i,a] of elements.entries()){
+      const attached=elements.some(b=>{
+        const spans=a.from.map((v,k)=>Math.min(a.to[k],b.to[k])-Math.max(v,b.from[k]));
+        return spans.every(v=>v>=0)&&spans.filter(v=>v===0).length===1;
+      });
+      assert.ok(attached,id+' floating element '+i);
+      assert.ok(a.from.every((v,k)=>v>=0&&a.to[k]<=16));
+      for(const [j,b] of elements.slice(0,i).entries()){
+        assert.ok(a.from.some((v,k)=>v>=b.to[k]||a.to[k]<=b.from[k]),id+' '+i+' overlaps '+j);
+      }
+    }
+  }
+});

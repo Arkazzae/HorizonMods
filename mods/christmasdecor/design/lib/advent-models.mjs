@@ -1,39 +1,120 @@
-// All eight sections sample the same continuous ring. Small groups of
-// berries are painted on it. The last three boxes form a removable bow.
-const branches=`
-2333433333343332
-2333443333443332
-2322333423232232
-233bc22222344332
-233ab21111223432
-2233233444323bc2
-233322ddcc222ab2
-234321cbbd223332
-233221aabb224332
-232321aabb222332
-2233212222123332
-23bc3222222bc332
-23ab2233322ab332
-2233443223443322
-2222332323232222
-1111111111111111
-`;
+// The two arrangements use the same fir, ribbon and brass palette.
+// Keep each atlas self-contained for the gallery's single-model downloads.
 const palette={
-  1:'#143e2c',2:'#1a5236',3:'#266843',4:'#388050',
-  a:'#821b20',b:'#b92828',c:'#dc3930',d:'#f25540',
+  0:'#0b2a25',1:'#103e2d',2:'#195238',3:'#266e42',4:'#38884b',5:'#61a653',
+  a:'#621425',b:'#8e1925',c:'#b4252e',d:'#d53732',e:'#ef5038',f:'#ff8055',
+  g:'#82431f',h:'#bc7423',i:'#eda331',j:'#ffda66',k:'#fff0a4',
+  w:'#fffbd1',o:'#ff8224',t:'#3c2427'
 };
-export function wreath(box,emit){
-  function sprig(x,y,w,h){
-    const block=box(x,y,0,w,h,3,[x,16-y-h],[0,0],[0,0],[0,13]);
-    block.faces.west.uv=block.faces.east.uv=[0,13,3,16];
-    return block;
+const fir=[
+  '23423432','35223453','24234232','32345213',
+  '13233124','23412332','32123341','21312231',
+];
+const ribbon=[
+  'eddcceec','decceedb','cdebddcb','bddccdba',
+  'bcddbcba','acdeccba','bbdeccbd','acdccbcd',
+];
+const wax=[
+  'feefeeef','efdedfec','dfdcdedc','dddcdddc',
+  'edccdcdc','dddcdddc','cddccddc','bcccbbcc',
+];
+function atlas(red){
+  return [...fir.map((row,i)=>row+red[i]),
+    'ijkiedcbefeetooo','jhihcbacfdefokjo','iihgbdcbefdfojwo','hgggacbaefeeojko',
+    '3423243412323421','2314322341232313','1223213133221221','0101121212110101',
+  ].join('\n');
+}
+
+// Coordinates are in sixteenths of a block. Keep texture regions separate
+// when a branch changes length or a candle changes height.
+function block(x,y,z,w,h,d,side,top=side,end=side){
+  const faces={};
+  for(const name of ['north','south','west','east','up','down']){
+    const uv=name==='up'||name==='down'?top:name==='west'||name==='east'?end:side;
+    faces[name]={texture:'#skin',uv};
   }
-  emit('wreath','Prosty wieniec',branches,[
-    sprig(4,1,8,2),sprig(4,13,8,2),
-    sprig(1,5,3,6),sprig(12,5,3,6),
-    ...[2,10].flatMap(x=>[sprig(x,3,4,2),sprig(x,11,4,2)]),
-    box(5,1,3,2,3,1,[6,6],[6,6],[6,6]),
-    box(9,1,3,2,3,1,[6,6,true],[6,6],[6,6]),
-    box(7,1.5,3,2,2,2,[6,7],[6,6],[6,7]),
-  ],.13,palette,'simple_');
+  return {from:[x,y,z],to:[x+w,y+h,z+d],faces};
+}
+const brass=[0,8,4,12],berry=[4,8,6,10],wick=[12,8,13,9];
+function branch(x,y,z,w,h,d){
+  const u=(x+y)%3,v=(z+y)%3;
+  const needles=[u,v,Math.min(8,u+w),Math.min(8,v+h)];
+  const tips=[0,12,Math.min(w,16),16];
+  return block(x,y,z,w,h,d,needles,tips,[u,12,u+d,16]);
+}
+
+function wreath(){
+  const ring=[
+    branch(5,12,0,6,3,3),branch(5,1,0,6,3,3),
+    ...[1,11].flatMap(x=>[
+      branch(x,5,0,4,6,3),
+      branch(x===1?2:11,3,0,3,2,3),branch(x===1?2:11,11,0,3,2,3),
+    ]),
+  ];
+  for(const x of [5,10]){
+    ring.push(branch(x,10,0,1,2,3),branch(x,4,0,1,2,3));
+  }
+  ring.push(branch(6,11,0,4,1,3),branch(6,4,0,4,1,3));
+  // Stagger the outer tips and the raised tufts, leaving the center open.
+  for(const [x,y,w,h] of [
+    [4,13,1,1],[11,13,1,1],[0,7,1,2],[15,7,1,2],[4,2,1,1],[11,2,1,1],
+  ])ring.push(branch(x,y,0,w,h,2));
+  for(const [x,y,w,h] of [
+    [4,11,3,3],[8,12,3,3],[10,10,4,2],[12,6,3,3],
+    [10,4,3,2],[3,4,3,2],[1,6,3,3],[2,9,3,2],
+  ])ring.push(branch(x,y,3,w,h,1));
+  for(const [x,y,z] of [[5,12,4],[6,11,4],[12,10,4],[13,11,4],[2,7,4],[3,6,4]]){
+    ring.push(block(x,y,z,1,1,1,berry));
+  }
+  for(const [x,y,z] of [[8,13,4],[3,10,4],[13,7,4]])ring.push(block(x,y,z,1,1,1,brass));
+  const bow=[
+    block(5,1,3,2,2,1,[10,4,12,6]),block(9,1,3,2,2,1,[12,4,14,6]),
+    block(4,0,3,2,1,1,[9,6,11,7]),block(10,0,3,2,1,1,[13,6,15,7]),
+    block(3,2,4,3,4,2,[8,0,11,4]),block(6,3,4,1,2,2,[10,1,11,3]),
+    block(10,2,4,3,4,2,[11,0,8,4]),block(9,3,4,1,2,2,[11,1,10,3]),
+    block(7,3,4,2,2,3,brass),
+  ];
+  return {base:ring,details:bow};
+}
+
+function candles(){
+  const base=[
+    branch(4,0,1,8,3,4),branch(4,0,11,8,3,4),
+    branch(1,0,5,4,3,6),branch(11,0,5,4,3,6),
+    branch(0,1,7,1,2,3),branch(15,1,7,1,2,3),
+  ];
+  for(const x of [2,12])for(const z of [3,11])base.push(branch(x,0,z,2,3,2));
+  for(const x of [5,9]){
+    base.push(branch(x,1,0,2,2,1),branch(x,1,15,2,2,1));
+  }
+  for(const [x,z] of [[0,7],[14,7],[7,1],[7,12]])base.push(branch(x,3,z,2,1,3));
+  for(const [x,z] of [[1,5],[13,10],[5,14],[9,0]])base.push(branch(x,3,z,2,1,2));
+  for(const [x,z] of [[7,14],[8,13],[1,7],[14,8],[7,2],[8,1]]){
+    base.push(block(x,4,z,1,1,1,berry));
+  }
+  for(const [x,z] of [[4,14],[11,14],[2,4],[13,4]])base.push(block(x,3,z,1,1,1,brass));
+  const details=[],flames=[];
+  for(const [x,z,height] of [[5,5,8],[11,5,6],[5,11,4],[11,11,5]]){
+    const y=4+height;
+    base.push(
+      block(x-2,3,z-2,4,1,4,[0,9,4,10],brass),
+      block(x-1.5,4,z-1.5,3,height,3,[8,0,11,height],[8,8,12,12],[12,0,15,height]),
+      block(x-.375,y,z-.375,.75,.75,.75,wick),
+    );
+    flames.push({x,y:y+.75,z});
+    const body=block(x-.75,y+.75,z-.75,1.5,1.5,1.5,[13,9,16,12]);
+    const tip=block(x-.375,y+2.25,z-.375,.75,.875,.75,[13,8,14,10]);
+    for(const e of [body,tip])details.push({...e,light_emission:15,shade:false});
+  }
+  return {base,details,flames};
+}
+
+export function adventModels(emit){
+  for(const [prefix,key,name,parts,red,pitch] of [
+    ['advent_','candles','Świecznik adwentowy',candles(),wax,.42],
+    ['simple_','wreath','Wieniec świąteczny',wreath(),ribbon,.12],
+  ]){
+    const {base,details,flames}=parts;
+    emit(key,name,atlas(red),[...base,...details],pitch,palette,prefix,{base,flames});
+  }
 }

@@ -507,7 +507,7 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
         const caption=document.createElement('span');
         caption.textContent='16 × 16';
         aside.replaceChildren();
-        const labels={fir_needles:'Igliwie',winter_red_fabric:'Czerwień',brass_trim:'Mosiądz',cream_fabric:'Kremowy wosk',flame:'Płomień'};
+        const labels={winter_red_fabric:'Czerwień',brass_trim:'Mosiądz',cream_fabric:'Kremowa tkanina'};
         for(const tile of textures){
           const a=document.createElement('a'),img=new Image();
           a.href=img.src='data:image/png;base64,'+tile.png;
@@ -545,7 +545,7 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
     paint();
   });
   if(tree)treeZoom.addEventListener('click',()=>paint());
-  const angle=dining ? -.5 : bell ? -.35 : pane ? -.4 : stocking ? .32 : hearth ? .43 : advent?(textures ? .52 : .30):opened ? .22 : tree ? .42 : .54;
+  const angle=dining ? -.5 : bell ? -.35 : pane ? -.4 : stocking ? .32 : hearth ? .43 : advent?(alternate.flames ? .38 : .25):opened ? .22 : tree ? .42 : .54;
   const angles=[[angle,pitch],[0,0],[Math.PI/2,0],[0,Math.PI/2]];
   function paint(){
     const size=hearth?384:t>0 && t<1 ? 320 : 544;
@@ -572,8 +572,8 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
       const candles=id==='advent_candles';
       card.classList.toggle('lit',candles&&t>.25);
       lightButton.textContent=candles?(target?'Zgaś świece':'Zapal świece'):(target?'Zdejmij kokardę':'Załóż kokardę');
-      const fixed=candles?{center:[8,7.5,8],span:18}:null;
-      renderModel(canvas,adventPose(id,quads,t),yaw,elevation,key=>material(key,pixels),false,false,fixed);
+      const fixed=candles?{center:[8,7,8],span:20}:{center:[8,7.5,3],span:17};
+      renderModel(canvas,adventPose(alternate,quads,t),yaw,elevation,key=>material(key,pixels),false,false,fixed);
     }else if(tree){
       lightButton.textContent=target?'Zgaś lampki':'Zapal lampki';
       card.classList.toggle('glowing',t>.5);

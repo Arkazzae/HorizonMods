@@ -35,9 +35,9 @@ export function inventoryModel(id,model){
     return {parent:ref,display:{gui}};
   }
   if(id.startsWith('stocking_')||id==='simple_wreath'){
-    return {parent:ref,gui_light:'front',display:{gui:framing(elements,[0,0,0],id==='simple_wreath'?14:16)}};
+    return {parent:ref,gui_light:'front',display:{gui:framing(elements,[0,0,0],16)}};
   }
-  if(id==='advent_candles')rotation=[18,24,0];
+  if(id==='advent_candles')rotation=[22,24,0];
   if(id.startsWith('brick_')&&id!=='brick_chimney')rotation=[17,27,0];
   if(id.startsWith('bauble_')){
     rotation=[10,18,0];
