@@ -69,9 +69,10 @@ Bring a chest along or take a passenger.
 
 ## [Lifeline](mods/lifeline)
 
-Follow the heart on the locator bar and hold **Use** to revive a downed player.
-If time runs out, recover the gear from their body. A skeleton eventually
-takes its place. Bring a shovel if the bones are buried.
+Follow the pulsing heart on the locator bar and hold **Use** for five seconds
+to revive a teammate. If they die, their gear stays with the body. After ten
+minutes you'll find a skeleton in the same pose. After thirty minutes, bring
+a shovel. Hosts can [change the timers and decide who can recover gear](mods/lifeline#host-settings).
 
 ![A teammate waiting for help and a heart on the locator bar](docs/lifeline.png)
 
