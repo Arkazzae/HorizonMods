@@ -1,9 +1,13 @@
 // The mixer owns this document. Keep comments and settings written by newer versions.
-use super::{LOUDEST, MOST_PLAYERS, STRONGEST, Settings};
+use super::{LOUDEST, STRONGEST, Settings};
 use toml_edit::{DocumentMut, Item, Table, value};
 
 #[derive(Default)]
 pub struct MixerFile(DocumentMut);
+
+fn player_id(key: &str) -> Option<u128> {
+    u128::from_str_radix(&key.replace('-', ""), 16).ok()
+}
 
 fn level(item: &Item, max: f32) -> Option<f32> {
     let v = item.as_float().or_else(|| item.as_integer().map(|n| n as f64))?;
@@ -18,6 +22,10 @@ fn slider(v: f32) -> Item {
 impl MixerFile {
     pub fn load(bytes: &[u8]) -> Option<(Self, Settings)> {
         let doc = std::str::from_utf8(bytes).ok()?.parse::<DocumentMut>().ok()?;
+        // An existing zero-byte file can be a truncated save. Defaults belong to first launch only.
+        if doc.is_empty() {
+            return None;
+        }
         let mut s = Settings::new();
         macro_rules! toggle {
             ($($key:ident),*) => { $(if let Some(item)=doc.get(stringify!($key)) {s.$key=item.as_bool()?;})* };
@@ -55,12 +63,11 @@ impl MixerFile {
         }
         if let Some(item) = doc.get("players") {
             let players = item.as_table_like()?;
-            if players.len() > MOST_PLAYERS {
-                return None;
-            }
             for (id, item) in players.iter() {
-                let key = u128::from_str_radix(&id.replace('-', ""), 16).ok()?;
-                s.players.insert(key, level(item, LOUDEST)?);
+                // Both UUID spellings are valid, but a second entry must not undo an earlier mute.
+                if s.players.insert(player_id(id)?, level(item, LOUDEST)?).is_some() {
+                    return None;
+                }
             }
         }
         Some((Self(doc), s))
@@ -100,12 +107,30 @@ impl MixerFile {
         ] {
             set(key, slider(v));
         }
-        if !s.players.is_empty() || self.0.contains_key("players") {
-            let mut players = Table::new();
-            for (id, v) in &s.players {
-                players[&format!("{id:032x}")] = slider(*v);
+        if !s.players.is_empty() && !self.0.contains_key("players") {
+            self.0["players"] = Item::Table(Table::new());
+        }
+        if let Some(players) = self.0.get_mut("players").and_then(Item::as_table_like_mut) {
+            // Update in place to keep the player's UUID spelling, inline tables and comments.
+            let mut added = s.players.clone();
+            let mut removed = Vec::new();
+            for (id, item) in players.iter_mut() {
+                let Some(v) = player_id(id.get()).and_then(|key| added.remove(&key)) else {
+                    removed.push(id.get().to_owned());
+                    continue;
+                };
+                let mut next = slider(v);
+                if let Some(old) = item.as_value() {
+                    *next.as_value_mut().unwrap().decor_mut() = old.decor().clone();
+                }
+                *item = next;
             }
-            self.0["players"] = Item::Table(players);
+            for id in removed {
+                players.remove(&id);
+            }
+            for (id, v) in added {
+                players.insert(&format!("{id:032x}"), slider(v));
+            }
         }
         self.0.to_string()
     }
@@ -122,6 +147,45 @@ mod tests {
         assert!(MixerFile::load(b"muted = 'yes'").is_none());
         assert!(MixerFile::load(b"volume = nan").is_none());
     }
+
+    #[test]
+    fn truncated_or_ambiguous_mutes_are_not_first_launch() {
+        for file in ["", "# truncated", "muted =", "muted = true\nmuted = false"] {
+            assert!(MixerFile::load(file.as_bytes()).is_none());
+        }
+    }
+
+    #[test]
+    fn mixed_uuid_spellings_cannot_silently_unmute_a_player() {
+        let file = b"[players]\n00000000-0000-0000-0000-0000000000ff = 0\n000000000000000000000000000000ff = 1";
+        assert!(MixerFile::load(file).is_none());
+    }
+
+    #[test]
+    fn player_overrides_survive_a_busy_server_and_another_mixer_edit() {
+        let mut settings = Settings::new();
+        settings.muted = true;
+        settings.players = (0..501).map(|id| (id, 0.0)).collect();
+        let text = MixerFile::default().save(&settings);
+        assert_eq!(MixerFile::load(text.as_bytes()).unwrap().1, settings);
+    }
+
+    #[test]
+    fn edits_keep_player_comments_and_only_remove_defaults() {
+        let (mut doc, mut s) = MixerFile::load(b"[players] # friends\nff = 0 # Pat\n01 = 0.25").unwrap();
+        s.players.remove(&1);
+        s.players.insert(255, 0.5);
+        let text = doc.save(&s);
+        assert!(text.contains("[players] # friends") && text.contains("ff = 0.5 # Pat"));
+        assert_eq!(MixerFile::load(text.as_bytes()).unwrap().1, s);
+
+        let (mut doc, mut s) = MixerFile::load(b"players = { ff = 0 } # friends").unwrap();
+        s.players.insert(128, 0.7);
+        let text = doc.save(&s);
+        assert!(text.contains("# friends"));
+        assert_eq!(MixerFile::load(text.as_bytes()).unwrap().1, s);
+    }
+
     #[test]
     fn mixer_keeps_comments_and_unknown_fields() {
         let (mut doc, mut s) = MixerFile::load(b"on = false # comment\nextra = 6\nvolume = 12").unwrap();

@@ -10,7 +10,9 @@ and follow the [installation steps](../../README.md#install) on the host and eac
 The mixer saves to `config/voxtrail/client.toml`. On the first run it imports
 the old `horizon-mod-data/voxtrail/voice.txt`, including mute, microphone and
 per-player volume. Edit the TOML file with the game closed. If the file cannot
-be read, the microphone starts muted and the mixer leaves the file alone.
+be read, Voxtrail starts with the microphone and other players muted.
+The mixer warns you and leaves the file alone. Changes then last only until
+you quit. Fix the file and restart the game to restore saved settings.
 
 ## Voice port
 

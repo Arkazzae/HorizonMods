@@ -37,6 +37,10 @@ pub fn get() -> Arc<Settings> {
     store().now.get_or_insert_with(|| Arc::new(Settings::new())).clone()
 }
 
+pub fn read_only() -> bool {
+    store().sealed
+}
+
 /// Changes them; they are saved on a later tick.
 pub fn change(f: impl FnOnce(&mut Settings)) {
     let old = get();
@@ -44,8 +48,10 @@ pub fn change(f: impl FnOnce(&mut Settings)) {
     f(&mut new);
     if new != *old {
         let mut store = store();
+        // Do not let a moving slider postpone a pending microphone mute.
+        let urgent = new.muted != old.muted || store.save_in == Some(0);
         store.now = Some(Arc::new(new));
-        store.save_in = (!store.sealed).then_some(SAVE_TICKS);
+        store.save_in = (!store.sealed).then_some(if urgent { 0 } else { SAVE_TICKS });
     }
 }
 
@@ -56,7 +62,7 @@ fn load(host: &dyn ClientHost) -> Option<(MixerFile, Settings, bool)> {
         Err(ConfigFileError::NotFound) => {
             let legacy = ConfigPath::new("voice.txt").ok()?;
             let s = match host.data_files().read(&legacy) {
-                Ok(bytes) => Settings::read(&bytes),
+                Ok(bytes) => Settings::import_legacy(&bytes)?,
                 Err(ConfigFileError::NotFound) => Settings::new(),
                 Err(_) => return None,
             };
@@ -77,6 +83,8 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         } else {
             eprintln!("{MOD_ID}: cannot load {FILE} or legacy voice settings, keeping the microphone muted");
             super::keys::set_muted(true);
+            // The missing mixer also holds the list of muted players.
+            super::keys::set_deafened(true);
             let mut store = store();
             store.sealed = true;
             store.save_in = None;

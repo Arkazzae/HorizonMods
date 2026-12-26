@@ -1,6 +1,7 @@
 //! The way to the voice server: addresses, the port, and when the client gives up on UDP.
 
 use std::net::IpAddr;
+use toml_edit::{DocumentMut, Item, Value};
 
 use crate::tuning::{
     HELLO_AGAIN, HELLO_AGAIN_TRIES, HELLO_EVERY, HELLO_TRIES, KEEP_ALIVE, KEEP_ALIVE_TALKING, RANGE, UDP_QUIET,
@@ -174,22 +175,6 @@ pub fn value<'a>(file: &'a str, key: &str) -> Option<&'a str> {
     })
 }
 
-/// The file with one value of it changed, or added at its end. Everything else in it stays, comments too.
-pub fn with_value(file: &str, key: &str, new: &str) -> String {
-    let line = format!("{key} = {new}");
-    let is_it = |l: &str| l.split_once('=').is_some_and(|(name, _)| name.trim() == key);
-    let mut found = false;
-    let mut lines: Vec<&str> = Vec::new();
-    for old in file.lines() {
-        // As it is read: the first one counts.
-        lines.push(if is_it(old) && !std::mem::replace(&mut found, true) { &line } else { old });
-    }
-    if !found {
-        lines.push(&line);
-    }
-    lines.join("\n") + "\n"
-}
-
 /// What whoever runs the server sets for voice chat.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
@@ -210,17 +195,38 @@ impl Default for Place {
 }
 
 impl Place {
-    /// The name of [`Place::range`] in the file.
-    pub const RANGE: &str = "voice_range";
+    const RANGE: &str = "voice_range";
 
-    pub fn read(file: &str) -> Self {
-        let range = value(file, Self::RANGE).and_then(|v| v.parse().ok()).filter(|v: &f32| v.is_finite());
-        Self {
-            range: range.map_or(1.0, |v| v.clamp(RANGE[0], RANGE[1])),
-            port: value(file, "voice_port").and_then(|v| v.parse().ok()).filter(|p| *p != 0),
-            host: value(file, "voice_host").filter(|v| address(v).is_some()).map(str::to_owned),
+    pub fn read(file: &str) -> Option<Self> {
+        let doc = file.parse::<DocumentMut>().ok()?;
+        let range = doc
+            .get(Self::RANGE)
+            .and_then(|item| item.as_float().or_else(|| item.as_integer().map(|n| n as f64)).filter(|n| n.is_finite()));
+        Some(Self {
+            range: range.map_or(1.0, |v| (v as f32).clamp(RANGE[0], RANGE[1])),
+            port: doc
+                .get("voice_port")
+                .and_then(Item::as_integer)
+                .and_then(|p| u16::try_from(p).ok())
+                .filter(|p| *p != 0),
+            host: doc.get("voice_host").and_then(Item::as_str).filter(|v| address(v).is_some()).map(str::to_owned),
             only: None,
+        })
+    }
+
+    /// Keep comments and extensions, and leave unreadable files alone.
+    pub fn with_range(file: &str, range: f32) -> Option<String> {
+        let mut doc = file.parse::<DocumentMut>().ok()?;
+        let mut new = Value::from(range.to_string().parse::<f64>().ok()?);
+        if let Some(old) = doc.get(Self::RANGE) {
+            let old = old.as_value()?;
+            if !old.is_float() && !old.is_integer() {
+                return None;
+            }
+            *new.decor_mut() = old.decor().clone();
         }
+        doc[Self::RANGE] = Item::Value(new);
+        Some(doc.to_string())
     }
 }
 
@@ -439,27 +445,38 @@ mod tests {
 
     #[test]
     fn the_file_of_the_server_may_say_anything() {
-        let file = "# voice\nvoice_port = 24454\nvoice_host = \"voice.example.com:7000\"\nvoice_range = 1.5\n";
+        let file = "# voice\nvoice_port = 24454\nvoice_host = \"voice.example.com:7000\" # public\nvoice_range = 1.5\n";
         let place = Place { port: Some(24_454), host: Some("voice.example.com:7000".into()), range: 1.5, only: None };
-        assert_eq!(Place::read(file), place);
+        assert_eq!(Place::read(file), Some(place));
         assert_eq!(
-            ["99", "0", "NaN", "far"].map(|v| Place::read(&format!("voice_range={v}")).range),
+            ["99", "0", "NaN", "far"].map(|v| Place::read(&format!("voice_range={v}")).unwrap_or_default().range),
             [2.0, 0.5, 1.0, 1.0]
         );
         for nothing in ["", "voice_port = 0\nvoice_host = \"\"", "voice_port=-3\nvoice_host=a b", "voice_port", "=\n="]
         {
-            assert_eq!(Place::read(nothing), Place::default(), "{nothing}");
+            assert_eq!(Place::read(nothing).unwrap_or_default(), Place::default(), "{nothing}");
         }
     }
 
     #[test]
     fn one_value_changes_and_the_rest_of_the_file_stays() {
-        let old = "# mine\nvoice_port = 24454\nvoice_range=1\n\nvoice_range = 2";
-        let new = with_value(old, Place::RANGE, "1.25");
-        assert_eq!(new, "# mine\nvoice_port = 24454\nvoice_range = 1.25\n\nvoice_range = 2\n");
-        assert_eq!(Place::read(&new).range, 1.25);
-        assert_eq!(with_value("", Place::RANGE, "0.5"), "voice_range = 0.5\n");
-        assert_eq!(with_value("voice_port = 0\n", Place::RANGE, "2"), "voice_port = 0\nvoice_range = 2\n");
+        let old = "# mine\nvoice_port = 24454 # firewall\nvoice_range=1 # blocks\n\n[other]\nvoice_range = 2";
+        let new = Place::with_range(old, 1.25).unwrap();
+        assert_eq!(new, old.replace("range=1", "range=1.25") + "\n");
+        let place = Place::read(&new).unwrap();
+        assert_eq!(place.range, 1.25);
+        assert_eq!(place.port, Some(24454));
+        for file in ["", "voice_port = 0\n", "[other]\nvoice_range = 2"] {
+            let new = Place::with_range(file, 0.5).unwrap();
+            assert_eq!(Place::read(&new).unwrap().range, 0.5);
+        }
+    }
+
+    #[test]
+    fn changing_range_does_not_replace_a_broken_server_config() {
+        for file in ["voice_range = 1\nvoice_range = 2", "voice_port =", "voice_range = 'near'", "[voice_range]"] {
+            assert!(Place::with_range(file, 1.5).is_none());
+        }
     }
 
     #[test]

@@ -13,8 +13,8 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, TryLock
 use std::time::{Duration, Instant};
 
 use crate::MOD_ID;
-use mod_api::{ConfigPath, Dist, LevelRef, PlayerRef, ServerHost};
-use voxtrail_audio::line::{Place, Port, Reply, game_address, game_port, with_value};
+use mod_api::{ConfigFileError, ConfigPath, Dist, LevelRef, PlayerRef, ServerHost};
+use voxtrail_audio::line::{Place, Port, Reply, game_address, game_port};
 use voxtrail_audio::packet::{Facing, Header, Heard, Hello, Kind, LONGEST, Limit, Spoken, Waiting, Window, unpack};
 use voxtrail_audio::reach::{Person, hears};
 use voxtrail_audio::tuning::{RANGE, TUNNEL_WAITS};
@@ -424,13 +424,20 @@ fn open(wanted: Port, only: Option<IpAddr>) -> io::Result<Door> {
 
 /// The file of whoever runs the server; made if there is none yet. A dedicated server's own port and address are known, too.
 fn read_place(host: &dyn ServerHost) -> Place {
-    let path = ConfigPath::new(&format!("{MOD_ID}/{SETTINGS}"));
-    let file = path.as_ref().ok().and_then(|path| host.config_files().read(path).ok());
-    let mut place = file.as_deref().map(|bytes| Place::read(&String::from_utf8_lossy(bytes))).unwrap_or_default();
-    if let (Ok(path), None) = (path, file)
-        && let Err(error) = host.config_files().write(&path, SETTINGS_TEXT.as_bytes())
-    {
-        eprintln!("{MOD_ID}: no file for the settings of voice chat: {error:?}");
+    let mut place = Place::default();
+    if let Ok(path) = ConfigPath::new(&format!("{MOD_ID}/{SETTINGS}")) {
+        match host.config_files().read(&path) {
+            Ok(bytes) => match std::str::from_utf8(&bytes).ok().and_then(Place::read) {
+                Some(settings) => place = settings,
+                None => eprintln!("{MOD_ID}: invalid {SETTINGS}, using defaults"),
+            },
+            Err(ConfigFileError::NotFound) => {
+                if let Err(error) = host.config_files().write(&path, SETTINGS_TEXT.as_bytes()) {
+                    eprintln!("{MOD_ID}: cannot create {SETTINGS}: {error:?}");
+                }
+            }
+            Err(error) => eprintln!("{MOD_ID}: cannot read {SETTINGS}: {error:?}"),
+        }
     }
     if host.dist() == Dist::DedicatedServer {
         let properties = std::fs::read_to_string(host.instance_dir().join("server.properties")).unwrap_or_default();
@@ -462,11 +469,14 @@ fn write_range(host: &dyn ServerHost) {
     let Some(range) = state().place.as_ref().map(|place| place.range) else { return };
     let Ok(path) = ConfigPath::new(&format!("{MOD_ID}/{SETTINGS}")) else { return };
     let Ok(file) = host.config_files().read(&path) else { return };
-    let file = String::from_utf8_lossy(&file);
-    if Place::read(&file).range == range {
+    let Ok(file) = std::str::from_utf8(&file) else { return };
+    if Place::read(file).is_some_and(|p| p.range == range) {
         return;
     }
-    let new = with_value(&file, Place::RANGE, &range.to_string());
+    let Some(new) = Place::with_range(file, range) else {
+        eprintln!("{MOD_ID}: cannot save voice range in invalid {SETTINGS}");
+        return;
+    };
     if let Err(error) = host.config_files().write(&path, new.as_bytes()) {
         eprintln!("{MOD_ID}: the range of voices can't be written down: {error:?}");
     }

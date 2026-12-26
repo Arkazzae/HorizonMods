@@ -67,6 +67,7 @@
   "hud.voxtrail.voice.stage.hut": "Chatka",
   "hud.voxtrail.voice.stage.radio": "Radio",
   "hud.voxtrail.voice.stage.water": "Pod wodą",
+  "hud.voxtrail.voice.settings_error": "Błąd ustawień. Wyciszono mikrofon i graczy przy starcie. Zmiany tylko do zamknięcia gry.",
   "hud.voxtrail.voice.status.connecting": "Łączenie...",
   "hud.voxtrail.voice.status.direct": "Połączono",
   "hud.voxtrail.voice.status.disabled": "Czat głosowy jest wyłączony",

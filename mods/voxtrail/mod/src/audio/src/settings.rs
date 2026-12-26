@@ -10,8 +10,6 @@ pub use client_toml::MixerFile;
 pub const LOUDEST: f32 = 2.0;
 /// Everything that changes a voice: twice as much of it at most.
 pub const STRONGEST: f32 = 2.0;
-/// Players with a loudness of their own that the file remembers.
-const MOST_PLAYERS: usize = 500;
 /// Lines of other versions that are kept, and no rubbish.
 const MOST_UNKNOWN: usize = 50;
 
@@ -97,6 +95,25 @@ impl Settings {
         }
     }
 
+    /// Import the old line-based format. An unreadable capture switch must never turn on a microphone.
+    pub fn import_legacy(file: &[u8]) -> Option<Self> {
+        let text = std::str::from_utf8(file).ok()?;
+        let mut switches = std::collections::BTreeSet::new();
+        for line in text.lines() {
+            let (key, value) = line.split_once('=').unwrap_or((line, ""));
+            if matches!(key.trim(), "on" | "muted" | "push_to_talk") {
+                if !switches.insert(key.trim()) {
+                    return None;
+                }
+                value.trim().parse::<bool>().ok()?;
+            }
+        }
+        if text.trim().is_empty() {
+            return None;
+        }
+        Some(Self::read(file))
+    }
+
     /// Reads whatever can be read. Everything else keeps its default.
     pub fn read(file: &[u8]) -> Self {
         let mut new = Self::new();
@@ -135,9 +152,7 @@ impl Settings {
                     Some(id) => {
                         let id = u128::from_str_radix(&id.replace('-', ""), 16).ok();
                         if let (Some(id), Some(v)) = (id, number(value, LOUDEST)) {
-                            if new.players.len() < MOST_PLAYERS {
-                                new.players.insert(id, v);
-                            }
+                            new.players.insert(id, v);
                         }
                     }
                     None if new.unknown.len() < MOST_UNKNOWN && is_name(key) => new.unknown.push(line.to_owned()),
@@ -223,6 +238,15 @@ mod tests {
             hinted: true,
             unknown: vec!["from_the_future = 3".into()],
         }
+    }
+
+    #[test]
+    fn damaged_capture_flags_cannot_open_a_legacy_microphone() {
+        for damaged in ["", "muted = tru", "muted", "on = no", "push_to_talk = 0", "muted=true\nmuted=false"] {
+            assert!(Settings::import_legacy(damaged.as_bytes()).is_none());
+        }
+        assert!(Settings::import_legacy(b"muted = true\nvolume = loud").unwrap().muted);
+        assert!(Settings::import_legacy(b"muted = false\n\xff").is_none());
     }
 
     #[test]

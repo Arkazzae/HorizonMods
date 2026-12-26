@@ -109,6 +109,9 @@ pub(super) fn parts(
 ) -> (Vec<Placed>, f32) {
     let now = settings::get();
     let mut sheet = Sheet { host, draw, now: &now, left, wide, y: 4.0, all: Vec::new() };
+    if settings::read_only() {
+        sheet.note(&sheet.say("settings_error"), YELLOW);
+    }
     match ui.page {
         Page::Microphone => microphone(&mut sheet, ui),
         Page::Sound => sound(&mut sheet, ui),
