@@ -25,9 +25,13 @@ export function strandDesigns(shapes){
   const loop = part(-.5,-2,-.5,1,2,1,metal);
   shapes.lantern = [
     loop, part(-1.5,-3,-1.5,3,1,3,metal), part(-2.5,-4,-2.5,5,1,5,metal),
-    part(-2,-8,-2,4,4,4,glass,0xffb443,1), part(-2.5,-9,-2.5,5,1,5,metal),
+    part(-2.5,-9,-2.5,5,1,5,metal),
+    // Fit the glass between the four corner posts. A full cube would
+    // put amber and iron on the same faces and flicker as the camera moves.
     ...[-2,1].flatMap(x=>[-2,1].map(z=>part(x,-8,z,1,4,1,metal))),
-    part(-1,-7,-2.05,2,2,4.1,glass,0xffef99,1)
+    ...[-2,1].map(x=>part(x,-8,-1,1,4,2,glass,0xffb443,1)),
+    ...[-8,-5].map(y=>part(-1,y,-2,2,1,4,glass,0xffb443,1)),
+    part(-1,-7,-2,2,2,4,glass,0xffef99,1)
   ];
   shapes.house = [
     loop,part(-3.5,-10,-2,7,5,4,paper,0xaa572e),

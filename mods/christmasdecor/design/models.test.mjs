@@ -258,3 +258,15 @@ test('each fireplace has one rendered center and solid, selectable sides includi
     }
   }
 });
+
+test('lantern glass and corner posts never occupy the same space',()=>{
+  for(const path of ['block/strand_lantern','hanging/strand_lantern_0']){
+    const {elements}=json(assets+'/models/'+path);
+    for(const [i,a] of elements.entries()){
+      for(const [j,b] of elements.slice(0,i).entries()){
+        const overlap=[0,1,2].every(k=>Math.min(a.to[k],b.to[k])>Math.max(a.from[k],b.from[k]));
+        assert.ok(!overlap,path+' elements '+i+' and '+j);
+      }
+    }
+  }
+});
