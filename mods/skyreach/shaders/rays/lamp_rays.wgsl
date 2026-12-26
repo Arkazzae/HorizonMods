@@ -1,7 +1,5 @@
-// Shadows of lamps, for graphics cards that trace rays. Horizon lists the blocks that give off light near a place; a ray
-// goes to the ones that matter most there, and to one of the others, picked by chance and averaged over the frames.
-
-override lamp_shadows: u32 = 1u;
+// Keep a fixed ray budget. A single random light carrying the whole remainder
+// flickers between black and full intensity when an opening masks part of a cluster.
 
 // Half the width of a flame: what makes the edge of a shadow soft.
 const FLAME_SIZE: f32 = 0.17;
@@ -28,7 +26,7 @@ fn sees_lamp(start: vec3<f32>, center: vec3<f32>, dice: vec3<f32>) -> bool {
     let far = length(way);
     let to = way / max(far, 1e-3);
     let reach = block_begins(start, to, center) - 0.01;
-    return reach <= 0.0 || !trace_any_layers(start, to, reach, RAY_SOLID | RAY_ENTITY);
+    return reach <= 0.0 || !lamp_blocked(start, to, reach);
 }
 
 struct Candidate { center: vec3<f32>, weight: f32, color: vec3<f32>, telling: f32 }
@@ -52,7 +50,7 @@ fn lamps_exact() { quick = false; }
 // The same light with one ray, to the lamp that matters most. A list of the best ones, as below, would slow down every
 // pixel of water, mirrored lamps or not.
 fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, away: f32) -> Traced {
-    let known = quick_worth * smoothstep(QUICK_END, QUICK_FADE, away);
+    let known = quick_worth * (1.0 - smoothstep(QUICK_FADE, QUICK_END, away));
     if known <= 0.0 || level <= 0.0 { return NO_RAYS; }
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return NO_RAYS; }
@@ -97,17 +95,18 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
 
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
-    if lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return NO_RAYS; }
+    if level <= 0.0 || lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return NO_RAYS; }
     if quick { return quick_lamps(position, face, normal, level, soft, away); }
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return NO_RAYS; }
 
     let grain = moving_noise(screen * frame.resolution);
-    let steady_rays = select(2u, 4u, lamp_shadows > 1u);
-    var best: array<Candidate, 4>;
-    var other = Candidate(vec3<f32>(0.0), 0.0, vec3<f32>(0.0), 0.0);
-    var others = 0.0;
-    var chance = fract(grain * 5.37 + 0.13);
+    // Trace small groups in full, including a 3 by 3 panel. Larger groups
+    // use a bounded set of the brightest lights.
+    let budget = select(9u, 12u, lamp_shadows > 1u);
+    var count = 0u;
+    var best: array<Candidate, 12>;
+    var total_weight = 0.0;
     var strongest = 0.0;
     var glow = vec4<f32>(0.0);
     for (var i = 0u; i < min(list.y, 24u); i += 1u) {
@@ -123,50 +122,50 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         let color = select(lamp.color / max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 1e-3)), FLAME, plain);
         glow += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level);
         let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
-        var next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level));
+        let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level));
         if dot(normal, way) <= 0.0 && soft <= 0.0 { continue; }
-        // The strongest stay in order, what falls out of them goes to the lot.
-        for (var k = 0u; k < steady_rays; k += 1u) {
-            if next.weight > best[k].weight {
-                let fallen = best[k];
-                best[k] = next;
-                next = fallen;
-            }
-        }
-        if next.weight <= 0.0 { continue; }
-        others += next.weight;
-        let odds = next.weight / others;
-        if chance < odds {
-            other = next;
-            chance = chance / odds;
+        if next.weight <= 0.004 { continue; }
+        total_weight += next.weight;
+        if count < budget {
+            best[count] = next;
+            count += 1u;
         } else {
-            chance = (chance - odds) / max(1.0 - odds, 1e-4);
+            var least = 0u;
+            for (var k = 1u; k < budget; k += 1u) {
+                if best[k].weight < best[least].weight { least = k; }
+            }
+            if next.weight > best[least].weight { best[least] = next; }
         }
     }
     if glow.w <= 0.0 { return NO_RAYS; }
 
-    let dice = select(vec3<f32>(0.5), vec3<f32>(grain, fract(grain * 7.13 + 0.31), fract(grain * 3.71 + 0.67)), temporal);
+    let dice = vec3<f32>(grain, fract(grain * 7.13 + 0.31), fract(grain * 3.71 + 0.67));
     let start = position + select(face * 0.02, vec3<f32>(0.0), soft > 0.6);
     var hue = vec4<f32>(0.0);
     var whole = 0.0;
-    for (var k = 0u; k <= steady_rays; k += 1u) {
-        var one = other;
-        one.weight = others;
-        if k < steady_rays { one = best[k]; }
-        // Too faint to see whether it is there.
-        if one.weight <= 0.004 { continue; }
+    var sampled = 0.0;
+    for (var k = 0u; k < count; k += 1u) {
+        let one = best[k];
+        sampled += one.weight;
         var origin = start;
         // The shadow of a leaf or a blade of grass would fall on itself, so the ray starts in front of it.
         if soft > 0.6 { origin += normalize(one.center - position) * min(0.9, distance(one.center, position) * 0.5); }
-        if sees_lamp(origin, one.center, fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55))) {
+        let offset = select(vec3<f32>(0.5), fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55)), temporal);
+        if sees_lamp(origin, one.center, offset) {
             hue += vec4<f32>(lamp_hue(one.color, 1.0), 1.0) * one.weight * one.telling;
             whole += one.weight;
         }
     }
     // Two lamps are nearly twice as bright as one, so each has its shadow, but ten don't burn a white floor out.
     var direct = vec3<f32>(0.0);
-    if whole > 0.0 { direct = hue.rgb / hue.a * MOST * (1.0 - exp(-1.3 * whole / MOST)); }
+    if whole > 0.0 {
+        // Estimate the dimmer lights from the visible fraction of the strongest.
+        // Cap their contribution so a cluster behind a wall cannot amplify one torch.
+        let energy = whole * min(total_weight / sampled, 2.0);
+        direct = hue.rgb / hue.a * MOST * (1.0 - exp(-1.3 * energy / MOST));
+        direct *= smoothstep(0.0, 3.0 / 15.0, level);
+    }
     // Light that no lamp in the list explains comes from lava or from something the mod draws. It has no shadow.
     let explained = 1.0 - smoothstep(0.12, 0.35, level - strongest);
-    return Traced(direct, glow.rgb / glow.w, explained * smoothstep(RAYS_END, RAYS_FADE, away));
+    return Traced(direct, glow.rgb / glow.w, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)));
 }

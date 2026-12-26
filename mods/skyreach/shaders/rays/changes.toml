@@ -2,6 +2,7 @@
 
 [ray_tracing]
 lights = true
+step = true
 
 [[options]]
 id = "lamp_shadows"

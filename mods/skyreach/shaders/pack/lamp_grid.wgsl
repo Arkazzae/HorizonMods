@@ -1,7 +1,7 @@
-// The colour of block light, learned from the picture. Horizon has a grid for this (`block_light_color`), but the pinned
-// build looks for light sources at the wrong height in worlds that don't start at Y -64, and ours starts at -2032: there
-// its grid stays empty. So the pixels of glowing blocks put their colour into a grid of our own, and the colour spreads to the cells
-// around, a cell a frame. Where Horizon's grid has an answer, light.wgsl prefers it.
+// Visible emitters supply positions for directional lighting, wet reflections
+// and halos. The extra tint grid fills gaps at custom world heights where
+// Horizon's block_light_color may have no samples.
+//
 //
 // 32x32x32 cells of 4 blocks around the camera, kept as 32 slices in a 256x128 texture. `lamp_source` has a second half
 // below the first: where in its cell the light sits, 0-1, and how well it is known by now.

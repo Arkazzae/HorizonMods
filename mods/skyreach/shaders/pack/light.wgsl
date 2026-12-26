@@ -12,6 +12,7 @@ fn lamp_color(position: vec3<f32>, level: f32) -> vec4<f32> {
     if known.a > 0.02 {
         return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 0.08)), smoothstep(0.02, 0.45, known.a));
     }
+    if frame.min_y == -64 || colored_lamps <= 0.0 { return vec4<f32>(0.0); }
     // Our own grid, a frame old: between two slices, each with bilinear filtering.
     let at = (position + frame.camera_position) / GRID_CELL - climate[C_GRID_BEFORE].xyz - 0.5;
     if any(at < vec3<f32>(0.0)) || any(at > vec3<f32>(f32(GRID) - 1.001)) { return vec4<f32>(0.0); }
@@ -87,7 +88,7 @@ const NO_RAYS: Traced = Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0);
 // The colour a lamp's light has here, `share` is how sure it is. Under the open sky flames look redder, next to all that
 // blue. Strings of coloured bulbs add up to a pale pink there, so only a colour that is clearly one colour counts.
 fn lamp_hue(color: vec3<f32>, share: f32) -> vec3<f32> {
-    let surface = climate[C_SURFACE].x;
+    let surface = climate[C_SURFACE].x * climate[C_EASED].w;
     let flame = mix(FLAME, vec3<f32>(1.0, 0.50, 0.17), surface);
     let pure = 1.0 - min(color.r, min(color.g, color.b));
     return mix(flame, color, share * colored_lamps * mix(1.0, smoothstep(0.4, 0.8, pure) * 0.4, surface));
@@ -111,10 +112,15 @@ fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
 fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<f32> {
     if block_level <= 0.0 { return vec3<f32>(0.0); }
     // Block light makes diamonds with steps in them. The true distance fills them up to a round pool.
-    let level = mix(block_level, max(block_level, source.level), source.share);
+    // Fade the correction at the edge of Minecraft's light field. A full
+    // distance correction on the final lit block draws a bright diagonal.
+    let relief = source.share * smoothstep(0.0, 4.0 / 15.0, block_level);
+    let level = block_level + clamp(source.level - block_level, 0.0, 2.0 / 15.0) * relief;
     // The brightest channel is 1, so a colour changes the hue of the light and not how far it reaches.
     let around = lamp_color(position, block_level);
-    return lamp_hue(mix(around.rgb, source.color, source.share), max(around.a, source.share)) * lamp_pool(level) * lamp_strength(position);
+    // Prefer the registered block colour to a reflected or overexposed texel.
+    let hue = mix(source.color, around.rgb, around.a);
+    return lamp_hue(hue, max(around.a, source.share)) * lamp_pool(level) * lamp_strength(position);
 }
 
 // The light of the lamps on a surface: with rays the lamps it sees and a rest that comes round the corner from the walls,
@@ -135,7 +141,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
         let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
         light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), rays.share);
     }
-    return light;
+    return light * smoothstep(0.0, 1.0 / 15.0, level);
 }
 
 // 1 in the light, 0 in the shadow. The edge is sharp where a thing touches its shadow and gets wider with the distance

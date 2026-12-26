@@ -155,3 +155,39 @@ Remove the roof with `fill -14 157 -14 14 157 14 minecraft:air`.
 Run `python3 mods/skyreach/shaders/tools/check_pool.py /path/to/shots`
 with Pillow installed. A closed room should look alike at noon and midnight.
 The last shot checks that sunlight still reaches open water.
+
+### Lamp regression
+
+Use a disposable world on seed 24, the default shader settings, ray tracing
+on and the HUD hidden. Stand inside the test area. These commands replace
+the blocks in it. Set the camera with
+`horizon-ctl camera pose 0.5 174 -5.5 0 7 --fov 70`.
+
+```mcfunction
+gamerule minecraft:advance_time false
+time set 18000
+fill -7 170 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill -6 171 8 6 176 10 minecraft:air
+fill -1 173 5 1 175 7 minecraft:air
+fill -1 173 8 1 175 8 minecraft:sea_lantern
+```
+
+Wait three seconds. Capture `panel.png` and `repeat.png` a third of a second
+apart without moving. Close the window and add a glass partition.
+
+```mcfunction
+fill -1 173 5 1 175 7 minecraft:white_concrete
+fill 5 171 -6 5 176 4 minecraft:tinted_glass
+setblock 1 171 1 minecraft:redstone_torch
+```
+
+1. Capture `off.png` with only the redstone torch in the room.
+2. Run `fill 6 173 -1 6 174 1 minecraft:sea_lantern`. Wait three seconds
+   and capture `tinted.png`. The white wall should stay dark.
+3. Remove the torch and run `fill 5 171 -6 5 176 4 minecraft:glass`. Wait three seconds and
+   capture `clear.png`. The wall should brighten.
+
+Run `python3 mods/skyreach/shaders/tools/check_lamps.py /path/to/shots`.
+Repeat without RT. Turn **Coloured lamps** down to zero and check that
+**Light from the lamps' side** still changes the shading around the torch.

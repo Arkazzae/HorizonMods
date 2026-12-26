@@ -22,7 +22,8 @@ fn nearest_lamps() {
             let source = textureLoad(lamp_source_previous, grid_texel(cell), 0);
             let middle = textureLoad(lamp_source_previous, grid_texel(cell) + vec2<i32>(0, 128), 0);
             place = vec4<f32>((climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL, saturate(source.a));
-            color = vec4<f32>(source.rgb, middle.w * smoothstep(edge, edge * 0.75, length(place.xyz - frame.camera_position)));
+            let fade = 1.0 - smoothstep(edge * 0.75, edge, length(place.xyz - frame.camera_position));
+            color = vec4<f32>(mix(FLAME, source.rgb, colored_lamps), middle.w * fade);
         }
         climate[C_LAMPS + i * 2u] = place;
         climate[C_LAMPS + i * 2u + 1u] = color;

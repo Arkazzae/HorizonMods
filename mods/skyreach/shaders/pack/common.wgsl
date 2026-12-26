@@ -18,6 +18,7 @@ const M_GLOW_STILL: u32 = 17u;
 const M_PLANT_TOP: u32 = 18u;
 const M_VINE_STILL: u32 = 19u;
 const M_MOSS: u32 = 20u;
+const M_TINTED_GLASS: u32 = 21u;
 
 // The number whose look a surface has. Moss blocks are plain ground, they only must not be taken for leaves.
 fn looks_like(material: u32) -> u32 {

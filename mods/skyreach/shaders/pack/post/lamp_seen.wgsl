@@ -43,31 +43,28 @@ fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let uv0 = (vec2<f32>(input.cell.xy) + 0.5) / vec2<f32>(input.size.xy);
     if frame.eye_in == 0u { measure_drop(uv0); }
-    if colored_lamps <= 0.0 || frame.min_y == -64 { return; }
+    // Direction and halos need lamp positions even when colour is disabled.
     let shift = vec2<f32>(hash21(vec2<f32>(input.cell.xy) + f32(frame.frame_index % 511u)), hash21(vec2<f32>(input.cell.yx) * 1.7 + f32(frame.frame_index % 509u) + 40.0));
     let uv = (vec2<f32>(input.cell.xy) + shift) / vec2<f32>(input.size.xy);
-    let depth = depth_at(uv);
+    // The scene depth follows the frontmost translucent surface. A reflection
+    // of a torch on water must not create another lamp at the water's surface.
+    let texel = vec2<i32>(uv * frame.resolution);
+    let surface = surface_at(texel);
+    if !surface.present || translucent_surface_at(texel).present { return; }
+    let center = (vec2<f32>(texel) + 0.5) / frame.resolution;
+    let depth = depth_at(center);
     if depth <= 0.0 { return; }
-    let position = view_position(uv, depth);
+    let position = view_position(center - frame.jitter * vec2<f32>(0.5, -0.5), depth);
     // Half a block towards the camera would leave the glowing block; a hair into it stays inside.
     let inside = position * 1.0005 + frame.camera_position;
     let cell = vec3<i32>(floor(inside / GRID_CELL) - climate[C_GRID].xyz);
     if !in_grid(cell) { return; }
     let index = grid_slot(cell);
 
-    let color = max(textureSampleLevel(scene_color, nearest_sampler, uv, 0.0).rgb, vec3<f32>(0.0));
-    let brightest = max(max(color.r, color.g), max(color.b, 1e-4));
-    // Terrain says itself how much light its glowing texels give (material.wgsl).
-    let surface = surface_at(vec2<i32>(uv * frame.resolution));
-    var weight = u32(round(saturate(surface.data) * 15.0));
-    if !surface.present {
-        // Things the mod draws itself, glass and mobs don't. There only what is brighter than anything lit can be a lamp,
-        // and on the surface by day the snow is bright.
-        let threshold = mix(1.1, 3.2, climate[C_SURFACE].x * climate[C_SUN_COLOR].w);
-        let glow = smoothstep(threshold, threshold * 2.0, brightest);
-        weight = u32(ceil(glow * glow * 12.0));
-    }
+    let weight = u32(round(saturate(surface.data) * 15.0));
     if weight > 0u {
+        let color = max(textureSampleLevel(scene_color, nearest_sampler, center, 0.0).rgb, vec3<f32>(0.0));
+        let brightest = max(max(color.r, color.g), max(color.b, 1e-4));
         // A richer hue than the pixel's: the hottest texels of a lamp are nearly white. Flames are drawn yellow, but the
         // light we want from them is a warm one.
         let pixel = color / brightest;

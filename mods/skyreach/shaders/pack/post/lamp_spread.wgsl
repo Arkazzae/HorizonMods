@@ -99,7 +99,7 @@ fn spread_drop(at: vec2<u32>) {
 
 fn compute(input: ComputeInput) {
     if input.cell.x < 128u && input.cell.y < 128u { spread_drop(input.cell.xy); }
-    if !input.in_bounds || colored_lamps <= 0.0 || frame.min_y == -64 { return; }
+    if !input.in_bounds { return; }
     let texel = vec2<i32>(input.cell.xy);
     let cell = grid_cell(texel);
     let old = moved(cell);
@@ -137,6 +137,9 @@ fn compute(input: ComputeInput) {
         atomicMax(&lamp_seen[nearest_slot(cell, climate[C_GRID].xyz)], (near << 15u) | grid_index(cell));
     }
 
+    // Vanilla already supplies block_light_color. Only custom world heights
+    // need the additional colour propagation pass.
+    if colored_lamps <= 0.0 || frame.min_y == -64 { return; }
     var around = spread_at(old + vec3<i32>(1, 0, 0)) + spread_at(old - vec3<i32>(1, 0, 0));
     around += spread_at(old + vec3<i32>(0, 1, 0)) + spread_at(old - vec3<i32>(0, 1, 0));
     around += spread_at(old + vec3<i32>(0, 0, 1)) + spread_at(old - vec3<i32>(0, 0, 1));
