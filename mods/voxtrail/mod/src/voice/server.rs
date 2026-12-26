@@ -24,8 +24,6 @@ use super::link::{FromClient, FromServer, Someone, Welcome};
 use voxtrail_audio::state::Condition;
 
 const SETTINGS: &str = "voice-server.toml";
-/// Where whoever runs the server finds it.
-pub const FILE: &str = "config/voxtrail/voice-server.toml";
 const SETTINGS_TEXT: &str = "\
 # Voice chat of this server. Czat glosowy tego serwera.
 # UDP port; 0 = the number of the game's own port. Port UDP; 0 = ten sam numer co port gry.
@@ -440,25 +438,6 @@ fn read_place(host: &dyn ServerHost) -> Place {
         place.only = game_address(&properties);
     }
     place
-}
-
-/// How others get to the voice server of this game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Entrance {
-    /// Not yet: nobody else is here.
-    Alone,
-    /// This UDP port.
-    Open(u16),
-    /// The port is taken, so voices go through the game's connection.
-    Shut,
-}
-
-pub fn entrance() -> Entrance {
-    match &state().door {
-        None | Some(Door { wanted: Port::Alone, .. }) => Entrance::Alone,
-        Some(Door { port: 0, .. }) => Entrance::Shut,
-        Some(Door { port, .. }) => Entrance::Open(*port),
-    }
 }
 
 /// What the reach of every voice in this game's own world is multiplied by.

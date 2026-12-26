@@ -6,7 +6,7 @@
 | Mod | Install on | Download |
 | --- | --- | --- |
 | [Skyreach](mods/skyreach) | Client | [skyreach.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/skyreach-v0.1.0/skyreach.hmod) |
-| [Voxtrail](mods/voxtrail) | Host and players | [voxtrail.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/voxtrail-v0.1.1/voxtrail.hmod) |
+| [Voxtrail](mods/voxtrail) | Host and players | [voxtrail.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/voxtrail-v0.1.2/voxtrail.hmod) |
 
 ## Install
 
@@ -26,6 +26,7 @@ Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs
 
 Hear nearby players, footsteps and mining through walls and around corners.
 Press **H** for the mixer. Hold **V** to talk or **R** to whisper.
+Voice uses the [game port over UDP](mods/voxtrail#voice-port), usually 25565 on a dedicated server.
 
 ![Voxtrail sound settings with separate voice and world reverb](docs/voxtrail.png)
 

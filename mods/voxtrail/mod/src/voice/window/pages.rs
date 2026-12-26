@@ -8,9 +8,9 @@ use voxtrail_audio::tuning::RANGE;
 
 use super::super::keys::{self, Key};
 use super::super::link::Status;
-use super::super::server::{self, Entrance};
+use super::super::server;
 use super::super::{hud, link, settings, speaker};
-use super::{Button, GAP, GREY, HIGH, PITCH, Page, Part, Placed, STAGES, Slider, Ui, WHITE, YELLOW, say};
+use super::{Button, GAP, GREY, HIGH, PITCH, Page, Part, Placed, STAGES, Slider, Ui, YELLOW, say};
 
 /// Height of a line of text and what is left free below a paragraph.
 const LINE: f32 = 10.0;
@@ -245,15 +245,6 @@ fn host_page(s: &mut Sheet) {
         blocks.to_string()
     });
     s.note(&say(s.host, "range.about", &blocks.each_ref().map(String::as_str)), GREY);
-
-    s.heading("port");
-    let (key, color, port) = match server::entrance() {
-        Entrance::Alone => ("port.alone", GREY, 0),
-        Entrance::Open(port) => ("port.open", WHITE, port),
-        Entrance::Shut => ("port.shut", YELLOW, 0),
-    };
-    s.note(&say(s.host, key, &[&port.to_string()]), color);
-    s.note(&say(s.host, "port.file", &[server::FILE]), GREY);
 }
 
 /// How the line to the others is. On the title screen there are no others.
@@ -264,7 +255,7 @@ pub(super) fn status(host: &dyn ClientHost) -> (String, u32) {
         Status::Off => ("status.off", GREY),
         Status::Connecting => ("status.connecting", YELLOW),
         Status::Udp => ("status.direct", GREY),
-        Status::Tunnel => ("status.tunnel", GREY),
+        Status::Tunnel => ("status.tunnel", YELLOW),
     };
     (say(host, key, &[]), color)
 }

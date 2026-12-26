@@ -4,11 +4,30 @@ Proximity voice chat and world acoustics for Horizon. Voices fade with distance.
 Walls muffle sound, and rooms reflect it at both the source and the listener.
 Adjust voice and world reverb independently in **H → Sound**.
 
-[Download the preview](https://github.com/Arkazzae/MinecraftMods/releases/tag/voxtrail-v0.1.1)
+[Download the preview](https://github.com/Arkazzae/MinecraftMods/releases/tag/voxtrail-v0.1.2)
 and follow the [installation steps](../../README.md#install) on the host and each player's client.
-The integrated server starts the voice service. By default it uses UDP on the
-game port and falls back to the game connection when UDP is unavailable.
-Server settings live in `config/voxtrail/voice-server.toml`.
+
+## Voice port
+
+If UDP fails, voice uses the game connection. The mixer under **H** shows
+a yellow warning. You can keep talking, though speech may arrive later.
+The host can find the active port in the game log by searching for
+`voxtrail: voice chat listens on UDP port`.
+
+The default `voice_port = 0` follows the game port. A dedicated server uses
+`--port`, then `server-port` in `server.properties`, then **25565 UDP**. In LAN
+worlds, Voxtrail tries the port a guest used to join and may pick a free UDP
+port if that one is busy. TCP and UDP are separate.
+
+To use a fixed port, edit `config/voxtrail/voice-server.toml` on the host
+and restart the world or server. For example, to use **25566 UDP**, set
+
+```toml
+voice_port = 25566
+```
+
+If your public voice address or port differs, set `voice_host` to the external
+address, for example `"voice.example.org:25566"`. Guests need no config edits.
 
 ## Controls
 
