@@ -55,17 +55,21 @@ fn compute(input: ComputeInput) {
     // The ground under the camera, for the mist: falls quickly and rises slowly, so a jump doesn't lift the mist.
     let feet = frame.camera_position.y - 1.6;
     let ground = select(mix(old.z, feet, ease(select(3.0, 0.5, feet < old.z))), feet, fresh);
-    climate[C_EASED] = vec4<f32>(1.0, hidden, ground, 0.0);
+    // The camera can see daylight through a window while standing in shade.
+    // Keep the sky pass independent of the light available to the nearby water and air.
+    let daylight_access = mix(old.w, smoothstep(0.0, 0.40, frame.eye_light.y), select(ease(0.24), 1.0, fresh));
+    climate[C_EASED] = vec4<f32>(1.0, hidden, ground, daylight_access);
     // ---- Indoors on the surface: a warm room, or a dark cave in a mountain ----
-    let indoors = open * (1.0 - smoothstep(0.12, 0.5, frame.eye_light_smooth.y));
+    let indoors = open * (1.0 - daylight_access);
     let lit = smoothstep(0.15, 0.45, frame.eye_light_smooth.x);
     var ambient = mix(vec3<f32>(0.085, 0.083, 0.080), p.ambient, open);
     var exposure = mix(1.2, p.exposure, open);
     var fog = mix(vec4<f32>(0.031, 0.0285, 0.0255, 0.011), vec4<f32>(p.horizon, p.density), open);
+    ambient = mix(ambient, vec3<f32>(0.042, 0.048, 0.063), indoors);
     ambient = mix(ambient, vec3<f32>(0.068, 0.049, 0.037), indoors * lit);
-    exposure = mix(exposure, 1.10, indoors * lit);
-    fog.w = mix(fog.w, 0.006, indoors * lit);
-    fog = mix(fog, vec4<f32>(0.015, 0.035, 0.075, 0.0112), indoors * (1.0 - lit) * 0.7);
+    exposure = mix(exposure, mix(1.2, 1.10, lit), indoors);
+    let room = mix(vec4<f32>(0.015, 0.026, 0.045, 0.0112), vec4<f32>(0.048, 0.036, 0.025, 0.006), lit);
+    fog = mix(fog, room, indoors);
 
     let haze = open * smoothstep(0.22, 0.78, eye_sky);
     fog.w += haze * (local.z * 0.006 + local.w * 0.012 + local.x * 0.0015);
@@ -73,7 +77,9 @@ fn compute(input: ComputeInput) {
 
     // ---- Under water ----
     let wet = select(frame.in_water, 1.0, frame.eye_in == 1u);
-    let lake = vec4<f32>(mix(vec3<f32>(0.03, 0.06, 0.068) * 0.6, vec3<f32>(0.012, 0.070, 0.095) * (0.25 + h.daylight) * exp(-0.028 * max(depth, 0.0)), open), 0.045);
+    let sunlit_water = vec3<f32>(0.012, 0.070, 0.095) * (0.25 + h.daylight) * exp(-0.028 * max(depth, 0.0));
+    let dark_water = vec3<f32>(0.006, 0.015, 0.020) * (1.0 + lit);
+    let lake = vec4<f32>(mix(dark_water, sunlit_water, open * daylight_access), 0.045);
     fog = mix(fog, lake, wet);
     var top = mix(vec3<f32>(0.021, 0.019, 0.017), p.top, open);
     top = mix(top, lake.rgb, wet);
@@ -116,7 +122,7 @@ fn compute(input: ComputeInput) {
     climate[C_SUN] = vec4<f32>(h.sun, p.stars * sky_visible);
     climate[C_MOON] = vec4<f32>(h.moon, p.aurora * sky_visible);
     climate[C_SUN_COLOR] = vec4<f32>(p.sun_color, h.daylight);
-    climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet * 0.7));
+    climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet * 0.7) * (1.0 - indoors));
     climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, mix(0.15, 0.24, max(h.dust * 0.6, h.blizzard)), open));
     climate[C_WATER] = mix(vec4<f32>(0.03, 0.06, 0.068, 0.16), vec4<f32>(0.010, 0.056, 0.080, 0.10) * vec4<f32>(vec3<f32>(0.3 + 0.7 * h.daylight), 1.0), open);
     climate[C_WATER_TINT] = mix(vec4<f32>(0.62, 0.84, 0.88, 0.06), vec4<f32>(0.58, 0.87, 0.90, 1.0), open);

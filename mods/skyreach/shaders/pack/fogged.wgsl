@@ -28,7 +28,9 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         let ahead = dot(position.xz, wall.xy) - mix(1900.0, 160.0, wall.z);
         amount = max(amount, 1.0 - exp(-max(ahead, 0.0) * 0.012));
     }
-    var horizon = sky_gradient(direction);
+    // Nearby walls scatter room light. Keep the sky gradient at the far clip plane.
+    let outside = max(climate[C_EASED].w, max(edge, smoothstep(32.0, 96.0, distance)));
+    var horizon = mix(climate[C_FOG].rgb, sky_gradient(direction), outside);
     if frame.eye_in == 1u {
         horizon = climate[C_FOG].rgb;
     } else if cloud_quality > 0u && climate[C_TOP].w > 0.01 && amount > 0.35 && clip.w > 0.0 {

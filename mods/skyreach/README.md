@@ -117,3 +117,41 @@ patterns fail the test.
 horizon-ctl export start visco --size 1280x720 --fps 30 --frames 120
 python3 mods/skyreach/shaders/tools/check_lava.py /path/to/exports/visco
 ```
+
+### Enclosed pool regression
+
+Use seed 24 with the default shader settings, clear weather, a fixed clock,
+the HUD hidden and spectator mode. These commands replace blocks in the
+test area. Wait for the chunks to load after the first teleport.
+
+```mcfunction
+tp @s 0 151 -10
+gamerule minecraft:advance_time false
+gamerule minecraft:random_tick_speed 0
+weather clear
+time set 6000
+fillbiome -16 140 -16 15 163 15 minecraft:plains
+fill -15 140 -15 15 157 15 minecraft:stone hollow
+fill -14 141 -14 14 146 14 minecraft:water
+fill -14 146 -14 14 146 -9 minecraft:stone
+fill -6 141 0 -6 151 0 minecraft:quartz_pillar
+fill 6 141 0 6 151 0 minecraft:quartz_pillar
+fill -4 141 4 4 143 7 minecraft:quartz_block
+fill -4 147 12 4 151 12 minecraft:quartz_block
+```
+
+Save one screenshot per row with `horizon-ctl screenshot`. Allow at least
+three seconds for exposure and fog to settle after each change.
+
+| File | Time | Camera command |
+| --- | --- | --- |
+| `sealed.png` | 6000 | `tp @s 0 147 -11 0 12` |
+| `under.png` | 6000 | `tp @s 0 142 -7 0 0` |
+| `nightunder.png` | 18000 | Same underwater position |
+| `night.png` | 18000 | `tp @s 0 147 -11 0 12` |
+| `dayunder.png` | 6000 | `tp @s 0 142 -7 0 0` after removing the roof |
+
+Remove the roof with `fill -14 157 -14 14 157 14 minecraft:air`.
+Run `python3 mods/skyreach/shaders/tools/check_pool.py /path/to/shots`
+with Pillow installed. A closed room should look alike at noon and midnight.
+The last shot checks that sunlight still reaches open water.

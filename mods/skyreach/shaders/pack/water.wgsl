@@ -55,9 +55,6 @@ fn sparks(at: vec2<f32>, along: vec2<f32>, across: vec2<f32>) -> f32 {
     return mix(1.0, sum, 0.80);
 }
 
-// Where the ocean under the ground ends, 1000 m down.
-const OCEAN_LEVEL: f32 = -32.0;
-
 struct Behind { color: vec3<f32>, position: vec3<f32>, sky: bool }
 
 // The picture behind the water at a place of the screen, and where in the world that is.
@@ -221,13 +218,12 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let near = lamp_light(input.position, input.light.x);
     let from_light = climate[C_LIGHT_FROM].xyz;
     let sun_light = climate[C_LIGHT].rgb * light.reach;
-    // The ocean under the ground is black, from the port as well as from the cave above it. The climate only knows where the
-    // eye is, and up there it is still that of the Inner Earth with its bright turquoise lakes.
-    let abyss = p.y < OCEAN_LEVEL + 0.5;
-    let own = select(climate[C_WATER].rgb, vec3<f32>(0.0025, 0.0110, 0.0155), abyss);
-    let murk = select(0.035, 0.11, abyss);
+    // A lake inside a mountain gets its light from the opening or nearby lamps.
+    let sky_access = smoothstep(0.0, 0.60, input.light.y);
+    let own = mix(vec3<f32>(0.010, 0.040, 0.056), climate[C_WATER].rgb, sky_access);
+    let murk = mix(0.075, 0.035, sky_access);
     let loss = climate[C_WATER_LOSS].rgb;
-    let body = own * (0.30 + 1.5 * light.total);
+    let body = own * (0.30 * sky_access + 1.5 * light.total);
 
     if under {
         // Exposed sides of the last loaded water column are not windows to the sky.
