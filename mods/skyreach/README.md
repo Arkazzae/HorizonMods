@@ -336,9 +336,13 @@ full, one ray can check the strongest lamp visible from the local cell.
 When the pack loads, the native mod divides each slab and stair into
 eight half-size cubes using the block state's outline. This also covers
 waterlogged steps. The shader checks which parts of an opening line up
-between a lamp and a surface. Glass lets light through and tinted glass
-blocks it. Fences still occupy whole cells. Resource packs that replace
-lamp sprites or change the model's shape can give different results.
+between a lamp and a surface. For fences and fence gates it measures
+how much of the model covers a 16 × 16 grid from each axis. Turning or
+opening a gate changes how much light reaches the other side. The
+estimate uses the bounds of each model face, so diagonal rails and
+textures with cutouts can cast denser shadows. Glass lets light through
+and tinted glass blocks it. Resource packs that replace lamp sprites
+or change the model's shape can give different results.
 Beyond the grid, light can still cross a thin wall.
 
 With **Light from the lamps' side** enabled, each open cell receives
@@ -454,6 +458,26 @@ Use the first partition's command with `stone_slab[type=double]` for
 Run `python3 mods/skyreach/shaders/tools/check_lamp_shapes.py /path/to/shots`
 for each ray tracing setting. It measures the wall above the slit, away
 from the visible lamp.
+
+### Light through gates
+
+Start with the same room and camera as the slab test, with a single
+partition. Run `fill -3 173 2 3 173 2 minecraft:<block>` for each row.
+Wait two seconds before saving each `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| fence | `oak_fence` |
+| closed | `oak_fence_gate[facing=north,open=false]` |
+| opened | `oak_fence_gate[facing=north,open=true]` |
+| again | `oak_fence_gate[facing=north,open=false]` |
+| side | `oak_fence_gate[facing=east,open=false]` |
+| air | `air` |
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_gates.py /path/to/shots`
+with each set of captures. Light should pass between the rails of the
+closed gates and increase when the gates open or turn sideways.
 
 ### Fog in custom dimensions
 

@@ -1,5 +1,7 @@
 // Bits 0..7 represent the occupied octants (x + 2y + 4z).
 fn occupancy(block: GridBlock) -> u32 {
+    // Values above 255 carry fence projections, including waterlogged rails.
+    if (block.material & 0x80u) != 0u { return 0x10000u | block.material; }
     let shape = block.material >> 8u;
     if shape != 0u { return shape; }
     if !block.filled || block.fluid != BLOCK_FLUID_NONE { return 0u; }
@@ -10,6 +12,11 @@ fn occupancy(block: GridBlock) -> u32 {
         id == M_PLANT_TOP || id == M_VINE_STILL || id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_LAMP;
     return select(255u, 0u, clear);
+}
+
+// Block state projections along x, y and z. See shape.rs.
+fn fence_area(mask: u32) -> vec3<f32> {
+    return vec3<f32>((vec3<u32>(mask) >> vec3<u32>(0u, 8u, 12u)) & vec3<u32>(15u)) / 15.0;
 }
 
 // A beam carries eight samples, a quarter block to either side of its
@@ -36,13 +43,18 @@ fn transmission(start: vec3<i32>, delta: vec3<i32>, first: u32) -> f32 {
     var next = step * 0.5;
     var at = start;
     var blocked = 0u;
+    var through = 1.0;
     var entry = 0.0;
     var mask = first;
     // At most sqrt(3) * 15 cell crossings for a lamp with reach 15.
     for (var i = 0; i < 27; i++) {
         let exit = min(next.x, min(next.y, next.z));
         if mask == 255u { return 0.0; }
-        if mask != 0u {
+        if mask > 255u {
+            // Interpolate the three silhouettes as a lamp moves off axis.
+            let coverage = dot(fence_area(mask), abs(way)) / dot(abs(way), vec3<f32>(1.0));
+            through *= 1.0 - coverage;
+        } else if mask != 0u {
             let origin = vec3<f32>(start - at);
             blocked |= project_shape(mask, origin + way * entry);
             blocked |= project_shape(mask, origin + way * exit);
@@ -50,7 +62,7 @@ fn transmission(start: vec3<i32>, delta: vec3<i32>, first: u32) -> f32 {
         }
         let crossed = next <= vec3<f32>(exit);
         at += select(vec3<i32>(0), stride, crossed);
-        if all(at == start + delta) { return 1.0 - f32(countOneBits(blocked)) / 8.0; }
+        if all(at == start + delta) { return through * (1.0 - f32(countOneBits(blocked)) / 8.0); }
         mask = occupancy(block_at(at));
         entry = exit;
         next += select(vec3<f32>(0.0), step, crossed);
@@ -66,13 +78,28 @@ fn wall_reflectance(id: u32) -> vec3<f32> {
     if id == M_BLUE_WALL { return vec3<f32>(0.04, 0.08, 0.5); }
     if id == M_GREEN_WALL || id == M_MOSS { return vec3<f32>(0.12, 0.32, 0.04); }
     if id == M_WHITE_WALL || id == M_SNOW { return vec3<f32>(0.82); }
-    if id == M_WOOD { return vec3<f32>(0.42, 0.25, 0.12); }
+    if id == M_WOOD || (id & 0xc0u) == 0xc0u { return vec3<f32>(0.42, 0.25, 0.12); }
     return vec3<f32>(0.45);
 }
 
 fn previous_bounce(pos: vec3<i32>) -> vec3<f32> {
     if any(pos < vec3<i32>(0)) || any(pos >= vec3<i32>(40)) { return vec3<f32>(0.0); }
     return textureLoad(local_light_previous, local_texel(pos) + vec2<i32>(0, 600), 0).rgb;
+}
+
+// Only matching empty quadrants exchange light across a shared face.
+// A rail occupies one cell with two boundaries. Split its attenuation
+// between them to avoid counting the same silhouette twice.
+fn open_face(mask: u32, neighbor: u32, axis: u32, signum: i32) -> f32 {
+    let a = select(mask, 0u, mask > 255u);
+    let b = select(neighbor, 0u, neighbor > 255u);
+    let low = array<u32, 3>(0x55u, 0x33u, 0x0fu)[axis];
+    let shift = 1u << axis;
+    let aligned = select((a >> shift) | b, a | (b >> shift), signum < 0);
+    var area = 0.25 * f32(countOneBits(low & ~aligned));
+    if mask > 255u { area *= sqrt(1.0 - fence_area(mask)[axis]); }
+    if neighbor > 255u { area *= sqrt(1.0 - fence_area(neighbor)[axis]); }
+    return area;
 }
 
 // Diffuse one cell per frame. An open neighbour passes its last value on.
@@ -91,12 +118,7 @@ fn bounce_at(start: vec3<i32>, mask: u32, pos: vec3<i32>, light: vec4<f32>, dir:
             var step = vec3<i32>(0);
             step[axis] = signum;
             let block = block_at(start + step);
-            // Only matching empty quadrants exchange light across a shared face.
-            let low = array<u32, 3>(0x55u, 0x33u, 0x0fu)[axis];
-            let shift = 1u << axis;
-            let neighbor = occupancy(block);
-            let aligned = select((mask >> shift) | neighbor, mask | (neighbor >> shift), signum < 0);
-            let area = 0.25 * f32(countOneBits(low & ~aligned));
+            let area = open_face(mask, occupancy(block), axis, signum);
             if area < 1.0 {
                 let cosine = saturate(-f32(signum) * dir[axis] / weight);
                 result += (1.0 - area) * (incident * (0.25 + 0.75 * cosine) + scattered) * wall_reflectance(block.material & 255u);
