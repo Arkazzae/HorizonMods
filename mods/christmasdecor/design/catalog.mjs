@@ -7,7 +7,7 @@ function add(id,en,pl,alt=null,light=0){
 for(const [id,en,pl] of [
   ['chair','Chair','Krzesło'],['table','Table','Stół'],['stool','Stool','Stołek'],
   ['bench','Bench','Ławka'],['cabinet','Cabinet','Szafka'],['shelf','Shelf','Półka'],
-  ['bookcase','Bookcase','Regał'],['tall_bookcase','Tall Bookcase','Wysoki regał'],['desk','Desk','Biurko'],
+  ['desk','Desk','Biurko'],
   ['wardrobe','Wardrobe','Szafa'],['trunk','Trunk','Kufer'],
   ['floor_lamp','Floor Lamp','Lampa stojąca'],['bed','Bed','Łóżko'],
 ]){

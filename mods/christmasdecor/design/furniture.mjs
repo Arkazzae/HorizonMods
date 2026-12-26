@@ -303,7 +303,7 @@ piece('shelf','Półka',`
 // Series 2
 series.push([]);
 
-// Keep the books, drawer pulls and door trim on the front only.
+// Keep the drawer pulls and door trim on the front only.
 function backed(part, u, v) {
   const [x,y] = part.from, [r,t] = part.to;
   part.faces.north.uv = [u,v,u+r-x,v+t-y];
@@ -318,62 +318,6 @@ ramp('wz','fff7df d4caaf');
 ramp('ABCDEFGH','52141c 6b1821 832128 97232b ab2f33 bd3d3b cd5044 d9634c');
 ramp('UVWXYZ','112e27 143f33 1b503f 24624b 317458 438461');
 ramp('KLMNOP','9c7753 b69670 d0b592 e0cdae f0e2c7 fff5dd');
-
-// Colour groups on the spines recur in a different order on each shelf.
-const library=`
-dcng hkqk nmca qgml
-cdmf otqm nldc qhxo
-cdmf gfql oocd rhnk
-oolf gfpn mldb rgnk
-bclo gftn mlco qomo
-aake fepl klba pfkk
-8877677888776678
-6555666556655566
-5544555655665545
-3334433334433343
-7877677877766787
-6556655566656556
-5455554455545555
-4333443333433343
-876667I**I667778
-433343i++i343333
-`;
-piece('bookcase','Regał',library,[
-  ...pair(0,8,x=>box(x,0,4,8,2,8,[0,6],[x,6],[0,6])),
-  ...pair(0,14,x=>pair(2,12,y=>box(x,y,5,2,10,6,[0,6],[0,6],[0,6]))),
-  backed(box(2,2,5,12,4,6,[2,10],[2,6],[0,6]),0,6),
-  box(6,3,11,4,2,1,[6,14],[6,14],[6,14]),
-  ...pair(6,14,y=>[
-    box(2,y,5,12,2,6,[0,6],[0,6],[0,6]),
-    ...(y===6?[0,12,8]:[4,8,0]).map((u,i)=>
-      backed(box(2+i*4,y+2,5,4,6,5,[u,0,y===14],[0,6],[0,6]),0,6)),
-  ]),
-  ...pair(0,8,x=>box(x,22,4,8,2,8,[0,6],[x,6],[0,6])),
-],.25);
-
-// Tall library. Its middle block is the anchor, one block above the floor.
-const timber=(x,y,z,w,h,d)=>box(x,y,z,w,h,d,[0,6],[0,6],[0,6]);
-const shelves=[];
-for(const x of [-8,8]){
-  shelves.push(timber(x,-16,2,16,2,10),timber(x,29,2,16,3,10));
-  for(let y=-14;y<29;y+=8)shelves.push(timber(x,y,3,16,Math.min(8,29-y),1));
-}
-for(const x of [-8,7,22]){
-  for(let y=-14;y<29;y+=8)shelves.push(timber(x,y,4,2,Math.min(8,29-y),7));
-}
-for(const [column,x] of [-6,9].entries()){
-  shelves.push(timber(x,-14,4,13,7,7),box(x+4.5,-11,11,4,2,1,[6,14],[6,14]));
-  for(let row=0;row<4;row++){
-    const y=-7+row*9;
-    shelves.push(timber(x,y,4,13,2,7));
-    for(let i=0;i<3;i++){
-      const u=4*((row+column*2+i*(row%2?3:1))%4);
-      const h=(row+i+column)%3===0?5:6;
-      shelves.push(box(x+4*i,y+2,4,4,h,5+(i+row)%2,[u,0,!!column],[0,6],[0,6]));
-    }
-  }
-}
-piece('tall_bookcase','Regał stojący · 2 × 3',library,shelves,.2);
 
 // Twin drawer banks and a letter with a wax seal.
 piece('desk','Biurko',`

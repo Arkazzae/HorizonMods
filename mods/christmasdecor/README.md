@@ -1,7 +1,7 @@
 # Minecraft Christmas Furniture & Decor
 
 Set a Christmas table for six, light the fireplace and hang stockings, bells
-and paper stars. This standalone Horizon mod adds 85 Creative blocks with
+and paper stars. This standalone Horizon mod adds 83 Creative blocks with
 English and Polish names. The host and all players need the mod.
 
 ![A furnished spruce cabin with a lit fireplace, table for six, tree, stockings and hanging lights in Horizon](../../docs/christmasdecor.png)
@@ -17,8 +17,8 @@ with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
 | Chair, stool, armchairs, bench and sofa | Sit down. The bench seats two and the sofa seats three. |
 | Four floor cushions and three rugs | Sit on the floor. Rugs measure 2 × 1, 3 × 2 and 3 × 3 blocks. |
 | Bed | Sleep under the same conditions as a regular two-block bed. |
-| Trunk, wardrobe and tall bookcase | Store 27 stacks in each. |
-| Cabinet and small bookcase | Store nine stacks in each. |
+| Trunk and wardrobe | Store 27 stacks in each. |
+| Cabinet | Store nine stacks. |
 | Stockings | Fill a single slot. The stocking shows a parcel while it contains an item. |
 | Shelf and plain spruce table | Store a stack and display the item. The display uses the base item model. |
 | Desk | Open a 3 × 3 crafting grid. Keep an item from your starting inventory with you to keep the menu open. |
@@ -37,12 +37,18 @@ cell to switch a swaying strand. Six glass designs come in fixed panes
 and full blocks. The separate chimney is decorative.
 
 Leave room for large models. Apart from the bed, only the anchor block
-has a hitbox. Place the 2 × 3 bookcase, tallest tree and fireplace with
+has a hitbox. Place the tallest tree and the fireplace with
 chimney one block above the floor. Their bases extend down one block.
 The 3 × 2 fireplace without a chimney sits directly on the floor.
 
-The collection includes 122 block models counting alternate states.
+The collection includes 120 block models counting alternate states.
 This version is for Creative building and has no crafting recipes.
+
+## Updating an existing world
+
+Before updating, empty and remove any small or tall spruce bookcases
+from earlier builds. The wall shelf still works. For a bookcase, use
+Minecraft’s bookshelf or chiseled bookshelf.
 
 ## Build and test
 

@@ -11,8 +11,6 @@ export const ideas = {
   winter_rug: 'Usiądź na dywanie.',
   winter_rug_square: 'Usiądź na dywanie.',
   spruce_armchair: 'Usiądź w fotelu.',
-  spruce_tall_bookcase: 'Wysuń książki z półki.',
-  spruce_bookcase: 'Wstaw książkę lub wyjmij ją z regału.',
   spruce_desk: 'Otwórz siatkę craftingu 3 × 3.',
   spruce_wardrobe: 'Schowaj ubrania i zbroję.',
   spruce_sofa: 'Usiądź na wolnym miejscu.',

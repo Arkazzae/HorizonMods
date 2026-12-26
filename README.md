@@ -68,7 +68,7 @@ Bring a chest along or take a passenger.
 
 ## [Minecraft Christmas Furniture & Decor](mods/christmasdecor)
 
-Build a holiday cabin with 85 Creative blocks. Sit by the fireplace,
+Build a holiday cabin with 83 Creative blocks. Sit by the fireplace,
 fill stockings and open presents. Run `tools/christmasdecor models` for the
 standalone model collection and interactive offline gallery.
 

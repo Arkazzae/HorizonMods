@@ -22,8 +22,6 @@ pub fn register(r: &mut dyn Registrar) {
         ("spruce_trunk", 27),
         ("spruce_cabinet", 9),
         ("spruce_wardrobe", 27),
-        ("spruce_bookcase", 9),
-        ("spruce_tall_bookcase", 27),
         ("spruce_shelf", 1),
         ("spruce_table", 1),
         ("stocking_diamond", 1),

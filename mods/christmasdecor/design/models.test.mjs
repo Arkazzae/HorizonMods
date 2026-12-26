@@ -15,7 +15,9 @@ const modelIds=catalog.flatMap(item=>item.alt?[item.id,item.alt]:[item.id]).sort
 
 test('the Creative tab, both languages, inventory models and drops agree',()=>{
   const keys=catalog.map(({id})=>'christmasdecor:'+id);
-  assert.equal(new Set(keys).size,85);
+  assert.equal(new Set(keys).size,83);
+  assert.ok(keys.includes('christmasdecor:spruce_shelf'));
+  assert.ok(!keys.some(key=>key.endsWith('_bookcase')));
   const tab=json(data+'/horizon/creative_tab/holiday');
   assert.deepEqual(tab.items,keys);
   assert.ok(keys.includes(tab.icon));
@@ -32,7 +34,7 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
 
 test('each placement and alternate state resolves to its model and an outline',()=>{
   assert.deepEqual(list(assets+'/models/block'),modelIds);
-  assert.equal(modelIds.length,122);
+  assert.equal(modelIds.length,120);
   for(const {id,alt} of catalog){
     const block=json(data+'/horizon/block/'+id);
     const states=json(assets+'/blockstates/'+id).variants;
@@ -92,14 +94,14 @@ test('offline gallery contains the compiled script and every model group',()=>{
   const html=read('target/christmasdecor.html').toString();
   const script=html.match(/<script>([\s\S]*)<\/script>/)[1];
   new Script(script);
-  assert.doesNotMatch(html,/merrychristmascraft|file:\/\/|<script src=/);
+  assert.doesNotMatch(html,/spruce_(tall_)?bookcase|merrychristmascraft|file:\/\/|<script src=/);
   for(const id of ['table_feast','advent_candles','tree_large','glass_frost','bell_copper','stocking_fir']){
     assert.ok(script.includes(id),id);
   }
 });
 
 test('room dimensions, upholstered seating and straight rug edges',()=>{
-  const sizes={spruce_sofa:[46,21,17.98],spruce_tall_bookcase:[32,48,10],
+  const sizes={spruce_sofa:[46,21,17.98],
     brick_fireplace:[48,31.98,16],brick_hearth:[48,47.98,16],
     winter_rug_small:[32,.98,16],winter_rug:[48,.98,32],winter_rug_square:[48,.98,48]};
   for(const [id,size] of Object.entries(sizes)){

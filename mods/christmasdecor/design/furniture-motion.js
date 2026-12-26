@@ -191,12 +191,6 @@ function pose(id,quads,t){
       block(9,8,z-4*t,3,2,3*t,red);
       break;
     }
-    case 'spruce_tall_bookcase':
-      move([46],(x,y,z)=>[x,y+.5*t,z+4*t]);
-      break;
-    case 'spruce_bookcase':
-      move([14],(x,y,z)=>[x,y+.6*t,z+5*t]);
-      break;
     case 'spruce_floor_lamp':
       for(const i of [6,7,8,9])parts[i]=parts[i].map(([q,,uv])=>[q,t>.35,uv]);
       break;
