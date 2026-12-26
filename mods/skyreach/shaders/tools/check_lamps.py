@@ -6,10 +6,10 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 
 
-def patch(path, bounds):
+def patch(path, bounds, mode="L"):
     with Image.open(path) as image:
         scale = (image.width / 1728, image.height / 972) * 2
-        return image.crop(tuple(round(x * k) for x, k in zip(bounds, scale))).convert("L")
+        return image.crop(tuple(round(x * k) for x, k in zip(bounds, scale))).convert(mode)
 
 
 def main():
@@ -35,6 +35,14 @@ def main():
     off, tinted, clear = levels
     if abs(tinted - off) > 15 or clear - tinted < 35:
         raise SystemExit("Check light transmission through tinted and ordinary glass")
+
+    # The wall can stay dark while a hidden lamp still tints the floor.
+    samples = [ImageStat.Stat(patch(folder / name, floor, "RGB")).mean
+               for name in ("off.png", "tinted.png")]
+    shift = max(abs(a - b) for a, b in zip(*samples))
+    print(f"Largest change in mean floor colour: {shift:.2f}/255")
+    if shift > 8:
+        raise SystemExit("Hidden lights changed the colour of the floor")
 
 
 if __name__ == "__main__":

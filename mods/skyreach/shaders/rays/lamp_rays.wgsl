@@ -71,7 +71,7 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
         let plain = all(lamp.color > vec3<f32>(0.99));
         let color = select(lamp.color / max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 1e-3)), FLAME, plain);
         let tint = vec4<f32>(color, 1.0) * lamp_pool(there) * telling(color, lamp.level);
-        around += tint;
+        around += tint * reaches(level, way, lamp.level / 15.0);
         let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
         if turned <= 0.0 { continue; }
         let weight = lamp_pool(there) * (0.08 + 0.92 * turned);
@@ -90,7 +90,8 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
     }
     var direct = vec3<f32>(0.0);
     if whole > 1e-4 { direct = lamp_hue(hue.rgb / max(hue.a, 1e-4), 1.0) * MOST * (1.0 - exp(-1.3 * whole / MOST)); }
-    return Traced(direct, around.rgb / max(around.a, 1e-4), known * (1.0 - smoothstep(0.12, 0.35, level - strongest)));
+    let bounce = select(FLAME, around.rgb / max(around.a, 1e-4), around.a > 1e-4);
+    return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)));
 }
 
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
@@ -120,7 +121,10 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // A block that the table of lights doesn't know burns like a lantern.
         let plain = all(lamp.color > vec3<f32>(0.99));
         let color = select(lamp.color / max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 1e-3)), FLAME, plain);
-        glow += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level);
+        // In full shadow, only borrow a tint from sources consistent with the
+        // receiver's block light. A closer lamp can be in a different room.
+        let confidence = reaches(level, way, lamp.level / 15.0);
+        glow += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level) * confidence;
         let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
         let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level));
         if dot(normal, way) <= 0.0 && soft <= 0.0 { continue; }
@@ -137,13 +141,14 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
             if next.weight > best[least].weight { best[least] = next; }
         }
     }
-    if glow.w <= 0.0 { return NO_RAYS; }
+    if strongest <= 0.0 { return NO_RAYS; }
 
     let dice = vec3<f32>(grain, fract(grain * 7.13 + 0.31), fract(grain * 3.71 + 0.67));
     let start = position + select(face * 0.02, vec3<f32>(0.0), soft > 0.6);
     var hue = vec4<f32>(0.0);
     var whole = 0.0;
     var sampled = 0.0;
+    var visible = vec3<f32>(0.0);
     for (var k = 0u; k < count; k += 1u) {
         let one = best[k];
         sampled += one.weight;
@@ -152,6 +157,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         if soft > 0.6 { origin += normalize(one.center - position) * min(0.9, distance(one.center, position) * 0.5); }
         let offset = select(vec3<f32>(0.5), fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55)), temporal);
         if sees_lamp(origin, one.center, offset) {
+            visible += one.color * one.weight * one.telling;
             hue += vec4<f32>(lamp_hue(one.color, 1.0), 1.0) * one.weight * one.telling;
             whole += one.weight;
         }
@@ -167,5 +173,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     }
     // Light that no lamp in the list explains comes from lava or from something the mod draws. It has no shadow.
     let explained = 1.0 - smoothstep(0.12, 0.35, level - strongest);
-    return Traced(direct, glow.rgb / glow.w, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)));
+    let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
+    let bounce = select(indirect, visible / max(hue.a, 1e-4), whole > 0.0);
+    return Traced(direct, bounce, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)));
 }
