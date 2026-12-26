@@ -17,6 +17,12 @@ It leaves world generation, game rules and server saves alone.
   explicit Ray Tracing setting selects the ray-traced variant on startup.
   The pack needs a GPU with independent blending. If Horizon refuses the
   pack, you can still use the LOD controls.
+- Custom dimensions use their own fog, ambient light and sky type.
+  An open Overworld sky supports clouds and the day cycle. End skies
+  give diffuse light without solar shadows. A roofed world keeps its
+  fog without sun, moon or clouds. Skyreach reads these settings even
+  with adaptive terrain off. Without the native mod, the standalone
+  pack can only infer a custom sky from skylight and ceiling flags.
 - [Weatherfront](../weatherfront) adds the optional cloud simulation,
   ground snow and local fog. Without it, Skyreach reads the game’s weather.
 - **Reflecting** and **Realistic** water use the visible height of nearby
@@ -76,6 +82,54 @@ View a lava stream from the front and from above. The folds should move
 downhill and continue into the pool. Check both faces of an outside
 corner, then watch the crust turn on the level surface. Place magma blocks
 and a campfire nearby to check that neither takes on the flowing pattern.
+
+### Dimension changes
+
+Use a disposable local world on seed 24, spectator mode, clear weather,
+a fixed clock, hidden HUD, default shaders, eight render chunks and
+automatic distant terrain. Create a test datapack with three flat worlds
+in `data/skytest/dimension/`. Use this definition for `plain.json`.
+For `the_nether.json` and `the_end.json`, change only the type to
+`minecraft:the_nether` and `minecraft:the_end`, respectively.
+
+```json
+{
+  "type": "minecraft:overworld",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:plains",
+      "layers": [
+        {"block": "minecraft:bedrock", "height": 1},
+        {"block": "minecraft:stone", "height": 115},
+        {"block": "minecraft:gold_block", "height": 1}
+      ],
+      "lakes": false, "features": false, "structure_overrides": []
+    }
+  }
+}
+```
+
+Visit each row with `execute in <dimension> run tp @s <x> <y> 0 0 18`.
+Wait for the distant tiles to load. Save `horizon-ctl status` as
+`<scene>-lod.json`. For the last four rows also capture `<scene>-day.png`
+at time 6000 and `<scene>-night.png` at 18000. Allow at least two seconds
+after each time change.
+
+| Scene | Dimension | X | Y |
+| --- | --- | ---: | ---: |
+| end | minecraft:the_end | 0 | 94 |
+| nether | minecraft:the_nether | 32 | 62 |
+| islands | minecraft:the_end | 1536 | 108 |
+| plain | skytest:plain | 0 | 98 |
+| void | skytest:the_end | 0 | 145 |
+| roof | skytest:the_nether | 0 | 145 |
+| back | minecraft:overworld | 300 | 120 |
+
+Run `python3 mods/skyreach/shaders/tools/check_dimensions.py /path/to/shots`
+for each ray tracing setting. Check that the outer islands continue past
+the normal chunk boundary and that the Overworld sky returns after the
+last teleport.
 
 ### Spray regression
 

@@ -1,4 +1,4 @@
-// Per-frame state for the overworld and vanilla caves.
+// Per-frame state for the current dimension.
 fn nearest_lamps() {
     let edge = lamp_distance(atomicExchange(&lamp_seen[NEAREST + LAMPS], 0u));
     for (var i = 0u; i < LAMPS; i += 1u) {
@@ -28,6 +28,15 @@ fn compute(input: ComputeInput) {
     let h = heavens();
     let p = palette(h);
 
+    // Row 7 carries the custom skybox, ambient light and hidden sky bodies.
+    // A standalone pack only has Horizon's skylight and ceiling flags.
+    let extra = frame.dimension == 2;
+    let settings = frame.mods[7];
+    let custom = extra && settings.w == 64011.0;
+    let end_sky = frame.dimension == 1 || (custom && settings.x == 2.0);
+    let sky = frame.dimension == 0 || (extra && (!custom || settings.x == 1.0)
+        && frame.has_skylight != 0u && frame.has_ceiling == 0u);
+    let mask = u32(select(0.0, settings.z, custom));
     let depth = SEA_LEVEL - frame.camera_position.y;
     let local = local_weather();
     let old = climate[C_EASED];
@@ -38,7 +47,8 @@ fn compute(input: ComputeInput) {
     // ---- How much of the sky belongs here ----
     let eye_sky = max(frame.eye_light.y, frame.eye_light_smooth.y);
     let below = max(smoothstep(24.0, 70.0, depth), smoothstep(2.0, 14.0, depth) * (1.0 - smoothstep(0.0, 0.3, eye_sky)));
-    var hidden = select(below, 1.0, frame.dimension != 0);
+    // A custom surface may lie below the Overworld's sea level.
+    var hidden = select(select(1.0, 0.0, sky), below, frame.dimension == 0);
     hidden = mix(old.y, hidden, select(ease(0.4), 1.0, fresh));
     let open = 1.0 - hidden;
 
@@ -75,20 +85,26 @@ fn compute(input: ComputeInput) {
     top = mix(top, lake.rgb, wet);
 
     if frame.dimension != 0 {
-        fog = vec4<f32>(frame.fog_color, 1.2 / max(frame.fog_environment.y, 16.0));
+        let density = 1.2 / max(frame.fog_environment.y, 16.0);
+        let air = frame.eye_in == 0u && engine_fog_only() == 0.0;
+        fog = vec4<f32>(frame.fog_color, select(density, max(fog.w, density), sky && air));
         // Custom dimensions can switch fog palettes in one frame. Filter
         // the air before it also tints every wall. Keep medium changes instant.
-        if frame.dimension == 2 {
+        if extra {
             let previous = climate[C_DIMENSION_FOG];
-            let air = frame.eye_in == 0u && engine_fog_only() == 0.0;
             if air && previous.w > 0.0 {
                 fog = mix(previous, fog, ease(0.35));
             }
             climate[C_DIMENSION_FOG] = select(vec4<f32>(0.0), fog, air);
         }
-        top = fog.rgb * 0.8;
-        ambient = fog.rgb * 0.25 + vec3<f32>(0.10, 0.09, 0.10);
-        exposure = 1.0;
+        if sky && air {
+            ambient += fog.rgb * (0.08 * daylight_access);
+        } else {
+            top = fog.rgb * 0.8;
+            ambient = fog.rgb * 0.25 + vec3<f32>(0.10, 0.09, 0.10);
+            exposure = 1.0;
+        }
+        if custom { ambient = max(ambient, vec3<f32>(saturate(settings.y))); }
     }
 
     ambient *= mix(0.75, 1.25, frame.brightness);
@@ -113,14 +129,18 @@ fn compute(input: ComputeInput) {
     climate[C_FOG] = fog;
     climate[C_TOP] = vec4<f32>(top, open);
     climate[C_AMBIENT] = vec4<f32>(ambient, exposure);
-    climate[C_SKY_LIGHT] = vec4<f32>(p.sky_light, 1.0);
-    climate[C_LIGHT] = vec4<f32>(p.light * steady, agree);
+    // End stone receives diffuse skylight. There is no solar disc or moving
+    // shadow to follow, even when the light engine reports full sky.
+    let diffuse = select(vec3<f32>(0.0), vec3<f32>(0.38, 0.33, 0.49), end_sky);
+    climate[C_SKY_LIGHT] = vec4<f32>(select(diffuse, p.sky_light, sky), 1.0);
+    climate[C_LIGHT] = select(vec4<f32>(0.0), vec4<f32>(p.light * steady, agree), sky);
     climate[C_LIGHT_FROM] = vec4<f32>(p.light_from, h.altitude);
-    climate[C_GLOW] = vec4<f32>(p.glow * sky_visible, h.sun_disc * sky_visible);
-    climate[C_BELT] = vec4<f32>(p.belt * sky_visible, h.moon_disc * sky_visible);
-    climate[C_SUN] = vec4<f32>(h.sun, p.stars * sky_visible);
+    let glow = select(sky_visible, 0.0, (mask & 4u) != 0u);
+    climate[C_GLOW] = vec4<f32>(p.glow * glow, select(h.sun_disc * sky_visible, 0.0, (mask & 1u) != 0u));
+    climate[C_BELT] = vec4<f32>(p.belt * glow, select(h.moon_disc * sky_visible, 0.0, (mask & 2u) != 0u));
+    climate[C_SUN] = vec4<f32>(select(vec3<f32>(0.0, 1.0, 0.0), h.sun, sky), p.stars * sky_visible);
     climate[C_MOON] = vec4<f32>(h.moon, p.aurora * sky_visible);
-    climate[C_SUN_COLOR] = vec4<f32>(p.sun_color, h.daylight);
+    climate[C_SUN_COLOR] = select(vec4<f32>(0.0), vec4<f32>(p.sun_color, h.daylight), sky);
     climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet * 0.7) * (1.0 - indoors));
     climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, mix(0.15, 0.24, max(h.dust * 0.6, h.blizzard)), open));
     climate[C_WATER] = mix(vec4<f32>(0.03, 0.06, 0.068, 0.16), vec4<f32>(0.010, 0.056, 0.080, 0.10) * vec4<f32>(vec3<f32>(0.3 + 0.7 * h.daylight), 1.0), open);
@@ -166,5 +186,5 @@ fn compute(input: ComputeInput) {
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
     climate[C_SURFACE] = vec4<f32>(open, 0.0, 0.0, mix(1.5, lamps, open));
-    climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * 0.65, p.clear);
+    climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * 0.65, select(fog.w, p.clear, sky));
 }

@@ -7,7 +7,7 @@ pub use shape::{fence_word, shape_word};
 
 use mod_api::{
     ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks,
-    Identifier, PackType, Registrar, RegistrationContext, SettingSpec,
+    Identifier, PackType, Registrar, RegistrationContext, SettingSpec, ShaderParamsEvent,
 };
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
@@ -78,6 +78,35 @@ impl Hooks for Skyreach {
             sight().step(&id, weather);
         } else {
             *sight() = lod::Sight::default();
+        }
+    }
+
+    fn shader_params(&self, host: &dyn ClientHost, event: &mut ShaderParamsEvent<'_>) {
+        let session = host.client_session();
+        let Some(level) = session.client_level() else {
+            return;
+        };
+        let Some(id) = level.dimension().id(host) else {
+            return;
+        };
+        // Horizon groups all extra dimensions under one shader ID. The End
+        // has skylight too, so it takes the skybox to tell them apart.
+        if matches!(
+            id.as_str(),
+            "minecraft:overworld" | "minecraft:the_nether" | "minecraft:the_end"
+        ) {
+            return;
+        }
+        if let Some(ty) = level.dimension_type(host) {
+            let sky = match ty.skybox.as_str() {
+                "overworld" => 1.,
+                "end" => 2.,
+                _ => 0.,
+            };
+            let hidden = u8::from(ty.hide_sun)
+                | (u8::from(ty.hide_moon) << 1)
+                | (u8::from(ty.hide_sunrise) << 2);
+            event.params[7] = [sky, ty.ambient_light, f32::from(hidden), 64011.];
         }
     }
 
