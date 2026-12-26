@@ -4,7 +4,9 @@ Set a Christmas table for six, light the fireplace and hang stockings, bells
 and paper stars. This standalone Horizon mod adds 79 Creative blocks with
 English and Polish names. The host and all players need the mod.
 
-![A furnished spruce cabin with a lit fireplace, table for six, tree, stockings and hanging lights in Horizon](../../docs/christmasdecor.png)
+![A Christmas tree and presents between a glowing fireplace and a table set for six](../../docs/christmasdecor.png)
+
+*Captured at dusk in Horizon with [Skyreach](../skyreach).*
 
 ## In the game
 

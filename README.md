@@ -82,7 +82,9 @@ Build a holiday cabin with 79 Creative blocks. Sit by the fireplace,
 fill stockings and open presents. Run `tools/christmasdecor models` for the
 standalone model collection and interactive offline gallery.
 
-![Spruce furniture and Christmas decorations in a cabin](docs/christmasdecor.png)
+![A Christmas tree and presents between a glowing fireplace and a table set for six](docs/christmasdecor.png)
+
+*Captured at dusk in Horizon with [Skyreach](mods/skyreach).*
 
 ## License
 
