@@ -36,6 +36,11 @@ Mix designs in runs of up to eight blocks. Aim at the original placement
 cell to switch a swaying strand. Six glass designs come in fixed panes
 and full blocks. The separate chimney is decorative.
 
+Sneak and right-click an empty spruce chair with an empty hand to slide
+it under a table or pull it out. A regular right-click pulls it out before
+you sit. Leave a free cell behind older chairs already under a tabletop
+for their first move. The offline gallery supports Shift + right-click.
+
 Click a sofa cushion to sit there. If occupied, another free seat is used.
 Right-click either row of a curtain or any edge of a dining or dinner table.
 The full tabletop stops movement, including at the corners. Breaking one
@@ -49,7 +54,7 @@ Place the tallest tree and the fireplace with
 chimney one block above the floor. Their bases extend down one block.
 The 3 × 2 fireplace without a chimney sits directly on the floor.
 
-The collection includes 120 block models counting alternate states.
+The collection includes 122 block models counting alternate states.
 This version is for Creative building and has no crafting recipes.
 
 ## Updating an existing world

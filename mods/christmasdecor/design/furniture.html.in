@@ -372,7 +372,7 @@ async function readPixels(image){
   const rgba=ctx.getImageData(0,0,16,16).data;
   return Array.from({length:256},(_,i)=>rgba[i*4+3]?rgba.subarray(i*4,i*4+3):null);
 }
-async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,tree,textures,alternate,hearth,stocking,pane,block,bell,dining},section){
+async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened,glass,tree,textures,alternate,hearth,stocking,pane,block,bell,dining},section){
   const card=document.querySelector('template').content.firstElementChild.cloneNode(true);
   const canvas=card.querySelector('canvas'), image=card.querySelector('img');
   const [jsonLink,pngLink]=card.querySelectorAll('a');
@@ -394,6 +394,7 @@ async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,
     }
   }
   let pixels,open,updateCurtain,lightButton;
+  let push=0, pushTarget=0, pushButton;
   const advent=!!alternate;
   const slots=storageBoard.slots(id);
   const filled=()=>Boolean(slots[0]);
@@ -541,6 +542,12 @@ async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,
       lightButton.onclick=toggle;
       panel.append(lightButton);
     }else panel.textContent=idea;
+    if(tucked){
+      pushButton=document.createElement('button');
+      pushButton.textContent='Wsuń';
+      pushButton.onclick=slideChair;
+      panel.append(' ',pushButton);
+    }
     section.append(card);
     if(!textures)pixels=await readPixels(image);
   }
@@ -619,12 +626,36 @@ async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,
       const angle=Math.sin(t*5*Math.PI)*.34*(1-t)**2, c=Math.cos(angle), s=Math.sin(angle);
       const swung=moveFaces(quads,(x,y,z)=>[8+(x-8)*c-(y-16)*s,16+(x-8)*s+(y-16)*c,z]);
       renderModel(canvas,swung,yaw,elevation,()=>pixels,false,false,{center:[8,9,8],span:16});
+    }else if(tucked&&!t){
+      const moved=moveFaces(quads,(x,y,z)=>[x,y,z+6*push]);
+      renderModel(canvas,moved,yaw,elevation,key=>material(key,pixels),false,false,{center:[8,10,11],span:25});
     }else renderModel(canvas,pose(id,quads,t),yaw,elevation,key=>material(key,pixels));
   }
   if(id?.endsWith('_floor_cushion')||id?.startsWith('winter_rug')||['rocking_chair','spruce_bed','spruce_chair','spruce_armchair','spruce_bench','spruce_stool','spruce_sofa'].includes(id)){
     skinViews.add(()=>{if(t)paint()});
   }
+  function slideChair(){
+    if(target||t)return;
+    pushTarget=1-pushTarget;
+    pushButton.textContent=pushTarget?'Wysuń':'Wsuń';
+    setJson(pushTarget?tucked:model,pushTarget?id+'_near':id);
+    cancelAnimationFrame(frame);
+    const start=performance.now(),from=push;
+    function draw(now){
+      const u=reducedMotion.matches?1:Math.min(1,Math.max(0,(now-start)/280));
+      push=from+(pushTarget-from)*u*u*(3-2*u);
+      paint();
+      if(u<1)frame=requestAnimationFrame(draw);
+    }
+    frame=requestAnimationFrame(draw);
+  }
   function toggle(){
+    if(tucked){
+      pushTarget=push=0;
+      pushButton.textContent='Wsuń';
+      pushButton.disabled=!target;
+      setJson(model,id);
+    }
     if(hearth)return fireToggle.click();
     if(open)return open();
     if(bell)ringBell(bell.hz);
@@ -670,6 +701,7 @@ async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,
   canvas.onlostpointercapture=()=>drag=null;
   canvas.onpointerup=e=>{
     if(!drag || drag.moved)return;
+    if(tucked&&e.button===2&&e.shiftKey)return slideChair();
     if(e.button===0 || e.button===2)toggle();
   };
   canvas.oncontextmenu=e=>e.preventDefault();

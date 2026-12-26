@@ -11,7 +11,7 @@ const assets='assets/christmasdecor', data='data/christmasdecor';
 const read=path=>readFileSync(new URL(path,root));
 const json=path=>JSON.parse(read(path+'.json'));
 const list=dir=>readdirSync(new URL(dir,root)).map(file=>file.split('.')[0]).sort();
-const modelIds=catalog.flatMap(item=>item.alt?[item.id,item.alt]:[item.id]).sort();
+const modelIds=catalog.flatMap(item=>item.id==='spruce_chair'?[item.id,'spruce_chair_near','spruce_chair_deep']:item.alt?[item.id,item.alt]:[item.id]).sort();
 
 test('the Creative tab, both languages, inventory models and drops agree',()=>{
   const keys=catalog.map(({id})=>'christmasdecor:'+id);
@@ -34,7 +34,7 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
 
 test('each placement and alternate state resolves to its model and an outline',()=>{
   assert.deepEqual(list(assets+'/models/block'),modelIds);
-  assert.equal(modelIds.length,120);
+  assert.equal(modelIds.length,122);
   for(const {id,alt} of catalog){
     const block=json(data+'/horizon/block/'+id);
     const states=json(assets+'/blockstates/'+id).variants;
@@ -49,6 +49,22 @@ test('each placement and alternate state resolves to its model and an outline',(
           assert.equal(states[key+'foot'].model,'christmasdecor:block/'+id);
           const head=states[key+'head'].model.split(':')[1];
           assert.equal(json(assets+'/models/'+head).elements.length,0);
+        }
+        continue;
+      }
+      if(id==='spruce_chair'){
+        assert.equal(block.default_state.slide,'out');
+        for(const [pose,distance] of [['out',0],['near',6],['deep',12]]){
+          const ref=states['facing='+dir+',slide='+pose].model;
+          const chair=json(assets+'/models/'+ref.split(':')[1]);
+          assert.equal(chair.elements[0].from[2],3+distance);
+          const key=dir+','+pose;
+          const boxes=block.collision_shapes.values[key];
+          assert.equal(boxes.length,chair.elements.length);
+          assert.deepEqual(block.shapes.values[key],[bounds(boxes)]);
+          const [axis,sign]={south:[2,1],north:[2,-1],west:[0,-1],east:[0,1]}[dir];
+          const base=block.collision_shapes.values[dir+',out'];
+          for(const [i,b] of boxes.entries())assert.equal(b[axis]-base[i][axis],sign*distance/16||0);
         }
         continue;
       }

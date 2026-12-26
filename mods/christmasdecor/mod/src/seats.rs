@@ -5,8 +5,9 @@ use std::sync::Mutex;
 
 const MOD_ID: &str = "christmasdecor";
 use mod_api::{
-    BlockKey, BlockPart, BlockState, Compound, EntityJoinLevelEvent, Hand, InteractionResult,
-    LevelRef, Registrar, ServerHost, SoundSource, Tag, UseWithoutItemEvent,
+    BlockKey, BlockPart, BlockState, BlockUpdateFlags, Compound, EntityJoinLevelEvent, Hand,
+    HostBlockStates, InteractionResult, LevelRef, Registrar, ServerHost, SoundSource, Tag,
+    UseWithoutItemEvent,
 };
 
 const SEATS: &[(&str, f64)] = &[
@@ -75,21 +76,121 @@ impl BlockPart for Furniture {
         if click.hand != Hand::Main || click.stack.is_some() {
             return None;
         }
-        let dimension = host
-            .player(click.player)?
-            .entity()
-            .level(host)?
-            .dimension_id();
+        let player = host.player(click.player)?;
+        let level = player.entity().level(host)?;
+        let dimension = level.dimension_id();
+        let mut block = click.pos;
+        let mut state = event.state;
+        let current = host.block_state_string(state)?;
+        if current.starts_with("christmasdecor:spruce_chair[") {
+            if player.is_spectator(host)?
+                || player.entity().is_passenger(host)?
+                || occupied(host, dimension, block, 0)
+            {
+                return None;
+            }
+            let slide = player.is_secondary_use_active(host)?;
+            (block, state) = move_chair(host, level, block, state, &current, slide)?;
+            if slide {
+                return Some(InteractionResult::SuccessServer);
+            }
+        }
         let mut pending = PENDING.lock().ok()?;
         pending.retain(|p| p.player != click.player);
         pending.push(Pending {
             player: click.player,
             dimension,
-            block: click.pos,
-            state: event.state,
+            block,
+            state,
             height: self.0 / 16.0,
         });
         Some(InteractionResult::SuccessServer)
+    }
+}
+
+fn chair_position(state: &str, pose: &str) -> Option<String> {
+    let current = state.split_once("slide=")?.1.split([',', ']']).next()?;
+    Some(state.replace(&format!("slide={current}"), &format!("slide={pose}")))
+}
+
+fn move_chair(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    state: BlockState,
+    current: &str,
+    slide: bool,
+) -> Option<([i32; 3], BlockState)> {
+    let [x, y, z] = pos;
+    let (dx, dz) = match front(current)? {
+        90 => (-1, 0),
+        180 => (0, -1),
+        -90 => (1, 0),
+        _ => (0, 1),
+    };
+    let ahead = [x + dx, y, z + dz];
+    let flags = BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS;
+    let mut target = pos;
+    let pose = if !current.contains("slide=out") {
+        "out"
+    } else {
+        let neighbor = level.block_state(host, ahead)?;
+        let name = host.block_state_string(neighbor)?;
+        if let Some(edge) = crate::footprint::table_edge(&name, ahead, pos) {
+            // A legacy chair sits inside the half-cell overhang. Pull it
+            // into free space before restoring the table's missing hitbox.
+            target = [x - dx, y, z - dz];
+            if host.block_states().is_air(level.block_state(host, target)?) != Some(true) {
+                return None;
+            }
+            let edge = host.block_state_id(&edge)?;
+            level.set_block(host, target, state, flags).ok()?;
+            if level.set_block(host, pos, edge, flags).is_err() {
+                let air = host.block_state_id("minecraft:air")?;
+                let _ = level.set_block(host, target, air, flags);
+                return None;
+            }
+            "out"
+        } else if !slide {
+            return Some((pos, state));
+        } else if at_half_edge(&name, dx != 0) {
+            "deep"
+        } else if matches!(
+            name.split('[').next()?,
+            "christmasdecor:spruce_table"
+                | "christmasdecor:table_pedestal"
+                | "christmasdecor:table_dining"
+                | "christmasdecor:table_feast"
+        ) || host.block_states().is_air(neighbor) == Some(true)
+        {
+            "near"
+        } else {
+            return None;
+        }
+    };
+    let next = host.block_state_id(&chair_position(current, pose)?)?;
+    if next != state {
+        level.set_block(host, target, next, flags).ok()?;
+    }
+    level.play_sound(
+        host,
+        "minecraft:block.wooden_trapdoor.close",
+        target.map(|n| n as f64 + 0.5),
+        SoundSource::Blocks,
+        0.42,
+        if pose == "out" { 1.1 } else { 0.85 },
+    );
+    Some((target, next))
+}
+
+// Only the short dimension of a feast table and the long dimension
+// of a dining table end halfway across the last occupied cell.
+fn at_half_edge(state: &str, along_x: bool) -> bool {
+    let width_on_x = matches!(front(state), Some(0 | 180));
+    match state.split('[').next() {
+        Some("christmasdecor:table_feast") => along_x != width_on_x,
+        Some("christmasdecor:table_dining") => along_x == width_on_x,
+        _ => false,
     }
 }
 
@@ -329,6 +430,30 @@ mod tests {
             Some(180)
         );
         assert_eq!(front("christmasdecor:spruce_stool"), None);
+    }
+
+    #[test]
+    fn chair_slide_preserves_facing_and_follows_rotated_table_edges() {
+        let chair = "christmasdecor:spruce_chair[facing=east,slide=out]";
+        let tucked = chair_position(chair, "deep").unwrap();
+        assert_eq!(front(&tucked), Some(-90));
+        assert_eq!(chair_position(&tucked, "out").as_deref(), Some(chair));
+        for (facing, along_x) in [
+            ("west", true),
+            ("east", true),
+            ("north", false),
+            ("south", false),
+        ] {
+            let feast =
+                format!("christmasdecor:table_feast[alternate=true,facing={facing},segment=front]");
+            assert!(at_half_edge(&feast, along_x));
+            assert!(!at_half_edge(&feast, !along_x));
+            let dining = feast
+                .replace("table_feast", "table_dining")
+                .replace("front", "right");
+            assert!(at_half_edge(&dining, !along_x));
+            assert!(!at_half_edge(&dining, along_x));
+        }
     }
 
     #[test]

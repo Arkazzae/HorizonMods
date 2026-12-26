@@ -282,6 +282,27 @@ pub fn loaded(host: &dyn ServerHost, event: &ChunkLoadEvent<'_>) {
     }
 }
 
+// A chair facing the center row of a feast table may already overlap
+// the tabletop in an old save. Return the missing segment for its cell.
+pub fn table_edge(state: &str, at: Pos, chair: Pos) -> Option<String> {
+    let p = piece(state, at)?;
+    if !matches!(
+        p.id,
+        "christmasdecor:table_feast" | "christmasdecor:table_dining"
+    ) {
+        return None;
+    }
+    let &(segment, _) = p
+        .layout
+        .iter()
+        .find(|(_, offset)| shift(p.center, rotate(*offset, p.facing), 1) == chair)?;
+    if segment == "center" {
+        return None;
+    }
+    let current = prop(state, "segment=")?;
+    Some(state.replace(&format!("segment={current}"), &format!("segment={segment}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,5 +323,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn restore_only_a_missing_table_edge() {
+        let state = "christmasdecor:table_feast[alternate=true,facing=south,segment=left]";
+        assert_eq!(
+            table_edge(state, [0, 100, 4], [0, 100, 5]),
+            Some(state.replace("=left", "=front_left"))
+        );
+        assert!(table_edge(state, [0, 100, 4], [0, 100, 6]).is_none());
+        assert!(table_edge(state, [0, 100, 4], [1, 100, 4]).is_none());
     }
 }

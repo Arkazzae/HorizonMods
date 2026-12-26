@@ -1,3 +1,4 @@
+import {pushChair,slides} from './lib/chair.mjs';
 // node design/furniture.mjs — independent block models, 16px textures.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { lightScript, lightModels } from './string-lights.mjs';
@@ -147,7 +148,16 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
     return;
   }
   if (prefix!=='gift_' && !ideas[id]) throw Error('Missing interaction for '+id);
-  series.at(-1).push({id,name,model,png:png.toString('base64'),quads,pitch,idea:ideas[id]});
+  let tucked;
+  if(id==='spruce_chair'){
+    for(const [pose,distance] of Object.entries(slides)){
+      if(!distance)continue;
+      const moved=pushChair(model,distance);
+      if(pose==='near')tucked=moved;
+      writeFileSync(new URL(assets+'models/block/'+id+'_'+pose+'.json',root),JSON.stringify(moved,null,2)+'\n');
+    }
+  }
+  series.at(-1).push({id,name,model,tucked,png:png.toString('base64'),quads,pitch,idea:ideas[id]});
 }
 
 // A single wide back slat and a red wool insert flush with the seat.

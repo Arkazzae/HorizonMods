@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {strands} from './string-lights.mjs';
 import {openStorage} from './lib/open-storage.mjs';
 import {footprint,layouts,segmentShapes} from './lib/footprint.mjs';
+import {chairShapes,slides} from './lib/chair.mjs';
 import {catalog} from './catalog.mjs';
 import {bounds,facingShapes} from './lib/model.mjs';
 
@@ -121,12 +122,19 @@ for(const item of catalog){
     block.default_state.segment='center';
     write(segment+id+'.json',{textures:{...model(id).textures,particle:model(id).textures.skin??model(id).textures.winter_red_fabric},elements:[]});
   }
+  if(id==='spruce_chair')chairShapes(block,model(id));
   const variants={};
   for(const [i,dir] of directions.entries()){
     if(parts)for(const part of Object.keys(parts)){
       if(part!=='center')variants['facing='+dir+',segment='+part]={model:ns+':hanging/'+id};
     }
     const facing='facing='+dir+(parts?',segment=center':''), rotation=i?{y:90*i}:{};
+    if(id==='spruce_chair'){
+      for(const pose of Object.keys(slides)){
+        variants[facing+',slide='+pose]={model:pose==='out'?ref:ref+'_'+pose,...rotation};
+      }
+      continue;
+    }
     if(bed){
       for(const occupied of [true,false]){
         const key=facing+',occupied='+occupied+',part=';

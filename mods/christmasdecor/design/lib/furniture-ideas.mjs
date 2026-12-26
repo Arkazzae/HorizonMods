@@ -1,6 +1,6 @@
 // Proposed right-click actions for the preview.
 export const ideas = {
-  spruce_chair: 'Usiądź przy stole.',
+  spruce_chair: 'PPM, żeby usiąść. Shift + PPM, żeby przesunąć.',
   spruce_table: 'Postaw na blacie jedzenie lub kubek.',
   spruce_stool: 'Usiądź na stołku.',
   spruce_bench: 'Usiądź obok drugiego gracza.',
