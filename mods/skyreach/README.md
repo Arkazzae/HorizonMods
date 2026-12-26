@@ -8,6 +8,9 @@ It leaves world generation, game rules and server saves alone.
 - **Adaptive distant terrain** uses Horizon's LOD renderer. With the toggle on,
   a zero slider selects automatic range. A positive slider or a server limit
   caps it. The range grows immediately and shrinks after ten seconds.
+  Changing dimensions resets the delay. The Nether, the End and worlds
+  without an open daytime sky keep the clear-weather range of 96 chunks.
+  Horizon still needs a source of distant terrain for the current world.
   Turn the toggle off to use Horizon's slider alone.
 - **Shader Packs** controls the visual effects, including reflections, waves,
   cracked ice and drifting snow. The shader pack is optional. Horizon's

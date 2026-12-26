@@ -25,18 +25,6 @@ pub fn distance(slider: u32, offer: Option<u32>) -> u32 {
     sight().distance(slider, offer)
 }
 
-fn visibility(host: &dyn ClientHost) -> Option<f32> {
-    if !host.setting_bool("distant_land").unwrap_or(true) {
-        return None;
-    }
-    let level = host.client_session().client_level()?;
-    if level.dimension().id(host)? != "minecraft:overworld" {
-        return None;
-    }
-    let (rain, thunder) = level.weather(host)?;
-    Some(1536. / (1. + rain + 5. * thunder))
-}
-
 fn settings() -> Vec<SettingSpec> {
     vec![SettingSpec::toggle(
         "distant_land",
@@ -76,8 +64,18 @@ impl Hooks for Skyreach {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         client_config::init(host, "skyreach", settings);
-        if let Some(range) = visibility(host) {
-            sight().step(range);
+        let session = host.client_session();
+        if host.setting_bool("distant_land").unwrap_or(true)
+            && let Some(level) = session.client_level()
+            && let Some(id) = level.dimension().id(host)
+        {
+            let weather = level.weather(host).filter(|_| {
+                id == "minecraft:overworld"
+                    || level.dimension_type(host).is_none_or(|ty| {
+                        ty.skybox == "overworld" && ty.has_skylight && !ty.has_ceiling
+                    })
+            });
+            sight().step(&id, weather);
         } else {
             *sight() = lod::Sight::default();
         }
