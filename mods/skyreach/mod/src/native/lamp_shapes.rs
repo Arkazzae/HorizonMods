@@ -10,6 +10,11 @@ fn lamp_shapes(
     {
         let facts = game.res.facts();
         let origin = horizon_core::position::BlockPos::new(0, 0, 0);
+        let render = &game.pack.render;
+        let side = render.sprite_size as usize;
+        let stride = side * side * 4;
+        // The atlas can be compressed. Unpack it at most once per load.
+        let pixels = std::cell::OnceCell::new();
         for (index, (word, state)) in std::sync::Arc::make_mut(words)
             .iter_mut()
             .zip(facts.states.iter())
@@ -17,16 +22,41 @@ fn lamp_shapes(
         {
             if state.name.ends_with("_slab") || state.name.ends_with("_stairs") {
                 *word = skyreach::shape_word(*word, &state.outline);
-            } else if state.name.ends_with("_fence") || state.name.ends_with("_fence_gate") {
-                // Gates can have the same picking outline in both states.
-                // Use the same baked variant as Horizon's grid material.
-                let id = horizon_world::registry::BlockStateId(index as u32);
-                if let Ok(models) = game.pack.render.model_catalog.collect(id, origin) {
-                    let faces = models
-                        .iter()
-                        .flat_map(|(_, model)| model.faces.iter().map(|f| f.shape.bounds));
-                    *word = skyreach::fence_word(*word, faces);
+                continue;
+            }
+            let panel = state.name.ends_with("_trapdoor") || state.name.ends_with("_door");
+            if !panel
+                && !state.name.ends_with("_bars")
+                && !state.name.ends_with("_fence")
+                && !state.name.ends_with("_fence_gate")
+            {
+                continue;
+            }
+            // Gates can have the same picking outline in both states.
+            // Use the same baked variant as Horizon's grid material.
+            let id = horizon_world::registry::BlockStateId(index as u32);
+            if let Ok(models) = render.model_catalog.collect(id, origin) {
+                let mut shape = skyreach::Silhouette::default();
+                for face in models.iter().flat_map(|(_, model)| &model.faces) {
+                    let offset = face.layer as usize * stride;
+                    if !face.opaque && stride > 0 && offset + stride <= render.pixels.len() {
+                        let atlas = pixels.get_or_init(|| render.pixels.get());
+                        shape.cutout(
+                            face.quad.positions,
+                            face.quad.uv,
+                            side,
+                            &atlas[offset..offset + stride],
+                        );
+                    } else {
+                        shape.solid(face.shape.bounds);
+                    }
                 }
+                let plate = if panel && state.outline.len() == 1 {
+                    state.outline.first()
+                } else {
+                    None
+                };
+                *word = shape.word(*word, plate);
             }
         }
     }

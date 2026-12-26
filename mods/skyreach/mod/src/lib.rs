@@ -3,7 +3,7 @@ mod lod;
 mod pack;
 mod shape;
 
-pub use shape::{fence_word, shape_word};
+pub use shape::{Silhouette, shape_word};
 
 use mod_api::{
     ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks,

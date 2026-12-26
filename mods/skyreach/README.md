@@ -400,13 +400,17 @@ full, one ray can check the strongest lamp visible from the local cell.
 When the pack loads, the native mod divides each slab and stair into
 eight half-size cubes using the block state's outline. This also covers
 waterlogged steps. The shader checks which parts of an opening line up
-between a lamp and a surface. For fences and fence gates it measures
-how much of the model covers a 16 × 16 grid from each axis. Turning or
-opening a gate changes how much light reaches the other side. The
-estimate uses the bounds of each model face, so diagonal rails and
-textures with cutouts can cast denser shadows. Glass lets light through
-and tinted glass blocks it. Resource packs that replace lamp sprites
-or change the model's shape can give different results.
+between a lamp and a surface.
+
+For fences, gates, bars, doors and trapdoors, Skyreach measures coverage
+on a 16 × 16 grid from each axis. It samples holes in the loaded texture
+once when the pack loads. A door or trapdoor also records which side
+of the block it covers. Light can pass over a horizontal trapdoor and
+through the holes in an upright one. These shadows approximate the
+total open area, so individual holes have no matching spots of light.
+Animated textures use the frame available at load time. Glass lets
+light through and tinted glass blocks it. Resource packs that replace
+lamp sprites or change model shapes can give different results.
 Beyond the grid, light can still cross a thin wall.
 
 With **Light from the lamps' side** enabled, each open cell receives
@@ -542,6 +546,52 @@ Wait two seconds before saving each `<scene>.png`.
 Run `python3 mods/skyreach/shaders/tools/check_lamp_gates.py /path/to/shots`
 with each set of captures. Light should pass between the rails of the
 closed gates and increase when the gates open or turn sideways.
+
+### Light through bars and panels
+
+Use the same room and camera as the gate test. Run
+`fill -3 173 2 3 173 2 minecraft:<block>` in order and save each
+`<scene>.png` after two seconds.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| bars | `iron_bars` |
+| copper | `copper_bars` |
+| pane | `glass_pane` |
+| blue | `blue_stained_glass_pane` |
+| tinted | `tinted_glass` |
+| oak | `oak_trapdoor[facing=north,open=true]` |
+| iron | `iron_trapdoor[facing=north,open=true]` |
+| solid | `spruce_trapdoor[facing=north,open=true]` |
+| rear | `spruce_trapdoor[facing=south,open=true]` |
+| flat | `spruce_trapdoor[half=bottom,open=false]` |
+| top | `spruce_trapdoor[half=top,open=false]` |
+| air | `air` |
+| again | `iron_bars` |
+
+After `bars.png`, take four more shots about 0.3 seconds apart as
+`still0.png` through `still3.png`. Turn the camera to yaw 145 for a
+second. Return to yaw 0, wait two seconds and save `return.png`.
+
+Next, place both halves of a row of spruce doors. Save `door.png`.
+
+```mcfunction
+fill -3 173 2 3 173 2 minecraft:spruce_door[half=lower,facing=north,open=false] strict
+fill -3 174 2 3 174 2 minecraft:spruce_door[half=upper,facing=north,open=false] strict
+```
+
+In both commands replace `open=false` with `open=true,hinge=left` for
+`left.png`, then `open=true,hinge=right` for `right.png`. Repeat the
+closed commands for `shut.png`. Clear the opening with
+`fill -3 173 2 3 174 2 minecraft:air` and save `wide.png`.
+Restore the upper row with `fill -3 174 2 3 174 2 minecraft:white_concrete`.
+Use the original slit command with `iron_bars[waterlogged=true]` for
+`wet.png`, then `iron_bars` for `dry.png` after the water drains.
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_panels.py /path/to/shots`
+for both ray tracing settings. It measures the wall above the opening,
+checks both hinge directions and compares the light before and after the turn.
 
 ### Fog in custom dimensions
 

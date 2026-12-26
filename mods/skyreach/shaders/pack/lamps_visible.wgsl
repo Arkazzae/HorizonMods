@@ -1,6 +1,6 @@
 // Bits 0..7 represent the occupied octants (x + 2y + 4z).
 fn occupancy(block: GridBlock) -> u32 {
-    // Values above 255 carry fence projections, including waterlogged rails.
+    // Values above 255 carry silhouettes, including waterlogged rails.
     if (block.material & 0x80u) != 0u { return 0x10000u | block.material; }
     let shape = block.material >> 8u;
     if shape != 0u { return shape; }
@@ -17,6 +17,21 @@ fn occupancy(block: GridBlock) -> u32 {
 // Block state projections along x, y and z. See shape.rs.
 fn fence_area(mask: u32) -> vec3<f32> {
     return vec3<f32>((vec3<u32>(mask) >> vec3<u32>(0u, 8u, 12u)) & vec3<u32>(15u)) / 15.0;
+}
+
+// A door or trapdoor occupies only one edge of its cell. Measure how
+// close the beam gets to that edge between entry and exit, including
+// grazing rays whose centres stay in the clear part of the block.
+fn panel_depth(mask: u32) -> f32 {
+    return f32((mask >> 10u) & 15u) / 16.0;
+}
+
+fn panel_side(mask: u32) -> i32 {
+    return select(-1, 1, (mask & 16u) != 0u);
+}
+
+fn panel_coverage(mask: u32) -> f32 {
+    return f32(mask & 15u) / 15.0;
 }
 
 // A beam carries eight samples, a quarter block to either side of its
@@ -51,9 +66,18 @@ fn transmission(start: vec3<i32>, delta: vec3<i32>, first: u32) -> f32 {
         let exit = min(next.x, min(next.y, next.z));
         if mask == 255u { return 0.0; }
         if mask > 255u {
-            // Interpolate the three silhouettes as a lamp moves off axis.
-            let coverage = dot(fence_area(mask), abs(way)) / dot(abs(way), vec3<f32>(1.0));
-            through *= 1.0 - coverage;
+            if (mask & 32u) != 0u {
+                let axis = (mask >> 8u) & 3u;
+                let side = f32(panel_side(mask));
+                let t = select(entry, exit, side * way[axis] > 0.0);
+                let nearest = side * (f32(start[axis] - at[axis]) + way[axis] * t);
+                let overlap = smoothstep(0.5 - 2.0 * panel_depth(mask), 0.5, nearest);
+                through *= 1.0 - panel_coverage(mask) * overlap;
+            } else {
+                // Interpolate the three silhouettes as a lamp moves off axis.
+                let coverage = dot(fence_area(mask), abs(way)) / dot(abs(way), vec3<f32>(1.0));
+                through *= 1.0 - coverage;
+            }
         } else if mask != 0u {
             let origin = vec3<f32>(start - at);
             blocked |= project_shape(mask, origin + way * entry);
@@ -87,9 +111,16 @@ fn previous_bounce(pos: vec3<i32>) -> vec3<f32> {
     return textureLoad(local_light_previous, local_texel(pos) + vec2<i32>(0, 600), 0).rgb;
 }
 
+fn open_boundary(mask: u32, axis: u32, signum: i32) -> f32 {
+    if (mask & 32u) != 0u {
+        if ((mask >> 8u) & 3u) != axis { return 1.0 - panel_depth(mask); }
+        return select(1.0, 1.0 - panel_coverage(mask), signum == panel_side(mask));
+    }
+    // A rail spans both boundaries. Split its attenuation across them.
+    return sqrt(1.0 - fence_area(mask)[axis]);
+}
+
 // Only matching empty quadrants exchange light across a shared face.
-// A rail occupies one cell with two boundaries. Split its attenuation
-// between them to avoid counting the same silhouette twice.
 fn open_face(mask: u32, neighbor: u32, axis: u32, signum: i32) -> f32 {
     let a = select(mask, 0u, mask > 255u);
     let b = select(neighbor, 0u, neighbor > 255u);
@@ -97,8 +128,8 @@ fn open_face(mask: u32, neighbor: u32, axis: u32, signum: i32) -> f32 {
     let shift = 1u << axis;
     let aligned = select((a >> shift) | b, a | (b >> shift), signum < 0);
     var area = 0.25 * f32(countOneBits(low & ~aligned));
-    if mask > 255u { area *= sqrt(1.0 - fence_area(mask)[axis]); }
-    if neighbor > 255u { area *= sqrt(1.0 - fence_area(neighbor)[axis]); }
+    if mask > 255u { area *= open_boundary(mask, axis, signum); }
+    if neighbor > 255u { area *= open_boundary(neighbor, axis, -signum); }
     return area;
 }
 
