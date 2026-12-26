@@ -1,20 +1,31 @@
 # MinecraftMods
 
-My Minecraft mods for [Horizon](https://github.com/horizon-rust/horizon).
+My mods for [Horizon](https://github.com/horizon-rust/horizon). Both run in regular Minecraft worlds. Install either one or use them together.
+
+| Mod | Install on | Download |
+| --- | --- | --- |
+| [Skyreach](mods/skyreach) | Client | [skyreach.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/skyreach-v0.1.0/skyreach.hmod) |
+| [Voxtrail](mods/voxtrail) | Host and players | [voxtrail.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/voxtrail-v0.1.0/voxtrail.hmod) |
+
+## Install
+
+1. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
+2. Put the downloaded files in your instance's `horizon-native-mods` folder.
+3. Enable the mods in the launcher, build the native mods and start the game.
 
 ## [Skyreach](mods/skyreach)
 
-One client mod for clouds, weather, water and distant terrain. Snow drifts
-across frozen rivers, and fog rolls in at dawn. The view distance follows
-the weather. A regular Minecraft world is all you need.
+Clouds, weather, water and distant terrain. Snow drifts across frozen rivers,
+fog rolls in at dawn and the view distance follows the weather.
+Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 
 ![Skyreach at sunset on a forest shore](docs/skyreach.png)
 
-[Download Skyreach](https://github.com/Arkazzae/MinecraftMods/releases/tag/skyreach-v0.1.0)
-for Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
+## [Voxtrail](mods/voxtrail)
 
-1. Put `skyreach.hmod` in your instance's `horizon-native-mods` folder.
-2. Enable Skyreach in Mods, build the native mods and launch the game.
-3. Pick Skyreach in **Options → Video Settings → Shaders → Shader Packs**.
+Hear nearby players, footsteps and mining through walls and around corners.
+Press **H** for the mixer. Hold **V** to talk or **R** to whisper.
 
-[Settings and build instructions](mods/skyreach) · [Contributing](CONTRIBUTING.md)
+![Voxtrail sound settings with separate voice and world reverb](docs/voxtrail.png)
+
+[Releases](https://github.com/Arkazzae/MinecraftMods/releases) · [Contributing](CONTRIBUTING.md)
