@@ -19,7 +19,12 @@ impl Paper {
     /// Sample block collision once per tick, outside rendering.
     pub fn terrain(&mut self, height: impl Fn(Point) -> Option<f64>) {
         for (ground, end) in self.ground.iter_mut().zip(self.ends) {
-            *ground = height(end).unwrap_or(self.anchor[1] - 3.0);
+            // A fold pushed into a wall can sample the top of the next glass
+            // block every tick. Keep its old support until it clears the wall.
+            let surface = height(end).unwrap_or(self.anchor[1] - 3.0);
+            if surface <= end[1] + 0.6 {
+                *ground = surface;
+            }
         }
     }
 
@@ -105,6 +110,18 @@ mod tests {
         assert!(stopped.iter().zip(paper.ends).all(|(&a, b)| length(sub(a, b)) < 0.001));
         let moved = paper.pull(2.1, [300.0, 5.0, 0.0], FRAC_PI_2, size);
         assert!((moved[6][0] - 300.0 - 7.0 * size).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_window_cannot_lift_the_list_one_block_per_tick() {
+        let mut paper = Paper::default();
+        let anchor = [0.0, 0.02, 0.0];
+        let rest = *paper.pull(0.0, anchor, 0.0, 7.0 / 16.0);
+        for tick in 1..=135 {
+            paper.terrain(|[_, y, z]| Some(if z < -1.0 { y.floor() + 1.0 } else { 0.0 }));
+            let ends = paper.pull(tick as f64 / 20.0, anchor, 0.0, 7.0 / 16.0);
+            assert!(ends.iter().zip(rest).all(|(&a, b)| length(sub(a, b)) < 1e-6));
+        }
     }
 
     #[test]

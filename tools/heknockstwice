@@ -11,6 +11,7 @@ cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/heknockstwice.hmod
 cargo +1.99.1 horizon-mod check "$file"
 cargo +1.99.1 test --lib --locked
+cargo +1.99.1 test -p mcc_models --lib --locked
 if [[ ${1:-pack} == pack ]]; then
     mkdir -p "$repo/dist"
     cp "$file" "$repo/dist/"

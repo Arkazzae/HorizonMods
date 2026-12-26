@@ -128,6 +128,7 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, postman: bool, manual: boo
         m.set_no_ai(host, true);
         m.set_navigation_ticks(host, true);
     }
+    face(host, e, (at[0] - x).atan2(z - at[2]).to_degrees() as f32);
     let _ = mob_models::look(host, e, |look| {
         look.skin = if postman { "postman" } else { "sack" }.into()
     });
