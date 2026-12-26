@@ -1,4 +1,4 @@
-// Second half of the lamp grid: remembers the glowing cells, lets their colour spread, one cell a frame, and tells
+// Second half of the lamp grid: remembers the glowing cells, spreads measured block light, one cell a frame, and tells
 // climate.wgsl which lamps are the nearest.
 
 fn moved(cell: vec3<i32>) -> vec3<i32> {
@@ -97,7 +97,7 @@ fn spread_drop(at: vec2<u32>) {
     }
 }
 
-fn update_source(cell: vec3<i32>, old: vec3<i32>, layer: u32, dark: f32) -> vec4<f32> {
+fn update_source(cell: vec3<i32>, old: vec3<i32>, layer: u32, sampled: bool) {
     var source = vec4<f32>(0.0);
     var middle = vec4<f32>(0.0);
     if in_grid(old) {
@@ -119,13 +119,13 @@ fn update_source(cell: vec3<i32>, old: vec3<i32>, layer: u32, dark: f32) -> vec4
         source = mix(source, color, select(1.0 - exp2(-dt / 0.12), 1.0, fresh));
         middle = vec4<f32>(mix(middle.xyz, place, select(1.0 - exp2(-dt / 0.18), 1.0, fresh)),
             min(middle.w + dt * 2.0, 1.0));
-    } else if dark > 0.0 && middle.w > 0.0 {
+    } else if sampled && middle.w > 0.0 {
         // A cell can straddle the screen edge. Its visible wall tells us
         // nothing about a lamp whose centre is already outside the view.
         let place = (climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL;
         let clip = frame.projection * frame.view * vec4<f32>(place - frame.camera_position, 1.0);
         if all(abs(clip.xy) < vec2<f32>(clip.w)) {
-            middle.w = max(0.0, middle.w - dt * min(dark, 4.0) * 0.25);
+            middle.w = max(0.0, middle.w - dt);
         }
     }
     let texel = source_texel(cell, layer);
@@ -149,8 +149,6 @@ fn update_source(cell: vec3<i32>, old: vec3<i32>, layer: u32, dark: f32) -> vec4
             }
         }
     }
-
-    return vec4<f32>(source.rgb, 1.0) * source.a * middle.w;
 }
 
 fn compute(input: ComputeInput) {
@@ -161,26 +159,17 @@ fn compute(input: ComputeInput) {
     let old = moved(cell);
 
     let sample = f32(atomicExchange(&lamp_seen[grid_slot(cell)], 0u));
-    let dark = select(sample, 4.0, frame.min_y == -64 && sample > 0.0);
-    let weak = update_source(cell, old, 0u, dark);
-    let strong = update_source(cell, old, 1u, dark);
+    update_source(cell, old, 0u, sample > 0.0);
+    update_source(cell, old, 1u, sample > 0.0);
 
-    if colored_lamps <= 0.0 && frame.min_y != -64 { return; }
     var around = spread_at(old + vec3<i32>(1, 0, 0)) + spread_at(old - vec3<i32>(1, 0, 0));
     around += spread_at(old + vec3<i32>(0, 1, 0)) + spread_at(old - vec3<i32>(0, 1, 0));
     around += spread_at(old + vec3<i32>(0, 0, 1)) + spread_at(old - vec3<i32>(0, 0, 1));
-    // At vanilla heights Horizon already supplies colour. Use the same
-    // texture for the measured peak (R) and its spread into nearby cells (G).
-    if frame.min_y == -64 {
-        let local = spread_at(old);
-        let fresh = max(0.0, (sample - 1.0) / 255.0);
-        let retain = exp2(-min(frame.delta_time, 0.1) / 0.45);
-        let peak = max(fresh, local.r * retain);
-        let fill = max(peak, around.g * 0.14);
-        textureStore(lamp_tint, texel, vec4<f32>(peak, fill, 0.0, 0.0));
-        return;
-    }
-    let next_tint = around / 6.0 * 0.82 + weak + strong;
-    let response = select(1.0, 1.0 - exp2(-frame.delta_time / 0.09), in_grid(old) && frame.delta_time > 0.0);
-    textureStore(lamp_tint, texel, mix(spread_at(old), next_tint, response));
+    // Measured peak (R) and its spread into nearby cells (G).
+    let local = spread_at(old);
+    let fresh = max(0.0, (sample - 1.0) / 255.0);
+    let retain = exp2(-min(frame.delta_time, 0.1) / 0.45);
+    let peak = max(fresh, local.r * retain);
+    let fill = max(peak, around.g * 0.14);
+    textureStore(lamp_tint, texel, vec4<f32>(peak, fill, 0.0, 0.0));
 }

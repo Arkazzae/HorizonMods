@@ -190,7 +190,7 @@ size = [320, 180]
 keep = "view"
 option = "bloom"
 
-# Lamp positions and optional colour propagation, see lamp_grid.wgsl.
+# Lamp positions and room light, see lamp_grid.wgsl.
 [[resource]]
 name = "lamp_seen"
 # Append ten 128 x 128 planes for falls, impact history and liquid edges, then six bounds.

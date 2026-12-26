@@ -17,17 +17,11 @@ fn room_light(position: vec3<f32>) -> vec4<f32> {
         textureSampleLevel(lamp_tint_previous, noise_sampler, above / size, 0.0), at.y - slice);
 }
 
-// The colour of the lamps around a point with this much block light, brightest channel 1, and how sure it is.
-fn lamp_color(position: vec3<f32>, level: f32) -> vec4<f32> {
+// Horizon can omit sections outside its fixed height window. Use a
+// measured colour only when the volume actually covers the surface.
+fn lamp_color(position: vec3<f32>) -> vec4<f32> {
     let known = block_light_color(position);
-    if known.a > 0.02 {
-        return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 0.08)), smoothstep(0.02, 0.45, known.a));
-    }
-    if frame.min_y == -64 || colored_lamps <= 0.0 { return vec4<f32>(0.0); }
-    let seen = room_light(position);
-    // A patch of lichen can't be where bright light comes from: that is a lamp nobody has looked at yet.
-    let enough = select(1.0, smoothstep(0.03, 0.15, seen.a / max(level, 0.05)), lamp_relief);
-    return vec4<f32>(seen.rgb / max(max(seen.r, seen.g), max(seen.b, 0.04)), smoothstep(0.02, 0.30, seen.a) * enough);
+    return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 0.08)), smoothstep(0.02, 0.45, known.a));
 }
 
 // The lamp whose light a place gets, where that can be told.
@@ -78,12 +72,12 @@ fn local_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(at, fade);
 }
 
-fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source) -> Source {
+fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source, mapped: bool) -> Source {
     let probe = local_probe(position, normal);
     if probe.w <= 0.0 { return base; }
     let at = probe.xyz;
     let dir = local_sample(at, 200.0);
-    if dir.w <= 0.0 { return base; }
+    if mapped && dir.w <= 0.0 { return base; }
     let light = local_sample(at, 0.0);
     let weight = max(light.a, 0.0001);
     let hue = horizon_decode(light.rgb / weight);
@@ -95,7 +89,8 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base:
     // unoccluded grid there draws a staircase around every corner.
     // Keep block light stronger than all tracked sources, e.g. nearby lava.
     let explained = 1.0 - smoothstep(0.12, 0.35, level - sqrt(light.a + dir.w));
-    let take = probe.w * smoothstep(0.0, 0.04, dir.w) * explained;
+    let tracked = select(light.a + dir.w, dir.w, mapped);
+    let take = probe.w * smoothstep(0.0, 0.04, tracked) * explained;
     return Source(mix(base.color, hue, take), mix(base.level, energy, take),
         mix(base.turned, incidence, take), max(base.share, take));
 }
@@ -131,7 +126,7 @@ fn grid_light(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, fie
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
     if !lamp_relief { return NO_SOURCE; }
     let field = block_light_color(position);
-    let mapped = frame.min_y == -64 && field.a > 0.0;
+    let mapped = field.a > 0.0;
     var sum = Source(vec3<f32>(0.0), 0.0, 0.0, 0.0);
     var weights = 0.0;
     for (var i = 0u; i < LAMPS; i += 1u) {
@@ -158,10 +153,13 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         weights += weight;
     }
     if !mapped {
-        if weights <= 0.0 { return NO_SOURCE; }
-        return Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
+        var seen = NO_SOURCE;
+        if weights > 0.0 {
+            seen = Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
+        }
+        return screened(position, normal, soft, level, seen, false);
     }
-    let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field));
+    let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field), true);
     if weights <= 0.0 { return base; }
     let take = sum.share * smoothstep(0.0, 0.08, sum.level / weights);
     return Source(mix(base.color, sum.color / weights, take), mix(base.level, sum.level / weights, take),
@@ -195,7 +193,10 @@ fn lamp_hue(color: vec3<f32>, share: f32) -> vec3<f32> {
 
 // Pools of light around the lamps, not one wash over the whole village.
 fn lamp_pool(level: f32) -> f32 {
-    return mix(1.0, pow(level, 0.9), climate[C_SURFACE].x) * lamp_falloff(level, climate[C_SURFACE].y);
+    // In dark rooms the last few levels otherwise draw the outline of
+    // individual shadow cells on a floor or ceiling.
+    let low = smoothstep(0.0, 0.5, level);
+    return mix(low, pow(level, 0.9), climate[C_SURFACE].x) * lamp_falloff(level, climate[C_SURFACE].y);
 }
 
 // How bright flames are now.
@@ -212,7 +213,7 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
     let level = mix(block_level, source.level, source.share);
     if level <= 0.0 { return vec3<f32>(0.0); }
     // The brightest channel is 1, so a colour changes the hue of the light and not how far it reaches.
-    let around = lamp_color(position, block_level);
+    let around = lamp_color(position);
     // The engine colour grid crosses walls. Prefer a visible emitter whose
     // distance fits the local light level, even beside a brighter hidden one.
     let hue = mix(around.rgb, source.color, source.share);
@@ -225,9 +226,13 @@ const LAMP_REST: f32 = 0.34;
 
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
     var bounce = vec3<f32>(0.0);
-    if lamp_relief && frame.min_y == -64 {
+    var power_in_range = level > 0.0 || block_light_color(position).a > 0.0;
+    if lamp_relief {
         let probe = local_probe(position, face);
         if probe.w > 0.0 {
+            if !power_in_range {
+                power_in_range = local_sample(probe.xyz, 0.0).a > 0.0;
+            }
             let illumination = local_sample(probe.xyz, 600.0).rgb;
             let power = max(illumination.r, max(illumination.g, illumination.b));
             bounce = mix(FLAME * power, illumination, colored_lamps) * probe.w * climate[C_SURFACE].w;
@@ -235,7 +240,9 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
     }
     // A cached lamp can outlive the emitting block. The colour volume
     // provides a coarse range check even beyond the vanilla light diamond.
-    if level <= 0.0 && block_light_color(position).a <= 0.0 { return bounce; }
+    if !power_in_range {
+        return bounce;
+    }
     let rays = traced_lamps(position, face, normal, level, soft, screen);
     var light = vec3<f32>(0.0);
     var traced = rays.share;

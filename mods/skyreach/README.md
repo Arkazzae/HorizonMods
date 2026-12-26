@@ -126,6 +126,11 @@ after each time change.
 | roof | skytest:the_nether | 0 | 145 |
 | back | minecraft:overworld | 300 | 120 |
 
+At the end, nether and plain stops, build the [corner test room](#light-around-a-corner)
+at midnight with the same camera. Capture `<scene>-dark.png` before
+placing the lamp. Use a soul lantern for `<scene>-sealed.png` and
+`<scene>-turn.png`. Remove the room and release the camera before moving on.
+
 Run `python3 mods/skyreach/shaders/tools/check_dimensions.py /path/to/shots`
 for each ray tracing setting. Check that the outer islands continue past
 the normal chunk boundary and that the Overworld sky returns after the
@@ -382,9 +387,11 @@ The pair test measures the change in red minus blue over ten pixels
 across the two pools of light. Use `--export /path/to/frames` in place
 of `--socket` to recheck a recording. Repeat with ray tracing on.
 
-At the standard Overworld build height, Skyreach reads Horizon's light
-volume for lamps outside the view. Near the player it also checks the
-blocks between a surface and nearby lanterns, torches, sea lanterns,
+Skyreach reads Horizon's light volume for lamps outside the view.
+At some build heights Horizon can skip sections. Where a sample is
+missing, Skyreach uses the local block grid and recently seen emitters.
+In every dimension it checks the blocks between a surface and nearby
+lanterns, torches, sea lanterns,
 glowstone and lit redstone lamps. A 40-block cube stores visible light,
 its direction and the light reflected from nearby surfaces.
 Each eight-block region tracks up to 32 sources. When the ray budget is

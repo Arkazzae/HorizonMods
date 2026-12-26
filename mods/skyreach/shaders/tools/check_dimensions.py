@@ -30,6 +30,17 @@ def check(folder):
             raise SystemExit(f"{scene}: no distant geometry")
         print(f"{scene}: {lod['active_tiles']} tiles, {lod['resident_quads']} quads")
 
+    # The source stays out of view. A blue ceiling requires reflected light.
+    for scene in ("end", "nether", "plain"):
+        for surface, box in (("ceiling", (705, 34, 847, 75)), ("wall", (750, 340, 890, 440))):
+            dark, sealed, turn = [
+                ImageStat.Stat(patch(folder / f"{scene}-{tag}.png", box, "RGB")).mean[2]
+                for tag in ("dark", "sealed", "turn")
+            ]
+            print(f"{scene} {surface}: sealed change {sealed - dark:.1f}, open gain {turn - dark:.1f}")
+            if abs(sealed - dark) > 6 or turn - dark < 12:
+                raise SystemExit(f"{scene}: check soul lantern shading on the {surface}")
+
     sky = (50, 30, 1640, 190)
     ground = (700, 690, 1000, 790)
     for scene in ("plain", "back", "void", "roof"):

@@ -1,5 +1,5 @@
 fn compute(input: ComputeInput) {
-    if !input.in_bounds || block_grid.w == 0.0 || frame.min_y != -64 { return; }
+    if !input.in_bounds || block_grid.w == 0.0 { return; }
     let at = vec3<i32>(input.cell);
     let pos = at - 16;
     let origin = block_cell(local_corner() - frame.camera_position + 0.5);
