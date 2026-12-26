@@ -4,7 +4,7 @@
 
 | Mod | Install on | Download |
 | --- | --- | --- |
-| [Skyreach](mods/skyreach) | Client | [skyreach.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/skyreach-v0.1.1/skyreach.hmod) |
+| [Skyreach](mods/skyreach) | Client | [skyreach.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/skyreach-v0.1.2/skyreach.hmod) |
 | [Voxtrail](mods/voxtrail) | Host and players | [voxtrail.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/voxtrail-v0.1.2/voxtrail.hmod) |
 | [Sightline](mods/sightline) | Client | [sightline.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/sightline-v0.1.0/sightline.hmod) |
 
