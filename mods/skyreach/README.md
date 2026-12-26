@@ -229,3 +229,9 @@ Rebuild the room with white concrete in place of water. Repeat with
 `dry-` in place of `wet-`, including `dry-torch.png`. Run
 `python3 mods/skyreach/shaders/tools/check_partition.py /path/to/shots`.
 Repeat with ray tracing off.
+
+Look at the bottom of the back wall and the water in front of the torch.
+The red light should reach the left corner and fade smoothly. A soft
+shadow under the island is expected with ray tracing. The check measures
+the red channel minus green in the corner and along two strips, so a sharp
+edge cannot hide in the average colour of the whole pool.

@@ -2,7 +2,7 @@
 // flickers between black and full intensity when an opening masks part of a cluster.
 
 // Half the width of a flame: what makes the edge of a shadow soft.
-const FLAME_SIZE: f32 = 0.17;
+const FLAME_SIZE: f32 = 0.23;
 // The most light that lamps can add up to. A lantern alone gives about two thirds of it right next to it.
 const MOST: f32 = 0.95;
 // How far from the camera lamps throw shadows. The list of lights ends 56 blocks away.
@@ -29,7 +29,7 @@ fn sees_lamp(start: vec3<f32>, center: vec3<f32>, dice: vec3<f32>) -> bool {
     return reach <= 0.0 || !lamp_blocked(start, to, reach);
 }
 
-struct Candidate { center: vec3<f32>, weight: f32, color: vec3<f32>, telling: f32 }
+struct Candidate { center: vec3<f32>, weight: f32, color: vec3<f32>, telling: f32, level: f32 }
 
 // How much a lamp's colour counts among others: a crystal must not drown in the light of the chandeliers around it.
 fn telling(color: vec3<f32>, level: f32) -> f32 {
@@ -51,11 +51,12 @@ fn lamps_exact() { quick = false; }
 // pixel of water, mirrored lamps or not.
 fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, away: f32) -> Traced {
     let known = quick_worth * (1.0 - smoothstep(QUICK_FADE, QUICK_END, away));
-    if known <= 0.0 || level <= 0.0 { return NO_RAYS; }
+    if known <= 0.0 { return NO_RAYS; }
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return NO_RAYS; }
     var best = vec4<f32>(0.0);
     var best_color = FLAME;
+    var best_level = 0.0;
     var around = vec4<f32>(0.0);
     var whole = 0.0;
     var strongest = 0.0;
@@ -63,7 +64,7 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
         let lamp = ray_light(ray_light_at(list.x + i));
         let way = lamp.position - position;
         let far = length(way);
-        let there = min(saturate((lamp.level - far * 1.12) / 15.0), level + 0.14);
+        let there = radial_level(lamp.level / 15.0, far);
         if there <= 0.0 { continue; }
         strongest = max(strongest, there);
         let plain = all(lamp.color > vec3<f32>(0.99));
@@ -78,10 +79,12 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
         if weight > best.w {
             best = vec4<f32>(lamp.position, weight);
             best_color = color;
+            best_level = there;
         }
     }
     if strongest <= 0.0 { return NO_RAYS; }
     var direct = vec3<f32>(0.0);
+    var radial = level;
     var bounce = select(FLAME, around.rgb / max(around.a, 1e-4), around.a > 1e-4);
     // The single ray represents the group. Subtracting just the blocked
     // lamp would let every other lamp behind that wall light the water.
@@ -89,14 +92,16 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
         let energy = min(whole, 2.0 * best.w);
         direct = lamp_hue(best_color, 1.0) * MOST * (1.0 - exp(-1.3 * energy / MOST));
         bounce = best_color;
+        radial = best_level;
     }
-    let missed = list.y > 1u && all(direct == vec3<f32>(0.0));
-    return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)), missed);
+    radial = mix(level, radial, smoothstep(0.004, 0.012, best.w));
+    let missed = f32(list.y > 1u && all(direct == vec3<f32>(0.0)));
+    return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)), missed, radial);
 }
 
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
-    if level <= 0.0 || lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return NO_RAYS; }
+    if lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return NO_RAYS; }
     if quick { return quick_lamps(position, face, normal, level, soft, away); }
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return NO_RAYS; }
@@ -108,13 +113,14 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var count = 0u;
     var best: array<Candidate, 12>;
     var total_weight = 0.0;
+    var cutoff = 0.0;
     var strongest = 0.0;
     var glow = vec4<f32>(0.0);
     for (var i = 0u; i < min(list.y, 24u); i += 1u) {
         let lamp = ray_light(ray_light_at(list.x + i));
         let way = lamp.position - position;
         let far = length(way);
-        let there = saturate((lamp.level - far * 1.12) / 15.0);
+        let there = radial_level(lamp.level / 15.0, far);
         if there <= 0.0 { continue; }
         let pool = lamp_pool(there);
         strongest = max(strongest, there);
@@ -126,9 +132,9 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         let confidence = reaches(level, way, lamp.level / 15.0);
         glow += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level) * confidence;
         let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
-        let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level));
+        let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level), there);
         if dot(normal, way) <= 0.0 && soft <= 0.0 { continue; }
-        if next.weight <= 0.004 { continue; }
+        if next.weight <= 0.001 { continue; }
         total_weight += next.weight;
         if count < budget {
             best[count] = next;
@@ -138,6 +144,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
             for (var k = 1u; k < budget; k += 1u) {
                 if best[k].weight < best[least].weight { least = k; }
             }
+            cutoff = max(cutoff, min(next.weight, best[least].weight));
             if next.weight > best[least].weight { best[least] = next; }
         }
     }
@@ -149,6 +156,9 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var whole = 0.0;
     var sampled = 0.0;
     var visible = vec3<f32>(0.0);
+    var radial = 0.0;
+    var peak = 0.0;
+    var spare = budget - count;
     for (var k = 0u; k < count; k += 1u) {
         let one = best[k];
         sampled += one.weight;
@@ -156,10 +166,24 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // The shadow of a leaf or a blade of grass would fall on itself, so the ray starts in front of it.
         if soft > 0.6 { origin += normalize(one.center - position) * min(0.9, distance(one.center, position) * 0.5); }
         let offset = select(vec3<f32>(0.5), fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55)), temporal);
-        if sees_lamp(origin, one.center, offset) {
-            visible += one.color * one.weight * one.telling;
-            hue += vec4<f32>(lamp_hue(one.color, 1.0), 1.0) * one.weight * one.telling;
-            whole += one.weight;
+        // Spend unused rays on the extent of a nearby flame. Sample
+        // different heights so the base of a torch casts a penumbra.
+        let close = away < 18.0 && distance(origin, one.center) < 4.0;
+        let extra = select(0u, min(3u, spare), close);
+        spare -= extra;
+        let taps = 1u + extra;
+        var hits = 0.0;
+        for (var j = 0u; j < taps; j += 1u) {
+            let at = fract(offset + f32(j) * vec3<f32>(0.618, 1.0 / f32(taps), 0.414));
+            if sees_lamp(origin, one.center, at) { hits += 1.0; }
+        }
+        if hits > 0.0 {
+            let weight = one.weight * (hits / f32(taps));
+            radial = max(radial, one.level);
+            peak = max(peak, weight);
+            visible += one.color * weight * one.telling;
+            hue += vec4<f32>(lamp_hue(one.color, 1.0), 1.0) * weight * one.telling;
+            whole += weight;
         }
     }
     // Two lamps are nearly twice as bright as one, so each has its shadow, but ten don't burn a white floor out.
@@ -169,12 +193,14 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // Cap their contribution so a cluster behind a wall cannot amplify one torch.
         let energy = whole * min(total_weight / sampled, 2.0);
         direct = hue.rgb / hue.a * MOST * (1.0 - exp(-1.3 * energy / MOST));
-        direct *= smoothstep(0.0, 3.0 / 15.0, level);
     }
     // Light that no lamp in the list explains comes from lava or from something the mod draws. It has no shadow.
     let explained = 1.0 - smoothstep(0.12, 0.35, level - strongest);
+    radial = mix(level, radial, smoothstep(0.001, 0.008, whole));
     let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
     let bounce = select(indirect, visible / max(hue.a, 1e-4), whole > 0.0);
-    let missed = list.y > budget && whole == 0.0;
-    return Traced(direct, bounce, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)), missed);
+    // Where a visible torch just enters the list, blend out the screen
+    // estimate gradually. A hard switch draws the cutoff across the wall.
+    let missed = f32(list.y > budget) * (1.0 - smoothstep(cutoff, max(2.0 * cutoff, 0.001), peak));
+    return Traced(direct, bounce, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)), missed, radial);
 }

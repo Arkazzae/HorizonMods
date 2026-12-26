@@ -43,12 +43,20 @@ const NO_SOURCE: Source = Source(vec3<f32>(1.0), 0.0, 0.0, 0.0);
 // How well the block light at a place agrees with a lamp of level `lamp` so far away. It spreads in steps along the axes,
 // so behind a wall or round a corner there is less of it than the distance promises.
 fn reaches(level: f32, way: vec3<f32>, lamp: f32) -> f32 {
-    let steps = abs(way.x) + abs(way.y) + abs(way.z);
-    return 1.0 - smoothstep(0.10, 0.26, abs(level - lamp + max(steps - 0.5, 0.0) / 15.0));
+    let steps = dot(abs(way), vec3<f32>(1.0));
+    let expected = max(0.0, lamp - max(steps - 0.5, 0.0) / 15.0);
+    return 1.0 - smoothstep(0.09, 0.22, abs(expected - level));
+}
+
+// Weak flames lose their last few levels quickly. Let their light spread
+// across a diagonal before it fades, even where block light is quantized.
+fn radial_level(lamp: f32, distance: f32) -> f32 {
+    let slope = mix(0.86, 1.12, smoothstep(7.0, 14.0, lamp * 15.0));
+    return max(0.0, lamp - distance * slope / 15.0);
 }
 
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
-    if !lamp_relief || level <= 0.0 { return NO_SOURCE; }
+    if !lamp_relief { return NO_SOURCE; }
     var sum = Source(vec3<f32>(0.0), 0.0, 0.0, 0.0);
     var weights = 0.0;
     for (var i = 0u; i < LAMPS; i += 1u) {
@@ -59,12 +67,14 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         if far2 > 225.0 { continue; }
         let far = sqrt(far2);
         let color = climate[C_LAMPS + i * 2u + 1u];
+        let radial = radial_level(lamp.w, far);
+        if radial <= 0.0 { continue; }
         let share = color.w * reaches(level, way, lamp.w);
         if share <= 0.0 { continue; }
         // Where two lamps explain the light equally well it comes from both, and the nearer one soon wins.
-        let weight = share * exp(-far * 0.7);
+        let weight = share * exp(-far * 0.7) * radial;
         sum.color += color.rgb * weight;
-        sum.level += (lamp.w - far * 1.12 / 15.0) * weight;
+        sum.level += radial * weight;
         sum.turned += saturate((dot(normal, way) / max(far, 0.1) + 0.4 + soft) / (1.4 + soft)) * weight;
         sum.share = max(sum.share, share);
         weights += weight;
@@ -81,11 +91,13 @@ struct Traced {
     around: vec3<f32>,
     // How much of the lamplight here the rays account for, 0-1.
     share: f32,
-    // More candidates than rays, and none of the tested lamps reached here.
-    missed: bool,
+    // How much the ray budget may have missed, from zero to one.
+    missed: f32,
+    // Level of the strongest visible light after distance falloff.
+    radial: f32,
 }
 
-const NO_RAYS: Traced = Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, false);
+const NO_RAYS: Traced = Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0.0, 0.0);
 
 // The colour a lamp's light has here, `share` is how sure it is. Under the open sky flames look redder, next to all that
 // blue. Strings of coloured bulbs add up to a pale pink there, so only a colour that is clearly one colour counts.
@@ -112,12 +124,8 @@ fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
 }
 
 fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<f32> {
-    if block_level <= 0.0 { return vec3<f32>(0.0); }
-    // Block light makes diamonds with steps in them. The true distance fills them up to a round pool.
-    // Fade the correction at the edge of Minecraft's light field. A full
-    // distance correction on the final lit block draws a bright diagonal.
-    let relief = source.share * smoothstep(0.0, 4.0 / 15.0, block_level);
-    let level = block_level + clamp(source.level - block_level, 0.0, 2.0 / 15.0) * relief;
+    let level = mix(block_level, source.level, source.share);
+    if level <= 0.0 { return vec3<f32>(0.0); }
     // The brightest channel is 1, so a colour changes the hue of the light and not how far it reaches.
     let around = lamp_color(position, block_level);
     // The engine colour grid crosses walls. Prefer a visible emitter whose
@@ -131,24 +139,33 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
 const LAMP_REST: f32 = 0.34;
 
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
+    // A cached lamp can outlive the emitting block. The colour volume
+    // provides a coarse range check even beyond the vanilla light diamond.
+    if level <= 0.0 && block_light_color(position).a <= 0.0 { return vec3<f32>(0.0); }
     let rays = traced_lamps(position, face, normal, level, soft, screen);
     var light = vec3<f32>(0.0);
     var traced = rays.share;
-    if traced < 1.0 || rays.missed {
+    var indirect = lamp_hue(rays.around, 1.0) * lamp_pool(mix(level, rays.radial, 0.92));
+    if traced < 1.0 || rays.missed > 0.0 || (level > 0.0 && all(rays.direct == vec3<f32>(0.0))) {
         // A face turned to the lamp gets more of its light than one it only brushes.
         let source = source_of(position, normal, level, soft);
         // A hidden panel can fill both the ray budget and Horizon's 24 slots
         // per cell. Recover a visible torch only where its light level fits.
-        if rays.missed { traced *= 1.0 - source.share; }
+        traced *= 1.0 - source.share * rays.missed;
+        // The floor beside a torch still receives the diffuse bounce when
+        // the block underneath it hides the flame.
+        let local = lamp_hue(source.color, 1.0) * lamp_pool(source.level);
+        let fill = smoothstep(0.10, 0.34, source.level) * (1.0 - smoothstep(0.45, 0.75, source.level));
+        indirect = mix(indirect, local * (1.0 + 0.75 * fill), source.share);
         light = lamp_light_of(position, level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, source.share);
     }
     if traced > 0.0 {
-        let rest = lamp_hue(rays.around, 1.0) * lamp_pool(level) * step(1e-3, level) * LAMP_REST * mix(shade, 1.0, 0.5);
+        let rest = indirect * LAMP_REST * mix(shade, 1.0, 0.5);
         // Where it is bright already, what the walls add hardly shows.
         let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
         light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), traced);
     }
-    return light * smoothstep(0.0, 1.0 / 15.0, level);
+    return light;
 }
 
 // 1 in the light, 0 in the shadow. The edge is sharp where a thing touches its shadow and gets wider with the distance
