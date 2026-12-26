@@ -5,7 +5,9 @@ repo=$PWD
 cd mods/voxtrail/mod
 case ${1:-pack} in
   test)
-    cargo +1.99.1 test --manifest-path src/audio/Cargo.toml --locked -- --include-ignored
+    # Horizon scans Rust files inside src/, including Cargo build script output.
+    cargo +1.99.1 test --manifest-path src/audio/Cargo.toml --locked \
+      --target-dir "$repo/target/voxtrail-audio" -- --include-ignored
     ;;
   pack)
     cargo +1.99.1 horizon-mod build
