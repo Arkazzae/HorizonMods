@@ -1,6 +1,8 @@
 # MinecraftMods
 
-My mods for [Horizon](https://github.com/horizon-rust/horizon). Both run in regular Minecraft worlds. Install either one or use them together.
+**Work in progress.** I make these [Horizon](https://github.com/horizon-rust/horizon) mods for fun in my spare time. I wanted to share them while I work on getting them ready for production. The downloads are early builds, and feedback from your own worlds is welcome.
+
+Each mod works in a regular Minecraft world. Pick the ones you want.
 
 | Mod | Install on | Download |
 | --- | --- | --- |
