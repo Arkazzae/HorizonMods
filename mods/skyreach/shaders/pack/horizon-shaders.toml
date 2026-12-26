@@ -1,7 +1,7 @@
 schema = 1
 id = "skyreach"
 name = "Skyreach"
-version = "0.1.0"
+version = "0.1.1"
 api = "0.2"
 description = "Clouds, water, ice and local weather. / Chmury, woda, lód i lokalna pogoda."
 authors = ["Arkazzae"]
@@ -87,9 +87,10 @@ stars = false
 sun_path_rotation = 0.0
 
 [material]
+translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "light.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "water.wgsl", "ice.wgsl", "damp.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "lamp_tint_previous", "sky_dome", "wave_map_previous"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "light.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "ice.wgsl", "damp.wgsl"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -158,7 +159,8 @@ option = "bloom"
 # The colour of block light in tall worlds, see lamp_grid.wgsl.
 [[resource]]
 name = "lamp_seen"
-buffer = 1310976
+# Append three 128 x 128 planes for waterfall bounds and impacts, then one activity flag.
+buffer = 1507588
 element = "atomic<u32>"
 keep = "world"
 
@@ -207,8 +209,17 @@ reads = ["wave_rows"]
 writes = ["wave_map"]
 
 [[post]]
+file = "post/fall_clear.wgsl"
+files = ["fall_grid.wgsl"]
+name = "Waterfall bounds"
+compute = true
+dispatch = [128, 128, 1]
+workgroup = [8, 8, 1]
+writes = ["lamp_seen"]
+
+[[post]]
 file = "post/lamp_seen.wgsl"
-files = ["climate_layout.wgsl", "lamp_grid.wgsl"]
+files = ["climate_layout.wgsl", "lamp_grid.wgsl", "fall_grid.wgsl"]
 name = "Lamp colours 1/2"
 compute = true
 dispatch = [320, 180, 1]
@@ -218,7 +229,7 @@ writes = ["lamp_seen"]
 
 [[post]]
 file = "post/lamp_spread.wgsl"
-files = ["climate_layout.wgsl", "lamp_grid.wgsl"]
+files = ["climate_layout.wgsl", "lamp_grid.wgsl", "fall_grid.wgsl"]
 name = "Lamp colours 2/2"
 compute = true
 dispatch = [256, 128, 1]
@@ -293,12 +304,12 @@ reads = ["bloom_8"]
 
 [[post]]
 file = "post/mist.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "post/lamp_beam.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl"]
 name = "Mist"
 output = "mist"
 scale = 0.5
 option = "mist_quality"
-reads = ["climate", "cloud_shadow"]
+reads = ["climate", "cloud_shadow", "lamp_seen"]
 
 [[post]]
 file = "post/pillars.wgsl"

@@ -1,7 +1,25 @@
 // First half of the lamp grid: a sparse net of pixels, another one every frame, reports what glows and where.
 
+// Reuse the sparse screen samples for the exposed height of each waterfall.
+fn measure_drop(uv: vec2<f32>) {
+    let texel = vec2<i32>(uv * frame.resolution);
+    let face = translucent_surface_at(texel);
+    if !face.present || face.data < 0.98 || face.smoothness < 0.98 { return; }
+    let center = (vec2<f32>(texel) + 0.5) / frame.resolution;
+    let relative = view_position(center - frame.jitter * vec2<f32>(0.5, -0.5), depth_at(center));
+    if length(relative.xz) > 58.0 { return; }
+    let p = relative + frame.camera_position - face.normal * 0.10;
+    let cell = FALL_GRID + fall_cell(vec2<i32>(floor(p.xz)));
+    let height = u32(clamp(floor(p.y) + 4096.0, 1.0, 8190.0));
+    atomicMax(&lamp_seen[cell], height);
+    atomicMax(&lamp_seen[cell + FALL_AREA], 8192u - height);
+}
+
 fn compute(input: ComputeInput) {
-    if !input.in_bounds || colored_lamps <= 0.0 || frame.min_y == -64 { return; }
+    if !input.in_bounds { return; }
+    let uv0 = (vec2<f32>(input.cell.xy) + 0.5) / vec2<f32>(input.size.xy);
+    if frame.eye_in == 0u { measure_drop(uv0); }
+    if colored_lamps <= 0.0 || frame.min_y == -64 { return; }
     let shift = vec2<f32>(hash21(vec2<f32>(input.cell.xy) + f32(frame.frame_index % 511u)), hash21(vec2<f32>(input.cell.yx) * 1.7 + f32(frame.frame_index % 509u) + 40.0));
     let uv = (vec2<f32>(input.cell.xy) + shift) / vec2<f32>(input.size.xy);
     let depth = depth_at(uv);

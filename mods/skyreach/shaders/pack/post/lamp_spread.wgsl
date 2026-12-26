@@ -11,7 +11,31 @@ fn spread_at(cell: vec3<i32>) -> vec4<f32> {
     return textureLoad(lamp_tint_previous, grid_texel(cell), 0);
 }
 
+// Scatter only from visible vertical sheets. Favour strong falls over small steps at their edges.
+// A separate plane keeps these writes independent of the two bounds being read.
+fn spread_drop(at: vec2<u32>) {
+    let cell = FALL_GRID + at.x + 128u * at.y;
+    let top = atomicLoad(&lamp_seen[cell]);
+    if top == 0u { return; }
+    let bottom = 8192u - atomicLoad(&lamp_seen[cell + FALL_AREA]);
+    let drop = min(top - bottom + 1u, 127u);
+    if drop < 3u { return; }
+    atomicMax(&lamp_seen[FALL_ACTIVE], 1u);
+    let span = min(5, 1 + i32(drop) / 3);
+    for (var z = -span; z <= span; z++) {
+        for (var x = -span; x <= span; x++) {
+            let r2 = x*x + z*z;
+            if r2 > span * span { continue; }
+            let index = fall_cell(vec2<i32>(at) + vec2<i32>(x,z));
+            let offset = u32(5 - x) + 16u * u32(5 - z);
+            let priority = (31u - u32(r2) + min(15u, drop)) * 256u + drop;
+            atomicMax(&lamp_seen[FALL_GRID + 2u * FALL_AREA + index], priority * 256u + offset);
+        }
+    }
+}
+
 fn compute(input: ComputeInput) {
+    if input.cell.x < 128u && input.cell.y < 128u { spread_drop(input.cell.xy); }
     if !input.in_bounds || colored_lamps <= 0.0 || frame.min_y == -64 { return; }
     let texel = vec2<i32>(input.cell.xy);
     let cell = grid_cell(texel);

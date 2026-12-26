@@ -16,6 +16,11 @@ It leaves world generation, game rules and server saves alone.
 - **Shader Packs** controls the visual effects, including reflections, waves,
   cracked ice and drifting snow. The shader pack is optional. Horizon's
   explicit Ray Tracing setting selects the ray-traced variant on startup.
+  The pack needs a GPU with independent blending. If Horizon refuses the
+  pack, you can still use the weather simulation and LOD controls.
+- **Reflecting** and **Realistic** water use the visible height of nearby
+  waterfalls to vary their speed, foam and spray. Turn on mist for the spray.
+  Hiding the top or bottom of a fall can reduce the effect.
 
 ## Build on Linux
 
@@ -45,3 +50,12 @@ On seed 24, look west from 928, 71, -388 at time 11800 for the coast in the
 README. For the ice test, put ice, packed ice and blue ice side by side under
 an open sky. Cracks and snow should cross both joins. For LOD, compare clear
 weather with a thunderstorm in a snowy biome after 11 seconds.
+
+For sheltered ice, extend a roof over half of the same three strips. Move
+under the roof and check that the cracks stay in place as the snow fades.
+
+For waterfalls, let an 11-block-wide sheet fall 18 blocks into a pool. View
+it from 20 blocks away and then from the side. Check that the pool stays
+visible through the moving strands and that foam spreads outside the sheet.
+Repeat with a two-block drop. It should have little spray. Look away and
+back again to check that old patches of foam do not linger.

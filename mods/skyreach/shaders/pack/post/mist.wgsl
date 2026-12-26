@@ -58,6 +58,26 @@ fn lamp_air(direction: vec3<f32>, far: f32, wind: vec2<f32>, dice: f32) -> vec3<
     return sum * strength * climate[C_SURFACE].w / (1.0 + 0.45 * max(sum.r, max(sum.g, sum.b)));
 }
 
+// Spray hangs just in front of the visible water. Bound the work to three samples per
+// half-resolution pixel even when there are many waterfalls in view.
+fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> f32 {
+    var density = 0.0;
+    for (var i = 0u; i < 3u; i++) {
+        let t = far - (f32(i) + grain) * 1.15;
+        if t < 0.0 { break; }
+        let p = frame.camera_position + direction * t;
+        let fall = fall_at(p);
+        let height = p.y - fall.x;
+        let force = smoothstep(2.0, 16.0, fall.z);
+        if force <= 0.0 || height < -0.3 || height > 3.5 || fall.y > 4.0 { continue; }
+        let uv = (p.xz + (p.y - frame.time * 0.83) * vec2<f32>(0.34, 0.69)) * 0.13;
+        let puff = textureSampleLevel(noise, noise_sampler, uv, 0.0).g;
+        let r = length(vec2<f32>(fall.y, height * 1.28));
+        density += force * (1.0 - smoothstep(0.5, 1.0 + 2.8 * force, r)) * puff;
+    }
+    return min(density * 0.35, 0.50) * (1.0 - smoothstep(48.0, 58.0, far));
+}
+
 fn post(input: PostInput) -> vec4<f32> {
     let depth = input.depth;
     let direction = horizon_view_direction(input.uv);
@@ -119,5 +139,13 @@ fn post(input: PostInput) -> vec4<f32> {
     let share = low.w * (1.0 - exp(-thickness));
     var seen = vec4<f32>(low.rgb * share + light, 1.0 - share);
 
+    if frame.eye_in == 0u && far < 58.0 && lamp_seen[FALL_ACTIVE] != 0u {
+        let spray = fall_spray(direction, far, dither);
+        if spray > 0.0 {
+            let surface = textureSampleLevel(scene_color, linear_sampler, input.uv, 0.0).rgb;
+            let tint = mix(surface, vec3<f32>(luma(surface)), 0.72);
+            seen = vec4<f32>(seen.rgb + seen.a * tint * 1.8 * spray, seen.a * (1.0 - spray));
+        }
+    }
     return seen;
 }

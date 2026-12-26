@@ -38,7 +38,26 @@ def copy_pack(preset, folder):
     manifest.write_text(with_defaults(manifest.read_text(), preset_values(HERE / "presets" / f"{preset}.txt")))
 
 
+def check_fall_grid():
+    """A valid pack can still lose the spray if the GPU buffer is short or the scan runs before the clear."""
+    manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
+    buffer = next(r["buffer"] for r in manifest["resource"] if r["name"] == "lamp_seen")
+    grid = (PACK / "fall_grid.wgsl").read_text()
+    lamps = (PACK / "lamp_grid.wgsl").read_text()
+    start = int(re.search(r"FALL_GRID: u32 = (\d+)u", grid)[1])
+    area = int(re.search(r"FALL_AREA: u32 = (\d+)u", grid)[1])
+    nearest = int(re.search(r"NEAREST: u32 = (\d+)u", lamps)[1])
+    assert start >= nearest + 4**3, "waterfalls overlap the nearest lamp slots"
+    assert buffer >= (start + 3 * area + 1) * 4, "no room for the waterfall activity flag"
+    stages = {p["file"]: i for i, p in enumerate(manifest["post"])}
+    clear = stages["post/fall_clear.wgsl"]
+    assert clear < stages["post/lamp_seen.wgsl"] < stages["post/lamp_spread.wgsl"] < stages["post/mist.wgsl"]
+    x, y, z = manifest["post"][clear]["dispatch"]
+    assert x == y == 128 and x * y == area and z == 1, "clear must cover the whole grid once"
+
+
 def main():
+    check_fall_grid()
     if sys.argv[1:2] == ["--copy"]:
         return copy_pack(sys.argv[2], sys.argv[3])
     checker = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("HORIZON_SHADER", "horizon-shader")

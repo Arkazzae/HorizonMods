@@ -116,6 +116,16 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let view = -input.position / max(distance, 1e-3);
     let under = frame.eye_in == 1u;
     let lying = abs(input.normal.y) > 0.35;
+    // Only the side of water reports a fall. Glass, syrup, ice and the surface of a pool do not.
+    if !lying && !under && water_quality > 1u { set_surface(input.normal, 1.0, 1.0); }
+    var fall = vec3<f32>(0.0, 99.0, 0.0);
+    if water_quality > 1u && !under && distance < 58.0 {
+        fall = fall_at(p - input.normal * 0.10);
+    }
+    let force = smoothstep(1.0, 15.0, fall.z) * (1.0 - smoothstep(48.0, 58.0, distance));
+    let plunge = max(0.0, fall.x + fall.z - p.y);
+    let lip = (1.0 - smoothstep(0.0, 0.9, plunge)) * force;
+    let air = mix(0.80, smoothstep(0.0, 2.4, plunge), force);
     // ---- The surface ----
     // The sides of a pixel on the water: narrow across the view and long along it.
     let pixel = distance * 2.0 / (frame.projection[1][1] * frame.resolution.y);
@@ -147,12 +157,15 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let up = normalize(vec3<f32>(downhill.x - ripple.slope.x, max(sqrt(1.0 - min(dot(downhill, downhill), 0.8)), 0.3), downhill.y - ripple.slope.y));
         normal = up * sign(input.normal.y);
     } else {
-        let side = select(p.x, p.z, abs(input.normal.x) > 0.5);
+        // Both sides of a corner evaluate the same strand at the joint.
+        let side = p.x + p.z;
+        let flow_y = p.y + force * (plunge - 4.0 * (sqrt(1.0 + plunge) - 1.0));
         let detail = 1.0 / (1.0 + distance * 0.02);
-        white = veil(side, p.y, detail);
-        let bump = vec2<f32>(veil(side + 0.06, p.y, detail), veil(side, p.y + 0.25, detail)) - white;
+        white = veil(side, flow_y, detail);
+        let bump = vec2<f32>(veil(side + 0.06, flow_y, detail), veil(side, flow_y + 0.25, detail)) - white;
         let tilt = -bump * vec2<f32>(4.0, 1.2) * detail;
-        normal = normalize(input.normal + vec3<f32>(tilt.x * abs(input.normal.z), tilt.y, tilt.x * abs(input.normal.x)));
+        let bend = vec3<f32>(tilt.x * abs(input.normal.z), tilt.y, tilt.x * abs(input.normal.x));
+        normal = normalize(input.normal + bend * (1.0 - lip) + vec3<f32>(0.0, 1.6 * lip, 0.0));
         // The ropes are round: their sides turn away from the light above.
         round_ = 1.0 + clamp(bump.x * 2.5 + bump.y * 1.5, -0.30, 0.30);
         ripple.lost = 0.03;
@@ -257,7 +270,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
         // Opaque depth omits the lake behind a waterfall. Let the translucent
         // pass blend the intervening sheet over the already drawn water.
         var picture = select(body, floor_seen.color, lying);
-        if !lying { alpha = mix(0.46, 0.94, smoothstep(0.25, 0.8, white)); }
+        if !lying {
+            let thick = smoothstep(0.25, 0.80, white);
+            alpha = mix(0.48 + 0.23 * force, 0.96, thick * (0.45 + 0.55 * air));
+        }
         if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
         // Light came down through the water before it came back up to the eye.
         let clear = exp(-loss * (path + deep * 0.6) - murk * path);
@@ -282,6 +298,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // ---- Foam ----
     if water_foam && water_quality > 0u {
         var foam = 0.0;
+        var pale = light.total + vec3<f32>(0.01);
         if lying {
             let threads = lace(p.xz + ripple.slope * 0.8);
             // A thin torn seam where the water meets something, moving in and out. Still pools have next to none.
@@ -292,11 +309,15 @@ fn water(input: MaterialInput) -> vec4<f32> {
             // They break where the crests are, and trail torn threads behind.
             let breaking = smoothstep(0.75, 1.05, crest * 0.85 + (threads - 0.35) * 0.55);
             foam = max(foam, climate[C_WAVES].w * saturate(wave_height) * breaking * (0.35 + 0.65 * threads));
-        }
-        var pale = light.total + vec3<f32>(0.01);
-        if lying {
             let streaks = textureSampleLevel(noise, noise_sampler, p.xz * 0.23, 0.0).g;
             foam = max(foam, rushing * smoothstep(0.62, 0.95, streaks) * 0.6);
+            if force > 0.0 && abs(p.y - fall.x) < 1.4 && water_quality > 1u {
+                let edge = fall.y + 0.75 * (threads - 0.45);
+                let out = 1.0 - smoothstep(0.55, 1.0 + force * 3.8, edge);
+                let ring = 0.5 + 0.5 * sin(edge * 5.2 - frame.time * 6.0);
+                let whitewater = saturate(out * (0.50 + threads + ring * 0.45) - 0.1);
+                foam = max(foam, force * whitewater);
+            }
             if foot > 0.0 {
                 // Where a fall lands the water boils: churned white at the fall, torn into rings further out.
                 let t = frame.time;
@@ -307,7 +328,13 @@ fn water(input: MaterialInput) -> vec4<f32> {
             }
         } else {
             // Thin water between the ropes is clear, the ropes are full of air.
-            foam = 0.10 + 0.86 * smoothstep(0.34, 0.74, white);
+            let spray = smoothstep(0.37, 0.80, white);
+            foam = mix(0.035, 0.12 + 0.82 * spray, air);
+            if force > 0.0 && water_quality > 1u {
+                let lift = 0.5 + 0.3 * sin((p.x + p.z) * 2.7 + frame.time * 3.2) + 0.2 * (white - 0.5);
+                let froth = 1.0 - smoothstep(0.05, 0.45 + 2.4 * lift, p.y - fall.x);
+                foam = max(foam, force * froth);
+            }
             pale = pale * round_ * vec3<f32>(0.86, 0.97, 1.0) * (0.72 + 0.45 * smoothstep(0.40, 0.95, white)) + body * 0.35;
         }
         color = mix(color, pale * 0.80, saturate(foam) * 0.88);
