@@ -1,4 +1,5 @@
 {
   "setting.weatherfront.weather": "Local weather effects",
-  "setting.weatherfront.snow_cover": "Dynamic snow cover"
+  "setting.weatherfront.snow_cover": "Dynamic snow cover",
+  "setting.weatherfront.warmth": "Warmth and wetness"
 }

@@ -36,7 +36,8 @@ Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs
 ## [Weatherfront](mods/weatherfront)
 
 Morning mist, snow squalls and dust in dry biomes. Snow builds up on steps
-and fences, then melts near lights. Works with or without Skyreach.
+and fences, then melts near lights. Track warmth and wetness beside the
+hotbar. Works with or without Skyreach.
 
 ## [Voxtrail](mods/voxtrail)
 

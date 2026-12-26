@@ -16,8 +16,23 @@ Open **Options → Mods → Weatherfront → Config**.
   existing snow. Watch the steps of stairs, fence rails, slabs, walls,
   gates and the ground around plants. A glass roof keeps the ground clear.
   Bright lights melt the snow faster. It also thaws after the storm.
+- **Warmth and wetness** shows two bars beside the hotbar. The upper one
+  tracks warmth and the blue one tracks wetness. Snow soaks you halfway.
+  Wading takes about 15 seconds to soak you through, diving takes four.
+  Wet clothes speed up cooling in cold biomes. Find shelter or stand by a
+  lit campfire or furnace to dry out. The gauge resets when you leave the
+  Overworld. It does not change health, movement or mining speed.
 
-Snow cover needs local weather effects. It follows the player in a five by
+Local weather effects must be enabled for both modules. After joining a
+world, you can also edit `config/weatherfront/client.toml` with the game closed.
+
+```toml
+weather = true
+snow_cover = true
+warmth = true
+```
+
+Snow cover follows the player in a five by
 five chunk area and resets when you leave it. The extra snow is visual.
 Walking, digging, placed snow and the world's own snowfall rules stay the same.
 
