@@ -259,14 +259,32 @@ test('each fireplace has one rendered center and solid, selectable sides includi
   }
 });
 
-test('lantern glass and corner posts never occupy the same space',()=>{
-  for(const path of ['block/strand_lantern','hanging/strand_lantern_0']){
+test('strand parts and empty or filled wall stockings have no overlapping solids',()=>{
+  const models=['block','hanging'].flatMap(dir=>list(assets+'/models/'+dir)
+    .filter(id=>/^(strand_|stocking_)/.test(id)).map(id=>dir+'/'+id));
+  for(const path of models){
     const {elements}=json(assets+'/models/'+path);
     for(const [i,a] of elements.entries()){
       for(const [j,b] of elements.slice(0,i).entries()){
         const overlap=[0,1,2].every(k=>Math.min(a.to[k],b.to[k])>Math.max(a.from[k],b.from[k]));
         assert.ok(!overlap,path+' elements '+i+' and '+j);
       }
+    }
+  }
+});
+
+test('moving pendants do not share side faces with the cable at their joints',()=>{
+  const [wire]=json(assets+'/models/hanging/wire').elements;
+  // In the renderer each pendant starts on the centerline of the wire.
+  const center=(wire.from[1]+wire.to[1])/2;
+  const bottom=wire.from[1]-center;
+  for(const id of list(assets+'/models/hanging').filter(id=>id.startsWith('strand_'))){
+    const {elements}=json(assets+'/models/hanging/'+id);
+    const top=Math.max(...elements.map(e=>e.to[1]));
+    assert.equal(top,wire.from[1],id);
+    for(const part of elements.filter(e=>e.to[1]>top+bottom)){
+      assert.notEqual(part.from[2],wire.from[2],id+' north');
+      assert.notEqual(part.to[2],wire.to[2],id+' south');
     }
   }
 });
