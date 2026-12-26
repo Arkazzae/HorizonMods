@@ -1,6 +1,6 @@
 id = "skyreach"
 name = "Skyreach"
-version = "0.1.2"
+version = "0.1.3"
 description = "Atmospheric shaders, weather and adaptive distant terrain."
 authors = ["Arkazzae"]
 api = "0.2"
