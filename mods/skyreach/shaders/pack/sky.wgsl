@@ -60,6 +60,8 @@ fn moon(direction: vec3<f32>) -> vec3<f32> {
 }
 
 fn sky(input: SkyInput) -> vec4<f32> {
+    // Clear-depth pixels in unloaded chunks must meet the same water as the far terrain.
+    if frame.eye_in == 1u { return vec4<f32>(climate[C_FOG].rgb, 1.0); }
     let d = input.direction;
     var color = sky_gradient(d);
     if d.y > 0.0 && climate[C_SUN].w > 0.0 {

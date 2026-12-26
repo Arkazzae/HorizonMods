@@ -9,8 +9,6 @@ fn world(position: vec3<f32>) -> vec3<f32> {
 
 // Which texels of a glowing block shine, 0-1. A map in the resources says it exactly, otherwise bright texels do.
 fn glow_mask(input: MaterialInput, floor_level: f32) -> f32 {
-    // Our `*_glow` sprites hold nothing but the glowing texels.
-    if (input.tags & 1u) != 0u { return 1.0; }
     if block_pbr_maps() {
         let map = block_specular_map(input.uv);
         if any(map != vec4<f32>(0.0)) { return select(map.a, 0.0, map.a > 0.998); }
@@ -18,15 +16,6 @@ fn glow_mask(input: MaterialInput, floor_level: f32) -> f32 {
     let c = input.albedo.rgb;
     let brightness = 0.5 * (luma(c) + max(c.r, max(c.g, c.b)));
     return smoothstep(floor_level, floor_level + 0.22, brightness);
-}
-
-// Bulbs go on and off on their own, at most about once a second each.
-fn blink(position: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let bulb = floor((world(position) - normal * 0.02) * 2.0);
-    let phase = hash31(bulb) * 20.0;
-    if reduced_flashing { return 0.75 + 0.25 * sin(frame.time * 0.8 + phase); }
-    let step_now = floor(frame.time * 1.6 + phase);
-    return 0.06 + 0.94 * step(0.35, hash21(vec2<f32>(step_now, phase)));
 }
 
 // Glints of single crystals: every sixteenth of a block has its own tilt and flashes when it mirrors the light at you.
@@ -88,20 +77,9 @@ fn with_things(input: MaterialInput, polished: vec3<f32>, view: vec3<f32>, rough
     return mix(air, seen.color, seen.share * there);
 }
 
-// How thick syrup is where it falls: a slow and heavy cousin of `veil` in water.wgsl.
-fn runs(side: f32, height: f32) -> f32 {
-    let t = frame.time;
-    let sway = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.09, height * 0.016 + t * 0.012), 0.0).r - 0.5;
-    let s = side + sway * 0.5;
-    let ropes = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.13, height * 0.008 + t * 0.014), 1.0).r;
-    let strands = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.40 + 0.3, height * 0.020 + t * 0.034), 2.0).g;
-    return ropes * 0.82 + strands * 0.18;
-}
-
 fn material(input: MaterialInput) -> Surface {
     let id = looks_like(input.material);
-    // Still syrup is the water of its grotto. Where it falls it has no foam and nothing shows through.
-    if input.fluid == 1u && (id != M_SYRUP || abs(input.normal.y) > 0.35) { return Surface(water(input)); }
+    if input.fluid == 1u { return Surface(water(input)); }
 
     let normal = input.normal;
     // The tint with ambient occlusion, without the shade of the face.
@@ -125,26 +103,17 @@ fn material(input: MaterialInput) -> Surface {
     let view = -input.position / max(distance, 1e-3);
     var alpha = input.albedo.a;
     // Sheets of ice under the open sky have a look of their own, see ice.wgsl.
-    let sheet = id == M_ICE && input.translucent && normal.y > 0.5 && climate[C_TOP].w > 0.0 && input.light.y > 0.3;
+    let sheet = id == M_ICE && normal.y > 0.5 && climate[C_TOP].w > 0.0 && input.light.y > 0.3;
     var ice = Ice(albedo, alpha, 0.0, vec2<f32>(0.0));
     if sheet {
         ice = open_ice(input, view, normal);
         albedo = ice.color;
-        alpha = ice.alpha;
-    } else if id == M_ICE && input.translucent && climate[C_TOP].w > 0.0 && input.light.y > 0.3 {
+        alpha = select(1.0, mix(0.84, 1.0, ice.alpha), input.translucent);
+    } else if id == M_ICE && climate[C_TOP].w > 0.0 && input.light.y > 0.3 {
         if normal.y < -0.5 { albedo = floe_below(input); } else { albedo = floe_side(input); }
-        alpha = 0.92;
+        alpha = select(1.0, 0.92, input.translucent);
         // Most of the low sun goes into the ice and comes out blue somewhere else, so no side of a floe is a white stripe.
         total = max(total - light.direct * vec3<f32>(0.84, 0.72, 0.62), light.total * 0.1);
-    }
-
-    // The mod draws the strings itself: a grey glass sprite, which carries the twinkle, coloured by the vertex.
-    let strung = id == M_STRUNG || id == M_TORN;
-    var glass = input.albedo.rgb;
-    if strung {
-        // The broken ones of the trench stutter in their texture. Less flashing holds them at a steady half light.
-        if id == M_TORN && reduced_flashing { glass = vec3<f32>(0.3); }
-        albedo = glass * input.tint.rgb;
     }
 
     if id == M_LEAVES || id == M_PLANT || id == M_GLOW_PLANT {
@@ -158,10 +127,8 @@ fn material(input: MaterialInput) -> Surface {
         total += climate[C_SKY_LIGHT].rgb * vec3<f32>(0.10, 0.16, 0.28) * input.light.y;
     }
     if frame.eye_in == 1u && climate[C_WAVES].z > 0.0 {
-        // Under water the light of the sky takes a step off with every block, which tells how deep a surface lies. No such
-        // light reaches the Inner Earth, so its lakes get the pattern of a few blocks.
-        let depth = select(15.0 * (1.0 - input.light.y) + 1.0, 4.0, climate[C_CEILING].r > 0.0);
-        let shining_from = select(climate[C_LIGHT_FROM].xyz, vec3<f32>(0.520, 0.720, 0.460), climate[C_CEILING].r > 0.0);
+        let depth = 15.0 * (1.0 - input.light.y) + 1.0;
+        let shining_from = climate[C_LIGHT_FROM].xyz;
         let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z, 0.0));
         total += (light.direct * 1.2 + climate[C_SKY_LIGHT].rgb * input.light.y * 0.7) * (pattern - 1.0) * saturate(normal.y * 0.6 + 0.4);
         total = max(total, vec3<f32>(0.0));
@@ -174,17 +141,6 @@ fn material(input: MaterialInput) -> Surface {
         total += (total * 1.1 + climate[C_AMBIENT].rgb * 0.5) * climate[C_WATER_TINT].rgb * shimmer(at, normal, distance);
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
-    }
-    // Falling syrup runs down in thick ropes, honey where it is thin. The texture would show as a grid on a tall fall.
-    let running = id == M_SYRUP && abs(normal.y) < 0.35;
-    if running {
-        let at = world(input.position);
-        let side = select(at.x, at.z, abs(normal.x) > 0.5);
-        let rope = runs(side, at.y);
-        let bump = vec2<f32>(runs(side + 0.08, at.y), runs(side, at.y + 0.3)) - rope;
-        ice.slope = bump * vec2<f32>(3.2, 0.8) / (1.0 + distance * 0.03);
-        albedo = mix(vec3<f32>(1.00, 0.50, 0.110), vec3<f32>(0.52, 0.150, 0.018), smoothstep(0.36, 0.66, rope));
-        total *= 1.0 + clamp(bump.x * 2.2 + bump.y * 1.2, -0.30, 0.30);
     }
     var color = albedo * total;
     if wet > 0.01 {
@@ -212,11 +168,11 @@ fn material(input: MaterialInput) -> Surface {
         }
     }
 
-    if id == M_ICE || id == M_CRYSTAL || id == M_PRISM || id == M_SYRUP {
-        let lean = select(vec3<f32>(ice.slope.x, 0.0, ice.slope.y), vec3<f32>(ice.slope.x * abs(normal.z), ice.slope.y, ice.slope.x * abs(normal.x)), running);
+    if id == M_ICE || id == M_CRYSTAL {
+        let lean = vec3<f32>(ice.slope.x, 0.0, ice.slope.y);
         let polished = normalize(normal - lean);
         let facing = saturate(dot(view, polished));
-        let share = fresnel(facing, 0.05) * select(0.75, 0.5, id == M_CRYSTAL || id == M_PRISM) * (1.0 - ice.snow);
+        let share = fresnel(facing, 0.05) * select(0.75, 0.5, id == M_CRYSTAL) * (1.0 - ice.snow);
         let near = lamp_light(input.position, input.light.x);
         let away = reflect(-view, polished);
         var reflected: vec3<f32>;
@@ -243,60 +199,32 @@ fn material(input: MaterialInput) -> Surface {
             color += total * vec3<f32>(0.20, 0.32, 0.42) * smoothstep(0.86, 1.0, crack) * 0.5;
         }
         if id == M_ICE { alpha = mix(alpha, 1.0, share); }
-        if id == M_SYRUP { alpha = max(alpha, select(0.88, 0.97, running)); }
     }
 
     // ---- Things that shine by themselves ----
     var glow = vec3<f32>(0.0);
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
-    if id == M_CRYSTAL || id == M_PRISM {
+    if id == M_CRYSTAL {
         let mask = 0.22 + 0.78 * glow_mask(input, 0.35);
         // Deep facets look darker and richer than edges.
         let rim = pow(1.0 - saturate(dot(view, normal)), 2.0);
         var own = albedo * (0.75 + 0.9 * rim);
-        if id == M_PRISM {
-            let phase = dot(world(input.position), vec3<f32>(0.35, 0.5, 0.41)) + dot(view, normal) * 1.8;
-            own *= 0.55 + 0.65 * (0.5 + 0.5 * cos(2.0 * PI * (phase * 0.5 + vec3<f32>(0.0, 0.33, 0.67))));
-        }
-        glow = own * mask * strength * max(input.emission, 0.35) * 0.62;
-    } else if id == M_STRUNG {
-        glow = albedo * strength * 1.3;
-    } else if id == M_TORN {
-        // Dim, and all but out between the flickers, so the little light there is looks wrong.
-        glow = albedo * luma(glass) * strength * 1.2;
-    } else if id == M_BULBS {
-        glow = albedo * glow_mask(input, 0.30) * strength * 1.25 * blink(input.position, normal);
+        glow = own * mask * strength * input.emission * 0.50;
     } else if id == M_GLOW_PLANT {
         let pulse = 0.85 + 0.15 * sin(frame.time * 0.9 + dot(floor(world(input.position)), vec3<f32>(0.9, 1.7, 1.3)));
-        glow = albedo * glow_mask(input, 0.34) * strength * 0.8 * pulse;
-    } else if id == M_CORRUPTED {
-        // Only the red texels shine, in slow waves that run through the rock.
-        let red = smoothstep(0.02, 0.16, input.albedo.r - max(input.albedo.g, input.albedo.b) * 1.2);
-        let p = world(input.position);
-        let wave = 0.5 + 0.5 * sin(frame.time * 1.3 + p.y * 0.7 + p.x * 0.31 - p.z * 0.23);
-        glow = vec3<f32>(1.0, 0.035, 0.06) * red * (0.35 + 0.9 * wave) * strength * 0.55;
+        glow = albedo * glow_mask(input, 0.34) * strength * input.emission * 0.50 * pulse;
     } else if id == M_MOLTEN {
         color = vec3<f32>(0.0);
         glow = albedo * strength * 1.1;
     } else if input.emission > 0.0 {
         // Lamps of the game and of ours: the brightest texels are the flame.
         let floor_level = select(0.42, 0.28, id == M_LAMP);
-        glow = albedo * glow_mask(input, floor_level) * strength * mix(0.35, 1.0, input.emission);
-        // A window or a paper wall fills the view, and its own block light falls on it too: less of both.
-        if (input.tags & 2u) != 0u && input.emission > 0.0 {
-            color *= 0.45;
-            glow *= 0.3;
-        }
-    }
-    if id == M_CANDY {
-        let gloss = fresnel(saturate(dot(view, normal)), 0.03) * 0.35;
-        let air = mirrored(input.position, reflect(-view, normal), input.light, vec3<f32>(0.0));
-        color = mix(color, with_things(input, normal, view, 0.05, gloss, smoothstep(0.008, 0.02, gloss), air), gloss);
+        glow = albedo * glow_mask(input, floor_level) * strength * input.emission;
     }
 
     // A block that gives a lot of light would burn out to flat white and lose its pattern. Its brightness is held below
     // that in proportion to its own colour; the bloom still draws the halo around it.
-    if (id == M_LAMP && input.emission > 0.0) || (input.emission > 0.5 && (id == 0u || id == M_CANDY || id == M_ICE)) {
+    if input.emission > 0.0 || any(glow > vec3<f32>(0.0)) {
         let held = held_back(color + glow, albedo);
         color *= held;
         glow *= held;
@@ -304,10 +232,10 @@ fn material(input: MaterialInput) -> Surface {
 
     // For the passes that come after: what glows is a lamp for lamp_seen.wgsl, and what shines mirrors the picture in
     // compose.wgsl.
-    var shining = max(input.emission, select(0.0, 0.6, strung)) * step(0.02, max(glow.r, max(glow.g, glow.b)));
+    var shining = input.emission * step(0.02, max(glow.r, max(glow.g, glow.b)));
     var smooth_as = wet;
-    if id == M_ICE || id == M_SYRUP { smooth_as = 0.8; }
-    if id == M_CRYSTAL || id == M_PRISM || id == M_CANDY { smooth_as = 0.5; }
+    if id == M_ICE { smooth_as = 0.8; }
+    if id == M_CRYSTAL { smooth_as = 0.5; }
     set_surface(slanted, smooth_as, shining);
 
     return Surface(vec4<f32>(fogged_lamp(color, glow, input.position), alpha));

@@ -37,7 +37,7 @@ fn compute(input: ComputeInput) {
     }
     if sum.w > 0.01 {
         let cell = sum.rgb / sum.w;
-        let cover = (mix(0.14, 0.98, cell.r) + (local_weather().x + local_weather().y) * 0.38) * mix(cloud_amount, 1.0, smoothstep(0.3, 0.8, cell.r));
+        let cover = (mix(0.14, 0.98, cell.r) + (local_weather().x + local_weather().y) * 0.38) * cloud_amount;
         wanted = mix(wanted, vec4<f32>(cover, mix(62.0, 165.0, cell.g), cell.b, 0.0), saturate(sum.w));
     }
 

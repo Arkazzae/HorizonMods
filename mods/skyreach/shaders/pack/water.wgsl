@@ -90,7 +90,8 @@ fn lace(at: vec2<f32>) -> f32 {
 fn veil(side: f32, height: f32, detail: f32) -> f32 {
     let t = frame.time;
     let sway = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.11, height * 0.021 + t * 0.10), 0.0).r - 0.5;
-    let s = side + sway * 0.38;
+    let speed = 0.85 + 0.35 * sin(side * 1.7);
+    let s = side + sway * 0.52 + 0.075 * sin(height * 0.7 + t * 4.0 * speed);
     let ropes = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.21, height * 0.013 + t * 0.085), 0.0).r;
     let strands = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.62 + 0.3, height * 0.034 + t * 0.235), 0.0).g;
     let threads = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.55 + 0.7, height * 0.085 + t * 0.62), 0.0).g;
@@ -115,12 +116,6 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let view = -input.position / max(distance, 1e-3);
     let under = frame.eye_in == 1u;
     let lying = abs(input.normal.y) > 0.35;
-    // The sea under a floe or beside one. Ice is clear, so these faces show through it, but there is no air between the
-    // two: nothing to mirror and nothing that ripples.
-    let sealed = false;
-    // From below only the ice itself is there to see.
-    if sealed && under { return vec4<f32>(0.0); }
-
     // ---- The surface ----
     // The sides of a pixel on the water: narrow across the view and long along it.
     let pixel = distance * 2.0 / (frame.projection[1][1] * frame.resolution.y);
@@ -135,9 +130,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var foot = 0.0;
     var white = 0.0;
     var round_ = 1.0;
-    if sealed {
-        ripple.lost = 0.0;
-    } else if lying {
+    if lying {
         // Flowing water leans downhill and carries its waves along.
         let lean = input.normal.xz * sign(input.normal.y);
         let flow = length(lean);
@@ -185,7 +178,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let loss = climate[C_WATER_LOSS].rgb;
     let body = own * (0.30 + 1.5 * light.total);
 
-    if under { return vec4<f32>(water_from_below(input, view, normal, ripple, near), 1.0); }
+    if under {
+        // Exposed sides of the last loaded water column are not windows to the sky.
+        if !lying && behind_at(input.screen).sky { return vec4<f32>(climate[C_FOG].rgb, 1.0); }
+        return vec4<f32>(water_from_below(input, view, normal, ripple, near), 1.0);
+    }
 
     // ---- What it mirrors ----
     // How much the facets inside the pixel lean along one axis. The lower the view, the more of those that lean towards
@@ -197,9 +194,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let shown = normalize(normal + toward * leaning);
     var share = water_fresnel(dot(shown, view), WATER_INDEX);
     var reflected = vec3<f32>(0.0);
-    if sealed {
-        share = 0.0;
-    } else {
+    {
         let straight = reflect(-view, shown);
         let grain = moving_noise(input.screen * frame.resolution);
         if water_quality > 1u {
@@ -244,7 +239,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let straight = behind_at(input.screen);
         way = length(straight.position - input.position);
         var floor_seen = straight;
-        if lying && !sealed {
+        if lying {
             let flat_way = refract(-view, vec3<f32>(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
             let broad = mix(ripple.slope, ripple.broad, 0.75);
             let bent_way = refract(-view, normalize(vec3<f32>(-broad.x, 1.0, -broad.y)), 1.0 / WATER_INDEX);
@@ -254,12 +249,15 @@ fn water(input: MaterialInput) -> vec4<f32> {
         }
         var path = select(clamp(length(floor_seen.position - input.position), 0.0, 90.0), 90.0, floor_seen.sky);
         deep = select(max(input.position.y - floor_seen.position.y, 0.0), 90.0, floor_seen.sky);
-        if !lying && !sealed {
+        if !lying {
             // Falling water is a block thick, whatever lies behind it, and full of small bubbles.
             path = min(path, 1.2);
             deep = 0.0;
         }
-        var picture = floor_seen.color;
+        // Opaque depth omits the lake behind a waterfall. Let the translucent
+        // pass blend the intervening sheet over the already drawn water.
+        var picture = select(body, floor_seen.color, lying);
+        if !lying { alpha = mix(0.46, 0.94, smoothstep(0.25, 0.8, white)); }
         if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
         // Light came down through the water before it came back up to the eye.
         let clear = exp(-loss * (path + deep * 0.6) - murk * path);
@@ -272,7 +270,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // High seas approach the full light, they don't hit it: a flat top would show as a patch with an edge.
     let lifted = max(0.30 + ripple.height * 2.6 + dot(ripple.slope, -ahead) * 1.6, 0.0);
     let crest = select(lifted, 1.0 - 0.45 * exp((0.55 - lifted) / 0.45), lifted > 0.55);
-    if !sealed {
+    {
         let thin = own * mix(vec3<f32>(1.0), vec3<f32>(1.5, 1.6, 1.30), open);
         let through = sun_light * (0.35 + 2.2 * against) + climate[C_SKY_LIGHT].rgb * input.light.y * 0.8;
         color += through * thin * crest * crest * 1.05 * smoothstep(0.2, 2.0, deep);
@@ -282,7 +280,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     color = mix(color, reflected, share);
 
     // ---- Foam ----
-    if water_foam && water_quality > 0u && !sealed {
+    if water_foam && water_quality > 0u {
         var foam = 0.0;
         if lying {
             let threads = lace(p.xz + ripple.slope * 0.8);
@@ -316,7 +314,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     }
 
     // ---- The sun's road ----
-    if !sealed {
+    {
         // Behind clouds the sun and the moon have no disc to mirror, only a bright place in the sky.
         let disc = select(climate[C_BELT].w, climate[C_GLOW].w, climate[C_SUN_COLOR].w > 0.5);
         var shine = min(glitter(normal, view, from_light, ripple.lost), 24.0);

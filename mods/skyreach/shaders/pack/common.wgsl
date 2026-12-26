@@ -7,17 +7,10 @@ const PI: f32 = 3.14159265;
 const M_SNOW: u32 = 1u;
 const M_ICE: u32 = 2u;
 const M_CRYSTAL: u32 = 3u;
-const M_PRISM: u32 = 4u;
 const M_LAMP: u32 = 5u;
-const M_BULBS: u32 = 6u;
 const M_GLOW_PLANT: u32 = 7u;
 const M_PLANT: u32 = 8u;
-const M_CORRUPTED: u32 = 9u;
-const M_SYRUP: u32 = 10u;
 const M_MOLTEN: u32 = 11u;
-const M_CANDY: u32 = 12u;
-const M_STRUNG: u32 = 13u;
-const M_TORN: u32 = 14u;
 const M_LEAVES: u32 = 15u;
 // The same looks, another way of moving: see looks_like() and vertex.wgsl.
 const M_GLOW_HANGING: u32 = 16u;

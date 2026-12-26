@@ -10,7 +10,7 @@ const HANGS: f32 = 24.0;
 fn among_clouds(position: vec3<f32>) -> bool {
     let foot = climate[C_CLOUDS].x;
     let eye = frame.camera_position.y;
-    return eye + position.y > foot - HANGS || (eye > foot && climate[C_WEATHER].x > 0.01);
+    return eye + position.y > foot - HANGS || (eye > foot - HANGS && climate[C_WEATHER].x > 0.01);
 }
 
 // The light that clouds add in front of such a point (rgb) and the share of it that gets through (a). In a blizzard its own

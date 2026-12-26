@@ -1,7 +1,7 @@
 // The optical depth of distant precipitation.
 const WEATHER_SPAN: f32 = 4096.0;
 // Blocks from the camera where the curtains of a shower begin. What falls closer is the fog's business.
-const CURTAINS_FROM: f32 = 140.0;
+const CURTAINS_FROM: f32 = 72.0;
 // The weather over a place: how much of the sky clouds take, how high they grow in blocks, how hard it snows.
 fn weather_over(at: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(weather_map, noise_sampler, at / WEATHER_SPAN, 0.0);
@@ -59,7 +59,7 @@ fn falling(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dith
             seen.here += min(falls(weather) / around, 1.0) * (end - start);
             if weather.z > 0.02 {
                 let streaks = textureSampleLevel(noise, noise_sampler, (out_of + climate[C_CLOUD_DRIFT].xy) / 160.0, 0.0).r;
-                let more = weather.z * (0.25 + 1.5 * streaks * streaks) * (end - start) * 0.0075 * smoothstep(CURTAINS_FROM, CURTAINS_FROM * 3.0, start);
+                let more = weather.z * (0.25 + 1.5 * streaks * streaks) * (end - start) * 0.0105 * smoothstep(CURTAINS_FROM, CURTAINS_FROM * 2.4, start);
                 seen.depth += more;
                 where_ += start * more;
             }

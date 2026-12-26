@@ -42,7 +42,6 @@ fn compute(input: ComputeInput) {
     let local = local_weather();
     let old = climate[C_EASED];
     let fresh = old.x < 0.5;
-    let k = select(ease(0.7), 1.0, fresh);
     climate[C_SHADE] = vec4<f32>(0.93, 0.98, 1.0, 0.0);
     climate[C_SHINE] = vec4<f32>(1.0, 0.97, 0.90, 0.0);
 
@@ -63,8 +62,8 @@ fn compute(input: ComputeInput) {
     var ambient = mix(vec3<f32>(0.085, 0.083, 0.080), p.ambient, open);
     var exposure = mix(1.2, p.exposure, open);
     var fog = mix(vec4<f32>(0.031, 0.0285, 0.0255, 0.011), vec4<f32>(p.horizon, p.density), open);
-    ambient = mix(ambient, vec3<f32>(0.105, 0.080, 0.066), indoors * lit);
-    exposure = mix(exposure, 1.22, indoors * lit);
+    ambient = mix(ambient, vec3<f32>(0.068, 0.049, 0.037), indoors * lit);
+    exposure = mix(exposure, 1.10, indoors * lit);
     fog.w = mix(fog.w, 0.006, indoors * lit);
     fog = mix(fog, vec4<f32>(0.015, 0.035, 0.075, 0.0112), indoors * (1.0 - lit) * 0.7);
 
@@ -74,13 +73,10 @@ fn compute(input: ComputeInput) {
 
     // ---- Under water ----
     let wet = select(frame.in_water, 1.0, frame.eye_in == 1u);
-    let ocean = 0.0;
     let lake = vec4<f32>(mix(vec3<f32>(0.03, 0.06, 0.068) * 0.6, vec3<f32>(0.012, 0.070, 0.095) * (0.25 + h.daylight) * exp(-0.028 * max(depth, 0.0)), open), 0.045);
-    let in_water = mix(lake, vec4<f32>(vec4<f32>(0.031, 0.0285, 0.0255, 0.011).rgb, vec4<f32>(0.031, 0.0285, 0.0255, 0.011).w), ocean);
-    let in_air = vec4<f32>(fog.rgb, fog.w * mix(1.0, 1.0, hidden));
-    fog = mix(in_air, in_water, wet);
+    fog = mix(fog, lake, wet);
     var top = mix(vec3<f32>(0.021, 0.019, 0.017), p.top, open);
-    top = mix(top, mix(lake.rgb * 1.6, vec3<f32>(0.021, 0.019, 0.017), ocean), wet);
+    top = mix(top, lake.rgb, wet);
 
     if frame.dimension != 0 {
         // The Nether, the End: we have no look for them, so take theirs.
@@ -161,7 +157,7 @@ fn compute(input: ComputeInput) {
     climate[C_WAVES] = vec4<f32>(open, open * sea_swell(h), mix(0.036, sea_steepness(h), open), open * smoothstep(0.1, 0.8, h.blizzard));
     climate[C_WATER_LOSS] = vec4<f32>(-log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5, 0.0);
 
-    let lamps = mix(mix(2.4, 0.75, h.daylight), 1.5, indoors);
+    let lamps = mix(mix(2.4, 0.75, h.daylight), 1.78, indoors);
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
     climate[C_SURFACE] = vec4<f32>(open, 0.0, 0.0, mix(1.5, lamps, open));

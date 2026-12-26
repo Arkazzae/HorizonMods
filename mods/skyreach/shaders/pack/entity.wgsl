@@ -7,7 +7,6 @@ fn entity(input: EntityInput) -> Surface {
     let gamma = vec3<f32>(1.0 / 2.2);
     let flashed = pow(mix(pow(base, gamma), pow(input.overlay.rgb, gamma), input.overlay.a), vec3<f32>(2.2));
 
-    own_lamps = false && length(input.position) < 9.0;
 
     var color: vec3<f32>;
     // Full block and sky light at once is a layer that glows, unless it simply stands next to a lamp by day.

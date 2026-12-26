@@ -46,7 +46,7 @@ fn post(input: PostInput) -> vec4<f32> {
         if mist_quality > 0u { color = color * air.mist.a + air.mist.rgb; }
     }
 
-    if input.depth > 0.0 && frame.camera_position.y > climate[C_CLOUDS].x && climate[C_TOP].w > 0.0
+    if input.depth > 0.0 && frame.camera_position.y > climate[C_CLOUDS].x - HANGS && climate[C_TOP].w > 0.0
         && !among_clouds(horizon_view_direction(input.uv) * length(view_position(input.uv, input.depth))) {
         // From up in the clouds they lie in front of the land below. Behind it the sky stage draws them. What stands among
         // them has its share already, see summits.wgsl.
@@ -89,7 +89,7 @@ fn post(input: PostInput) -> vec4<f32> {
     if bloom {
         let wide = doubled(bloom_quarter, input.uv) / 4.0;
         let tight = textureSampleLevel(glow_half, linear_sampler, input.uv, 0.0).rgb;
-        color += (wide * 2.4 + tight * 0.30) * climate[C_LOW_SHAPE].w * 2.0 * bloom_strength;
+        color += (wide * 1.65 + tight * 0.20) * climate[C_LOW_SHAPE].w * 2.0 * bloom_strength;
         color += textureSampleLevel(pillar_light, linear_sampler, input.uv, 0.0).rgb;
     }
     color = saturated(graded(exposed(color)), climate[C_SKY_LIGHT].w * saturation_scale);

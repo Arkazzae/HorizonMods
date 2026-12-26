@@ -87,7 +87,7 @@ fn palette(h: Heavens) -> Palette {
     // The air of a clear day is so thin that the land would end in a hard line where the game stops drawing it. The less
     // it draws, the thicker the air.
     p.clear = max(ambient.w, LAST_LAND / max(frame.fog_render.y, 32.0));
-    p.density = mix(mix(p.clear, 0.02, h.snow), 0.085 + 0.035 * h.gust, h.blizzard);
+    p.density = mix(mix(p.clear, 0.005, h.snow), 0.012 + 0.006 * h.gust, h.blizzard);
 
     // One rose band around the whole horizon for the finale, stronger where the sun hides.
     let finale = 0.0 * open;

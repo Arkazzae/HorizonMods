@@ -13,7 +13,9 @@ fn weather(input: WeatherInput) -> vec4<f32> {
     var alpha = input.color.a;
     if input.snow {
         let flake = mix(vec3<f32>(0.62, 0.70, 0.84), vec3<f32>(0.95, 0.97, 1.0), h.daylight);
-        color = flake * lit * 1.35;
+        let gust = 0.5 + 0.5 * sin(dot(input.position.xz + frame.camera_position.xz, h.wind) * 0.8 - frame.time * 2.7);
+        color = flake * mix(lit, air, 0.20) * (1.05 + 0.15 * gust);
+        alpha *= mix(0.65, 1.0, gust);
         // Nearest flakes would cover the screen, so they thin out. The game hangs them on upright sheets around you, and a
         // sheet seen from its edge squeezes them into streaks from the ground to the sky, so it fades.
         let sheet = cross(dpdx(input.position), dpdy(input.position));

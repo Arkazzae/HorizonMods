@@ -10,7 +10,7 @@ override lamp_relief: bool = true;
 fn lamp_color(position: vec3<f32>, level: f32) -> vec4<f32> {
     let known = block_light_color(position);
     if known.a > 0.02 {
-        return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 1e-3)), saturate(known.a * 2.5));
+        return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 0.08)), smoothstep(0.02, 0.45, known.a));
     }
     // Our own grid, a frame old: between two slices, each with bilinear filtering.
     let at = (position + frame.camera_position) / GRID_CELL - climate[C_GRID_BEFORE].xyz - 0.5;
@@ -23,7 +23,7 @@ fn lamp_color(position: vec3<f32>, level: f32) -> vec4<f32> {
         textureSampleLevel(lamp_tint_previous, noise_sampler, above / size, 0.0), at.y - slice);
     // A patch of lichen can't be where bright light comes from: that is a lamp nobody has looked at yet.
     let enough = select(1.0, smoothstep(0.03, 0.15, seen.a / max(level, 0.05)), lamp_relief);
-    return vec4<f32>(seen.rgb / max(max(seen.r, seen.g), max(seen.b, 1e-4)), saturate(seen.a * 25.0) * enough);
+    return vec4<f32>(seen.rgb / max(max(seen.r, seen.g), max(seen.b, 0.04)), smoothstep(0.02, 0.30, seen.a) * enough);
 }
 
 // The lamp whose light a place gets, where that can be told.
@@ -72,10 +72,6 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
     return Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
 }
 
-// What is lit now is a part of the submarine's cabin or somebody in it. The light there comes from its own lamps, which
-// aren't blocks, and the coloured ones outside have nothing to do with it.
-var<private> own_lamps: bool = false;
-
 // What rays say about the lamps around a place (lamp_rays.wgsl).
 struct Traced {
     // The light that comes straight from the lamps the place can see.
@@ -117,8 +113,7 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
     // Block light makes diamonds with steps in them. The true distance fills them up to a round pool.
     let level = mix(block_level, max(block_level, source.level), source.share);
     // The brightest channel is 1, so a colour changes the hue of the light and not how far it reaches.
-    var around = vec4<f32>(0.0);
-    if !own_lamps { around = lamp_color(position, block_level); }
+    let around = lamp_color(position, block_level);
     return lamp_hue(mix(around.rgb, source.color, source.share), max(around.a, source.share)) * lamp_pool(level) * lamp_strength(position);
 }
 
@@ -127,13 +122,11 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
 const LAMP_REST: f32 = 0.34;
 
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
-    var rays = NO_RAYS;
-    if !own_lamps { rays = traced_lamps(position, face, normal, level, soft, screen); }
+    let rays = traced_lamps(position, face, normal, level, soft, screen);
     var light = vec3<f32>(0.0);
     if rays.share < 1.0 {
         // A face turned to the lamp gets more of its light than one it only brushes.
-        var source = NO_SOURCE;
-        if !own_lamps { source = source_of(position, normal, level, soft); }
+        let source = source_of(position, normal, level, soft);
         light = lamp_light_of(position, level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, source.share);
     }
     if rays.share > 0.0 {

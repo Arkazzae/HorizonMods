@@ -4,12 +4,11 @@
 // What the surface gives off by itself, close to what material.wgsl makes of it.
 fn mirrored_glow(hit: RayHit, id: u32, albedo: vec3<f32>) -> vec3<f32> {
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
-    if id == M_CRYSTAL || id == M_PRISM { return albedo * strength * 0.45 * max(hit.emission, 0.35); }
+    if id == M_CRYSTAL { return albedo * strength * 0.45 * hit.emission; }
     if id == M_MOLTEN || hit.fluid == 2u { return albedo * strength; }
-    if id == M_BULBS { return albedo * strength * 0.8; }
-    if id == M_GLOW_PLANT { return albedo * strength * 0.25; }
+    if id == M_GLOW_PLANT { return albedo * strength * 0.25 * hit.emission; }
     let flame = smoothstep(0.30, 0.75, max(albedo.r, max(albedo.g, albedo.b)));
-    return albedo * flame * strength * mix(0.35, 1.0, hit.emission) * step(0.01, hit.emission);
+    return albedo * flame * strength * hit.emission * step(0.01, hit.emission);
 }
 
 // `worth` is how much of it the eye will see: the light of every lamp is worked out only where that shows.

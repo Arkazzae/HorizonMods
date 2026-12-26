@@ -53,5 +53,7 @@ fn compute(input: ComputeInput) {
     var around = spread_at(old + vec3<i32>(1, 0, 0)) + spread_at(old - vec3<i32>(1, 0, 0));
     around += spread_at(old + vec3<i32>(0, 1, 0)) + spread_at(old - vec3<i32>(0, 1, 0));
     around += spread_at(old + vec3<i32>(0, 0, 1)) + spread_at(old - vec3<i32>(0, 0, 1));
-    textureStore(lamp_tint, texel, around / 6.0 * 0.82 + vec4<f32>(source.rgb * source.a, source.a));
+    let next_tint = around / 6.0 * 0.82 + vec4<f32>(source.rgb * source.a, source.a);
+    let response = select(1.0, 1.0 - exp2(-frame.delta_time / 0.09), in_grid(old) && frame.delta_time > 0.0);
+    textureStore(lamp_tint, texel, mix(spread_at(old), next_tint, response));
 }

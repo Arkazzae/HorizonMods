@@ -19,7 +19,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     let pixel = (clip.xy / clip.w * 0.5 + 0.5) * frame.resolution;
     var snow = Falling(0.0, 900.0, distance);
     if distance > CURTAINS_FROM * 0.5 && climate[C_TOP].w > 0.0 && frame.eye_in == 0u {
-        snow = falling(frame.camera_position, direction, distance, 5u, moving_noise(pixel));
+        snow = falling(frame.camera_position, direction, distance, 8u, moving_noise(pixel));
     }
     var amount = max(fog_amount(thick_way(distance, snow.here), 1.0), edge);
     let wall = climate[C_WALL];
@@ -28,7 +28,18 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         let ahead = dot(position.xz, wall.xy) - mix(1900.0, 160.0, wall.z);
         amount = max(amount, 1.0 - exp(-max(ahead, 0.0) * 0.012));
     }
-    color = mix(color, sky_gradient(direction), amount);
+    var horizon = sky_gradient(direction);
+    if frame.eye_in == 1u {
+        horizon = climate[C_FOG].rgb;
+    } else if cloud_quality > 0u && climate[C_TOP].w > 0.01 && amount > 0.35 && clip.w > 0.0 {
+        // Use the same sky behind the silhouette as the sky pass. At short range
+        // only clouds between the camera and the surface belong on the terrain.
+        let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+        let sky = textureSampleLevel(cloud_view, noise_sampler, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
+        let weight = smoothstep(0.35, 1.0, amount) * smoothstep(90.0, 280.0, distance);
+        horizon = mix(horizon, horizon * sky.a + sky.rgb, weight);
+    }
+    color = mix(color, horizon, amount);
     if snow.depth > 0.0 {
         let falls_there = curtain(frame.camera_position, direction, snow);
         color = mix(falls_there.light + FLASH * climate[C_FLASH].w * falls_there.flash, color, exp(-snow.depth));
