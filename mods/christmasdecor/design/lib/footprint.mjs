@@ -6,11 +6,11 @@ const curtains={...row,upper:[0,1,0],upper_left:[-1,1,0],upper_right:[1,1,0]};
 const feast={...row,front:[0,0,1],front_left:[-1,0,1],front_right:[1,0,1],
   back:[0,0,-1],back_left:[-1,0,-1],back_right:[1,0,-1]};
 
-export const layouts={DINING:row,FEAST:feast,CURTAINS:curtains};
+export const layouts={ROW:row,FEAST:feast,CURTAINS:curtains};
 
 export function footprint(id){
   if(id.startsWith('curtain_'))return curtains;
-  if(id==='table_dining')return row;
+  if(id==='table_dining'||id==='spruce_sofa')return row;
   if(id==='table_feast')return feast;
 }
 

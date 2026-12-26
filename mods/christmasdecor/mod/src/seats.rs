@@ -113,8 +113,15 @@ fn sit(host: &mut dyn ServerHost, request: Pending) -> Option<()> {
     }
     let state = host.block_state_string(state)?;
     let yaw = front(&state).unwrap_or_default();
+    // All three cells share one set of occupied seats. Prefer the cushion hit by the player.
+    let (block, preferred) = crate::footprint::sofa_seat(&state, block).unwrap_or((block, 0));
+    let sofa_places = match preferred {
+        -13 => [-13, 0, 13],
+        13 => [13, 0, -13],
+        _ => [0, -13, 13],
+    };
     let (places, depth): (&[i32], i32) = match state.split('[').next().unwrap_or_default() {
-        "christmasdecor:spruce_sofa" => (&[0, -13, 13], 3),
+        "christmasdecor:spruce_sofa" => (&sofa_places, 3),
         "christmasdecor:spruce_bench" => (&[-6, 6], 0),
         "christmasdecor:spruce_armchair" | "christmasdecor:rocking_chair" => (&[0], 3),
         _ => (&[0], 0),

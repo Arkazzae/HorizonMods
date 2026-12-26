@@ -56,6 +56,19 @@ impl Piece<'_> {
     }
 }
 
+pub fn sofa_seat(state: &str, pos: Pos) -> Option<(Pos, i32)> {
+    let p = piece(state, pos)?;
+    if p.id != "christmasdecor:spruce_sofa" {
+        return None;
+    }
+    let place = match prop(state, "segment=")? {
+        "left" => -13,
+        "right" => 13,
+        _ => 0,
+    };
+    Some((p.center, place))
+}
+
 pub fn register(r: &mut dyn Registrar) {
     for &(id, layout) in WIDE {
         let key = r.block_key(id);
@@ -101,6 +114,9 @@ impl BlockPart for Wide {
         }
         let level = host.player(click.player)?.entity().level(host)?;
         let state = host.block_state_string(event.state)?;
+        if !state.contains("alternate=") {
+            return None;
+        }
         let p = piece(&state, click.pos)?;
         let root = host.block_state_string(level.block_state(host, p.center)?)?;
         if !p.owns(&root, p.center) {
@@ -206,10 +222,7 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
                 if host.block_states().is_air(state) != Some(true) {
                     continue;
                 }
-                host.block_state_id(&format!(
-                    "{}[alternate=false,facing={},segment={name}]",
-                    p.id, p.facing
-                ))
+                host.block_state_id(&actual.replace("segment=center", &format!("segment={name}")))
             };
             if let Some(next) = next {
                 let _ = level.set_block(

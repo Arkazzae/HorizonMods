@@ -99,6 +99,21 @@ test('table corners collide and each half of a curtain can be clicked in every o
   }
 });
 
+test('sofa arms and cushions have solid sides in every direction',()=>{
+  const block=json(data+'/horizon/block/spruce_sofa');
+  assert.deepEqual(block.state_properties.segment.values,['center','left','right']);
+  for(const [dir,axis,reverse] of [['south',0,false],['west',2,false],['north',0,true],['east',2,true]]){
+    for(const part of ['left','right']){
+      const key=dir+','+part;
+      const boxes=block.collision_shapes.values[key];
+      const low=(part==='left')!==reverse;
+      assert.ok(boxes.some(b=>b[1]<=.875&&b[4]>.875&&
+        (low?b[axis]===1/16:b[axis+3]===15/16)),key);
+      assert.ok(boxes.some(b=>b[1]<.6&&b[4]>.6),key);
+    }
+  }
+});
+
 test('geometry, UVs and 16 × 16 textures are self-contained',()=>{
   const images=new Map();
   for(const id of modelIds){

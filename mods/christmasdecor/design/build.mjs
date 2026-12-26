@@ -115,9 +115,11 @@ for(const item of catalog){
   else if(light)block.properties.light=light;
   const parts=footprint(id);
   if(parts){
+    block.state_properties??={};
+    block.default_state??={};
     block.state_properties.segment={type:'enum',values:Object.keys(parts)};
     block.default_state.segment='center';
-    write(segment+id+'.json',{textures:{particle:model(id).textures.skin},elements:[]});
+    write(segment+id+'.json',{textures:{...model(id).textures,particle:model(id).textures.skin??model(id).textures.winter_red_fabric},elements:[]});
   }
   const variants={};
   for(const [i,dir] of directions.entries()){
