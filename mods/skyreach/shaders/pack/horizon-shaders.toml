@@ -160,7 +160,7 @@ option = "bloom"
 [[resource]]
 name = "lamp_seen"
 # Append ten 128 x 128 planes for falls, impact history and liquid edges, then six bounds.
-buffer = 1966360
+buffer = 1966620
 element = "atomic<u32>"
 keep = "world"
 
@@ -725,6 +725,19 @@ sprites = ["block/*_leaves", "block/*vine*", "block/*kelp*"]
 [[materials]]
 id = 8
 sprites = ["block/*fern*", "block/short_grass", "block/tall_grass_*", "block/*seagrass*", "block/*_sapling", "block/*_tulip", "block/*bush*", "block/*orchid", "block/allium", "block/*daisy", "block/azure_bluet", "block/*poppy", "block/dandelion", "block/cornflower", "block/lily_of_the_valley", "block/*orchid_*", "block/*mushroom", "block/oxeye_daisy", "block/*roots", "block/*crop*", "block/*wheat*", "block/*_bottom", "block/sugar_cane", "block/*_flower"]
+
+# Keep the flame colour independent of which part of the sprite is visible.
+[[tags]]
+id = "warm_flame"
+sprites = ["block/torch", "block/lantern", "block/*copper_lantern"]
+
+[[tags]]
+id = "soul_flame"
+sprites = ["block/soul_torch", "block/soul_lantern"]
+
+[[tags]]
+id = "red_flame"
+sprites = ["block/redstone_torch"]
 
 [[materials]]
 id = 5

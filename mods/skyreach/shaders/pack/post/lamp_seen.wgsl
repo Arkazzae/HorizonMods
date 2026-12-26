@@ -61,24 +61,12 @@ fn compute(input: ComputeInput) {
     if !in_grid(cell) { return; }
     let index = grid_slot(cell);
 
-    let weight = u32(round(saturate(surface.data) * 15.0));
+    let data = u32(surface.data);
+    let weight = data & 15u;
     if weight > 0u {
-        let color = max(textureSampleLevel(scene_color, nearest_sampler, center, 0.0).rgb, vec3<f32>(0.0));
-        let brightest = max(max(color.r, color.g), max(color.b, 1e-4));
-        // A richer hue than the pixel's: the hottest texels of a lamp are nearly white. Flames are drawn yellow, but the
-        // light we want from them is a warm one.
-        let pixel = color / brightest;
-        let rich = saturate(mix(vec3<f32>(luma(pixel)), pixel, select(1.8, 1.25, surface.present)));
-        // What is redder than a flame and a little pink, like a flare or a ruby, is meant to be red. Fire and lava are
-        // not pink, and violet is too blue.
-        let red = smoothstep(0.02, 0.16, FLAME.g - pixel.g) * smoothstep(0.18, 0.36, pixel.b / max(pixel.g, 1e-3))
-            * (1.0 - smoothstep(0.35, 0.60, pixel.b));
-        let hue = mix(mix(FLAME, rich, smoothstep(0.32, 0.62, distance(rich, WARM))), rich * vec3<f32>(1.0, 0.45, 0.6), red);
-        // The light of a paper lantern is that of its flame more than that of its stripes. The white heart of a flare says
-        // little about its colour, the sparks around it do.
-        let telling = mix(0.2, 1.0, smoothstep(0.05, 0.45, 1.0 - min(pixel.r, min(pixel.g, pixel.b))));
-        let counts = u32(ceil(f32(weight) * saturate(mix(luma(color), brightest * 1.5, red) * climate[C_AMBIENT].w) * telling));
-        let share = vec3<u32>(hue * 255.0) * counts;
+        let rgb = (vec3<u32>(data) >> vec3<u32>(16u, 10u, 4u)) & vec3<u32>(63u);
+        let counts = weight;
+        let share = (rgb * 255u / 63u) * counts;
         atomicAdd(&lamp_seen[index], share.r);
         atomicAdd(&lamp_seen[index + 1u], share.g);
         atomicAdd(&lamp_seen[index + 2u], share.b);

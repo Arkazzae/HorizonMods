@@ -35,10 +35,12 @@ fn grid_slot(cell: vec3<i32>) -> u32 {
     return grid_index(cell) * 10u;
 }
 
-// After the cells come 64 numbers more: the glowing cells nearest to the camera. A cell competes only with those that are a
-// whole number of 16 blocks away from it along every axis, so lamps that stand close together never push each other out.
-// Each number is how near the lamp is (a 32nd of a block each, more is nearer) and the index of its cell.
+// Lamps spaced 16 blocks apart share a bucket. Keep the two nearest
+// so crossing their midpoint cannot swap one light for the other.
+// The nearest rejected key bounds the fade, even in a long row of lamps.
 const NEAREST: u32 = 327680u;
+const BUCKETS: u32 = 64u;
+const REJECTED: u32 = NEAREST + 2u * BUCKETS;
 
 fn nearest_slot(cell: vec3<i32>, corner: vec3<f32>) -> u32 {
     let world = vec3<u32>(cell + vec3<i32>(corner)) & vec3<u32>(3u);

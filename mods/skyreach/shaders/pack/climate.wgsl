@@ -1,7 +1,7 @@
 // Per-frame state for the overworld and vanilla caves.
 fn nearest_lamps() {
     var keys: array<u32, 25>;
-    for (var bucket = 0u; bucket < 64u; bucket += 1u) {
+    for (var bucket = 0u; bucket < 2u * BUCKETS; bucket += 1u) {
         var key = atomicLoad(&lamp_seen[NEAREST + bucket]);
         atomicStore(&lamp_seen[NEAREST + bucket], 0u);
         for (var i = 0u; i <= LAMPS && key > 0u; i += 1u) {
@@ -13,7 +13,8 @@ fn nearest_lamps() {
         }
     }
     // A lamp fades before another one takes its place, or before it leaves the grid.
-    let edge = min(127.0 - f32(keys[LAMPS] >> 15u) / 32.0, 60.0);
+    let cutoff = max(keys[LAMPS], atomicExchange(&lamp_seen[REJECTED], 0u));
+    let edge = min(127.0 - f32(cutoff >> 15u) / 32.0, 60.0);
     for (var i = 0u; i < LAMPS; i += 1u) {
         var place = vec4<f32>(0.0);
         var color = vec4<f32>(0.0);

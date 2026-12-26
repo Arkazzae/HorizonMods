@@ -117,24 +117,31 @@ fn compute(input: ComputeInput) {
         seen[i] = f32(atomicLoad(&lamp_seen[index + i]));
         atomicStore(&lamp_seen[index + i], 0u);
     }
+    let dt = min(frame.delta_time, 0.1);
     if seen[3] > 0.0 {
         let color = vec4<f32>(vec3<f32>(seen[0], seen[1], seen[2]) / (seen[3] * 255.0), seen[4] / 15.0);
-        source = mix(source, color, select(0.12, 1.0, source.a < 0.05));
         let place = vec3<f32>(seen[6], seen[7], seen[8]) / (seen[9] * 255.0);
-        // The light of a lamp seen for the first time comes up within half a second.
-        middle = vec4<f32>(mix(middle.xyz, place, select(0.06, 1.0, middle.w <= 0.0)), min(middle.w + frame.delta_time * 2.0 + 0.002, 1.0));
+        let fresh = middle.w <= 0.0;
+        source = mix(source, color, select(1.0 - exp2(-dt / 0.12), 1.0, fresh));
+        middle = vec4<f32>(mix(middle.xyz, place, select(1.0 - exp2(-dt / 0.18), 1.0, fresh)),
+            min(middle.w + dt * 2.0, 1.0));
     } else if seen[5] > 0.0 {
-        // Looked there and saw no light. A lamp gone out fades, a small one that the net missed stays.
-        source *= 1.0 - 0.004 * min(seen[5], 4.0);
+        // A missed sample reduces confidence, not the hue or radius of the lamp.
+        middle.w = max(0.0, middle.w - dt * min(seen[5], 4.0) * 0.25);
     }
-    if source.a < 0.05 { middle.w = 0.0; }
     textureStore(lamp_source, texel, source);
     textureStore(lamp_source, texel + vec2<i32>(0, 128), middle);
 
     if source.a > 0.12 && middle.w > 0.0 {
         let place = (climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL;
         let near = u32(clamp(4095.0 - length(place - frame.camera_position) * 32.0, 1.0, 4095.0));
-        atomicMax(&lamp_seen[nearest_slot(cell, climate[C_GRID].xyz)], (near << 15u) | grid_index(cell));
+        let slot = nearest_slot(cell, climate[C_GRID].xyz);
+        let key = (near << 15u) | grid_index(cell);
+        let second = min(key, atomicMax(&lamp_seen[slot], key));
+        if second > 0u {
+            let third = min(second, atomicMax(&lamp_seen[slot + BUCKETS], second));
+            if third > 0u { atomicMax(&lamp_seen[REJECTED], third); }
+        }
     }
 
     // Vanilla already supplies block_light_color. Only custom world heights
@@ -143,7 +150,7 @@ fn compute(input: ComputeInput) {
     var around = spread_at(old + vec3<i32>(1, 0, 0)) + spread_at(old - vec3<i32>(1, 0, 0));
     around += spread_at(old + vec3<i32>(0, 1, 0)) + spread_at(old - vec3<i32>(0, 1, 0));
     around += spread_at(old + vec3<i32>(0, 0, 1)) + spread_at(old - vec3<i32>(0, 0, 1));
-    let next_tint = around / 6.0 * 0.82 + vec4<f32>(source.rgb * source.a, source.a);
+    let next_tint = around / 6.0 * 0.82 + vec4<f32>(source.rgb, 1.0) * source.a * middle.w;
     let response = select(1.0, 1.0 - exp2(-frame.delta_time / 0.09), in_grid(old) && frame.delta_time > 0.0);
     textureStore(lamp_tint, texel, mix(spread_at(old), next_tint, response));
 }

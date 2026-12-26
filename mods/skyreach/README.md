@@ -235,3 +235,38 @@ The red light should reach the left corner and fade smoothly. A soft
 shadow under the island is expected with ray tracing. The check measures
 the red channel minus green in the corner and along two strips, so a sharp
 edge cannot hide in the average colour of the whole pool.
+
+### Walking between two lamps
+
+In an empty part of the same test world, turn ray tracing off and keep
+**Coloured lamps** and **Light from the lamps' side** at their defaults.
+Use a 16:9 view. These commands replace blocks in the room.
+
+```mcfunction
+tp @s 8 172 0
+time set 18000
+fill -4 170 -14 22 179 15 minecraft:white_concrete
+fill -3 171 -13 21 178 14 minecraft:air
+setblock 15 171 -8 minecraft:soul_lantern
+setblock 15 171 8 minecraft:lantern
+```
+
+The two lamps are exactly 16 blocks apart. The old shader stored only
+one of them and switched the colour of the whole wall at Z 0.5.
+Capture a short crossing and return after the light has settled.
+
+```sh
+mkdir -p midpoint
+for step in 0 1 2; do
+    z=0.4
+    if [ "$step" = 1 ]; then z=0.6; fi
+    horizon-ctl camera pose 0.5 173 "$z" -90 4 --fov 70
+    sleep 3
+    horizon-ctl screenshot "$PWD/midpoint/frame_$step.png"
+done
+python3 mods/skyreach/shaders/tools/check_lamp_motion.py midpoint
+```
+
+Repeat with ray tracing on. For a continuous pass, use the same check
+on a Horizon export taken while moving from Z 0 to 1 and back in
+0.025-block steps. Use `--skip N` to omit the first N frames of warm-up.

@@ -1,6 +1,6 @@
 // Ten words per visible column after the lamp buckets. World coordinates wrap every 128 blocks.
 // The scan only accepts columns within 58 blocks so opposite edges cannot alias.
-const FALL_GRID: u32 = 327744u;
+const FALL_GRID: u32 = 327809u;
 const FALL_AREA: u32 = 16384u;
 // A signed offset fits in each nibble of an impact entry. Leave a cell
 // beyond the outermost crest for the last ripples to fade.

@@ -169,6 +169,18 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
     return Lava(mix(distant, body + shine, near), n);
 }
 
+// The opaque surface data is an f32. Six bits per channel and four
+// for emission fit exactly. Post must never learn a hue from lit fog.
+fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
+    var hue = albedo / max(max(albedo.r, albedo.g), max(albedo.b, 0.001));
+    if (input.tags & 1u) != 0u { hue = FLAME; }
+    if (input.tags & 2u) != 0u { hue = vec3<f32>(0.11, 0.73, 1.0); }
+    if (input.tags & 4u) != 0u { hue = vec3<f32>(1.0, 0.04, 0.02); }
+    let rgb = vec3<u32>(round(saturate(hue) * 63.0));
+    let level = u32(round(input.emission * 15.0));
+    return f32((rgb.r << 16u) | (rgb.g << 10u) | (rgb.b << 4u) | level);
+}
+
 fn material(input: MaterialInput) -> Surface {
     let id = looks_like(input.material);
     if input.fluid == 1u { return Surface(water(input)); }
@@ -343,7 +355,10 @@ fn material(input: MaterialInput) -> Surface {
 
     // For the passes that come after: what glows is a lamp for lamp_seen.wgsl, and what shines mirrors the picture in
     // compose.wgsl.
-    var shining = input.emission * step(0.02, max(glow.r, max(glow.g, glow.b)));
+    var shining = 0.0;
+    if input.emission > 0.0 && max(glow.r, max(glow.g, glow.b)) >= 0.02 {
+        shining = lamp_data(input, albedo);
+    }
     var smooth_as = wet;
     if id == M_ICE { smooth_as = 0.8; }
     if id == M_CRYSTAL { smooth_as = 0.5; }
