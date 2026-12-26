@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meble i ozdoby świąteczne • Minecraft Christmas Furniture &amp; Decor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1200px,93%);background:#10191e;color:#fbf0d7;font:16px system-ui,sans-serif}
+header,footer,.row,aside,nav{display:flex;align-items:center}
+header,footer,.row{justify-content:space-between}
+header{margin:clamp(22px,5vh,60px) 0 25px;gap:12px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(29px,4vw,47px);letter-spacing:-.05em;line-height:1.08}
+small,b,aside,footer{font:600 12px monospace;letter-spacing:.06em}
+small{display:block;color:#a6cba8;text-transform:uppercase;letter-spacing:.16em;margin-bottom:9px}
+small:before{content:'';display:inline-block;width:6px;height:6px;background:#ed6453;box-shadow:6px -4px #a5322b,9px 2px #bf453c,6px -10px #477658,12px -10px #6b9964;margin:0 20px 0 0}
+nav{gap:4px;padding:4px;background:#0b1115;border:1px solid #354446}
+button,a{font:600 14px system-ui;color:#b9ccc8;background:none;cursor:pointer;text-decoration:none;padding:9px 13px;border:0}
+button[aria-pressed=true]{background:#36564b;color:#effadf;box-shadow:inset 0 2px #61806b}
+button:hover,a:hover{color:white;background:#2e4144}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+article{background:#1b292e;border:1px solid #36464b;box-shadow:0 3px #0a1013}
+.row{background:radial-gradient(ellipse at 38% 50%,#314249,#1c292f 80%);padding:10px 5% 10px 1%;gap:3%}
+canvas{display:block;width:73%;aspect-ratio:1;cursor:grab;touch-action:none;filter:drop-shadow(0 10px 5px #0c11175c)}
+canvas:active{cursor:grabbing}
+aside{flex-direction:column;gap:9px;color:#b5c3c0;width:24%}
+img{image-rendering:pixelated;width:100%;max-width:80px;outline:3px solid #10191e;box-shadow:0 0 0 4px #475960}
+footer{padding:14px 5%;border-top:1px solid #36464b;background:#172328;color:#91aaa7}
+h3{font:700 20px system-ui;letter-spacing:-.03em;color:#fbf0d7}
+a{padding:7px 8px;display:inline-flex;align-items:center;gap:6px;font:600 13px monospace;color:#e3c18d}
+a:before{content:'';width:11px;height:13px;background:currentColor;clip-path:polygon(40% 0,60% 0,60% 42%,100% 42%,50% 80%,0 42%,40% 42%,40% 0,0 0,0 88%,100% 88%,100% 100%,0 100%,0 0)}
+p{font-size:14px;color:#aabfbb;margin:20px auto 28px;text-align:center}
+@media(min-width:1000px){body{max-width:clamp(990px,138vh,1200px)}}
+@media(max-width:940px){section{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:610px){body{max-width:420px}section{grid-template-columns:1fr}nav{width:100%;justify-content:space-around}button{flex:auto}header{margin-bottom:15px}}
+.series{margin:24px 0 12px;color:#a6cba8;font:600 13px monospace;text-transform:uppercase;letter-spacing:.1em;display:flex;align-items:center;gap:14px}
+.series:after{content:'';height:1px;background:#354446;flex:1}
+@media(min-width:941px){.wide{grid-template-columns:repeat(4,minmax(0,1fr))}.wide h3{font-size:clamp(16px,1.45vw,19px)}.wide footer{padding:10px 4%;flex-wrap:wrap}.wide a{padding:7px 4px}}
+.intro{color:#c6d5ce;line-height:1.55;border-left:3px solid #61806b;padding:3px 16px;font-size:15px;max-width:90ch}
+.intro strong,.idea h4{color:#b4d7b6}
+.idea{padding:10px 5% 14px;text-align:left;line-height:1.45;font-size:14px;color:#dae4e0}
+.idea button{width:100%;padding:10px 12px;color:#f6e8cd;border:1px solid #455b5d;background:#24383e}
+.idea button:hover{background:#324e52;border-color:#82a598}
+.row{position:relative}
+.opened canvas,.opened aside{visibility:hidden}
+output{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:15px;color:#ffe1a5;font-weight:600;pointer-events:none}
+output img{max-width:none;width:clamp(96px,10vw,144px);outline:0;box-shadow:none;filter:drop-shadow(0 6px 3px #10191e88)}
+@media(min-width:941px) and (max-width:1140px){.wide{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.row{overflow:hidden}
+.lit .row{background:radial-gradient(ellipse at 35% 36%,#84633b,#433f34 32%,#1c292f 77%)}
+.lit canvas{filter:drop-shadow(0 -8px 18px #ffbd5866)}
+@keyframes reveal{
+  0%{opacity:0;transform:translateY(45%) scale(.3)}
+  48%{opacity:1;transform:translateY(-13%) scale(1.05)}
+  72%{transform:translateY(4%)}
+  87%{transform:translateY(-3%)}
+  100%{transform:translateY(0)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .opened output img{animation:reveal .48s ease-out both}
+  canvas{transition:filter .25s}
+}
+.options,.skins{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.options{justify-content:space-between}
+.skins{gap:4px;padding:4px 8px;background:#1b292e;border:1px solid #354446}
+#avatar{width:28px;height:28px;outline:0;box-shadow:none}
+#skin-name{font-size:14px;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 6px}
+.skins button{padding:8px;font-size:13px}
+@media(max-width:610px){.skins{width:100%}.skins button,.skins a{padding:6px 4px}#skin-name{max-width:58px}}
+[hidden]{display:none!important}
+.filters{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid #354446}
+.filters a{justify-content:center;font:600 14px system-ui;color:#b9ccc8;padding:10px 16px}
+.filters a:before{display:none}
+.filters [aria-current]{color:#ffe0a6;box-shadow:inset 0 -3px #e3c18d}
+.light-options,.strands>div>div,.strands button>span,.strands i{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.light-options{flex-wrap:wrap}
+#all{background:#24383e;border:1px solid #455b5d;color:#f6e8cd}
+.strands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.strands>div{display:flex;flex-direction:column;gap:12px}
+.strands h3{font-size:17px}
+.strands small,.strands>div>div{font:14px system-ui;color:#b1c2c3;text-transform:none;letter-spacing:normal;margin:0}
+.strands small:before{display:none}
+.strands button{flex:1;display:flex;flex-direction:column;width:100%;padding:0;text-align:left;background:linear-gradient(#263941,#192930);border:1px solid #36464b;box-shadow:0 3px #0a1013;color:#fbf0d7}
+.strands button:hover,#all:hover{border-color:#e3c18d}
+.strands button>span{width:100%;font-size:17px;padding:13px 16px 0}
+.strands button small{padding:0 16px 14px}
+.strands i{font:500 13px system-ui;color:#a5b4b8}
+.strands i:before{content:'';width:7px;height:7px;background:#819699}
+.strands [aria-pressed=true] i{color:#f5cf95}
+.strands [aria-pressed=true] i:before{background:#ffcf74;box-shadow:0 0 9px #ffba42}
+.strands canvas{width:100%;height:auto;aspect-ratio:auto;margin:auto;cursor:pointer;touch-action:manipulation;filter:none;image-rendering:pixelated}
+@media(max-width:780px){.strands{grid-template-columns:1fr;gap:24px}}
+@media(max-width:610px){.filters{gap:0}.filters a{flex:auto;padding:10px 2px;font-size:13px}}
+#baubles{grid-template-columns:repeat(2,minmax(0,1fr))}
+#baubles .idea{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.swatches{display:flex;gap:7px}
+.swatches button{width:30px;padding:4px;height:30px;border:1px solid #536667;background:#142126}
+.swatches button:before{display:block;content:'';background:var(--tone);height:100%;box-shadow:inset 0 3px #ffffff38,inset 0 -3px #0003}
+.swatches button[aria-pressed=true],.swatches button:hover{border-color:#ffe8b5;box-shadow:0 0 0 1px #ffe8b5}
+#garland{width:100%;height:auto;aspect-ratio:auto;cursor:default;touch-action:pan-y;margin:0 auto 15px}
+@media(max-width:780px){#baubles{grid-template-columns:1fr}}
+@media(max-width:380px){.filters a{font-size:12px}}
+#curtains{grid-template-columns:1fr}
+#curtains article{display:grid;grid-template-columns:3fr 2fr;grid-template-rows:auto 1fr}
+#curtains .row{grid-row:span 2}
+#curtains canvas{width:80%;max-width:510px;margin:auto}
+#curtains aside{width:18%;white-space:nowrap}
+#curtains footer{border:0;border-bottom:1px solid #36464b}
+#curtains .idea{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px;padding:20px 6%}
+#curtains label{display:flex;gap:7px;align-items:center;color:#b9ccc8;cursor:pointer}
+#curtains input{accent-color:#61806b}
+#curtains .intro{font-size:14px}
+@media(max-width:780px){
+  #curtains article{display:block}
+  #curtains .idea{gap:10px;padding:14px 5%}
+  .filters{overflow-x:auto}
+}
+
+#trees .row{padding:0}
+#trees canvas{width:100%}
+#trees aside{position:absolute;top:16px;right:16px;width:40px;font-size:10px;letter-spacing:0;white-space:nowrap;pointer-events:none}
+#trees aside img{width:38px;height:38px}
+#trees h3{font-size:18px}
+#trees .glowing .row{background:radial-gradient(ellipse at 50% 62%,#414032,#1c292f 75%)}
+#trees .idea{padding-top:14px}
+#tree-zoom{padding:8px 12px;border:1px solid #455b5d}
+.tree-header{margin-bottom:16px}
+@media(min-width:781px){#trees{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:780px){
+  #trees{grid-template-columns:1fr}
+  .filters{display:flex;flex-wrap:wrap}
+  .filters a{flex:auto;padding:10px 6px}
+}
+@media(max-width:550px){
+  .filters a{flex:1 0 22%}
+}
+#advent{grid-template-columns:repeat(2,minmax(0,1fr))}
+#advent .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#advent .tiles a{padding:0;max-width:46px}
+#advent .wreath-tile{width:100%;max-width:80px}
+#advent .wreath-tile:before,#advent .tiles a:before{display:none}
+#advent .tiles a:hover img{outline-color:#e3c18d}
+#advent .tiles span{grid-column:span 2;text-align:center}
+#advent footer{flex-wrap:wrap}
+#advent .lit canvas{filter:drop-shadow(0 6px 6px #10191e66)}
+#advent .lit .row{background:radial-gradient(ellipse at 38% 30%,#524637,#1c292f 72%)}
+@media(max-width:780px){#advent{grid-template-columns:1fr}}
+@media(max-width:900px){.filters a{padding-inline:7px}}
+#hearths .row{padding:0}
+#hearths canvas{width:100%}
+#hearths aside{position:absolute;top:15px;right:14px;width:40px;font-size:10px;letter-spacing:0;white-space:nowrap;pointer-events:none}
+#hearths aside img{width:38px;height:38px}
+#hearths .burning .row{background:radial-gradient(ellipse at 50% 62%,#61402c,#263237 55%,#1c292f 80%)}
+#tables footer,#bells footer,#stockings footer,#hearths footer{flex-wrap:wrap;gap:4px;padding:12px 4%}
+#tables h3,#bells h3,#stockings h3,#hearths h3{font-size:18px}
+#hearths .idea{color:#b5cbc7}
+#fire-toggle{padding:10px 16px;border:1px solid #816142;background:#4b3324;color:#ffddac}
+#fire-toggle:hover{background:#694731}
+@media(min-width:781px){#hearths{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:780px){#hearths{grid-template-columns:1fr}}
+.filters{flex-wrap:wrap}
+#tables .row{padding:0}
+#tables canvas{width:100%}
+#tables aside{position:absolute;top:11px;right:11px;width:32px;font-size:9px;white-space:nowrap;pointer-events:none}
+#tables aside img{width:30px}
+#glazing .row{padding:0;isolation:isolate}
+#glazing .row:before{content:'';position:absolute;inset:0;z-index:-1;background:center/cover url(data:image/png;base64,/*WINTER_VIEW*/);image-rendering:pixelated}
+#glazing.checker .row:before{background:conic-gradient(#394b57 25%,#293942 0 50%,#394b57 0 75%,#293942 0) 0 0/24px 24px}
+#glazing canvas{width:100%;filter:drop-shadow(0 3px 3px #0e162a55)}
+#glazing aside{display:none}
+#glazing footer{flex-wrap:wrap;gap:4px;padding:12px 4%}
+#glazing h3{font-size:clamp(16px,1.4vw,18px)}
+#glazing .idea{display:flex;gap:5px;padding:9px 4% 12px}
+#glazing button[aria-pressed=true]{background:#36564b;border-color:#62907b}
+#glass-bg{background:#24383e;border:1px solid #455b5d;color:#f6e8cd}
+@media(max-width:650px){.filters a{flex:1 0 30%}}
+#inventory{background:#c9c8c4;color:#373638;box-shadow:inset 4px 4px #fff,inset -4px -4px #686563;padding:0;width:min(94vw,510px);border:4px solid #131516;font:600 16px monospace}
+#inventory::backdrop{background:#08111699}
+#inventory .inside{padding:10px clamp(9px,3vw,18px) 16px}
+#inventory .title{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#inventory .close{color:inherit;font:700 23px monospace;padding:1px 7px;flex:none}
+#inventory .close:hover{background:#adaba6}
+#inventory h2{font:700 clamp(15px,3vw,19px) monospace}
+#inventory .slots{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px}
+#inventory .single{grid-template-columns:minmax(34px,11%);justify-content:center}
+#inventory .slots button{position:relative;display:grid;place-items:center;aspect-ratio:1;padding:2px;box-shadow:inset 2px 2px #383734,inset -2px -2px #fff;background:#8c8a86;touch-action:manipulation}
+#inventory .slots button:hover{background:#a9aaa9}
+#inventory .slots .picked,#inventory .slots button:focus-visible{outline:3px solid #fff1a7;outline-offset:-3px;background:#a49a79}
+#inventory .slots img{border:0;box-shadow:none;outline:none;width:88%;pointer-events:none}
+#inventory .slots span{position:absolute;bottom:2px;right:3px;color:white;font:700 clamp(12px,3vw,17px) monospace;text-shadow:2px 2px #272220}
+#inventory .slots button:nth-child(n+28){margin-top:8px}
+#inventory .caption{margin:14px 0 6px}
+#inventory .hint{font:500 13px/1.35 system-ui;margin-top:12px;min-height:2.7em}
+</style>
+<header>
+<div><small>Minecraft Christmas Furniture &amp; Decor</small><h1>Meble i ozdoby świąteczne</h1></div>
+<nav id="views" aria-label="Kąt widzenia modeli">
+<button aria-pressed="true">3D</button><button>Przód</button><button>Bok</button><button>Góra</button>
+</nav>
+</header>
+<div class="filters" role="navigation" aria-label="Kategorie">
+  <a href="#wszystko">Wszystko</a><a href="#meble">Meble</a><a href="#prezenty">Prezenty</a><a href="#lampki">Lampki</a><a href="#bombki">Bombki</a><a href="#zaslony">Zasłony</a><a href="#choinki">Choinki</a><a href="#adwent">Adwent</a><a href="#kominek">Kominek</a><a href="#skarpety">Skarpety</a><a href="#szklo">Szkło</a><a href="#dzwonki">Dzwonki</a><a href="#stoly">Stoły</a>
+</div>
+<div class="options" data-category="meble prezenty">
+<div class="intro">
+  <strong>PPM lub dotknięcie</strong> · Użyj mebla lub otwórz prezent. Przeciągnij, żeby obrócić model.
+</div>
+<div class="skins" aria-label="Skin gracza" data-category="meble">
+  <img id="avatar" alt=""><span id="skin-name" aria-live="polite"></span>
+  <button id="shuffle">Losuj skin</button>
+  <input id="skin-file" type="file" accept="image/png" hidden>
+  <button id="upload" title="Klasyczny skin 64 × 64">Wczytaj PNG</button>
+  <a id="save-skin" aria-label="Pobierz skin gracza">PNG</a>
+</div>
+</div>
+<main>
+<div data-category="stoly meble">
+  <h2 class="series" id="table-title">Seria 13 · Stoły świąteczne</h2>
+  <section id="tables" aria-labelledby="table-title"></section>
+  <p>PPM lub dotknięcie nakrywa stół albo sprząta zastawę. JSON zapisuje wybrany wariant.</p>
+</div>
+<div data-category="dzwonki">
+  <h2 class="series" id="bell-title">Seria 12 · Dzwonki świąteczne</h2>
+  <section id="bells" aria-labelledby="bell-title"></section>
+  <p>PPM lub dotknięcie wprawia dzwonek w ruch. Przeciągnij, żeby go obrócić. Dźwięk i animację odtwarza plansza.</p>
+</div>
+<div data-category="szklo">
+  <h2 class="series" id="glass-title">Seria 11 · Szkło ozdobne</h2>
+  <div class="light-options tree-header">
+    <div class="intro"><strong>PPM lub dotknięcie</strong> · Zmień szybę w blok. Przeciągnij, żeby obrócić model.</div>
+    <button id="glass-bg" aria-pressed="false">Pokaż szachownicę</button>
+  </div>
+  <section id="glazing" aria-labelledby="glass-title"></section>
+  <p>Szyba ma grubość 2/16 bloku. JSON i przezroczysta tekstura PNG 16 × 16 odpowiadają wybranej formie. Tło jest tylko na planszy.</p>
+</div>
+<div data-category="skarpety">
+  <h2 class="series" id="stocking-title">Seria 10 · Skarpety świąteczne</h2>
+  <section id="stockings" aria-labelledby="stocking-title"></section>
+  <p>PPM lub dotknięcie otwiera skarpetę. Każda mieści jeden stos. Zawartość jest widoczna jako prezent. JSON zapisuje wybrany wariant.</p>
+</div>
+<div data-category="kominek">
+  <h2 class="series" id="hearth-title">Seria 09 · Kominek i komin</h2>
+  <div class="light-options tree-header">
+    <div class="intro"><strong>PPM lub dotknięcie</strong> · Rozpal lub zgaś ogień. Dym pojawia się nad kominem.</div>
+    <button id="fire-toggle">Zgaś ogień</button>
+  </div>
+  <section id="hearths" aria-labelledby="hearth-title"></section>
+  <p>Przeciągnij model, żeby go obrócić. JSON zapisuje wybrany stan paleniska. Ruch płomieni i dymu widać na planszy.</p>
+</div>
+<div data-category="adwent">
+  <h2 class="series" id="advent-title">Seria 08 · Adwent</h2>
+  <section id="advent" aria-labelledby="advent-title"></section>
+  <p>PPM lub dotknięcie zmienia model. Przeciągnij, żeby go obrócić. Kliknij miniaturę tekstury, żeby pobrać PNG.</p>
+</div>
+<div data-category="choinki">
+  <h2 class="series" id="tree-title">Seria 07 · Choinki</h2>
+  <div class="light-options tree-header">
+    <div class="intro"><strong>PPM lub dotknięcie</strong> · Zapal lub zgaś lampki. Przeciągnij choinkę, żeby ją obrócić.</div>
+    <button id="tree-zoom" aria-pressed="true">Porównaj rozmiary</button>
+  </div>
+  <section id="trees" aria-labelledby="tree-title"></section>
+</div>
+<div data-category="zaslony">
+  <h2 class="series" id="curtain-title">Seria 06 · Zasłony na okno 2 × 2</h2>
+  <section id="curtains" aria-labelledby="curtain-title"></section>
+</div>
+<div data-category="bombki">
+  <h2 class="series" id="bauble-title">Seria 05 · Bombki · 2 rozmiary i 6 kolorów</h2>
+  <canvas id="garland" width="1600" height="270" role="img" aria-label="Duże i małe bombki we wszystkich sześciu kolorach na jednym sznurze"></canvas>
+  <section id="baubles" aria-labelledby="bauble-title"></section>
+  <p>Wybierz kolor pod modelem. Kliknij bombkę lub użyj PPM, żeby ją rozkołysać. Przeciągnij, żeby ją obrócić.</p>
+</div>
+<div id="models"></div>
+<p data-category="meble prezenty">Przeciągnij model, żeby go obrócić. Przycisk 3D przywraca widok początkowy.</p>
+<div data-category="lampki">
+  <h2 class="series">Seria 04 · 7 sznurów lampek</h2>
+  <div class="light-options">
+    <div class="intro"><strong>PPM lub dotknięcie</strong> · Zgaś lub zapal cały sznur.</div>
+    <button id="all">Zgaś wszystkie</button>
+  </div>
+  <div class="strands">
+    <div id="ideas"><div><h3>Propozycje</h3>6 bloków między hakami</div></div>
+    <div id="village"><div><h3>W wiosce</h3>Ta sama skala</div></div>
+  </div>
+  <p>Sznury to przykłady na planszy. Zwis sznura jest uproszczony. Przełączanie światła to propozycja interakcji.</p>
+</div>
+</main>
+<dialog id="inventory" aria-labelledby="inv-title">
+  <div class="inside">
+    <div class="title"><h2 id="inv-title"></h2><button class="close" aria-label="Zamknij">×</button></div>
+    <div class="slots container-slots" role="group" aria-labelledby="inv-title"></div>
+    <div class="caption">Ekwipunek</div>
+    <div class="slots pack-slots" role="group" aria-label="Ekwipunek gracza"></div>
+    <div class="hint" aria-live="polite"></div>
+  </div>
+</dialog>
+<template>
+<article>
+  <div class="row"><canvas tabindex="0" width="544" height="544"></canvas><aside><img width="16" alt="">16 × 16</aside><output aria-live="polite"></output></div>
+  <footer><h3></h3><div><a>JSON</a><a>PNG</a></div></footer>
+  <div class="idea"></div>
+</article>
+</template>
+<script>
+/*RENDER*/
+/*LIGHTS*/
+/*MOTION*/
+const loot=/*LOOT*/;
+/*INVENTORY*/
+const series=/*ITEMS*/;
+const ornaments=/*ORNAMENTS*/;
+const hearths=document.getElementById('hearths'),fireToggle=document.getElementById('fire-toggle');
+const fireViews=[];
+let burning=true;
+fireToggle.onclick=()=>{
+  burning=!burning;
+  fireToggle.textContent=burning?'Zgaś ogień':'Rozpal ogień';
+  for(const update of fireViews)update(true);
+};
+const treeZoom=document.getElementById('tree-zoom');
+treeZoom.onclick=()=>{
+  const zoom=treeZoom.ariaPressed!=='true';
+  treeZoom.ariaPressed=String(zoom);
+  treeZoom.textContent=zoom?'Porównaj rozmiary':'Powiększ modele';
+};
+const buttons=[...document.querySelectorAll('nav button')];
+function select(index) {
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+}
+function giftPreview(card,canvas,name) {
+  const button=document.createElement('button'), output=card.querySelector('output');
+  button.textContent='Otwórz prezent';
+  card.querySelector('.idea').append(button);
+  canvas.setAttribute('aria-label',name+' prezent. Enter otwiera, strzałki obracają.');
+  async function open(){
+    if(button.disabled || card.classList.contains('opened'))return;
+    const keyboard=document.activeElement===canvas || document.activeElement===button;
+    button.disabled=true;
+    const reward=loot[Math.floor(Math.random()*loot.length)];
+    const icon=new Image();
+    icon.alt='';
+    icon.src='data:image/png;base64,'+reward.png;
+    if(!reducedMotion.matches){
+      await canvas.animate([
+        {transform:'none'},
+        {transform:'translateY(3%) rotate(-5deg)',offset:.23},
+        {transform:'translateY(-6%) rotate(5deg)',offset:.55},
+        {transform:'translateY(-6%) rotate(-3deg)',offset:.74},
+        {transform:'translateY(4%) scale(.1)',opacity:0}
+      ],{duration:420,easing:'ease-in-out'}).finished;
+    }
+    output.replaceChildren(icon,reward.name);
+    card.classList.add('opened');
+    button.disabled=false;
+    button.textContent='Nowy prezent';
+    if(keyboard && document.activeElement===document.body)button.focus({preventScroll:true});
+  }
+  button.onclick=()=>{
+    if(!card.classList.contains('opened'))return open();
+    card.classList.remove('opened');
+    output.replaceChildren();
+    button.textContent='Otwórz prezent';
+  };
+  return open;
+}
+async function readPixels(image){
+  await image.decode();
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=16;
+  const ctx=tile.getContext('2d');
+  ctx.drawImage(image,0,0);
+  const rgba=ctx.getImageData(0,0,16,16).data;
+  return Array.from({length:256},(_,i)=>rgba[i*4+3]?rgba.subarray(i*4,i*4+3):null);
+}
+async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,tree,textures,alternate,hearth,stocking,pane,block,bell,dining},section){
+  const card=document.querySelector('template').content.firstElementChild.cloneNode(true);
+  const canvas=card.querySelector('canvas'), image=card.querySelector('img');
+  const [jsonLink,pngLink]=card.querySelectorAll('a');
+  const panel=card.querySelector('.idea');
+  card.querySelector('h3').textContent=name;
+  function setJson(model,jsonId){
+    if(jsonLink.href)URL.revokeObjectURL(jsonLink.href);
+    jsonLink.href=URL.createObjectURL(new Blob([JSON.stringify(model,null,2)+'\n'],{type:'application/json'}));
+    jsonLink.download=jsonId+'.json';
+  }
+  function setFiles(id,png,model,label,jsonId=id){
+    canvas.setAttribute('aria-label',label+' w 3D. Enter uruchamia animację, strzałki obracają.');
+    image.alt='Tekstura • '+label;
+    setJson(model,jsonId);
+    pngLink.download=id+'.png';
+    pngLink.href=image.src='data:image/png;base64,'+png;
+    for(const a of [jsonLink,pngLink]){
+      a.setAttribute('aria-label','Pobierz '+a.textContent+' • '+label);
+    }
+  }
+  let pixels,open,updateCurtain,lightButton;
+  const advent=!!alternate;
+  const slots=storageBoard.slots(id);
+  const filled=()=>Boolean(slots[0]);
+  let yaw,elevation,drag,t=(opened||tree||advent||(stocking&&filled()))?1:0,hem=t,target=t,frame;
+  const isBauble=variants && !opened;
+  const windowBox=opened && document.createElement('input');
+  if(pane){
+    let current;
+    const forms=[pane,block];
+    const choose=form=>{
+      if(form===current)return;
+      current=form;
+      quads=form.quads;
+      setFiles(form.id,png,form.model,name+' · '+(form===pane?'szyba':'blok'));
+      forms.forEach((v,i)=>panel.children[i].ariaPressed=String(v===form));
+      if(pixels)show(yaw,elevation);
+    };
+    for(const form of forms){
+      const b=document.createElement('button');
+      b.textContent=form===pane?'Szyba':'Blok';
+      b.onclick=()=>choose(form);
+      panel.append(b);
+    }
+    open=()=>choose(current===pane?block:pane);
+    choose(pane);
+    section.append(card);
+    pixels=await readPixels(image);
+    pitch=.22;
+  }else if(variants){
+    const swatches=document.createElement('div'), label=document.createElement('span');
+    swatches.className='swatches';
+    label.setAttribute('aria-live','polite');
+    panel.append(swatches,label);
+    let current;
+    if(opened){
+      const slide=document.createElement('button'), option=document.createElement('label');
+      slide.onclick=toggle;
+      windowBox.type='checkbox';
+      windowBox.checked=true;
+      windowBox.onchange=()=>{updateCurtain();paint()};
+      option.append(windowBox,'Dodaj szkło do modelu');
+      const tip=document.createElement('div');
+      tip.className='intro';
+      tip.textContent='Kliknij zasłony lub użyj PPM, żeby je przesunąć. JSON zawiera wybraną pozycję i opcjonalnie szkło z Minecrafta.';
+      panel.replaceChildren(label,swatches,slide,option,tip);
+      updateCurtain=()=>{
+        slide.textContent=target?'Zasuń zasłony':'Rozsuń zasłony';
+        choose(current);
+      };
+      slide.textContent='Zasuń zasłony';
+    }
+    function choose(variant){
+      current=variant;
+      const {id,colour,png,skin}=variant;
+      const state=opened?(target?'rozsunięte':'zasunięte'):(variants===ornaments.large.variants?'10/16':'6/16')+' bloku';
+      label.textContent=colour+' · '+state;
+      const poseModel=opened && target?opened.model:model;
+      const selected={...poseModel,textures:{...model.textures,skin}};
+      let jsonId=opened&&target?id+'_open':id;
+      if(windowBox?.checked){
+        selected.textures.glass='minecraft:block/glass';
+        selected.elements=[...poseModel.elements,...glass.elements];
+        jsonId+='_glass';
+      }
+      setFiles(id,png,selected,name+' · '+label.textContent,jsonId);
+      pixels=variant.pixels;
+      [...swatches.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(variants[i]===variant)));
+    }
+    for(const variant of variants){
+      const b=document.createElement('button');
+      b.title=variant.colour;
+      b.setAttribute('aria-label',name+' · '+variant.colour);
+      b.style.setProperty('--tone',variant.swatch);
+      b.onclick=()=>{choose(variant);paint()};
+      swatches.append(b);
+    }
+    choose(variants[0]);
+    section.append(card);
+  }else{
+    setFiles(id,png,model,name);
+    if(id.startsWith('gift_'))open=giftPreview(card,canvas,name);
+    else if(dining){
+      card.querySelector('h3').textContent=name+' · '+dining.size;
+      lightButton=document.createElement('button');
+      lightButton.onclick=toggle;
+      panel.append(lightButton);
+    }else if(bell){
+      const ring=document.createElement('button');
+      ring.textContent='Zadzwoń';
+      ring.setAttribute('aria-label','Zadzwoń · '+name);
+      ring.onclick=toggle;
+      panel.append(ring);
+    }else if(slots){
+      const access=document.createElement('button');
+      function refresh(){
+        access.textContent=(stocking?'Otwórz skarpetę':'Otwórz kufer')+' · '+slots.filter(Boolean).length+'/'+slots.length;
+        if(stocking)setJson(filled()?stocking.filled:model,filled()?id+'_filled':id);
+      }
+      refresh();
+      access.onclick=toggle;
+      panel.append(access);
+      canvas.setAttribute('aria-label',name+'. Enter otwiera ekwipunek, strzałki obracają model.');
+      open=()=>{
+        if(!stocking)animate(1);
+        storageBoard.show(id,stocking?'Skarpeta · '+name:name,refresh,()=>{
+          const next=stocking&&filled()?1:0;
+          if(next!==target)animate(next);
+        });
+      };
+    }else if(hearth){
+      panel.textContent=hearth.fire?'3 × '+hearth.height/16+' bloki'+(hearth.stack?' · w tym komin':''):'1 × 1 blok';
+    }else if(advent){
+      lightButton=document.createElement('button');
+      lightButton.onclick=toggle;
+      panel.append(lightButton);
+      const aside=card.querySelector('aside');
+      if(textures){
+        aside.className='tiles';
+        const caption=document.createElement('span');
+        caption.textContent='16 × 16';
+        aside.replaceChildren();
+        const labels={fir_needles:'Igliwie',winter_red_fabric:'Czerwień',brass_trim:'Mosiądz',cream_fabric:'Kremowy wosk',flame:'Płomień'};
+        for(const tile of textures){
+          const a=document.createElement('a'),img=new Image();
+          a.href=img.src='data:image/png;base64,'+tile.png;
+          a.download=tile.name+'.png';
+          img.alt=a.title='Pobierz PNG · '+labels[tile.name];
+          a.append(img);
+          aside.append(a);
+        }
+        aside.append(caption);
+        pngLink.remove();
+      }else{
+        const a=pngLink.cloneNode();
+        a.style.padding='0';
+        a.className='wreath-tile';
+        image.replaceWith(a);
+        a.append(image);
+      }
+    }else if(tree){
+      card.querySelector('h3').textContent=name+' · '+(tree.height===16?'1 blok':tree.height/16+' bloki');
+      lightButton=document.createElement('button');
+      lightButton.onclick=toggle;
+      panel.append(lightButton);
+    }else panel.textContent=idea;
+    section.append(card);
+    if(!textures)pixels=await readPixels(image);
+  }
+  if(hearth)fireViews.push(changed=>{
+    if(changed && hearth.fire)setJson(burning?model:hearth.cold,burning?id:id+'_unlit');
+    paint();
+  });
+  if(tree)treeZoom.addEventListener('click',()=>paint());
+  const angle=dining ? -.5 : bell ? -.35 : pane ? -.4 : stocking ? .32 : hearth ? .43 : advent?(textures ? .52 : .30):opened ? .22 : tree ? .42 : .54;
+  const angles=[[angle,pitch],[0,0],[Math.PI/2,0],[0,Math.PI/2]];
+  function paint(){
+    const size=hearth?384:t>0 && t<1 ? 320 : 544;
+    if(canvas.width!==size)canvas.width=canvas.height=size;
+    const lit=id==='spruce_floor_lamp' && t>.35;
+    card.classList.toggle('lit',lit);
+    if(dining){
+      lightButton.textContent=target?'Sprzątnij stół':'Nakryj stół';
+      const {top}=dining;
+      const dishes=t?moveFaces(dining.settings,(x,y,z)=>[x,top+(y-top)*t+7*t*(1-t),z]):[];
+      renderModel(canvas,quads.concat(dishes),yaw,elevation,()=>pixels,false,false,dining.frame);
+    }else if(bell){
+      renderModel(canvas,bellPose(quads,bell,t),yaw,elevation,()=>pixels,false,false,{center:[8,8,8],span:19});
+    }else if(stocking){
+      const parcel=t?moveFaces(stocking.parcel,(x,y,z)=>{
+        const k=Math.min(1,t*2);
+        return [6.5+(x-6.5)*k,13+(y-13)*k+2.25*Math.sin(Math.PI*t),2.5+(z-2.5)*k];
+      }):[];
+      renderModel(canvas,quads.concat(parcel),yaw,elevation,()=>pixels,false,false,{center:[8,8,2.5],span:19});
+    }else if(hearth){
+      card.classList.toggle('burning',hearth.fire&&burning);
+      paintHearth(canvas,quads,pixels,hearth,yaw,elevation,burning,reducedMotion.matches?420:performance.now());
+    }else if(advent){
+      const candles=id==='advent_candles';
+      card.classList.toggle('lit',candles&&t>.25);
+      lightButton.textContent=candles?(target?'Zgaś świece':'Zapal świece'):(target?'Zdejmij kokardę':'Załóż kokardę');
+      const fixed=candles?{center:[8,7.5,8],span:18}:null;
+      renderModel(canvas,adventPose(id,quads,t),yaw,elevation,key=>material(key,pixels),false,false,fixed);
+    }else if(tree){
+      lightButton.textContent=target?'Zgaś lampki':'Zapal lampki';
+      card.classList.toggle('glowing',t>.5);
+      const zoom=treeZoom.ariaPressed==='true';
+      const fixed=zoom?null:{center:[8,tree.base+24,8],span:53};
+      const glow=pixels.map(px=>Array.from(px,c=>c*(.40+.42*t)));
+      const needles=pixels.slice(), mask=Array(256).fill([0,0,0]);
+      for(const i of tree.lights){
+        needles[i]=Array.from(pixels[i],c=>c*(.35+1.24*t));
+        mask[i]=glow[i];
+      }
+      const faces=quads.map(([q,lit,uv])=>lit?[q,t>.35,[1,...uv.slice(1)]]:[q,0,uv]);
+      renderModel(canvas,faces,yaw,elevation,key=>key?glow:needles,false,false,fixed);
+      if(t){
+        const halo=document.createElement('canvas');
+        halo.width=halo.height=size;
+        renderModel(halo,faces,yaw,elevation,key=>key?glow:mask,false,false,fixed);
+        const ctx=canvas.getContext('2d');
+        ctx.save();
+        ctx.globalCompositeOperation='lighter';
+        ctx.globalAlpha=.24*t;
+        ctx.filter='blur('+Math.round(size/45)+'px)';
+        ctx.drawImage(halo,0,0);
+        ctx.restore();
+      }
+    }else if(opened){
+      // The top follows the rings. The hem trails slightly while the cloth moves.
+      const moving=quads.map(([q,lit,uv],i)=>{
+        const end=opened.quads[i][0];
+        return [q.map((v,k)=>{
+          const height=(q[k-k%3+1]+4)/36;
+          const u=hem+(t-hem)*height;
+          return v+(end[k]-v)*u;
+        }),lit,uv];
+      });
+      if(windowBox.checked)moving.push(...glass.quads);
+      renderModel(canvas,moving,yaw,elevation,key=>material(key,pixels),false,false,{center:[8,14,8],span:39});
+    }else if(isBauble){
+      const angle=Math.sin(t*5*Math.PI)*.34*(1-t)**2, c=Math.cos(angle), s=Math.sin(angle);
+      const swung=moveFaces(quads,(x,y,z)=>[8+(x-8)*c-(y-16)*s,16+(x-8)*s+(y-16)*c,z]);
+      renderModel(canvas,swung,yaw,elevation,()=>pixels,false,false,{center:[8,9,8],span:16});
+    }else renderModel(canvas,pose(id,quads,t),yaw,elevation,key=>material(key,pixels));
+  }
+  if(['spruce_bed','spruce_chair','spruce_armchair','spruce_bench','spruce_stool','spruce_sofa'].includes(id)){
+    skinViews.add(()=>{if(t)paint()});
+  }
+  function toggle(){
+    if(hearth)return fireToggle.click();
+    if(open)return open();
+    if(bell)ringBell(bell.hz);
+    animate(1-target);
+  }
+  function animate(next){
+    cancelAnimationFrame(frame);
+    const oneShot=isBauble||bell;
+    if(oneShot){t=0;target=1}
+    else target=next;
+    if(opened)updateCurtain();
+    if(dining)setJson(target?dining.laid:model,target?id+'_set':id);
+    if(advent)setJson(target?model:alternate.model,target?id:alternate.id);
+    const start=performance.now(),from=t,fromHem=hem;
+    const duration=reducedMotion.matches ? 0 : (oneShot?1500:opened?850:510)*Math.abs(target-from);
+    function draw(now){
+      const f=duration ? Math.min(1,Math.max(0,(now-start)/duration)) : 1;
+      const ease=f*f*(3-2*f);
+      t=oneShot ? (f===1?0:f) : f===1 ? target : from+(target-from)*ease;
+      if(opened)hem=f===1 ? target : fromHem+(target-fromHem)*(ease-.10*Math.sin(Math.PI*f)**2);
+      paint();
+      if(f<1)frame=requestAnimationFrame(draw);
+    }
+    frame=requestAnimationFrame(draw);
+  }
+  function show(x,y){
+    yaw=x;
+    elevation=Math.max(-Math.PI/2,Math.min(Math.PI/2,y));
+    paint();
+  }
+  buttons.forEach((b,i)=>b.addEventListener('click',()=>{select(i);show(...angles[i])}));
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);
+    drag=[e.clientX,e.clientY,yaw,elevation];
+  };
+  canvas.onpointermove=e=>{
+    if(!drag)return;
+    if(!drag.moved && Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5)return;
+    drag.moved=true;
+    select(-1);
+    show(drag[2]+(e.clientX-drag[0])*.016,drag[3]-(e.clientY-drag[1])*.016);
+  };
+  canvas.onlostpointercapture=()=>drag=null;
+  canvas.onpointerup=e=>{
+    if(!drag || drag.moved)return;
+    if(e.button===0 || e.button===2)toggle();
+  };
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      if(!e.repeat)toggle();
+      return;
+    }
+    const d={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,.15],ArrowDown:[0,-.15]}[e.key];
+    if(!d)return;
+    e.preventDefault();
+    select(-1);
+    show(yaw+d[0],elevation+d[1]);
+  };
+  show(...angles[0]);
+}
+async function showOrnaments(){
+  const groups=[ornaments.large,ornaments.small];
+  await Promise.all(Object.values(ornaments).flatMap(g=>g.variants.map(async variant=>{
+    const img=new Image();
+    img.src='data:image/png;base64,'+variant.png;
+    variant.pixels=await readPixels(img);
+  })));
+  create(ornaments.curtain,document.getElementById('curtains'));
+  const faces=[], textures=[Array(256).fill([47,69,55])];
+  const sag=x=>6*((x/66)**2-1);
+  for(let x=-66;x<66;x+=3){
+    for(const face of unitCube){
+      const q=face.map((v,i)=>i%3===0?x+v*3:i%3===1?sag(x+face[i-1]*3)+v*.6-.3:v*.6-.3);
+      faces.push([q,0,[0,0,0,1,1]]);
+    }
+  }
+  for(const [j,g] of groups.entries()){
+    create(g,document.getElementById('baubles'));
+    g.variants.forEach(({pixels},i)=>{
+      const x=(i*2+j-5.5)*11, key=textures.push(pixels)-1;
+      const moved=moveFaces(g.quads,(u,v,w)=>[u-8+x,v-16+sag(x),w-8]);
+      for(const [q,lit,[, ...uv]] of moved)faces.push([q,lit,[key,...uv]]);
+    });
+  }
+  renderModel(document.getElementById('garland'),faces,.12,.1,id=>textures[id]);
+}
+showOrnaments();
+const glazing=document.getElementById('glazing'),glassBg=document.getElementById('glass-bg');
+glassBg.onclick=()=>{
+  const checker=glazing.classList.toggle('checker');
+  glassBg.ariaPressed=String(checker);
+  glassBg.textContent=checker?'Pokaż krajobraz':'Pokaż szachownicę';
+};
+for(const item of /*GLAZING*/)create(item,glazing);
+for(const item of /*TABLES*/)create(item,document.getElementById('tables'));
+for(const item of /*BELLS*/)create(item,document.getElementById('bells'));
+for(const item of /*STOCKINGS*/)create(item,document.getElementById('stockings'));
+for(const item of /*HEARTHS*/)create(item,hearths);
+let fireTimer;
+new IntersectionObserver(([entry])=>{
+  clearInterval(fireTimer);
+  if(entry.isIntersecting)fireTimer=setInterval(()=>{
+    if(burning&&!document.hidden&&!reducedMotion.matches)for(const update of fireViews)update(false);
+  },140);
+}).observe(hearths);
+for(const item of /*ADVENT*/)create(item,document.getElementById('advent'));
+for(const tree of /*TREES*/)create(tree,document.getElementById('trees'));
+function filterCollection(){
+  const links=[...document.querySelectorAll('.filters a')];
+  const current=links.find(link=>link.hash===location.hash) || links[0];
+  const category=current.hash.slice(1);
+  for(const link of links){
+    if(link===current)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  document.getElementById('views').hidden=category==='lampki';
+  for(const el of document.querySelectorAll('[data-category]')){
+    el.hidden=category!=='wszystko' && !el.dataset.category.split(' ').includes(category);
+  }
+}
+window.addEventListener('hashchange',filterCollection);
+filterCollection();
+randomSkin().then(()=>{
+for(let n=series.length;n>0;n--){
+  const items=series[n-1], title=document.createElement('h2'), section=document.createElement('section');
+  title.className='series';
+  title.id='series'+n;
+  const gifts=items[0].id.startsWith('gift_'), label=gifts?'prezentów':'mebli';
+  title.dataset.category=section.dataset.category=gifts?'prezenty':'meble';
+  title.textContent='Seria '+String(n).padStart(2,'0')+' · '+items.length+' '+label;
+  section.setAttribute('aria-labelledby',title.id);
+  if(items.length%4===0) section.className='wide';
+  document.getElementById('models').append(title,section);
+  items.forEach(item=>create(item,section));
+}
+filterCollection();
+});
+</script>
+</html>

@@ -9,6 +9,7 @@
 | [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 | [Snowbound](mods/snowbound) | Host and players | [`tools/snowbound pack`](mods/snowbound#build-and-test) |
+| [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
 
 ## Install
 
@@ -64,6 +65,14 @@ Raise huskies and reindeer, hitch a team and steer a sled over snow and ice.
 Bring a chest along or take a passenger.
 
 ![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
+
+## [Minecraft Christmas Furniture & Decor](mods/christmasdecor)
+
+Build a holiday cabin with 76 Creative blocks. Set the table, light the
+fireplace and ring the bells. Run `tools/christmasdecor models` for the
+standalone model collection and interactive offline gallery.
+
+![Spruce furniture and Christmas decorations in a cabin](docs/christmasdecor.png)
 
 ## License
 
