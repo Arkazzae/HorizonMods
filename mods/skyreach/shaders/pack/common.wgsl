@@ -19,6 +19,10 @@ const M_PLANT_TOP: u32 = 18u;
 const M_VINE_STILL: u32 = 19u;
 const M_MOSS: u32 = 20u;
 const M_TINTED_GLASS: u32 = 21u;
+const M_CLEAR_GLASS: u32 = 22u;
+const M_LANTERN: u32 = 23u;
+const M_SOUL_LANTERN: u32 = 24u;
+const M_SEA_LANTERN: u32 = 25u;
 
 // The number whose look a surface has. Moss blocks are plain ground, they only must not be taken for leaves.
 fn looks_like(material: u32) -> u32 {
@@ -26,7 +30,8 @@ fn looks_like(material: u32) -> u32 {
         case M_GLOW_HANGING, M_GLOW_STILL: { return M_GLOW_PLANT; }
         case M_PLANT_TOP: { return M_PLANT; }
         case M_VINE_STILL: { return M_LEAVES; }
-        case M_MOSS: { return 0u; }
+        case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN: { return M_LAMP; }
+        case M_MOSS, M_CLEAR_GLASS: { return 0u; }
         default: { return material; }
     }
 }

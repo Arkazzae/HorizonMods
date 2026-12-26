@@ -1,4 +1,5 @@
 schema = 1
+blocks = true
 id = "skyreach"
 name = "Skyreach"
 version = "0.1.0"
@@ -86,11 +87,43 @@ moon = false
 stars = false
 sun_path_rotation = 0.0
 
+[[resource]]
+name = "local_sources"
+buffer = 16000
+element = "atomic<u32>"
+keep = "world"
+
+[[resource]]
+name = "local_light"
+format = "rgba16float"
+size = [320, 600]
+keep = "world"
+
+[[before_world]]
+file = "lamps_clear.wgsl"
+dispatch = [4000, 1, 1]
+workgroup = [64, 1, 1]
+writes = ["local_sources"]
+
+[[before_world]]
+file = "lamps_collect.wgsl"
+files = ["local_lamps.wgsl"]
+dispatch = [72, 72, 72]
+workgroup = [8, 4, 4]
+writes = ["local_sources"]
+
+[[before_world]]
+file = "lamps_visible.wgsl"
+files = ["local_lamps.wgsl"]
+dispatch = [40, 40, 40]
+workgroup = [8, 4, 4]
+writes = ["local_sources", "local_light"]
+
 [material]
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "ice.wgsl", "damp.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "ice.wgsl", "damp.wgsl"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -98,8 +131,8 @@ files = ["waves.wgsl"]
 
 [entity]
 file = "entity.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "lamp_tint_previous"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous"]
 
 [weather]
 file = "weather.wgsl"
@@ -740,8 +773,24 @@ id = "red_flame"
 sprites = ["block/redstone_torch"]
 
 [[materials]]
+id = 22
+sprites = ["block/glass", "block/*_stained_glass", "block/glass_pane_top", "block/*_stained_glass_pane_top"]
+
+[[materials]]
+id = 23
+sprites = ["block/lantern", "block/*copper_lantern", "block/glowstone", "block/redstone_lamp_on"]
+
+[[materials]]
+id = 24
+sprites = ["block/soul_lantern"]
+
+[[materials]]
+id = 25
+sprites = ["block/sea_lantern"]
+
+[[materials]]
 id = 5
-sprites = ["block/*torch*", "block/*lantern*", "block/*candle*_lit", "block/glowstone", "block/shroomlight", "block/end_rod", "block/*froglight*", "block/redstone_lamp_on"]
+sprites = ["block/*torch*", "block/*candle*_lit", "block/shroomlight", "block/end_rod", "block/*froglight*"]
 
 [[lights]]
 color = [0.36, 0.86, 1.0]

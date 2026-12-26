@@ -58,6 +58,37 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
     return max(0.0, lamp - distance * slope / 15.0);
 }
 
+// The first plane stores visible light. The second stores the sum of its
+// directions and the weight that solid blocks intercepted.
+fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
+    let y = floor(at.y);
+    let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
+    let size = vec2<f32>(320.0, 600.0);
+    let a = uv + 40.0 * vec2<f32>(y % 8.0, floor(y / 8.0));
+    let b = uv + 40.0 * vec2<f32>((y + 1.0) % 8.0, floor((y + 1.0) / 8.0));
+    return mix(textureSampleLevel(local_light, noise_sampler, a / size, 0.0),
+        textureSampleLevel(local_light, noise_sampler, b / size, 0.0), fract(at.y));
+}
+
+fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, base: Source) -> Source {
+    let at = position + (frame.camera_position - local_corner()) + normal * 0.5 - 0.5;
+    let edge = min(at, vec3<f32>(39.0) - at);
+    let fade = smoothstep(0.0, 5.0, min(edge.x, min(edge.y, edge.z)));
+    if fade <= 0.0 { return base; }
+    let dir = local_sample(at, 200.0);
+    if dir.w <= 0.0 { return base; }
+    let light = local_sample(at, 0.0);
+    let weight = max(light.a, 0.0001);
+    let hue = horizon_decode(light.rgb / weight);
+    // Estimate incidence on the face half a block back from the sample.
+    let slope = dot(normal, dir.xyz) / weight;
+    let incidence = saturate((slope + 0.1 * (1.0 - saturate(slope)) + 0.4 + soft) / (1.4 + soft));
+    let energy = max(0.0, sqrt(min(light.a, 1.0)) - 0.0333 * saturate(slope)) * 0.84;
+    let take = fade * smoothstep(0.0, 0.04, dir.w) * smoothstep(0.0, 0.01, light.a);
+    return Source(mix(base.color, hue, take), mix(base.level, energy, take),
+        mix(base.turned, incidence, take), max(base.share, take));
+}
+
 // Horizon stores the sum of squared radial falloffs in the alpha channel.
 // Its slope along the normal estimates the light facing the surface, even
 // when the emitter is behind the camera.
@@ -119,7 +150,7 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         if weights <= 0.0 { return NO_SOURCE; }
         return Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
     }
-    let base = grid_light(position, normal, level, soft, field);
+    let base = screened(position, normal, soft, grid_light(position, normal, level, soft, field));
     if weights <= 0.0 { return base; }
     let take = sum.share * smoothstep(0.0, 0.08, sum.level / weights);
     return Source(mix(base.color, sum.color / weights, take), mix(base.level, sum.level / weights, take),
@@ -136,7 +167,7 @@ struct Traced {
     share: f32,
     // How much the ray budget may have missed, from zero to one.
     missed: f32,
-    // Level of the strongest visible light after distance falloff.
+    // Combined visible light level after distance falloff.
     radial: f32,
 }
 

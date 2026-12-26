@@ -326,10 +326,48 @@ across the two pools of light. Use `--export /path/to/frames` in place
 of `--socket` to recheck a recording. Repeat with ray tracing on.
 
 At the standard Overworld build height, Skyreach reads Horizon's light
-volume for lamps outside the view. Block light measured on nearby surfaces
-limits how far the light extends through corners. This is approximate.
-A lamp behind a thin wall can still affect an already lit room. Ray tracing
-checks the path from the surface to each selected lamp.
+volume for lamps outside the view. Near the player it also checks the
+blocks between a surface and nearby lanterns, sea lanterns, glowstone and
+lit redstone lamps. A 40-block cube stores visible light and its direction.
+Each eight-block region tracks up to 32 sources. When the ray budget is
+full, one ray can check the strongest lamp visible from the local cell.
+
+The grid treats partial blocks as whole cells. Glass lets light through
+and tinted glass blocks it. Slabs, fences, other light sources and
+resource packs that replace lamp sprites can give different results.
+Beyond the grid, light can still cross a thin wall.
+
+### Two lit rooms
+
+Use the same world settings as the turn test. Start with two rooms
+separated by one block of white concrete.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 11 177 6 minecraft:white_concrete
+fill -6 171 -6 4 176 4 minecraft:air
+fill 6 171 -6 10 176 4 minecraft:air
+setblock 0 171 1 minecraft:lantern
+```
+
+Set the camera with `horizon-ctl camera pose 0.5 174 -5.5 0 9 --fov 70`.
+Hide the HUD. Wait at least two seconds after each change and capture
+`lantern-<scene>.png` at 16:9.
+
+| Scene | Change |
+| --- | --- |
+| alone | Initial room |
+| single | `setblock 6 171 1 minecraft:soul_lantern` |
+| panel | `fill 6 172 -2 6 175 2 minecraft:sea_lantern` |
+| tint | `fill 5 171 -6 5 176 4 minecraft:tinted_glass` |
+| clear | `fill 5 171 -6 5 176 4 minecraft:glass` |
+| closed | `fill 5 171 -6 5 176 4 minecraft:white_concrete` |
+
+Empty the second room with `fill 6 171 -6 10 176 4 minecraft:air`.
+Swap the lantern types and repeat with `soul_lantern-<scene>.png`.
+Run `python3 mods/skyreach/shaders/tools/check_lamp_rooms.py /path/to/shots`
+for each ray tracing setting. Only the clear glass should let the panel
+change the colour of the floor, rear wall and ceiling.
 
 ### Fog in custom dimensions
 

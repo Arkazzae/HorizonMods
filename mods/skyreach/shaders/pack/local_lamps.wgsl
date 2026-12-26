@@ -1,0 +1,20 @@
+// Five 8-block bins per axis, centred on the camera's current bin. Each
+// list includes the lamps within reach of any block in it.
+const BIN_LIMIT: u32 = 32u;
+fn bin_start(bin: vec3<i32>) -> u32 {
+    return u32(bin.x + 5 * bin.y + 25 * bin.z) * BIN_LIMIT;
+}
+
+fn local_corner() -> vec3<f32> {
+    return floor(frame.camera_position / 8.0) * 8.0 - 16.0;
+}
+
+fn local_tint(id: u32) -> vec3<f32> {
+    if id == M_SOUL_LANTERN { return vec3<f32>(0.36, 0.86, 1.0); }
+    if id == M_SEA_LANTERN { return vec3<f32>(0.62, 0.95, 1.0); }
+    return vec3<f32>(1.0, 0.84, 0.57);
+}
+
+fn local_texel(pos: vec3<i32>) -> vec2<i32> {
+    return pos.xz + vec2<i32>(pos.y % 8, pos.y / 8) * 40;
+}
