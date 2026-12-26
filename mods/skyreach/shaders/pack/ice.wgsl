@@ -1,7 +1,7 @@
 // Ice of the frozen bay and of the floes, seen from above under the open sky. The texture of the game repeats in every
 // block, which shows badly on a sheet a thousand blocks wide, so here the ice gets the marks real ice has: clear ice with
 // the dark sea under it, cracks and bubbles frozen inside, and snow the wind has laid down in drifts. All of it is drawn in
-// the texels of the game. Ice in caves and in walls keeps its own texture.
+// the texels of the game. Only the snow cover depends on the sky reaching the ice.
 
 struct Ice {
     color: vec3<f32>,
@@ -43,11 +43,15 @@ fn cracks(at: vec2<f32>, size: f32, width: f32, broken: f32) -> f32 {
 
 // The side of a floe: what the sun leaves of its light after a way through ice. Deeper is darker, the edge on top is
 // frosted. The light of the sky adds the blue, so the ice itself leans towards green.
-fn floe_side(input: MaterialInput) -> vec3<f32> {
+fn floe_side(input: MaterialInput, sky: f32) -> vec3<f32> {
     let down = saturate(SEA_LEVEL - world(input.position).y);
     let own = luma(input.albedo.rgb) / 0.45;
     let deep = mix(vec3<f32>(0.26, 0.53, 0.64), vec3<f32>(0.05, 0.23, 0.32), sqrt(down)) * mix(1.0, own, 0.5);
-    return mix(deep, vec3<f32>(0.56, 0.78, 0.84), smoothstep(0.22, 0.10, down) * 0.5);
+    let frosted = mix(deep, vec3<f32>(0.56, 0.78, 0.84), smoothstep(0.22, 0.10, down) * 0.5);
+    let p = world(input.position);
+    let plane = select(p.xy, p.zy, abs(input.normal.x) > 0.5);
+    let veins = textureSampleLevel(noise, noise_sampler, plane * vec2<f32>(0.06, 0.15), 0.0).g;
+    return mix(vec3<f32>(0.10, 0.28, 0.39) * (0.72 + veins * 0.60), frosted, sky);
 }
 
 // How high the snow lies on the ice; below 0 it is bare. Drifts are long along the wind that brought them.
@@ -90,7 +94,7 @@ fn bubbles(at: vec2<f32>, shift: vec2<f32>) -> f32 {
     return sum;
 }
 
-fn open_ice(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>) -> Ice {
+fn ice_sheet(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, sky: f32) -> Ice {
     let p = world(input.position).xz;
     let distance = length(input.position);
     let texel = ice_texel(p, distance);
@@ -117,13 +121,15 @@ fn open_ice(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>) -> Ice {
     var ice: Ice;
     ice.color = mix(vec3<f32>(0.020, 0.075, 0.105), vec3<f32>(0.13, 0.27, 0.34), milky);
     ice.alpha = mix(0.34, 0.62, milky);
+    // Keep the crystal structure continuous at a cave entrance. Only the tint and drift depth change.
+    ice.color += vec3<f32>(0.025, 0.068, 0.09) * (1.0 - sky);
     let pale = max(line, dots * 0.5);
     ice.color = mix(ice.color, vec3<f32>(0.62, 0.76, 0.83), pale * 0.85);
     ice.alpha = mix(ice.alpha, 0.92, pale);
 
     // One kind of snow: thin at its edge, where the ice still darkens it, thick and white a step further in.
     let height = snow_height(texel);
-    ice.snow = smoothstep(0.0, 0.012 + 0.0009 * distance, height);
+    ice.snow = sky * smoothstep(0.0, 0.012 + 0.0009 * distance, height);
     let thick = smoothstep(0.0, 0.075, height);
     // The side of a drift that faces the light is brighter.
     let from_light = normalize(climate[C_LIGHT_FROM].xz + vec2<f32>(1e-4, 0.0));

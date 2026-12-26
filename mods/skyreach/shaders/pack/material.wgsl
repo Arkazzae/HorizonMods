@@ -102,15 +102,20 @@ fn material(input: MaterialInput) -> Surface {
     let distance = length(input.position);
     let view = -input.position / max(distance, 1e-3);
     var alpha = input.albedo.a;
-    // Sheets of ice under the open sky have a look of their own, see ice.wgsl.
-    let sheet = id == M_ICE && normal.y > 0.5 && climate[C_TOP].w > 0.0 && input.light.y > 0.3;
+    // Camera exposure changes as the player walks indoors. Snow belongs to the surface.
+    let ice_sky = smoothstep(0.56, 0.95, input.light.y);
+    let sheet = id == M_ICE && normal.y > 0.5;
     var ice = Ice(albedo, alpha, 0.0, vec2<f32>(0.0));
     if sheet {
-        ice = open_ice(input, view, normal);
+        ice = ice_sheet(input, view, normal, ice_sky);
         albedo = ice.color;
         alpha = select(1.0, mix(0.84, 1.0, ice.alpha), input.translucent);
-    } else if id == M_ICE && climate[C_TOP].w > 0.0 && input.light.y > 0.3 {
-        if normal.y < -0.5 { albedo = floe_below(input); } else { albedo = floe_side(input); }
+    } else if id == M_ICE {
+        if normal.y < -0.5 {
+            albedo = mix(vec3<f32>(0.12, 0.32, 0.40), floe_below(input), ice_sky);
+        } else {
+            albedo = floe_side(input, ice_sky);
+        }
         alpha = select(1.0, 0.92, input.translucent);
         // Most of the low sun goes into the ice and comes out blue somewhere else, so no side of a floe is a white stripe.
         total = max(total - light.direct * vec3<f32>(0.84, 0.72, 0.62), light.total * 0.1);
@@ -176,10 +181,10 @@ fn material(input: MaterialInput) -> Surface {
         let near = lamp_light(input.position, input.light.x);
         let away = reflect(-view, polished);
         var reflected: vec3<f32>;
-        if sheet {
+        if sheet && ice_sky > 0.01 {
             // Wind and frost have left the ice a little dull, so clouds in it have no edges and the sun is a broad shine.
             reflected = mirrored_rough(away, 0.055, facing, moving_noise(input.screen * frame.resolution), input.light, near)
-                + climate[C_LIGHT].rgb * light.reach * min(glitter(polished, view, climate[C_LIGHT_FROM].xyz, 0.004), 24.0) / max(share, 0.02) * climate[C_GLOW].w * (1.0 - ice.snow);
+                + climate[C_LIGHT].rgb * light.reach * min(glitter(polished, view, climate[C_LIGHT_FROM].xyz, 0.004), 24.0) / max(share, 0.02) * climate[C_GLOW].w * (1.0 - ice.snow) * ice_sky;
         } else {
             reflected = mirrored(input.position, away, input.light, near);
         }
