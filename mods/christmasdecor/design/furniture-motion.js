@@ -139,12 +139,15 @@ function pose(id,quads,t){
     props.push(...playerPose(cx,sy,cz,t));
   }
 
+  if(id?.endsWith('_floor_cushion'))visitor(8,5,8);
   switch(id){
     case 'spruce_chair':visitor(8,9,8);break;
     case 'spruce_stool':visitor(8,10,8);break;
     case 'spruce_bench':visitor(2,9,8);break;
-    case 'spruce_armchair':visitor(8,8,8.5);break;
-    case 'spruce_sofa':visitor(2,8,8.5);break;
+    case 'spruce_armchair':visitor(8,10.5,11);break;
+    case 'spruce_sofa':visitor(8,11,10);break;
+    case 'rocking_chair':visitor(8,10,10);break;
+    case 'winter_rug_small':case 'winter_rug_square':case 'winter_rug':visitor(8,1,6);break;
     case 'spruce_trunk':{
       const a=1.38*t, c=Math.cos(a), s=Math.sin(a);
       move([1,2,4,5,6],(x,y,z)=>[x,9+(y-9)*c+(z-2)*s,2+(z-2)*c-(y-9)*s]);
@@ -188,6 +191,9 @@ function pose(id,quads,t){
       block(9,8,z-4*t,3,2,3*t,red);
       break;
     }
+    case 'spruce_tall_bookcase':
+      move([46],(x,y,z)=>[x,y+.5*t,z+4*t]);
+      break;
     case 'spruce_bookcase':
       move([14],(x,y,z)=>[x,y+.6*t,z+5*t]);
       break;
@@ -252,6 +258,7 @@ function adventPose(id,quads,t){
 // The three views share a single fire. Smoke is a preview particle, never part of a block.
 function paintHearth(canvas,quads,pixels,hearth,yaw,elevation,on,now){
   const {fire,stack,frames,base,height}=hearth;
+  if(fire&&!on)quads=hearth.coldQuads;
   // Keep the 48 × 16 base in view when the stack shifts the camera up.
   const reach=(height/2+3)*Math.cos(elevation)+Math.hypot(24,8)*Math.abs(Math.sin(elevation));
   const span=fire?(stack?Math.max(57,1.8*reach):53):27;

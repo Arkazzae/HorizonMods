@@ -8,7 +8,7 @@ function mountStringLights({cube,shapes,textures}) {
       const brightness = glow ? (on?1:.4) : 1;
       const key = [texture,colour,brightness,glow].join('/');
       if(glow) emissive.add(key);
-      palette[key] ??= textures[texture].map(px=>px.map((c,k)=>c*(colour>>(16-8*k)&255)*brightness/255));
+      palette[key] ??= textures[texture].map(sample=>(texture==='strung_satin'?[255,255,255]:sample).map((c,k)=>c*(colour>>(16-8*k)&255)*brightness/255));
       const lengths = to.map((v,k)=>v-from[k]);
       for(const face of cube) {
         const q=face.map((v,i)=>from[i%3]+v*lengths[i%3]);

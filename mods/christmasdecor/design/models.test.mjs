@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {Script} from 'node:vm';
 import {decodePng} from './lib/png.mjs';
+import {bounds} from './lib/model.mjs';
 import {catalog} from './catalog.mjs';
 
 const root=new URL('../mod/',import.meta.url);
@@ -14,7 +15,7 @@ const modelIds=catalog.flatMap(item=>item.alt?[item.id,item.alt]:[item.id]).sort
 
 test('the Creative tab, both languages, inventory models and drops agree',()=>{
   const keys=catalog.map(({id})=>'christmasdecor:'+id);
-  assert.equal(new Set(keys).size,76);
+  assert.equal(new Set(keys).size,85);
   const tab=json(data+'/horizon/creative_tab/holiday');
   assert.deepEqual(tab.items,keys);
   assert.ok(keys.includes(tab.icon));
@@ -31,18 +32,30 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
 
 test('each placement and alternate state resolves to its model and an outline',()=>{
   assert.deepEqual(list(assets+'/models/block'),modelIds);
-  assert.equal(modelIds.length,94);
+  assert.equal(modelIds.length,122);
   for(const {id,alt} of catalog){
     const block=json(data+'/horizon/block/'+id);
     const states=json(assets+'/blockstates/'+id).variants;
-    assert.equal(!!block.state_properties?.alternate,!!alt);
+    const strand=id.startsWith('strand_');
+    const fire=block.template==='minecraft:campfire';
+    assert.equal(!!block.state_properties?.alternate,!fire&&(!!alt||strand));
     for(const dir of ['north','south','west','east']){
+      if(id==='spruce_bed'){
+        assert.equal(block.template,'minecraft:white_bed');
+        for(const occupied of [true,false]){
+          const key='facing='+dir+',occupied='+occupied+',part=';
+          assert.equal(states[key+'foot'].model,'christmasdecor:block/'+id);
+          const head=states[key+'head'].model.split(':')[1];
+          assert.equal(json(assets+'/models/'+head).elements.length,0);
+        }
+        continue;
+      }
       for(const box of block.shapes.values[dir]){
         assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1),id);
       }
       for(const model of alt?[id,alt]:[id]){
-        const key='facing='+dir+(alt?',alternate='+(model===alt):'');
-        assert.equal(states[key].model,'christmasdecor:block/'+model);
+        const key='facing='+dir+(fire?',lit='+(model===id):alt?',alternate='+(model===alt):'');
+        assert.equal(states[key].model,strand?'christmasdecor:hanging/empty':'christmasdecor:block/'+model);
       }
     }
   }
@@ -58,7 +71,7 @@ test('geometry, UVs and 16 × 16 textures are self-contained',()=>{
       for(const face of Object.values(faces)){
         assert.ok(face.uv.length===4&&face.uv.every(v=>v>=0&&v<=16),id);
         const key=m.textures[face.texture.slice(1)];
-        if(['minecraft:block/glass','minecraft:block/spruce_planks'].includes(key))continue;
+        if(['minecraft:block/campfire_fire','minecraft:block/glass','minecraft:block/spruce_planks','minecraft:block/stripped_spruce_log','minecraft:block/dark_oak_planks'].includes(key))continue;
         assert.match(key,/^christmasdecor:block\/[a-z_]+$/);
         if(!images.has(key)){
           const png=decodePng(read(assets+'/textures/'+key.split(':')[1]+'.png'),key);
@@ -82,5 +95,52 @@ test('offline gallery contains the compiled script and every model group',()=>{
   assert.doesNotMatch(html,/merrychristmascraft|file:\/\/|<script src=/);
   for(const id of ['table_feast','advent_candles','tree_large','glass_frost','bell_copper','stocking_fir']){
     assert.ok(script.includes(id),id);
+  }
+});
+
+test('room dimensions, upholstered seating and straight rug edges',()=>{
+  const sizes={spruce_sofa:[46,21,17.98],spruce_tall_bookcase:[32,48,10],
+    brick_fireplace:[48,31.98,16],brick_hearth:[48,47.98,16],
+    winter_rug_small:[32,.98,16],winter_rug:[48,.98,32],winter_rug_square:[48,.98,48]};
+  for(const [id,size] of Object.entries(sizes)){
+    const parts=json(assets+'/models/block/'+id).elements;
+    const b=bounds(parts.map(e=>e.from.concat(e.to)));
+    for(let i=0;i<3;i++)assert.ok(Math.abs(b[i+3]-b[i]-size[i])<.001,id);
+    if(id.startsWith('winter_rug'))assert.ok(parts.every(e=>e.to[1]===1));
+  }
+  for(const c of ['navy','red','cream','green']){
+    const model=json(assets+'/models/block/'+c+'_floor_cushion');
+    assert.ok(model.textures[c+'_knit']);
+  }
+});
+
+test('both fireplaces use the game campfire and keep their surround when extinguished',()=>{
+  for(const id of ['brick_fireplace','brick_hearth']){
+    const block=json(data+'/horizon/block/'+id);
+    assert.equal(block.template,'minecraft:campfire');
+    assert.deepEqual(block.state_light.values,{true:15,false:0});
+    const hot=json(assets+'/models/block/'+id),cold=json(assets+'/models/block/'+id+'_unlit');
+    assert.equal(hot.textures.fire,'minecraft:block/campfire_fire');
+    assert.equal(cold.textures.fire,undefined);
+    const wood=hot.elements.filter(e=>!e.light_emission);
+    const geometry=parts=>parts.map(({from,to})=>[from,to]);
+    assert.deepEqual(geometry(wood),geometry(cold.elements));
+    assert.ok(wood.every(e=>Object.values(e.faces).every(f=>f.texture==='#skin')));
+    const glows=parts=>parts.filter(e=>Object.values(e.faces).some(f=>
+      ['0,11,10,14','0,14,10,16'].includes(f.uv.join(','))));
+    assert.equal(glows(wood).length,3);
+    assert.equal(glows(cold.elements).length,0);
+    assert.deepEqual(hot.elements.filter(e=>e.light_emission).map(e=>e.rotation.angle),[-45,45]);
+  }
+});
+
+test('the inventory strand separates into one wire and independent pendants',()=>{
+  const wire=json(assets+'/models/hanging/wire');
+  assert.equal(wire.elements.length,1);
+  for(const {id} of catalog.filter(x=>x.id.startsWith('strand_'))){
+    const files=list(assets+'/models/hanging').filter(f=>f.startsWith(id+'_'));
+    assert.ok(files.length>0);
+    const parts=files.flatMap(f=>json(assets+'/models/hanging/'+f).elements);
+    assert.equal(parts.length+1,json(assets+'/models/block/'+id).elements.length);
   }
 });

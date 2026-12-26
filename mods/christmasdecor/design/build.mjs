@@ -1,6 +1,8 @@
 import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {strands} from './string-lights.mjs';
+import {openStorage} from './lib/open-storage.mjs';
 import {catalog} from './catalog.mjs';
 import {bounds,facingShapes} from './lib/model.mjs';
 
@@ -23,7 +25,7 @@ function shapes(item){
     .map(e=>[...e.from,...e.to]);
   const clip=box=>box.map(x=>Math.max(0,Math.min(16,x)));
   const positive=b=>[0,1,2].every(i=>b[i]<b[i+3]);
-  const outline=clip(bounds(boxes));
+  const outline=item.id.startsWith('strand_')?[0,0,6,16,16,10]:clip(bounds(boxes));
   if(!positive(outline))throw Error(item.id+' has no anchor');
   const soft=/^(bauble_|stocking_|strand_|curtain_|simple_wreath|bell_)/.test(item.id);
   const solid=soft?[]:boxes.map(clip).filter(positive);
@@ -34,13 +36,49 @@ for(const dir of [assets,data])rmSync(root+dir,{force:true,recursive:true});
 await import('./furniture.mjs');
 const title='itemGroup.christmasdecor.holiday';
 const en={[title]:'Christmas Furniture & Decor'}, pl={[title]:'Świąteczne meble i ozdoby'};
+// Standalone models use local coordinates. The renderer pins each pendant
+// at its top centre, and stretches just the cable between simulated points.
+const segment=assets+'/models/hanging/';
+write(segment+'empty.json',{textures:{particle:ns+':block/strand_bulbs'},elements:[]});
+write(segment+'wire.json',{textures:{skin:ns+':block/strand_bulbs'},elements:[strands[0].parts[0]]});
+for(const {id,parts,starts} of strands){
+  for(const [i,start] of starts.entries()){
+    const x=8*(2*i+1)/starts.length;
+    const elements=parts.slice(start,starts[i+1]).map(e=>({
+      ...e,from:[e.from[0]-x,...e.from.slice(1)],to:[e.to[0]-x,...e.to.slice(1)],
+    }));
+    write(segment+id+'_'+i+'.json',{textures:{skin:ns+':block/'+id},elements});
+  }
+}
+write(data+'/horizon/menu/single.json',{slots:1});
+write(data+'/loot_table/present.json',{
+  type:'minecraft:gift',
+  pools:[{rolls:1,entries:['cookie','pumpkin_pie','sweet_berries','honey_bottle','golden_carrot','snowball','emerald']
+    .map(name=>({type:'minecraft:item',name:'minecraft:'+name}))}],
+});
 const toggle=[];
 for(const item of catalog){
   const {id,alt,light}=item, key=ns+':'+id, ref=ns+':block/'+id;
   en['block.'+ns+'.'+id]=item.en;
   pl['block.'+ns+'.'+id]=item.pl;
+  const bed=id==='spruce_bed',desk=id==='spruce_desk',bauble=id.startsWith('bauble_');
+  if(bed){
+    const foot=model(id);
+    write(assets+'/models/hanging/pillow.json',{textures:foot.textures,elements:[]});
+  }
+  const storage=['spruce_cabinet','spruce_wardrobe','spruce_trunk'].includes(id);
+  if(storage)write(assets+'/models/block/'+alt+'.json',openStorage(id,model(id)));
+  if(bauble||id==='spruce_floor_lamp'||id.startsWith('tree_')){
+    const m=model(id);
+    if(bauble){
+      for(const e of m.elements)if(e.from[1]<12)e.light_emission=12;
+    }else{
+      for(const e of m.elements){delete e.light_emission;delete e.shade;}
+    }
+    write(assets+'/models/block/'+alt+'.json',m);
+  }
   const glass=id.startsWith('glass_');
-  const cloth=/^(curtain_|stocking_|gift_)/.test(id);
+  const cloth=id.endsWith('_floor_cushion')||id.startsWith('winter_rug')||/^(curtain_|stocking_|gift_)/.test(id);
   const sounds=glass||id.startsWith('bauble_')?'glass':cloth?'white_wool':
     id.startsWith('brick_')?'stone':id.startsWith('bell_')?'copper_block':'spruce_planks';
   const block={
@@ -49,16 +87,49 @@ for(const item of catalog){
       sounds:'minecraft:'+sounds,occludes:false,push_reaction:'POPPED'},
     ...shapes(item),
   };
-  if(alt){
-    toggle.push(id);
+  if(bed){
+    block.template='minecraft:white_bed';
+    block.properties.render_shape='MODEL';
+    const flat=[[0,0,0,1,11/16,1]];
+    block.shapes=block.collision_shapes={properties:['part'],values:{head:flat,foot:flat},default:flat};
+  }
+  if(desk){
+    block.template='minecraft:crafting_table';
+    block.state_properties={facing:{type:'enum',values:directions}};
+    block.default_state={facing:'south'};
+  }
+  const strand=id.startsWith('strand_');
+  const fire=id==='brick_fireplace'||id==='brick_hearth';
+  if(fire)block.template='minecraft:campfire';
+  if(!fire&&(alt||strand)){
+    if(!storage&&!id.startsWith('stocking_'))toggle.push(id);
     block.state_properties={alternate:{type:'boolean'}};
     block.default_state={alternate:'false'};
   }
-  if(light&&alt)block.state_light={properties:['alternate'],values:{false:light,true:0},default:light};
+  if(bauble)block.state_light={properties:['alternate'],values:{false:0,true:9},default:0};
+  else if(fire)block.state_light={properties:['lit'],values:{false:0,true:light},default:light};
+  else if(light&&alt)block.state_light={properties:['alternate'],values:{false:light,true:0},default:light};
   else if(light)block.properties.light=light;
   const variants={};
   for(const [i,dir] of directions.entries()){
     const facing='facing='+dir, rotation=i?{y:90*i}:{};
+    if(bed){
+      for(const occupied of [true,false]){
+        const key=facing+',occupied='+occupied+',part=';
+        variants[key+'foot']={model:ref,y:(180+i*90)%360};
+        variants[key+'head']={model:ns+':hanging/pillow'};
+      }
+      continue;
+    }
+    if(fire){
+      variants[facing+',lit=true']={model:ref,...rotation};
+      variants[facing+',lit=false']={model:ns+':block/'+alt,...rotation};
+      continue;
+    }
+    if(strand){
+      variants[facing]={model:ns+':hanging/empty'};
+      continue;
+    }
     variants[facing+(alt?',alternate=false':'')]={model:ref,...rotation};
     if(alt)variants[facing+',alternate=true']={model:ns+':block/'+alt,...rotation};
   }
@@ -67,11 +138,12 @@ for(const item of catalog){
   write(data+'/horizon/block/'+id+'.json',block);
   write(data+'/loot_table/blocks/'+id+'.json',{
     type:'minecraft:block',random_sequence:ns+':blocks/'+id,
-    pools:[{condition:{type:'minecraft:survives_explosion'},rolls:1,entries:[{type:'minecraft:item',name:key}]}],
+    pools:[{condition:bed?{type:'minecraft:match_block',blocks:key,state:{part:'head'}}:{type:'minecraft:survives_explosion'},rolls:1,entries:[{type:'minecraft:item',name:key}]}],
   });
 }
 write(data+'/horizon/creative_tab/holiday.json',{title,icon:ns+':tree_small',items:catalog.map(item=>ns+':'+item.id)});
 write(assets+'/lang/en_us.json',en);
 write(assets+'/lang/pl_pl.json',pl);
-writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.map(id=>'    "'+id+'",\n').join('')+'];\n');
-console.log(catalog.length+' creative blocks, '+toggle.length+' switchable designs');
+writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.map(id=>'    "'+id+'",\n').join('')+'];\n'+
+  'pub const STRANDS: &[(&str, usize)] = &[\n'+strands.map(({id,starts})=>'    ("'+id+'", '+starts.length+'),').join('\n')+'\n];\n');
+console.log(catalog.length+' creative blocks, '+(toggle.length+2)+' switchable designs');

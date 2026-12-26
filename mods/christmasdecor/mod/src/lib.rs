@@ -1,4 +1,9 @@
+mod furniture;
+mod hearth;
 mod interactive;
+mod lights;
+mod rope;
+mod seats;
 
 use mod_api::*;
 
@@ -7,7 +12,80 @@ struct ChristmasDecor;
 
 #[mod_api::horizon_mod]
 impl Hooks for ChristmasDecor {
+    fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
+        lights::declare(event);
+    }
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        lights::load(host);
+    }
+    fn client_resources_reloaded(
+        &self,
+        host: &mut dyn ClientHost,
+        _: &mut ClientResourcesReloadedEvent,
+    ) {
+        lights::load(host);
+    }
+    fn add_section_geometry(
+        &self,
+        _: &RegistrationContext,
+        event: &mut AddSectionGeometryEvent<'_>,
+    ) {
+        event
+            .renderers
+            .register(std::sync::Arc::new(lights::Locate));
+    }
+    fn submit_custom_geometry(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut SubmitCustomGeometryEvent<'_>,
+    ) {
+        lights::draw(host, event);
+    }
+
+    fn block_animate_tick(&self, host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
+        hearth::animate(host, event);
+    }
+    fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(host) = host {
+            seats::tick(host, event.level);
+        }
+    }
+    fn entity_join_level(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut EntityJoinLevelEvent<'_>,
+    ) -> Flow {
+        seats::joins(host, event);
+        Flow::Continue
+    }
+    fn player_container_open(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut PlayerContainerOpenEvent<'_>,
+    ) {
+        if let Some(pos) = e.pos {
+            furniture::lid(host, e.dimension, pos, e.player, true);
+        }
+    }
+    fn player_container_close(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut PlayerContainerCloseEvent<'_>,
+    ) {
+        if let Some(pos) = e.pos {
+            furniture::lid(host, e.dimension, pos, e.player, false);
+        }
+    }
+    fn server_started(&self, host: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
+        furniture::load(host);
+    }
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        seats::close();
+    }
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        hearth::register(registrar);
+        seats::register(registrar);
+        furniture::register(registrar);
         for id in interactive::TOGGLES {
             let key = registrar.block_key(&format!("christmasdecor:{id}"));
             registrar.block_part(key, Switch);

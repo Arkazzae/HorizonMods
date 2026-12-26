@@ -135,12 +135,12 @@ output img{max-width:none;width:clamp(96px,10vw,144px);outline:0;box-shadow:none
   .filters a{flex:1 0 22%}
 }
 #advent{grid-template-columns:repeat(2,minmax(0,1fr))}
-#advent .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#advent .tiles a{padding:0;max-width:46px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tiles a{padding:0;max-width:46px}
 #advent .wreath-tile{width:100%;max-width:80px}
-#advent .wreath-tile:before,#advent .tiles a:before{display:none}
-#advent .tiles a:hover img{outline-color:#e3c18d}
-#advent .tiles span{grid-column:span 2;text-align:center}
+#advent .wreath-tile:before,.tiles a:before{display:none}
+.tiles a:hover img{outline-color:#e3c18d}
+.tiles span{grid-column:span 2;text-align:center}
 #advent footer{flex-wrap:wrap}
 #advent .lit canvas{filter:drop-shadow(0 6px 6px #10191e66)}
 #advent .lit .row{background:radial-gradient(ellipse at 38% 30%,#524637,#1c292f 72%)}
@@ -505,10 +505,12 @@ async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,
       };
     }else if(hearth){
       panel.textContent=hearth.fire?'3 × '+hearth.height/16+' bloki'+(hearth.stack?' · w tym komin':''):'1 × 1 blok';
-    }else if(advent){
-      lightButton=document.createElement('button');
-      lightButton.onclick=toggle;
-      panel.append(lightButton);
+    }else if(advent||textures){
+      if(advent){
+        lightButton=document.createElement('button');
+        lightButton.onclick=toggle;
+        panel.append(lightButton);
+      }else panel.textContent=idea;
       const aside=card.querySelector('aside');
       if(textures){
         aside.className='tiles';
@@ -520,7 +522,7 @@ async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,
           const a=document.createElement('a'),img=new Image();
           a.href=img.src='data:image/png;base64,'+tile.png;
           a.download=tile.name+'.png';
-          img.alt=a.title='Pobierz PNG · '+labels[tile.name];
+          img.alt=a.title='Pobierz PNG · '+(labels[tile.name]||tile.name.replaceAll('_',' '));
           a.append(img);
           aside.append(a);
         }
@@ -619,7 +621,7 @@ async function create({id,name,model,png,quads,pitch,idea,variants,opened,glass,
       renderModel(canvas,swung,yaw,elevation,()=>pixels,false,false,{center:[8,9,8],span:16});
     }else renderModel(canvas,pose(id,quads,t),yaw,elevation,key=>material(key,pixels));
   }
-  if(['spruce_bed','spruce_chair','spruce_armchair','spruce_bench','spruce_stool','spruce_sofa'].includes(id)){
+  if(id?.endsWith('_floor_cushion')||id?.startsWith('winter_rug')||['rocking_chair','spruce_bed','spruce_chair','spruce_armchair','spruce_bench','spruce_stool','spruce_sofa'].includes(id)){
     skinViews.add(()=>{if(t)paint()});
   }
   function toggle(){
@@ -752,7 +754,7 @@ for(let n=series.length;n>0;n--){
   const items=series[n-1], title=document.createElement('h2'), section=document.createElement('section');
   title.className='series';
   title.id='series'+n;
-  const gifts=items[0].id.startsWith('gift_'), label=gifts?'prezentów':'mebli';
+  const gifts=items[0].id.startsWith('gift_'), label=gifts?'prezentów':'mebli i dodatków';
   title.dataset.category=section.dataset.category=gifts?'prezenty':'meble';
   title.textContent='Seria '+String(n).padStart(2,'0')+' · '+items.length+' '+label;
   section.setAttribute('aria-labelledby',title.id);

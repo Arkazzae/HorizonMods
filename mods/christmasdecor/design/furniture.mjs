@@ -1,12 +1,14 @@
-// node design/furniture.mjs — independent block models, one 16px skin each.
+// node design/furniture.mjs — independent block models, 16px textures.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { lightScript, lightModels } from './string-lights.mjs';
 import { ideas, rewards } from './lib/furniture-ideas.mjs';
 import { playerSkins } from './lib/player-skins.mjs';
+import { lounge } from './lib/lounge.mjs';
+import { rugs } from './lib/rug.mjs';
 import { gifts } from './lib/gift-models.mjs';
 import { adventCandles, pixels, hotChocolate } from './lib/props.mjs';
 import { wreath } from './lib/advent-models.mjs';
-import { hearthModels } from './lib/hearth-models.mjs';
+import { hearthModels, campfireModel } from './lib/hearth-models.mjs';
 import { windows, winterView } from './lib/window-models.mjs';
 import { diningTables } from './lib/table-models.mjs';
 import { bells } from './lib/bell-models.mjs';
@@ -66,8 +68,17 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
   for (const row of rows) if(row.length!==16 || [...row].some(k=>!(k in colours))) throw Error(key+' '+row);
   if (rows.length!==16) throw Error(key+' missing row');
   const png = texturePng([[...rows.join('')].map(k=>colours[k])]);
-  const model = {parent:'minecraft:block/block',textures:{particle:'#skin',skin:'christmasdecor:block/'+id},
+  let model = {parent:'minecraft:block/block',textures:{particle:'#skin',skin:'christmasdecor:block/'+id},
     display:display(bounds(elements.map(e=>e.from.concat(e.to)))), elements};
+  if(id==='spruce_bed'){
+    // The preview is centred between the two cells, the placed model at the foot.
+    model.elements=structuredClone(elements);
+    for(const e of model.elements){e.from[2]-=8;e.to[2]-=8;}
+  }
+  if(id==='spruce_floor_lamp'){
+    model.elements=elements.map(e=>e.from[1]>=18?{...e,light_emission:12}:e);
+  }
+  if(variant?.fire)model=campfireModel(model,variant.base,true);
   const json = JSON.stringify(model,null,2)+'\n';
   writeFileSync(new URL(assets+'models/block/'+id+'.json',root),json);
   writeFileSync(new URL(assets+'textures/block/'+id+'.png',root),png);
@@ -104,7 +115,8 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
   if(prefix==='brick_'){
     const hearth={...variant};
     if(hearth.fire){
-      hearth.cold={...model,elements:elements.filter(e=>!e.light_emission)};
+      hearth.cold=campfireModel({...model,elements,textures:{particle:'#skin',skin:model.textures.skin}},hearth.base,false);
+      hearth.coldQuads=facesOf(hearth.cold.elements);
       writeFileSync(new URL(assets+'models/block/'+id+'_unlit.json',root),JSON.stringify(hearth.cold,null,2)+'\n');
     }
     hearths.push({id,name,model,png:png.toString('base64'),quads,pitch,hearth});
@@ -307,41 +319,8 @@ ramp('ABCDEFGH','52141c 6b1821 832128 97232b ab2f33 bd3d3b cd5044 d9634c');
 ramp('UVWXYZ','112e27 143f33 1b503f 24624b 317458 438461');
 ramp('KLMNOP','9c7753 b69670 d0b592 e0cdae f0e2c7 fff5dd');
 
-// The seat is recessed between two open spruce arms. A rolled headrest
-// caps the tufted back, with short wings above the rear posts.
-piece('armchair','Fotel',`
-CDDDCDDCDDDC 8754
-DEFFDEEDFFED 7653
-DEEDDEEDDEED 7543
-DFEDEFFEDEFD 6543
-DEEDDEEDDEED 7643
-DEEDFEEFDEED 7653
-CDEECEECEEDC 6543
-BCDDCDDCDDCB 7653
-ABBBBBBBBBBA 7653
-CDDEEEEEDDDC 6543
-DEEEFEEFEEED 7543
-DEEFEEEEFEED 6432
-DEEEEEEEEEED 5432
-EGGFFGGFFGGE 4321
-876676678767 7*64
-433343333443 4+21
-`,[
-  ...pair(0,14,x=>[
-    box(x,0,1,2,11,3,[12,3],[12,0],[12,3]),
-    box(x,0,12,2,11,2,[12,3],[12,0]),
-    box(x===0?-1:14,11,1,3,2,14,[12,14],[12,0],[0,14]),
-    box(x,13,1,2,4,4,[0,9],[0,9],[0,9]),
-  ]),
-  box(2,3,1,12,2,13,[0,14],[0,0],[0,14]),
-  box(2,5,1,12,3,4,[0,10],[0,9],[0,10]),
-  ...pair(5,10,z=>box(2,5,z,12,3,5,[0,11,false,true],[0,9,false,z===5],[1,11,false,true])),
-  box(2,8,1,12,9,4,[0,0],[0,9],[0,0]),
-  box(2,17,1,12,2,4,[0,12,false,true],[0,10,false,true],[0,12,false,true]),
-],.35);
-
 // Colour groups on the spines recur in a different order on each shelf.
-piece('bookcase','Regał',`
+const library=`
 dcng hkqk nmca qgml
 cdmf otqm nldc qhxo
 cdmf gfql oocd rhnk
@@ -358,7 +337,8 @@ aake fepl klba pfkk
 4333443333433343
 876667I**I667778
 433343i++i343333
-`,[
+`;
+piece('bookcase','Regał',library,[
   ...pair(0,8,x=>box(x,0,4,8,2,8,[0,6],[x,6],[0,6])),
   ...pair(0,14,x=>pair(2,12,y=>box(x,y,5,2,10,6,[0,6],[0,6],[0,6]))),
   backed(box(2,2,5,12,4,6,[2,10],[2,6],[0,6]),0,6),
@@ -370,6 +350,30 @@ aake fepl klba pfkk
   ]),
   ...pair(0,8,x=>box(x,22,4,8,2,8,[0,6],[x,6],[0,6])),
 ],.25);
+
+// Tall library. Its middle block is the anchor, one block above the floor.
+const timber=(x,y,z,w,h,d)=>box(x,y,z,w,h,d,[0,6],[0,6],[0,6]);
+const shelves=[];
+for(const x of [-8,8]){
+  shelves.push(timber(x,-16,2,16,2,10),timber(x,29,2,16,3,10));
+  for(let y=-14;y<29;y+=8)shelves.push(timber(x,y,3,16,Math.min(8,29-y),1));
+}
+for(const x of [-8,7,22]){
+  for(let y=-14;y<29;y+=8)shelves.push(timber(x,y,4,2,Math.min(8,29-y),7));
+}
+for(const [column,x] of [-6,9].entries()){
+  shelves.push(timber(x,-14,4,13,7,7),box(x+4.5,-11,11,4,2,1,[6,14],[6,14]));
+  for(let row=0;row<4;row++){
+    const y=-7+row*9;
+    shelves.push(timber(x,y,4,13,2,7));
+    for(let i=0;i<3;i++){
+      const u=4*((row+column*2+i*(row%2?3:1))%4);
+      const h=(row+i+column)%3===0?5:6;
+      shelves.push(box(x+4*i,y+2,4,4,h,5+(i+row)%2,[u,0,!!column],[0,6],[0,6]));
+    }
+  }
+}
+piece('tall_bookcase','Regał stojący · 2 × 3',library,shelves,.2);
 
 // Twin drawer banks and a letter with a wax seal.
 piece('desk','Biurko',`
@@ -422,35 +426,6 @@ piece('wardrobe','Szafa',`
   ...pair(6,9,x=>box(x,8,12,1,3,1,[5,7],[5,7])),
   ...pair(0,8,x=>box(x,18,4,8,2,9,[7,0],[7,0],[7,0])),
 ],.28);
-
-// Green upholstery, square pillows and a low plinth.
-piece('sofa','Sofa',`
-WYYYYZZYYYYW CEEF
-XYXXYXXYXXYX EEEO
-WXXXXXXXXXXW EEOE
-WXXWXXXXWXXW EEOE
-WXXXXXXXXXXW DDDO
-WXXXYXXYXXXW BCCD
-WXXXXXXXXXXW DEEF
-WXXXXYYXXXXW 6555
-VWWWWWWWWWWV 5544
-UVVVVVVVVVVU 4333
-WXXYXXXXYXXW 8777
-WYYYYZZYYYYW 6566
-776678877667 8777
-665566655565 6544
-544455445444 5544
-322333233223 3322
-`,[
-  ...pair(-5,17,x=>box(x,0,3,4,3,10,[0,13],[12,6],[0,13])),
-  ...[-7,3,13].map(x=>box(x,3,2,10,2,12,[0,12],[0,0],[0,12])),
-  ...pair(-4,8,x=>[
-    box(x,5,4,12,3,10,[0,7],[0,0,false,true],[0,7]),
-    box(x,5,2,12,10,2,[0,0],[0,0],[0,0]),
-  ]),
-  ...pair(-7,20,x=>box(x,5,2,3,6,12,[0,4],[0,0],[0,4])),
-  ...pair(-3,11,x=>pair(0,4,dx=>box(x+dx,8,4,4,6,2,[12,0,dx>0],[12,5,false,true],[12,0]))),
-],.32);
 
 // Stepped lid with two iron straps wrapping down the front.
 piece('trunk','Kufer',`
@@ -544,6 +519,7 @@ LMMMLMMMMMMLMMML
   box(0,9,1,16,3,3,[0,9],[0,9]),
 ],.44);
 
+rugs(piece);
 series.push([]);
 gifts(box,piece);
 baubles(box,piece);
@@ -562,6 +538,8 @@ const loot=rewards.map((id,i)=>({
 }));
 const materials={'minecraft:block/glass':pixels('clear_glass')};
 advent.push(adventCandles(new URL(assets,root),materials));
+series[1].unshift(...lounge(new URL(assets,root),materials));
+
 wreath(box,piece);
 for(const item of advent){
   const candles=item.id==='advent_candles';

@@ -7,10 +7,25 @@ function add(id,en,pl,alt=null,light=0){
 for(const [id,en,pl] of [
   ['chair','Chair','Krzesło'],['table','Table','Stół'],['stool','Stool','Stołek'],
   ['bench','Bench','Ławka'],['cabinet','Cabinet','Szafka'],['shelf','Shelf','Półka'],
-  ['armchair','Armchair','Fotel'],['bookcase','Bookcase','Regał'],['desk','Desk','Biurko'],
-  ['wardrobe','Wardrobe','Szafa'],['sofa','Sofa','Kanapa'],['trunk','Trunk','Kufer'],
+  ['bookcase','Bookcase','Regał'],['tall_bookcase','Tall Bookcase','Wysoki regał'],['desk','Desk','Biurko'],
+  ['wardrobe','Wardrobe','Szafa'],['trunk','Trunk','Kufer'],
   ['floor_lamp','Floor Lamp','Lampa stojąca'],['bed','Bed','Łóżko'],
-])add('spruce_'+id,'Spruce '+en,pl+' ze świerku',null,id==='floor_lamp'?12:0);
+]){
+  const name='spruce_'+id;
+  const alt=['cabinet','trunk','wardrobe'].includes(id)?name+'_open':id==='floor_lamp'?name+'_off':null;
+  add(name,'Spruce '+en,pl+' ze świerku',alt,id==='floor_lamp'?12:0);
+}
+
+add('spruce_armchair','Red Armchair','Czerwony fotel');
+add('spruce_sofa','Red Sofa','Czerwona kanapa');
+add('rocking_chair','Rocking Chair','Bujany fotel');
+add('winter_rug_small','Winter Rug 2 × 1','Zimowy dywan 2 × 1');
+add('winter_rug','Winter Rug 3 × 2','Zimowy dywan 3 × 2');
+add('winter_rug_square','Winter Rug 3 × 3','Zimowy dywan 3 × 3');
+for(const [colour,en,pl] of [
+  ['red','Red','Czerwona'],['green','Green','Zielona'],
+  ['navy','Navy','Granatowa'],['cream','Cream','Kremowa'],
+])add(colour+'_floor_cushion',en+' Floor Cushion',pl+' poduszka podłogowa');
 
 for(const [id,en,pl] of [
   ['pedestal','Café Table','Stolik kawiarniany'],
@@ -25,13 +40,13 @@ for(const [id,en,pl] of [
 
 for(const [id,en,pl] of [
   ['small','Small','Mała'],['medium','Medium','Średnia'],['large','Large','Duża'],
-])add('tree_'+id,en+' Christmas Tree',pl+' choinka',null,7);
+])add('tree_'+id,en+' Christmas Tree',pl+' choinka','tree_'+id+'_off',7);
 for(const [id,en,pl] of [
   ['blue','Blue','niebieska'],['red','Red','czerwona'],['green','Green','zielona'],
   ['purple','Purple','fioletowa'],['gold','Golden','złota'],['silver','Silver','srebrna'],
 ]){
-  add('bauble_small_'+id,'Small '+en+' Bauble','Mała '+pl+' bombka');
-  add('bauble_large_'+id,'Large '+en+' Bauble','Duża '+pl+' bombka');
+  add('bauble_small_'+id,'Small '+en+' Bauble','Mała '+pl+' bombka','bauble_small_'+id+'_lit');
+  add('bauble_large_'+id,'Large '+en+' Bauble','Duża '+pl+' bombka','bauble_large_'+id+'_lit');
 }
 for(const [id,en,pl] of [
   ['brass','Brass Bell','Mosiężny dzwonek'],['silver','Silver Bell','Srebrny dzwonek'],

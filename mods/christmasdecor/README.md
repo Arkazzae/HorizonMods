@@ -1,7 +1,7 @@
 # Minecraft Christmas Furniture & Decor
 
 Set a Christmas table for six, light the fireplace and hang stockings, bells
-and paper stars. This standalone Horizon mod adds 76 Creative blocks with
+and paper stars. This standalone Horizon mod adds 85 Creative blocks with
 English and Polish names. The host and all players need the mod.
 
 ![A furnished spruce cabin with a lit fireplace, table for six, tree, stockings and hanging lights in Horizon](../../docs/christmasdecor.png)
@@ -9,31 +9,40 @@ English and Polish names. The host and all players need the mod.
 ## In the game
 
 Open **Christmas Furniture & Decor** in Creative or run
-`/give @s christmasdecor:table_feast`. Place a block facing the space you
-want to decorate. Use an empty main hand to switch between two looks.
+`/give @s christmasdecor:table_feast`. Right-click the block you placed
+with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
 
-| Decoration | Right-click |
+| Furniture or decoration | What you can do |
 | --- | --- |
-| Café, dining and Christmas dinner tables | Set or clear one, two or six places |
-| Curtains with or without glass | Open or close the curtains |
-| Fireplace and Advent candles | Switch the flames and the light on or off |
-| Wreath and stockings | Add or remove a bow or a decorative parcel |
-| Brass, silver and copper bells | Ring the bell at its own pitch |
+| Chair, stool, armchairs, bench and sofa | Sit down. The bench seats two and the sofa seats three. |
+| Four floor cushions and three rugs | Sit on the floor. Rugs measure 2 × 1, 3 × 2 and 3 × 3 blocks. |
+| Bed | Sleep under the same conditions as a regular two-block bed. |
+| Trunk, wardrobe and tall bookcase | Store 27 stacks in each. |
+| Cabinet and small bookcase | Store nine stacks in each. |
+| Stockings | Fill a single slot. The stocking shows a parcel while it contains an item. |
+| Shelf and plain spruce table | Store a stack and display the item. The display uses the base item model. |
+| Desk | Open a 3 × 3 crafting grid. Keep an item from your starting inventory with you to keep the menu open. |
+| Six wrapped presents | Open once. The present disappears and drops a random reward. |
+| Café, dining and Christmas dinner tables | Set or clear one, two or six places. |
+| Curtains with or without glass | Open or close the curtains. |
+| Fireplace with or without a chimney | Light or extinguish the fire. A shovel also puts it out. |
+| Advent candles, trees, baubles and floor lamp | Toggle the light. |
+| Seven light strands | Switch the lights and set the strand swinging. |
+| Wreath | Add or remove a bow. |
+| Brass, silver and copper bells | Ring the bell at its own pitch. |
 
-The collection includes 14 spruce furniture pieces, six wrapped presents,
-12 baubles, three trees, seven straight light strands, and six glass designs
-in both pane and full-block form. The 94 block models include the 18 alternate
-states. Break a decoration to collect its base item.
+Place adjacent light strands at the same height facing the same direction.
+Mix designs in runs of up to eight blocks. Aim at the original placement
+cell to switch a swaying strand. Six glass designs come in fixed panes
+and full blocks. The separate chimney is decorative.
 
-Large models use one anchor block. Leave room around it for the rest
-of the model. Only the anchor has a hitbox. Place the tallest tree and the
-fireplace with chimney one block above the floor. Their bases extend down
-one block. Panes are fixed panels. Place adjacent strands in the same direction.
+Leave room for large models. Apart from the bed, only the anchor block
+has a hitbox. Place the 2 × 3 bookcase, tallest tree and fireplace with
+chimney one block above the floor. Their bases extend down one block.
+The 3 × 2 fireplace without a chimney sits directly on the floor.
 
-This version is for Creative building. It has no crafting recipes. The
-offline gallery also demonstrates seating, storage, moving parts, sagging
-light strings and opening gifts. These interactions are preview features.
-The in-game trunk and stockings are decorative and store no items.
+The collection includes 122 block models counting alternate states.
+This version is for Creative building and has no crafting recipes.
 
 ## Build and test
 
@@ -64,3 +73,8 @@ Place the Christmas dinner table and right-click it twice with an empty
 hand. The settings should appear and disappear with the table still facing
 the same way. Repeat on a glazed curtain, then verify both the appearance
 and the emitted light of the fireplace.
+
+Sit on a chair at ordinary building height. Check that the dismount hint
+appears, press the sneak key and sit again. Put an item in a stocking,
+reload the world and check that both the item and filled model persist.
+Open a present and check that its reward drops only once.
