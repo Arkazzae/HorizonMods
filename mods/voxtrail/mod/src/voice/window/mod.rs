@@ -21,7 +21,7 @@ use super::{link, mic, server, settings, speaker};
 const GAP: f32 = 10.0;
 const HIGH: f32 = 20.0;
 /// From one row to the next, as in the game's options.
-const PITCH: f32 = 25.0;
+const PITCH: f32 = 24.0;
 
 const WHITE: u32 = 0xFFFF_FFFF;
 const GREY: u32 = 0xFFB3_C6CD;

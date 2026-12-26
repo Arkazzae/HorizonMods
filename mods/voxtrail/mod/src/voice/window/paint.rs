@@ -1,4 +1,4 @@
-//! Voice mixer. The page selector moves to the top when the window is too narrow for a sidebar.
+//! The mixer uses Horizon's menu controls. The page row and footer stay fixed while the settings scroll.
 
 use crate::MOD_ID;
 use mod_api::{ClientHost, CursorShape, DrawContext, Text};
@@ -9,45 +9,37 @@ use super::super::{hud, keys, mic};
 use super::pages::{parts, status, wrap};
 use super::{Button, Drag, GREY, HIGH, Page, Part, Placed, Ui, WHITE, YELLOW, inside, say};
 
-const WIDE: f32 = 326.0;
-const RAIL: f32 = 84.0;
-const ACCENT: u32 = 0xFF82_E5CF;
-const PANEL: u32 = 0xF41A_2934;
-const CONTROL: u32 = 0xFF31_4553;
-const HOVER: u32 = 0xFF46_6575;
+const WIDE: f32 = 310.0;
+const AMBER: u32 = 0xFFFF_C34A;
 const SCROLLER: f32 = 6.0;
 const TIP: f32 = 180.0;
 
 pub(super) fn paint(host: &dyn ClientHost, draw: &mut dyn DrawContext, ui: &mut Ui, mouse: [f32; 2]) {
     let [w, h] = draw.size();
-    let sidebar = w >= 420.0 && h >= 190.0;
-    let rail = if sidebar { RAIL } else { 0.0 };
-    let wide = WIDE.min(w - rail - 20.0);
-    let left = ((w - wide - rail) / 2.0).floor() + rail;
-    let edge = left - rail;
-    let top = ((h - 220.0) / 2.0).floor().max(4.0);
-    let first = top + if sidebar { 30.0 } else { 52.0 };
-    let end = h - top - if sidebar { 6.0 } else { 30.0 };
+    let wide = WIDE.min(w - 20.0);
+    let left = ((w - wide) / 2.0).floor();
+    let first = 49.0;
+    let end = h - 32.0;
     ui.list = [left, first, wide + SCROLLER + 3.0, end - first];
     let (mut all, long) = parts(host, draw, ui, [left, wide]);
     ui.longest = (long - ui.list[3]).max(0.0);
     ui.scroll = ui.scroll.clamp(0.0, ui.longest).round();
 
     draw.blur_behind();
-    draw.fill([0.0, 0.0, w, h], 0x5506_101A);
-    let width = wide + rail;
-    draw.fill([edge - 7.0, top, width + 16.0, h - top * 2.0], PANEL);
-    draw.fill([edge - 7.0, top, width + 16.0, 26.0], 0xFF10_1E29);
-    // A small waveform marks the input strip.
-    for (i, high) in [4.0, 10.0, 16.0, 6.0, 10.0, 4.0].into_iter().enumerate() {
-        draw.fill([edge + 2.0 + 3.0 * i as f32, top + 13.0 - high / 2.0, 2.0, high], ACCENT);
-    }
+    draw.draw_menu_background([0.0, 0.0, w, h], true);
+    draw.fill([0.0, first, w, end - first], 0x5000_0000);
+    draw.tiled_sprite("gui/inworld_header_separator", [0.0, first - 2.0, w, 2.0], 32.0, WHITE);
+    draw.tiled_sprite("gui/inworld_footer_separator", [0.0, end, w, 2.0], 32.0, WHITE);
+
     let title = say(host, "title", &[]);
-    draw.text(&title, [edge + 25.0, top + 9.0], WHITE, true);
     let (status, color) = status(host);
-    let short = hud::cut(draw, &status, width - 36.0 - draw.text_width(&title));
-    let status_x = edge + width - draw.text_width(&short);
-    draw.text(&short, [status_x, top + 9.0], color, false);
+    let title_width = draw.text_width(&title);
+    let short = hud::cut(draw, &status, wide - 38.0 - title_width);
+    let x = ((w - 36.0 - title_width - draw.text_width(&short)) / 2.0).floor();
+    draw.sprite("voxtrail:voice/voxtrail", [0.0, 0.0, 16.0, 16.0], [x, 5.0, 16.0, 16.0], None);
+    draw.text(&title, [x + 21.0, 9.0], WHITE, true);
+    draw.fill([x + 27.0 + title_width, 9.0, 1.0, 8.0], 0xFF80_8080);
+    draw.text(&short, [x + 35.0 + title_width, 9.0], color, true);
 
     let _ = draw.push_clip(ui.list);
     for placed in &mut all {
@@ -60,7 +52,7 @@ pub(super) fn paint(host: &dyn ClientHost, draw: &mut dyn DrawContext, ui: &mut 
         Some(Drag::Scroller(_)) => false,
         None => inside(p.rect, mouse) && inside(list, mouse),
     };
-    let header = [edge, top, width, 26.0];
+    let header = [left, 0.0, wide, 26.0];
     let mut tip = (short != status && inside(header, mouse)).then_some((status, header));
     for placed in &all {
         let over = over(placed);
@@ -77,32 +69,36 @@ pub(super) fn paint(host: &dyn ClientHost, draw: &mut dyn DrawContext, ui: &mut 
         let high = (ui.list[3] * ui.list[3] / long).max(16.0).floor();
         let x = left + wide + 3.0;
         let y = first + ((ui.list[3] - high) * ui.scroll / ui.longest).floor();
-        draw.fill([x, first, SCROLLER, ui.list[3]], 0xFF10_1E29);
-        draw.fill([x + 1.0, y, SCROLLER - 2.0, high], GREY);
+        draw.gui_nine_slice("gui/sprites/widget/scroller_background", [x, first, SCROLLER, ui.list[3]], WHITE);
+        draw.gui_nine_slice("gui/sprites/widget/scroller", [x, y, SCROLLER, high], WHITE);
         [x, y, SCROLLER, high]
     });
     let _ = draw.pop_clip();
 
     for (i, page) in Page::ALL.into_iter().enumerate() {
-        let start = |n: usize| (wide * n as f32 / Page::ALL.len() as f32).round();
-        let rect = if sidebar {
-            [edge, first + 4.0 + i as f32 * 23.0, RAIL - 9.0, HIGH]
-        } else {
-            [edge + start(i), top + 29.0, start(i + 1) - start(i), HIGH]
-        };
+        let start =
+            |n: usize| if n == 0 { 0.0 } else { 8.0 + ((wide - 8.0) * n as f32 / Page::ALL.len() as f32).round() };
+        let rect = [left + start(i), 24.0, start(i + 1) - start(i) - 1.0, HIGH];
         let label = say(host, &format!("page.{}", page.id()), &[]);
         let over = held.is_none() && inside(rect, mouse);
-        tab(draw, rect, &label, page == ui.page, over, sidebar);
+        let short = hud::cut(draw, &label, rect[2] - 4.0);
+        if over && short != label {
+            tip = Some((label, rect));
+        }
+        let current = page == ui.page;
+        let _ = draw.widget_button(rect, &Text::literal(""), !current, over && !current);
+        centred(draw, &short, rect[0] + rect[2] / 2.0, rect[1] + 6.0, if current { AMBER } else { WHITE });
+        if current {
+            draw.fill([rect[0], rect[1] + HIGH, rect[2], 2.0], AMBER);
+        } else if over {
+            draw.request_cursor(CursorShape::PointingHand);
+        }
         all.push(Placed { rect, part: Part::Tab(page), active: true, tip: None });
     }
 
     let label = host.translate("gui.done").unwrap_or_else(|| "Done".into());
     let done = Placed {
-        rect: if sidebar {
-            [edge, end - HIGH, RAIL - 9.0, HIGH]
-        } else {
-            [(w / 2.0).floor() - 60.0, end + 4.0, 120.0, HIGH]
-        },
+        rect: [((w - 200.0) / 2.0).floor(), end + 7.0, 200.0, HIGH],
         part: Part::Button(Button::Done, label),
         active: true,
         tip: None,
@@ -121,32 +117,6 @@ pub(super) fn paint(host: &dyn ClientHost, draw: &mut dyn DrawContext, ui: &mut 
     }
 }
 
-fn tab(draw: &mut dyn DrawContext, rect: [f32; 4], label: &str, open: bool, over: bool, sidebar: bool) {
-    let [x, y, w, h] = rect;
-    if open || over {
-        draw.fill(rect, if open { 0xFF28_5558 } else { CONTROL });
-    }
-    if open {
-        draw.fill(if sidebar { [x, y, 2.0, h] } else { [x, y + h - 2.0, w, 2.0] }, ACCENT);
-    }
-    let color = if open {
-        ACCENT
-    } else if over {
-        WHITE
-    } else {
-        GREY
-    };
-    if sidebar {
-        draw.text(label, [x + 7.0, y + 6.0], color, true);
-    } else {
-        let text = hud::cut(draw, label, w - 2.0);
-        centred(draw, &text, x + w / 2.0, y + 6.0, color);
-    }
-    if over {
-        draw.request_cursor(CursorShape::PointingHand);
-    }
-}
-
 fn centred(draw: &mut dyn DrawContext, text: &str, x: f32, y: f32, color: u32) {
     let x = (x - draw.text_width(text) / 2.0).floor();
     draw.text(text, [x, y], color, true);
@@ -156,37 +126,15 @@ fn piece(host: &dyn ClientHost, draw: &mut dyn DrawContext, placed: &Placed, ove
     let Placed { rect, part, active, .. } = placed;
     let [x, y, w, h] = *rect;
     let bright = over && *active;
-    if matches!(part, Part::Button(..) | Part::Icon(..) | Part::Slider(..)) {
-        draw.fill(
-            *rect,
-            if bright {
-                HOVER
-            } else if *active {
-                CONTROL
-            } else {
-                0xFF23_3540
-            },
-        );
-    }
     match part {
-        Part::Heading(text) => {
-            draw.text(text, [x, y], ACCENT, true);
-            let start = draw.text_width(text) + 7.0;
-            draw.fill([x + start, y + 4.0, w - start, 1.0], CONTROL);
-        }
+        Part::Heading(text) => centred(draw, text, x + w / 2.0, y, WHITE),
         Part::Note(text, color) => centred(draw, text, x + w / 2.0, y, *color),
-        Part::Button(button, label) => {
-            let color = if !*active {
-                GREY
-            } else if matches!(button, Button::Done | Button::Listen) {
-                ACCENT
-            } else {
-                WHITE
-            };
+        Part::Button(_, label) => {
             let shown = hud::cut(draw, label, w - 8.0);
-            centred(draw, &shown, x + w / 2.0, y + 6.0, color);
+            let _ = draw.widget_button(*rect, &Text::literal(shown), *active, bright);
         }
         Part::Icon(_, icon) => {
+            let _ = draw.widget_button(*rect, &Text::literal(""), *active, bright);
             draw.sprite(
                 &format!("{MOD_ID}:voice/{icon}"),
                 [0.0, 0.0, 16.0, 16.0],
@@ -195,13 +143,12 @@ fn piece(host: &dyn ClientHost, draw: &mut dyn DrawContext, placed: &Placed, ove
             );
         }
         Part::Slider(_, label, value) => {
-            let position = (value * (w - 8.0)).round();
-            let color = if *active { ACCENT } else { GREY };
-            draw.fill([x + 4.0, y + h - 4.0, w - 8.0, 2.0], 0xFF10_1E29);
-            draw.fill([x + 4.0, y + h - 4.0, position, 2.0], color);
-            draw.fill([x + 2.0 + position, y + h - 5.0, 4.0, 4.0], color);
+            let ends = if bright { "_highlighted" } else { "" };
+            draw.gui_nine_slice(&format!("gui/sprites/widget/slider{ends}"), *rect, WHITE);
+            let handle = [x + (value * (w - 8.0)).floor(), y, 8.0, h];
+            draw.gui_nine_slice(&format!("gui/sprites/widget/slider_handle{ends}"), handle, WHITE);
             let shown = hud::cut(draw, label, w - 8.0);
-            centred(draw, &shown, x + w / 2.0, y + 3.0, if *active { WHITE } else { GREY });
+            centred(draw, &shown, x + w / 2.0, y + 6.0, if *active { WHITE } else { GREY });
         }
         Part::Meter => meter(host, draw, *rect, needle),
         Part::Player { player, name, step } => {
@@ -220,7 +167,7 @@ fn piece(host: &dyn ClientHost, draw: &mut dyn DrawContext, placed: &Placed, ove
 /// What the microphone hears, or why it hears nothing.
 fn meter(host: &dyn ClientHost, draw: &mut dyn DrawContext, rect: [f32; 4], needle: Needle) {
     let [x, y, w, h] = rect;
-    draw.fill(rect, 0xFF10_1E29);
+    draw.gui_nine_slice("gui/sprites/widget/slider", rect, WHITE);
     let now = mic::meter();
     let word = match mic::trouble() {
         _ if keys::muted() => Some(("meter.muted", YELLOW)),

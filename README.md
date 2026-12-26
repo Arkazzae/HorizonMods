@@ -5,7 +5,7 @@ My mods for [Horizon](https://github.com/horizon-rust/horizon). Both run in regu
 | Mod | Install on | Download |
 | --- | --- | --- |
 | [Skyreach](mods/skyreach) | Client | [skyreach.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/skyreach-v0.1.0/skyreach.hmod) |
-| [Voxtrail](mods/voxtrail) | Host and players | [voxtrail.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/voxtrail-v0.1.0/voxtrail.hmod) |
+| [Voxtrail](mods/voxtrail) | Host and players | [voxtrail.hmod](https://github.com/Arkazzae/MinecraftMods/releases/download/voxtrail-v0.1.1/voxtrail.hmod) |
 
 ## Install
 
