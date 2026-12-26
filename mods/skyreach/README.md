@@ -92,3 +92,28 @@ horizon-ctl command 'tp @s 83 150 30 43 9'
 horizon-ctl export start spray --size 1280x720 --fps 30 --frames 150
 python3 mods/skyreach/shaders/tools/check_spray.py /path/to/exports/spray
 ```
+
+### Lava flow regression
+
+On the same disposable seed, set clear weather and time 3000. Use the
+default field of view in spectator mode. The fill commands replace blocks
+in the test area. Stand at the camera position first to load the chunks.
+
+```mcfunction
+tp @s 125 150 20 0 7
+fill 105 141 11 145 145 64 minecraft:stone
+fill 106 144 12 144 145 63 minecraft:lava
+fill 118 146 41 132 156 43 minecraft:obsidian
+fill 119 146 40 131 156 40 minecraft:lava
+fill 119 157 41 131 157 41 minecraft:lava
+```
+
+Wait for the pool to settle. Export with the camera still and pass the
+completed export directory to the check. It uses Pillow to measure how
+far the crust travels in one second. Frozen, reversed or fast-moving
+patterns fail the test.
+
+```sh
+horizon-ctl export start visco --size 1280x720 --fps 30 --frames 120
+python3 mods/skyreach/shaders/tools/check_lava.py /path/to/exports/visco
+```
