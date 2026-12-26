@@ -33,8 +33,14 @@ with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
 
 Place adjacent light strands at the same height facing the same direction.
 Mix designs in runs of up to eight blocks. Aim at the original placement
-cell to switch a swaying strand. Six glass designs come in fixed panes
-and full blocks. The separate chimney is decorative.
+cell to switch a swaying strand.
+
+Click any part of a fireplace with an empty hand to switch the fire.
+Both designs have solid sides and a mantel. Extend the stack with up
+to 24 brick chimney blocks above the center. Smoke exits at the first
+open block above the stack. A solid cap stops the plume.
+
+Six glass designs come in fixed panes and full blocks.
 
 Sneak and right-click an empty spruce chair with an empty hand to slide
 it under a table or pull it out. A regular right-click pulls it out before
@@ -49,9 +55,8 @@ both sides. Leave a 3 × 1 row for the sofa or dining table, a 3 × 3 area for t
 dinner table and a 3 × 2 wall area for the curtains. Existing pieces fill
 only empty cells when the world loads.
 
-Other large models apart from the bed have a hitbox only at the anchor.
-Place the tallest tree and the fireplace with
-chimney one block above the floor. Their bases extend down one block.
+Place the tallest tree and the fireplace with a built-in chimney one
+block above the floor. Their bases extend down one block.
 The 3 × 2 fireplace without a chimney sits directly on the floor.
 
 The collection includes 122 block models counting alternate states.
@@ -91,7 +96,8 @@ To smoke-test a build, start a fresh Creative world with only this mod.
 Place the Christmas dinner table and right-click it twice with an empty
 hand. The settings should appear and disappear with the table still facing
 the same way. Repeat on a glazed curtain, then verify both the appearance
-and the emitted light of the fireplace.
+and the emitted light of the fireplace. Walk into each side, extinguish
+it from a corner and relight it. Add a chimney block and check the outlet.
 
 Sit on a chair at ordinary building height. Check that the dismount hint
 appears, press the sneak key and sit again. Put an item in a stocking,

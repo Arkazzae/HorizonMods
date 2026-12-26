@@ -89,10 +89,10 @@ impl Hooks for ChristmasDecor {
         footprint::close();
     }
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        footprint::register(registrar);
         hearth::register(registrar);
         seats::register(registrar);
         furniture::register(registrar);
-        footprint::register(registrar);
         for id in interactive::TOGGLES {
             let key = registrar.block_key(&format!("christmasdecor:{id}"));
             registrar.block_part(key, Switch);

@@ -56,6 +56,10 @@ impl Piece<'_> {
     }
 }
 
+pub fn center(state: &str, pos: Pos) -> Option<Pos> {
+    Some(piece(state, pos)?.center)
+}
+
 pub fn sofa_seat(state: &str, pos: Pos) -> Option<(Pos, i32)> {
     let p = piece(state, pos)?;
     if p.id != "christmasdecor:spruce_sofa" {
@@ -99,6 +103,10 @@ impl BlockPart for Wide {
             {
                 return Some(None);
             }
+        }
+        // The campfire placement hook also checks for water.
+        if level.state_property(event.state, "lit").is_some() {
+            return None;
         }
         Some(level.state_with_property(event.state, "facing", facing))
     }
@@ -222,7 +230,9 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
                 if host.block_states().is_air(state) != Some(true) {
                     continue;
                 }
-                host.block_state_id(&actual.replace("segment=center", &format!("segment={name}")))
+                let part = actual.replace("segment=center", &format!("segment={name}"));
+                // Only the center carries the live campfire.
+                host.block_state_id(&part.replace("lit=true", "lit=false"))
             };
             if let Some(next) = next {
                 let _ = level.set_block(

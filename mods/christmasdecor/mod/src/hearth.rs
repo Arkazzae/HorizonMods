@@ -3,9 +3,9 @@ use std::sync::OnceLock;
 
 use mod_api::{
     BlockAnimateTickEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost, EquipmentSlot,
-    Hand, Identifier, InteractionResult, ItemStack, LevelHost, LivingRef, ParticleKey,
-    ParticleOptions, PlacementSource, RandomSource, Registrar, ServerHost, SoundPlay, SoundSource,
-    StateForPlacementEvent, UseItemOnEvent, UseWithoutItemEvent,
+    Hand, HostBlockStates, Identifier, InteractionResult, ItemStack, LevelHost, LivingRef,
+    ParticleKey, ParticleOptions, PlacementSource, RandomSource, Registrar, ServerHost, SoundPlay,
+    SoundSource, StateForPlacementEvent, UseItemOnEvent, UseWithoutItemEvent,
 };
 
 const BLOCKS: [&str; 2] = ["brick_fireplace", "brick_hearth"];
@@ -18,6 +18,7 @@ const HISS: i32 = 1009;
 struct Particles {
     spark: ParticleKey,
     smoke: ParticleKey,
+    plume: ParticleKey,
 }
 
 static PARTICLES: OnceLock<Particles> = OnceLock::new();
@@ -28,6 +29,7 @@ pub fn register(registrar: &mut dyn Registrar) {
     let _ = PARTICLES.set(Particles {
         spark: registrar.particle_key("minecraft:lava"),
         smoke: registrar.particle_key("minecraft:smoke"),
+        plume: registrar.particle_key("minecraft:campfire_cosy_smoke"),
     });
     for block in BLOCKS {
         let key = registrar.block_key(&format!("christmasdecor:{block}"));
@@ -48,7 +50,12 @@ impl BlockPart for Hearth {
         if click.hand != Hand::Main || click.stack.is_some() {
             return None;
         }
-        let current = host.block_state_string(event.state)?;
+        let level = host.player(click.player)?.entity().level(host)?;
+        let center = crate::footprint::center(&host.block_state_string(event.state)?, click.pos)?;
+        let current = host.block_state_string(level.block_state(host, center)?)?;
+        if !current.starts_with("christmasdecor:brick_") || !current.contains("segment=center") {
+            return None;
+        }
         if current.contains("waterlogged=true") {
             return None;
         }
@@ -58,11 +65,10 @@ impl BlockPart for Hearth {
             current.replace("lit=false", LIT)
         };
         let next = host.block_state_id(&next)?;
-        let level = host.player(click.player)?.entity().level(host)?;
         level
             .set_block(
                 host,
-                click.pos,
+                center,
                 next,
                 BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
             )
@@ -101,24 +107,28 @@ impl BlockPart for Hearth {
         if !click.stack.is_some_and(|stack| is_shovel(host, stack)) {
             return None;
         }
-        let state = host.block_state_string(event.state)?;
-        if !state.contains(LIT) {
+        let entity = host.player(click.player)?.entity();
+        let level = entity.level(host)?;
+        let center = crate::footprint::center(&host.block_state_string(event.state)?, click.pos)?;
+        let state = host.block_state_string(level.block_state(host, center)?)?;
+        if !state.starts_with("christmasdecor:brick_")
+            || !state.contains("segment=center")
+            || !state.contains(LIT)
+        {
             return None;
         }
         let cold = host.block_state_id(&state.replace(LIT, "lit=false"))?;
-        let entity = host.player(click.player)?.entity();
-        let level = entity.level(host)?;
         level
             .set_block(
                 host,
-                click.pos,
+                center,
                 cold,
                 BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
             )
             .ok()?;
-        level.level_event(host, HISS, click.pos, 0);
+        level.level_event(host, HISS, center, 0);
         if let Some(particles) = PARTICLES.get() {
-            let [x, y, z] = click.pos.map(f64::from);
+            let [x, y, z] = center.map(f64::from);
             let smoke = ParticleOptions::simple(particles.smoke);
             level.send_particles(
                 host,
@@ -161,7 +171,7 @@ pub fn animate(host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>)
         for (i,block) in BLOCKS.iter().enumerate(){
             for facing in SIDES{
                 for hay in [false,true]{
-                    let key=format!("christmasdecor:{block}[facing={facing},lit=true,signal_fire={hay},waterlogged=false]");
+                    let key=format!("christmasdecor:{block}[facing={facing},lit=true,segment=center,signal_fire={hay},waterlogged=false]");
                     if let Some(state)=host.block_state_id(&key){states.push((state,i as f64));}
                 }
             }
@@ -188,18 +198,52 @@ pub fn animate(host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>)
         host.play_local_sound(&crackle, 0);
     }
     if random.next_float() < 0.2 {
-        let mut aside = || f64::from(random.next_float()) / 2.0;
+        let mut aside = || (random.next_double() - 0.5) * 0.065;
         host.add_particle(
             &ParticleOptions::simple(particles.spark),
             fire,
-            [aside(), 5.0e-5, aside()],
+            [aside(), 0.06, aside()],
         );
     }
-    let mut spread = || (random.next_double() - 0.5) * 0.5;
+    // Let smoke escape through a continuous open stack. Search only on
+    // display ticks of a lit hearth, never load a chunk to look for an outlet.
+    if let Some(level) = host.client_session().client_level() {
+        let [bx, by, bz] = event.pos;
+        let mut mouth = by + 2;
+        let roof = mouth - *offset as i32;
+        for _ in 0..=24 {
+            let Some(state) = level.block_state(host, [bx, mouth, bz]) else {
+                return;
+            };
+            let Some(name) = host.block_state_string(state) else {
+                return;
+            };
+            if name.starts_with("christmasdecor:brick_chimney[") {
+                mouth += 1;
+                continue;
+            }
+            if mouth > roof {
+                if host.block_states().is_air(state) == Some(true) {
+                    let drift = (random.next_double() - 0.5) * 0.018;
+                    host.add_particle(
+                        &ParticleOptions::simple(particles.plume),
+                        [fire[0], mouth as f64 + 0.08, fire[2]],
+                        [drift, 0.06 + random.next_double() * 0.03, 0.003],
+                    );
+                }
+                return;
+            }
+            break;
+        }
+        if mouth > roof {
+            return;
+        }
+    }
+    let mut spread = || (random.next_double() - 0.5) * 0.35;
     let above = [fire[0] + spread(), y + 0.95, fire[2] + spread()];
     host.add_particle(
         &ParticleOptions::simple(particles.smoke),
         above,
-        [0.0, 0.01, 0.0],
+        [0.0, 0.025, 0.0],
     );
 }

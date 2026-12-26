@@ -213,3 +213,25 @@ test('the inventory strand separates into one wire and independent pendants',()=
     assert.equal(parts.length+1,json(assets+'/models/block/'+id).elements.length);
   }
 });
+
+test('each fireplace has one rendered center and solid, selectable sides including its stack',()=>{
+  for(const [id,count] of [['brick_fireplace',6],['brick_hearth',7]]){
+    const block=json(data+'/horizon/block/'+id);
+    const variants=json(assets+'/blockstates/'+id).variants;
+    const parts=block.state_properties.segment.values;
+    assert.equal(block.default_state.segment,'center');
+    assert.equal(parts.length,count);
+    for(const dir of ['north','south','west','east']){
+      for(const part of parts){
+        const key=dir+','+part;
+        const boxes=block.collision_shapes.values[key];
+        assert.ok(boxes.length,id+' '+key);
+        for(const box of boxes)assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1));
+        assert.deepEqual(block.shapes.values[key],[bounds(boxes)]);
+        if(part==='center')continue;
+        const model=variants['facing='+dir+',segment='+part].model.split(':')[1];
+        assert.equal(json(assets+'/models/'+model).elements.length,0);
+      }
+    }
+  }
+});

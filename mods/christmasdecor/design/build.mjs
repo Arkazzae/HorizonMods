@@ -120,7 +120,8 @@ for(const item of catalog){
     block.default_state??={};
     block.state_properties.segment={type:'enum',values:Object.keys(parts)};
     block.default_state.segment='center';
-    write(segment+id+'.json',{textures:{...model(id).textures,particle:model(id).textures.skin??model(id).textures.winter_red_fabric},elements:[]});
+    const textures=model(id).textures;
+    write(segment+id+'.json',{textures:{particle:textures.skin??textures.winter_red_fabric},elements:[]});
   }
   if(id==='spruce_chair')chairShapes(block,model(id));
   const variants={};
