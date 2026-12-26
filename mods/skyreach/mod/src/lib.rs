@@ -1,3 +1,4 @@
+mod client_config;
 mod lod;
 mod pack;
 
@@ -33,14 +34,28 @@ fn visibility(host: &dyn ClientHost) -> Option<f32> {
     Some(1536. / (1. + rain + 5. * thunder))
 }
 
+fn settings() -> Vec<SettingSpec> {
+    vec![SettingSpec::toggle(
+        "distant_land",
+        "setting.skyreach.distant_land",
+        true,
+    )]
+}
+
 #[mod_api::horizon_mod]
 impl Hooks for Skyreach {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
-        let _ = registrar.register_setting(SettingSpec::toggle(
-            "distant_land",
-            "setting.skyreach.distant_land",
-            true,
-        ));
+        for spec in settings() {
+            let _ = registrar.register_setting(spec);
+        }
+    }
+
+    fn setting_changed(
+        &self,
+        host: &mut dyn ClientHost,
+        event: &mut mod_api::SettingChangedEvent<'_>,
+    ) {
+        client_config::sync(host, event.mod_id, settings(), Some(event.key));
     }
 
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
@@ -57,6 +72,7 @@ impl Hooks for Skyreach {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        client_config::init(host, "skyreach", settings);
         if let Some(range) = visibility(host) {
             sight().step(range);
         } else {

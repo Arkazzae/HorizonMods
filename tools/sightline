@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+cp shared/client_config.rs mods/sightline/mod/src/
 cd mods/sightline/mod
 case ${1:-pack} in
   test)

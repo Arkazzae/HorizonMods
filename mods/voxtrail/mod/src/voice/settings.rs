@@ -4,14 +4,15 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::MOD_ID;
 use mod_api::{ClientHost, ConfigFileError, ConfigPath};
-use voxtrail_audio::tuning::SAVE_TICKS;
+use voxtrail_audio::{settings::MixerFile, tuning::SAVE_TICKS};
 
 pub use voxtrail_audio::settings::Settings;
 
-const FILE: &str = "voice.txt";
+const FILE: &str = "voxtrail/client.toml";
 
 struct Store {
     now: Option<Arc<Settings>>,
+    file: Option<MixerFile>,
     read: bool,
     /// The file is there but can't be read: what the player chose stays in it, and nothing is written over it.
     sealed: bool,
@@ -19,7 +20,13 @@ struct Store {
     save_in: Option<u32>,
 }
 
-static STORE: Mutex<Store> = Mutex::new(Store { now: None, read: false, sealed: false, save_in: None });
+static STORE: Mutex<Store> = Mutex::new(Store {
+    file: None,
+    now: None,
+    read: false,
+    sealed: false,
+    save_in: None,
+});
 
 fn store() -> MutexGuard<'static, Store> {
     STORE.lock().unwrap_or_else(PoisonError::into_inner)
@@ -42,40 +49,72 @@ pub fn change(f: impl FnOnce(&mut Settings)) {
     }
 }
 
+fn load(host: &dyn ClientHost) -> Option<(MixerFile, Settings, bool)> {
+    let path = ConfigPath::new(FILE).ok()?;
+    match host.config_files().read(&path) {
+        Ok(bytes) => MixerFile::load(&bytes).map(|(doc, s)| (doc, s, false)),
+        Err(ConfigFileError::NotFound) => {
+            let legacy = ConfigPath::new("voice.txt").ok()?;
+            let s = match host.data_files().read(&legacy) {
+                Ok(bytes) => Settings::read(&bytes),
+                Err(ConfigFileError::NotFound) => Settings::new(),
+                Err(_) => return None,
+            };
+            Some((MixerFile::default(), s, true))
+        }
+        Err(_) => None,
+    }
+}
+
 pub fn client_tick(host: &mut dyn ClientHost) {
-    let Ok(path) = ConfigPath::new(FILE) else { return };
     if !std::mem::replace(&mut store().read, true) {
-        match host.data_files().read(&path) {
-            Ok(file) => {
-                let read = Settings::read(&file);
-                super::keys::start_muted(read.muted);
-                store().now = Some(Arc::new(read));
-            }
-            Err(ConfigFileError::NotFound) => {}
-            Err(error) => {
-                eprintln!("{MOD_ID}: voice settings can't be read: {error}");
-                super::keys::set_muted(true);
-                let mut store = store();
-                (store.sealed, store.save_in) = (true, None);
-            }
+        if let Some((file, s, new)) = load(host) {
+            super::keys::start_muted(s.muted);
+            let mut store = store();
+            store.now = Some(Arc::new(s));
+            store.file = Some(file);
+            store.save_in = new.then_some(0);
+        } else {
+            eprintln!("{MOD_ID}: cannot load {FILE} or legacy voice settings, keeping the microphone muted");
+            super::keys::set_muted(true);
+            let mut store = store();
+            store.sealed = true;
+            store.save_in = None;
         }
     }
     let due = {
-        let mut store = store();
-        match store.save_in {
-            Some(0) => {
-                store.save_in = None;
-                store.now.clone()
+        let mut state = store();
+        match state.save_in {
+            Some(0) => true,
+            Some(ticks) => {
+                state.save_in = Some(ticks - 1);
+                false
             }
-            left => {
-                store.save_in = left.map(|t| t - 1);
-                None
-            }
+            None => false,
         }
     };
-    if let Some(settings) = due {
-        if let Err(error) = host.data_files().write(&path, settings.write().as_bytes()) {
-            eprintln!("{MOD_ID}: voice settings can't be written: {error}");
+    if due {
+        flush(host);
+    }
+}
+
+pub fn flush(host: &dyn ClientHost) {
+    let text = {
+        let mut state = store();
+        if state.save_in.take().is_none() {
+            return;
         }
+        let Some(s) = state.now.clone() else {
+            return;
+        };
+        let Some(file) = state.file.as_mut() else {
+            return;
+        };
+        file.save(&s)
+    };
+    let path = ConfigPath::new(FILE).unwrap();
+    if let Err(e) = host.config_files().write(&path, text.as_bytes()) {
+        eprintln!("{MOD_ID}: cannot save {FILE}: {e}");
+        store().save_in = Some(SAVE_TICKS);
     }
 }

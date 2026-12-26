@@ -7,6 +7,11 @@ Adjust voice and world reverb independently in **H → Sound**.
 [Build the mod](#build-and-test)
 and follow the [installation steps](../../README.md#install) on the host and each player's client.
 
+The mixer saves to `config/voxtrail/client.toml`. On the first run it imports
+the old `horizon-mod-data/voxtrail/voice.txt`, including mute, microphone and
+per-player volume. Edit the TOML file with the game closed. If the file cannot
+be read, the microphone starts muted and the mixer leaves the file alone.
+
 ## Voice port
 
 If UDP fails, voice uses the game connection. The mixer under **H** shows

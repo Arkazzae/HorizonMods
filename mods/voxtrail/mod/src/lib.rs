@@ -95,8 +95,9 @@ impl Hooks for Voxtrail {
         voice::client_tick(host);
     }
 
-    fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut ClientPlayerLoggingOutEvent) {
+    fn client_player_logging_out(&self, host: &mut dyn ClientHost, _: &mut ClientPlayerLoggingOutEvent) {
         voice::client_left();
+        voice::settings::flush(host);
     }
 
     fn client_block_changed(&self, host: &dyn ClientHost, event: &mut ClientBlockChangedEvent<'_>) {

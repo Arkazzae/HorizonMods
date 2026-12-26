@@ -12,8 +12,19 @@
 ## Install
 
 1. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
-2. Copy the built `.hmod` files from `dist/` in your instance's `horizon-native-mods` folder.
+2. Copy the built `.hmod` files from `dist/` into your instance's `horizon-native-mods` folder.
 3. Enable the mods in the launcher, build the native mods and start the game.
+
+## Settings
+
+Join a world once to create `config/<mod id>/client.toml`. Open **Options → Mods →
+Config** for Skyreach, Weatherfront or Sightline. Press **H** for the Voxtrail
+mixer. Changes in these menus update the corresponding TOML file. To edit it
+by hand, close the game first. Choice numbers start at zero and colors use
+quoted hex values such as `"#f4efe2"`.
+
+Skyreach shader controls stay in **Video Settings → Shaders**. The host sets
+the [voice port](mods/voxtrail#voice-port) separately in `config/voxtrail/voice-server.toml`.
 
 ## [Skyreach](mods/skyreach)
 

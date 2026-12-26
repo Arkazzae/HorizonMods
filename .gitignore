@@ -3,3 +3,8 @@ target/
 __pycache__/
 *.pyc
 /dist/
+
+# Each Horizon archive embeds a copy of shared/client_config.rs.
+/mods/skyreach/mod/src/client_config.rs
+/mods/sightline/mod/src/client_config.rs
+/mods/weatherfront/mod/src/client_config.rs

@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+cp shared/client_config.rs mods/skyreach/mod/src/
 src=$repo/mods/skyreach
 case ${1:-pack} in
   test)

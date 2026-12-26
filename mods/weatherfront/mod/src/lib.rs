@@ -1,4 +1,5 @@
 mod air;
+mod client_config;
 mod snow;
 mod weather;
 pub use snow::changed_sections;
@@ -49,16 +50,33 @@ fn outside(host: &dyn ClientHost) -> Option<(Weather, [i32; 2])> {
     ))
 }
 
+fn settings() -> Vec<SettingSpec> {
+    let mut settings = Vec::new();
+
+    for key in ["weather", "snow_cover"] {
+        settings.push(SettingSpec::toggle(
+            key,
+            format!("setting.weatherfront.{key}"),
+            true,
+        ));
+    }
+    settings
+}
+
 #[mod_api::horizon_mod]
 impl Hooks for Weatherfront {
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
-        for key in ["weather", "snow_cover"] {
-            let _ = registrar.register_setting(SettingSpec::toggle(
-                key,
-                format!("setting.weatherfront.{key}"),
-                true,
-            ));
+        for spec in settings() {
+            let _ = registrar.register_setting(spec);
         }
+    }
+
+    fn setting_changed(
+        &self,
+        host: &mut dyn ClientHost,
+        event: &mut mod_api::SettingChangedEvent<'_>,
+    ) {
+        client_config::sync(host, event.mod_id, settings(), Some(event.key));
     }
 
     fn add_section_geometry(
@@ -70,6 +88,7 @@ impl Hooks for Weatherfront {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        client_config::init(host, "weatherfront", settings);
         let mut state = view();
         let Some((weather, pos)) =
             outside(host).filter(|_| host.setting_bool("weather").unwrap_or(true))

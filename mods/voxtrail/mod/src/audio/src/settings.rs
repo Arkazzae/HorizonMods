@@ -2,6 +2,9 @@
 //! costs only itself.
 
 use std::collections::BTreeMap;
+#[path = "client_toml.rs"]
+mod client_toml;
+pub use client_toml::MixerFile;
 
 /// Loudness of all voices or of one player: twice as loud at most.
 pub const LOUDEST: f32 = 2.0;
