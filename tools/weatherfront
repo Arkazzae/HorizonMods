@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+src=$repo/mods/weatherfront/mod
+case ${1:-pack} in
+  test)
+    mkdir -p target
+    for module in weather air/mod snow/shape snow/depth; do
+      bin="target/weatherfront-${module##*/}"
+      rustc -O --edition 2024 --test -D warnings "$src/src/$module.rs" -o "$bin"
+      "$bin"
+    done ;;
+  pack)
+    cd "$src"
+    file=target/horizon-mod/weatherfront.hmod
+    rm -f "$file"
+    # The launcher handles native mixins after the CLI has packaged the source.
+    cargo +1.99.1 horizon-mod build || test -s "$file"
+    cargo +1.99.1 horizon-mod check "$file"
+    mkdir -p "$repo/dist"
+    cp "$file" "$repo/dist/"
+    ;;
+  *) echo "usage: tools/weatherfront [test|pack]" >&2; exit 2 ;;
+esac

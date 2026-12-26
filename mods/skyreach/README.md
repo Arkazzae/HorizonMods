@@ -9,15 +9,13 @@ It leaves world generation, game rules and server saves alone.
   a zero slider selects automatic range. A positive slider or a server limit
   caps it. The range grows immediately and shrinks after ten seconds.
   Turn the toggle off to use Horizon's slider alone.
-- **Local weather effects** adds morning mist, snow squalls and dust in dry
-  biomes. The simulation covers 64 × 64 columns, each ten cells high. Each
-  cell spans 64 blocks on every axis. The window follows the player. Clients
-  simulate the clouds independently, so two players can see different clouds.
 - **Shader Packs** controls the visual effects, including reflections, waves,
   cracked ice and drifting snow. The shader pack is optional. Horizon's
   explicit Ray Tracing setting selects the ray-traced variant on startup.
   The pack needs a GPU with independent blending. If Horizon refuses the
-  pack, you can still use the weather simulation and LOD controls.
+  pack, you can still use the LOD controls.
+- [Weatherfront](../weatherfront) adds the optional cloud simulation,
+  ground snow and local fog. Without it, Skyreach reads the game’s weather.
 - **Reflecting** and **Realistic** water use the visible height of nearby
   waterfalls to vary the speed of the strands and the strength of the waves.
   Turn on foam to see it ride the crests. Enable mist to see spray rise into

@@ -182,6 +182,12 @@ impl Air {
         self.stage = (self.stage + 1) % 20;
     }
 
+    // Ground accumulation uses the same shower field as the cloud shader.
+    pub fn shower(&self, x: i32, z: i32) -> f32 {
+        let c = column(x.div_euclid(CUBE as i32), z.div_euclid(CUBE as i32));
+        (self.map[c] >> 16) as f32 / 255.
+    }
+
     // 24 bits per cell fit exactly in an f32. Rows 6 and 7 carry the local weather.
     pub fn send(&mut self, rows: &mut [[f32; 4]; 8]) {
         rows[0][0] = (self.first + 1) as f32;
@@ -195,6 +201,16 @@ impl Air {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn showers_use_the_correct_side_of_the_origin() {
+        let mut air = Air::default();
+        air.map[column(-1, 0)] = 0xff0000;
+        assert_eq!(air.shower(-64, 0), 1.);
+        assert_eq!(air.shower(-1, 63), 1.);
+        assert_eq!(air.shower(0, 0), 0.);
+        assert_eq!(air.shower(-65, 0), 0.);
+    }
+
     #[test]
     fn shift_retains_the_overlap_in_negative_coordinates() {
         let mut air = Air::default();

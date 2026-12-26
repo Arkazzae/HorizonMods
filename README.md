@@ -5,6 +5,7 @@
 | Mod | Install on | Build from source |
 | --- | --- | --- |
 | [Skyreach](mods/skyreach) | Client | [`tools/skyreach pack`](mods/skyreach#build-on-linux) |
+| [Weatherfront](mods/weatherfront) | Client | [`tools/weatherfront pack`](mods/weatherfront#build-and-test) |
 | [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 
@@ -16,11 +17,15 @@
 
 ## [Skyreach](mods/skyreach)
 
-Clouds, weather, water and distant terrain. Snow drifts across frozen rivers,
-fog rolls in at dawn and the view distance follows the weather.
+Shaders for water, lava, ice and the sky. Distant terrain adjusts to the weather.
 Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 
 ![Skyreach at sunset on a forest shore](docs/skyreach.png)
+
+## [Weatherfront](mods/weatherfront)
+
+Morning mist, snow squalls and dust in dry biomes. Snow builds up on steps
+and fences, then melts near lights. Works with or without Skyreach.
 
 ## [Voxtrail](mods/voxtrail)
 

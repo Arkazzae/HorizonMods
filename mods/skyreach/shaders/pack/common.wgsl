@@ -65,7 +65,8 @@ struct Heavens {
 }
 
 
-fn mod_is_live() -> bool { return frame.mods[7].w == 1.0 && frame.dimension == 0; }
+// Weatherfront v1. Without it, use the game’s own precipitation.
+fn mod_is_live() -> bool { return frame.mods[7].w == 64010.0 && frame.dimension == 0; }
 fn local_weather() -> vec4<f32> {
     return select(vec4<f32>(frame.rain, 0.0, 0.0, 0.0), frame.mods[6], mod_is_live());
 }

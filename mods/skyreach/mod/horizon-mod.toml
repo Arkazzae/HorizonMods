@@ -1,7 +1,7 @@
 id = "skyreach"
 name = "Skyreach"
 version = "0.1.0"
-description = "Atmospheric shaders, weather and adaptive distant terrain."
+description = "Atmospheric shaders and adaptive distant terrain."
 authors = ["Arkazzae"]
 api = "0.2"
 side = "client"
@@ -21,4 +21,3 @@ bindings = [
   { name = "value", ty = "(u32, bool)", value = "$value" },
   { name = "game", ty = "&Game<'_>", value = "&*self" },
 ]
-

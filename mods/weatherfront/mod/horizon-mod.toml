@@ -1,0 +1,22 @@
+id = "weatherfront"
+name = "Weatherfront"
+version = "0.1.0"
+description = "Local weather, atmospheric simulation and dynamic snow cover."
+authors = ["Arkazzae"]
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.4.1"
+horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
+
+[[native.mixin]]
+id = "snow_sections"
+target = "horizon_client::game::world_update::Game<'_>::handle_dropped_sections"
+kind = "HEAD"
+helper = "src/native/snow_sections.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+]
