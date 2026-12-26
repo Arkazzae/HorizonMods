@@ -1,5 +1,6 @@
 //! The terrain mesher locates strands, including in an integrated world.
 //! Draw the cable and the individual hanging models from the simulated joints.
+use crate::hooks::{FACES, Hook, peer};
 use crate::interactive::STRANDS;
 use crate::rope::{LINKS, Rope, STEP};
 use mod_api::*;
@@ -12,6 +13,7 @@ struct Lamp {
     style: usize,
     turn: usize,
     touched: bool,
+    face: Option<usize>,
 }
 struct Span {
     rope: Rope,
@@ -22,6 +24,7 @@ struct Span {
 struct Scene {
     models: Vec<Option<ModelRef>>,
     spans: HashMap<(Pos, usize, usize), Span>,
+    cables: HashMap<(Pos, Pos, usize, usize), Span>,
     last: f64,
 }
 static SCENE: Mutex<Option<Scene>> = Mutex::new(None);
@@ -29,9 +32,11 @@ static STATES: OnceLock<HashMap<BlockState, Lamp>> = OnceLock::new();
 static SECTIONS: Mutex<BTreeMap<Pos, Vec<Pos>>> = Mutex::new(BTreeMap::new());
 
 fn names() -> impl Iterator<Item = String> {
-    std::iter::once("christmasdecor:hanging/wire".to_string()).chain(STRANDS.iter().flat_map(
-        |&(id, count)| (0..count).map(move |i| format!("christmasdecor:hanging/{id}_{i}")),
-    ))
+    std::iter::once("christmasdecor:hanging/wire".to_string())
+        .chain(STRANDS.iter().flat_map(|&(id, count)| {
+            (0..count).map(move |i| format!("christmasdecor:hanging/{id}_{i}"))
+        }))
+        .chain(std::iter::once("christmasdecor:hanging/hook".to_string()))
 }
 
 pub fn declare(event: &mut StandaloneModelsEvent<'_>) {
@@ -44,7 +49,8 @@ pub fn load(host: &dyn ClientHost) {
         for (style, (id, _)) in STRANDS.iter().enumerate() {
             for (turn, dir) in ["south", "west", "north", "east"].iter().enumerate() {
                 for touched in [false, true] {
-                    let key = format!("christmasdecor:{id}[alternate={touched},facing={dir}]");
+                    let key =
+                        format!("christmasdecor:{id}[alternate={touched},facing={dir},mount=row]");
                     if let Some(state) = host.block_state_id(&key) {
                         states.insert(
                             state,
@@ -52,8 +58,26 @@ pub fn load(host: &dyn ClientHost) {
                                 style,
                                 turn,
                                 touched,
+                                face: None,
                             },
                         );
+                    }
+                    if turn == 0 {
+                        for (face, (name, _)) in FACES.iter().enumerate() {
+                            if let Some(state) = host
+                                .block_state_id(&key.replace("mount=row", &format!("mount={name}")))
+                            {
+                                states.insert(
+                                    state,
+                                    Lamp {
+                                        style,
+                                        turn,
+                                        touched,
+                                        face: Some(face),
+                                    },
+                                );
+                            }
+                        }
                     }
                 }
             }
@@ -134,6 +158,9 @@ impl Span {
                 self.remaining = 480;
             }
         }
+        self.advance(steps);
+    }
+    fn advance(&mut self, steps: usize) {
         let steps = steps.min(self.remaining);
         for _ in 0..steps {
             self.rope.step();
@@ -149,6 +176,7 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
     let Some(states) = STATES.get() else { return };
     let camera = event.view.camera;
     let mut positions = BTreeMap::new();
+    let mut ends = BTreeMap::new();
     // Validate positions against the active level so unloaded columns cannot leave ghosts.
     for (origin, points) in SECTIONS.lock().unwrap().iter() {
         if (0..3).any(|i| (origin[i] as f64 + 8. - camera[i]).abs() > 72.) {
@@ -159,7 +187,11 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
                 .block_state(host, p)
                 .and_then(|state| states.get(&state))
             {
-                positions.insert(p, *lamp);
+                if let Some(face) = lamp.face {
+                    ends.insert(p, (Hook { pos: p, face }, *lamp));
+                } else {
+                    positions.insert(p, *lamp);
+                }
             }
         }
     }
@@ -174,6 +206,81 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
         scene.last += ticks as f64 * STEP as f64;
     }
     let mut batches = vec![Vec::new(); scene.models.len()];
+    let mut cables = HashMap::new();
+    let clasp = batches.len() - 1;
+    for (&pos, &(start, lamp)) in &ends {
+        batches[clasp].push(instance(start.point(), 0, [1., 0., 0.], 0.));
+        let Some(other) = host
+            .block_entity(level, pos)
+            .and_then(|entity| entity.data(host))
+            .and_then(|data| peer(&data))
+        else {
+            continue;
+        };
+        if pos >= other {
+            continue;
+        }
+        let Some(&(end, last)) = ends.get(&other) else {
+            continue;
+        };
+        if last.style != lamp.style
+            || host
+                .block_entity(level, other)
+                .and_then(|e| e.data(host))
+                .and_then(|d| peer(&d))
+                != Some(pos)
+        {
+            continue;
+        }
+        let key = (pos, other, start.face, end.face);
+        let base = start.point();
+        let delta: [f32; 3] = std::array::from_fn(|i| (end.point()[i] - base[i]) as f32);
+        let [dx, dy, dz] = delta;
+        let distance = dx.hypot(dz).hypot(dy);
+        if !(0.99..=16.01).contains(&distance) {
+            continue;
+        }
+        let width = distance.round().max(1.) as usize;
+        let mut cable = scene.cables.remove(&key).unwrap_or_else(|| {
+            let mut rope = Rope::between(width, delta);
+            rope.jostle(width / 2);
+            Span {
+                rope,
+                switches: vec![lamp.touched],
+                remaining: 480,
+            }
+        });
+        if cable.switches[0] != lamp.touched {
+            cable.switches[0] = lamp.touched;
+            cable.rope.jostle(width / 2);
+            cable.remaining = 480;
+        }
+        cable.advance(ticks);
+        draw_cable(&mut batches, &cable.rope, base, lamp, width);
+        cables.insert(key, cable);
+    }
+    scene.cables = cables;
+    if let Some((hook, end, style)) = crate::hooks::preview(host) {
+        let base = hook.point();
+        let d: [f32; 3] = std::array::from_fn(|i| (end[i] - base[i]) as f32);
+        let length = d[0].hypot(d[2]).hypot(d[1]);
+        if (0.25..=16.0).contains(&length) {
+            let width = length.round().max(1.) as usize;
+            batches[clasp].push(instance(base, 0, [1., 0., 0.], 0.));
+            draw_cable(
+                &mut batches,
+                &Rope::guide(width, d),
+                base,
+                Lamp {
+                    style,
+                    turn: 0,
+                    touched: false,
+                    face: Some(hook.face),
+                },
+                width,
+            );
+        }
+    }
     let mut active = HashMap::new();
     while let Some((start, first)) = positions.pop_first() {
         let axis = 2 * (first.turn % 2);
@@ -232,5 +339,83 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
         {
             let _ = event.draw.draw_model_instances(*model, &batch);
         }
+    }
+}
+
+// Render the cable in the plane of the hooks. Only its first basis vector
+// stretches along a link. The lanterns keep their vertical axis under gravity.
+fn draw_cable(
+    batches: &mut [Vec<ModelInstance>],
+    rope: &Rope,
+    base: [f64; 3],
+    lamp: Lamp,
+    width: usize,
+) {
+    let joints = &rope.at;
+    let [dx, _, dz] = *joints.last().unwrap();
+    let length = dx.hypot(dz);
+    let (c, s) = if length < 0.001 {
+        (1., 0.)
+    } else {
+        (dx / length, dz / length)
+    };
+    let at = |point: [f32; 3]| std::array::from_fn(|i| base[i] + point[i] as f64);
+    for pair in joints.windows(2) {
+        let [x, y, z]: [f32; 3] = std::array::from_fn(|i| pair[1][i] - pair[0][i]);
+        // Keep a square wire cross section even on a vertical drop.
+        let len = x.hypot(z).hypot(y).max(1e-6);
+        let up = [-c * y / len, (x * c + z * s) / len, -s * y / len];
+        let h = 31. / 32.;
+        let transform = [
+            x,
+            up[0],
+            -s,
+            0.5 * s - h * up[0],
+            y,
+            up[1],
+            0.,
+            -h * up[1],
+            z,
+            up[2],
+            c,
+            -0.5 * c - h * up[2],
+        ];
+        batches[0].push(ModelInstance::new(
+            at(pair[0]),
+            transform,
+            0xffffffff,
+            LightCoords::FULL_BRIGHT,
+            Overlay::NONE,
+        ));
+    }
+    let first = 1 + STRANDS[..lamp.style].iter().map(|s| s.1).sum::<usize>();
+    let count = STRANDS[lamp.style].1;
+    for j in 0..width * count {
+        let t = (j as f32 + 0.5) * LINKS as f32 / count as f32;
+        let i = t.floor() as usize;
+        let point =
+            std::array::from_fn(|k| joints[i][k] + (joints[i + 1][k] - joints[i][k]) * t.fract());
+        let transform = [
+            c,
+            0.,
+            -s,
+            0.5 * s,
+            0.,
+            1.,
+            0.,
+            -15. / 16.,
+            s,
+            0.,
+            c,
+            -0.5 * c,
+        ];
+        let colour = if lamp.touched { 0xff797979 } else { 0xffffffff };
+        batches[first + j % count].push(ModelInstance::new(
+            at(point),
+            transform,
+            colour,
+            LightCoords::FULL_BRIGHT,
+            Overlay::NONE,
+        ));
     }
 }

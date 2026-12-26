@@ -69,7 +69,7 @@ test('each placement and alternate state resolves to its model and an outline',(
         continue;
       }
       const wide=!!block.state_properties?.segment;
-      for(const box of block.shapes.values[dir+(wide?',center':'')]){
+      for(const box of block.shapes.values[dir+(wide?',center':strand?',row':'')]){
         assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1),id);
       }
       for(const model of alt?[id,alt]:[id]){
@@ -207,10 +207,33 @@ test('the inventory strand separates into one wire and independent pendants',()=
   const wire=json(assets+'/models/hanging/wire');
   assert.equal(wire.elements.length,1);
   for(const {id} of catalog.filter(x=>x.id.startsWith('strand_'))){
+    const atlas=decodePng(read(assets+'/textures/block/'+id+'.png'),id);
+    const [u,v,right,bottom]=wire.elements[0].faces.north.uv;
+    for(let y=v;y<bottom;y++)for(let x=u;x<right;x++)assert.equal(atlas.at(x,y),'#101010',id);
     const files=list(assets+'/models/hanging').filter(f=>f.startsWith(id+'_'));
     assert.ok(files.length>0);
     const parts=files.flatMap(f=>json(assets+'/models/hanging/'+f).elements);
     assert.equal(parts.length+1,json(assets+'/models/block/'+id).elements.length);
+  }
+});
+
+test('all seven strands switch their light and have six non-solid hook shapes plus the old row',()=>{
+  const strands=catalog.filter(({id})=>id.startsWith('strand_'));
+  assert.equal(strands.length,7);
+  for(const {id} of strands){
+    const block=json(data+'/horizon/block/'+id);
+    assert.equal(block.default_state.mount,'row');
+    assert.deepEqual(block.state_light,{properties:['alternate'],values:{false:11,true:0},default:11});
+    assert.ok(Object.values(block.collision_shapes.values).every(boxes=>boxes.length===0));
+    const faces={east:0,up:1,south:2,west:3,down:4,north:5};
+    assert.deepEqual(new Set(block.state_properties.mount.values),new Set(['row',...Object.keys(faces)]));
+    for(const dir of ['north','south','west','east']){
+      for(const [face,side] of Object.entries(faces)){
+        const [box]=block.shapes.values[dir+','+face];
+        assert.equal(box[side],side<3?0:1);
+        assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1));
+      }
+    }
   }
 });
 

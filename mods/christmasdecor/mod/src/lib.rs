@@ -1,6 +1,7 @@
 mod footprint;
 mod furniture;
 mod hearth;
+mod hooks;
 mod interactive;
 mod lights;
 mod rope;
@@ -15,6 +16,9 @@ struct ChristmasDecor;
 impl Hooks for ChristmasDecor {
     fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
         lights::declare(event);
+    }
+    fn client_level_load(&self, _host: &mut dyn ClientHost, _event: &mut ClientLevelLoadEvent<'_>) {
+        hooks::reset_preview();
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         lights::load(host);
@@ -49,6 +53,7 @@ impl Hooks for ChristmasDecor {
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = host {
             footprint::tick(host, event.level);
+            hooks::expire(host, event.level);
             seats::tick(host, event.level);
         }
     }
@@ -86,11 +91,13 @@ impl Hooks for ChristmasDecor {
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         seats::close();
+        hooks::close();
         footprint::close();
     }
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         footprint::register(registrar);
         hearth::register(registrar);
+        hooks::register(registrar);
         seats::register(registrar);
         furniture::register(registrar);
         for id in interactive::TOGGLES {

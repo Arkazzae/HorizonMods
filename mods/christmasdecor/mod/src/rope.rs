@@ -25,34 +25,45 @@ fn long(a: Point) -> f32 {
 
 impl Rope {
     pub fn new(width: usize) -> Self {
-        let n = width * LINKS;
-        let length = width as f32 * 1.036;
-        let sag = (0.375 * width as f32 * (length - width as f32)).sqrt();
-        let at: Vec<_> = (0..=n)
-            .map(|i| {
-                let t = i as f32 / n as f32;
-                [width as f32 * t, -sag * 4. * t * (1. - t), 0.]
-            })
-            .collect();
-        let mut ease = vec![1.; n + 1];
-        ease[0] = 0.;
-        ease[n] = 0.;
-        let mut rope = Self {
-            was: at.clone(),
-            at,
-            ease,
-            link: length / n as f32,
-        };
+        Self::between(width, [width as f32, 0., 0.])
+    }
+
+    pub fn between(width: usize, end: Point) -> Self {
+        let mut rope = Self::guide(width, end);
         for _ in 0..180 {
             rope.step();
         }
         rope
     }
+    pub fn guide(width: usize, end: Point) -> Self {
+        let n = width * LINKS;
+        let distance = long(end);
+        let length = distance * 1.036;
+        let sag = (0.375 * distance * (length - distance)).sqrt();
+        let at: Vec<_> = (0..=n)
+            .map(|i| {
+                let t = i as f32 / n as f32;
+                [end[0] * t, end[1] * t - sag * 4. * t * (1. - t), end[2] * t]
+            })
+            .collect();
+        let mut ease = vec![1.; n + 1];
+        ease[0] = 0.;
+        ease[n] = 0.;
+        Self {
+            was: at.clone(),
+            at,
+            ease,
+            link: length / n as f32,
+        }
+    }
 
     pub fn jostle(&mut self, block: usize) {
         let middle = block * LINKS + LINKS / 2;
+        let [x, _, z] = *self.at.last().unwrap();
+        let length = x.hypot(z).max(0.01);
         for i in middle - 1..=middle + 1 {
-            self.was[i][2] = self.at[i][2] - STEP * 1.7;
+            self.was[i][0] = self.at[i][0] + STEP * 1.7 * z / length;
+            self.was[i][2] = self.at[i][2] - STEP * 1.7 * x / length;
             self.was[i][1] = self.at[i][1] - STEP * 0.9;
         }
     }
@@ -137,5 +148,30 @@ fn span_hangs_and_responds_without_moving_the_hooks() {
         for pair in rope.at.windows(2) {
             assert!((long(sub(pair[1], pair[0])) - rope.link).abs() < 0.001);
         }
+    }
+}
+
+#[test]
+fn angled_and_vertical_strands_keep_both_supports_pinned() {
+    for end in [
+        [0., 1., 0.],
+        [0., -7., 0.],
+        [3., -4., 5.],
+        [-8., 3., -12.],
+        [0., 0., 16.],
+    ] {
+        let width = long(end).round() as usize;
+        let mut rope = Rope::between(width, end);
+        let middle = width * LINKS / 2;
+        if end[0] != 0. || end[2] != 0. {
+            assert!(rope.at[middle][1] < end[1] * 0.5);
+        }
+        rope.jostle(width / 2);
+        for _ in 0..240 {
+            rope.step();
+        }
+        assert_eq!(rope.at[0], [0.; 3]);
+        assert_eq!(rope.at[width * LINKS], end);
+        assert!(rope.at.iter().flatten().all(|v| v.is_finite()));
     }
 }

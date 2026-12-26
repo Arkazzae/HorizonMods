@@ -5,6 +5,7 @@ import {strands} from './string-lights.mjs';
 import {openStorage} from './lib/open-storage.mjs';
 import {footprint,layouts,segmentShapes} from './lib/footprint.mjs';
 import {chairShapes,slides} from './lib/chair.mjs';
+import {mounts,messages} from './lib/hooks.mjs';
 import {catalog} from './catalog.mjs';
 import {bounds,facingShapes} from './lib/model.mjs';
 
@@ -43,6 +44,9 @@ const en={[title]:'Christmas Furniture & Decor'}, pl={[title]:'Świąteczne mebl
 // Standalone models use local coordinates. The renderer pins each pendant
 // at its top centre, and stretches just the cable between simulated points.
 const segment=assets+'/models/hanging/';
+const clasp={from:[-1.5,-1.5,-1.5],to:[1.5,1.5,1.5],faces:Object.fromEntries(
+  ['up','down','north','south','east','west'].map(side=>[side,{texture:'#skin',uv:[1,1,6,6]}]))};
+write(segment+'hook.json',{textures:{skin:ns+':block/brass_trim'},elements:[clasp]});
 write(segment+'empty.json',{textures:{particle:ns+':block/strand_bulbs'},elements:[]});
 write(segment+'wire.json',{textures:{skin:ns+':block/strand_bulbs'},elements:[strands[0].parts[0]]});
 for(const {id,parts,starts} of strands){
@@ -110,9 +114,10 @@ for(const item of catalog){
     block.state_properties={alternate:{type:'boolean'}};
     block.default_state={alternate:'false'};
   }
+  if(strand)mounts(block,directions);
   if(bauble)block.state_light={properties:['alternate'],values:{false:0,true:9},default:0};
   else if(fire)block.state_light={properties:['lit'],values:{false:0,true:light},default:light};
-  else if(light&&alt)block.state_light={properties:['alternate'],values:{false:light,true:0},default:light};
+  else if(light&&(alt||strand))block.state_light={properties:['alternate'],values:{false:light,true:0},default:light};
   else if(light)block.properties.light=light;
   const parts=footprint(id);
   if(parts){
@@ -165,9 +170,13 @@ for(const item of catalog){
   });
 }
 write(data+'/horizon/creative_tab/holiday.json',{title,icon:ns+':tree_small',items:catalog.map(item=>ns+':'+item.id)});
+for(const [id,[english,polish]] of Object.entries(messages)){
+  en[ns+'.strand.'+id]=english;
+  pl[ns+'.strand.'+id]=polish;
+}
 write(assets+'/lang/en_us.json',en);
 write(assets+'/lang/pl_pl.json',pl);
-writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.filter(id=>!footprint(id)).map(id=>'    "'+id+'",\n').join('')+'];\n'+
+writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.filter(id=>!footprint(id)&&!id.startsWith('strand_')).map(id=>'    "'+id+'",\n').join('')+'];\n'+
   'pub const STRANDS: &[(&str, usize)] = &[\n'+strands.map(({id,starts})=>'    ("'+id+'", '+starts.length+'),').join('\n')+'\n];\n');
 const wide=catalog.filter(({id})=>footprint(id));
 const layoutName=id=>Object.keys(layouts).find(name=>layouts[name]===footprint(id));
