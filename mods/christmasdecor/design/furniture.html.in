@@ -107,8 +107,6 @@ output img{max-width:none;width:clamp(96px,10vw,144px);outline:0;box-shadow:none
 #curtains aside{width:18%;white-space:nowrap}
 #curtains footer{border:0;border-bottom:1px solid #36464b}
 #curtains .idea{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px;padding:20px 6%}
-#curtains label{display:flex;gap:7px;align-items:center;color:#b9ccc8;cursor:pointer}
-#curtains input{accent-color:#61806b}
 #curtains .intro{font-size:14px}
 @media(max-width:780px){
   #curtains article{display:block}
@@ -372,7 +370,7 @@ async function readPixels(image){
   const rgba=ctx.getImageData(0,0,16,16).data;
   return Array.from({length:256},(_,i)=>rgba[i*4+3]?rgba.subarray(i*4,i*4+3):null);
 }
-async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened,glass,tree,textures,alternate,hearth,stocking,pane,block,bell,dining},section){
+async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened,tree,textures,alternate,hearth,stocking,pane,block,bell,dining},section){
   const card=document.querySelector('template').content.firstElementChild.cloneNode(true);
   const canvas=card.querySelector('canvas'), image=card.querySelector('img');
   const [jsonLink,pngLink]=card.querySelectorAll('a');
@@ -400,7 +398,7 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
   const filled=()=>Boolean(slots[0]);
   let yaw,elevation,drag,t=(opened||tree||advent||(stocking&&filled()))?1:0,hem=t,target=t,frame;
   const isBauble=variants && !opened;
-  const windowBox=opened && document.createElement('input');
+
   if(pane){
     let current;
     const forms=[pane,block];
@@ -430,16 +428,12 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
     panel.append(swatches,label);
     let current;
     if(opened){
-      const slide=document.createElement('button'), option=document.createElement('label');
+      const slide=document.createElement('button');
       slide.onclick=toggle;
-      windowBox.type='checkbox';
-      windowBox.checked=true;
-      windowBox.onchange=()=>{updateCurtain();paint()};
-      option.append(windowBox,'Dodaj szkło do modelu');
       const tip=document.createElement('div');
       tip.className='intro';
-      tip.textContent='Kliknij zasłony lub użyj PPM, żeby je przesunąć. JSON zawiera wybraną pozycję i opcjonalnie szkło z Minecrafta.';
-      panel.replaceChildren(label,swatches,slide,option,tip);
+      tip.textContent='Kliknij zasłony lub użyj PPM, żeby je przesunąć. JSON zawiera wybraną pozycję.';
+      panel.replaceChildren(label,swatches,slide,tip);
       updateCurtain=()=>{
         slide.textContent=target?'Zasuń zasłony':'Rozsuń zasłony';
         choose(current);
@@ -453,12 +447,7 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
       label.textContent=colour+' · '+state;
       const poseModel=opened && target?opened.model:model;
       const selected={...poseModel,textures:{...model.textures,skin}};
-      let jsonId=opened&&target?id+'_open':id;
-      if(windowBox?.checked){
-        selected.textures.glass='minecraft:block/glass';
-        selected.elements=[...poseModel.elements,...glass.elements];
-        jsonId+='_glass';
-      }
+      const jsonId=opened&&target?id+'_open':id;
       setFiles(id,png,selected,name+' · '+label.textContent,jsonId);
       pixels=variant.pixels;
       [...swatches.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(variants[i]===variant)));
@@ -620,7 +609,6 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
           return v+(end[k]-v)*u;
         }),lit,uv];
       });
-      if(windowBox.checked)moving.push(...glass.quads);
       renderModel(canvas,moving,yaw,elevation,key=>material(key,pixels),false,false,{center:[8,14,8],span:39});
     }else if(isBauble){
       const angle=Math.sin(t*5*Math.PI)*.34*(1-t)**2, c=Math.cos(angle), s=Math.sin(angle);

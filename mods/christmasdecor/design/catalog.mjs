@@ -63,7 +63,6 @@ for(const [id,en,pl] of [
 ]){
   const key='curtain_'+id;
   add(key,en+' Curtains',pl+' zasłony',key+'_open');
-  add(key+'_glass',en+' Curtains with Glass',pl+' zasłony z szybą',key+'_open_glass');
 }
 for(const [id,en,pl,pane] of [
   ['frost','Frosted Glass','Szronowe szkło','Szronowa szyba'],

@@ -7,7 +7,7 @@ import { playerSkins } from './lib/player-skins.mjs';
 import { lounge } from './lib/lounge.mjs';
 import { rugs } from './lib/rug.mjs';
 import { gifts } from './lib/gift-models.mjs';
-import { adventCandles, pixels, hotChocolate } from './lib/props.mjs';
+import { adventCandles, hotChocolate } from './lib/props.mjs';
 import { wreath } from './lib/advent-models.mjs';
 import { hearthModels, campfireModel } from './lib/hearth-models.mjs';
 import { windows, winterView } from './lib/window-models.mjs';
@@ -85,7 +85,7 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
   writeFileSync(new URL(assets+'textures/block/'+id+'.png',root),png);
   const facesOf = elements=>elements.flatMap(e=>Object.entries(e.faces).map(([side,f])=>{
     const [p,q,,r] = cornersOf(e,side);
-    return [[...p,...q,...r],e.light_emission?1:0,[f.texture==='#glass'?'minecraft:block/glass':0,...f.uv]];
+    return [[...p,...q,...r],e.light_emission?1:0,[0,...f.uv]];
   }));
   const quads=facesOf(elements);
   if(prefix==="strand_")return;
@@ -138,11 +138,6 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
       const opened={...model,elements:variant.opened};
       writeFileSync(new URL(assets+'models/block/'+id+'_open.json',root),JSON.stringify(opened,null,2)+'\n');
       group.opened ??= {model:opened,quads:facesOf(variant.opened)};
-      group.glass ??= {elements:variant.window,quads:facesOf(variant.window)};
-      for(const [suffix,pose] of [['',model],['_open',opened]]){
-        const glazed={...pose,textures:{...pose.textures,glass:'minecraft:block/glass'},elements:[...pose.elements,...variant.window]};
-        writeFileSync(new URL(assets+'models/block/'+id+suffix+'_glass.json',root),JSON.stringify(glazed,null,2)+'\n');
-      }
     }
     group.variants.push({id,colour,swatch,png:png.toString('base64'),skin:model.textures.skin});
     return;
@@ -490,7 +485,7 @@ const names=['Pierniczek','Gorące kakao','Żelki','Czerwony szalik w paski','Cz
 const loot=rewards.map((id,i)=>({
   name:names[i],png:readFileSync(new URL('materials/'+id+'.png',import.meta.url),'base64'),
 }));
-const materials={'minecraft:block/glass':pixels('clear_glass')};
+const materials={};
 advent.push(adventCandles(new URL(assets,root),materials));
 series[1].unshift(...lounge(new URL(assets,root),materials));
 

@@ -15,7 +15,10 @@ const modelIds=catalog.flatMap(item=>item.id==='spruce_chair'?[item.id,'spruce_c
 
 test('the Creative tab, both languages, inventory models and drops agree',()=>{
   const keys=catalog.map(({id})=>'christmasdecor:'+id);
-  assert.equal(new Set(keys).size,83);
+  assert.equal(new Set(keys).size,79);
+  assert.equal(keys.filter(key=>key.includes(':curtain_')).length,4);
+  assert.ok(!keys.some(key=>key.endsWith('_glass')));
+  assert.equal(keys.filter(key=>key.includes(':glass_')).length,12);
   assert.ok(keys.includes('christmasdecor:spruce_shelf'));
   assert.ok(!keys.some(key=>key.endsWith('_bookcase')));
   const tab=json(data+'/horizon/creative_tab/holiday');
@@ -34,7 +37,7 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
 
 test('each placement and alternate state resolves to its model and an outline',()=>{
   assert.deepEqual(list(assets+'/models/block'),modelIds);
-  assert.equal(modelIds.length,122);
+  assert.equal(modelIds.length,114);
   for(const {id,alt} of catalog){
     const block=json(data+'/horizon/block/'+id);
     const states=json(assets+'/blockstates/'+id).variants;
@@ -140,7 +143,7 @@ test('geometry, UVs and 16 × 16 textures are self-contained',()=>{
       for(const face of Object.values(faces)){
         assert.ok(face.uv.length===4&&face.uv.every(v=>v>=0&&v<=16),id);
         const key=m.textures[face.texture.slice(1)];
-        if(['minecraft:block/campfire_fire','minecraft:block/glass','minecraft:block/spruce_planks','minecraft:block/stripped_spruce_log','minecraft:block/dark_oak_planks'].includes(key))continue;
+        if(['minecraft:block/campfire_fire','minecraft:block/spruce_planks','minecraft:block/stripped_spruce_log','minecraft:block/dark_oak_planks'].includes(key))continue;
         assert.match(key,/^christmasdecor:block\/[a-z_]+$/);
         if(!images.has(key)){
           const png=decodePng(read(assets+'/textures/'+key.split(':')[1]+'.png'),key);

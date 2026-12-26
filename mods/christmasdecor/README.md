@@ -1,7 +1,7 @@
 # Minecraft Christmas Furniture & Decor
 
 Set a Christmas table for six, light the fireplace and hang stockings, bells
-and paper stars. This standalone Horizon mod adds 83 Creative blocks with
+and paper stars. This standalone Horizon mod adds 79 Creative blocks with
 English and Polish names. The host and all players need the mod.
 
 ![A furnished spruce cabin with a lit fireplace, table for six, tree, stockings and hanging lights in Horizon](../../docs/christmasdecor.png)
@@ -24,7 +24,7 @@ with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
 | Desk | Open a 3 × 3 crafting grid. Keep an item from your starting inventory with you to keep the menu open. |
 | Six wrapped presents | Open once. The present disappears and drops a random reward. |
 | Café, dining and Christmas dinner tables | Set or clear one, two or six places. |
-| Curtains with or without glass | Open or close the curtains. |
+| Curtains in four colors | Open or close the curtains. |
 | Fireplace with or without a chimney | Light or extinguish the fire. A shovel also puts it out. |
 | Advent candles, trees, baubles and floor lamp | Toggle the light. |
 | Seven light strands | Switch the lights and set the strand swinging. |
@@ -49,7 +49,7 @@ Both designs have solid sides and a mantel. Extend the stack with up
 to 24 brick chimney blocks above the center. Smoke exits at the first
 open block above the stack. A solid cap stops the plume.
 
-Six glass designs come in fixed panes and full blocks.
+Six glass designs come in fixed panes and full blocks. Place them behind the curtains separately.
 
 Sneak and right-click an empty spruce chair with an empty hand to slide
 it under a table or pull it out. A regular right-click pulls it out before
@@ -68,10 +68,13 @@ Place the tallest tree and the fireplace with a built-in chimney one
 block above the floor. Their bases extend down one block.
 The 3 × 2 fireplace without a chimney sits directly on the floor.
 
-The collection includes 122 block models counting alternate states.
+The collection includes 114 block models counting alternate states.
 This version is for Creative building and has no crafting recipes.
 
 ## Updating an existing world
+
+Replace any older combined curtains with plain curtains before updating.
+Keep glass and fabric in separate blocks.
 
 Before updating, empty and remove any small or tall spruce bookcases
 from earlier builds. The wall shelf still works. For a bookcase, use
@@ -104,7 +107,7 @@ alternate models. The build regenerates the namespace under `mod/assets` and
 To smoke-test a build, start a fresh Creative world with only this mod.
 Place the Christmas dinner table and right-click it twice with an empty
 hand. The settings should appear and disappear with the table still facing
-the same way. Repeat on a glazed curtain, then verify both the appearance
+the same way. Repeat on a curtain, then verify both the appearance
 and the emitted light of the fireplace. Walk into each side, extinguish
 it from a corner and relight it. Add a chimney block and check the outlet.
 

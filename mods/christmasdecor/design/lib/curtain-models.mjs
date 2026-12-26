@@ -64,16 +64,10 @@ function panels(box,open){
   return parts;
 }
 export function curtains(box,emit){
-  // Both faces of each window tile use the game's own glass at runtime.
-  const window=[];
-  for(const x of [-8,8])for(const y of [-4,12]){
-    const face={uv:[0,0,16,16],texture:'#glass'};
-    window.push({from:[x,y,6],to:[x+16,y+16,6.5],faces:{north:face,south:face}});
-  }
   const closed=panels(box,false), opened=panels(box,true);
   for(const [key,colour,tones] of colours){
     const ramp=tones+' 55331e 73411c a26224 d99637 f5bf56 ffe8a6 412716 634025 895b33';
     const palette=Object.fromEntries(ramp.split(' ').map((hex,i)=>[i.toString(16),'#'+hex]));
-    emit(key,'Zasłony',weave,closed,.12,palette,'curtain_',{colour,swatch:palette[4],size:'curtain',opened,window});
+    emit(key,'Zasłony',weave,closed,.12,palette,'curtain_',{colour,swatch:palette[4],size:'curtain',opened});
   }
 }
