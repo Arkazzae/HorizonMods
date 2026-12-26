@@ -110,6 +110,31 @@ fn floor_light(position: vec3<f32>, depth: f32, light: Lit, near: vec3<f32>, sea
     return mix(1.0, caustics(world(position), depth, from_light, sea), gathered);
 }
 
+fn impact_phase(r: f32, position: vec2<f32>) -> f32 {
+    let drift = dot(position, vec2<f32>(0.87, -0.63));
+    let crosswave = 0.68 * sin(drift + frame.time * 1.4)
+        + 0.46 * sin(dot(position, vec2<f32>(1.31, 1.57)) - 1.9 * frame.time);
+    return 3.4 * r - wave_speed(3.4) * frame.time + crosswave;
+}
+
+// Short waves lose energy faster than the long swell. The same crests bend
+// reflections and refraction and carry flecks of foam out of the plunge pool.
+fn impact_waves(w: Waves, outward: vec2<f32>, strength: f32, position: vec2<f32>) -> Waves {
+    var result = w;
+    let r = length(outward);
+    let amplitude = strength * wave_height * (1.0 - smoothstep(2.7, 6.0, r)) / (1.0 + r * 0.39);
+    let drift = dot(position, vec2<f32>(0.87, -0.63));
+    let a = impact_phase(r, position);
+    let b = 8.5 * r - wave_speed(8.5) * frame.time + 0.7 * sin(drift * 2.4 - frame.time);
+    let radial = outward / max(r, 0.08);
+    let slope = radial * amplitude * (0.44 * cos(a) + 0.26 * cos(b));
+    result.slope += slope;
+    result.broad += slope;
+    result.height += amplitude * (0.13 * sin(a) + 0.031 * sin(b));
+    result.lost += amplitude * amplitude * 0.025;
+    return result;
+}
+
 fn water(input: MaterialInput) -> vec4<f32> {
     let p = world(input.position);
     let distance = length(input.position);
@@ -118,12 +143,13 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let lying = abs(input.normal.y) > 0.35;
     // Only the side of water reports a fall. Glass, syrup, ice and the surface of a pool do not.
     if !lying && !under && water_quality > 1u { set_surface(input.normal, 1.0, 1.0); }
-    var fall = vec3<f32>(0.0, 99.0, 0.0);
+    var fall = Fall();
     if water_quality > 1u && !under && distance < 58.0 {
         fall = fall_at(p - input.normal * 0.10);
     }
-    let force = smoothstep(1.0, 15.0, fall.z) * (1.0 - smoothstep(48.0, 58.0, distance));
-    let plunge = max(0.0, fall.x + fall.z - p.y);
+    let force = smoothstep(1.5, 12.0, fall.drop) * (1.0 - smoothstep(48.0, 58.0, distance));
+    let impact = force * (1.0 - smoothstep(0.55, 1.65, abs(p.y - fall.foot)));
+    let plunge = max(0.0, fall.foot + fall.drop - p.y);
     let lip = (1.0 - smoothstep(0.0, 0.9, plunge)) * force;
     let air = mix(0.80, smoothstep(0.0, 2.4, plunge), force);
     // ---- The surface ----
@@ -153,6 +179,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let carried = p.xz - lean / max(flow, 1e-3) * frame.time * 2.6 * rushing;
         sea.steep = sea.steep * (1.0 + rushing * 1.5) + foot * 0.16;
         ripple = waves(carried, sea, along, across, water_quality > 1u);
+        if impact > 0.0 { ripple = impact_waves(ripple, fall.outward, impact, p.xz); }
         let downhill = lean * rushing;
         let up = normalize(vec3<f32>(downhill.x - ripple.slope.x, max(sqrt(1.0 - min(dot(downhill, downhill), 0.8)), 0.3), downhill.y - ripple.slope.y));
         normal = up * sign(input.normal.y);
@@ -311,12 +338,16 @@ fn water(input: MaterialInput) -> vec4<f32> {
             foam = max(foam, climate[C_WAVES].w * saturate(wave_height) * breaking * (0.35 + 0.65 * threads));
             let streaks = textureSampleLevel(noise, noise_sampler, p.xz * 0.23, 0.0).g;
             foam = max(foam, rushing * smoothstep(0.62, 0.95, streaks) * 0.6);
-            if force > 0.0 && abs(p.y - fall.x) < 1.4 && water_quality > 1u {
-                let edge = fall.y + 0.75 * (threads - 0.45);
-                let out = 1.0 - smoothstep(0.55, 1.0 + force * 3.8, edge);
-                let ring = 0.5 + 0.5 * sin(edge * 5.2 - frame.time * 6.0);
-                let whitewater = saturate(out * (0.50 + threads + ring * 0.45) - 0.1);
-                foam = max(foam, force * whitewater);
+            if impact > 0.0 {
+                let r = length(fall.outward);
+                let edge = r + 0.85 * (threads - 0.45);
+                let churn = 1.0 - smoothstep(0.1, 0.6 + force * 3.2, edge);
+                let pulse = impact_phase(r, p.xz);
+                let breaker = smoothstep(0.15, 0.96, sin(pulse + 1.35 * (threads - 0.4)));
+                let burst = sin(pulse * 0.59 + dot(p.xz, vec2<f32>(1.3, -0.78)) + frame.time * 2.4);
+                let flecks = smoothstep(0.24, 0.83, threads + streaks * 0.24 + 0.18 * burst);
+                let rim = (1.0 - smoothstep(2.0, 6.0, r)) * breaker * (0.095 + 0.905 * flecks);
+                foam = max(foam, impact * saturate(churn * (0.50 + threads) + 0.66 * rim * saturate(wave_height)));
             }
             if foot > 0.0 {
                 // Where a fall lands the water boils: churned white at the fall, torn into rings further out.
@@ -332,7 +363,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
             foam = mix(0.035, 0.12 + 0.82 * spray, air);
             if force > 0.0 && water_quality > 1u {
                 let lift = 0.5 + 0.3 * sin((p.x + p.z) * 2.7 + frame.time * 3.2) + 0.2 * (white - 0.5);
-                let froth = 1.0 - smoothstep(0.05, 0.45 + 2.4 * lift, p.y - fall.x);
+                let froth = 1.0 - smoothstep(0.05, 0.45 + 2.4 * lift, p.y - fall.foot);
                 foam = max(foam, force * froth);
             }
             pale = pale * round_ * vec3<f32>(0.86, 0.97, 1.0) * (0.72 + 0.45 * smoothstep(0.40, 0.95, white)) + body * 0.35;

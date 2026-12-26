@@ -58,24 +58,54 @@ fn lamp_air(direction: vec3<f32>, far: f32, wind: vec2<f32>, dice: f32) -> vec3<
     return sum * strength * climate[C_SURFACE].w / (1.0 + 0.45 * max(sum.r, max(sum.g, sum.b)));
 }
 
-// Spray hangs just in front of the visible water. Bound the work to three samples per
-// half-resolution pixel even when there are many waterfalls in view.
-fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> f32 {
-    var density = 0.0;
-    for (var i = 0u; i < 3u; i++) {
-        let t = far - (f32(i) + grain) * 1.15;
-        if t < 0.0 { break; }
+// Intersect the view ray with the bounds of all visible impacts, clipped by
+// the nearest surface. The mist can drift over open sky without crossing walls.
+fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
+    let lo = vec3<f32>(vec3<u32>(lamp_seen[FALL_BOUNDS], lamp_seen[FALL_BOUNDS + 1u], lamp_seen[FALL_BOUNDS + 2u]));
+    let hi = vec3<f32>(vec3<u32>(lamp_seen[FALL_BOUNDS + 3u], lamp_seen[FALL_BOUNDS + 4u], lamp_seen[FALL_BOUNDS + 5u]));
+    let inv = 1.0 / select(direction, vec3<f32>(1e-6), abs(direction) < vec3<f32>(1e-6));
+    let begin = (vec3<f32>(64.0) - lo - vec3<f32>(6.0, 1.0, 6.0)) * inv;
+    let end = (hi - vec3<f32>(64.0) + vec3<f32>(6.0, 7.0, 6.0)) * inv;
+    let low = min(begin, end);
+    let high = max(begin, end);
+    let near = max(0.0, max(low.x, max(low.y, low.z)));
+    let stop = min(min(far, 58.0), min(high.x, min(high.y, high.z)));
+    if near >= stop { return vec4<f32>(0.0); }
+
+    let wind = climate[C_WIND].xy * climate[C_TOP].w;
+    let stride = max(select(0.92, 0.60, mist_quality > 1u), (stop - near) / 20.0);
+    var amount = 0.0;
+    var lit = 0.0;
+    for (var i = 0u; i < 20u; i++) {
+        let t = near + (f32(i) + grain) * stride;
+        if t >= stop || amount > 2.8 { break; }
         let p = frame.camera_position + direction * t;
         let fall = fall_at(p);
-        let height = p.y - fall.x;
-        let force = smoothstep(2.0, 16.0, fall.z);
-        if force <= 0.0 || height < -0.3 || height > 3.5 || fall.y > 4.0 { continue; }
-        let uv = (p.xz + (p.y - frame.time * 0.83) * vec2<f32>(0.34, 0.69)) * 0.13;
-        let puff = textureSampleLevel(noise, noise_sampler, uv, 0.0).g;
-        let r = length(vec2<f32>(fall.y, height * 1.28));
-        density += force * (1.0 - smoothstep(0.5, 1.0 + 2.8 * force, r)) * puff;
+        let y = p.y - fall.foot;
+        if fall.drop < 3.0 || y < -0.35 || y > 6.0 { continue; }
+        let power = smoothstep(2.0, 13.0, fall.drop);
+        let h = y / (1.0 + 5.0 * power);
+        let radius = length(fall.outward - wind * (0.26 * y));
+        if h > 1.0 || radius > 4.8 { continue; }
+
+        // Rapid spray slows as it rises, spreads downwind and breaks into
+        // smaller curls. Both noise scales move upwards in world coordinates.
+        let lift = y * (0.56 + 0.12 * y) - frame.time * (0.78 + power * 0.76);
+        let at = p.xz - wind * (y * 0.29);
+        let roll = textureSampleLevel(noise, noise_sampler, at * 0.085 + lift * vec2<f32>(0.045, -0.066), 0.0).rg;
+        let curl = textureSampleLevel(noise, noise_sampler, at * 0.21 + lift * vec2<f32>(-0.19, 0.13) + 0.11 * roll, 0.0).b;
+        let puff = smoothstep(0.25, 0.78, dot(roll, vec2<f32>(0.50, 0.22)) + curl * 0.28);
+        let width = 0.6 + power * (2.6 + 1.45 * h);
+        let edge = 1.0 - smoothstep(0.0, width, max(0.0, radius - h * 1.05 - puff * 0.45));
+        let plume = (1.0 - smoothstep(0.02, 0.42 + 0.58 * puff, h))
+            * edge * (1.0 - smoothstep(3.5, 4.8, radius));
+        let fog = power * plume * (0.055 + 0.52 * puff) * stride * (1.0 - smoothstep(48.0, 58.0, t));
+        amount += fog;
+        lit += fog * fall.light;
     }
-    return min(density * 0.35, 0.50) * (1.0 - smoothstep(48.0, 58.0, far));
+    let alpha = 1.0 - exp(-amount);
+    let color = vec3<f32>(0.87, 0.96, 1.0) * lit / max(amount, 1e-5);
+    return vec4<f32>(color * alpha, alpha);
 }
 
 fn post(input: PostInput) -> vec4<f32> {
@@ -139,13 +169,9 @@ fn post(input: PostInput) -> vec4<f32> {
     let share = low.w * (1.0 - exp(-thickness));
     var seen = vec4<f32>(low.rgb * share + light, 1.0 - share);
 
-    if frame.eye_in == 0u && far < 58.0 && lamp_seen[FALL_ACTIVE] != 0u {
+    if frame.eye_in == 0u && lamp_seen[FALL_BOUNDS] != 0u {
         let spray = fall_spray(direction, far, dither);
-        if spray > 0.0 {
-            let surface = textureSampleLevel(scene_color, linear_sampler, input.uv, 0.0).rgb;
-            let tint = mix(surface, vec3<f32>(luma(surface)), 0.72);
-            seen = vec4<f32>(seen.rgb + seen.a * tint * 1.8 * spray, seen.a * (1.0 - spray));
-        }
+        seen = vec4<f32>(seen.rgb + seen.a * spray.rgb, seen.a * (1.0 - spray.a));
     }
     return seen;
 }

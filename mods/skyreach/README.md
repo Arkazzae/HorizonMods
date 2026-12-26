@@ -19,8 +19,12 @@ It leaves world generation, game rules and server saves alone.
   The pack needs a GPU with independent blending. If Horizon refuses the
   pack, you can still use the weather simulation and LOD controls.
 - **Reflecting** and **Realistic** water use the visible height of nearby
-  waterfalls to vary their speed, foam and spray. Turn on mist for the spray.
-  Hiding the top or bottom of a fall can reduce the effect.
+  waterfalls to vary the speed of the strands and the strength of the waves.
+  Turn on foam to see it ride the crests. Enable mist to see spray rise into
+  the wind. Hiding the top or bottom of a fall can reduce the effect.
+- **Lava** forms slow folds on a drop and a darker crust over pools. The
+  shader changes how the flow looks. Minecraft still controls how fast
+  fluids spread and how players interact with them.
 
 ## Build on Linux
 
@@ -59,3 +63,7 @@ it from 20 blocks away and then from the side. Check that the pool stays
 visible through the moving strands and that foam spreads outside the sheet.
 Repeat with a two-block drop. It should have little spray. Look away and
 back again to check that old patches of foam do not linger.
+
+View a lava stream from the front and from above. The folds should move
+downhill, with the crust turning slowly on level pools. Place magma blocks
+and a campfire nearby to check that neither takes on the flowing pattern.

@@ -17,18 +17,28 @@ fn spread_drop(at: vec2<u32>) {
     let cell = FALL_GRID + at.x + 128u * at.y;
     let top = atomicLoad(&lamp_seen[cell]);
     if top == 0u { return; }
-    let bottom = 8192u - atomicLoad(&lamp_seen[cell + FALL_AREA]);
+    let bottom = 8192u - (atomicLoad(&lamp_seen[cell + FALL_AREA]) >> 16u);
     let drop = min(top - bottom + 1u, 127u);
     if drop < 3u { return; }
-    atomicMax(&lamp_seen[FALL_ACTIVE], 1u);
-    let span = min(5, 1 + i32(drop) / 3);
+    // Recover the camera-relative foot from the wrapped grid. A single box
+    // bounds the half-resolution march even if there are many waterfalls.
+    let local = vec2<f32>(at) + 0.5 - frame.camera_position.xz;
+    let xz = local - 128.0 * floor(local / 128.0 + 0.5);
+    let point = vec3<f32>(xz.x, f32(bottom) - 4096.0 - frame.camera_position.y, xz.y);
+    if length(point) < 64.0 {
+        for (var axis = 0u; axis < 3u; axis++) {
+            atomicMax(&lamp_seen[FALL_BOUNDS + axis], u32(ceil(64.0 - point[axis])));
+            atomicMax(&lamp_seen[FALL_BOUNDS + 3u + axis], u32(ceil(64.0 + point[axis])));
+        }
+    }
+    let span = FALL_RADIUS;
     for (var z = -span; z <= span; z++) {
         for (var x = -span; x <= span; x++) {
             let r2 = x*x + z*z;
             if r2 > span * span { continue; }
             let index = fall_cell(vec2<i32>(at) + vec2<i32>(x,z));
-            let offset = u32(5 - x) + 16u * u32(5 - z);
-            let priority = (31u - u32(r2) + min(15u, drop)) * 256u + drop;
+            let offset = u32(span - x) + 16u * u32(span - z);
+            let priority = (64u - u32(r2) + min(15u, drop)) * 256u + drop;
             atomicMax(&lamp_seen[FALL_GRID + 2u * FALL_AREA + index], priority * 256u + offset);
         }
     }

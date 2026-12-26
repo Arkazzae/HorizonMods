@@ -12,7 +12,11 @@ fn measure_drop(uv: vec2<f32>) {
     let cell = FALL_GRID + fall_cell(vec2<i32>(floor(p.xz)));
     let height = u32(clamp(floor(p.y) + 4096.0, 1.0, 8190.0));
     atomicMax(&lamp_seen[cell], height);
-    atomicMax(&lamp_seen[cell + FALL_AREA], 8192u - height);
+    // The highest 16 bits select the lowest visible block. Keep the brightest
+    // sample on that block as the light scattered by the mist.
+    let color = textureSampleLevel(scene_color, nearest_sampler, center, 0.0).rgb;
+    let light = u32(clamp(luma(color) * 32767.0, 0.0, 65535.0));
+    atomicMax(&lamp_seen[cell + FALL_AREA], ((8192u - height) << 16u) | light);
 }
 
 fn compute(input: ComputeInput) {
