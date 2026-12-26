@@ -1,43 +1,76 @@
 # Weatherfront
 
-A client-side weather simulation for the Overworld. The game decides when it
-rains or snows. Weatherfront reads the biome and altitude at the player for
-fog and checks each exposed surface separately for snow.
+Weatherfront adds local weather, snow accumulation and cold exposure to
+the Overworld. Install the same build on the **host and every player**.
+A single install covers singleplayer. Joining a server without Weatherfront
+requires turning it off in the launcher. [Skyreach](../skyreach) is optional.
+
+## Staying warm
+
+The upper bar beside the hotbar shows warmth. The blue bar shows wetness.
+Wading soaks you in about 15 seconds and diving takes four. Snow alone can
+fill half the wetness bar. In a cold biome, a soaked player can lose heat
+twice as fast as a dry one.
+
+Get under a roof to stay out of the wind and stop getting wetter. A roof
+alone can still be cold. Move close to a lit campfire or furnace to dry out
+and warm up. The flame on the gauge means you are gaining warmth.
+
+At zero warmth you can lose one heart every four seconds. Ordinary cold
+stops at three hearts. **A blizzard can kill you outdoors.** Peaceful
+difficulty, creative mode and spectators are exempt from these hits.
+Vanilla hazards such as powder snow still work as usual. Exposure pauses
+outside the Overworld, persists across reconnects and resets on death.
 
 ## Settings
 
-Open **Options → Mods → Weatherfront → Config**.
-
-- **Local weather effects** controls the simulation, morning mist, snow
-  squalls and dust in dry biomes. The moving grid has 64 × 64 columns, ten
-  cells high. Each cell spans 64 blocks on every axis. Clients run their
-  own simulation, so two players can see different clouds.
-- **Dynamic snow cover** adds up to three visible layers including any
-  existing snow. Watch the steps of stairs, fence rails, slabs, walls,
-  gates and the ground around plants. A glass roof keeps the ground clear.
-  Bright lights melt the snow faster. It also thaws after the storm.
-- **Warmth and wetness** shows two bars beside the hotbar. The upper one
-  tracks warmth and the blue one tracks wetness. Snow soaks you halfway.
-  Wading takes about 15 seconds to soak you through, diving takes four.
-  Wet clothes speed up cooling in cold biomes. Find shelter or stand by a
-  lit campfire or furnace to dry out. The gauge resets when you leave the
-  Overworld. It does not change health, movement or mining speed.
-
-Local weather effects must be enabled for both modules. After joining a
-world, you can also edit `config/weatherfront/client.toml` with the game closed.
+Open **Options → Mods → Weatherfront → Config** or close the game and edit
+`config/weatherfront/client.toml` after the first launch.
 
 ```toml
 weather = true
 snow_cover = true
 warmth = true
+physical_snow = true
+cold_damage = true
 ```
 
-Snow cover follows the player in a five by
-five chunk area and resets when you leave it. The extra snow is visual.
-Walking, digging, placed snow and the world's own snowfall rules stay the same.
+- **Local weather effects** adds morning mist, snow squalls and dust in dry
+  biomes. The game decides when it rains or snows. Each client simulates a
+  moving 64 × 64 grid, ten cells high, with 64 blocks per cell on each axis.
+  Skyreach reads this map for clouds and precipitation.
+- **Dynamic snow cover** adds visual detail to stairs, bottom slabs, fences,
+  walls, gates and plants. It requires local weather effects. When physical
+  snow is off, it also draws snow on the ground.
+- **Warmth and wetness HUD** shows the two gauges independently of weather
+  effects. Hiding them leaves the host's survival rules in force.
+- **Host: physical snow** places vanilla snow layers on exposed ground.
+  You can dig them up. Switching this off starts a gradual thaw.
+- **Host: cold damage** enables frost on the screen and freezing damage.
 
-[Skyreach](../skyreach) is optional. Its shaders use Weatherfront's cloud
-and precipitation map when available. Fog and snow cover work without it.
+The last two options apply to worlds you host, including LAN. A dedicated
+server reads `config/weatherfront/server.toml` at startup of the Overworld.
+It creates the file if missing. If either entry is missing or invalid, both
+rules stay off until you fix the file and restart.
+
+```toml
+physical_snow = true
+cold_damage = true
+```
+
+## Where snow settles
+
+The host checks a five-by-five chunk area around each active player.
+The same spot gets one turn roughly every 20 seconds. Snow respects
+`minecraft:max_snow_accumulation_height` up to three layers. The usual value
+of one gives a single layer. Grass blocks and mycelium get at most one layer
+and doorways at most two. Glass and ice stay clear.
+
+A roof stops new accumulation underneath it. Bright block light or clear
+weather removes one layer per pass. The mod tracks its own piles in the
+world save. It leaves existing snow and piles you add to by hand alone.
+Snow outside the active area waits until a player returns. Vanilla snowfall,
+melting and block updates still apply.
 
 ## Build and test
 
@@ -49,13 +82,36 @@ tools/weatherfront test
 tools/weatherfront pack
 ```
 
-The CLI checks the archive after reporting that native mixins need the
-launcher. Put `dist/weatherfront.hmod` in the [test instance](../../README.md#install)
-and use the launcher to compile it.
+Put `dist/weatherfront.hmod` in the [test instance](../../README.md#install)
+and compile the native mixin in the launcher.
 
-In a disposable snowy world, set random tick speed to zero. Place stairs,
-a bottom slab, a fence and a lantern on a platform and cover part of it
-with glass. Use `/weather thunder` for 25 seconds, then `/weather clear`.
-Check that the exposed steps have separate layers and that no snow floats
-when a block is removed. After a minute the platform should be clear.
-Repeat with Skyreach enabled from the same position at the same time of day.
+### Snow and cold regression
+
+Use a disposable world with commands enabled. These commands replace blocks
+and change the biome and game rules. Fly to the platform in creative mode.
+
+```mcfunction
+tp @s 0 145 0
+fill -11 140 -11 11 140 11 minecraft:spruce_planks
+fillbiome -12 132 -12 11 163 11 minecraft:snowy_plains
+tp @s 0 141 -9 0 25
+gamerule minecraft:random_tick_speed 0
+gamerule minecraft:max_snow_accumulation_height 3
+gamerule minecraft:advance_weather false
+fill -8 144 3 -6 144 5 minecraft:glass
+setblock 6 141 4 minecraft:lantern
+setblock -2 141 5 minecraft:snow[layers=2]
+weather thunder
+tick sprint 1500
+```
+
+1. Check for three layers at `4 141 -6` and bare planks at `-7 141 4` and
+   `6 141 5`. Dig up one pile and replace it by hand. Reopen the world,
+   run `/weather clear` and then `/tick sprint 1500`. The two manual piles
+   should remain. Repeat with Skyreach enabled.
+2. On normal difficulty, disable natural health regeneration and switch to
+   survival. Run `/weather rain` and `/tick sprint 10500` outside. Expect
+   three hearts. Place a lit campfire beside you and watch the gauges recover.
+3. On LAN, turn cold damage off on the host and on for a guest. At zero
+   warmth the guest should keep their health. Swap the settings. The guest
+   should take damage in a blizzard even with their HUD hidden.

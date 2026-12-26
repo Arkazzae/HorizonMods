@@ -1,10 +1,10 @@
 id = "weatherfront"
 name = "Weatherfront"
 version = "0.1.0"
-description = "Local weather, atmospheric simulation and dynamic snow cover."
+description = "Local weather, physical snowfall and cold survival."
 authors = ["Arkazzae"]
 api = "0.2"
-side = "client"
+side = "both"
 capabilities = ["registries"]
 
 [native]

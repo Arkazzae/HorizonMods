@@ -3,8 +3,8 @@ mod shape;
 
 use depth::{Depth, WIDTH};
 use mod_api::{
-    BiomePrecipitation, BlockMetadata, BlockState, ClientHost, Direction, Heightmap,
-    HostBlockStates, LightLayer, SectionGeometry, SectionGeometryContext, SectionQuad,
+    BiomePrecipitation, BlockState, ClientHost, Direction, Heightmap, HostBlockStates, LightLayer,
+    SectionGeometry, SectionGeometryContext, SectionQuad,
 };
 use shape::{Bed, LAYERS, Surface};
 use std::collections::{HashMap, HashSet};
@@ -58,7 +58,13 @@ impl Snow {
         }
     }
 
-    pub fn tick(&mut self, host: &dyn ClientHost, pos: [i32; 2], air: &crate::air::Air) {
+    pub fn tick(
+        &mut self,
+        host: &dyn ClientHost,
+        pos: [i32; 2],
+        air: &crate::air::Air,
+        physical: bool,
+    ) {
         let Some(level) = host.client_session().client_level() else {
             return;
         };
@@ -127,6 +133,11 @@ impl Snow {
                         (y, None, 0, limit)
                     }
                 };
+                // Never draw an extra layer over the collision surface the host controls.
+                if physical && matches!(surface(block), Surface::Floor | Surface::Snow(_)) {
+                    depths[i] = Depth::default();
+                    continue;
+                }
                 let pos = [x, y, z];
                 if limit == 0
                     || !matches!(

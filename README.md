@@ -5,7 +5,7 @@
 | Mod | Install on | Build from source |
 | --- | --- | --- |
 | [Skyreach](mods/skyreach) | Client | [`tools/skyreach pack`](mods/skyreach#build-on-linux) |
-| [Weatherfront](mods/weatherfront) | Client | [`tools/weatherfront pack`](mods/weatherfront#build-and-test) |
+| [Weatherfront](mods/weatherfront) | Host and players | [`tools/weatherfront pack`](mods/weatherfront#build-and-test) |
 | [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 
@@ -35,9 +35,11 @@ Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs
 
 ## [Weatherfront](mods/weatherfront)
 
-Morning mist, snow squalls and dust in dry biomes. Snow builds up on steps
-and fences, then melts near lights. Track warmth and wetness beside the
-hotbar. Works with or without Skyreach.
+Dig through fresh snow, watch mist roll in at dawn and shelter from
+blizzards. Wet clothes make you cool faster. Warm up by a campfire before
+you start losing hearts. The host can switch off physical snow and cold
+damage separately in [Weatherfront settings](mods/weatherfront#settings).
+Works with or without Skyreach.
 
 ## [Voxtrail](mods/voxtrail)
 

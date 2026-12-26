@@ -7,7 +7,7 @@ src=$repo/mods/weatherfront/mod
 case ${1:-pack} in
   test)
     mkdir -p target
-    for module in weather air/mod snow/shape snow/depth exposure/body; do
+    for module in weather air/mod snow/shape snow/depth exposure/body server/layers; do
       bin="target/weatherfront-${module##*/}"
       rustc -O --edition 2024 --test -D warnings "$src/src/$module.rs" -o "$bin"
       "$bin"

@@ -1,5 +1,9 @@
 {
   "setting.weatherfront.weather": "Local weather effects",
   "setting.weatherfront.snow_cover": "Dynamic snow cover",
-  "setting.weatherfront.warmth": "Warmth and wetness"
+  "setting.weatherfront.warmth": "Warmth and wetness HUD",
+  "setting.weatherfront.physical_snow": "Host: physical snow",
+  "setting.weatherfront.physical_snow.tip": "Place real snow on exposed ground in worlds you host.",
+  "setting.weatherfront.cold_damage": "Host: cold damage",
+  "setting.weatherfront.cold_damage.tip": "Wet players cool faster. At zero warmth, freezing costs health."
 }

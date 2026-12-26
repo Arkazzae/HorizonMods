@@ -17,7 +17,7 @@ pub struct Conditions {
     pub heat: f32,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Body {
     pub warmth: f32,
     pub wetness: f32,
@@ -35,6 +35,18 @@ impl Default for Body {
 }
 
 impl Body {
+    // Stop at three hearts except when caught outside in a blizzard.
+    pub fn damage(self, c: Conditions, health: f32) -> f32 {
+        if self.warmth > 0. || !c.cold || self.warming {
+            return 0.;
+        }
+        if c.storm > 0.5 && !c.sheltered {
+            2.
+        } else {
+            (health - 6.).clamp(0., 2.)
+        }
+    }
+
     // One update per second. A soaked player loses heat twice as fast.
     pub fn step(&mut self, c: Conditions) {
         let snow = if c.sheltered { 0. } else { c.snow };
@@ -70,6 +82,27 @@ impl Body {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_blizzard_can_take_the_last_hearts() {
+        let c = Conditions {
+            cold: true,
+            storm: 1.,
+            ..Default::default()
+        };
+        let mut b = Body::default();
+        assert_eq!(b.damage(c, 5.), 0.);
+        b.warmth = 0.;
+        assert_eq!(b.damage(c, 5.), 2.);
+        let sheltered = Conditions {
+            sheltered: true,
+            ..c
+        };
+        assert_eq!(b.damage(sheltered, 5.), 0.);
+        assert_eq!(b.damage(sheltered, 7.), 1.);
+        b.step(Conditions { heat: 1., ..c });
+        assert_eq!(b.damage(c, 5.), 0.);
+    }
+
     #[test]
     fn diving_soaks_and_fire_drives_off_water() {
         let mut b = Body::default();
