@@ -10,6 +10,11 @@ fn level(item: &Item, max: f32) -> Option<f32> {
     v.is_finite().then(|| v.clamp(0., max as f64) as f32)
 }
 
+// Use the shortest decimal that round-trips through the mixer’s f32 sliders.
+fn slider(v: f32) -> Item {
+    value(v.to_string().parse::<f64>().unwrap_or_default())
+}
+
 impl MixerFile {
     pub fn load(bytes: &[u8]) -> Option<(Self, Settings)> {
         let doc = std::str::from_utf8(bytes).ok()?.parse::<DocumentMut>().ok()?;
@@ -93,12 +98,12 @@ impl MixerFile {
             ("walls", s.walls),
             ("disguise", s.disguise),
         ] {
-            set(key, value(f64::from(v)));
+            set(key, slider(v));
         }
         if !s.players.is_empty() || self.0.contains_key("players") {
             let mut players = Table::new();
             for (id, v) in &s.players {
-                players[&format!("{id:032x}")] = value(f64::from(*v));
+                players[&format!("{id:032x}")] = slider(*v);
             }
             self.0["players"] = Item::Table(players);
         }
@@ -122,7 +127,9 @@ mod tests {
         let (mut doc, mut s) = MixerFile::load(b"on = false # comment\nextra = 6\nvolume = 12").unwrap();
         assert_eq!(s.volume, LOUDEST);
         s.on = true;
+        s.game_echo = 0.7;
         let text = doc.save(&s);
+        assert!(text.lines().any(|line| line == "game_echo = 0.7"));
         assert!(text.contains("true # comment") && text.contains("extra = 6"));
     }
 }
