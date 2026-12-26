@@ -1,8 +1,8 @@
 // Hand-drawn stand-ins for everyday foods.
 const palette={k:'#342331',r:'#a12124',R:'#d93528',s:'#f96339',w:'#ffefbb',g:'#618d36',G:'#a1c24c',
  b:'#66351d',c:'#a55c28',y:'#d78b37',Y:'#f5be62'};
-function drawn(id,name,kind,rows){
-  return {id,name,kind,style:'simple',rows:rows.trim().split('\n'),palette};
+function drawn(id,name,part,rows){
+  return {id,name,part,kind:'eat',style:'snack',rows:rows.trim().split('\n'),palette};
 }
 export const sections=['Przekąski','Napoje','Dania','Pozostałe'];
 const entries=[
@@ -23,13 +23,13 @@ const entries=[
   ['carp_feast','Karp','plate','carp'],
   ['borscht','Barszcz','bowl','bowl_borscht'],
   ['burbot_soup','Zupa z miętusa','bowl','bowl_soup'],
-  ['dates','Daktyle','simple'],
-  ['blind_fish','Ślepa rybka','simple'],
+  ['dates','Daktyle','snack','dates'],
+  ['blind_fish','Ślepa rybka','snack','caveFish'],
 ];
 export const catalog=[
   ...entries.map(([id,name,style,part])=>({id,name,style,part,
     kind:['mug','bottle'].includes(style)?'drink':'eat'})),
-  drawn('apple','Jabłko','eat',`
+  drawn('apple','Jabłko','apple',`
 .....bb..gggg
 ......b.gGGg.
 ......bbgg...
@@ -43,7 +43,7 @@ kRRRRRRRRrrrk
 .kRRRrrrrrrk.
 ..krrrkkrrk..
 ...kkk..kk...`),
-  drawn('bread','Chleb','eat',`
+  drawn('bread','Chleb','loaf',`
 ........bbbb..
 ......bbyYYyb.
 ....bbyYwcYYyb
@@ -58,6 +58,7 @@ byyycbb.......
 ];
 
 for(const item of catalog){
-  item.section={snack:0,toss:0,mug:1,bottle:1,plate:2,bowl:2,simple:3}[item.style];
+  item.section=['dates','blind_fish','apple','bread'].includes(item.id)?3:
+    {snack:0,toss:0,mug:1,bottle:1,plate:2,bowl:2}[item.style];
   item.seconds=item.style==='bottle'?2:item.style==='toss'||item.id==='dates'?.8:1.6;
 }

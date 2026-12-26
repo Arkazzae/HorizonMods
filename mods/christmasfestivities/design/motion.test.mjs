@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {catalog} from './catalog.mjs';
 import {snackPose,offset,bites,mouth,crumb} from './snacks.mjs';
 import {mealPose,trip,syrup} from './meals.mjs';
+import {everyday} from './food/everyday.mjs';
 import {shapes} from './food/shapes.mjs';
 import {pose,orbit} from '../../betterperspective/design/motion.mjs';
 import {readFileSync} from 'node:fs';
@@ -24,8 +25,8 @@ test('holiday and everyday foods share the same actions',()=>{
   }
   assert.equal(catalog.find(i=>i.id==='apple').kind,catalog[0].kind);
 });
-test('17 original food animations and four simple foods are available',()=>{
-  assert.equal(catalog.filter(i=>i.style!=='simple').length,17);
+test('all 21 foods use articulated models in the enhanced view',()=>{
+  assert.equal(catalog.filter(i=>i.style==='snack').length,10);
   for(const item of catalog){
     assert.ok(['eat','drink'].includes(item.kind));
     for(const enhanced of [false,true])for(let i=0;i<=100;i++){
@@ -33,7 +34,7 @@ test('17 original food animations and four simple foods are available',()=>{
       assert.ok(Object.values(frame).every(Number.isFinite));
       if(!enhanced)assert.equal(frame.nod,0);
       assert.ok(Math.abs(frame.nod)<.1);
-      if(!enhanced||item.style==='simple')continue;
+      if(!enhanced)continue;
       const m=mealPose(item,frame);
       assert.ok([...m.at,...m.turn,...m.grip,m.size].every(Number.isFinite));
       if(item.style==='snack'&&m.bitten<3)assert.ok(shapes[item.part+'_'+m.bitten]);
@@ -57,6 +58,36 @@ test('three bites land at the mouth and change the cookie face and shape',()=>{
       assert.equal(crumb(0,m.bitten,.5),null);
     }
   }
+});
+test('every bite leaves a connected solid with no overlapping boxes',()=>{
+  for(const item of catalog.filter(i=>i.section===3)){
+    let previous=Infinity;
+    for(let n=0;n<3;n++){
+      const rows=everyday[item.part+'_'+n];
+      const links=rows.map(()=>[]);
+      let volume=0;
+      for(const [i,b] of rows.entries()){
+        const size=b.slice(0,3).map((v,k)=>b[k+3]-v);
+        assert.ok(size.every(d=>d>0));
+        volume+=size[0]*size[1]*size[2];
+        for(let j=0;j<i;j++){
+          const a=rows[j];
+          const overlap=[0,1,2].map(k=>Math.min(a[k+3],b[k+3])-Math.max(a[k],b[k]));
+          assert.ok(!overlap.every(d=>d>0),item.id);
+          if(overlap.every(d=>d>=0)&&overlap.filter(d=>d>0).length===2){
+            links[i].push(j);links[j].push(i);
+          }
+        }
+      }
+      const connected=new Set([0]);
+      for(const i of connected)for(const j of links[i])connected.add(j);
+      assert.equal(connected.size,rows.length,item.id+' bite '+n);
+      assert.ok(volume<previous);
+      previous=volume;
+    }
+  }
+  assert.ok(everyday.apple_1.some(row=>row[6]==='apple_flesh'));
+  assert.ok(everyday.loaf_2.some(row=>row[6]==='dough'));
 });
 test('a mug uses 32 ticks of potion motion, the cork precedes pouring',()=>{
   const mug=catalog.find(i=>i.id==='hot_cocoa');

@@ -4,6 +4,10 @@ import {clamp,ease} from '../../betterperspective/design/motion.mjs';
 export const mouth=[0,-.165,-.38];
 const held=[[.36,-.42,-.72],[-4,20,-6]];
 export const bites={
+  apple:[[9,-1,8.5],.77,[[26,8,-9],[28,-27,12],[20,5,1]],[[4.8,7.8,10],[10.5,7.6,10],[7.5,3.3,9]],[[.36,-.45,-.75],[10,18,-6]]],
+  loaf:[[11,-1,8],.86,[25,-8,-32],[[2.6,4.6,8.5],[6.8,5,8],[11.3,5,8]],[[.36,-.42,-.75],[7,-9,-18]]],
+  dates:[[8.4,-1.7,9],.91,[22,8,2],[[5,7.6,8],[6,4,10],[10,4,9]]],
+  caveFish:[[11,2,8],.76,[23,-10,-20],[[3,8,8],[7,7,8],[11.2,7,8]],[[.39,-.45,-.75],[5,18,-16]]],
   cookie:[[8.4,-.2,9],.8,[40,4,0],[[8,11.5,8],[4.6,7.4,8],[10.6,6.6,8]]],
   leg:[[8.4,.2,9.4],.85,[44,4,0],[[7,12.4,8],[8,7.6,8],[8,4.4,8]]],
   roll:[[11.4,.6,8.6],.8,[40,4,0],[[7.6,11,7.6],[11.6,7.8,7.6],[5,5.2,7.6]]],
@@ -24,11 +28,12 @@ export function jolt(t,rise,fall){
   const shape=s=>(1-Math.exp(-s/rise))*Math.exp(-s/fall);
   return shape(t)/shape(rise*Math.log(1+fall/rise));
 }
-export function snackPose(part,{time,charge,work,lift}){
-  const [grip,size,angles,marks,rest=held]=bites[part];
+export function snackPose(part,{time,charge,work,lift},seconds=1.6){
+  const [grip,size,angle,marks,rest=held]=bites[part];
   const all=clamp(charge/.9)*3, n=Math.min(2,Math.floor(all)), t=all-n;
+  const angles=Array.isArray(angle[0])?angle[n]:angle;
   const bitten=n+Number(t>=.5);
-  const since=bitten?(charge-(bitten-.5)*.3)*1.6:Infinity;
+  const since=bitten?(charge-(bitten-.5)*.3)*seconds:Infinity;
   const near=ease(t,.04,.48)*(n===2?1:1-ease(t,.6,.94));
   const by=offset(marks[n],angles,grip,size);
   const at=mix([.17,-.33,-.62],mouth.map((v,i)=>v-by[i]),near);

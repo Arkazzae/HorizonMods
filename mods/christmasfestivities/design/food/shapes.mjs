@@ -1,5 +1,8 @@
+import {everyday} from './everyday.mjs';
+
 // Two corners in model pixels and the material for each original food part.
 export const shapes={
+  ...everyday,
   berry:[
     [7,6,6,9,10,10,'berry'],
     [6,6,7,7,10,9,'berry'],

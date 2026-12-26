@@ -61,19 +61,13 @@ function forearm(front,side){
     hand.rotateY(side==='rightArm'?-.35:.35);
   };
 }
-function basic(prop,p,enhanced,third,drink){
-  const lift=enhanced?p.lift:p.use;
+function basic(prop,p,third,drink){
+  const lift=p.use;
   if(third){
     prop.position.set(-6+4*lift,15+lift*(10+.7*p.bob),2+lift*6);
     prop.rotation.set(-p.sip,.22,-.14+.26*p.bite);
     prop.scale.setScalar(.44);
     return prop.position.clone().add(vec(-.8,-1.7,-1));
-  }
-  if(enhanced){
-    prop.position.set(6.55-4.3*lift,-3.25+1.75*lift+.5*p.bite,-14+2.25*lift+1.7*p.bite);
-    prop.rotation.set(-.08+.11*p.bite,-.48+.85*lift,.08+.11*p.bite+.29*lift);
-    prop.scale.setScalar(.48);
-    return prop.position.clone().add(vec(1.6,-2.6,.38));
   }
   const rotation=new T.Euler(10*rad*lift,90*rad*lift,30*rad*lift,'YXZ');
   prop.position.set(.56,-.52,-.72).applyEuler(rotation)
@@ -113,7 +107,9 @@ function held(model,p,m,third,style){
   const toWorld=at=>vec(...at).applyMatrix4(g.matrixWorld);
   const lips=third?vec(0,26.5,4.7):vec(...mouth).multiplyScalar(16);
   model.move(p,m,g.worldToLocal(lips));
-  return [toWorld(m.hand??m.grip),m.other?toWorld(m.other):null];
+  const grip=toWorld(m.hand??m.grip);
+  if(third&&style==='snack')grip.add(vec(0,-.8,-1.25));
+  return [grip,m.other?toWorld(m.other):null];
 }
 export function actor(scene,front){
   const body=group(scene);
@@ -130,17 +126,17 @@ export function actor(scene,front){
     flat?.removeFromParent();
     model?.root.removeFromParent();
     flat=item.mesh??=sprite(item);
-    model=item.style==='simple'?null:(item.model??=foodModel(item));
+    model=item.model??=foodModel(item);
   }
   function draw(item,p,enhanced,third){
     const target=third?scene:front;
     body.visible=third;
-    const m=enhanced&&model?mealPose(item,p):null;
+    const m=enhanced?mealPose(item,p):null;
     const prop=m?model.root:flat;
-    if(model)model.root.visible=!!m;
+    model.root.visible=!!m;
     flat.visible=!m;
     if(prop.parent!==target)target.add(prop);
-    const [grip,other]=m?held(model,p,m,third,item.style):[basic(flat,p,enhanced,third,item.kind==='drink'),null];
+    const [grip,other]=m?held(model,p,m,third,item.style):[basic(flat,p,third,item.kind==='drink'),null];
     if(third){
       head.rotation.set(p.nod*2.7+.05*p.lift,enhanced?-.15*p.lift:0,0);
       right(grip);

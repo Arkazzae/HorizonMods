@@ -24,9 +24,9 @@ export function trip(plate,part,charge,lift){
   const at=hand.map((v,i)=>v-delta[i]);
   return {at,hand,yaw,tilt,n,t,stuck:n+Number(t>=.2),full:t>=.2&&t<(plate?.64:.7)};
 }
-export function mealPose({style,part},p){
+export function mealPose({style,part,seconds},p){
   const {lift,charge,work,time,bob}=p;
-  if(style==='snack')return snackPose(part,p);
+  if(style==='snack')return snackPose(part,p,seconds);
   if(style==='mug'){
     const at=mix([.42,-.33,-.72],[.172,-.205,-.43],lift);
     at[1]+=.004*lift*Math.sin(time*11)+.026*bob;

@@ -160,7 +160,7 @@ async function start(){
     renderer.render(scene,camera);
     if(!third){
       // Reserve room for the grip below the mouth on a wide canvas.
-      const lift=enhanced?(item.style==='simple'?.03:.155):.31;
+      const lift=enhanced?.155:.31;
       eye.setViewOffset(canvas.width,canvas.height,0,lift*canvas.height,canvas.width,canvas.height);
       renderer.clearDepth();
       renderer.render(front,eye);
@@ -186,7 +186,8 @@ async function start(){
     }
     requestAnimationFrame(frame);
   }
-  select(0);perspective(false);running(playing);
+  const requested=catalog.findIndex(entry=>entry.id===location.hash.slice(1));
+  select(Math.max(0,requested));perspective(false);running(playing);
   requestAnimationFrame(frame);
 }
 start().catch(e=>{

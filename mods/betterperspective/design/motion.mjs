@@ -11,7 +11,7 @@ export function pose(item,t,enhanced){
   const time=t*duration(item), elapsed=time-useStart;
   const charge=clamp(elapsed/useSeconds);
   const release=ease(elapsed,useSeconds,useSeconds+.23);
-  const speed=style==='bottle'?.1:style==='toss'?.25:.16;
+  const speed=style==='bottle'?.1:style==='toss'?.25:.16*(1.6/useSeconds);
   const work=clamp(elapsed*20*speed)*(1-release);
   const lift=ease(work,0,1);
   // Horizon first_person::item_pose, right hand. The drink and food
