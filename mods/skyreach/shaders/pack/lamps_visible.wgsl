@@ -1,28 +1,61 @@
-fn transmits(block: GridBlock) -> bool {
-    if !block.filled || block.fluid != BLOCK_FLUID_NONE { return true; }
+// Bits 0..7 represent the occupied octants (x + 2y + 4z).
+fn occupancy(block: GridBlock) -> u32 {
+    let shape = block.material >> 8u;
+    if shape != 0u { return shape; }
+    if !block.filled || block.fluid != BLOCK_FLUID_NONE { return 0u; }
     // Neighbouring emitters form a single luminous panel. Otherwise
     // sampling through a clear window can draw their cell boundaries.
     let id = block.material;
-    return id == M_CLEAR_GLASS || id == M_ICE || id == M_LEAVES || id == M_PLANT ||
+    let clear = id == M_CLEAR_GLASS || id == M_ICE || id == M_LEAVES || id == M_PLANT ||
         id == M_PLANT_TOP || id == M_VINE_STILL || id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_LAMP;
+    return select(255u, 0u, clear);
 }
 
-// Walk from cell centre to cell centre. At a shared edge advance all
-// tied axes together so the result is symmetric in both directions.
-fn clear_path(start: vec3<i32>, delta: vec3<i32>) -> bool {
+// A beam carries eight samples, a quarter block to either side of its
+// centre on each axis. At a face both samples along that axis see the
+// same half of the cell. Duplicate its bits across the opposite half.
+fn project_half(mask: u32, at: f32, low: u32, shift: u32) -> u32 {
+    let lower = mask & low;
+    let upper = (mask >> shift) & low;
+    return select(lower, upper, at > 0.25) | (select(upper, lower, at < -0.25) << shift);
+}
+
+fn project_shape(mask: u32, at: vec3<f32>) -> u32 {
+    let x = project_half(mask, at.x, 0x55u, 1u);
+    let xy = project_half(x, at.y, 0x33u, 2u);
+    return project_half(xy, at.z, 0x0fu, 4u);
+}
+
+// Walk once per lamp. Keep the same samples through successive shapes:
+// matching half openings stay open, opposing halves close the beam.
+fn transmission(start: vec3<i32>, delta: vec3<i32>, first: u32) -> f32 {
     let stride = sign(delta);
-    let step = 1.0 / max(vec3<f32>(abs(delta)), vec3<f32>(0.001));
+    let way = vec3<f32>(delta);
+    let step = 1.0 / max(abs(way), vec3<f32>(0.001));
     var next = step * 0.5;
     var at = start;
+    var blocked = 0u;
+    var entry = 0.0;
+    var mask = first;
+    // At most sqrt(3) * 15 cell crossings for a lamp with reach 15.
     for (var i = 0; i < 27; i++) {
-        let crossed = next <= vec3<f32>(min(next.x, min(next.y, next.z)));
+        let exit = min(next.x, min(next.y, next.z));
+        if mask == 255u { return 0.0; }
+        if mask != 0u {
+            let origin = vec3<f32>(start - at);
+            blocked |= project_shape(mask, origin + way * entry);
+            blocked |= project_shape(mask, origin + way * exit);
+            if blocked == 255u { return 0.0; }
+        }
+        let crossed = next <= vec3<f32>(exit);
         at += select(vec3<i32>(0), stride, crossed);
-        if all(at == start + delta) { return true; }
-        if !transmits(block_at(at)) { return false; }
+        if all(at == start + delta) { return 1.0 - f32(countOneBits(blocked)) / 8.0; }
+        mask = occupancy(block_at(at));
+        entry = exit;
         next += select(vec3<f32>(0.0), step, crossed);
     }
-    return false;
+    return 0.0;
 }
 
 // The block grid gives material IDs, without texture pixels. Approximate
@@ -44,7 +77,7 @@ fn previous_bounce(pos: vec3<i32>) -> vec3<f32> {
 
 // Diffuse one cell per frame. An open neighbour passes its last value on.
 // A wall reflects this cell's light back into it, never sampling across it.
-fn bounce_at(start: vec3<i32>, pos: vec3<i32>, light: vec4<f32>, dir: vec3<f32>) -> vec3<f32> {
+fn bounce_at(start: vec3<i32>, mask: u32, pos: vec3<i32>, light: vec4<f32>, dir: vec3<f32>) -> vec3<f32> {
     // A camera crossing a bin boundary moves the grid by eight blocks.
     let old_corner = floor((frame.camera_position - frame.camera_motion) / 8.0) * 8.0 - 16.0;
     let old = pos + vec3<i32>(local_corner() - old_corner);
@@ -58,11 +91,18 @@ fn bounce_at(start: vec3<i32>, pos: vec3<i32>, light: vec4<f32>, dir: vec3<f32>)
             var step = vec3<i32>(0);
             step[axis] = signum;
             let block = block_at(start + step);
-            if !transmits(block) {
+            // Only matching empty quadrants exchange light across a shared face.
+            let low = array<u32, 3>(0x55u, 0x33u, 0x0fu)[axis];
+            let shift = 1u << axis;
+            let neighbor = occupancy(block);
+            let aligned = select((mask >> shift) | neighbor, mask | (neighbor >> shift), signum < 0);
+            let area = 0.25 * f32(countOneBits(low & ~aligned));
+            if area < 1.0 {
                 let cosine = saturate(-f32(signum) * dir[axis] / weight);
-                result += (incident * (0.25 + 0.75 * cosine) + scattered) * wall_reflectance(block.material);
-            } else {
-                result += previous_bounce(old + step) * 0.975;
+                result += (1.0 - area) * (incident * (0.25 + 0.75 * cosine) + scattered) * wall_reflectance(block.material & 255u);
+            }
+            if area > 0.0 {
+                result += area * previous_bounce(old + step) * 0.975;
             }
         }
     }
@@ -80,7 +120,8 @@ fn compute(input: ComputeInput) {
     var strongest = 0.0;
     let base = bin_start(pos / 8);
     var bounce = vec3<f32>(0.0);
-    if atomicLoad(&local_sources[base]) != 0u && transmits(block_at(start)) {
+    let mask = occupancy(block_at(start));
+    if atomicLoad(&local_sources[base]) != 0u && mask != 255u {
         for (var i = 0u; i < BIN_LIMIT; i++) {
             let item = atomicLoad(&local_sources[base + i]);
             if item == 0u { break; }
@@ -90,11 +131,11 @@ fn compute(input: ComputeInput) {
             let d = length(vec3<f32>(delta));
             if d >= reach { continue; }
             let falloff = 1.0 - d / reach;
-            let w = falloff * falloff;
-            if d > 1.0 && !clear_path(start, delta) {
-                direction.w += w;
-                continue;
-            }
+            var open = 1.0;
+            if mask != 0u || d > 1.0 { open = transmission(start, delta, mask); }
+            direction.w += falloff * falloff * (1.0 - open);
+            let w = falloff * falloff * open;
+            if w <= 0.0 { continue; }
             if w > strongest {
                 closest = vec4<f32>(vec3<f32>(delta + pos) + 0.5, f32(id));
                 strongest = w;
@@ -102,7 +143,7 @@ fn compute(input: ComputeInput) {
             light += vec4<f32>(local_tint(id), 1.0) * w;
             direction = vec4<f32>(direction.xyz + vec3<f32>(delta) * (w * 15.0 / (reach * max(d, 1.0))), direction.w);
         }
-        bounce = bounce_at(start, pos, light, direction.xyz);
+        bounce = bounce_at(start, mask, pos, light, direction.xyz);
     }
     textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 400), closest);

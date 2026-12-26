@@ -1,6 +1,9 @@
 mod client_config;
 mod lod;
 mod pack;
+mod shape;
+
+pub use shape::shape_word;
 
 use mod_api::{
     ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks,

@@ -21,3 +21,31 @@ bindings = [
   { name = "value", ty = "(u32, bool)", value = "$value" },
   { name = "game", ty = "&Game<'_>", value = "&*self" },
 ]
+
+[[native.mixin]]
+id = "lamp_shapes_poll"
+target = "horizon_client::game::native_shaders::Game<'_>::poll_native_shader_pack"
+kind = "MODIFY_ARG"
+selector = "self.apply_native_pack_outcome"
+argument = 0
+require = 1
+ordinal = 0
+helper = "src/native/lamp_shapes.rs"
+bindings = [
+  { name = "value", ty = "horizon_client::gfx::NativePackOutcome<NativePackJobContext, NativePackBuiltMeta>", value = "$value" },
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+]
+
+[[native.mixin]]
+id = "lamp_shapes_wait"
+target = "horizon_client::game::native_shaders::Game<'_>::wait_native_shader_pack"
+kind = "MODIFY_ARG"
+selector = "self.apply_native_pack_outcome"
+argument = 0
+require = 1
+ordinal = 0
+helper = "src/native/lamp_shapes.rs"
+bindings = [
+  { name = "value", ty = "horizon_client::gfx::NativePackOutcome<NativePackJobContext, NativePackBuiltMeta>", value = "$value" },
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+]

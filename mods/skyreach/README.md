@@ -333,9 +333,12 @@ its direction and the light reflected from nearby surfaces.
 Each eight-block region tracks up to 32 sources. When the ray budget is
 full, one ray can check the strongest lamp visible from the local cell.
 
-The grid treats partial blocks as whole cells. Glass lets light through
-and tinted glass blocks it. Slabs, fences, other light sources and
-resource packs that replace lamp sprites can give different results.
+When the pack loads, the native mod divides each slab and stair into
+eight half-size cubes using the block state's outline. This also covers
+waterlogged steps. The shader checks which parts of an opening line up
+between a lamp and a surface. Glass lets light through and tinted glass
+blocks it. Fences still occupy whole cells. Resource packs that replace
+lamp sprites or change the model's shape can give different results.
 Beyond the grid, light can still cross a thin wall.
 
 With **Light from the lamps' side** enabled, each open cell receives
@@ -409,6 +412,48 @@ Run `python3 mods/skyreach/shaders/tools/check_lamp_bounce.py /path/to/shots`
 with each set of captures. The shaded side of the partition should pick
 up the wall colour only while the gap is open. Check the floor and
 ceiling for sharp steps along the edge of the light.
+
+### Light through slabs and stairs
+
+Use the same world settings and camera as the corner test. Run the
+native mod so both the block outlines and the shader are installed.
+Build a white room with a sea lantern behind a partition.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 7 177 9 minecraft:white_concrete
+fill -6 171 -6 6 176 7 minecraft:air
+fill -6 171 2 6 176 2 minecraft:white_concrete
+setblock 0 173 4 minecraft:sea_lantern
+```
+
+Run `fill -3 173 2 3 173 2 minecraft:<block>` for each row in order.
+Wait two seconds and save each view as `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| solid | `stone` |
+| bottom | `stone_slab[type=bottom]` |
+| top | `stone_slab[type=top]` |
+| stairs | `stone_stairs[facing=east,half=bottom]` |
+| open | `air` |
+| closed | `stone` |
+
+Build a second partition immediately behind the first. Save `aligned.png`.
+
+```mcfunction
+fill -3 173 2 3 173 2 minecraft:stone_slab[type=bottom]
+fill -6 171 3 6 176 3 minecraft:white_concrete
+fill -3 173 3 3 173 3 minecraft:stone_slab[type=bottom]
+```
+
+Repeat the last command with `type=top` and save `opposite.png`.
+Remove the second partition with `fill -6 171 3 6 176 3 minecraft:air`.
+Use the first partition's command with `stone_slab[type=double]` for
+`double.png` and `stone_slab[type=bottom,waterlogged=true]` for `wet.png`.
+Run `python3 mods/skyreach/shaders/tools/check_lamp_shapes.py /path/to/shots`
+for each ray tracing setting. It measures the wall above the slit, away
+from the visible lamp.
 
 ### Fog in custom dimensions
 
