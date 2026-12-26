@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft Christmas Food &amp; Festivities | Better Perspective</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--pine:#101f20;--panel:#1b3030;--light:#fff4d8;--gold:#ffcf74;--sub:#aac6bd}
+body{margin:0;background:var(--pine);color:var(--light);font:16px/1.35 "Fira Sans",system-ui,sans-serif}
+main{width:min(94%,1320px);margin:clamp(20px,5vh,64px) auto}
+header,nav,.bar,.control,.modes,.tips{display:flex;align-items:center}
+header{gap:16px;margin-bottom:26px}
+header img,nav img{image-rendering:pixelated}
+header img{width:62px;filter:drop-shadow(3px 4px #071312)}
+h1{font:800 clamp(24px,3vw,40px)/1.08 "Fira Sans Condensed",system-ui,sans-serif;letter-spacing:-.03em;margin:0}
+h1 span{display:block;color:var(--gold);font-size:.55em;letter-spacing:.025em;margin-bottom:3px}
+button,input{cursor:pointer;touch-action:manipulation}
+button{color:inherit;background:#253c3c;border:0;border-bottom:3px solid #0a1617;line-height:1.25;font-family:inherit;font-weight:600;font-size:15px;padding:12px 19px}
+button:hover{background:#385450}
+button:focus-visible,canvas:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+button[aria-pressed=true],#play{background:var(--gold);border-color:#b78135;color:#312417}
+#play:hover{background:#ffe5a2}
+.modes{margin-left:auto;gap:3px}
+nav{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:0 0 24px}
+nav button{display:grid;gap:4px;justify-items:center;min-width:0;padding:10px 0 8px;font-size:14px;background:var(--panel)}
+nav img{width:48px;display:block;filter:drop-shadow(1px 3px #0005)}
+nav button[aria-pressed=true]{background:#365343;box-shadow:inset 0 0 0 2px var(--gold);color:var(--gold);border-color:#365343}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative}
+figure{margin:0;min-width:0}
+figcaption{font-size:18px;font-weight:700;letter-spacing:-.02em;margin:0 0 9px;display:flex;align-items:center;gap:14px}
+figcaption small{color:var(--sub);font-weight:400;font-size:14px;letter-spacing:0}
+.frame{aspect-ratio:1.75;background:#1a2c2d}
+canvas{width:100%;height:100%;display:block}
+.orbit{cursor:grab;touch-action:none}
+.orbit:active{cursor:grabbing}
+.bar{margin-top:16px;padding:14px;background:var(--panel);gap:18px}
+#play{width:122px}
+#speed{min-width:68px}
+.control{flex:1;gap:14px;min-width:0}
+input{width:100%;min-width:0;margin:0;accent-color:var(--gold);height:34px}
+output{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--light);font-size:14px}
+.tips{color:var(--sub);font-size:14px;justify-content:space-between;margin:14px 0;gap:10px}
+#hint{margin:0}
+#reset{color:var(--gold);padding:4px 0;background:none;border:none}
+[hidden]{display:none!important}
+#problem{padding:1em;background:#6c2922}
+@media(max-width:980px){
+nav{grid-template-columns:repeat(5,1fr);gap:3px;margin-bottom:14px}
+nav button{display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;padding:7px 0}
+nav img{width:32px}
+h1{font-size:26px}
+header{margin-bottom:18px}
+button{padding:11px 14px}
+figcaption{font-size:16px}
+}
+@media(max-width:740px){
+main{margin:14px auto;width:94%} header{flex-wrap:wrap;gap:10px}
+header img{width:42px}
+h1{font-size:clamp(17px,5.6vw,27px)}
+.modes{margin-left:0;width:100%}.modes button{flex:1;padding:8px 0}
+nav button{display:grid;font-size:clamp(10px,2.9vw,13px);padding:5px 0;gap:2px}
+nav img{width:30px}
+.stage{grid-template-columns:1fr;gap:11px}
+.frame{aspect-ratio:2}
+.bar{gap:8px;padding:8px;margin-top:12px}
+#play{width:86px} #speed{min-width:49px}
+.control{gap:6px}output{font-size:12px}
+figcaption{margin-bottom:5px}
+.bar button{padding:9px 5px;font-size:13px}
+.tips{font-size:13px;flex-wrap:wrap}
+}
+</style>
+<main>
+<header>
+<img id="brand" alt="">
+<h1><span>Minecraft</span>Christmas Food &amp; Festivities</h1>
+<div class="modes" role="group" aria-label="Perspektywa">
+<button id="first" aria-pressed="true">1. osoba</button>
+<button id="third" aria-pressed="false">3. osoba</button>
+</div>
+</header>
+<nav aria-label="Wybór przedmiotu"></nav>
+<div class="stage">
+<figure><figcaption>Podstawowy <small id="action"></small></figcaption><div class="frame"><canvas aria-label="Podstawowa animacja"></canvas></div></figure>
+<figure><figcaption>Better Perspective <small id="mode"></small></figcaption><div class="frame"><canvas aria-label="Animacja Better Perspective"></canvas></div></figure>
+</div>
+<div class="bar">
+<button id="play">Pauza</button>
+<div class="control"><input type="range" min="0" max="1000" value="0" aria-label="Moment animacji"><output></output></div>
+<button id="speed" title="Zmień tempo" aria-label="Zmień tempo odtwarzania">1×</button>
+</div>
+<div class="tips"><p id="hint"></p><button id="reset" hidden>Przywróć kamerę</button></div>
+<p id="problem" role="alert" hidden></p>
+</main>
+<script>/* PREVIEW */</script>
+</html>

@@ -1,0 +1,72 @@
+// Hand-drawn stand-ins for everyday food and combat items.
+const palette={k:'#342331',r:'#a12124',R:'#d93528',s:'#f96339',w:'#ffefbb',g:'#618d36',G:'#a1c24c',
+ b:'#66351d',c:'#a55c28',y:'#d78b37',Y:'#f5be62',d:'#334657',t:'#698397',u:'#bad5db',W:'#f6fffa',
+ m:'#482d23',o:'#875035',a:'#b87949',h:'#dfaa66'};
+function drawn(id,name,kind,rows){
+  return {id,name,kind,rows:rows.trim().split('\n'),palette};
+}
+export const catalog=[
+  {id:'gingerbread_cookie',name:'Piernik',kind:'eat'},
+  {id:'hot_cocoa',name:'Kakao',kind:'drink'},
+  {id:'poppy_seed_roll',name:'Makowiec',kind:'eat'},
+  {id:'pierogi',name:'Pierogi',kind:'eat'},
+  {id:'honeyberry_bun',name:'Jagodzianka',kind:'eat'},
+  {id:'dried_fruit_compote',name:'Kompot',kind:'drink'},
+  drawn('apple','Jabłko','eat',`
+.....bb..gggg
+......b.gGGg.
+......bbgg...
+..kkkkbk.kk..
+.kssRRRkkRRk.
+kswwsRRRRRRrk
+kswsRRRRRRRrk
+ksRRRRRRRRrrk
+kRRRRRRRRrrrk
+.kRRRRRRrrrk.
+.kRRRrrrrrrk.
+..krrrkkrrk..
+...kkk..kk...`),
+  drawn('bread','Chleb','eat',`
+........bbbb..
+......bbyYYyb.
+....bbyYwcYYyb
+...byYYyycyycb
+..bywcyyccyccb
+.byYYccyyccbb.
+.byYyycyycb...
+bywccyycbb....
+bYYycccb......
+byyycbb.......
+.bbbb.........`),
+  drawn('sword','Miecz','slash',`
+............ddd
+...........dWWd
+..........dWWud
+.........dWWud.
+........dWWud..
+.......dWWud...
+..dd..dWWud....
+..duddWWud.....
+...duWWud......
+....duudd......
+...badduud.....
+..bab..ddd.....
+.bab...........
+dub............
+dd.............`),
+  drawn('shield','Tarcza','guard',`
+ddddddddddd
+dWWuuuuuutd
+duoaomoaotd
+duoaomoaotd
+duoaomoaotd
+duoaomoaotd
+duoaomoaotd
+duoaomoaotd
+duoaomoaotd
+duoaomoaotd
+.dtoaomaud.
+..dttoaud..
+....dud....
+.....d.....`),
+];

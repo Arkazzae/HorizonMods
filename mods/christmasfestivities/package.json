@@ -1,0 +1,13 @@
+{
+  "name": "christmasfestivities-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node design/build.mjs",
+    "test": "node --test design/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.186.1"
+  }
+}
