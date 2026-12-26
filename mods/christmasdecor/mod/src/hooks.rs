@@ -1,4 +1,5 @@
 //! Two support faces hold a strand. No blocks occupy the space between them.
+use crate::interactive::MAX_SPAN;
 use mod_api::*;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -181,6 +182,19 @@ pub fn peer(data: &Compound) -> Option<Pos> {
     v.as_slice().try_into().ok()
 }
 
+// A long strand can extend past the last section the client has meshed.
+pub fn saved_peer(data: &Compound) -> Option<Hook> {
+    let Tag::Int(face) = data.get(&"other_face".into())? else {
+        return None;
+    };
+    let face = *face as usize;
+    FACES.get(face)?;
+    Some(Hook {
+        pos: peer(data)?,
+        face,
+    })
+}
+
 struct Connection;
 #[mod_api::horizon_part]
 impl BlockEntityPart for Connection {
@@ -211,12 +225,20 @@ fn message(host: &mut dyn ServerHost, player: PlayerRef, key: &str) -> Interacti
     InteractionResult::SuccessServer
 }
 fn distance(a: Hook, b: Hook) -> f64 {
-    a.point()
-        .into_iter()
-        .zip(b.point())
-        .map(|(x, y)| (y - x).powi(2))
+    // Subtract block coordinates before applying the face offsets. This
+    // keeps an exact whole-block span at the limit even far from spawn.
+    (0..3)
+        .map(|i| {
+            let cells = f64::from(b.pos[i]) - f64::from(a.pos[i]);
+            let faces = FACES[b.face].1[i] - FACES[a.face].1[i];
+            (cells - 0.42 * f64::from(faces)).powi(2)
+        })
         .sum::<f64>()
         .sqrt()
+}
+
+fn valid_length(a: Hook, b: Hook) -> bool {
+    (1.0..=f64::from(MAX_SPAN)).contains(&distance(a, b))
 }
 
 // Test the settled curve, including its sag, before consuming a strand.
@@ -314,12 +336,12 @@ impl ItemPart for Spool {
             return Some(message(host, player, "start"));
         };
         let start = first.hook;
-        if !start.can_hold(host, player, level) {
-            return Some(message(host, player, "cancel"));
-        }
-        if !(1.0..=16.0).contains(&distance(start, end)) {
+        if !valid_length(start, end) {
             SELECTIONS.lock().ok()?.insert(click.player, first);
             return Some(message(host, player, "length"));
+        }
+        if !start.can_hold(host, player, level) {
+            return Some(message(host, player, "cancel"));
         }
         if !clear_path(host, level, start, end) {
             SELECTIONS.lock().ok()?.insert(click.player, first);
@@ -340,8 +362,10 @@ impl ItemPart for Spool {
                 level.set_block(host, hook.pos, state, flags).ok()?;
                 placed.push((hook.pos, old));
                 let entity = host.block_entity(level, hook.pos)?;
-                let data =
-                    Compound::from([("other_hook".into(), Tag::IntArray(other.pos.to_vec()))]);
+                let data = Compound::from([
+                    ("other_hook".into(), Tag::IntArray(other.pos.to_vec())),
+                    ("other_face".into(), Tag::Int(other.face as i32)),
+                ]);
                 entity.merge_data(host, data).ok()?;
                 if peer(&entity.data(host)?) != Some(other.pos) {
                     return None;
@@ -461,5 +485,20 @@ fn a_link_needs_three_coordinates() {
         let expected = (v.len() == 3).then_some([1, 2, 3]);
         let data = Compound::from([("other_hook".into(), Tag::IntArray(v))]);
         assert_eq!(peer(&data), expected);
+    }
+}
+
+#[test]
+fn span_limit_counts_height_and_lateral_distance() {
+    let start = Hook {
+        pos: [-5, 90, 8],
+        face: 0,
+    };
+    for axis in 0..3 {
+        let mut end = start;
+        end.pos[axis] += MAX_SPAN as i32;
+        assert!(valid_length(start, end));
+        end.pos[(axis + 1) % 3] += 1;
+        assert!(!valid_length(start, end));
     }
 }

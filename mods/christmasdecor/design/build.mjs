@@ -5,7 +5,7 @@ import {strands} from './string-lights.mjs';
 import {openStorage} from './lib/open-storage.mjs';
 import {footprint,layouts,segmentShapes} from './lib/footprint.mjs';
 import {chairShapes,slides} from './lib/chair.mjs';
-import {mounts,messages} from './lib/hooks.mjs';
+import {mounts,messages,maxSpan} from './lib/hooks.mjs';
 import {catalog} from './catalog.mjs';
 import {bounds,facingShapes} from './lib/model.mjs';
 
@@ -177,6 +177,7 @@ for(const [id,[english,polish]] of Object.entries(messages)){
 write(assets+'/lang/en_us.json',en);
 write(assets+'/lang/pl_pl.json',pl);
 writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.filter(id=>!footprint(id)&&!id.startsWith('strand_')).map(id=>'    "'+id+'",\n').join('')+'];\n'+
+  'pub const MAX_SPAN: f32 = '+maxSpan+'.0;\n'+
   'pub const STRANDS: &[(&str, usize)] = &[\n'+strands.map(({id,starts})=>'    ("'+id+'", '+starts.length+'),').join('\n')+'\n];\n');
 const wide=catalog.filter(({id})=>footprint(id));
 const layoutName=id=>Object.keys(layouts).find(name=>layouts[name]===footprint(id));

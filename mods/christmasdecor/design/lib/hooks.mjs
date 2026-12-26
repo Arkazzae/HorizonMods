@@ -16,10 +16,11 @@ export function mounts(block,dirs){
   block.default_state.mount='row';
   block.shapes={properties:['facing','mount'],values};
 }
+export const maxSpan=64;
 export const messages={
-  start:['Start attached. Use the same strand on a second support.','Początek zaznaczony. Kliknij drugi punkt tym samym sznurem.'],
+  start:[`Start attached. Choose a second support within ${maxSpan} blocks.`,`Początek zaznaczony. Wybierz drugi punkt do ${maxSpan} bloków.`],
   cancel:['Strand cancelled.','Anulowano rozwieszanie.'],
   blocked:['Leave space for both hooks and the sagging cable.','Zostaw wolne miejsce na zaczepy i zwisający sznur.'],
-  length:['Choose a second point 1–16 blocks away.','Wybierz drugi punkt w odległości 1–16 bloków.'],
+  length:[`Choose a second point 1–${maxSpan} blocks away.`,`Wybierz drugi punkt w odległości 1–${maxSpan} bloków.`],
   done:['Strand attached. Use either hook to switch the lights.','Sznur zawieszony. Kliknij jeden z zaczepów, aby przełączyć światło.'],
 };

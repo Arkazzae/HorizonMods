@@ -1,7 +1,7 @@
 //! The terrain mesher locates strands, including in an integrated world.
 //! Draw the cable and the individual hanging models from the simulated joints.
 use crate::hooks::{FACES, Hook, peer};
-use crate::interactive::STRANDS;
+use crate::interactive::{MAX_SPAN, STRANDS};
 use crate::rope::{LINKS, Rope, STEP};
 use mod_api::*;
 use std::collections::{BTreeMap, HashMap};
@@ -210,34 +210,40 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
     let clasp = batches.len() - 1;
     for (&pos, &(start, lamp)) in &ends {
         batches[clasp].push(instance(start.point(), 0, [1., 0., 0.], 0.));
-        let Some(other) = host
-            .block_entity(level, pos)
-            .and_then(|entity| entity.data(host))
-            .and_then(|data| peer(&data))
-        else {
+        let Some(data) = host.block_entity(level, pos).and_then(|e| e.data(host)) else {
             continue;
         };
-        if pos >= other {
-            continue;
-        }
-        let Some(&(end, last)) = ends.get(&other) else {
-            continue;
+        let Some(other) = peer(&data) else { continue };
+        let end = if let Some(&(end, last)) = ends.get(&other) {
+            if pos >= other
+                || last.style != lamp.style
+                || host
+                    .block_entity(level, other)
+                    .and_then(|e| e.data(host))
+                    .and_then(|d| peer(&d))
+                    != Some(pos)
+            {
+                continue;
+            }
+            end
+        } else {
+            let Some(saved) = crate::hooks::saved_peer(&data) else {
+                continue;
+            };
+            saved
         };
-        if last.style != lamp.style
-            || host
-                .block_entity(level, other)
-                .and_then(|e| e.data(host))
-                .and_then(|d| peer(&d))
-                != Some(pos)
-        {
-            continue;
-        }
-        let key = (pos, other, start.face, end.face);
+        // Keep the same simulation and pendant order as either end enters view.
+        let (start, end) = if pos < other {
+            (start, end)
+        } else {
+            (end, start)
+        };
+        let key = (start.pos, end.pos, start.face, end.face);
         let base = start.point();
         let delta: [f32; 3] = std::array::from_fn(|i| (end.point()[i] - base[i]) as f32);
         let [dx, dy, dz] = delta;
         let distance = dx.hypot(dz).hypot(dy);
-        if !(0.99..=16.01).contains(&distance) {
+        if !(0.99..=MAX_SPAN + 0.01).contains(&distance) {
             continue;
         }
         let width = distance.round().max(1.) as usize;
@@ -264,7 +270,7 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
         let base = hook.point();
         let d: [f32; 3] = std::array::from_fn(|i| (end[i] - base[i]) as f32);
         let length = d[0].hypot(d[2]).hypot(d[1]);
-        if (0.25..=16.0).contains(&length) {
+        if (0.25..=MAX_SPAN).contains(&length) {
             let width = length.round().max(1.) as usize;
             batches[clasp].push(instance(base, 0, [1., 0., 0.], 0.));
             draw_cable(

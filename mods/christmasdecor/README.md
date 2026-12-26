@@ -34,7 +34,7 @@ with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
 Right-click the first support with a strand, then walk to the second
 support and right-click again with the same design. A preview follows
 your aim. The two hooks snap to face centers and need an empty cell
-each. Space them 1–16 blocks apart, including the height difference.
+each. Space them 1–64 blocks apart, including the height difference.
 Leave room for the curve below the hooks. Only the two ends occupy
 cells and emit block light. Right-click either hook with an empty hand
 to switch both ends. Removing a hook or support takes down the strand.

@@ -159,6 +159,7 @@ fn angled_and_vertical_strands_keep_both_supports_pinned() {
         [3., -4., 5.],
         [-8., 3., -12.],
         [0., 0., 16.],
+        [crate::interactive::MAX_SPAN, 0., 0.],
     ] {
         let width = long(end).round() as usize;
         let mut rope = Rope::between(width, end);
