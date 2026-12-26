@@ -105,13 +105,12 @@ struct Lava {
     normal: vec3<f32>,
 }
 
-fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sky: f32) -> Lava {
+fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sky: f32, falling: bool) -> Lava {
     let near = 1.0 - smoothstep(25.0, 68.0, distance);
     let distant = vec3<f32>(0.53, 0.071, 0.006);
     if near <= 0.0 { return Lava(distant, normal); }
 
     let t = frame.time;
-    let falling = abs(normal.y) < 0.35;
     let u = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(abs(normal.z), 0.0, abs(normal.x)), falling);
     let v = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0), falling);
     // The two sides of a fall agree on the coordinate along the edge where they meet.
@@ -314,9 +313,17 @@ fn material(input: MaterialInput) -> Surface {
     } else if id == M_MOLTEN || input.fluid == 2u {
         // The molten sprite group also contains fire, campfires and solid magma.
         if input.fluid == 2u {
-            let lava = lava_skin(world(input.position), normal, view, distance, input.light.y * climate[C_TOP].w);
+            let pos = world(input.position);
+            let sky = input.light.y * climate[C_TOP].w;
+            let lava = lava_skin(pos, normal, view, distance, sky, abs(normal.y) < 0.35);
             slanted = lava.normal;
             albedo = lava.color;
+            let turn = liquid_turn(pos, input.normal, distance, true);
+            if turn.share > 0.0 {
+                let strand = lava_skin(turn.position, turn.normal, view, distance, sky, true);
+                slanted = normalize(mix(slanted, strand.normal, turn.share));
+                albedo = mix(albedo, strand.color, turn.share);
+            }
         }
         color = vec3<f32>(0.0);
         glow = albedo * strength * 1.1;
@@ -340,7 +347,12 @@ fn material(input: MaterialInput) -> Surface {
     var smooth_as = wet;
     if id == M_ICE { smooth_as = 0.8; }
     if id == M_CRYSTAL { smooth_as = 0.5; }
-    set_surface(slanted, smooth_as, shining);
+    // Reserve a low smoothness value below the mirror threshold for a lava wall.
+    if input.fluid == 2u && abs(input.normal.y) < 0.35 {
+        set_surface(input.normal, 0.063, shining);
+    } else {
+        set_surface(slanted, smooth_as, shining);
+    }
 
     return Surface(vec4<f32>(fogged_lamp(color, glow, input.position), alpha));
 }

@@ -151,6 +151,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
         fall = fall_at(p - input.normal * 0.10);
     }
     let force = smoothstep(1.5, 12.0, fall.drop) * (1.0 - smoothstep(48.0, 58.0, distance));
+    var turn = Turn();
+    if water_quality > 1u && !under { turn = liquid_turn(p, input.normal, distance, false); }
     let impact = force * (1.0 - smoothstep(0.55, 1.65, abs(p.y - fall.foot)));
     let plunge = max(0.0, fall.foot + fall.drop - p.y);
     let lip = (1.0 - smoothstep(0.0, 0.9, plunge)) * force;
@@ -187,20 +189,25 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let up = normalize(vec3<f32>(downhill.x - ripple.slope.x, max(sqrt(1.0 - min(dot(downhill, downhill), 0.8)), 0.3), downhill.y - ripple.slope.y));
         normal = up * sign(input.normal.y);
     } else {
-        // Both sides of a corner evaluate the same strand at the joint.
-        let side = p.x + p.z;
+    }
+    if (!lying || turn.share > 0.0) {
+        let flow = select(p, turn.position, lying);
+        let side = flow.x + flow.z;
         // Keep the moving texture anchored to the world when the lip leaves the view.
-        let flow_y = p.y + 0.75 * force * smoothstep(0.0, 5.0, plunge);
+        let flow_y = flow.y + 0.75 * force * smoothstep(0.0, 5.0, plunge);
         let detail = 1.0 / (1.0 + distance * 0.02);
         white = veil(side, flow_y, detail);
         let bump = vec2<f32>(veil(side + 0.06, flow_y, detail), veil(side, flow_y + 0.25, detail)) - white;
         let tilt = -bump * vec2<f32>(4.0, 1.2) * detail;
         let bend = vec3<f32>(tilt.x * abs(input.normal.z), tilt.y, tilt.x * abs(input.normal.x));
-        normal = normalize(input.normal + bend * (1.0 - lip) + vec3<f32>(0.0, 1.6 * lip, 0.0));
+        let wall = normalize(input.normal + bend * (1.0 - lip) + vec3<f32>(0.0, 1.6 * lip, 0.0));
+        normal = normalize(mix(select(wall, normal, lying), turn.normal, turn.share));
         // The ropes are round: their sides turn away from the light above.
         round_ = 1.0 + clamp(bump.x * 2.5 + bump.y * 1.5, -0.30, 0.30);
-        ripple.lost = 0.03;
-        rushing = 1.0;
+        if !lying {
+            ripple.lost = 0.03;
+            rushing = 1.0;
+        }
     }
     // A wave that leans away from the eye would show its back.
     let away = dot(normal, view);
@@ -394,6 +401,16 @@ fn water(input: MaterialInput) -> vec4<f32> {
         if climate[C_CEILING].r > 0.0 {
             color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.01), 8.0) * 0.6;
         }
+    }
+    if turn.share > 0.0 {
+        let bubbles = smoothstep(0.25, 0.80, white);
+        let spray = select(0.06, 0.36 + 0.54 * bubbles, water_foam);
+        let churn = select(0.015 + 0.24 * bubbles, spray, turn.landing);
+        let rim = pow(1.0 - saturate(dot(turn.normal, view)), 3.0);
+        let clear = body + light.total * vec3<f32>(0.07, 0.15, 0.18);
+        let curved = mix(clear, light.total * 0.84, saturate(churn + 0.24 * rim));
+        color = mix(color, curved, turn.share);
+        alpha = mix(alpha, 0.98, turn.share);
     }
     return vec4<f32>(fogged(color, input.position), alpha);
 }

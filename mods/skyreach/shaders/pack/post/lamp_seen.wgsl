@@ -3,9 +3,15 @@
 // Reuse the sparse screen samples for the exposed height of each waterfall.
 fn measure_drop(uv: vec2<f32>) {
     let texel = vec2<i32>(uv * frame.resolution);
-    let face = translucent_surface_at(texel);
-    let pool = abs(face.data - 0.5) < 0.02;
-    if !face.present || (!pool && face.data < 0.98) || face.smoothness < 0.98 { return; }
+    var face = translucent_surface_at(texel);
+    var lava = false;
+    if !face.present {
+        face = surface_at(texel);
+        lava = face.present && abs(face.smoothness - 0.063) < 0.01;
+        if !lava { return; }
+    }
+    let pool = !lava && abs(face.data - 0.5) < 0.02;
+    if !lava && ((!pool && face.data < 0.98) || face.smoothness < 0.98) { return; }
     let center = (vec2<f32>(texel) + 0.5) / frame.resolution;
     let relative = view_position(center - frame.jitter * vec2<f32>(0.5, -0.5), depth_at(center));
     if length(relative.xz) > 58.0 { return; }
@@ -18,6 +24,14 @@ fn measure_drop(uv: vec2<f32>) {
         atomicMax(&lamp_seen[FALL_POOL + (cell - FALL_GRID)], 65535u - height);
         return;
     }
+    // Keep the side direction with each end, even when the pool is out of view.
+    if length(relative) < 38.0 {
+        let side = select(0u, 1u, face.normal.x + face.normal.z > 0.0) | select(0u, 2u, lava);
+        let edge = select(TURN_GRID, TURN_Z, abs(face.normal.z) > 0.5) + (cell - FALL_GRID);
+        atomicMax(&lamp_seen[edge], (height << 2u) | side);
+        atomicMax(&lamp_seen[edge + FALL_AREA], ((65535u - height) << 2u) | side);
+    }
+    if lava { return; }
     atomicMax(&lamp_seen[cell], height);
     // The highest 16 bits select the lowest visible sample, breaking ties by brightness.
     let color = textureSampleLevel(scene_color, nearest_sampler, center, 0.0).rgb;

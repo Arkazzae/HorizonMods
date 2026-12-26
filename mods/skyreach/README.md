@@ -27,6 +27,10 @@ It leaves world generation, game rules and server saves alone.
   Enable **Wind in plants and water** to see the surface rise and settle.
   Minecraft still controls how fast fluids spread and how players interact with them.
 
+Near a waterfall or lava stream, the shader follows the visible faces over
+the lip and onto the pool. The effect fades between 22 and 36 blocks away.
+A side view can still show the outline of the blocks.
+
 ## Build on Linux
 
 Use Rust 1.99.1, Python 3.11+, rsync, the Horizon mod CLI and the shader checker.
@@ -62,11 +66,14 @@ under the roof and check that the cracks stay in place as the snow fades.
 For waterfalls, let an 11-block-wide sheet fall 18 blocks into a pool. View
 it from 20 blocks away and then from the side. Check that the pool stays
 visible through the moving strands and that foam spreads outside the sheet.
+Look down across the top corner and check that each strand continues over
+the lip. Follow it into the pool and check for straight lines in the foam.
 Repeat with a two-block drop. It should have little spray. Look away and
 back again to check that old patches of foam do not linger.
 
 View a lava stream from the front and from above. The folds should move
-downhill, with the crust turning slowly on level pools. Place magma blocks
+downhill and continue into the pool. Check both faces of an outside
+corner, then watch the crust turn on the level surface. Place magma blocks
 and a campfire nearby to check that neither takes on the flowing pattern.
 
 ### Spray regression
