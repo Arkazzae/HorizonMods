@@ -179,7 +179,9 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         }
         if hits > 0.0 {
             let weight = one.weight * (hits / f32(taps));
-            radial = max(radial, one.level);
+            // Combine the visible contributions before taking the square root,
+            // as in the light volume. Picking the brightest leaves a crease.
+            radial += one.level * one.level * (hits / f32(taps));
             peak = max(peak, weight);
             visible += one.color * weight * one.telling;
             hue += vec4<f32>(lamp_hue(one.color, 1.0), 1.0) * weight * one.telling;
@@ -196,7 +198,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     }
     // Light that no lamp in the list explains comes from lava or from something the mod draws. It has no shadow.
     let explained = 1.0 - smoothstep(0.12, 0.35, level - strongest);
-    radial = mix(level, radial, smoothstep(0.001, 0.008, whole));
+    radial = mix(level, sqrt(min(radial, 1.0)), smoothstep(0.001, 0.008, whole));
     let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
     let bounce = select(indirect, visible / max(hue.a, 1e-4), whole > 0.0);
     // Where a visible torch just enters the list, blend out the screen

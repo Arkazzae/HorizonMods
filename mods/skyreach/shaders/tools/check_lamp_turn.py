@@ -86,6 +86,23 @@ def check_return(scene, frames, angles):
         raise SystemExit("The right lamp changed the room after entering the view")
 
 
+def check_ceiling(frame):
+    # Follow the diagonal between the middle and right lanterns. A fixed
+    # crease looks identical on both passes, so check its neighbours too.
+    with Image.open(frame) as image:
+        grey = image.convert("L")
+
+    def light(x, y):
+        return ImageStat.Stat(grey.crop((x - 5, y - 3, x + 5, y + 3))).mean[0]
+
+    points = [(482, 59), (472, 64), (462, 69)]
+    middle = sum(light(x, y) for x, y in points) / len(points)
+    sides = sum(light(x - 36, y) + light(x + 36, y) for x, y in points) / (2 * len(points))
+    print(f"Right ceiling, dip between lamps: {sides - middle:.2f}/255")
+    if middle < 45 or sides - middle > 5:
+        raise SystemExit("Dark seam between lanterns on the right ceiling")
+
+
 def check_blend(frame):
     # Horizontal profiles across the warm/cool transition, clear of the
     # lanterns, the rear corner and the seam between wall and ceiling.
@@ -132,6 +149,10 @@ def main():
     check_return(args.scene, frames, angles)
     if args.scene == "pair":
         check_blend(frames[angles.index(0)])
+    else:
+        for frame, yaw in zip(frames, angles):
+            if yaw == -90:
+                check_ceiling(frame)
     if peak > 8:
         raise SystemExit("Light jumped during a camera turn")
     if args.scene == "row" and any(b - r < 15 or rr - bb < 15 for r, _, b, rr, _, bb in samples[40:]):

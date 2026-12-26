@@ -314,6 +314,10 @@ python3 mods/skyreach/shaders/tools/check_lamp_turn.py row --socket /path/to/ctl
 Watch the ceiling above the right lamp on both passes. The light should
 already reach it when the lantern first enters the frame. In the smaller
 room the two colours should blend across the ceiling and rear wall.
+When looking straight down the larger room, check the ceiling between
+the centre and right lanterns. A diagonal dark line can stay put even
+when the light is steady. The row test compares that strip with the
+ceiling on either side of it on both passes.
 
 The checks compare the ceiling, wall and floor at the same camera angle
 on the outward and return turns. They also track the far wall at 30 fps.

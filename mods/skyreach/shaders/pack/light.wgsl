@@ -54,7 +54,7 @@ fn reaches(level: f32, way: vec3<f32>, lamp: f32) -> f32 {
 // Weak flames lose their last few levels quickly. Let their light spread
 // across a diagonal before it fades, even where block light is quantized.
 fn radial_level(lamp: f32, distance: f32) -> f32 {
-    let slope = mix(0.86, 1.12, smoothstep(7.0, 14.0, lamp * 15.0));
+    let slope = mix(0.86, 1.0, smoothstep(7.0, 14.0, lamp * 15.0));
     return max(0.0, lamp - distance * slope / 15.0);
 }
 
@@ -73,7 +73,9 @@ fn grid_light(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, fie
     // Water and glass provide no opaque samples. Keep their own
     // block light as a lower bound when the room grid is sparse.
     let support = max(level, nearby * 0.75);
-    let room = smoothstep(0.005, 0.16, support);
+    // A diagonal can have less than one block-light step of support.
+    // Cutting into that range draws a seam between overlapping lamps.
+    let room = smoothstep(0.002, 0.04, support);
     let blocked = smoothstep(0.36, 0.68, radial - support);
     let pool = mix(level, radial, room * (1.0 - blocked));
     let peak = max(max(field.r, field.g), max(field.b, 0.04));
@@ -81,7 +83,7 @@ fn grid_light(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, fie
     // Warm and soul lanterns share a strong green channel. Normalising it
     // to the peak turns their overlap green.
     let color = vec3<f32>(tint.r, mix(field.g, tint.g, 0.3), tint.b);
-    return Source(color, pool, turned, smoothstep(0.002, 0.045, field.a));
+    return Source(color, pool, turned, smoothstep(0.0, 0.01, field.a));
 }
 
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
