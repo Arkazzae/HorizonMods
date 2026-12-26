@@ -173,7 +173,9 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
         let p = shadow_position(start);
         lit = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z);
     } else {
-        let right = normalize(cross(sunward, vec3<f32>(0.0, 1.0, 0.0)));
+        // Noon and midnight can put the light exactly on the vertical axis.
+        let axis = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(sunward.z) > 0.95);
+        let right = normalize(cross(sunward, axis));
         let up = cross(right, sunward);
         let slide = -normal / max(facing, 0.12) * step(0.02, facing);
         let turn = moving_noise(screen * frame.resolution) * 2.0 * PI;
@@ -220,11 +222,11 @@ struct Lit {
 
 // `soft` lets light creep around the edge, as it does in snow and leaves. `occlusion` is ambient occlusion.
 fn lit_surface(position: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>) -> Lit {
-    return lit_relief(position, normal, normal, levels, occlusion, soft, screen);
+    return lit_relief(position, normal, normal, levels, occlusion, soft, screen, 0.0);
 }
 
 // The same for a face with a relief: light falls on `normal`, shadows on the flat `face`.
-fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>) -> Lit {
+fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>, sun_offset: f32) -> Lit {
     let shade = vibe_shade(normal);
     var total = lamps_on(position, face, normal, levels.x, soft, shade, screen) * mix(occlusion, 1.0, 0.35);
     // Daylight drowns lamps in the street, not in a room or under a deep roof.
@@ -243,7 +245,8 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     if facing > 0.0 && any(climate[C_LIGHT].rgb > vec3<f32>(0.0)) {
         // Light goes through a block of leaves, so it is what stands in front of that block that shades it.
         let thin = soft > 0.6;
-        reach = sun_shadow(select(position, position + frame.light_direction * 0.9, thin), select(face, frame.light_direction, thin), levels.y, screen);
+        let probe = position + frame.light_direction * select(sun_offset, 0.9, thin);
+        reach = sun_shadow(probe, select(face, frame.light_direction, thin), levels.y, screen);
         reach *= cloud_shade(position);
         direct = climate[C_LIGHT].rgb * facing * reach;
     }

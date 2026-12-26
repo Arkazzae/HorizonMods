@@ -191,3 +191,9 @@ setblock 1 171 1 minecraft:redstone_torch
 Run `python3 mods/skyreach/shaders/tools/check_lamps.py /path/to/shots`.
 Repeat without RT. Turn **Coloured lamps** down to zero and check that
 **Light from the lamps' side** still changes the shading around the torch.
+
+For entity lighting, stand beside a soul lantern with a spider in an
+enclosed room. Compare the same camera at times 3000, 6000, 9000 and
+18000. The spider's eyes should glow throughout. The lantern should light
+the same side of your hand at every hour. Repeat under a clear sky to
+check the shadow edge at noon.

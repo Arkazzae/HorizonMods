@@ -7,12 +7,12 @@ fn entity(input: EntityInput) -> Surface {
     let gamma = vec3<f32>(1.0 / 2.2);
     let flashed = pow(mix(pow(base, gamma), pow(input.overlay.rgb, gamma), input.overlay.a), vec3<f32>(2.2));
 
-
     var color: vec3<f32>;
-    // Full block and sky light at once is a layer that glows, unless it simply stands next to a lamp by day.
-    let glows = input.full_light && climate[C_SURFACE].x * climate[C_SUN_COLOR].w < 0.4;
-    if glows {
-        color = flashed * (1.0 + 1.6 * climate[C_LOW_SHAPE].z);
+    // Both light channels can reach 15 on an ordinary mob near a lamp.
+    // Horizon tags emissive layers such as eyes separately from the body.
+    if input.light_source_tier > 0u || (input.kind == 4u && input.full_light) {
+        let strength = select(1.0, 1.6, input.light_source_tier >= 3u);
+        color = flashed * (1.0 + strength * climate[C_LOW_SHAPE].z);
     } else if input.kind == 4u {
         // Particles face the camera, so their normal says nothing. Light them from all sides.
         let light = lamp_light(input.position, input.light.x) + climate[C_AMBIENT].rgb
@@ -20,10 +20,11 @@ fn entity(input: EntityInput) -> Surface {
             + climate[C_CEILING].rgb * 0.35 + climate[C_FOG].rgb * 2.0 * climate[C_CEILING].w;
         color = flashed * (light + input.colored_light);
     } else {
-        // The hand would stand in the shadow of the player's own body, so its light is taken from two steps towards the sun.
+        // Move only the sun-shadow probe past the player. A lamp should
+        // stay the same distance from the hand as the sun moves.
         let hand = input.kind == 3u;
-        let place = select(input.position, input.position + frame.light_direction * 2.0, hand);
-        let light = lit_surface(place, input.normal, input.light, 1.0, select(0.25, 0.6, hand), input.screen);
+        let light = lit_relief(input.position, input.normal, input.normal, input.light,
+            1.0, select(0.25, 0.6, hand), input.screen, select(0.0, 2.0, hand));
         color = flashed * (light.total * select(1.0, 1.15, hand) + input.colored_light * 1.2);
     }
 

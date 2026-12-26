@@ -189,7 +189,7 @@ fn material(input: MaterialInput) -> Surface {
         leaning = drift.xyz;
         ridge = drift.w;
     }
-    let light = lit_relief(input.position, normal, leaning, input.light, occlusion, soft, input.screen);
+    let light = lit_relief(input.position, normal, leaning, input.light, occlusion, soft, input.screen, 0.0);
     var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
     let distance = length(input.position);
     let view = -input.position / max(distance, 1e-3);
