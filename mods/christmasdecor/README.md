@@ -69,8 +69,9 @@ block above the floor. Their bases extend down one block.
 The 3 × 2 fireplace without a chimney sits directly on the floor.
 
 The collection includes 114 block models counting alternate states.
-All 79 items have distinct 16 × 16 pixel icons in the inventory and
-hotbar. The held and placed items keep their three-dimensional models.
+The inventory and hotbar show 62 textured models, six flat glass panes
+and 11 pixel sprites for curtains and strands. In hand and in the world
+all 79 items keep their full models.
 This version is for Creative building and has no crafting recipes.
 
 ## Updating an existing world
@@ -103,8 +104,8 @@ Use Node.js 24 or newer, Python 3 and Bash. For the native mod, install Rust
 Edit the geometry and texture grids in [design/furniture.mjs](design/furniture.mjs)
 and [design/lib](design/lib), or the source swatches in [design/materials](design/materials).
 [The catalog](design/catalog.mjs) maps identifiers to both languages and the
-alternate models. [Inventory sprites](design/lib/icons.mjs) use a separate
-palette and pixel grid. The build regenerates the namespace under `mod/assets` and
+alternate models. [Inventory views](design/lib/icons.mjs) frame the block models.
+[Flat sprites](design/lib/item-sprites.mjs) show smaller details on a 16 × 16 grid. The build regenerates the namespace under `mod/assets` and
 `mod/data` plus `mod/src/interactive.rs`. Keep edits in the sources.
 
 To smoke-test a build, start a fresh Creative world with only this mod.

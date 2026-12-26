@@ -7,8 +7,9 @@ import {footprint,layouts,segmentShapes} from './lib/footprint.mjs';
 import {chairShapes,slides} from './lib/chair.mjs';
 import {mounts,messages,maxSpan} from './lib/hooks.mjs';
 import {catalog} from './catalog.mjs';
-import {icon} from './lib/icons.mjs';
-import {texturePng} from './lib/png.mjs';
+import {decodePng,texturePng} from './lib/png.mjs';
+import {strandSprite,curtainSprite} from './lib/item-sprites.mjs';
+import {inventoryModel} from './lib/icons.mjs';
 import {bounds,facingShapes} from './lib/model.mjs';
 
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
@@ -165,12 +166,17 @@ for(const item of catalog){
     if(alt)variants[facing+',alternate=true']={model:ns+':block/'+alt,...rotation};
   }
   write(assets+'/blockstates/'+id+'.json',{variants});
-  const sprite=ns+':item/'+id;
-  writeFileSync(root+assets+'/textures/item/'+id+'.png',texturePng([icon(id)]));
-  write(assets+'/models/item/'+id+'.json',{parent:'minecraft:item/generated',textures:{layer0:sprite}});
+  const itemRef=ns+':item/'+id;
+  const itemModel=inventoryModel(id,model);
+  if(itemModel.textures?.layer0===itemRef){
+    const pixels=strand?strandSprite(id.slice(7)):
+      curtainSprite(decodePng(readFileSync(root+assets+'/textures/block/'+id+'.png'),id));
+    writeFileSync(root+assets+'/textures/item/'+id+'.png',texturePng([pixels]));
+  }
+  write(assets+'/models/item/'+id+'.json',itemModel);
   write(assets+'/items/'+id+'.json',{model:{
     type:'minecraft:select',property:'minecraft:display_context',
-    cases:[{when:'gui',model:{type:'minecraft:model',model:sprite}}],
+    cases:[{when:'gui',model:{type:'minecraft:model',model:itemRef}}],
     fallback:{type:'minecraft:model',model:ref},
   }});
   write(data+'/horizon/block/'+id+'.json',block);

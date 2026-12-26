@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {Script} from 'node:vm';
 import {decodePng} from './lib/png.mjs';
-import {bounds} from './lib/model.mjs';
+import {bounds,rotationMatrix} from './lib/model.mjs';
 import {catalog} from './catalog.mjs';
 
 const root=new URL('../mod/',import.meta.url);
@@ -292,24 +292,45 @@ test('moving pendants do not share side faces with the cable at their joints',()
   }
 });
 
-test('every item has a distinct 16 × 16 GUI sprite and keeps its 3D model elsewhere',()=>{
+test('inventory models keep the placed model in hand and fit inside one slot',()=>{
   const keys=catalog.map(item=>item.id).sort();
-  assert.deepEqual(list(assets+'/textures/item'),keys);
   assert.deepEqual(list(assets+'/models/item'),keys);
+  const sprites=keys.filter(id=>/^(strand_|curtain_)/.test(id));
+  assert.deepEqual(list(assets+'/textures/item'),sprites);
   const unique=new Set();
   for(const id of keys){
-    const ref='christmasdecor:item/'+id;
+    const ref='christmasdecor:item/'+id,block='christmasdecor:block/'+id;
     const {model}=json(assets+'/items/'+id);
     assert.equal(model.type,'minecraft:select');
     assert.equal(model.property,'minecraft:display_context');
     assert.deepEqual(model.cases,[{when:'gui',model:{type:'minecraft:model',model:ref}}]);
-    assert.deepEqual(model.fallback,{type:'minecraft:model',model:'christmasdecor:block/'+id});
-    assert.deepEqual(json(assets+'/models/item/'+id),{parent:'minecraft:item/generated',textures:{layer0:ref}});
-    const png=decodePng(read(assets+'/textures/item/'+id+'.png'),id);
-    assert.deepEqual([png.width,png.height],[16,16]);
-    const pixels=Array.from({length:256},(_,i)=>png.at(i%16,i>>4));
-    assert.ok(pixels.includes(null)&&pixels.filter(Boolean).length>45,id);
-    unique.add(pixels.join(','));
+    assert.deepEqual(model.fallback,{type:'minecraft:model',model:block});
+    const item=json(assets+'/models/item/'+id);
+    if(id.endsWith('_pane')||sprites.includes(id)){
+      const layer=id.endsWith('_pane')?block:ref;
+      assert.deepEqual(item,{parent:'minecraft:item/generated',textures:{layer0:layer}});
+      const png=decodePng(read(assets+'/textures/'+layer.split(':')[1]+'.png'),id);
+      assert.deepEqual([png.width,png.height],[16,16]);
+      const pixels=Array.from({length:256},(_,i)=>png.at(i%16,i>>4));
+      assert.ok(pixels.includes(null)&&pixels.filter(Boolean).length>45,id);
+      unique.add(pixels.join(','));
+      continue;
+    }
+    assert.equal(item.parent,block);
+    unique.add(item.parent);
+    const {rotation,translation,scale}=item.display.gui;
+    const {elements}=json(assets+'/models/block/'+id);
+    for(const [i,axis] of rotationMatrix(rotation).slice(0,2).entries()){
+      const positions=elements.flatMap(({from,to})=>{
+        const coords=[];
+        for(const x of [from[0],to[0]])for(const y of [from[1],to[1]])for(const z of [from[2],to[2]]){
+          coords.push([x,y,z].reduce((v,c,j)=>v+axis[j]*(c-8)*scale[j],translation[i]));
+        }
+        return coords;
+      });
+      const lo=Math.min(...positions),hi=Math.max(...positions);
+      assert.ok(lo>=-8.01&&hi<=8.01&&Math.abs(lo+hi)<.01,id);
+    }
   }
   assert.equal(unique.size,keys.length);
 });
