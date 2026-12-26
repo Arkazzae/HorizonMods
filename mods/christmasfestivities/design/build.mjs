@@ -2,12 +2,16 @@ import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {playerSkins} from '../../christmasdecor/design/lib/player-skins.mjs';
+import {shapes} from './food/shapes.mjs';
 import {catalog} from './catalog.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const base='../christmasdecor/mod/assets/christmasdecor/';
 const png=file=>'data:image/png;base64,'+read(file).toString('base64');
 const images={}, models={};
 for(const item of catalog)if(!item.rows)images[item.id]=png('design/food/'+item.id+'.png');
+for(const mat of new Set(Object.values(shapes).flat().map(row=>row[6]))){
+  images['gear_'+mat]=png('design/food/gear_'+mat+'.png');
+}
 const skin=playerSkins()[0];
 images.player='data:image/png;base64,'+skin.png;
 for(const name of ['tree_large','brick_fireplace','winter_rug_square','simple_wreath','advent_candles',

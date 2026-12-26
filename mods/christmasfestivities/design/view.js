@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {catalog} from './catalog.mjs';
-import {pose,orbit,clamp} from '../../betterperspective/design/motion.mjs';
+import {catalog,sections} from './catalog.mjs';
+import {pose,orbit,clamp,duration} from '../../betterperspective/design/motion.mjs';
 import {assets,maps,texture} from './geometry.js';
 import {room} from './room.js';
-import {actor,prepare} from './actor.js';
+import {actor} from './actor.js';
 
 const $=sel=>document.querySelector(sel);
 const canvases=[...document.querySelectorAll('canvas')];
@@ -33,12 +33,11 @@ async function start(){
   scene.background=new T.Color(0x342418);
   room(scene);
   for(const light of scene.children.filter(o=>o.isLight&&!o.isPointLight))front.add(light.clone());
-  const camera=new T.PerspectiveCamera(54,1,.1,360),eye=new T.PerspectiveCamera(54,1,.1,64);
+  const camera=new T.PerspectiveCamera(54,1,.1,360),eye=new T.PerspectiveCamera(70,1,.1,64);
   const player=actor(scene,front);
   let third=false,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let time=playing?0:.43,rate=1,item,dirty=true,last=performance.now();
+  let time=playing?0:.21,rate=1,item,dirty=true,last=performance.now();
   const timeline=$('input');
-  const duration=()=>item.kind==='slash'?1.15:item.kind==='guard'?1.5:2;
   function reset(){
     yaw=.48;
     pitch=.15;
@@ -60,14 +59,24 @@ async function start(){
   }
   function select(i){
     item=catalog[i];
-    for(const [j,button] of [...$('nav').children].entries())button.setAttribute('aria-pressed',i===j);
+    for(const [j,button] of [...$('nav').children].entries()){
+      button.hidden=catalog[j].section!==item.section;
+      button.setAttribute('aria-pressed',i===j);
+    }
+    for(const [i,button] of [...$('.sections').children].entries())button.setAttribute('aria-pressed',i===item.section);
+    $('nav').style.setProperty('--count',catalog.filter(e=>e.section===item.section).length);
     player.equip(item);
-    $('#action').textContent={eat:'Jedzenie',drink:'Picie',guard:'Blok',slash:'Zamach'}[item.kind];
+    $('#action').textContent={eat:'Jedzenie',drink:'Picie'}[item.kind];
     if(playing)time=0;
     dirty=true;
   }
+  sections.forEach((name,index)=>{
+    const b=document.createElement('button');
+    b.textContent=name;
+    b.onclick=()=>{if(item.section!==index)select(catalog.findIndex(entry=>entry.section===index))};
+    $('.sections').append(b);
+  });
   for(const [i,entry] of catalog.entries()){
-    prepare(entry);
     const b=document.createElement('button'),img=new Image();
     img.src=assets.images[entry.id];
     img.alt='';
@@ -135,8 +144,8 @@ async function start(){
     dirty=true;
   }).observe($('.frame'));
   function draw(canvas,enhanced){
-    const p=pose(item.kind,time,enhanced);
-    player.draw(item,p,time,enhanced,third);
+    const p=pose(item,time,enhanced);
+    player.draw(item,p,enhanced,third);
     if(third){
       camera.fov=51;
       camera.position.set(...(enhanced?orbit(yaw,pitch,distance):orbit(.48,.15,45)));
@@ -144,12 +153,15 @@ async function start(){
     }else{
       camera.fov=60;
       camera.position.set(0,28,0);
-      camera.rotation.set(-.045-p.nod,Math.PI-p.swing*.083*Number(enhanced),enhanced?.016*p.swing:0,'YXZ');
+      camera.rotation.set(-.045-p.nod,Math.PI,0,'YXZ');
     }
     camera.updateProjectionMatrix();
     renderer.clear();
     renderer.render(scene,camera);
     if(!third){
+      // Reserve room for the grip below the mouth on a wide canvas.
+      const lift=enhanced?(item.style==='simple'?.03:.155):.31;
+      eye.setViewOffset(canvas.width,canvas.height,0,lift*canvas.height,canvas.width,canvas.height);
       renderer.clearDepth();
       renderer.render(front,eye);
     }
@@ -163,11 +175,11 @@ async function start(){
   }
   function frame(now){
     if(playing&&now-last<1000/60-1){requestAnimationFrame(frame);return;}
-    if(playing)time=(time+Math.min(now-last,90)/1000*rate/duration())%1;
+    if(playing)time=(time+Math.min(now-last,90)/1000*rate/duration(item))%1;
     last=now;
     if(playing||dirty){
       timeline.value=Math.round(time*1000);
-      $('output').textContent=(time*duration()).toFixed(2).replace('.',',')+' s';
+      $('output').textContent=(time*duration(item)).toFixed(2).replace('.',',')+' s';
       draw(canvases[0],false);
       draw(canvases[1],true);
       dirty=false;

@@ -1,9 +1,12 @@
+import {foodModel} from './food/models.js';
+import {mealPose,rad} from './meals.mjs';
+import {mouth,crumb,bites} from './snacks.mjs';
 import * as T from 'three';
 import {skin,box,group,bake,maps} from './geometry.js';
-import {clamp} from '../../betterperspective/design/motion.mjs';
 
-export function sprite(item){
-  const {id,kind}=item;
+
+function sprite(item){
+  const {id}=item;
   const g=new T.Group();
   const img=maps[id].image;
   const c=document.createElement('canvas'),ctx=c.getContext('2d');
@@ -12,133 +15,153 @@ export function sprite(item){
   for(let y=0;y<16;y++)for(let x=0;x<16;x++){
     if(rgba[(y*16+x)*4+3]<128)continue;
     const px=[x+.45,y+.45,x+.55,y+.55];
-    box(g,[x-7.5,7.5-y,0],[1,1,kind==='guard'?2:1],id,Array(6).fill(px));
+    box(g,[x-7.5,7.5-y,0],[1,1,1],id,Array(6).fill(px));
   }
   bake(g);
   return g;
 }
 
-function cup(red){
-  const g=new T.Group();
-  const body=red?0xb42535:0xbacada, rim=red?0xe85454:0xe9f3fa;
-  box(g,[0,-.7,0],[9,8,9],body);
-  box(g,[0,-5,0],[7,1,7],body);
-  box(g,[0,3.8,0],[9.2,1,9.2],rim);
-  box(g,[0,4.32,0],[7.7,.1,7.7],red?0x663121:0x9c2026);
-  for(const z of [-4.54,4.54]){
-    box(g,[0,-.5,z],[1.5,4,.1],rim);
-    box(g,[0,-.5,z],[4,1.5,.1],rim);
-  }
-  for(const y of [-2.5,2])box(g,[6,y,0],[3,1.5,2],body);
-  box(g,[7,0,0],[1.5,5,2],body);
-  bake(g);
-  return g;
-}
+
+const vec=(...a)=>new T.Vector3(...a),down=vec(0,-1,0);
 function arm(parent,side){
-  const upper=group(parent),lower=group(upper,0,-5,0);
-  skin(upper,side+'Arm',[0,-2,0],0,6);
-  skin(lower,side+'Arm',[0,-3,0],6,6);
-  return {upper,lower};
+  const upper=group(parent),lower=group(parent);
+  skin(upper,side,[0,-2.25,0],0,6);
+  skin(lower,side,[0,-2.62,0],6,6);
+  const sign=side==='rightArm'?-1:1;
+  upper.position.set(sign*6,23,0);
+  return target=>{
+    const goal=target??vec(sign*6.6,14,.2);
+    const line=goal.clone().sub(upper.position);
+    const length=line.length();
+    const axis=line.normalize();
+    const bend=vec(sign*.55,-1,-.38);
+    bend.addScaledVector(axis,-bend.dot(axis)).normalize();
+    const elbow=upper.position.clone().lerp(goal,.55).addScaledVector(bend,
+      Math.sqrt(Math.max(0,20.25-length*length/4)));
+    lower.position.copy(elbow);
+    for(const [bone,end,len] of [[upper,elbow,5],[lower,goal,4]]){
+      const d=end.clone().sub(bone.position);
+      bone.scale.y=d.length()/len;
+      bone.quaternion.setFromUnitVectors(down,d.normalize());
+    }
+  };
+}
+function forearm(front,side){
+  const hand=group(front);
+  skin(hand,side,[0,0,0]);
+  const elbow=side==='rightArm'?vec(.62,-.78,-.05):vec(-.62,-.78,-.05);
+  elbow.multiplyScalar(16);
+  hand.scale.setScalar(.62);
+  return target=>{
+    hand.visible=!!target;
+    if(!target)return;
+    const axis=target.clone().sub(elbow).normalize();
+    hand.position.copy(target).addScaledVector(axis,-2.36);
+    hand.quaternion.setFromUnitVectors(down,axis);
+    hand.rotateY(side==='rightArm'?-.35:.35);
+  };
+}
+function basic(prop,p,enhanced,third,drink){
+  const lift=enhanced?p.lift:p.use;
+  if(third){
+    prop.position.set(-6+4*lift,15+lift*(10+.7*p.bob),2+lift*6);
+    prop.rotation.set(-p.sip,.22,-.14+.26*p.bite);
+    prop.scale.setScalar(.44);
+    return prop.position.clone().add(vec(-.8,-1.7,-1));
+  }
+  if(enhanced){
+    prop.position.set(6.55-4.3*lift,-3.25+1.75*lift+.5*p.bite,-14+2.25*lift+1.7*p.bite);
+    prop.rotation.set(-.08+.11*p.bite,-.48+.85*lift,.08+.11*p.bite+.29*lift);
+    prop.scale.setScalar(.48);
+    return prop.position.clone().add(vec(1.6,-2.6,.38));
+  }
+  const rotation=new T.Euler(10*rad*lift,90*rad*lift,30*rad*lift,'YXZ');
+  prop.position.set(.56,-.52,-.72).applyEuler(rotation)
+    .add(vec(.6*lift,-.5*lift+.1*p.bob,0)).multiplyScalar(16);
+  prop.rotation.copy(rotation);
+  prop.rotateY(-rad*(40+36*lift));
+  prop.rotateX(-rad*(8+29*lift));
+  if(drink)prop.rotateZ(.49*lift);
+  prop.scale.setScalar(.56);
+}
+function held(model,p,m,third,style){
+  const {root,g}=model;
+  const [a,b,c]=m.turn.map(v=>v*rad);
+  g.position.set(...m.grip).negate();
+  root.scale.setScalar(m.size*.5);
+  root.rotation.set(a,b,c,'YXZ');
+  root.position.set(...m.at).multiplyScalar(16);
+  if(third){
+    const l=p.lift;
+    root.rotation.y+=Math.PI;
+    if(style==='snack'){
+      root.rotation.set(-a,b,-c,'YXZ');
+      const focus=m.near*l;
+      root.position.set(-6+l*(2.5+2*m.near),15+l*5,4+l*3);
+      if(focus){
+        const index=Math.min(2,Math.floor(p.charge/.3));
+        const point=vec(...bites[model.key][3][index]).sub(vec(...m.grip));
+        point.multiplyScalar(.5*m.size).applyQuaternion(root.quaternion);
+        root.position.lerp(vec(-.4,26.4,5.5).sub(point),focus);
+      }
+      root.position.y+=Math.min(0,m.at[1]+.5)*12;
+    }else if(style==='bottle'||style==='mug'){
+      root.position.set(-6+3*l,15+10.5*l+.4*p.bob,4+4*l);
+    }else root.position.set(-5+2.5*l,15+6*l,4+6*l);
+  }
+  root.updateMatrixWorld(true);
+  const toWorld=at=>vec(...at).applyMatrix4(g.matrixWorld);
+  const lips=third?vec(0,26.5,4.7):vec(...mouth).multiplyScalar(16);
+  model.move(p,m,g.worldToLocal(lips));
+  return [toWorld(m.hand??m.grip),m.other?toWorld(m.other):null];
 }
 export function actor(scene,front){
-  const body=group(scene,0,1,0),torso=group(body,0,12,0);
-  skin(torso,'body',[0,6,0]);
-  const head=group(torso,0,12,0);
+  const body=group(scene);
+  skin(body,'body',[0,19,0]);
+  const head=group(body,0,25,0);
   skin(head,'head',[0,4,0]);
-  const right=arm(torso,'right'),left=arm(torso,'left');
-  right.upper.position.set(-6,10,0);
-  left.upper.position.set(6,10,0);
-  for(const s of [-1,1])skin(body,s<0?'rightLeg':'leftLeg',[s*2,6,0]);
-  const hand=group(front);
-  skin(hand,'rightArm',[0,0,0]);
-  const crumbs=Array.from({length:12},(_,i)=>box(scene,[0,0,0],[.44,.44,.44],
-    [0xfee3a7,0xbd662e,0xffbb60][i%3]));
-  let flat,mug;
+  const right=arm(body,'rightArm'),left=arm(body,'leftArm');
+  const main=forearm(front,'rightArm'),off=forearm(front,'leftArm');
+  for(const s of [-1,1])skin(body,s<0?'rightLeg':'leftLeg',[s*2,7,0]);
+  const crumbs=Array.from({length:8},(_,i)=>box(scene,[0,0,0],[.5,.5,.5],
+    [0xdba25d,0xa65829,0xfdecd2][i%3]));
+  let flat,model;
   function equip(item){
     flat?.removeFromParent();
-    mug?.removeFromParent();
-    flat=item.mesh;
-    mug=item.cup;
+    model?.root.removeFromParent();
+    flat=item.mesh??=sprite(item);
+    model=item.style==='simple'?null:(item.model??=foodModel(item));
   }
-  function draw(item,p,t,enhanced,third){
-    const {bite,sip,lift,swing,wind,nod}=p;
-    const drink=item.kind==='drink',sword=item.kind==='slash',guard=item.kind==='guard';
-    const food=!guard&&!sword, sign=guard?-1:1;
+  function draw(item,p,enhanced,third){
+    const target=third?scene:front;
     body.visible=third;
-    hand.visible=!third&&enhanced;
-    const useCup=drink&&enhanced;
-    const prop=useCup?mug:flat;
-    if(mug)mug.visible=useCup;
-    flat.visible=!useCup;
-    const scale=sword?1.06:guard?1.18:.45;
+    const m=enhanced&&model?mealPose(item,p):null;
+    const prop=m?model.root:flat;
+    if(model)model.root.visible=!!m;
+    flat.visible=!m;
+    if(prop.parent!==target)target.add(prop);
+    const [grip,other]=m?held(model,p,m,third,item.style):[basic(flat,p,enhanced,third,item.kind==='drink'),null];
     if(third){
-      scene.add(prop);
-      torso.rotation.set(nod*.46,-swing*.52,0);
-      head.rotation.set(nod*2.7+.05*lift,enhanced?-.15*lift+.37*swing:0,0);
-      const active=guard?left:right,other=guard?right:left;
-      const armLift=guard?(enhanced?.6:1.05):(enhanced?.69:1.55);
-      active.upper.rotation.set(-.2-armLift*lift-.055*bite-1.6*swing-1.2*wind,
-        (guard?-.3:.33)*lift+1.1*swing-.64*wind,-sign*(.09+.1*wind),'YXZ');
-      active.lower.rotation.x=enhanced?-(guard?1.13:1.98)*lift-.24*bite-.48*wind-.29*swing:0;
-      other.upper.rotation.set(enhanced?.13*swing-.11*lift:0,0,sign*.08);
-      other.lower.rotation.x=enhanced?-.14*lift:0;
-      active.lower.updateWorldMatrix(true,false);
-      prop.position.set(0,-4,1.65).applyMatrix4(active.lower.matrixWorld);
-      const reach=enhanced?lift:0;
-      prop.position.y+=food?1.65*reach+1.55*lift:0;
-      prop.position.z+=food?2*reach:0;
-      prop.position.x+=sign*(food?.7*reach:0);
-      if(guard){
-        prop.position.z+=2.6+lift;
-        prop.position.x-=1.1*lift;
-      }
-      if(sword){
-        prop.rotation.set(.16+swing*.81,.25-.79*swing,.42-.94*wind-1.6*swing,'YXZ');
-        prop.translateX(4.5);
-        prop.translateY(4.5);
-      }else prop.rotation.set(-sip*.99-.14*bite,guard?.2-.2*lift:.36-.26*lift,food?-.08+.16*bite:0);
-      prop.scale.setScalar(scale);
+      head.rotation.set(p.nod*2.7+.05*p.lift,enhanced?-.15*p.lift:0,0);
+      right(grip);
+      left(other);
     }else{
-      front.add(prop);
-      const arc=enhanced?Math.sin(lift*Math.PI):0;
-      const x=sign*(6.55-(enhanced?4.3:5.7)*lift+1.1*wind+.65*arc)-11.3*swing;
-      const y=-3.25+1.75*lift+.5*bite+1.6*swing+3.1*wind+.4*arc;
-      const z=-14+2.25*lift+(enhanced?1.7:.8)*bite;
-      prop.position.set(x,y,z);
-      prop.rotation.set(-.08+(enhanced?.76:-.72)*sip+.11*bite,
-        guard?.45-.61*lift:-.48+.46*lift+(enhanced?.39*lift:0),
-        .08*sign+.11*bite+(enhanced?.29:-.18)*lift*(drink?0:1)+1.55*swing-.69*wind);
-      prop.scale.setScalar(sword?.77:guard?.66:enhanced?(drink?.49:.405):.46);
-      if(sword)prop.position.y+=2;
-      if(guard)prop.position.y+=1.2;
-      // The visible forearm runs from just below the frame to the grip.
-      const grip=prop.position.clone();
-      if(sword)grip.add(new T.Vector3(-4,-4,0).applyEuler(prop.rotation));
-      else grip.add(new T.Vector3(sign*(useCup?3.2:1.6),guard?-1:useCup?-1.7:-2.45,guard?1.4:.38));
-      const shoulder=new T.Vector3(sign*9,-7.4,-5.7);
-      const axis=grip.clone().sub(shoulder);
-      hand.position.copy(shoulder).lerp(grip,.51);
-      hand.scale.set(.6,axis.length()/10.5,.6);
-      hand.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),axis.normalize());
+      main(enhanced?grip:null);
+      off(other);
     }
-    const source=prop.position;
+    const n=Math.floor(p.charge*3+.5);
+    const since=m?.since??(n?(p.charge-(n-.5)/3)*item.seconds:Infinity);
     for(const [i,c] of crumbs.entries()){
-      const age=(t-.36-(i%3)*.153)/.21;
-      c.visible=item.kind==='eat'&&age>=0&&age<1;
-      if(!c.visible)continue;
-      (third?scene:front).add(c);
-      c.position.copy(source);
-      const spread=i%2?1:-1;
-      c.position.x+=spread*(1.1+age*(i%4+1)*1.5);
-      c.position.y+=(third?1:1.6)+age*(i%5)-8*age**2;
-      c.position.z+=1.3+age*(i%4);
-      c.rotation.set(i+age*7,i+age*4,i);
-      c.scale.setScalar(clamp(2-age*2));
+      const bit=item.kind==='eat'&&(!m||item.style==='snack')&&crumb(i,m?.bitten??n,since);
+      c.visible=!!bit;
+      if(!bit)continue;
+      if(c.parent!==target)target.add(c);
+      c.position.set(...bit.at).multiplyScalar(16);
+      if(third){c.position.z*=-1;c.position.add(vec(0,26.4,5));}
+      else c.position.add(vec(...mouth).multiplyScalar(16));
+      c.rotation.set(since*400*rad,i*50*rad,0);
+      c.scale.setScalar(bit.size);
     }
   }
   return {equip,draw};
-}
-export function prepare(item){
-  item.mesh=sprite(item);
-  if(item.kind==='drink')item.cup=cup(item.id==='hot_cocoa');
 }

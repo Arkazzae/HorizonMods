@@ -1,22 +1,28 @@
-// Normalized poses for the browser preview. Distances are in skin pixels.
 export const clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 export function ease(t,a,b){
   const u=clamp((t-a)/(b-a));
   return u*u*(3-2*u);
 }
-export function pose(kind,t,enhanced){
-  const eat=kind==='eat', drink=kind==='drink', slash=kind==='slash';
-  const raise=ease(t,.06,.29)-ease(t,.76,.96);
-  const phase=clamp((t-.29)/.47);
-  const pulse=raise*Math.sin(phase*Math.PI*(eat?3:2))**2;
-  const wind=ease(t,.04,.32)-ease(t,.32,.5);
-  const cut=ease(t,.31,.51)-ease(t,.56,.92);
-  const swing=slash?(enhanced?cut-.5*wind:ease(t,.15,.46)-ease(t,.46,.88)):0;
-  const lift=slash?0:raise;
-  const bite=eat?pulse:0;
-  const sip=drink?raise*(.38+.62*phase)+.1*pulse:0;
-  const nod=enhanced?(eat?.036*raise+.029*bite:drink?-.064*sip:slash?.045*cut:.018*raise):0;
-  return {swing,lift,bite,sip,nod,wind:slash&&enhanced?wind:0};
+// Hold the item before use and give the hand time to return after use.
+export const useStart=.36;
+export const duration=item=>item.seconds+.8;
+export function pose(item,t,enhanced){
+  const {kind,seconds:useSeconds,style}=item;
+  const time=t*duration(item), elapsed=time-useStart;
+  const charge=clamp(elapsed/useSeconds);
+  const release=ease(elapsed,useSeconds,useSeconds+.23);
+  const speed=style==='bottle'?.1:style==='toss'?.25:.16;
+  const work=clamp(elapsed*20*speed)*(1-release);
+  const lift=ease(work,0,1);
+  // Horizon first_person::item_pose, right hand. The drink and food
+  // transforms share a rapid lift and a four-tick bob.
+  const remaining=useSeconds*20*(1-charge);
+  const use=(1-(1-charge)**27)*(1-release);
+  const bob=charge>.2?Math.abs(Math.cos(remaining*Math.PI/4))*(1-release):0;
+  const sip=kind==='drink' ? use*(.38+.52*charge+.1*bob) : 0;
+  const bite=kind==='eat' ? Math.sin(Math.PI*clamp(charge/.9)*3)**2 : 0;
+  const nod=enhanced?(kind==='drink'?-.064*sip:.036*lift+.029*bite):0;
+  return {time,charge,work,lift,use,bob,bite,sip,nod};
 }
 
 // Orbit never feeds back into the player's yaw.

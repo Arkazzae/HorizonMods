@@ -1,9 +1,21 @@
 # Minecraft Christmas Food & Festivities
 
-This is an offline animation preview for a planned food mod. The first six
-items use the original holiday art. The apple, bread, sword and shield are
-hand-drawn examples for testing [Better Perspective](../betterperspective).
-All poses are browser simulations. Neither prototype installs a game mod.
+Compare the basic motion with [Better Perspective](../betterperspective)
+in a single offline HTML file. The menu groups 17 original animated foods
+and drinks from MerryChristmasCraft with four examples of simple eating.
+
+- Snacks take three bites. The gingerbread man changes expression before
+  the first bite. The foot kicks and the bun drips jam. Gummies and berries
+  follow a short arc from the palm.
+- Drinks use the potion rhythm. The enhanced view uses mugs with falling
+  liquid levels and a syrup bottle with a removable cork.
+- Plates use a fork and bowls use a spoon. The second hand follows the
+  utensil while the first holds the dish.
+- Dates, blind fish, apples and bread use the simple hand animation.
+
+The browser uses the original part dimensions, material swatches and
+first-person motion curves. Third-person poses, liquid motion and particles
+are adaptations for the preview. Neither prototype installs a game mod.
 
 ## Build the preview
 

@@ -1,17 +1,34 @@
-// Hand-drawn stand-ins for everyday food and combat items.
+// Hand-drawn stand-ins for everyday foods.
 const palette={k:'#342331',r:'#a12124',R:'#d93528',s:'#f96339',w:'#ffefbb',g:'#618d36',G:'#a1c24c',
- b:'#66351d',c:'#a55c28',y:'#d78b37',Y:'#f5be62',d:'#334657',t:'#698397',u:'#bad5db',W:'#f6fffa',
- m:'#482d23',o:'#875035',a:'#b87949',h:'#dfaa66'};
+ b:'#66351d',c:'#a55c28',y:'#d78b37',Y:'#f5be62'};
 function drawn(id,name,kind,rows){
-  return {id,name,kind,rows:rows.trim().split('\n'),palette};
+  return {id,name,kind,style:'simple',rows:rows.trim().split('\n'),palette};
 }
+export const sections=['Przekąski','Napoje','Dania','Pozostałe'];
+const entries=[
+  ['gingerbread_cookie','Piernik','snack','cookie'],
+  ['gingerbread_piece','Nóżka ludzika','snack','leg'],
+  ['poppy_seed_roll','Makowiec','snack','roll'],
+  ['honeyberry_bun','Jagodzianka','snack','bun'],
+  ['bread_with_dripping','Chleb ze smalcem','snack','bread'],
+  ['baked_fish','Pieczona ryba','snack','fish'],
+  ['gummies','Żelki','toss','gummy'],
+  ['honeyberry','Miodowe jagody','toss','berry'],
+  ['hot_cocoa','Kakao','mug','mug_body'],
+  ['dried_fruit_compote','Kompot z suszu','mug','mug_compote'],
+  ['sulfur_tea','Siarkowy napar','mug','mug_tea'],
+  ['syrup_bottle','Butelka syropu','bottle','syrup_glass'],
+  ['pierogi','Pierogi','plate','pierog'],
+  ['syrup_pancakes','Naleśniki z syropem','plate','pancake'],
+  ['carp_feast','Karp','plate','carp'],
+  ['borscht','Barszcz','bowl','bowl_borscht'],
+  ['burbot_soup','Zupa z miętusa','bowl','bowl_soup'],
+  ['dates','Daktyle','simple'],
+  ['blind_fish','Ślepa rybka','simple'],
+];
 export const catalog=[
-  {id:'gingerbread_cookie',name:'Piernik',kind:'eat'},
-  {id:'hot_cocoa',name:'Kakao',kind:'drink'},
-  {id:'poppy_seed_roll',name:'Makowiec',kind:'eat'},
-  {id:'pierogi',name:'Pierogi',kind:'eat'},
-  {id:'honeyberry_bun',name:'Jagodzianka',kind:'eat'},
-  {id:'dried_fruit_compote',name:'Kompot',kind:'drink'},
+  ...entries.map(([id,name,style,part])=>({id,name,style,part,
+    kind:['mug','bottle'].includes(style)?'drink':'eat'})),
   drawn('apple','Jabłko','eat',`
 .....bb..gggg
 ......b.gGGg.
@@ -38,35 +55,9 @@ bywccyycbb....
 bYYycccb......
 byyycbb.......
 .bbbb.........`),
-  drawn('sword','Miecz','slash',`
-............ddd
-...........dWWd
-..........dWWud
-.........dWWud.
-........dWWud..
-.......dWWud...
-..dd..dWWud....
-..duddWWud.....
-...duWWud......
-....duudd......
-...badduud.....
-..bab..ddd.....
-.bab...........
-dub............
-dd.............`),
-  drawn('shield','Tarcza','guard',`
-ddddddddddd
-dWWuuuuuutd
-duoaomoaotd
-duoaomoaotd
-duoaomoaotd
-duoaomoaotd
-duoaomoaotd
-duoaomoaotd
-duoaomoaotd
-duoaomoaotd
-.dtoaomaud.
-..dttoaud..
-....dud....
-.....d.....`),
 ];
+
+for(const item of catalog){
+  item.section={snack:0,toss:0,mug:1,bottle:1,plate:2,bowl:2,simple:3}[item.style];
+  item.seconds=item.style==='bottle'?2:item.style==='toss'||item.id==='dates'?.8:1.6;
+}
