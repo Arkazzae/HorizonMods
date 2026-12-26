@@ -3,6 +3,7 @@ import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {strands} from './string-lights.mjs';
 import {openStorage} from './lib/open-storage.mjs';
+import {footprint,layouts,segmentShapes} from './lib/footprint.mjs';
 import {catalog} from './catalog.mjs';
 import {bounds,facingShapes} from './lib/model.mjs';
 
@@ -21,6 +22,8 @@ function model(id){
 // Outline the solid pieces in the anchor cell. Tall models can extend one
 // block above and below it. A thin curtain needs a target even when open.
 function shapes(item){
+  const parts=footprint(item.id);
+  if(parts)return segmentShapes(item.id,parts,model(item.id));
   const boxes=model(item.id).elements.filter(e=>!e.light_emission)
     .map(e=>[...e.from,...e.to]);
   const clip=box=>box.map(x=>Math.max(0,Math.min(16,x)));
@@ -110,9 +113,18 @@ for(const item of catalog){
   else if(fire)block.state_light={properties:['lit'],values:{false:0,true:light},default:light};
   else if(light&&alt)block.state_light={properties:['alternate'],values:{false:light,true:0},default:light};
   else if(light)block.properties.light=light;
+  const parts=footprint(id);
+  if(parts){
+    block.state_properties.segment={type:'enum',values:Object.keys(parts)};
+    block.default_state.segment='center';
+    write(segment+id+'.json',{textures:{particle:model(id).textures.skin},elements:[]});
+  }
   const variants={};
   for(const [i,dir] of directions.entries()){
-    const facing='facing='+dir, rotation=i?{y:90*i}:{};
+    if(parts)for(const part of Object.keys(parts)){
+      if(part!=='center')variants['facing='+dir+',segment='+part]={model:ns+':hanging/'+id};
+    }
+    const facing='facing='+dir+(parts?',segment=center':''), rotation=i?{y:90*i}:{};
     if(bed){
       for(const occupied of [true,false]){
         const key=facing+',occupied='+occupied+',part=';
@@ -144,6 +156,12 @@ for(const item of catalog){
 write(data+'/horizon/creative_tab/holiday.json',{title,icon:ns+':tree_small',items:catalog.map(item=>ns+':'+item.id)});
 write(assets+'/lang/en_us.json',en);
 write(assets+'/lang/pl_pl.json',pl);
-writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.map(id=>'    "'+id+'",\n').join('')+'];\n'+
+writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.filter(id=>!footprint(id)).map(id=>'    "'+id+'",\n').join('')+'];\n'+
   'pub const STRANDS: &[(&str, usize)] = &[\n'+strands.map(({id,starts})=>'    ("'+id+'", '+starts.length+'),').join('\n')+'\n];\n');
+const wide=catalog.filter(({id})=>footprint(id));
+const layoutName=id=>Object.keys(layouts).find(name=>layouts[name]===footprint(id));
+const layoutCode=Object.entries(layouts).map(([name,parts])=>'const '+name+': &[(&str, [i32; 3])] = &[\n'+
+  Object.entries(parts).map(([name,off])=>'    ("'+name+'", ['+off.join(', ')+']),').join('\n')+'\n];\n').join('');
+writeFileSync(root+'src/interactive.rs',layoutCode+'pub const WIDE: &[(&str, &[(&str, [i32; 3])])] = &[\n'+
+  wide.map(({id})=>'    ("christmasdecor:'+id+'", '+layoutName(id)+'),').join('\n')+'\n];\n',{flag:'a'});
 console.log(catalog.length+' creative blocks, '+(toggle.length+2)+' switchable designs');

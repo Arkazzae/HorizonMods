@@ -52,13 +52,49 @@ test('each placement and alternate state resolves to its model and an outline',(
         }
         continue;
       }
-      for(const box of block.shapes.values[dir]){
+      const wide=!!block.state_properties?.segment;
+      for(const box of block.shapes.values[dir+(wide?',center':'')]){
         assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1),id);
       }
       for(const model of alt?[id,alt]:[id]){
-        const key='facing='+dir+(fire?',lit='+(model===id):alt?',alternate='+(model===alt):'');
+        const key='facing='+dir+(wide?',segment=center':'')+(fire?',lit='+(model===id):alt?',alternate='+(model===alt):'');
         assert.equal(states[key].model,strand?'christmasdecor:hanging/empty':'christmasdecor:block/'+model);
       }
+    }
+  }
+});
+
+test('table corners collide and each half of a curtain can be clicked in every orientation',()=>{
+  for(const {id} of catalog.filter(({id})=>id.startsWith('curtain_')||['table_dining','table_feast'].includes(id))){
+    const block=json(data+'/horizon/block/'+id);
+    const variants=json(assets+'/blockstates/'+id).variants;
+    const cloth=id.startsWith('curtain_');
+    assert.equal(block.default_state.segment,'center');
+    const parts=block.state_properties.segment.values;
+    assert.equal(parts.length,cloth?6:id==='table_feast'?9:3);
+    if(cloth)assert.ok(['upper','upper_left','upper_right'].every(s=>parts.includes(s)));
+    for(const dir of ['north','south','west','east']){
+      let area=0;
+      for(const part of parts){
+        const key=dir+','+part;
+        const outline=block.shapes.values[key];
+        const solid=block.collision_shapes.values[key];
+        assert.ok(outline.length);
+        for(const box of [...outline,...solid]){
+          assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1),id+' '+key);
+        }
+        if(part!=='center'){
+          const ref=variants['facing='+dir+',segment='+part].model;
+          assert.equal(json(assets+'/models/'+ref.split(':')[1]).elements.length,0);
+        }
+        if(cloth)assert.deepEqual(solid,[]);
+        else{
+          const top=solid.filter(b=>b[1]<=.9&&b[4]>.9);
+          assert.ok(top.length,id+' '+key);
+          for(const [x,,z,X,,Z] of top)area+=(X-x)*(Z-z);
+        }
+      }
+      if(!cloth)assert.equal(area,id==='table_feast'?6:2);
     }
   }
 });

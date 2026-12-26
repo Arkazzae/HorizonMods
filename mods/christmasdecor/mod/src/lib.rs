@@ -1,3 +1,4 @@
+mod footprint;
 mod furniture;
 mod hearth;
 mod interactive;
@@ -47,6 +48,7 @@ impl Hooks for ChristmasDecor {
     }
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = host {
+            footprint::tick(host, event.level);
             seats::tick(host, event.level);
         }
     }
@@ -76,16 +78,21 @@ impl Hooks for ChristmasDecor {
             furniture::lid(host, e.dimension, pos, e.player, false);
         }
     }
+    fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        footprint::loaded(host, event);
+    }
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
         furniture::load(host);
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         seats::close();
+        footprint::close();
     }
     fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
         hearth::register(registrar);
         seats::register(registrar);
         furniture::register(registrar);
+        footprint::register(registrar);
         for id in interactive::TOGGLES {
             let key = registrar.block_key(&format!("christmasdecor:{id}"));
             registrar.block_part(key, Switch);

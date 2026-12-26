@@ -36,8 +36,15 @@ Mix designs in runs of up to eight blocks. Aim at the original placement
 cell to switch a swaying strand. Six glass designs come in fixed panes
 and full blocks. The separate chimney is decorative.
 
-Leave room for large models. Apart from the bed, only the anchor block
-has a hitbox. Place the tallest tree and the fireplace with
+Right-click either row of a curtain or any edge of a dining or dinner table.
+The full tabletop stops movement, including at the corners. Breaking one
+part removes the whole piece. The centered models need clear space on
+both sides. Leave a 3 × 1 row for the dining table, a 3 × 3 area for the
+dinner table and a 3 × 2 wall area for the curtains. Existing pieces fill
+only empty cells when the world loads.
+
+Other large models apart from the bed have a hitbox only at the anchor.
+Place the tallest tree and the fireplace with
 chimney one block above the floor. Their bases extend down one block.
 The 3 × 2 fireplace without a chimney sits directly on the floor.
 
