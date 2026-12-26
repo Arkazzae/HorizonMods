@@ -7,6 +7,8 @@ import {footprint,layouts,segmentShapes} from './lib/footprint.mjs';
 import {chairShapes,slides} from './lib/chair.mjs';
 import {mounts,messages,maxSpan} from './lib/hooks.mjs';
 import {catalog} from './catalog.mjs';
+import {icon} from './lib/icons.mjs';
+import {texturePng} from './lib/png.mjs';
 import {bounds,facingShapes} from './lib/model.mjs';
 
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
@@ -64,6 +66,7 @@ write(data+'/loot_table/present.json',{
   pools:[{rolls:1,entries:['cookie','pumpkin_pie','sweet_berries','honey_bottle','golden_carrot','snowball','emerald']
     .map(name=>({type:'minecraft:item',name:'minecraft:'+name}))}],
 });
+mkdirSync(root+assets+'/textures/item',{recursive:true});
 const toggle=[];
 for(const item of catalog){
   const {id,alt,light}=item, key=ns+':'+id, ref=ns+':block/'+id;
@@ -162,7 +165,14 @@ for(const item of catalog){
     if(alt)variants[facing+',alternate=true']={model:ns+':block/'+alt,...rotation};
   }
   write(assets+'/blockstates/'+id+'.json',{variants});
-  write(assets+'/items/'+id+'.json',{model:{type:'minecraft:model',model:ref}});
+  const sprite=ns+':item/'+id;
+  writeFileSync(root+assets+'/textures/item/'+id+'.png',texturePng([icon(id)]));
+  write(assets+'/models/item/'+id+'.json',{parent:'minecraft:item/generated',textures:{layer0:sprite}});
+  write(assets+'/items/'+id+'.json',{model:{
+    type:'minecraft:select',property:'minecraft:display_context',
+    cases:[{when:'gui',model:{type:'minecraft:model',model:sprite}}],
+    fallback:{type:'minecraft:model',model:ref},
+  }});
   write(data+'/horizon/block/'+id+'.json',block);
   write(data+'/loot_table/blocks/'+id+'.json',{
     type:'minecraft:block',random_sequence:ns+':blocks/'+id,

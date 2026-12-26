@@ -30,7 +30,7 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
     for(const {id} of catalog)assert.ok(lang['block.christmasdecor.'+id],id);
   }
   for(const {id} of catalog){
-    assert.equal(json(assets+'/items/'+id).model.model,'christmasdecor:block/'+id);
+    assert.equal(json(assets+'/items/'+id).model.fallback.model,'christmasdecor:block/'+id);
     assert.equal(json(data+'/loot_table/blocks/'+id).pools[0].entries[0].name,'christmasdecor:'+id);
   }
 });
@@ -290,4 +290,26 @@ test('moving pendants do not share side faces with the cable at their joints',()
       assert.notEqual(part.to[2],wire.to[2],id+' south');
     }
   }
+});
+
+test('every item has a distinct 16 × 16 GUI sprite and keeps its 3D model elsewhere',()=>{
+  const keys=catalog.map(item=>item.id).sort();
+  assert.deepEqual(list(assets+'/textures/item'),keys);
+  assert.deepEqual(list(assets+'/models/item'),keys);
+  const unique=new Set();
+  for(const id of keys){
+    const ref='christmasdecor:item/'+id;
+    const {model}=json(assets+'/items/'+id);
+    assert.equal(model.type,'minecraft:select');
+    assert.equal(model.property,'minecraft:display_context');
+    assert.deepEqual(model.cases,[{when:'gui',model:{type:'minecraft:model',model:ref}}]);
+    assert.deepEqual(model.fallback,{type:'minecraft:model',model:'christmasdecor:block/'+id});
+    assert.deepEqual(json(assets+'/models/item/'+id),{parent:'minecraft:item/generated',textures:{layer0:ref}});
+    const png=decodePng(read(assets+'/textures/item/'+id+'.png'),id);
+    assert.deepEqual([png.width,png.height],[16,16]);
+    const pixels=Array.from({length:256},(_,i)=>png.at(i%16,i>>4));
+    assert.ok(pixels.includes(null)&&pixels.filter(Boolean).length>45,id);
+    unique.add(pixels.join(','));
+  }
+  assert.equal(unique.size,keys.length);
 });
