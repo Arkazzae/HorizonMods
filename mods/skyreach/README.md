@@ -197,3 +197,35 @@ enclosed room. Compare the same camera at times 3000, 6000, 9000 and
 18000. The spider's eyes should glow throughout. The lantern should light
 the same side of your hand at every hour. Repeat under a clear sky to
 check the shadow edge at noon.
+
+### Lamps behind a pool wall
+
+On the same disposable seed with time fixed at 18000 and the HUD hidden,
+set the camera with `horizon-ctl camera pose 0.5 174 -5.5 0 20 --fov 70`.
+Build a pool with one dry block for a redstone torch.
+
+```mcfunction
+fill -7 169 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill -5 170 -4 4 170 3 minecraft:water
+setblock 1 170 1 minecraft:white_concrete
+setblock 1 171 1 minecraft:redstone_torch
+```
+
+Save `wet-torch.png`, then run each row in order and save `wet-<name>.png`.
+Wait three seconds after each change. The lamps should only light the
+pool through ordinary glass.
+
+| Name | Command |
+| --- | --- |
+| six | `fill 6 173 -1 6 174 1 minecraft:sea_lantern` |
+| twelve | `fill 6 172 -1 6 175 1 minecraft:sea_lantern` |
+| twenty | `fill 6 172 -2 6 175 2 minecraft:sea_lantern` |
+| panel | `fill 6 172 -3 6 175 2 minecraft:sea_lantern` |
+| tint | `fill 5 171 -6 5 176 4 minecraft:tinted_glass` |
+| glass | `fill 5 171 -6 5 176 4 minecraft:glass` |
+
+Rebuild the room with white concrete in place of water. Repeat with
+`dry-` in place of `wet-`, including `dry-torch.png`. Run
+`python3 mods/skyreach/shaders/tools/check_partition.py /path/to/shots`.
+Repeat with ray tracing off.

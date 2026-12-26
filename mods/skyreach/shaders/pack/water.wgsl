@@ -215,7 +215,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
     lamps_quick(1.0);
     let light = lit_surface(input.position, vec3<f32>(0.0, 1.0, 0.0), input.light, 1.0, 0.0, input.screen);
     lamps_exact();
-    let near = lamp_light(input.position, input.light.x);
+    // Reflections and caustics must use the same visible lamps as the water.
+    let near = light.lamps;
     let from_light = climate[C_LIGHT_FROM].xyz;
     let sun_light = climate[C_LIGHT].rgb * light.reach;
     // A lake inside a mountain gets its light from the opening or nearby lamps.

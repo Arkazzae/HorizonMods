@@ -81,9 +81,11 @@ struct Traced {
     around: vec3<f32>,
     // How much of the lamplight here the rays account for, 0-1.
     share: f32,
+    // More candidates than rays, and none of the tested lamps reached here.
+    missed: bool,
 }
 
-const NO_RAYS: Traced = Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0);
+const NO_RAYS: Traced = Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, false);
 
 // The colour a lamp's light has here, `share` is how sure it is. Under the open sky flames look redder, next to all that
 // blue. Strings of coloured bulbs add up to a pale pink there, so only a colour that is clearly one colour counts.
@@ -131,16 +133,20 @@ const LAMP_REST: f32 = 0.34;
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
     let rays = traced_lamps(position, face, normal, level, soft, screen);
     var light = vec3<f32>(0.0);
-    if rays.share < 1.0 {
+    var traced = rays.share;
+    if traced < 1.0 || rays.missed {
         // A face turned to the lamp gets more of its light than one it only brushes.
         let source = source_of(position, normal, level, soft);
+        // A hidden panel can fill both the ray budget and Horizon's 24 slots
+        // per cell. Recover a visible torch only where its light level fits.
+        if rays.missed { traced *= 1.0 - source.share; }
         light = lamp_light_of(position, level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, source.share);
     }
-    if rays.share > 0.0 {
+    if traced > 0.0 {
         let rest = lamp_hue(rays.around, 1.0) * lamp_pool(level) * step(1e-3, level) * LAMP_REST * mix(shade, 1.0, 0.5);
         // Where it is bright already, what the walls add hardly shows.
         let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
-        light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), rays.share);
+        light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), traced);
     }
     return light * smoothstep(0.0, 1.0 / 15.0, level);
 }
@@ -216,6 +222,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
 struct Lit {
     // Everything that lights the surface, and the part that came straight from the sun or moon.
     total: vec3<f32>,
+    lamps: vec3<f32>,
     direct: vec3<f32>,
     // The share of the sun or moon that gets past walls and clouds, whichever way the surface faces.
     reach: f32,
@@ -229,9 +236,10 @@ fn lit_surface(position: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlus
 // The same for a face with a relief: light falls on `normal`, shadows on the flat `face`.
 fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>, sun_offset: f32) -> Lit {
     let shade = vibe_shade(normal);
-    var total = lamps_on(position, face, normal, levels.x, soft, shade, screen) * mix(occlusion, 1.0, 0.35);
+    let lamps = lamps_on(position, face, normal, levels.x, soft, shade, screen) * mix(occlusion, 1.0, 0.35);
     // Daylight drowns lamps in the street, not in a room or under a deep roof.
-    total *= 1.0 + 0.9 * (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
+    let boost = (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
+    var total = lamps * (1.0 + 0.9 * boost);
     total += climate[C_AMBIENT].rgb * occlusion * shade;
     // Under the open sky the side towards the sun is warmer than the other one, and lit snow throws some light back up.
     let side = dot(normal.xz, climate[C_SUN].xz);
@@ -255,5 +263,5 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     let ceiling = saturate(dot(normal, vec3<f32>(0.520, 0.720, 0.460)) + soft * 0.3);
     direct += climate[C_CEILING].rgb * ceiling * occlusion;
     total += direct + flash_light(position, normal, levels.y) * occlusion;
-    return Lit(total, direct, reach);
+    return Lit(total, lamps, direct, reach);
 }

@@ -55,43 +55,43 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return NO_RAYS; }
     var best = vec4<f32>(0.0);
-    var best_color = vec4<f32>(0.0);
+    var best_color = FLAME;
     var around = vec4<f32>(0.0);
-    var hue = vec4<f32>(0.0);
     var whole = 0.0;
     var strongest = 0.0;
     for (var i = 0u; i < min(list.y, 24u); i += 1u) {
         let lamp = ray_light(ray_light_at(list.x + i));
         let way = lamp.position - position;
         let far = length(way);
-        // No ray asks whether a wall hides the lamp, but there the game's own light is lower than the lamp would make it.
         let there = min(saturate((lamp.level - far * 1.12) / 15.0), level + 0.14);
         if there <= 0.0 { continue; }
         strongest = max(strongest, there);
         let plain = all(lamp.color > vec3<f32>(0.99));
         let color = select(lamp.color / max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 1e-3)), FLAME, plain);
-        let tint = vec4<f32>(color, 1.0) * lamp_pool(there) * telling(color, lamp.level);
-        around += tint * reaches(level, way, lamp.level / 15.0);
+        let confidence = reaches(level, way, lamp.level / 15.0);
+        let pool = lamp_pool(there) * confidence;
+        around += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level);
         let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
         if turned <= 0.0 { continue; }
-        let weight = lamp_pool(there) * (0.08 + 0.92 * turned);
-        let tinted = tint * (0.08 + 0.92 * turned);
-        hue += tinted;
+        let weight = pool * (0.08 + 0.92 * turned);
         whole += weight;
         if weight > best.w {
             best = vec4<f32>(lamp.position, weight);
-            best_color = tinted;
+            best_color = color;
         }
     }
     if strongest <= 0.0 { return NO_RAYS; }
-    if best.w > 0.004 && !sees_lamp(position + face * 0.02, best.xyz, vec3<f32>(0.5)) {
-        hue -= best_color;
-        whole -= best.w;
-    }
     var direct = vec3<f32>(0.0);
-    if whole > 1e-4 { direct = lamp_hue(hue.rgb / max(hue.a, 1e-4), 1.0) * MOST * (1.0 - exp(-1.3 * whole / MOST)); }
-    let bounce = select(FLAME, around.rgb / max(around.a, 1e-4), around.a > 1e-4);
-    return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)));
+    var bounce = select(FLAME, around.rgb / max(around.a, 1e-4), around.a > 1e-4);
+    // The single ray represents the group. Subtracting just the blocked
+    // lamp would let every other lamp behind that wall light the water.
+    if best.w > 0.004 && sees_lamp(position + face * 0.02, best.xyz, vec3<f32>(0.5)) {
+        let energy = min(whole, 2.0 * best.w);
+        direct = lamp_hue(best_color, 1.0) * MOST * (1.0 - exp(-1.3 * energy / MOST));
+        bounce = best_color;
+    }
+    let missed = list.y > 1u && all(direct == vec3<f32>(0.0));
+    return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)), missed);
 }
 
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
@@ -175,5 +175,6 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     let explained = 1.0 - smoothstep(0.12, 0.35, level - strongest);
     let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
     let bounce = select(indirect, visible / max(hue.a, 1e-4), whole > 0.0);
-    return Traced(direct, bounce, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)));
+    let missed = list.y > budget && whole == 0.0;
+    return Traced(direct, bounce, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)), missed);
 }
