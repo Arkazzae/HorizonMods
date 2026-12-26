@@ -25,7 +25,8 @@ fn grid_cell(texel: vec2<i32>) -> vec3<i32> {
     return vec3<i32>(texel.x % GRID, texel.x / GRID + texel.y / GRID * 8, texel.y % GRID);
 }
 
-// One count of dark pixels, then nine sums per layer (RGB, weight,
+// Peak block light plus one (dark pixel count at custom heights),
+// then nine sums per layer (RGB, weight,
 // maximum light level, XYZ and position weight).
 fn grid_index(cell: vec3<i32>) -> u32 {
     return u32(cell.x + (cell.y + cell.z * GRID) * GRID);

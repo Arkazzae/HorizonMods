@@ -78,6 +78,9 @@ fn compute(input: ComputeInput) {
         atomicAdd(&lamp_seen[index + 6u], place.y);
         atomicAdd(&lamp_seen[index + 7u], place.z);
         atomicAdd(&lamp_seen[index + 8u], weight * weight);
+    } else if frame.min_y == -64 {
+        // Reserve zero for a cell with no samples.
+        atomicMax(&lamp_seen[base], (data >> 4u) + 1u);
     } else {
         atomicAdd(&lamp_seen[base], 1u);
     }

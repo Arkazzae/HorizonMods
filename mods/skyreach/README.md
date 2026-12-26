@@ -311,10 +311,21 @@ setblock 12 171 16 minecraft:lantern
 python3 mods/skyreach/shaders/tools/check_lamp_turn.py row --socket /path/to/ctl.sock
 ```
 
-The two lights on the far wall should stay steady when the third lamp in
-the row comes into view. Both checks track wall patches at 30 fps. Use
-`--export /path/to/frames` in place of `--socket` to recheck a recording.
-Repeat with ray tracing on.
+Watch the ceiling above the right lamp on both passes. The light should
+already reach it when the lantern first enters the frame. In the smaller
+room the two colours should blend across the ceiling and rear wall.
+
+The checks compare the ceiling, wall and floor at the same camera angle
+on the outward and return turns. They also track the far wall at 30 fps.
+The pair test measures the change in red minus blue over ten pixels
+across the two pools of light. Use `--export /path/to/frames` in place
+of `--socket` to recheck a recording. Repeat with ray tracing on.
+
+At the standard Overworld build height, Skyreach reads Horizon's light
+volume for lamps outside the view. Block light measured on nearby surfaces
+limits how far the light extends through corners. This is approximate.
+A lamp behind a thin wall can still affect an already lit room. Ray tracing
+checks the path from the surface to each selected lamp.
 
 ### Fog in custom dimensions
 

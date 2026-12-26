@@ -5,6 +5,17 @@ override shadows: bool = true;
 override shadow_softness: u32 = 1u;
 override lamp_relief: bool = true;
 
+// The previous frame stores the volume as a tile per height slice.
+fn room_light(position: vec3<f32>) -> vec4<f32> {
+    let at = (position + frame.camera_position) / GRID_CELL - climate[C_GRID_BEFORE].xyz - 0.5;
+    if any(at < vec3<f32>(0.0)) || any(at > vec3<f32>(f32(GRID) - 1.001)) { return vec4<f32>(0.0); }
+    let slice = floor(at.y);
+    let size = vec2<f32>(f32(GRID) * 8.0, f32(GRID) * 4.0);
+    let below = vec2<f32>(slice % 8.0, floor(slice / 8.0)) * f32(GRID) + at.xz + 0.5;
+    let above = vec2<f32>((slice + 1.0) % 8.0, floor((slice + 1.0) / 8.0)) * f32(GRID) + at.xz + 0.5;
+    return mix(textureSampleLevel(lamp_tint_previous, noise_sampler, below / size, 0.0),
+        textureSampleLevel(lamp_tint_previous, noise_sampler, above / size, 0.0), at.y - slice);
+}
 
 // The colour of the lamps around a point with this much block light, brightest channel 1, and how sure it is.
 fn lamp_color(position: vec3<f32>, level: f32) -> vec4<f32> {
@@ -13,15 +24,7 @@ fn lamp_color(position: vec3<f32>, level: f32) -> vec4<f32> {
         return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 0.08)), smoothstep(0.02, 0.45, known.a));
     }
     if frame.min_y == -64 || colored_lamps <= 0.0 { return vec4<f32>(0.0); }
-    // Our own grid, a frame old: between two slices, each with bilinear filtering.
-    let at = (position + frame.camera_position) / GRID_CELL - climate[C_GRID_BEFORE].xyz - 0.5;
-    if any(at < vec3<f32>(0.0)) || any(at > vec3<f32>(f32(GRID) - 1.001)) { return vec4<f32>(0.0); }
-    let slice = floor(at.y);
-    let size = vec2<f32>(f32(GRID) * 8.0, f32(GRID) * 4.0);
-    let below = vec2<f32>(slice % 8.0, floor(slice / 8.0)) * f32(GRID) + at.xz + 0.5;
-    let above = vec2<f32>((slice + 1.0) % 8.0, floor((slice + 1.0) / 8.0)) * f32(GRID) + at.xz + 0.5;
-    let seen = mix(textureSampleLevel(lamp_tint_previous, noise_sampler, below / size, 0.0),
-        textureSampleLevel(lamp_tint_previous, noise_sampler, above / size, 0.0), at.y - slice);
+    let seen = room_light(position);
     // A patch of lichen can't be where bright light comes from: that is a lamp nobody has looked at yet.
     let enough = select(1.0, smoothstep(0.03, 0.15, seen.a / max(level, 0.05)), lamp_relief);
     return vec4<f32>(seen.rgb / max(max(seen.r, seen.g), max(seen.b, 0.04)), smoothstep(0.02, 0.30, seen.a) * enough);
@@ -55,13 +58,44 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
     return max(0.0, lamp - distance * slope / 15.0);
 }
 
+// Horizon stores the sum of squared radial falloffs in the alpha channel.
+// Its slope along the normal estimates the light facing the surface, even
+// when the emitter is behind the camera.
+fn grid_light(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, field: vec4<f32>) -> Source {
+    let toward = sqrt(block_light_color(position + normal * 1.5).a);
+    let behind = sqrt(block_light_color(position - normal * 1.5).a);
+    let slope = (toward - behind) * 5.0;
+    let turned = saturate((slope + 0.4 + soft) / (1.4 + soft));
+    let radial = sqrt(field.a) * 0.84;
+    // The tint volume crosses partitions. Require block light on this face
+    // or in the surrounding room before extending a pool across a diagonal.
+    let nearby = room_light(position + normal * 0.5).g;
+    // Water and glass provide no opaque samples. Keep their own
+    // block light as a lower bound when the room grid is sparse.
+    let support = max(level, nearby * 0.75);
+    let room = smoothstep(0.005, 0.16, support);
+    let blocked = smoothstep(0.36, 0.68, radial - support);
+    let pool = mix(level, radial, room * (1.0 - blocked));
+    let peak = max(max(field.r, field.g), max(field.b, 0.04));
+    let tint = field.rgb / peak;
+    // Warm and soul lanterns share a strong green channel. Normalising it
+    // to the peak turns their overlap green.
+    let color = vec3<f32>(tint.r, mix(field.g, tint.g, 0.3), tint.b);
+    return Source(color, pool, turned, smoothstep(0.002, 0.045, field.a));
+}
+
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
     if !lamp_relief { return NO_SOURCE; }
+    let field = block_light_color(position);
+    let mapped = frame.min_y == -64 && field.a > 0.0;
     var sum = Source(vec3<f32>(0.0), 0.0, 0.0, 0.0);
     var weights = 0.0;
     for (var i = 0u; i < LAMPS; i += 1u) {
         let lamp = climate[C_LAMPS + i * 2u];
         if lamp.w <= 0.0 { break; }
+        // A visible weak emitter can explain dim block light even when a
+        // bright panel behind the wall dominates the volume.
+        if mapped && lamp.w > 0.5 { continue; }
         let way = lamp.xyz - frame.camera_position - position;
         let far2 = dot(way, way);
         if far2 > 225.0 { continue; }
@@ -79,8 +113,15 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         sum.share = max(sum.share, share);
         weights += weight;
     }
-    if weights <= 0.0 { return NO_SOURCE; }
-    return Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
+    if !mapped {
+        if weights <= 0.0 { return NO_SOURCE; }
+        return Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
+    }
+    let base = grid_light(position, normal, level, soft, field);
+    if weights <= 0.0 { return base; }
+    let take = sum.share * smoothstep(0.0, 0.08, sum.level / weights);
+    return Source(mix(base.color, sum.color / weights, take), mix(base.level, sum.level / weights, take),
+        mix(base.turned, sum.turned / weights, take), max(base.share, sum.share));
 }
 
 // What rays say about the lamps around a place (lamp_rays.wgsl).

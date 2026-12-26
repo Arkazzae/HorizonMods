@@ -355,7 +355,8 @@ fn material(input: MaterialInput) -> Surface {
 
     // For the passes that come after: what glows is a lamp for lamp_seen.wgsl, and what shines mirrors the picture in
     // compose.wgsl.
-    var shining = 0.0;
+    // A zero emission nibble leaves the high bits free for block light.
+    var shining = round(saturate(input.light.x) * 255.0) * 16.0;
     if input.emission > 0.0 && max(glow.r, max(glow.g, glow.b)) >= 0.02 {
         shining = lamp_data(input, albedo);
     }
