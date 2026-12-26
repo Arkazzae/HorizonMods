@@ -59,26 +59,26 @@ fn compute(input: ComputeInput) {
     let inside = position * 1.0005 + frame.camera_position;
     let cell = vec3<i32>(floor(inside / GRID_CELL) - climate[C_GRID].xyz);
     if !in_grid(cell) { return; }
-    let index = grid_slot(cell);
+    let base = grid_slot(cell);
 
     let data = u32(surface.data);
     let weight = data & 15u;
     if weight > 0u {
         let rgb = (vec3<u32>(data) >> vec3<u32>(16u, 10u, 4u)) & vec3<u32>(63u);
-        let counts = weight;
-        let share = (rgb * 255u / 63u) * counts;
+        let index = base + 1u + select(0u, 9u, weight > 10u);
+        let share = (rgb * 255u / 63u) * weight;
         atomicAdd(&lamp_seen[index], share.r);
         atomicAdd(&lamp_seen[index + 1u], share.g);
         atomicAdd(&lamp_seen[index + 2u], share.b);
-        atomicAdd(&lamp_seen[index + 3u], counts);
+        atomicAdd(&lamp_seen[index + 3u], weight);
         atomicMax(&lamp_seen[index + 4u], weight);
         // Where the lamp is: next to a lantern a patch of lichen hardly counts.
         let place = vec3<u32>(fract(inside / GRID_CELL) * 255.0) * weight * weight;
-        atomicAdd(&lamp_seen[index + 6u], place.x);
-        atomicAdd(&lamp_seen[index + 7u], place.y);
-        atomicAdd(&lamp_seen[index + 8u], place.z);
-        atomicAdd(&lamp_seen[index + 9u], weight * weight);
+        atomicAdd(&lamp_seen[index + 5u], place.x);
+        atomicAdd(&lamp_seen[index + 6u], place.y);
+        atomicAdd(&lamp_seen[index + 7u], place.z);
+        atomicAdd(&lamp_seen[index + 8u], weight * weight);
     } else {
-        atomicAdd(&lamp_seen[index + 5u], 1u);
+        atomicAdd(&lamp_seen[base], 1u);
     }
 }

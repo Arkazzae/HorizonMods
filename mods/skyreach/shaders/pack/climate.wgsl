@@ -1,29 +1,17 @@
 // Per-frame state for the overworld and vanilla caves.
 fn nearest_lamps() {
-    var keys: array<u32, 25>;
-    for (var bucket = 0u; bucket < 2u * BUCKETS; bucket += 1u) {
-        var key = atomicLoad(&lamp_seen[NEAREST + bucket]);
-        atomicStore(&lamp_seen[NEAREST + bucket], 0u);
-        for (var i = 0u; i <= LAMPS && key > 0u; i += 1u) {
-            if key > keys[i] {
-                let further = keys[i];
-                keys[i] = key;
-                key = further;
-            }
-        }
-    }
-    // A lamp fades before another one takes its place, or before it leaves the grid.
-    let cutoff = max(keys[LAMPS], atomicExchange(&lamp_seen[REJECTED], 0u));
-    let edge = min(127.0 - f32(cutoff >> 15u) / 32.0, 60.0);
+    let edge = lamp_distance(atomicExchange(&lamp_seen[NEAREST + LAMPS], 0u));
     for (var i = 0u; i < LAMPS; i += 1u) {
         var place = vec4<f32>(0.0);
         var color = vec4<f32>(0.0);
-        if keys[i] > 0u {
-            let cell = vec3<i32>((vec3<u32>(keys[i]) >> vec3<u32>(0u, 5u, 10u)) & vec3<u32>(31u));
-            let source = textureLoad(lamp_source_previous, grid_texel(cell), 0);
-            let middle = textureLoad(lamp_source_previous, grid_texel(cell) + vec2<i32>(0, 128), 0);
+        let key = atomicExchange(&lamp_seen[NEAREST + i], 0u);
+        if key > 0u {
+            let cell = vec3<i32>((vec3<u32>(key) >> vec3<u32>(0u, 5u, 10u)) & vec3<u32>(31u));
+            let texel = source_texel(cell, (key >> 15u) & 1u);
+            let source = textureLoad(lamp_source_previous, texel, 0);
+            let middle = textureLoad(lamp_source_previous, texel + vec2<i32>(0, 128), 0);
             place = vec4<f32>((climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL, saturate(source.a));
-            let fade = 1.0 - smoothstep(edge * 0.75, edge, length(place.xyz - frame.camera_position));
+            let fade = 1.0 - smoothstep(edge * 0.75, edge, lamp_distance(key));
             color = vec4<f32>(mix(FLAME, source.rgb, colored_lamps), middle.w * fade);
         }
         climate[C_LAMPS + i * 2u] = place;

@@ -270,3 +270,48 @@ python3 mods/skyreach/shaders/tools/check_lamp_motion.py midpoint
 Repeat with ray tracing on. For a continuous pass, use the same check
 on a Horizon export taken while moving from Z 0 to 1 and back in
 0.025-block steps. Use `--skip N` to omit the first N frames of warm-up.
+
+### Turning past lamps
+
+Use a fresh disposable world on seed 24, spectator mode, clear weather,
+a fixed clock at midnight and default Skyreach settings. Start Horizon
+offscreen with a control socket. These commands replace blocks in the
+test area. Wait for the chunks to load after teleporting.
+
+```mcfunction
+tp @s 2 172 1
+fill -5 170 -4 12 177 15 minecraft:white_concrete
+fill -4 171 -3 11 176 12 minecraft:air
+setblock 0 171 8 minecraft:soul_lantern
+setblock 3 171 8 minecraft:lantern
+```
+
+With Pillow installed and `horizon-ctl` on PATH, run the following command.
+The camera turns until only one lantern is visible, then turns back.
+Both lamps share a four-block cell. Watch for a sudden change on the wall.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_lamp_turn.py pair --socket /path/to/ctl.sock
+```
+
+Replace the room with a row of three lamps and two more by the far wall.
+
+```mcfunction
+tp @s 11 172 0
+fill -3 170 -21 34 179 21 minecraft:white_concrete
+fill -2 171 -20 33 178 20 minecraft:air
+setblock 28 171 -6 minecraft:soul_lantern
+setblock 28 171 6 minecraft:lantern
+setblock 12 171 -16 minecraft:lantern
+setblock 12 171 0 minecraft:lantern
+setblock 12 171 16 minecraft:lantern
+```
+
+```sh
+python3 mods/skyreach/shaders/tools/check_lamp_turn.py row --socket /path/to/ctl.sock
+```
+
+The two lights on the far wall should stay steady when the third lamp in
+the row comes into view. Both checks track wall patches at 30 fps. Use
+`--export /path/to/frames` in place of `--socket` to recheck a recording.
+Repeat with ray tracing on.

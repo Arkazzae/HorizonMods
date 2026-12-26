@@ -97,6 +97,62 @@ fn spread_drop(at: vec2<u32>) {
     }
 }
 
+fn update_source(cell: vec3<i32>, old: vec3<i32>, layer: u32, dark: f32) -> vec4<f32> {
+    var source = vec4<f32>(0.0);
+    var middle = vec4<f32>(0.0);
+    if in_grid(old) {
+        source = textureLoad(lamp_source_previous, source_texel(old, layer), 0);
+        middle = textureLoad(lamp_source_previous, source_texel(old, layer) + vec2<i32>(0, 128), 0);
+    }
+
+    let index = grid_slot(cell) + 1u + layer * 9u;
+    var seen: array<f32, 9>;
+    for (var i = 0u; i < 9u; i += 1u) {
+        seen[i] = f32(atomicLoad(&lamp_seen[index + i]));
+        atomicStore(&lamp_seen[index + i], 0u);
+    }
+    let dt = min(frame.delta_time, 0.1);
+    if seen[3] > 0.0 {
+        let color = vec4<f32>(vec3<f32>(seen[0], seen[1], seen[2]) / (seen[3] * 255.0), seen[4] / 15.0);
+        let place = vec3<f32>(seen[5], seen[6], seen[7]) / (seen[8] * 255.0);
+        let fresh = middle.w <= 0.0;
+        source = mix(source, color, select(1.0 - exp2(-dt / 0.12), 1.0, fresh));
+        middle = vec4<f32>(mix(middle.xyz, place, select(1.0 - exp2(-dt / 0.18), 1.0, fresh)),
+            min(middle.w + dt * 2.0, 1.0));
+    } else if dark > 0.0 && middle.w > 0.0 {
+        // A cell can straddle the screen edge. Its visible wall tells us
+        // nothing about a lamp whose centre is already outside the view.
+        let place = (climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL;
+        let clip = frame.projection * frame.view * vec4<f32>(place - frame.camera_position, 1.0);
+        if all(abs(clip.xy) < vec2<f32>(clip.w)) {
+            middle.w = max(0.0, middle.w - dt * min(dark, 4.0) * 0.25);
+        }
+    }
+    let texel = source_texel(cell, layer);
+    textureStore(lamp_source, texel, source);
+    textureStore(lamp_source, texel + vec2<i32>(0, 128), middle);
+
+    if source.a > 0.12 && middle.w > 0.0 {
+        let place = (climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL;
+        // A newly visible lamp moves up the list as its confidence grows.
+        // Inserting by distance alone can evict a steady lamp on the first sample.
+        let proximity = max(0.0, LAMP_RANGE - length(place - frame.camera_position));
+        let near = u32(proximity * smoothstep(0.0, 0.8, middle.w) * 1024.0);
+        if near > 0u {
+            var key = (near << 16u) | (layer << 15u) | grid_index(cell);
+            // Each slot keeps the larger key and passes the smaller one on.
+            // The cutoff can only increase until the next frame.
+            if key > atomicLoad(&lamp_seen[NEAREST + LAMPS]) {
+                for (var i = 0u; i <= LAMPS && key > 0u; i++) {
+                    key = min(key, atomicMax(&lamp_seen[NEAREST + i], key));
+                }
+            }
+        }
+    }
+
+    return vec4<f32>(source.rgb, 1.0) * source.a * middle.w;
+}
+
 fn compute(input: ComputeInput) {
     if input.cell.x < 128u && input.cell.y < 128u { spread_drop(input.cell.xy); }
     if !input.in_bounds { return; }
@@ -104,45 +160,9 @@ fn compute(input: ComputeInput) {
     let cell = grid_cell(texel);
     let old = moved(cell);
 
-    var source = vec4<f32>(0.0);
-    var middle = vec4<f32>(0.0);
-    if in_grid(old) {
-        source = textureLoad(lamp_source_previous, grid_texel(old), 0);
-        middle = textureLoad(lamp_source_previous, grid_texel(old) + vec2<i32>(0, 128), 0);
-    }
-
-    let index = grid_slot(cell);
-    var seen: array<f32, 10>;
-    for (var i = 0u; i < 10u; i += 1u) {
-        seen[i] = f32(atomicLoad(&lamp_seen[index + i]));
-        atomicStore(&lamp_seen[index + i], 0u);
-    }
-    let dt = min(frame.delta_time, 0.1);
-    if seen[3] > 0.0 {
-        let color = vec4<f32>(vec3<f32>(seen[0], seen[1], seen[2]) / (seen[3] * 255.0), seen[4] / 15.0);
-        let place = vec3<f32>(seen[6], seen[7], seen[8]) / (seen[9] * 255.0);
-        let fresh = middle.w <= 0.0;
-        source = mix(source, color, select(1.0 - exp2(-dt / 0.12), 1.0, fresh));
-        middle = vec4<f32>(mix(middle.xyz, place, select(1.0 - exp2(-dt / 0.18), 1.0, fresh)),
-            min(middle.w + dt * 2.0, 1.0));
-    } else if seen[5] > 0.0 {
-        // A missed sample reduces confidence, not the hue or radius of the lamp.
-        middle.w = max(0.0, middle.w - dt * min(seen[5], 4.0) * 0.25);
-    }
-    textureStore(lamp_source, texel, source);
-    textureStore(lamp_source, texel + vec2<i32>(0, 128), middle);
-
-    if source.a > 0.12 && middle.w > 0.0 {
-        let place = (climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL;
-        let near = u32(clamp(4095.0 - length(place - frame.camera_position) * 32.0, 1.0, 4095.0));
-        let slot = nearest_slot(cell, climate[C_GRID].xyz);
-        let key = (near << 15u) | grid_index(cell);
-        let second = min(key, atomicMax(&lamp_seen[slot], key));
-        if second > 0u {
-            let third = min(second, atomicMax(&lamp_seen[slot + BUCKETS], second));
-            if third > 0u { atomicMax(&lamp_seen[REJECTED], third); }
-        }
-    }
+    let dark = f32(atomicExchange(&lamp_seen[grid_slot(cell)], 0u));
+    let weak = update_source(cell, old, 0u, dark);
+    let strong = update_source(cell, old, 1u, dark);
 
     // Vanilla already supplies block_light_color. Only custom world heights
     // need the additional colour propagation pass.
@@ -150,7 +170,7 @@ fn compute(input: ComputeInput) {
     var around = spread_at(old + vec3<i32>(1, 0, 0)) + spread_at(old - vec3<i32>(1, 0, 0));
     around += spread_at(old + vec3<i32>(0, 1, 0)) + spread_at(old - vec3<i32>(0, 1, 0));
     around += spread_at(old + vec3<i32>(0, 0, 1)) + spread_at(old - vec3<i32>(0, 0, 1));
-    let next_tint = around / 6.0 * 0.82 + vec4<f32>(source.rgb, 1.0) * source.a * middle.w;
+    let next_tint = around / 6.0 * 0.82 + weak + strong;
     let response = select(1.0, 1.0 - exp2(-frame.delta_time / 0.09), in_grid(old) && frame.delta_time > 0.0);
     textureStore(lamp_tint, texel, mix(spread_at(old), next_tint, response));
 }

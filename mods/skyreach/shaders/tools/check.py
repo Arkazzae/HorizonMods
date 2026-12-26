@@ -47,9 +47,13 @@ def check_fall_grid():
     start = int(re.search(r"FALL_GRID: u32 = (\d+)u", grid)[1])
     area = int(re.search(r"FALL_AREA: u32 = (\d+)u", grid)[1])
     nearest = int(re.search(r"NEAREST: u32 = (\d+)u", lamps)[1])
-    buckets = int(re.search(r"BUCKETS: u32 = (\d+)u", lamps)[1])
-    assert buckets == 4**3
-    assert start >= nearest + 2 * buckets + 1, "waterfalls overlap the nearest lamp slots"
+    cells = int(re.search(r"GRID: i32 = (\d+)", lamps)[1]) ** 3
+    source = next(r for r in manifest["resource"] if r["name"] == "lamp_source")
+    assert nearest == cells * 19, "each cell needs one dark count and two nine-word sources"
+    assert source["size"] == [256, 512], "each light layer needs two 256x128 planes"
+    layout = (PACK / "climate_layout.wgsl").read_text()
+    limit = int(re.search(r"const LAMPS: u32 = (\d+)u", layout)[1])
+    assert start >= nearest + limit + 1, "waterfalls overlap the lamp cutoff"
     assert buffer >= (start + 10 * area + 6) * 4, "no room for waterfall history and spray bounds"
     stages = {p["file"]: i for i, p in enumerate(manifest["post"])}
     clear = stages["post/fall_clear.wgsl"]

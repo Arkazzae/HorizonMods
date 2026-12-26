@@ -1,10 +1,10 @@
 // Visible emitters supply positions for directional lighting, wet reflections
 // and halos. The extra tint grid fills gaps at custom world heights where
 // Horizon's block_light_color may have no samples.
-//
-//
-// 32x32x32 cells of 4 blocks around the camera, kept as 32 slices in a 256x128 texture. `lamp_source` has a second half
-// below the first: where in its cell the light sits, 0-1, and how well it is known by now.
+// Each 4-block cell keeps weak and strong lights apart. A soul lantern
+// and a normal lantern can share the cell without moving a single source
+// between them as each comes into view. Each layer has colour and level
+// above the position and confidence.
 
 // The light of a lantern, as in the table of lights in horizon-shaders.toml, and of every lamp nobody has looked at yet.
 const FLAME: vec3<f32> = vec3<f32>(1.0, 0.64, 0.28);
@@ -25,26 +25,27 @@ fn grid_cell(texel: vec2<i32>) -> vec3<i32> {
     return vec3<i32>(texel.x % GRID, texel.x / GRID + texel.y / GRID * 8, texel.y % GRID);
 }
 
-// Ten numbers a cell in `lamp_seen`: red, green, blue, weight, highest light level, dark pixels, place in the cell (x, y, z), its
-// weight.
+// One count of dark pixels, then nine sums per layer (RGB, weight,
+// maximum light level, XYZ and position weight).
 fn grid_index(cell: vec3<i32>) -> u32 {
     return u32(cell.x + (cell.y + cell.z * GRID) * GRID);
 }
 
 fn grid_slot(cell: vec3<i32>) -> u32 {
-    return grid_index(cell) * 10u;
+    return grid_index(cell) * 19u;
 }
 
-// Lamps spaced 16 blocks apart share a bucket. Keep the two nearest
-// so crossing their midpoint cannot swap one light for the other.
-// The nearest rejected key bounds the fade, even in a long row of lamps.
-const NEAREST: u32 = 327680u;
-const BUCKETS: u32 = 64u;
-const REJECTED: u32 = NEAREST + 2u * BUCKETS;
+fn source_texel(cell: vec3<i32>, layer: u32) -> vec2<i32> {
+    return grid_texel(cell) + vec2<i32>(0, i32(layer) * 256);
+}
 
-fn nearest_slot(cell: vec3<i32>, corner: vec3<f32>) -> u32 {
-    let world = vec3<u32>(cell + vec3<i32>(corner)) & vec3<u32>(3u);
-    return NEAREST + world.x + world.y * 4u + world.z * 16u;
+// The low 16 bits hold a layer bit and a 15-bit cell index.
+// The extra key after the visible lights sets the fade at capacity.
+const NEAREST: u32 = 622592u;
+const LAMP_RANGE: f32 = 60.0;
+
+fn lamp_distance(key: u32) -> f32 {
+    return LAMP_RANGE - f32(key >> 16u) / 1024.0;
 }
 
 fn in_grid(cell: vec3<i32>) -> bool {
