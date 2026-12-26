@@ -21,7 +21,7 @@ reach = 64
 
 [[before_world]]
 file = "climate.wgsl"
-files = ["palette.wgsl", "climate_layout.wgsl", "lamp_grid.wgsl"]
+files = ["palette.wgsl", "climate_layout.wgsl", "lamp_grid.wgsl", "fall_grid.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
 reads = ["lamp_source_previous"]
@@ -193,8 +193,8 @@ option = "bloom"
 # Lamp positions and room light, see lamp_grid.wgsl.
 [[resource]]
 name = "lamp_seen"
-# Append ten 128 x 128 planes for falls, impact history and liquid edges, then six bounds.
-buffer = 3145852
+# Append ten 128 x 128 planes for falls, impact history and liquid edges, then six bounds and sky visibility.
+buffer = 3145856
 element = "atomic<u32>"
 keep = "world"
 

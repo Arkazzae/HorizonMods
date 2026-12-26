@@ -13,6 +13,8 @@ const TURN_GRID: u32 = FALL_HISTORY + 2u * FALL_AREA;
 // Vertical faces meeting at a corner need independent flow directions.
 const TURN_Z: u32 = TURN_GRID + 2u * FALL_AREA;
 const FALL_BOUNDS: u32 = TURN_Z + 2u * FALL_AREA;
+const SKY_IN_VIEW: u32 = FALL_BOUNDS + 6u;
+
 fn fall_cell(xz: vec2<i32>) -> u32 {
     let ij = vec2<u32>(xz) & vec2<u32>(127u);
     return ij.x + ij.y * 128u;

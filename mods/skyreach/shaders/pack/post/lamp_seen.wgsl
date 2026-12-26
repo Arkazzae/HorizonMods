@@ -50,11 +50,22 @@ fn compute(input: ComputeInput) {
     // of a torch on water must not create another lamp at the water's surface.
     let texel = vec2<i32>(uv * frame.resolution);
     let surface = surface_at(texel);
-    if !surface.present || translucent_surface_at(texel).present { return; }
+    // A window can show the sky even when the camera receives no skylight.
+    // Reuse the moving screen samples and err on the side of keeping clouds.
+    if !surface.present || translucent_surface_at(texel).present {
+        if frame.eye_light.y < 0.6 { atomicStore(&lamp_seen[SKY_IN_VIEW], 1u); }
+        return;
+    }
     let center = (vec2<f32>(texel) + 0.5) / frame.resolution;
     let depth = depth_at(center);
-    if depth <= 0.0 { return; }
+    if depth <= 0.0 {
+        atomicStore(&lamp_seen[SKY_IN_VIEW], 1u);
+        return;
+    }
     let position = view_position(center - frame.jitter * vec2<f32>(0.5, -0.5), depth);
+    if frame.eye_light.y < 0.6 && dot(position, position) > 24.0 * 24.0 {
+        atomicStore(&lamp_seen[SKY_IN_VIEW], 1u);
+    }
     // Half a block towards the camera would leave the glowing block; a hair into it stays inside.
     let inside = position * 1.0005 + frame.camera_position;
     let cell = vec3<i32>(floor(inside / GRID_CELL) - climate[C_GRID].xyz);

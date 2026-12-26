@@ -136,6 +136,45 @@ for each ray tracing setting. Check that the outer islands continue past
 the normal chunk boundary and that the Overworld sky returns after the
 last teleport.
 
+### Clouds through openings
+
+Use the Overworld on seed 24 at noon with a fixed clock, clear weather,
+default Skyreach settings and no Weatherfront. Hide the HUD, use spectator
+mode and keep the game above 60 FPS. In a disposable world, teleport to
+`0.5 152 0.5`, wait for the chunks and build the room.
+
+```mcfunction
+fill -7 149 -7 7 160 7 white_concrete
+fill -6 150 -6 6 159 6 air
+setblock 0 150 2 lantern
+```
+
+Set `horizon-ctl camera pose 0.5 153.5 0.5 0 -25 --fov 70` and enable
+`horizon-ctl gpu-passes detail`. At each step below wait two seconds,
+capture `<scene>.png` and save three consecutive `horizon-ctl bench 2 raw`
+results as `<scene>0.json` through `<scene>2.json`.
+
+| Scene | Change |
+| --- | --- |
+| room | Leave the wall intact |
+| glass | `fill -3 154 7 3 158 7 glass` |
+| hole | Replace the glass with white concrete, then `setblock 0 156 7 air` |
+
+For a second series, open the whole window, face yaw 180 for two seconds
+and turn back. Capture `return.png` after 120 ms and `settled.png` a second
+later. Close the window, wait two seconds, then open the single hole again.
+Repeat the pair as `hole-fast.png` and `hole.png`. Seal the hole and set
+pitch to -84. After two seconds, run `fill -3 160 -3 3 160 3 air` and take
+the same pair as `above-fast.png` and `above.png`.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_cloud_view.py /path/to/timings --reveal /path/to/second-series
+```
+
+Repeat with RT on and off. The test compares the cloud pass at the same
+camera pose, then checks the exposed sky while the camera and lighting settle.
+Cloud cover changes even when the day clock is stopped.
+
 ### Spray regression
 
 In a disposable test world on seed 24, use a pool with its top water blocks

@@ -23,6 +23,22 @@ fn ease(half_life: f32) -> f32 {
     return 1.0 - exp2(-frame.delta_time / half_life);
 }
 
+// Cloud colour also reaches distant land through fog. Only reuse the view
+// when nearby opaque surfaces have filled it for several frames.
+fn cloud_history() {
+    let visible = atomicExchange(&lamp_seen[SKY_IN_VIEW], 0u) != 0u;
+    var moving = any(frame.camera_motion != vec3<f32>(0.0));
+    let current = frame.projection * frame.view;
+    for (var i = 0u; i < 4u; i++) {
+        moving = moving || any(abs(current[i] - frame.previous_view_projection[i]) > vec4<f32>(1e-5));
+    }
+    let covered = !visible && !moving && frame.reset_reasons == 0u && frame.eye_in == 0u
+        && frame.camera_position.y < climate[C_CLOUDS].x - HANGS
+        && frame.eye_light.y < 0.6 && frame.delta_time > 0.0 && frame.delta_time <= 0.025;
+    let frames = select(0.0, min(8.0, climate[C_CLOUD_HISTORY].x + 1.0), covered);
+    climate[C_CLOUD_HISTORY] = vec4<f32>(frames, 0.0, 0.0, 0.0);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let h = heavens();
@@ -169,6 +185,7 @@ fn compute(input: ComputeInput) {
         }
     }
     climate[C_CLOUDS] = vec4<f32>(foot, select(185.0, 300.0, mapped), max(cover, select(0.0, 0.01, mapped)), mix(1.0, 0.8, h.clouds));
+    cloud_history();
     climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, mix(mix(1.0 / 3300.0, 1.0 / 900.0, h.snow), 1.0 / 160.0, h.blizzard));
     climate[C_CLOUD_FROM] = vec4<f32>(p.cloud_from, select(0.0, 1.0, mapped));
     climate[C_CLOUD_SKY] = vec4<f32>(mix(p.top * 0.55 + p.horizon * 0.60, p.sky_light, 0.35) * mix(vec3<f32>(1.22, 1.02, 1.16), vec3<f32>(0.92, 0.96, 1.04), h.clouds), mix(0.45, 0.9, h.daylight) * (1.0 - h.clouds) * min(cloud_amount, 1.0));

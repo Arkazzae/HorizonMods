@@ -18,6 +18,15 @@ fn compute(input: ComputeInput) {
         textureStore(cloud_view, vec2<i32>(texel), seen);
         return;
     }
+    // Retain a complete sky behind the wall in case it opens this frame.
+    // Cycle whole workgroups so the expensive march stays coherent. The
+    // five-frame rotation visits every phase of the 64-frame jitter.
+    const interval = 5u;
+    let covered = climate[C_CLOUD_HISTORY].x >= 8.0;
+    if covered && (texel.x / 8u + 2u * (texel.y / 8u) + frame.frame_index) % interval != 0u {
+        textureStore(cloud_view, vec2<i32>(texel), textureLoad(cloud_view_previous, vec2<i32>(texel), 0));
+        return;
+    }
     // Every frame looks through another corner of the texel (Roberts' R2 sequence, 2018).
     let turn = f32(frame.frame_index % 64u);
     let corner = fract(vec2<f32>(0.7548777, 0.5698403) * turn);
@@ -48,7 +57,8 @@ fn compute(input: ComputeInput) {
             // One distance can't be right for all of a ray. The more the clouds shift against each other, the less of the old
             // picture is kept, or edges would trail behind in fast flight.
             let shift = length(frame.camera_motion) / now.distance * frame.projection[1].y * f32(size.y) * 0.5;
-            let fresh = mix(clamp(1.0 - exp2(-frame.delta_time / 0.11), 0.045, 0.20), 0.60, saturate(shift / 2.5));
+            let elapsed = frame.delta_time * select(1.0, f32(interval), covered);
+            let fresh = mix(clamp(1.0 - exp2(-elapsed / 0.11), 0.045, 0.20), 0.60, saturate(shift / 2.5));
             seen = mix(old, seen, fresh);
         }
     }

@@ -2,9 +2,6 @@
 // picture can only lie behind the land. For a summit in the clouds the ray walks once more, and only as far as the rock.
 // It does so where the rock gets its colour, so flakes stay in front. Needs what clouds.wgsl needs.
 
-// How far billows hang below the foot of the clouds at most.
-const HANGS: f32 = 24.0;
-
 // Whether a point, relative to the camera, lies so high that clouds can be around it. While it snows around a camera up
 // there, all land counts: compose.wgsl would lay the clouds over the flakes.
 fn among_clouds(position: vec3<f32>) -> bool {
