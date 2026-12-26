@@ -24,7 +24,13 @@ const RIBBON_MARGIN: f32 = 10.0;
 const SPELLING: f32 = 0.045;
 
 /// What can stand between the plaque and the edge of the screen.
-const BELOW: [&str; 7] = [
+const ABOVE: [&str; 2] = ["minecraft:boss_overlay", "minecraft:effects"];
+const BELOW: [&str; 12] = [
+    "minecraft:hotbar",
+    "minecraft:chat",
+    "minecraft:subtitle_overlay",
+    "weatherfront:exposure",
+    "voxtrail:voice",
     "minecraft:player_health",
     "minecraft:armor_level",
     "minecraft:food_level",
@@ -212,18 +218,7 @@ pub fn draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn DrawContext) {
     let h = 16. + more;
     let x = middle - wide / 2. - 10.;
     let right = x + wide + 20.;
-    let overlaps = |[left, _, w, _]: &[f32; 4]| *left < right && left + w > x;
-    let top = host
-        .hud_layer_bounds("minecraft:boss_overlay")
-        .filter(overlaps)
-        .map_or(0., |[_, y, _, b]| y + b);
-    let bottom = BELOW
-        .iter()
-        .chain(["minecraft:chat", "minecraft:hotbar"].iter())
-        .filter_map(|layer| host.hud_layer_bounds(layer))
-        .filter(overlaps)
-        .map(|[_, y, _, _]| y)
-        .fold(height, f32::min);
+    let [top, bottom] = free_span(x, right, height, |layer| host.hud_layer_bounds(layer));
     let Some(y) = vertical(
         height,
         h,
@@ -245,6 +240,29 @@ pub fn draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn DrawContext) {
         Style::Ribbon => ribbon(&mut pen, &sheet, y),
         Style::Caption => caption(&mut pen, &sheet, y),
     }
+}
+
+// Horizon reports the last drawn rectangle for a layer, or none if it is absent.
+fn free_span(
+    left: f32,
+    right: f32,
+    height: f32,
+    bounds: impl Fn(&str) -> Option<[f32; 4]>,
+) -> [f32; 2] {
+    let overlaps = |[x, _, w, _]: &[f32; 4]| *x < right && x + w > left;
+    let top = ABOVE
+        .into_iter()
+        .filter_map(&bounds)
+        .filter(overlaps)
+        .map(|[_, y, _, h]| y + h)
+        .fold(0., f32::max);
+    let bottom = BELOW
+        .into_iter()
+        .filter_map(bounds)
+        .filter(overlaps)
+        .map(|[_, y, _, _]| y)
+        .fold(height, f32::min);
+    [top, bottom]
 }
 
 // Anchor to the available span so either edge stays put when the name changes.
@@ -383,6 +401,19 @@ mod tests {
         assert_eq!(vertical(240., 24., 0.5, 0., 240., false), Some(108.));
         assert_eq!(vertical(240., 24., 0.5, 0., 240., true), Some(86.));
         assert_eq!(vertical(240., 24., 0.5, 105., 240., true), Some(130.));
+    }
+
+    #[test]
+    fn side_labels_avoid_effects_and_nearby_hud_widgets_only() {
+        let bounds = |id: &str| match id {
+            "minecraft:effects" => Some([408., 0., 24., 24.]),
+            "weatherfront:exposure" => Some([313., 222., 65., 18.]),
+            "voxtrail:voice" => Some([106., 223., 16., 16.]),
+            _ => None,
+        };
+        assert_eq!(free_span(271., 426., 243., bounds), [24., 222.]);
+        assert_eq!(free_span(6., 161., 243., bounds), [0., 223.]);
+        assert_eq!(free_span(123., 312., 243., bounds), [0., 243.]);
     }
 
     #[test]
