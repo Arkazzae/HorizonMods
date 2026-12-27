@@ -4,7 +4,7 @@ Leave directions at a fork, draw on the ceiling of a cave and set up camp
 with a temporary respawn point. Trailbound adds 47 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
-![A caver's backpack and lantern beneath a chalk map, with a campfire beside the trail](../../docs/trailbound.png)
+![A caver's backpack and lantern beneath a chalk map, with a campfire beside the trail](../../docs/trailbound-skyreach.png)
 
 *Captured with [Skyreach](../skyreach) at a mountain campsite.*
 

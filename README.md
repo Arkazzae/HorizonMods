@@ -126,7 +126,9 @@ accepted your request.
 Open a backpack in your hand, wear it or set it down to share supplies.
 Roll out a sleeping bag and signal friends with a flare.
 
-![A hiker wearing a caver's backpack follows a hand-drawn mountain sign beside a campfire](docs/trailbound.png)
+![A lantern and a caver's backpack beneath a chalk map at a mountain camp](docs/trailbound-skyreach.png)
+
+*Captured in Horizon with [Skyreach](mods/skyreach).*
 
 ## [Lifeline](mods/lifeline)
 
