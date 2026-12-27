@@ -76,11 +76,9 @@ impl EntityRenderLayer for Under {
                 };
                 let saddle =
                     team::saddle_name(driving.saddle()).map(|name| format!("saddle_{name}"));
-                let mut wears: Vec<&str> = saddle.iter().map(String::as_str).collect();
-                if mob_models::glowing(driving.mount) {
-                    wears.push("glowing_nose");
-                }
-                let mount = mob_models::draw_model("reindeer", draw, clip, seconds, &wears, "");
+                let wears: Vec<&str> = saddle.iter().map(String::as_str).collect();
+                let skin = mob_models::skin_of(driving.mount);
+                let mount = mob_models::draw_model("reindeer", draw, clip, seconds, &wears, &skin);
                 if let Ok(poses) = &mount {
                     super::traces::reins(draw, poses);
                 }
@@ -122,12 +120,7 @@ impl EntityRenderLayer for Under {
                     let step = seconds + i as f32 * 0.13;
                     draw.push();
                     draw.translate([(left / 16.0) as f32, 0.0, (ahead + front / 16.0) as f32]);
-                    let gear: &[&str] = if mob_models::glowing(mob) {
-                        &["harness", "glowing_nose"]
-                    } else {
-                        &["harness"]
-                    };
-                    let out = mob_models::draw_model(animal, draw, clip, step, gear, &skin);
+                    let out = mob_models::draw_model(animal, draw, clip, step, &["harness"], &skin);
                     draw.pop();
                     let poses = match out {
                         Ok(poses) => poses,

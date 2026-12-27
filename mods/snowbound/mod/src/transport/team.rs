@@ -239,18 +239,11 @@ fn dress(host: &mut dyn ServerHost, animal: EntityRef, harnessed: bool) {
     let saddle = saddle
         .and_then(|s| saddle_name(*Saddle::ALL.get(usize::from(s))?))
         .map(|s| format!("saddle_{s}"));
-    let mut wears: Vec<String> = saddle
+    let wears: Vec<String> = saddle
         .into_iter()
         .chain(harnessed.then(|| "harness".to_owned()))
         .collect();
     let _ = mob_models::look(host, animal, |look| {
-        if look
-            .wears
-            .as_ref()
-            .is_some_and(|w| w.iter().any(|name| name == "glowing_nose"))
-        {
-            wears.push("glowing_nose".into());
-        }
         look.wears = (!wears.is_empty()).then_some(wears)
     });
 }

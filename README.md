@@ -91,7 +91,9 @@ Open **Options → Mods → Sightline → Config** to make it yours.
 Raise huskies and reindeer, hitch a team and steer a sled over snow and ice.
 Bring a chest along or take a passenger.
 
-![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
+![Four harnessed huskies and a reindeer on a snowy shore](docs/snowbound.webp)
+
+*Captured in Horizon with [Skyreach](mods/skyreach).*
 
 ## [Christmas Friends & Foes](mods/christmasfriends)
 

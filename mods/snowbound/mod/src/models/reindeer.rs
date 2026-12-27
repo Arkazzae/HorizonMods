@@ -5,14 +5,13 @@ pub static REINDEER: Model = Model {
     scale: 1.0,
     lift: 0.0,
     pace: 1.83,
-    atlas: [5, 4],
-    glow_atlas: Some([2, 1]),
-    skins: &["default"],
-    quads: 1174,
+    atlas: [6, 5],
+    glow_atlas: Some([1, 1]),
+    skins: &["default", "umber", "frost"],
+    quads: 1130,
     options: &[
         Choice { name: "harness", on: false, bones: &[28] },
         Choice { name: "reins", on: false, bones: &[38, 39, 40, 41, 42, 43, 44, 45] },
-        Choice { name: "glowing_nose", on: false, bones: &[12] },
         Choice { name: "saddle_trapper", on: false, bones: &[29] },
         Choice { name: "saddle_festive", on: false, bones: &[30] },
         Choice { name: "saddle_pack", on: false, bones: &[31, 32] },
@@ -33,8 +32,8 @@ pub static REINDEER: Model = Model {
         Paint { tile: Some(2), game: None, glow: Glow::Never },
         Paint { tile: Some(3), game: None, glow: Glow::Never },
         Paint { tile: Some(4), game: None, glow: Glow::Never },
-        Paint { tile: None, game: None, glow: Glow::Full(0) },
-        Paint { tile: None, game: Some(("block/bone_block_side", 0xffffff)), glow: Glow::Never },
+        Paint { tile: Some(3), game: None, glow: Glow::Never },
+        Paint { tile: Some(19), game: None, glow: Glow::Never },
         Paint { tile: Some(5), game: None, glow: Glow::Never },
         Paint { tile: Some(6), game: None, glow: Glow::Never },
         Paint { tile: Some(7), game: None, glow: Glow::Never },
@@ -48,8 +47,17 @@ pub static REINDEER: Model = Model {
         Paint { tile: Some(15), game: None, glow: Glow::Never },
         Paint { tile: Some(16), game: None, glow: Glow::Never },
         Paint { tile: Some(17), game: None, glow: Glow::Never },
-        Paint { tile: None, game: None, glow: Glow::Full(1) },
+        Paint { tile: None, game: None, glow: Glow::Full(0) },
         Paint { tile: Some(18), game: None, glow: Glow::Never },
+        Paint { tile: Some(20), game: None, glow: Glow::Never },
+        Paint { tile: Some(21), game: None, glow: Glow::Never },
+        Paint { tile: Some(22), game: None, glow: Glow::Never },
+        Paint { tile: Some(23), game: None, glow: Glow::Never },
+        Paint { tile: Some(24), game: None, glow: Glow::Never },
+        Paint { tile: Some(25), game: None, glow: Glow::Never },
+        Paint { tile: Some(26), game: None, glow: Glow::Never },
+        Paint { tile: Some(27), game: None, glow: Glow::Never },
+        Paint { tile: Some(28), game: None, glow: Glow::Never },
     ],
     faces: &[
         Face { paint: 0, cut: Cut::Tiled }, // siersc_renifera
@@ -57,7 +65,7 @@ pub static REINDEER: Model = Model {
         Face { paint: 2, cut: Cut::Tiled }, // kopyto
         Face { paint: 3, cut: Cut::Tiled }, // cien
         Face { paint: 4, cut: Cut::Tiled }, // zab
-        Face { paint: 5, cut: Cut::Tiled }, // oko_krew
+        Face { paint: 5, cut: Cut::Tiled }, // charcoal nose
         Face { paint: 6, cut: Cut::Tiled }, // kosc
         Face { paint: 7, cut: Cut::Tiled }, // wstega
         Face { paint: 8, cut: Cut::Tiled }, // mosiadz
@@ -74,106 +82,108 @@ pub static REINDEER: Model = Model {
         Face { paint: 19, cut: Cut::Tiled }, // koc_nocny
         Face { paint: 20, cut: Cut::Tiled }, // latarnia_blok
         Face { paint: 21, cut: Cut::Tiled }, // calun
+        Face { paint: 22, cut: Cut::Window([0.0, 0.0, 8.0, 7.0]) }, // eyes
+        Face { paint: 23, cut: Cut::Window([0.0, 0.0, 7.0, 7.0]) }, // brow
+        Face { paint: 24, cut: Cut::Window([0.0, 0.0, 16.0, 11.0]) }, // coat
+        Face { paint: 25, cut: Cut::Window([0.0, 0.0, 7.0, 10.0]) }, // ruff
+        Face { paint: 26, cut: Cut::Window([0.0, 0.0, 4.0, 8.0]) }, // sock
+        Face { paint: 27, cut: Cut::Window([0.0, 0.0, 4.0, 3.0]) }, // ear
+        Face { paint: 28, cut: Cut::Tiled }, // antler tip
+        Face { paint: 29, cut: Cut::Tiled }, // back
+        Face { paint: 30, cut: Cut::Tiled }, // muzzle
     ],
     bones: &[
         Bone { name: "body", parent: None, pivot: [0.0, 20.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-5.0, 14.0, -11.0], to: [5.0, 25.0, 8.98], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
-            Cube { from: [-4.4, 12.6, -3.0], to: [4.4, 15.0, 9.0], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
-            Cube { from: [-4.4, 15.0, -11.8], to: [4.4, 23.6, -10.6], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
+            Cube { from: [-5.0, 14.0, -11.0], to: [5.0, 25.0, 9.0], grow: 0.0, faces: [29, 1, 24, 24, 0, 0] },
+            Cube { from: [-4.4, 12.85, -3.95], to: [4.4, 15.18, 8.85], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
+            Cube { from: [-4.45, 15.0, -11.77], to: [4.45, 23.0, -10.25], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
         ] },
         Bone { name: "leg_front_left", parent: Some(0), pivot: [3.2, 16.0, 6.4], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [1.3, 7.5, 4.3], to: [5.1, 18.0, 8.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+            Cube { from: [1.295, 7.36, 4.35], to: [5.105, 17.94, 8.45], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
         Bone { name: "lower_front_left", parent: Some(1), pivot: [3.2, 8.0, 6.4], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [1.8, 1.6, 5.0], to: [4.6, 8.6, 7.8], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
-            Cube { from: [1.4, 0.0, 4.6], to: [5.0, 2.2, 8.7], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [1.81, 1.68, 5.01], to: [4.59, 8.77, 7.79], grow: 0.0, faces: [0, 2, 26, 26, 26, 26] },
+            Cube { from: [1.56, 0.0, 4.68], to: [4.84, 2.17, 8.48], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
         ] },
         Bone { name: "leg_front_right", parent: Some(0), pivot: [-3.2, 16.0, 6.4], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-5.1, 7.5, 4.3], to: [-1.3, 18.0, 8.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+            Cube { from: [-5.105, 7.36, 4.35], to: [-1.295, 17.94, 8.45], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
         Bone { name: "lower_front_right", parent: Some(3), pivot: [-3.2, 8.0, 6.4], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-4.6, 1.6, 5.0], to: [-1.8, 8.6, 7.8], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
-            Cube { from: [-5.0, 0.0, 4.6], to: [-1.4, 2.2, 8.7], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-4.59, 1.68, 5.01], to: [-1.81, 8.77, 7.79], grow: 0.0, faces: [0, 2, 26, 26, 26, 26] },
+            Cube { from: [-4.84, 0.0, 4.68], to: [-1.56, 2.17, 8.48], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
         ] },
         Bone { name: "leg_back_left", parent: Some(0), pivot: [3.2, 16.0, -8.2], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [1.3, 7.5, -10.3], to: [5.1, 18.0, -6.1], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+            Cube { from: [1.295, 7.36, -10.25], to: [5.105, 17.94, -6.15], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
         Bone { name: "lower_back_left", parent: Some(5), pivot: [3.2, 8.0, -8.2], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [1.83, 1.63, -9.57], to: [4.57, 8.57, -6.83], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
-            Cube { from: [1.43, 0.03, -9.97], to: [4.97, 2.17, -5.93], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [1.81, 1.68, -9.59], to: [4.59, 8.77, -6.81], grow: 0.0, faces: [0, 2, 26, 26, 26, 26] },
+            Cube { from: [1.56, 0.0, -9.92], to: [4.84, 2.17, -6.12], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
         ] },
         Bone { name: "leg_back_right", parent: Some(0), pivot: [-3.2, 16.0, -8.2], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-5.1, 7.5, -10.3], to: [-1.3, 18.0, -6.1], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+            Cube { from: [-5.105, 7.36, -10.25], to: [-1.295, 17.94, -6.15], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
         Bone { name: "lower_back_right", parent: Some(7), pivot: [-3.2, 8.0, -8.2], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-4.57, 1.63, -9.57], to: [-1.83, 8.57, -6.83], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
-            Cube { from: [-4.97, 0.03, -9.97], to: [-1.43, 2.17, -5.93], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-4.59, 1.68, -9.59], to: [-1.81, 8.77, -6.81], grow: 0.0, faces: [0, 2, 26, 26, 26, 26] },
+            Cube { from: [-4.84, 0.0, -9.92], to: [-1.56, 2.17, -6.12], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
         ] },
         Bone { name: "tail", parent: Some(0), pivot: [0.0, 23.6, -11.0], shift: [0.0, 0.0, 0.0], turn: [24.0, 0.0, 0.0], cubes: &[
             Cube { from: [-1.6, 19.0, -13.4], to: [1.6, 24.0, -11.0], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
         ] },
-        Bone { name: "neck", parent: Some(0), pivot: [0.0, 21.0, 7.0], shift: [0.0, 0.0, 0.0], turn: [38.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-3.0, 19.0, 4.4], to: [3.0, 34.0, 10.6], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
-            Cube { from: [-3.7, 17.0, 7.4], to: [3.7, 30.0, 12.4], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
+        Bone { name: "neck", parent: Some(0), pivot: [0.0, 21.0, 7.0], shift: [0.0, 0.0, 0.0], turn: [32.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-3.275, 19.0, 4.175], to: [3.275, 33.95, 10.825], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+            Cube { from: [-3.615, 17.5, 6.485], to: [3.615, 30.7, 12.315], grow: 0.0, faces: [0, 1, 25, 25, 25, 1] },
         ] },
-        Bone { name: "head", parent: Some(10), pivot: [0.0, 33.0, 8.0], shift: [0.0, 0.0, 0.0], turn: [-26.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-3.1, 30.02, 4.6], to: [3.1, 36.0, 12.0], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
-            Cube { from: [-2.4, 30.0, 11.6], to: [2.4, 33.98, 18.0], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
-            Cube { from: [-3.4, 32.8, 9.0], to: [-2.6, 34.38, 10.8], grow: 0.0, faces: [3, 3, 3, 3, 3, 3] },
-            Cube { from: [-3.5, 34.0, 9.2], to: [-3.1, 34.4, 9.8], grow: 0.0, faces: [4, 4, 4, 4, 4, 4] },
-            Cube { from: [2.6, 32.8, 9.0], to: [3.4, 34.38, 10.8], grow: 0.0, faces: [3, 3, 3, 3, 3, 3] },
-            Cube { from: [3.1, 34.0, 9.2], to: [3.5, 34.4, 9.8], grow: 0.0, faces: [4, 4, 4, 4, 4, 4] },
-            Cube { from: [-1.5, 32.0, 17.6], to: [1.5, 34.0, 18.6], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+        Bone { name: "head", parent: Some(10), pivot: [0.0, 33.0, 8.0], shift: [0.0, 0.0, 0.0], turn: [-23.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-3.6, 29.3, 4.44], to: [3.6, 36.3, 12.32], grow: 0.0, faces: [0, 1, 22, 22, 23, 0] },
+            Cube { from: [-2.5, 29.84, 11.84], to: [2.5, 33.89, 17.0], grow: 0.0, faces: [30, 1, 30, 30, 30, 30] },
         ] },
-        Bone { name: "nose", parent: Some(11), pivot: [0.0, 33.0, 18.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-1.8, 31.7, 17.4], to: [1.8, 34.4, 19.4], grow: 0.0, faces: [5, 5, 5, 5, 5, 5] },
+        Bone { name: "nose", parent: Some(11), pivot: [0.0, 33.0, 16.97], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-1.98, 31.73, 16.065], to: [1.98, 33.98, 17.875], grow: 0.0, faces: [5, 5, 5, 5, 5, 5] },
         ] },
         Bone { name: "jaw", parent: Some(11), pivot: [0.0, 30.6, 11.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-1.9, 28.8, 10.6], to: [1.9, 30.4, 16.4], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
+            Cube { from: [-2.12, 28.87, 10.565], to: [2.12, 30.09, 16.375], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
         ] },
-        Bone { name: "ear_left", parent: Some(11), pivot: [2.8, 34.6, 6.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 20.0, 20.0], cubes: &[
-            Cube { from: [2.8, 33.6, 5.0], to: [7.4, 35.6, 6.4], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+        Bone { name: "ear_left", parent: Some(11), pivot: [2.95, 34.65, 6.12], shift: [0.0, 0.0, 0.0], turn: [0.0, 14.0, 19.0], cubes: &[
+            Cube { from: [2.66, 33.48, 5.375], to: [6.94, 36.04, 6.865], grow: 0.0, faces: [0, 0, 0, 0, 27, 0] },
         ] },
-        Bone { name: "ear_right", parent: Some(11), pivot: [-2.8, 34.6, 6.0], shift: [0.0, 0.0, 0.0], turn: [0.0, -20.0, -20.0], cubes: &[
-            Cube { from: [-7.4, 33.6, 5.0], to: [-2.8, 35.6, 6.4], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+        Bone { name: "ear_right", parent: Some(11), pivot: [-2.95, 34.65, 6.12], shift: [0.0, 0.0, 0.0], turn: [0.0, -14.0, -19.0], cubes: &[
+            Cube { from: [-6.94, 33.48, 5.375], to: [-2.66, 36.04, 6.865], grow: 0.0, faces: [0, 0, 0, 0, 27, 0] },
         ] },
-        Bone { name: "antler_left", parent: Some(11), pivot: [1.8, 35.6, 7.0], shift: [0.0, 0.0, 0.0], turn: [-34.0, 0.0, -26.0], cubes: &[
-            Cube { from: [1.0, 35.0, 6.2], to: [2.6, 46.0, 7.8], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "antler_left", parent: Some(11), pivot: [1.93, 35.63, 7.0], shift: [0.0, 0.0, 0.0], turn: [-28.0, 0.0, -32.0], cubes: &[
+            Cube { from: [0.93, 34.96, 6.0], to: [2.93, 43.63, 8.0], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
         ] },
-        Bone { name: "antler_right", parent: Some(11), pivot: [-1.8, 35.6, 7.0], shift: [0.0, 0.0, 0.0], turn: [-34.0, 0.0, 26.0], cubes: &[
-            Cube { from: [-2.6, 35.0, 6.2], to: [-1.0, 46.0, 7.8], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "antler_right", parent: Some(11), pivot: [-1.93, 35.63, 7.0], shift: [0.0, 0.0, 0.0], turn: [-28.0, 0.0, 32.0], cubes: &[
+            Cube { from: [-2.93, 34.96, 6.0], to: [-0.93, 43.63, 8.0], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
         ] },
-        Bone { name: "antler1_left", parent: Some(16), pivot: [1.8, 45.6, 7.0], shift: [0.0, 0.0, 0.0], turn: [58.0, 0.0, 14.0], cubes: &[
-            Cube { from: [1.1, 45.0, 6.3], to: [2.5, 55.0, 7.7], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "antler1_left", parent: Some(16), pivot: [1.93, 43.3, 7.0], shift: [0.0, 0.0, 0.0], turn: [52.0, 0.0, 16.0], cubes: &[
+            Cube { from: [1.05, 42.63, 6.12], to: [2.81, 50.53, 7.88], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
         ] },
-        Bone { name: "antler1_right", parent: Some(17), pivot: [-1.8, 45.6, 7.0], shift: [0.0, 0.0, 0.0], turn: [58.0, 0.0, -14.0], cubes: &[
-            Cube { from: [-2.5, 45.0, 6.3], to: [-1.1, 55.0, 7.7], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "antler1_right", parent: Some(17), pivot: [-1.93, 43.3, 7.0], shift: [0.0, 0.0, 0.0], turn: [52.0, 0.0, -16.0], cubes: &[
+            Cube { from: [-2.81, 42.63, 6.12], to: [-1.05, 50.53, 7.88], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
         ] },
-        Bone { name: "antler2_left", parent: Some(18), pivot: [1.8, 54.6, 7.0], shift: [0.0, 0.0, 0.0], turn: [22.0, 0.0, 20.0], cubes: &[
-            Cube { from: [1.3, 54.0, 6.5], to: [2.3, 60.0, 7.5], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "antler2_left", parent: Some(18), pivot: [1.93, 50.2, 7.0], shift: [0.0, 0.0, 0.0], turn: [23.0, 0.0, 28.0], cubes: &[
+            Cube { from: [1.25, 49.53, 6.32], to: [2.61, 54.43, 7.68], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
-        Bone { name: "antler2_right", parent: Some(19), pivot: [-1.8, 54.6, 7.0], shift: [0.0, 0.0, 0.0], turn: [22.0, 0.0, -20.0], cubes: &[
-            Cube { from: [-2.3, 54.0, 6.5], to: [-1.3, 60.0, 7.5], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "antler2_right", parent: Some(19), pivot: [-1.93, 50.2, 7.0], shift: [0.0, 0.0, 0.0], turn: [23.0, 0.0, -28.0], cubes: &[
+            Cube { from: [-2.61, 49.53, 6.32], to: [-1.25, 54.43, 7.68], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
-        Bone { name: "tine0_left", parent: Some(16), pivot: [1.8, 37.4, 7.4], shift: [0.0, 0.0, 0.0], turn: [78.0, 0.0, 6.0], cubes: &[
-            Cube { from: [1.2, 37.0, 6.8], to: [2.4, 45.0, 8.0], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
-            Cube { from: [0.6, 43.6, 6.9], to: [3.0, 45.6, 7.9], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "tine0_left", parent: Some(16), pivot: [1.93, 38.0, 7.44], shift: [0.0, 0.0, 0.0], turn: [78.0, 0.0, 4.0], cubes: &[
+            Cube { from: [1.19, 37.33, 6.7], to: [2.67, 43.33, 8.18], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
-        Bone { name: "tine0_right", parent: Some(17), pivot: [-1.8, 37.4, 7.4], shift: [0.0, 0.0, 0.0], turn: [78.0, 0.0, -6.0], cubes: &[
-            Cube { from: [-2.4, 37.0, 6.8], to: [-1.2, 45.0, 8.0], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
-            Cube { from: [-3.0, 43.6, 6.9], to: [-0.6, 45.6, 7.9], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "tine0_right", parent: Some(17), pivot: [-1.93, 38.0, 7.44], shift: [0.0, 0.0, 0.0], turn: [78.0, 0.0, -4.0], cubes: &[
+            Cube { from: [-2.67, 37.33, 6.7], to: [-1.19, 43.33, 8.18], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
-        Bone { name: "tine1_left", parent: Some(18), pivot: [1.8, 49.0, 7.0], shift: [0.0, 0.0, 0.0], turn: [-62.0, 0.0, 10.0], cubes: &[
-            Cube { from: [1.3, 48.6, 6.5], to: [2.3, 55.0, 7.5], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "tine1_left", parent: Some(18), pivot: [1.93, 45.4, 7.0], shift: [0.0, 0.0, 0.0], turn: [-62.0, 0.0, 9.0], cubes: &[
+            Cube { from: [1.25, 44.73, 6.32], to: [2.61, 50.33, 7.68], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
-        Bone { name: "tine1_right", parent: Some(19), pivot: [-1.8, 49.0, 7.0], shift: [0.0, 0.0, 0.0], turn: [-62.0, 0.0, -10.0], cubes: &[
-            Cube { from: [-2.3, 48.6, 6.5], to: [-1.3, 55.0, 7.5], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "tine1_right", parent: Some(19), pivot: [-1.93, 45.4, 7.0], shift: [0.0, 0.0, 0.0], turn: [-62.0, 0.0, -9.0], cubes: &[
+            Cube { from: [-2.61, 44.73, 6.32], to: [-1.25, 50.33, 7.68], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
-        Bone { name: "tine2_left", parent: Some(18), pivot: [1.8, 53.0, 7.0], shift: [0.0, 0.0, 0.0], turn: [-50.0, 0.0, -20.0], cubes: &[
-            Cube { from: [1.4, 52.6, 6.6], to: [2.2, 58.0, 7.4], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "tine2_left", parent: Some(18), pivot: [1.93, 49.1, 7.0], shift: [0.0, 0.0, 0.0], turn: [-47.0, 0.0, -16.0], cubes: &[
+            Cube { from: [1.295, 48.43, 6.365], to: [2.565, 53.03, 7.635], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
-        Bone { name: "tine2_right", parent: Some(19), pivot: [-1.8, 53.0, 7.0], shift: [0.0, 0.0, 0.0], turn: [-50.0, 0.0, 20.0], cubes: &[
-            Cube { from: [-2.2, 52.6, 6.6], to: [-1.4, 58.0, 7.4], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        Bone { name: "tine2_right", parent: Some(19), pivot: [-1.93, 49.1, 7.0], shift: [0.0, 0.0, 0.0], turn: [-47.0, 0.0, 16.0], cubes: &[
+            Cube { from: [-2.565, 48.43, 6.365], to: [-1.295, 53.03, 7.635], grow: 0.0, faces: [28, 28, 28, 28, 28, 28] },
         ] },
         Bone { name: "harness", parent: Some(0), pivot: [0.0, 24.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
             Cube { from: [-5.3, 13.8, 5.6], to: [5.3, 25.3, 7.2], grow: 0.0, faces: [7, 7, 7, 7, 7, 7] },

@@ -41,30 +41,27 @@ impl Kind {
     }
 }
 
-pub fn coats() -> &'static [&'static str] {
-    Model::find("husky").unwrap().skins
+impl Kind {
+    pub fn coats(self) -> &'static [&'static str] {
+        Model::find(self.id().split_once(':').unwrap().1)
+            .unwrap()
+            .skins
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Genes {
     pub pace: f32,
-    pub nose: bool,
     pub coat: usize,
 }
 impl Genes {
     pub fn wild(kind: Kind, rng: &mut Rng) -> Self {
         Self {
             pace: rng.range(0.86, 1.06),
-            nose: kind == Kind::Reindeer && rng.chance(0.01),
-            coat: rng.below(coats().len()),
+            coat: rng.below(kind.coats().len()),
         }
     }
     fn inherit(self, other: Self, rng: &mut Rng) -> Self {
         let pace = (self.pace + other.pace) * 0.5 + rng.range(-0.04, 0.04);
-        let chance = match (self.nose, other.nose) {
-            (true, true) => 1.0,
-            (false, false) => 0.01,
-            _ => 0.5,
-        };
         Self {
             pace: if pace > 1.18 {
                 2.36 - pace
@@ -73,7 +70,6 @@ impl Genes {
             } else {
                 pace
             },
-            nose: rng.chance(chance),
             coat: if rng.chance(0.5) {
                 self.coat
             } else {
@@ -107,11 +103,7 @@ impl Default for State {
             rest: 0,
             fur: 0,
             stay: false,
-            genes: Genes {
-                pace: 1.,
-                coat: 0,
-                nose: false,
-            },
+            genes: Genes { pace: 1., coat: 0 },
         }
     }
 }
@@ -159,7 +151,7 @@ impl State {
         self.love = now + 30 * SECOND;
         Ok("love")
     }
-    pub fn mate(&mut self, other: &mut Self, kind: Kind, now: i64, rng: &mut Rng) -> Option<Self> {
+    pub fn mate(&mut self, other: &mut Self, now: i64, rng: &mut Rng) -> Option<Self> {
         if self.owner.is_none()
             || self.owner != other.owner
             || [&*self, &*other]
@@ -168,8 +160,7 @@ impl State {
         {
             return None;
         }
-        let mut genes = self.genes.inherit(other.genes, rng);
-        genes.nose &= kind == Kind::Reindeer;
+        let genes = self.genes.inherit(other.genes, rng);
         for parent in [&mut *self, other] {
             parent.love = 0;
             parent.rest = now + 5 * MINUTE;
@@ -204,10 +195,10 @@ mod tests {
             let mut b = a;
             b.owner = Some(2);
             let mut rng = Rng::new(1);
-            assert!(a.mate(&mut b, kind, t, &mut rng).is_none());
+            assert!(a.mate(&mut b, t, &mut rng).is_none());
             b.owner = Some(1);
-            let mut pup = a.mate(&mut b, kind, t, &mut rng).unwrap();
-            assert!(a.mate(&mut b, kind, t, &mut rng).is_none());
+            let mut pup = a.mate(&mut b, t, &mut rng).unwrap();
+            assert!(a.mate(&mut b, t, &mut rng).is_none());
             assert!(a.feed(kind, 1, food, t + MINUTE, false, 2).is_err());
             assert!(!pup.rideable(1, t));
             assert_eq!(pup.feed(kind, 1, food, t, false, 3), Ok("grow"));
@@ -215,6 +206,20 @@ mod tests {
             assert!(pup.rideable(1, t + 18 * MINUTE));
         }
     }
+    #[test]
+    fn calves_inherit_only_natural_coats() {
+        let mut rng = Rng::new(8);
+        let mut seen = [false; 3];
+        for _ in 0..256 {
+            let a = Genes::wild(Kind::Reindeer, &mut rng);
+            let b = Genes::wild(Kind::Reindeer, &mut rng);
+            let calf = a.inherit(b, &mut rng);
+            assert!([a.coat, b.coat].contains(&calf.coat));
+            seen[calf.coat] = true;
+        }
+        assert!(seen.into_iter().all(|s| s));
+    }
+
     #[test]
     fn pups_inherit_parent_coat_and_bounded_pace() {
         let mut rng = Rng::new(10);

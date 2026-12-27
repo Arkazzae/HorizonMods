@@ -69,11 +69,6 @@ pub struct Paint {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Glow {
     Never,
-    /// Never darker than at this light level.
-    Shine {
-        tile: u16,
-        level: u8,
-    },
     /// Full light.
     Full(u16),
     /// The game's own texture at full light.
@@ -170,9 +165,9 @@ impl Model {
         shown
     }
 
-    /// Path of a picture inside the namespace, without the extension: `entity/husky_grey_glow`.
+    /// The night saddle and sleigh lanterns use the same light map on every coat.
     pub fn texture(&self, skin: usize, glow: bool) -> String {
-        let skin = if skin == 0 {
+        let skin = if glow || skin == 0 {
             String::new()
         } else {
             format!("_{}", self.skins[skin])
@@ -193,3 +188,31 @@ mod reindeer;
 #[rustfmt::skip]
 mod sled;
 pub static MODELS: [&Model; 3] = [&husky::HUSKY, &reindeer::REINDEER, &sled::SLED];
+
+#[test]
+fn animals_keep_their_gear_and_natural_colours() {
+    for animal in [&husky::HUSKY, &reindeer::REINDEER] {
+        assert_eq!(animal.mesh().len(), animal.quads, "{}", animal.id);
+        let gear = animal.bone("harness").unwrap();
+        assert!(!animal.shown(0)[gear]);
+        assert!(animal.shown(animal.option("harness").unwrap())[gear]);
+        for face in animal.faces {
+            let paint = &animal.paints[face.paint as usize];
+            if let Some(tile) = paint.tile {
+                assert!((tile as usize) < (animal.atlas[0] * animal.atlas[1]) as usize);
+            }
+        }
+    }
+    let deer = &reindeer::REINDEER;
+    let nose = deer.bone("nose").unwrap();
+    assert!(deer.shown(0)[nose]);
+    assert!(deer.option("glowing_nose").is_none());
+    for face in deer.bones[nose].cubes[0].faces {
+        let paint = &deer.paints[deer.faces[face as usize].paint as usize];
+        assert_eq!(paint.glow, Glow::Never);
+        assert_eq!(paint.tile, Some(3));
+    }
+    for i in 0..deer.skins.len() {
+        assert_eq!(deer.texture(i, true), "entity/reindeer_glow");
+    }
+}

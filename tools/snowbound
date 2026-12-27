@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+node mods/snowbound/design/coats.mjs
 cd mods/snowbound/mod
 case ${1:-pack} in
   test)

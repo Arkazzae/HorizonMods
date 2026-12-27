@@ -35,7 +35,6 @@ impl State {
             ("fur".into(), Tag::Long(self.fur)),
             ("stay".into(), Tag::Long(self.stay.into())),
             ("coat".into(), Tag::Long(self.genes.coat as i64)),
-            ("nose".into(), Tag::Long(self.genes.nose.into())),
             ("pace".into(), Tag::Float(self.genes.pace.to_bits())),
         ]);
         if let Some(owner) = self.owner {
@@ -60,8 +59,7 @@ impl State {
             fur: num("fur"),
             stay: num("stay") != 0,
             genes: Genes {
-                coat: num("coat") as usize % coats().len(),
-                nose: num("nose") != 0,
+                coat: num("coat") as usize,
                 pace: nbt::float(data, "pace")
                     .ok()
                     .filter(|x| (0.82..=1.18).contains(x))
@@ -124,15 +122,9 @@ fn apply(host: &mut dyn ServerHost, e: EntityRef, kind: Kind, s: State, now: i64
         }
     }
     let _ = mob_models::look(host, e, |look| {
-        if kind == Kind::Husky {
-            look.skin = coats()[s.genes.coat].into();
-        }
-        if s.genes.nose {
-            let wears = look.wears.get_or_insert_default();
-            if !wears.iter().any(|s| s == "glowing_nose") {
-                wears.push("glowing_nose".into());
-            }
-        }
+        // Old reindeer saves contain an unused dog coat index.
+        let coats = kind.coats();
+        look.skin = coats.get(s.genes.coat).unwrap_or(&coats[0]).to_string();
     });
 }
 
@@ -450,7 +442,7 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
             continue;
         }
         let mut rng = Rng::new(now as u64 ^ u64::from(a.id()));
-        let Some(child) = first.mate(&mut second, kind, now, &mut rng) else {
+        let Some(child) = first.mate(&mut second, now, &mut rng) else {
             continue;
         };
         let Some(e) = spawn(host, level, kind, at) else {
@@ -482,9 +474,12 @@ fn saves_family_across_reload() {
         stay: true,
         genes: Genes {
             pace: 1.04,
-            nose: true,
             coat: 6,
         },
     };
-    assert_eq!(State::decode(&s.encode()), s);
+    let mut legacy = s.encode();
+    legacy.insert("nose".into(), Tag::Long(1));
+    let restored = State::decode(&legacy);
+    assert_eq!(restored, s);
+    assert!(!restored.encode().contains_key(&"nose".into()));
 }

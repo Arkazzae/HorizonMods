@@ -2,7 +2,9 @@
 
 Ride a sled downhill, hitch four huskies to a dog sled or take a reindeer out with a saddle or sled. The host and all players need Snowbound for Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`. It runs independently of Merry Christmas Craft and uses its own entity and item IDs. Existing animals in a Merry Christmas Craft world stay with that mod.
 
-![Four harnessed huskies and a reindeer with two sleds in the snow](../../docs/snowbound.png)
+![Four harnessed huskies and a reindeer on a snowy shore](../../docs/snowbound.webp)
+
+*Captured in Horizon with [Skyreach](../skyreach).*
 
 ## Raise a team
 
@@ -15,7 +17,7 @@ Look for animals on open snow in the Overworld or use the spawn eggs in Creative
 
 Craft four portions of dog food from a fish and wheat. Right-click a tamed animal with an empty hand to switch between following and staying. Adult reindeer also give fur every 5–8 minutes. Sneak to skip brushing an unsaddled reindeer. Use a bucket for milk.
 
-Food heals an injured pet first. Feed two healthy adult pets of the same species and owner near each other to breed them. Unharness them first. Parents rest for five minutes. Young animals grow up in 20 minutes and each meal takes two minutes off the clock. Puppies inherit one parent's coat. The seven coats are black, grey, red, white, cream, chocolate and silver.
+Food heals an injured pet first. Feed two healthy adult pets of the same species and owner near each other to breed them. Unharness them first. Parents rest for five minutes. Young animals grow up in 20 minutes and each meal takes two minutes off the clock. Puppies and calves inherit a coat from one parent. Huskies come in black, grey, red, white, cream, chocolate and silver. Reindeer have chestnut, umber or frosty coats. All have a dark nose, including animals from older saves.
 
 ## Hitch and ride
 
@@ -30,7 +32,7 @@ The animals run in formation. The visible chain links and reins sag and swing un
 
 ## Build and test
 
-Install Rust 1.99.1 and the Horizon mod SDK tools for the pinned nightly. From the repository root, run the following commands. The first build fetches the SDK and checks the package.
+Install Node.js 24 or later, Rust 1.99.1 and the Horizon mod SDK tools for the pinned nightly. From the repository root, run the following commands. The first build fetches the SDK and checks the package.
 
 ```sh
 tools/snowbound pack

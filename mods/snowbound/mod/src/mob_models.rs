@@ -593,13 +593,9 @@ enum Paper {
 enum Light {
     /// The light of the place where the mob stands.
     Place,
-    /// Never darker than this level. From [`STRONG`] on it is equally bright from every side.
-    AtLeast(u8),
     Full,
 }
 
-/// Light level from which a glowing face outshines the shadows on it: crystals do, ice doesn't.
-const STRONG: u8 = 10;
 
 impl Puppet {
     fn new(model: &'static Model) -> Self {
@@ -634,7 +630,6 @@ impl Puppet {
             }
             match paint.glow {
                 Glow::Never | Glow::Game => {}
-                Glow::Shine { tile, level } => put(Paper::Glow, Light::AtLeast(level), glow(tile)),
                 Glow::Full(tile) => put(Paper::Glow, Light::Full, glow(tile)),
             }
         }
@@ -677,10 +672,6 @@ impl Puppet {
         {
             match sheet.light {
                 Light::Full => draw.unlit(true),
-                Light::AtLeast(level) => {
-                    draw.set_light(place & 0xff | (place >> 8).max(u32::from(level) * 16) << 8);
-                    draw.set_shade(level < STRONG);
-                }
                 Light::Place => {}
             }
             pose(&mut sheet.tree, &mut sheet.bones.iter(), poses, shown);
@@ -788,12 +779,4 @@ fn multiply(a: u32, b: u32) -> u32 {
         .iter()
         .map(|shift| ((a >> shift & 255) * (b >> shift & 255) / 255) << shift)
         .sum()
-}
-
-pub(super) fn glowing(mob: u32) -> bool {
-    stage()
-        .looks
-        .get(&mob)
-        .and_then(|l| l.wears.as_ref())
-        .is_some_and(|w| w.iter().any(|name| name == "glowing_nose"))
 }
