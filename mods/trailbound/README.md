@@ -110,15 +110,28 @@ Creative travel is free.
 ### Teleport permissions
 
 Hold any Meeting Crystal, aim into the air and **sneak + right-click**.
-New requests appear at the top with a countdown. Click **Accept** or
-**Decline** to answer. Click **Revoke** beside an allowed visitor to stop
-future visits, even while they are offline. Use the mouse wheel or arrow
-buttons to change pages. Press **Esc** or **Done** to close the screen.
+The **My visitors** tab shows who can teleport to you. New requests
+appear at the top with a countdown. Click **Accept** or **Decline** to
+answer. Click **Revoke** beside a visitor to stop future visits, even
+while they are offline.
 
 ![The teleport permissions screen with a pending request and an allowed visitor on a LAN server](../../docs/trailbound-permissions.png)
 
-The crystal remembers its destination. Your permissions belong to you and
-apply to all Meeting Crystals. Both survive reconnects and world restarts.
+### Choose a destination
+
+Open **Destinations** to see who you can visit. The list updates while
+you browse. It shows available players in your dimension who have already
+given you permission.
+
+Click **Select** beside a name to set the destination of the crystal in
+your hand. Switching targets costs nothing. Close the screen with **Done**
+or **Esc**, then right-click to start the three-second countdown.
+
+![The Destinations tab with one available player and one selected as the current target](../../docs/trailbound-destinations.png)
+
+Press **Tab** to switch tabs. Use the mouse wheel or arrow buttons to
+change pages. Each crystal remembers its own target. Your permissions
+apply to all your crystals and survive reconnects and world restarts.
 Giving someone your crystal only lets them travel if they have permission.
 
 ## Backpacks
@@ -191,10 +204,15 @@ move the destination player during the countdown. Check the arrival spot
 and the two-pearl cost. Repeat and click **Revoke** during the countdown.
 Check that the visitor stays put and keeps both pearls.
 
+Have two players allow visits from the same friend. Select each player
+in **Destinations** and check the tooltip, the pearl count and a second
+crystal in the hotbar. Disconnect one player with the list open and
+confirm they disappear until they reconnect.
+
 The screenshots were captured in Creative and Survival with the native development
 client on Horizon `0342a42` for Minecraft 26.4.1. The multiplayer screenshots
-show a reconnected client, a Meeting Crystal request and the permissions
-screen in a LAN world.
+show a reconnected client, a Meeting Crystal request and both crystal
+tabs in a LAN world.
 
 The models, stencils and equipment logic were adapted from the author's
 MerryChristmasCraft project.
