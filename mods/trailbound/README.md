@@ -73,18 +73,23 @@ ingot. Right-click a Trailbound signpost or mine arrow to save it and make
 it your current destination. Each crystal keeps its own list. Clicking the
 same sign again selects it without adding a duplicate.
 
-**Sneak and right-click in the air** to open the list. Click the **feather**
-beside a sign to give it a name like *Old Shaft*. The name belongs to this
-crystal. Other crystals and the sign in the world stay unchanged.
+**Sneak and right-click in the air** to open the list. Click the **icon**
+or the **feather** beside a sign to edit its name and icon. The changes
+belong to this crystal. Other crystals and the sign in the world stay
+unchanged.
 
-![Three mines saved on one Return Crystal, with Old Shaft selected](../../docs/trailbound-return-list.png)
+![Iron, diamond and gold icons distinguish three mines on one Return Crystal](../../docs/trailbound-return-list.png)
 
-Type up to 32 characters. Press **Enter** or click **Save** to keep the
-name, or press **Esc** to cancel. Save an empty field to restore the
-default name. Hover over a name in the list to see the full text and
-the original sign type.
+Choose one of ten resource icons. For example, give *Old Shaft* a diamond
+and *Gold Ravine* a gold ingot. You can change the icon without renaming
+the sign. Picking an icon costs no items.
 
-![Renaming a mine with its coordinates visible above the text field](../../docs/trailbound-rename.png)
+![Editing Old Shaft with the diamond selected in the icon row](../../docs/trailbound-rename.png)
+
+Type up to 32 characters for the name. To restore the defaults, pick the
+first icon or clear the name field. Press **Enter** or click **Save** to
+keep your changes, or press **Esc** to cancel. Hover over a custom name
+in the list to see the full text and the original sign type.
 
 Click **Select** to switch destinations for free, then close the list
 with **Done** or **Esc**. The crystal's tooltip shows the selected name
@@ -103,8 +108,8 @@ must still be there, in the same dimension, with room to stand nearby.
   Each successful return then uses one Ender Pearl from your inventory.
 - A cancelled or failed return costs nothing. Creative players travel for free.
 
-Saved names, destinations and the selection survive reconnects and world
-restarts. Crystals from older worlds start with their original sign selected.
+The list, names, icons and selection survive reconnects and world restarts.
+Crystals from older worlds start with their original sign selected.
 
 ![A player arrives at a hand-drawn mountain sign with an enchanted Return Crystal](../../docs/trailbound-crystal.png)
 
@@ -219,12 +224,12 @@ and reconnect. Check the tooltip, use the crystal and count the remaining
 pearls. Repeat after restarting the host. Disconnect during the countdown
 to check that the return is cancelled and costs nothing.
 
-Save three mine signs and give each a different name. Link the first sign
-again and confirm it keeps its name. Check the same sign on a second
-crystal. After a restart, select the second mine by name and return to it.
-Verify that all three names remain on the enchanted crystal. Remove the
-selected entry and check that right-clicking cannot send you to a different
-sign until you select one.
+Save three mine signs and give each a different name and icon. Link the
+first sign again and confirm it keeps both. Check the same sign on a second
+crystal. After a restart, select the diamond mine and return to it. Verify
+that all three icons remain on the enchanted crystal. Reset one icon and
+confirm its name stays unchanged. Remove the selected entry and check that
+right-clicking cannot send you to a different sign until you select one.
 
 Open permissions on one Survival client and send a request from another.
 Accept the request in the open screen. Restart the host, then
