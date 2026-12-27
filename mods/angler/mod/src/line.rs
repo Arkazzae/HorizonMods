@@ -1,10 +1,7 @@
 //! Attach the line to the last guide in the active camera view.
-use crate::gear;
+use crate::rod::DEPTH;
 use mod_api::*;
 
-// Vanilla hand origin plus the common guide offset in design/game.mjs.
-const DEPTH: f32 = 0.72 + 7. / 16.;
-const HEIGHT: f32 = -0.52 + 7. / 16.;
 const HAND_FOV: f32 = 70.;
 
 fn side(h: &dyn ClientHost) -> f32 {
@@ -50,28 +47,6 @@ fn swing_ray([x, y]: [f32; 2], yaw: f32, pitch: f32, amount: f32) -> [f32; 2] {
     [dot(right) / depth, dot(up) / depth]
 }
 
-fn guide(swing: f32, amount: f32, side: f32) -> [f32; 3] {
-    let root = swing.sqrt() * std::f32::consts::PI;
-    let arc = swing * std::f32::consts::PI;
-    let (s, c) = (-45f32).to_radians().sin_cos();
-    let (x, y, z) = (-s * 7. / 16., 7. / 16., -c * 7. / 16.);
-    let (s, c) = (-80. * amount).to_radians().sin_cos();
-    let (y, z) = (y * c - z * s, z * c + y * s);
-    let (s, c) = (-20. * amount).to_radians().sin_cos();
-    let (x, y) = (x * c - y * s, x * s + y * c);
-    let (s, c) = (45. - 20. * (swing * arc).sin()).to_radians().sin_cos();
-    [
-        side * (0.56 - 0.4 * amount + x * c + z * s),
-        -0.52 + 0.2 * (2. * root).sin() + y,
-        -0.72 - 0.2 * arc.sin() + z * c - x * s,
-    ]
-}
-
-/// The last guide of a rod in the hand, before the hand is moved to the line.
-pub fn tip(swing: f32, side: f32) -> [f32; 3] {
-    guide(swing, (swing.sqrt() * std::f32::consts::PI).sin(), side)
-}
-
 // Match the arm smoothing used by the local player. The line itself
 // follows the camera immediately, so undo sway only with the line out.
 #[derive(Clone, Copy, Default)]
@@ -101,46 +76,32 @@ impl HandView {
     }
 }
 
-pub fn hand(
-    h: &dyn ClientHost,
-    e: &mut RenderHandEvent<'_, '_>,
-    view: HandView,
-    swing: Option<f32>,
-) {
-    let Some(stack) = e.render.stack else { return };
-    if e.render.hand != Hand::Main || gear::rod(&stack.item().id(h).to_string()).is_none() {
-        return;
+/// Where the line begins, in the space of the hands. `partial` is given when the line is out: the hands lag behind the
+/// view, and the line does not.
+pub fn start(h: &dyn ClientHost, side: f32, swing: f32, partial: Option<f32>) -> Option<[f32; 3]> {
+    let camera = h.camera()?;
+    let mut target = origin(h, side)?;
+    if swing > 0. {
+        let amount = (swing.sqrt() * std::f32::consts::PI).sin();
+        target = swing_ray(target, camera.yaw, camera.pitch, amount);
     }
-    let side = side(h);
-    let Some([x, y]) = origin(h, side) else {
-        return;
-    };
-    let Some(camera) = h.camera() else { return };
     let zoom = half_height(HAND_FOV) / half_height(camera.fov_degrees);
-    let mut target = [x, y];
-    let mut eye = [side * 0.56, HEIGHT, -DEPTH];
-    if swing.is_some() || e.render.swing > 0. && h.client_session().client_fishing_hook().is_some()
-    {
-        let amount = (e.render.swing.sqrt() * std::f32::consts::PI).sin();
-        // Use the same sample the world pass just used for the line.
-        let progress = swing.unwrap_or(e.render.swing);
-        target = swing_ray(
-            target,
-            camera.yaw,
-            camera.pitch,
-            (progress.sqrt() * std::f32::consts::PI).sin(),
-        );
-        eye = guide(e.render.swing, amount, side);
+    let mut at = [target[0] * zoom, target[1] * zoom, -1.];
+    if let Some(partial) = partial {
+        at = crate::client::view().compensate(at, [camera.yaw, camera.pitch], partial);
     }
-    let desired = [target[0] * zoom * DEPTH, target[1] * zoom * DEPTH, -DEPTH];
-    let desired = if swing.is_some() {
-        view.compensate(desired, [camera.yaw, camera.pitch], e.render.partial)
-    } else {
-        desired
-    };
-    for ((offset, target), guide) in e.render.translation.iter_mut().zip(desired).zip(eye) {
-        *offset += target - guide
-    }
+    let far = (-at[2]).max(0.25);
+    Some(at.map(|v| v / far * DEPTH))
+}
+
+/// Where a place in the world is in the space of the hands, which have a field of view of their own.
+pub fn in_view(h: &dyn ClientHost, at: [f64; 3]) -> Option<[f32; 3]> {
+    let camera = h.camera()?;
+    let zoom = half_height(HAND_FOV) / half_height(camera.fov_degrees);
+    let way: [f32; 3] = std::array::from_fn(|i| (at[i] - camera.position[i]) as f32);
+    let [x, y, z]: [f32; 3] =
+        std::array::from_fn(|k| (0..3).map(|i| camera.view[4 * i + k] * way[i]).sum());
+    Some([x * zoom, y * zoom, z])
 }
 
 // The held item follows the animated arm, while the head can turn independently.
@@ -230,14 +191,8 @@ mod tests {
         }
     }
     #[test]
-    fn swing_returns_the_eye_to_the_line_in_both_hands() {
+    fn a_line_without_a_swing_starts_at_the_same_place_of_the_screen() {
         for side in [-1., 1.] {
-            for progress in [0., 1.] {
-                let eye = guide(progress, 0., side);
-                for (got, want) in eye.into_iter().zip([side * 0.56, HEIGHT, -DEPTH]) {
-                    assert!((got - want).abs() < 1e-5)
-                }
-            }
             for (aspect, fov) in [(16. / 9., 90.), (4. / 3., 70.), (21. / 9., 100.)] {
                 let r = ray(aspect, side, fov);
                 let at = swing_ray(r, 89., -40., 0.);

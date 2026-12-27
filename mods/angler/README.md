@@ -91,7 +91,8 @@ na zewnętrzne wyspy. Gdy masz oba gatunki, zarzuć wędkę pustki poza
 krawędź, tak aby pod spławikiem nie było bloków.
 
 Wędka ma własny spławik 3D i haczyk. W widoku z pierwszej osoby kołysze się
-na żyłce, gdy się obracasz, idziesz lub skaczesz. Kolor zależy od wędki. W Netherze
+na żyłce, gdy się obracasz, idziesz lub skaczesz. Wędka ugina się pod naprężeniem,
+a podczas holu druga ręka kręci korbką kołowrotka. Kolor zależy od wędki. W Netherze
 łowisz z bazaltową boją, na wodach Endu ze spławikiem perłowym, a nad
 pustką z kotwicą z dwoma kryształami. Przy braniu spławik zanurza się
 i błyska. Modele po zarzuceniu są widoczne lokalnie dla łowiącego gracza.
@@ -223,6 +224,8 @@ krajobrazy i bazę renderera wokseli. Nazwy i opisy pochodzą z
 `tools/content/imported/fishing.json`, długości z `art/vibe/ryby.js`.
 Animacja otwierania albumu i jej dźwięki także pochodzą z MCC
 (`mod/src/arms/src/tools.rs` i `mod/src/glue/tools/draw.rs`).
+Ruch wędki, kołowrotka i spławika w dłoni pochodzi z `mod/src/arms/src/rod.rs`
+i `mod/src/glue/fishing/rod.rs`.
 Cztery nowe ikony ryb w `fish.js` to pstrąg tęczowy, karp magmowy, płaszczka
 dusz i koi pustki. Wymiary panelu, lampki, żyłka i ruch
 cienia ryby w `hud.js` i `mod/src/panel.rs` pochodzą z

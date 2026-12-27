@@ -8,10 +8,10 @@ mod album;
 mod arm_pose;
 mod bobber;
 mod client;
-mod dangle;
 mod fight;
 mod fish;
 mod habitat;
+mod hold;
 mod mob_models;
 mod models;
 mod nbt;
@@ -27,6 +27,7 @@ mod plaque;
 mod records;
 mod reel;
 mod rng;
+mod rod;
 mod rules;
 mod server;
 mod tuning;
@@ -66,11 +67,11 @@ impl Hooks for Angler {
     }
     fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
         album::declare(e);
-        dangle::declare(e)
+        hold::declare(e)
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         album::load(host);
-        dangle::load(host);
+        hold::load(host);
         mob_models::load_clips(host)
     }
     fn client_resources_reloaded(
@@ -79,7 +80,7 @@ impl Hooks for Angler {
         _: &mut ClientResourcesReloadedEvent,
     ) {
         album::load(host);
-        dangle::load(host);
+        hold::load(host);
         mob_models::load_clips(host)
     }
     fn register_entity_renderers(
@@ -99,19 +100,19 @@ impl Hooks for Angler {
         {
             client::track_view(rotation);
             album::tick(h);
-            dangle::tick(h, e.player);
+            hold::tick(h, e.player);
         }
     }
     // Before mods that draw held food, so that the open album can put it away.
     #[listener(priority = 100)]
     fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
-        client::hand(h, e);
-        let equip = e.render.equip;
-        let flow = album::render(h, e);
-        if matches!(flow, Flow::Continue) {
-            dangle::draw(h, e, equip)
+        let thrown = client::swung(e);
+        for draw in [album::render, hold::helps] {
+            if matches!(draw(h, e), Flow::Cancel) {
+                return Flow::Cancel;
+            }
         }
-        flow
+        hold::render(h, e, thrown)
     }
     fn render_player_post(&self, h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         if e.who.local && !h.camera_type().is_first_person() {
@@ -137,6 +138,7 @@ impl Hooks for Angler {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         server::register(r);
         plaque::register(r);
+        hold::register(r);
         shoal::encounters::register(r);
         let mut payloads = r.payload_handlers();
         let mut view = payloads.registrar("2");
@@ -255,7 +257,7 @@ impl Hooks for Angler {
     ) {
         client::reset();
         album::reset();
-        dangle::reset();
+        hold::reset();
         plaque::reset()
     }
 }

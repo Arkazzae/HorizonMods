@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 
 const path = (file) => new URL('../mod/' + file, import.meta.url);
 const read = (file) => JSON.parse(readFileSync(path(file + '.json'), 'utf8'));
@@ -156,4 +157,41 @@ test('a diver pick keeps iron tool properties and two teeth pay for one upgrade'
     'minecraft:iron_pickaxe', 'angler:shark_tooth', 'angler:shark_tooth', 'minecraft:prismarine_shard',
   ]);
   assert.equal(read(data + 'horizon/item/glow_fish_bucket').max_stack_size, 1);
+});
+
+test('the line along the rod is white all over, so that the game can tint it', () => {
+  const { textures } = read(assets + 'models/gear/rod_line');
+  const png = readFileSync(path(assets + 'textures/' + textures.line.slice(7) + '.png'));
+  const pixels = inflateSync(png.subarray(41, -16));
+  for (let y = 0; y < 16; y++) assert.ok(pixels.subarray(65 * y + 1, 65 * (y + 1)).every((v) => v === 255));
+});
+
+test('each rod has every part that bends or turns, and its links meet', () => {
+  const chain = ['thick_eye', 'thick', 'thin_eye', 'thin', 'thin_eye', 'thin', 'thin_eye', 'tip'];
+  const span = (elements, axis) => [
+    Math.min(...elements.map((el) => el.from[axis])),
+    Math.max(...elements.map((el) => el.to[axis])),
+  ];
+  for (const i of rods.keys()) {
+    const part = (name) => {
+      const { textures, elements } = read(assets + 'models/gear/rod_' + i + '_' + name);
+      assert.ok(elements.length > 0, i + ' ' + name);
+      for (const { from, to, faces } of elements) {
+        assert.ok(from.every((n, axis) => n < to[axis]), i + ' ' + name);
+        for (const { texture, uv } of Object.values(faces)) {
+          assert.ok(textures[texture.slice(1)]);
+          assert.ok(uv.every((n) => n >= 0 && n <= 16));
+        }
+      }
+      return elements;
+    };
+    assert.ok(span(part('butt'), 1)[1] >= 11 - 1e-6);
+    for (const name of ['reel', 'spool']) assert.ok(span(part(name), 2)[1] > 10);
+    const [right, left] = ['crank', 'crank_left'].map((name) => span(part(name), 0));
+    assert.deepEqual(left, [16 - right[1], 16 - right[0]]);
+    for (const [k, name] of chain.entries()) {
+      const [low, high] = span(part(i === 6 ? 'link_' + k : name), 1);
+      assert.ok(low <= 1e-6 && high >= 3 - 1e-6, i + ' link ' + k);
+    }
+  }
 });
