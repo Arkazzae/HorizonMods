@@ -1,0 +1,58 @@
+"""Compile the measured parts of the pinned SDK and Pulse together, off-screen."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parent
+mod = root.parent / 'mod'
+sdk = Path(sys.argv[1]).resolve()
+rev = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=sdk, text=True).strip()
+if f'horizon = "{rev}"' not in (mod / 'horizon-mod.toml').read_text():
+    sys.exit('Pass the Horizon source checkout matching horizon-mod.toml.')
+
+
+def extract(path, start, end):
+    source = path.read_text()
+    i = source.index(start)
+    return source[i:source.index(end, i)]
+
+
+with tempfile.TemporaryDirectory() as work:
+    tmp = Path(work)
+    file = Path('crates/horizon-client-render/src/mesher.rs')
+    (tmp / file.parent).mkdir(parents=True)
+    shutil.copyfile(sdk / file, tmp / file)
+    subprocess.run(['git', 'apply', str(root / 'visibility.patch')], cwd=tmp, check=True)
+    for name, folder in [('original', sdk), ('patched', tmp)]:
+        code = extract(folder / file, 'fn fill_row(', '#[cfg(test)]\nmod mod_geometry_tests;')
+        (tmp / (name + '.rs')).write_text(code.replace('fn visibility_rows(', 'pub fn visibility_rows('))
+    game = sdk / 'crates/horizon-client/src/game'
+    light = extract(game / 'network/remote_chunks.rs', 'fn uniform_nibble_layer(', '#[inline]')
+    # Measure only the three retain operations. Use the same hash builder as the game.
+    filters = extract(game / 'blocks/block_ticks.rs', 'self.block_ticks\n                .comparator_outputs\n                .retain', '// Modified chunks already')
+    optimized = (mod / 'src/native/unload.rs').read_text().split('game.world.inhabited.remove(&pos);', 1)[1].split('}', 1)[1]
+    (tmp / 'filters.rs').write_text('''
+fn baseline(game: &mut Tables, removed: &[Key]) {
+    for &key in removed {
+''' + filters.replace('self.', 'game.') + '''
+    }
+}
+fn optimized(game: &mut Tables, removed: &[Key]) {
+    let ticks = &mut game.block_ticks;
+''' + optimized)
+    (tmp / 'light.rs').write_text(light + (mod / 'src/native/light.rs').read_text())
+    shutil.copyfile(sdk / 'crates/horizon-core/src/fast_hash.rs', tmp / 'fast_hash.rs')
+    render = sdk / 'crates/horizon-client-render/src'
+    shutil.copyfile(render / 'section_mask.rs', tmp / 'section_mask.rs')
+    dirty = extract(render / 'world.rs', '#[derive(Clone, Debug, Default)]\npub struct DirtySections', '/// The most writes')
+    original = extract(render / 'streaming.rs', 'pub fn light_updated(', '/// Give back meshes')
+    pulse = extract(mod / 'src/native/relight.rs', '    let height = game.world.layout()', '    game.ask_updated_light_emission')
+    pulse = pulse.replace('game.world', 'world').replace('&changed', 'changed').replace('p.x', 'x').replace('p.z', 'z')
+    (tmp / 'dirty.rs').write_text(dirty + original + '''
+fn combined(world: &mut World, x: i32, z: i32, changed: &[usize]) {
+''' + pulse + '}')
+    shutil.copyfile(root / 'compare.rs', tmp / 'main.rs')
+    subprocess.run(['rustc', '+1.99.1', '--edition=2024', '-O', 'main.rs'], cwd=tmp, check=True)
+    subprocess.run([tmp / 'main'], cwd=tmp, check=True)

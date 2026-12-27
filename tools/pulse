@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+export PATH="$PATH:$repo/.horizon/bin"
+cp shared/client_config.rs mods/pulse/mod/src/
+cd mods/pulse/mod
+
+package() {
+  local file=target/horizon-mod/pulse.hmod
+  mkdir -p target
+  rm -f "$file"
+  # This CLI writes the source archive, then delegates mixins to the launcher.
+  if ! cargo +1.99.1 horizon-mod build >target/pulse-build.log 2>&1; then
+    if ! grep -Fq 'uses game-modifying native features ([[native.mixin]]) which are not yet supported' target/pulse-build.log; then
+      cat target/pulse-build.log >&2
+      return 1
+    fi
+  fi
+  test -s "$file"
+  cargo +1.99.1 horizon-mod check "$file"
+  mkdir -p "$repo/dist"
+  cp "$file" "$repo/dist/"
+}
+case ${1:-pack} in
+  test)
+    if [[ ! -f .horizon/sdk/build ]]; then package; fi
+    cargo +1.99.1 test --lib --locked
+    ;;
+  pack) package ;;
+  bench) python3 ../engine/compare.py "${2:?supply the pinned Horizon source checkout}" ;;
+  native)
+    package
+    stage=$(mktemp -d)
+    trap 'rm -rf "$stage"' EXIT
+    cp "$repo/dist/pulse.hmod" "$stage/"
+    "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-25-0342a42 --profile optimized --trust-native-code
+    ;;
+  *) echo "usage: tools/pulse [test|pack|bench CHECKOUT|native]" >&2; exit 2 ;;
+esac

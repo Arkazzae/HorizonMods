@@ -1,0 +1,71 @@
+id = "pulse"
+name = "Pulse"
+version = "0.3.0"
+description = "Client and server optimizations, profiling and chunk pregeneration."
+authors = ["Arkazzae"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.4.1"
+horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
+
+[[native.mixin]]
+id = "uniform_light"
+target = "horizon_client::game::remote_chunks::uniform_nibble_layer"
+kind = "OVERWRITE"
+fingerprint = "c15e4968c0713478d05544c9acc8f4cfb1f4508d9d38c72ab24e24023be8a19f"
+helper = "src/native/light.rs"
+bindings = [{ name = "slice", ty = "&[u8]", value = "slice" }]
+
+[[native.mixin]]
+id = "unload"
+target = "horizon_client::game::block_ticks::Game::sync_tick_chunks"
+kind = "OVERWRITE"
+fingerprint = "fb6c2f0ac4126bfd115bfd5e168f76e402a089c9cc19f5c157fceea71fb5f97f"
+helper = "src/native/unload.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "relight"
+target = "horizon_client::game::remote_chunks::Game::remote_light_update"
+kind = "OVERWRITE"
+fingerprint = "b09bd8655e007d845a060faf0dbf14fb676a64b004d753bb2b3c6b9bbefa1ed7"
+helper = "src/native/relight.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "p", ty = "&play::LightUpdate", value = "p" },
+]
+
+[[native.mixin]]
+id = "rods"
+target = "horizon_client::game::lightning::Game::find_lightning_rod"
+kind = "OVERWRITE"
+fingerprint = "b31fc6ddf552b7edee9b2bbf4bc3dfe522fc4830e0a287f27fe155280317a2ba"
+helper = "src/native/rods.rs"
+bindings = [
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+  { name = "center", ty = "[i32; 3]", value = "center" },
+]
+
+[[native.mixin]]
+id = "probe"
+target = "horizon_client::game::Game::render_frame"
+kind = "OVERWRITE"
+fingerprint = "dad0e394f090fd3dd1ce43c4d005f025d6a4e817f727c8f0dc7dedc2c2991549"
+helper = "src/native/probe.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "vertical"
+target = "horizon_client::game::world_update::Game::present_chunks"
+kind = "OVERWRITE"
+fingerprint = "bcd48464e99db3a5bd1b813230523576893fd6871dc03ee15cc1701cbfdf4f70"
+helper = "src/native/vertical.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "uploads", ty = "Uploads", value = "uploads" },
+  { name = "unloaded", ty = "&[Arc<horizon_client::chunk::Chunk>]", value = "unloaded" },
+]

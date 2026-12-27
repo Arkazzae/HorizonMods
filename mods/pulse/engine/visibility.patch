@@ -1,0 +1,169 @@
+--- a/crates/horizon-client-render/src/mesher.rs
++++ b/crates/horizon-client-render/src/mesher.rs
+@@ -1351,9 +1351,17 @@
+     }
+     up | down
+ }
+-/// `visibility` on bit rows, one region at a time: a region grows a row at
+-/// a time (each row filled along its open runs at once) by sweeps over the
+-/// rows it can reach, until a sweep adds nothing.
++/// Face pairs joined by a single open region. The diagonal is significant.
++fn face_pairs(faces: u8) -> u64 {
++    let mut pairs = 0;
++    for face in 0..6 {
++        if faces & (1 << face) != 0 {
++            pairs |= u64::from(faces) << (face * 6);
++        }
++    }
++    pairs
++}
++
+ fn visibility_rows(open: &[u16; 256]) -> u64 {
+     let open_count: u32 = open.iter().map(|r| r.count_ones()).sum();
+     if open_count == 4096 {
+@@ -1362,71 +1370,89 @@
+     if open_count == 0 {
+         return 0;
+     }
+-    let mut unvisited = *open;
+-    let mut region = [0u16; 256];
+-    let mut result = 0u64;
++    // A completely open cap connects its own face and all four sides.
++    // The opposite cap either proves the sixth face unreachable or a
++    // straight open column proves that it belongs to the same component.
++    let top = &open[240..];
++    let bottom = &open[..16];
++    let top_open = top == [u16::MAX; 16];
++    let bottom_open = bottom == [u16::MAX; 16];
++    if top_open || bottom_open {
++        if top_open && bottom == [0; 16] {
++            return face_pairs(0b11_1110);
++        }
++        if bottom_open && top == [0; 16] {
++            return face_pairs(0b11_1101);
++        }
++        let mut columns = [u16::MAX; 16];
++        for layer in open.as_chunks::<16>().0 {
++            for z in 0..16 {
++                columns[z] &= layer[z];
++            }
++        }
++        if columns != [0; 16] {
++            return ALL_VISIBLE;
++        }
++    }
++
++    let mut remaining = *open;
++    let mut pending = [0u16; 256];
++    // At most one stack entry per row. Merge arrivals before popping it.
++    let mut stack = [0u8; 256];
++    let mut result = 0;
+     for start in 0..256 {
+-        while unvisited[start] != 0 {
+-            let seed = unvisited[start] & unvisited[start].wrapping_neg();
+-            region[start] = fill_row(seed, unvisited[start]);
+-            let (mut lo, mut hi) = (start, start);
+-            loop {
+-                let mut grown = false;
+-                let (first, last) = (lo.saturating_sub(16), (hi + 16).min(255));
+-                for r in (first..=last).chain((first..=last).rev()) {
+-                    let mut near = region[r];
+-                    if r >= 16 {
+-                        near |= region[r - 16];
+-                    }
+-                    if r + 16 < 256 {
+-                        near |= region[r + 16];
+-                    }
+-                    if r & 15 != 0 {
+-                        near |= region[r - 1];
+-                    }
+-                    if r & 15 != 15 {
+-                        near |= region[r + 1];
+-                    }
+-                    let reached = near & unvisited[r];
+-                    if reached & !region[r] != 0 {
+-                        region[r] = fill_row(reached, unvisited[r]);
+-                        (lo, hi) = (lo.min(r), hi.max(r));
+-                        grown = true;
+-                    }
+-                }
+-                if !grown {
+-                    break;
+-                }
+-            }
++        // Enclosed cavities can never add a pair. Only seed from a face.
++        let boundary = if !(16..240).contains(&start) || matches!(start & 15, 0 | 15) {
++            u16::MAX
++        } else {
++            0x8001
++        };
++        while remaining[start] & boundary != 0 {
++            let contact = remaining[start] & boundary;
++            stack[0] = start as u8;
++            pending[start] = contact & contact.wrapping_neg();
++            let mut size = 1;
+             let mut faces = 0u8;
+-            for r in lo..=hi {
+-                let row = std::mem::take(&mut region[r]);
+-                if row == 0 {
+-                    continue;
+-                }
+-                unvisited[r] &= !row;
+-                let (y, z) = (r >> 4, r & 15);
+-                faces |= u8::from(y == 0)
+-                    | u8::from(y == 15) << 1
++            while size > 0 {
++                size -= 1;
++                let r = usize::from(stack[size]);
++                let seeds = std::mem::take(&mut pending[r]);
++                let row = fill_row(seeds, remaining[r]);
++                remaining[r] &= !row;
++                let z = r & 15;
++                faces |= u8::from(r < 16)
++                    | u8::from(r >= 240) << 1
+                     | u8::from(z == 0) << 2
+                     | u8::from(z == 15) << 3
+                     | u8::from(row & 1 != 0) << 4
+                     | u8::from(row & 0x8000 != 0) << 5;
+-            }
+-            // A single connected region touching all six faces sets every
+-            // pair (including the diagonal); unvisited cavities cannot add more.
+-            if faces == 0b11_1111 {
+-                return ALL_VISIBLE;
+-            }
+-            for a in 0..6 {
+-                if faces & (1 << a) != 0 {
+-                    for b in 0..6 {
+-                        if faces & (1 << b) != 0 {
+-                            result |= 1 << (a * 6 + b);
++                if faces == 63 {
++                    return ALL_VISIBLE;
++                }
++                let mut visit = |n: usize| {
++                    let arrived = row & remaining[n];
++                    if arrived != 0 {
++                        if pending[n] == 0 {
++                            stack[size] = n as u8;
++                            size += 1;
+                         }
++                        pending[n] |= arrived;
+                     }
++                };
++                if r >= 16 {
++                    visit(r - 16);
+                 }
+-            }
++                if r < 240 {
++                    visit(r + 16);
++                }
++                if z > 0 {
++                    visit(r - 1);
++                }
++                if z < 15 {
++                    visit(r + 1);
++                }
++            }
++            result |= face_pairs(faces);
+             if result == ALL_VISIBLE {
+                 return result;
+             }

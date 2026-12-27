@@ -1,0 +1,321 @@
+diff --git a/crates/horizon-client-render/src/gfx/cull.rs b/crates/horizon-client-render/src/gfx/cull.rs
+index 160fe1d7fa..e282dcb83b 100644
+--- a/crates/horizon-client-render/src/gfx/cull.rs
++++ b/crates/horizon-client-render/src/gfx/cull.rs
+@@ -491,6 +491,32 @@ fn cs_box_test(
+     let occluder_min_z = min(min(d00, d10), min(d01, d11));
+
+     if !(max_z < occluder_min_z) {
++        // The coarse rectangle may include sky just outside the projected
++        // box. Only refine a mixed result. Cover every finer texel, including
++        // the edges, and keep the box on a tie, a hole or a large footprint.
++        let nearest = max(max(d00, d10), max(d01, d11));
++        let guard_z = max_z + 0.00001;
++        if mip > 0 && guard_z < nearest {
++            let level = mip - 1;
++            let size = vec2<i32>(max(hiz_base >> vec2<u32>(u32(level)), vec2<u32>(1u)));
++            let scale = vec2<f32>(size);
++            let edge = vec2<f32>(0.001);
++            let first = clamp(vec2<i32>(floor(uv_min * scale - edge)), vec2(0), size - vec2(1));
++            let last = clamp(vec2<i32>(floor(uv_max * scale + edge)), vec2(0), size - vec2(1));
++            let extent = last - first + vec2(1);
++            if all(extent > vec2(0)) && extent.x * extent.y <= 12 {
++                var covered = true;
++                for (var y = first.y; y <= last.y && covered; y++) {
++                    for (var x = first.x; x <= last.x; x++) {
++                        if !(guard_z < textureLoad(depth, vec2(x,y), level).r) {
++                            covered = false;
++                            break;
++                        }
++                    }
++                }
++                if covered { return; }
++            }
++        }
+         mark_seen(t);
+     }
+ }
+@@ -2701,6 +2727,32 @@ struct Rect {
+         assert_eq!(verdicts, vec![false, true, true, true, true, false]);
+         assert_eq!(instances, vec![0, 1, 1, 1, 1, 0]);
+
++        // A wall starts at pixel 40. The coarse 16-pixel cell starts at 32,
++        // but the finer test resolves the 8-pixel boundary. Keep an overlapping
++        // box and a depth tie. The first box straddles three fine cells in X.
++        let wall = make_depth(
++            64,
++            64,
++            0.0,
++            Some(DepthRect {
++                bounds: [0.25, -1.0, 1.0, 1.0],
++                depth: 0.75,
++                pad: [0.; 3],
++            }),
++        );
++        let (_, _, counts) = run_case(
++            &mut cull,
++            &mut uploads,
++            &wall,
++            glam::Mat4::from_translation(glam::Vec3::new(0., 0., 10.)),
++            &[
++                ([0., 0., -10.], [[0.28, -0.07, 0.1], [0.77, 0.07, 0.25]]),
++                ([0., 0., -10.], [[0.22, -0.07, 0.1], [0.71, 0.07, 0.25]]),
++                ([0., 0., -10.], [[0.28, -0.07, 0.1], [0.77, 0.07, 0.75]]),
++            ],
++        );
++        assert_eq!(counts, vec![0, 1, 1]);
++
+         // Case 2: Odd 67x39 depth buffer filled to 0.875 (exact dyadic f32 so -10.0 + 0.875 + 10.0
+         // roundtrips bit-exact for the depth-tie box) with a single-pixel sky hole (0.0) at the odd
+         // bottom-right corner (66, 38). Uses a z+10 translation matrix so boxes at origin z = -10
+diff --git a/crates/horizon-client-render/src/gfx/gpu_occlusion.wgsl b/crates/horizon-client-render/src/gfx/gpu_occlusion.wgsl
+index 012d373444..4c6907adc0 100644
+--- a/crates/horizon-client-render/src/gfx/gpu_occlusion.wgsl
++++ b/crates/horizon-client-render/src/gfx/gpu_occlusion.wgsl
+@@ -134,6 +134,32 @@ fn test_boxes(
+     let occluder_min_z = min(min(d00, d10), min(d01, d11));
+
+     if !(max_z < occluder_min_z) {
++        // The coarse rectangle may include sky just outside the projected
++        // box. Only refine a mixed result. Cover every finer texel, including
++        // the edges, and keep the box on a tie, a hole or a large footprint.
++        let nearest = max(max(d00, d10), max(d01, d11));
++        let guard_z = max_z + 0.00001;
++        if mip > 0 && guard_z < nearest {
++            let level = mip - 1;
++            let size = vec2<i32>(max(hiz_base >> vec2<u32>(u32(level)), vec2<u32>(1u)));
++            let scale = vec2<f32>(size);
++            let edge = vec2<f32>(0.001);
++            let first = clamp(vec2<i32>(floor(uv_min * scale - edge)), vec2(0), size - vec2(1));
++            let last = clamp(vec2<i32>(floor(uv_max * scale + edge)), vec2(0), size - vec2(1));
++            let extent = last - first + vec2(1);
++            if all(extent > vec2(0)) && extent.x * extent.y <= 12 {
++                var covered = true;
++                for (var y = first.y; y <= last.y && covered; y++) {
++                    for (var x = first.x; x <= last.x; x++) {
++                        if !(guard_z < textureLoad(hiz_depth, vec2(x,y), level).r) {
++                            covered = false;
++                            break;
++                        }
++                    }
++                }
++                if covered { return; }
++            }
++        }
+         box_runs[id * RUN_WORDS + SEEN_WORD] = params.occl.x;
+     }
+ }
+diff --git a/crates/horizon-client-render/src/mesher.rs b/crates/horizon-client-render/src/mesher.rs
+index 3b617aaa1d..cb5213e44e 100644
+--- a/crates/horizon-client-render/src/mesher.rs
++++ b/crates/horizon-client-render/src/mesher.rs
+@@ -2574,6 +2574,7 @@ pub struct MeshScratch {
+     /// Per padded row (`pi(-B, y, z) / P`), bit `x + B` set where the block
+     /// is `isSolidRender` (`MeshTables::solid`).
+     solid_rows: Vec<u32>,
++    slabs: Slabs,
+     tints: TintScratch,
+     pub(crate) better_grass_mode: horizon_optifine::better_grass::Mode,
+     /// Leave out small plants, for a distant section.
+@@ -2638,6 +2639,96 @@ fn solid_rows(pad: &Padded, solid: &[bool], rows: &mut Vec<u32>) {
+         rows.push(bits);
+     }
+ }
++// Keep only the previous job's solidity input per worker. The masks have
++// no block IDs, world references or shading inputs. Comparing the complete
++// padded slices makes reuse safe across columns, packs and level changes.
++struct Slabs {
++    rows: [u32; P * P],
++    open: [u16; 256],
++    hidden: [u16; 256],
++    visibility: u64,
++}
++
++impl Default for Slabs {
++    fn default() -> Self {
++        Self {
++            rows: [0; P * P],
++            open: [u16::MAX; 256],
++            hidden: [0; 256],
++            visibility: visibility_rows(&[u16::MAX; 256]),
++        }
++    }
++}
++
++impl Slabs {
++    fn update(&mut self, rows: &[u32]) -> u32 {
++        // A changed Y slice affects its own rows and at most one slice
++        // above and below. Padded border rows only affect the inner masks.
++        let mut dirty = 0u32;
++        for (y, (old, new)) in self
++            .rows
++            .chunks_exact_mut(P)
++            .zip(rows.chunks_exact(P))
++            .enumerate()
++        {
++            if old != new {
++                old.copy_from_slice(new);
++                dirty |= (7 << y) >> 1;
++            }
++        }
++        let mut remaining = (dirty >> B) & 0xffff;
++        let count = remaining.count_ones();
++        let mut changed = false;
++        while remaining != 0 {
++            let y = remaining.trailing_zeros() as usize;
++            remaining &= remaining - 1;
++            for z in 0..16 {
++                let i = (y + B as usize) * P + z + B as usize;
++                let r = rows[i];
++                let around =
++                    r & r << 1 & r >> 1 & rows[i - P] & rows[i + P] & rows[i - 1] & rows[i + 1];
++                let slot = y * 16 + z;
++                let open = !(r >> B) as u16;
++                changed |= self.open[slot] != open;
++                self.open[slot] = open;
++                self.hidden[slot] = (around >> B) as u16;
++            }
++        }
++        if changed {
++            self.visibility = visibility_rows(&self.open);
++        }
++        count
++    }
++}
++
++#[test]
++fn pulse_slab_updates_match_whole_sections() {
++    let mut cache = Slabs::default();
++    let mut rows = [0u32; P * P];
++    assert_eq!(cache.update(&rows), 0);
++    rows[10 * P + 6] |= 1 << 10;
++    assert_eq!(cache.update(&rows), 3);
++    assert_eq!(cache.update(&rows), 0);
++    let mut seed = 539u32;
++    for n in 0..500 {
++        for _ in 0..1 + n % 17 {
++            seed ^= seed << 13;
++            seed ^= seed >> 17;
++            seed ^= seed << 5;
++            rows[seed as usize % (P * P)] ^= 1 << ((seed >> 16) as usize % P);
++        }
++        if n == 250 {
++            rows.fill((1 << P) - 1);
++        }
++        cache.update(&rows);
++        let (open, hidden) = row_masks(&rows);
++        assert_eq!(cache.open, open);
++        assert_eq!(cache.hidden, hidden);
++        assert_eq!(cache.visibility, visibility_rows(&open));
++    }
++}
++
++#[cfg(test)]
+ /// Open and fully surrounded cells in each inner row.
+ fn row_masks(rows: &[u32]) -> ([u16; 256], [u16; 256]) {
+     let mut open = [0; 256];
+@@ -3577,9 +3668,9 @@ impl Mesher<'_> {
+         }
+         let pad = &scratch.padded;
+         solid_rows(pad, &self.tables.solid, &mut scratch.solid_rows);
+-        let opaque = &scratch.solid_rows;
+-        let (open, hidden) = row_masks(opaque);
+-        out.visibility = visibility_rows(&open);
++        scratch.slabs.update(&scratch.solid_rows);
++        let hidden = &scratch.slabs.hidden;
++        out.visibility = scratch.slabs.visibility;
+         let info = &self.tables.info;
+         let state_flags = &self.tables.state_flags;
+         let full_faces = &self.tables.full_faces;
+diff --git a/crates/horizon-client-render/src/streaming.rs b/crates/horizon-client-render/src/streaming.rs
+index d25aaa0d77..7fda9aaa32 100644
+--- a/crates/horizon-client-render/src/streaming.rs
++++ b/crates/horizon-client-render/src/streaming.rs
+@@ -6171,6 +6171,11 @@ fn submit_mesh_candidates(
+         if count == 0 {
+             continue;
+         }
++        deferral.lead(
++            world.bottom_y(),
++            world.layout().sections(),
++            &mut order_buf[..count],
++        );
+         // The centre sections a worker would mesh in full: uniform air is
+         // resolved below instead, so it neither spends `room` nor keeps the
+         // column from counting as meshed once the rest is submitted.
+diff --git a/crates/horizon-client-render/src/streaming/deferred.rs b/crates/horizon-client-render/src/streaming/deferred.rs
+index e7d7ecce0c..8f233b9e59 100644
+--- a/crates/horizon-client-render/src/streaming/deferred.rs
++++ b/crates/horizon-client-render/src/streaming/deferred.rs
+@@ -33,9 +33,18 @@ pub(super) struct Deferral {
+     pub(super) built: FxHashMap<(i32, i32), SectionMask>,
+     /// The last frame's camera and what it sees.
+     view: Option<(DVec3, JoinedFrusta)>,
++    vertical_step: f64,
+ }
+
+ impl Deferral {
++    // Promote at most three nearby sections. Everything else retains the
++    // surface-first order, including pre-existing ties, without allocating.
++    pub(super) fn lead(&self, bottom: i32, height: usize, order: &mut [i32]) {
++        if let Some((eye, _)) = self.view {
++            prioritize_vertical(eye.y - f64::from(bottom), self.vertical_step, height, order);
++        }
++    }
++
+     fn far(&self, x: i32, z: i32) -> bool {
+         let away = |at: i32, center: i32| (i64::from(at) - i64::from(center)).pow(2);
+         away(x, self.center.0) + away(z, self.center.1) > i64::from(NEAR_CHUNKS).pow(2)
+@@ -111,6 +120,10 @@ impl Streaming {
+     }
+     /// What this frame's `camera` sees, to be meshed first (`Deferral::seen_first`).
+     pub fn set_view(&mut self, camera: DVec3, view: Option<JoinedFrusta>) {
++        self.deferral.vertical_step = self
++            .deferral
++            .view
++            .map_or(0.0, |(last, _)| camera.y - last.y);
+         self.deferral.view = view.map(|view| (camera, view));
+     }
+     /// Cave culling reached a section whose geometry waited: mesh it.
+@@ -120,6 +133,41 @@ impl Streaming {
+     }
+ }
+
++fn prioritize_vertical(y: f64, step: f64, height: usize, order: &mut [i32]) {
++    if height <= 32
++        || order.len() < 2
++        || !(0.05..=4.0).contains(&step.abs())
++        || !(0.0..height as f64 * 16.0).contains(&y)
++    {
++        return;
++    }
++    let here = (y / 16.0).floor() as i32;
++    let direction = step.signum() as i32;
++    let mut next = 0;
++    for target in [here, here + direction, here + 2 * direction] {
++        if let Some(index) = order[next..].iter().position(|&sy| sy == target) {
++            order[next..=next + index].rotate_right(1);
++            next += 1;
++        }
++    }
++}
++
++#[test]
++fn pulse_vertical_queue_preserves_every_job_and_surface_ties() {
++    let source = [210, 209, 99, 98, 97, 96, 95, 10];
++    let mut input = source;
++    prioritize_vertical(97.5 * 16., 0.1, 215, &mut input);
++    assert_eq!(input, [97, 98, 99, 210, 209, 96, 95, 10]);
++    input = source;
++    prioritize_vertical(97.5 * 16., -0.4, 215, &mut input);
++    assert_eq!(input, [97, 96, 95, 210, 209, 99, 98, 10]);
++    for (height, step) in [(24, 0.5), (215, 0.0), (215, 16.), (215, f64::NAN)] {
++        let mut input = source;
++        prioritize_vertical(160., step, height, &mut input);
++        assert_eq!(input, source);
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;

@@ -1,0 +1,11 @@
+[package]
+name = "pulse"
+version = "0.3.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+toml_edit = "=0.25.22"
+memory-stats = "=1.2.0"
+# Fetched by any `cargo horizon-mod` command, never committed.
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }

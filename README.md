@@ -12,6 +12,7 @@
 | [Lifeline](mods/lifeline) | Host and players | [`tools/lifeline pack`](mods/lifeline#build-and-test) |
 | [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
 | [He Knocks Twice](mods/heknockstwice) | Host and players | [`tools/heknockstwice pack`](mods/heknockstwice#build-and-test) |
+| [Pulse](mods/pulse) | Host and players | [`tools/pulse pack`](mods/pulse#build-and-test) |
 
 ## Install
 
@@ -22,7 +23,7 @@
 ## Settings
 
 Join a world once to create `config/<mod id>/client.toml`. Open **Options → Mods →
-Config** for Skyreach, Weatherfront, Sightline, Lifeline or He Knocks Twice. Press **H** for the Voxtrail
+Config** for Skyreach, Weatherfront, Sightline, Lifeline, Pulse or He Knocks Twice. Press **H** for the Voxtrail
 mixer. Changes in these menus update the corresponding TOML file. To edit it
 by hand, close the game first. Choice numbers start at zero and colors use
 quoted hex values such as `"#f4efe2"`.
@@ -100,8 +101,16 @@ If the Postman or the Sack takes you, you have seven minutes to find your way ho
 
 *Captured in Horizon at midnight with [Skyreach](mods/skyreach).*
 
+## [Pulse](mods/pulse)
+
+![Pulse artwork with a snow-covered valley and a luminous pulse above the mountains](docs/pulse.png)
+
+Pulse shows frame times and server tick times side by side. Record 200 ticks with `/pulse profile start`, then use `/pulse profile report` to find expensive work. Run `/pulse pregen start 256` to prepare terrain around you.
+
+Pulse 0.3 rechecks occlusion as the camera moves, limits rebuilding after local light changes and prioritizes uploads during vertical travel. Graphics settings and view distances stay unchanged. The six native replacements require Horizon `0342a42`. See [installation and optional engine patches](mods/pulse#build-and-test).
+
 ## License
 
-This repository is licensed under the [MIT License](LICENSE).
+This repository is licensed under the [MIT License](LICENSE). The [Horizon-derived portions of Pulse](mods/pulse/mod/assets/pulse/licenses/notice.txt) retain their upstream license.
 
 [Contributing](CONTRIBUTING.md)

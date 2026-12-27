@@ -1,0 +1,101 @@
+# Pulse
+
+![Pulse artwork](../../docs/pulse.png)
+
+Pulse 0.3 batches lighting and chunk updates, reports frame and tick times and prepares terrain ahead of players. Install the same version on the host and all clients. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
+
+## Read the HUD
+
+The first line shows local FPS and the 95th percentile of frame times over the last sample, up to 2,048 frames. The second shows local process memory (RSS) and the particle count (FX). The server sends a small summary about once a second. A stale server reading disappears after four seconds. F1 and F3 hide the panel.
+
+- **TPS** counts ticks over elapsed time, capped at the configured rate. **MSPT** is the engine's recent average tick duration. At 20 TPS the budget is 50 ms.
+- The server's **p95** uses up to 100 completed ticks. Around 95% of the measured ticks took at most that long. A high p95 alongside a low mean suggests intermittent slow ticks.
+- **GEN** counts processed chunks, including existing terrain. It shows average chunks per active second or `II` while paused.
+
+Anyone can use `/pulse` or `/pulse stats` to see the server's numbers, including server process memory. The integrated server shares its process with the client.
+
+## Profile a slowdown
+
+The following controls need operator level 2 or cheats in single player. Start a recording just before reproducing the problem.
+
+```text
+/pulse profile start
+/pulse profile report
+/pulse profile stop
+```
+
+Horizon automatically stops after 200 ticks, roughly ten seconds at 20 TPS. Read the report during or after the recording. Use `stop` to end it early and read the results. Only one recording can run at a time. A new recording replaces the previous report.
+
+Pulse lists up to three expensive mod hooks, the costliest tick stage, mob type, block entity type and chunk by block entity time. Values are averaged per recorded tick. Times can overlap. This is a local summary of Horizon counters, with no external upload or stack sampling.
+
+## Pregenerate chunks
+
+```text
+/pulse pregen start 256
+/pulse pregen status
+/pulse pregen pause
+/pulse pregen resume
+/pulse pregen cancel
+```
+
+The first command prepares a square of 33 × 33 chunks in the execution dimension. The radius is **in blocks**, from 16 to 8192, rounded down to whole chunks. The center defaults to the current position, or world spawn from the console. To choose another center, use e.g. `/pulse pregen start 256 -512 128` for X = −512, Z = 128. Pulse checks the entire square against the world border before starting. Check free disk space before requesting a large area.
+
+Pulse uses Horizon's asynchronous chunk requests. It holds up to 192 tickets, with at most 32 pending, and schedules at most eight requests per tick. It stops submitting new work when average tick cost reaches 80% of the tick budget or the host has no time left. Loaded chunks get another 40 ticks for lighting before release. Horizon handles saving. Completion counts released requests and does not verify each chunk on disk.
+
+Only one Pulse task runs at a time. Pause releases its tickets. Resume retries the unfinished part. A refused, missing or timed-out request never advances the cursor. Repeated refusals or a stall pause the job. Cancellation keeps generated terrain. On a clean shutdown, the world stores the released prefix in `horizon-mod-data/pulse/pregen.txt`. After reopening, the task stays paused until `/pulse pregen resume`. Pulse rechecks the border, requests unfinished terrain again and measures speed from the new session. A crash can lose the cursor. In that case repeat the same center and radius.
+
+Pulse works independently of Horizon's built-in `/pregen` switch. Use one generator at a time, especially when MerryChristmasCraft is still building its island.
+
+## Rendering and server work
+
+Pulse leaves graphics, simulation distance and render distance unchanged. Settings in **Options → Mods → Config → Pulse** control the HUD and three client optimizations independently. All four switches default to on. The retired adaptive settings and `/pulse view` have no effect. Skyreach's independent distant terrain settings still apply.
+
+- **GPU occlusion checks on camera motion** give Horizon's occlusion system another chance to find hidden terrain after a turn of 45° horizontally or 35° vertically, a 12-block climb or drop, or 24 blocks of horizontal travel. This happens at most once per 12 frames when the previous hidden share was below 10%. The original rendering path still decides whether the device, scene and draw count qualify. The flag is restored after the draw, including on an error. A probe costs GPU time in an open scene.
+- **Incremental light remeshing** compares packed light values in incoming packets affecting up to eight layers. Each changed voxel marks only sections whose two-block mesh border reaches it. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. Larger packets, malformed channel lengths, custom section geometry and custom tint callbacks take a conservative path. This works at section granularity. It does not update individual triangles.
+- **Vertical upload priority** predicts up to eight ticks ahead in worlds over 32 sections tall. During a climb or fall of 0.5–5 blocks per tick the priority center of a queued batch moves at most one section. The upload byte budget, update count, pending meshes and view radius stay intact. Small immediate batches bypass the queue.
+
+### Shared and server optimizations
+
+- A light update to a tall column (over 32 sections) enumerates populated bits in the packet masks. Empty light layers still clear old light. Missing layers still leave it alone. Full light packets use a wider comparison when checking a constant layer.
+- For the conservative path, Pulse combines the changed sections and their vertical neighbors in one bit mask. It adds that mask to each of nine columns. At 215 changed sections that takes nine map updates in place of 5,787. All previously dirty sections stay dirty. The same geometry is scheduled and the engine still receives the original change list.
+- On a batch unload, the server filters comparator outputs, hoppers and moving pistons once each. Large batches use a temporary index. A single removal keeps the simple direct comparison.
+- A lightning rod search checks only sections intersecting its inclusive vertical radius of 128 blocks, at most 17 per column. Exact distance, surface height and tie order are preserved.
+- Pregeneration tracks at most 32 pending slots separately from the 192 held tickets. Ready tickets wait the full 40 ticks and leave in order.
+
+### Tall levels
+
+MerryChristmasCraft uses 215 sections per column, from Y −2032 through 1407. Pulse uses actual column heights and packet offsets, including padding. This works independently of MerryChristmasCraft's two distant terrain bands. Pulse makes no assumptions about sealed floors, underground sky or how fast the camera can move.
+
+### Optional engine patches
+
+The source archive works with the pinned stock engine. The following two changes require a separate build of Horizon. They are independent of the client switches.
+
+[terrain.patch](engine/terrain.patch) refines mixed depth results in the two compute occlusion paths. It checks up to 12 finer depth cells, keeping geometry if any cell is uncovered or tied. The mesh worker also reuses its previous solid row masks and updates only affected horizontal slices, including their neighbors. It recomputes face connectivity when the open cells change. Vertex emission still runs for a scheduled mesh. In tall worlds, vertical movement promotes the current section and up to two along the camera path in the worker queue. All other sections retain their relative order.
+
+
+[visibility.patch](engine/visibility.patch) changes the section visibility calculation in Horizon's mesher. A connected open cap can establish a complete result in a few checks. The general case follows connected rows from the boundary and ignores enclosed cavities. It computes the same 36 face-pair bits. The worker calls `mesh_reusing` and the visibility function has no native replacement point in this SDK. The patch is separate from the mod and requires building a modified engine. Try it on a separate clean Horizon checkout at `0342a42`, using `git apply --check` and then `git apply` with the absolute path to the patch. Use matching build data for custom engines.
+
+## Build and test
+
+Install Rust 1.99.1 and the [pinned Horizon mod CLI](../skyreach#build-on-linux). Run from the repository root.
+
+```sh
+tools/pulse pack
+tools/pulse test
+tools/pulse bench /path/to/horizon-at-0342a42
+```
+
+The script copies the shared settings module, fetches the pinned SDK as needed and checks the package. This CLI writes the source archive before reporting that native replacements need the launcher. The pack step accepts only that specific diagnostic and validates a freshly written archive. Copy `dist/pulse.hmod` into the instance's `horizon-native-mods` folder, replacing any older Pulse. Enable and build native mods in the launcher. For a separate local test installation, `tools/pulse native` calls the launcher's native builder. Dedicated hosts need a [native server export](https://github.com/horizon-rust/horizon/blob/0342a42bd8279d6d5ba4b06ef6f3271b797f5667/docs/modding/src/how-to/native-mods/12-standalone-server-export.md) with Pulse. Each of the six fingerprinted overrides needs exclusive access to its function. Review and recompile them before updating Horizon.
+
+To test both optional patches from an unmodified Horizon checkout at `0342a42`, set `PULSE` to the absolute path of this directory and run the following. The GPU tests require a compatible adapter.
+
+```sh
+git apply --check "$PULSE/engine/visibility.patch" "$PULSE/engine/terrain.patch"
+git apply "$PULSE/engine/visibility.patch" "$PULSE/engine/terrain.patch"
+HORIZON_GPU_TESTS_REQUIRE_ADAPTER=1 cargo +1.99.1 test --locked -p horizon-client-render --lib -- \
+  pulse_ hiz_ order_column_sections row_masks_match submit_mesh_candidates visibility_tests pending_uploads
+```
+
+The benchmark works in a temporary directory, reads the pinned Rust source and applies only the visibility patch to a copy. It compares exact masks, light values, remaining entries and piston order. Timings are medians after one warm-up, alternating order. The unload test includes cloning the tables on both sides. Synthetic functions are measured in isolation. No frames, shaders or server ticks run during these tests.
+
+For an in-game check, use a disposable save. Compare the same seed, position, camera path, time, weather, resolution and hardware with Pulse disabled and enabled. Keep Skyreach settings fixed. Visit the surface, a vertical shaft, the lowest and highest sections and a cave. Toggle lights across section boundaries, check chunk reloads with hoppers and pistons, and compare screenshots, frame p95, TPS and tick p95. Run a small pregen, pause, verify that the count stays put, resume, save and reopen the world. Check the engine patch separately.
