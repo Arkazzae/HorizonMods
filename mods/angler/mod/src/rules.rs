@@ -3,6 +3,7 @@ use crate::{
     fight::{FightSetup, Rod},
     fish::{SizeClass, Style},
     rng::Rng,
+    waters::{self, BASE, TOTAL},
 };
 
 pub struct Pole {
@@ -57,14 +58,21 @@ pub const LOOT: [[&str; 5]; 3] = [
     ],
 ];
 
-#[derive(Default, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Album {
-    pub entries: [(u32, u16); 24],
+    pub entries: [(u32, u16); TOTAL],
+}
+impl Default for Album {
+    fn default() -> Self {
+        Self {
+            entries: [(0, 0); TOTAL],
+        }
+    }
 }
 impl Album {
     pub fn counts(&self) -> [u8; 3] {
         let mut counts = [0; 3];
-        for (i, &(count, _)) in self.entries.iter().enumerate() {
+        for (i, &(count, _)) in self.entries[..BASE].iter().enumerate() {
             if count > 0 {
                 counts[FISH[i].dim as usize] += 1
             }
@@ -180,7 +188,7 @@ impl Rig {
             * (1. - 0.08 * f32::from(self.magic.lure.min(3)));
         (20. * base.max(1.8)).round() as u16
     }
-    pub fn draw(&self, album: &Album, rng: &mut Rng) -> Prize {
+    pub fn draw(&self, album: &Album, rng: &mut Rng, bonus: Option<usize>) -> Prize {
         let pole = &POLES[self.pole];
         let dim = pole.scene.min(2);
         let [line, hook, reel] = self.levels;
@@ -211,9 +219,10 @@ impl Rig {
                 setup,
             };
         }
-        let mut weights = [0.; 24];
+        let mut weights = [0.; TOTAL];
         let mut target = self.magic.collector;
-        for (i, s) in FISH.iter().enumerate() {
+        for i in (0..BASE).chain(bonus).chain(waters::VANILLA_START..TOTAL) {
+            let s = waters::species(i);
             if s.dim != dim || s.habitats & (1 << self.spot) == 0 {
                 continue;
             }
@@ -224,7 +233,7 @@ impl Rig {
             }
         }
         let i = rng.weighted(&weights).expect("habitat has a species");
-        let s = &FISH[i];
+        let s = waters::species(i);
         let mut roll = rng.unit();
         if self.magic.trophy && !self.magic.collector && rng.chance(0.25) {
             roll = roll.max(rng.unit())
@@ -269,9 +278,9 @@ mod tests {
                         },
                     };
                     assert!(rig.wait(&mut rng) >= 36);
-                    let prize = rig.draw(&album, &mut rng);
+                    let prize = rig.draw(&album, &mut rng, None);
                     if let Some(i) = prize.fish {
-                        let f = &FISH[i];
+                        let f = waters::species(i);
                         assert_eq!(f.dim, dim);
                         assert_ne!(f.habitats & (1 << spot), 0);
                         assert!((f.mm.0..=f.mm.1).contains(&prize.mm));
@@ -283,6 +292,11 @@ mod tests {
                 assert!((320..480).contains(&loot));
             }
         }
+        assert!(
+            album.entries[waters::VANILLA_START..]
+                .iter()
+                .all(|(n, _)| *n > 0)
+        );
         assert_eq!(album.counts(), [15, 5, 4]);
         assert_eq!(album.stage(), 4);
     }

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "angler:item/blind_fish_spawn_egg"
+  }
+}

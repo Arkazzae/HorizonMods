@@ -3,8 +3,8 @@ import { model } from './assets.mjs';
 // Bake the gallery surfaces into thin sections of a Minecraft item model.
 // Rays are sampled from above so both wings retain their shape. Each side
 // has its own UVs. Coalesce equal depth runs and omit their shared faces.
-export function heldItem(o, id) {
-  const { faces, dims } = model(o);
+export function heldItem(o, id, geometry = model(o)) {
+  const { faces, dims } = geometry;
   const axes = o.shape === 'ray' ? [0, 2, 1] : [0, 1, 2];
   const [width, height, depth] = axes.map((i) => dims[i]);
   const grid = Math.min(1, 30 / Math.max(...dims));

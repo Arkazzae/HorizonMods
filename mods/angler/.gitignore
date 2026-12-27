@@ -1,3 +1,11 @@
 /mod/assets/
 /mod/data/
 /mod/src/catalog.rs
+
+# Shared mob sources copied by tools/angler
+/mod/src/mob_models.rs
+/mod/src/nbt.rs
+/mod/src/surface.rs
+/mod/src/models/mesh.rs
+/mod/src/models/pose.rs
+/mod/src/models/mod.rs

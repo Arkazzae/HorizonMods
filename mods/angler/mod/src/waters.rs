@@ -1,0 +1,187 @@
+// Live fish in Angler. The base catalog's order is the on-disk save format.
+use crate::{catalog::FISH, fish::Style, rules::Species};
+use mod_api::{LevelRef, LightLayer, ServerHost};
+pub const BASE: usize = FISH.len();
+pub const VANILLA_START: usize = BASE + WILD.len();
+pub const TOTAL: usize = VANILLA_START + VANILLA.len();
+pub fn legacy_length(n: usize) -> bool {
+    n == BASE || n == VANILLA_START
+}
+
+// Append only. Existing albums and world records contain indices, not names.
+const VANILLA: [Species; 4] = [
+    Species {
+        id: "minecraft:cod",
+        dim: 0,
+        habitats: (1 << 3) | (1 << 10) | (1 << 11),
+        weight: 16,
+        bait: 0,
+        mm: (280, 1050),
+        style: Style::Jerky,
+    },
+    Species {
+        id: "minecraft:salmon",
+        dim: 0,
+        habitats: 0b1111,
+        weight: 14,
+        bait: 0,
+        mm: (380, 1300),
+        style: Style::Diving,
+    },
+    Species {
+        id: "minecraft:tropical_fish",
+        dim: 0,
+        habitats: 1 << 8,
+        weight: 14,
+        bait: 1,
+        mm: (60, 240),
+        style: Style::Jerky,
+    },
+    Species {
+        id: "minecraft:pufferfish",
+        dim: 0,
+        habitats: (1 << 8) | (1 << 10),
+        weight: 7,
+        bait: 0,
+        mm: (110, 380),
+        style: Style::Shamming,
+    },
+];
+
+const WILD: [Species; 5] = [
+    Species {
+        id: "angler:greenland_shark",
+        dim: 0,
+        habitats: 1 << 11,
+        weight: 3,
+        bait: 2,
+        mm: (2200, 5250),
+        style: Style::Diving,
+    },
+    Species {
+        id: "angler:wolffish",
+        dim: 0,
+        habitats: 1 << 10,
+        weight: 16,
+        bait: 2,
+        mm: (420, 1210),
+        style: Style::Jerky,
+    },
+    Species {
+        id: "angler:anglerfish",
+        dim: 0,
+        habitats: 1 << 11,
+        weight: 6,
+        bait: 1,
+        mm: (330, 1050),
+        style: Style::Shamming,
+    },
+    Species {
+        id: "angler:glow_fish",
+        dim: 0,
+        habitats: 1 << 8,
+        weight: 26,
+        bait: 1,
+        mm: (90, 240),
+        style: Style::Jerky,
+    },
+    Species {
+        id: "angler:blind_fish",
+        dim: 0,
+        habitats: u16::MAX,
+        weight: 20,
+        bait: 0,
+        mm: (80, 190),
+        style: Style::Shamming,
+    },
+];
+
+pub fn species(i: usize) -> &'static Species {
+    if i < BASE {
+        &FISH[i]
+    } else if i < VANILLA_START {
+        &WILD[i - BASE]
+    } else {
+        &VANILLA[i - VANILLA_START]
+    }
+}
+pub(super) fn habitat(biome: &str, night: bool, cave: bool) -> Option<usize> {
+    let index = match biome {
+        "minecraft:deep_cold_ocean" => 0,
+        "minecraft:cold_ocean" => 1,
+        "minecraft:deep_ocean" => 2,
+        "minecraft:lukewarm_ocean" if night => 3,
+        b if cave && !b.ends_with("ocean") => 4,
+        _ => return None,
+    };
+    Some(BASE + index)
+}
+pub fn at(h: &dyn ServerHost, level: LevelRef, pos: [f64; 3], biome: &str) -> Option<usize> {
+    if level.dimension().id(h)?.to_string() != "minecraft:overworld" {
+        return None;
+    }
+    let at = pos.map(|n| n.floor() as i32);
+    let night = (13000..23000).contains(&level.day_time(h)?.rem_euclid(24000));
+    let cave = level.can_see_sky(h, at) == Some(false)
+        && [LightLayer::Block, LightLayer::Sky]
+            .into_iter()
+            .all(|layer| level.brightness(h, layer, at) == Some(0));
+    habitat(biome, night, cave)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        rng::Rng,
+        rules::{Album, Magic, Rig, habitat as spot},
+    };
+    #[test]
+    fn wild_fish_only_appear_in_their_habitat_and_do_not_unlock_gear() {
+        let mut album = Album::default();
+        for (i, b) in [
+            "deep_cold_ocean",
+            "cold_ocean",
+            "deep_ocean",
+            "lukewarm_ocean",
+            "dripstone_caves",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let biome = format!("minecraft:{b}");
+            let bonus = habitat(&biome, true, i == 4);
+            assert_eq!(bonus, Some(BASE + i));
+            let mut rng = Rng::new(i as u64);
+            let rig = Rig {
+                pole: 6,
+                levels: [0; 3],
+                bait: None,
+                magic: Magic::default(),
+                spot: spot(0, &biome),
+            };
+            let mut found = false;
+            for _ in 0..2500 {
+                let prize = rig.draw(&album, &mut rng, bonus);
+                if let Some(j) = prize.fish
+                    && (BASE..VANILLA_START).contains(&j)
+                {
+                    assert_eq!(j, i + BASE);
+                    assert_eq!(prize.id, WILD[i].id);
+                    album.add(j, prize.mm);
+                    found = true
+                }
+                assert!(
+                    rig.draw(&album, &mut rng, None)
+                        .fish
+                        .is_none_or(|n| !(BASE..VANILLA_START).contains(&n))
+                );
+            }
+            assert!(found);
+        }
+        assert_eq!(album.stage(), 0);
+        assert_eq!(album.counts(), [0, 0, 0]);
+        assert_eq!(habitat("minecraft:lukewarm_ocean", false, false), None);
+        assert_eq!(habitat("minecraft:plains", false, false), None);
+    }
+}

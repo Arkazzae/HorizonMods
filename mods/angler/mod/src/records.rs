@@ -30,8 +30,12 @@ pub fn album(host: &mut dyn ServerHost, p: PlayerRef) -> Album {
         .unwrap_or_default()
 }
 
-#[derive(Default)]
-struct Board([(String, u16); 24]);
+struct Board([(String, u16); crate::waters::TOTAL]);
+impl Default for Board {
+    fn default() -> Self {
+        Self(std::array::from_fn(|_| Default::default()))
+    }
+}
 impl Board {
     fn encode(&self) -> Vec<u8> {
         let mut w = Writer::new();
@@ -44,7 +48,10 @@ impl Board {
     fn decode(bytes: &[u8]) -> Option<Self> {
         let mut b = Self::default();
         let mut r = Reader(bytes);
-        for row in &mut b.0 {
+        for (i, row) in b.0.iter_mut().enumerate() {
+            if crate::waters::legacy_length(i) && r.0.is_empty() {
+                break;
+            }
             *row = (r.text()?, r.u16()?)
         }
         Some(b)
@@ -105,9 +112,33 @@ pub fn caught(host: &mut dyn ServerHost, p: PlayerRef, i: usize, mm: u16) -> (bo
 mod tests {
     use super::*;
     #[test]
+    fn old_saves_keep_the_original_indices() {
+        let mut b = Board::default();
+        b.0[23] = ("Jan".into(), 550);
+        let mut old = b.encode();
+        old.truncate(old.len() - 3 * (crate::waters::TOTAL - crate::waters::BASE));
+        assert_eq!(Board::decode(&old).unwrap().0, b.0);
+        let mut a = Album::default();
+        a.add(23, 550);
+        let mut w = Writer::new();
+        w.album(&a);
+        assert_eq!(Reader(&w.0[..24 * 6]).album(), Some(a.clone()));
+        assert!(Reader(&w.0[..23 * 6]).album().is_none());
+        let n = crate::waters::VANILLA_START;
+        assert_eq!(n, 29);
+        a.add(n - 1, 190);
+        let mut w = Writer::new();
+        w.album(&a);
+        assert_eq!(Reader(&w.0[..n * 6]).album(), Some(a));
+        b.0[n - 1] = ("Ewa".into(), 190);
+        let mut old = b.encode();
+        old.truncate(old.len() - 3 * (crate::waters::TOTAL - n));
+        assert_eq!(Board::decode(&old).unwrap().0, b.0);
+    }
+    #[test]
     fn persistence() {
         let mut b = Board::default();
-        b.0[crate::catalog::FISH.len() - 1] = ("Żaneta".into(), 660);
+        b.0[crate::waters::TOTAL - 1] = ("Żaneta".into(), 660);
         let bytes = b.encode();
         assert_eq!(Board::decode(&bytes).unwrap().0, b.0);
         assert!(Board::decode(&bytes[..43]).is_none());

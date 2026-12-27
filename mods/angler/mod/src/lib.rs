@@ -7,6 +7,14 @@ mod bobber;
 mod client;
 mod fight;
 mod fish;
+mod habitat;
+mod mob_models;
+mod models;
+mod nbt;
+mod shoal;
+mod surface;
+mod waters;
+const MOD_ID: &str = "angler";
 mod gear;
 mod line;
 mod menu;
@@ -29,6 +37,47 @@ static TO_SERVER: OnceLock<ToServer<Packet>> = OnceLock::new();
 struct Angler;
 #[mod_api::horizon_mod]
 impl Hooks for Angler {
+    fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
+        // Skip the template's loadout roll.
+        // The entity still spawns with the attributes declared by its type.
+        if shoal::Kind::from(e.kind).is_some() {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+
+    fn entity_join_level(&self, _: &mut dyn ServerHost, e: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        shoal::join(e.entity, e.kind);
+        Flow::Continue
+    }
+    fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
+        shoal::leave(e.entity)
+    }
+    fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
+        shoal::drops(h, e);
+        Flow::Continue
+    }
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        mob_models::load_clips(host)
+    }
+    fn client_resources_reloaded(
+        &self,
+        host: &mut dyn ClientHost,
+        _: &mut ClientResourcesReloadedEvent,
+    ) {
+        mob_models::load_clips(host)
+    }
+    fn register_entity_renderers(
+        &self,
+        _: &RegistrationContext,
+        e: &mut RegisterEntityRenderersEvent<'_>,
+    ) {
+        mob_models::register(e)
+    }
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        mob_models::client_tick(host)
+    }
     fn player_tick_pre(&self, side: HostSide<'_>, e: &mut PlayerTickPreEvent) {
         if let HostSide::Client(h) = side
             && h.local_player() == Some(e.player)
@@ -70,7 +119,7 @@ impl Hooks for Angler {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         server::register(r);
         let mut payloads = r.payload_handlers();
-        let mut view = payloads.registrar("1");
+        let mut view = payloads.registrar("2");
         let up = view.play_to_server_typed::<Packet>(
             PayloadId("angler:input".into()),
             |packet: Packet, ctx: &mut dyn IPayloadContext| {
@@ -102,11 +151,13 @@ impl Hooks for Angler {
         server::left(e.player)
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        shoal::reset();
         server::close()
     }
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = side {
-            server::tick(host, e.level)
+            server::tick(host, e.level);
+            shoal::tick(host, e.level);
         }
     }
     fn interaction_key_mapping_triggered(

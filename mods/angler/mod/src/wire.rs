@@ -121,7 +121,10 @@ impl Reader<'_> {
     }
     pub fn album(&mut self) -> Option<Album> {
         let mut a = Album::default();
-        for entry in &mut a.entries {
+        for (i, entry) in a.entries.iter_mut().enumerate() {
+            if crate::waters::legacy_length(i) && self.0.is_empty() {
+                break;
+            }
             *entry = (self.u32()?, self.u16()?)
         }
         Some(a)

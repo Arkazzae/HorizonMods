@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:drowned",
+  "width": 0.68,
+  "height": 0.4,
+  "attributes": {
+    "minecraft:max_health": 10,
+    "minecraft:movement_speed": 0.2042,
+    "minecraft:follow_range": 16,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 3
+  },
+  "sounds": {
+    "ambient": "angler:entity.wolffish.snap",
+    "hurt": "minecraft:entity.cod.hurt",
+    "death": "minecraft:entity.cod.death",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": false
+}

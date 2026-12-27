@@ -12,14 +12,16 @@ const rods = tab.items.filter((id) => id.endsWith('_rod')).concat('minecraft:fis
 
 test('each registered item or block has a localized name, icon and creative slot', () => {
   const keys = all(data + 'horizon/item').concat(all(data + 'horizon/block'));
-  assert.equal(keys.length, 42);
+  assert.equal(keys.length, 52);
   assert.deepEqual([...tab.items].sort(), keys.map((id) => 'angler:' + id).sort());
   const en = read(assets + 'lang/en_us');
   const pl = read(assets + 'lang/pl_pl');
   assert.deepEqual(Object.keys(en).sort(), Object.keys(pl).sort());
   for (const id of keys) {
     for (const lang of [en, pl]) assert.ok(lang['block.angler.' + id] || lang['item.angler.' + id], id);
-    assert.equal(read(assets + 'items/' + id).model.cases[0].when, 'gui');
+    const view=read(assets+'items/'+id).model;
+    if(id.endsWith('_spawn_egg'))assert.equal(view.model,'angler:item/'+id);
+    else assert.equal(view.cases[0].when,'gui');
     const icon = readFileSync(path(assets + 'textures/item/' + id + '.png'));
     assert.equal(icon.readUInt32BE(16), 16);
     assert.equal(icon.readUInt32BE(20), 16);
@@ -69,8 +71,13 @@ test('held models have geometry and all referenced textures exist', () => {
     const [ns, id] = key.split(':');
     verify(read('assets/' + ns + '/items/' + id).model);
   }
+  for(const id of ['cod','salmon','cooked_cod','cooked_salmon','tropical_fish','pufferfish']){
+    const node=read('assets/minecraft/items/'+id).model;
+    assert.equal(node.cases[0].model.model,'minecraft:item/'+id);
+    verify(node.fallback);
+  }
   const bodies = all(assets + 'models/item').filter((id) => id.endsWith('_body'));
-  assert.equal(bodies.length, 28);
+  assert.equal(bodies.length, 39);
   for (const id of bodies) {
     const png = readFileSync(path(assets + 'textures/item/' + id + '.png'));
     assert.equal(png.readUInt32BE(16), 64);

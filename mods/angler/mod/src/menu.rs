@@ -1,8 +1,9 @@
 use crate::{
-    catalog::{FISH, POLES, STAGES},
+    catalog::{POLES, STAGES},
     client::{icon, name, tr},
     gear,
     rules::{Album, PARTS, legal},
+    waters::{self, BASE, TOTAL},
     wire::*,
 };
 use mod_api::*;
@@ -16,6 +17,9 @@ struct Slot {
     n: u8,
     parts: [u8; 3],
 }
+const PAGE_SIZE: usize = 12;
+const PAGES: usize = TOTAL.div_ceil(PAGE_SIZE);
+
 pub struct Menu {
     kind: u8,
     stage: usize,
@@ -82,7 +86,7 @@ impl Menu {
         } else {
             m.album = r.album()?;
             m.stage = m.album.stage();
-            for _ in &FISH {
+            for _ in 0..TOTAL {
                 m.records.push((r.text()?, r.u16()?))
             }
         }
@@ -120,7 +124,7 @@ impl Menu {
                 self.kind = if self.kind == BOARD { BOOK } else { BOARD }
             }
             if inside(at, 8., 169., 234., 26.) {
-                self.page = 1 - self.page
+                self.page = (self.page + 1) % PAGES
             }
             return None;
         }
@@ -199,11 +203,14 @@ impl Menu {
                 true,
             );
             d.text("X", [x + 233., y + 9.], 0xffffffff, true);
-            for i in 0..12 {
-                let k = self.page * 12 + i;
+            for i in 0..PAGE_SIZE {
+                let k = self.page * PAGE_SIZE + i;
                 let left = x + 7. + (i % 2) as f32 * 119.;
                 let top = y + 25. + (i / 2) as f32 * 24.;
-                let species = &FISH[k];
+                if k >= TOTAL {
+                    break;
+                }
+                let species = waters::species(k);
                 let (count, best) = self.album.entries[k];
                 let (who, mm) = &self.records[k];
                 let known = if board { *mm > 0 } else { count > 0 };
@@ -224,7 +231,15 @@ impl Menu {
                 let scale = (92. / d.text_width(&title).max(1.)).min(1.0);
                 d.text_scaled(&title, [left + 20., top + 2.], ink, false, scale);
                 let details = if !known {
-                    tr(h, &format!("spot{k}"))
+                    if k < BASE {
+                        tr(h, &format!("spot{k}"))
+                    } else {
+                        h.translate(&format!(
+                            "gui.angler.fishing.{}",
+                            species.id.split_once(':').unwrap().1
+                        ))
+                        .unwrap_or_default()
+                    }
                 } else if board {
                     format!("{} · {:.1} cm", who, *mm as f32 / 10.)
                 } else {
@@ -234,14 +249,22 @@ impl Menu {
                 d.text_scaled(&details, [left + 20., top + 12.], 0xff754322, false, scale);
             }
             let [a, b, c] = self.album.counts();
-            let text = format!(
-                "{} · {a}/15 · {b}/5 · {c}/4",
-                tr(h, &format!("stage{}", self.stage))
-            );
+            let text = if self.page * PAGE_SIZE >= BASE {
+                let found = self.album.entries[BASE..]
+                    .iter()
+                    .filter(|(count, _)| *count > 0)
+                    .count();
+                format!("Angler · {found}/{}", TOTAL - BASE)
+            } else {
+                format!(
+                    "{} · {a}/15 · {b}/5 · {c}/4",
+                    tr(h, &format!("stage{}", self.stage))
+                )
+            };
             d.fill([x + 6., y + 172., 238., 21.], 0xff624228);
             d.text(&text, [x + 10., y + 178.], 0xfffff2cc, false);
             d.text(
-                &format!("< {} / 2 >", self.page + 1),
+                &format!("< {} / {} >", self.page + 1, PAGES),
                 [x + 191., y + 178.],
                 0xffffffff,
                 false,
@@ -343,6 +366,29 @@ impl Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn album_and_board_share_the_bonus_page_and_wrap_to_the_first() {
+        let mut packet = Writer::new();
+        packet.album(&Album::default());
+        for i in 0..TOTAL {
+            packet.text("Fisher");
+            packet.u16(i as u16);
+        }
+        let mut menu = Menu::read(BOOK, &mut Reader(&packet.0)).unwrap();
+        let size = [250., 200.];
+        for page in [1, 2] {
+            menu.click(size, [100., 180.]);
+            assert_eq!(menu.page, page);
+        }
+        menu.click(size, [80., 12.]);
+        assert_eq!(menu.kind, BOARD);
+        assert_eq!(menu.records[menu.page * PAGE_SIZE].1 as usize, BASE);
+        menu.click(size, [100., 180.]);
+        assert_eq!(menu.page, 0);
+        packet.0.pop();
+        assert!(Menu::read(BOOK, &mut Reader(&packet.0)).is_none());
+    }
 
     #[test]
     fn bench_only_submits_a_valid_change_on_confirmation() {

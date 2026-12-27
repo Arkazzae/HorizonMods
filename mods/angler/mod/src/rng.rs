@@ -41,7 +41,6 @@ impl Rng {
         a + (b - a) * self.unit()
     }
 
-    #[cfg(test)]
     /// From 0 to `n - 1`. Panics when `n` is zero.
     pub fn below(&mut self, n: usize) -> usize {
         assert!(n > 0, "drawing from an empty set");

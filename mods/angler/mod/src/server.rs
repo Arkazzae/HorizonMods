@@ -459,7 +459,12 @@ impl Cast {
             self.level.game_time(host)? as i32,
             spot as i32,
         );
-        let prize = rig.draw(&records::album(host, p), &mut rng);
+        let bonus = if scene == 0 {
+            crate::waters::at(host, self.level, self.pos, &biome)
+        } else {
+            None
+        };
+        let prize = rig.draw(&records::album(host, p), &mut rng, bonus);
         let delay = rig.wait(&mut rng);
         let window = rig.strike() + (p.latency(host).unwrap_or(0).clamp(0, 1000) / 50) as u16;
         self.spray(host, 6);

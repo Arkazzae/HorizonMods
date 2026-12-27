@@ -1,7 +1,10 @@
+import { fishDrawings } from '../../../shared/fish-art.mjs';
+import { artPalette } from '../../../shared/food-palette.mjs';
+import { fishSolid } from './sections.mjs';
 import { bobber } from './bobber.mjs';
 import { heldItem } from './held.mjs';
 // The playable mod and the gallery share one set of species, material tiles and rod plans.
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { cpSync, readFileSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -39,8 +42,8 @@ function label(key, en, pl) {
   names[1][key] = pl;
 }
 const model = (id) => ({ type: 'minecraft:model', model: 'angler:' + id });
-function body(o, id) {
-  const body = heldItem(o, id);
+function body(o, id, geometry) {
+  const body = heldItem(o, id, geometry);
   write(assets + 'textures/item/' + id + '_body.png', encodePng(body.samples, 64, 64));
   json(assets + 'models/item/' + id + '_body', body.json);
   return model('item/' + id + '_body');
@@ -478,6 +481,36 @@ for (let i = 0; i < 4; i++) {
   if (i < 3) write(assets + 'textures/gui/sprites/bench_' + i + '.png', encodePng(benchPanel(i), 176, 200));
 }
 label('itemGroup.angler.tackle', 'Angler', 'Angler');
+// Keep animated wildlife source outside the generated asset tree.
+const wildlife = '../design/wildlife/';
+cpSync(wildlife + data, data, {recursive:true});
+cpSync(wildlife + assets, assets, {recursive:true});
+const read = path => JSON.parse(readFileSync(path, 'utf8'));
+for (const [i, lang] of ['en_us','pl_pl'].entries()) {
+  Object.assign(names[i], read(wildlife + assets + 'lang/' + lang + '.json'));
+}
+function fishModel(ns,id,geometry) {
+  const gui = ns === 'angler' ? model('item/' + id) : { type:'minecraft:model', model:'minecraft:item/' + id };
+  json('assets/'+ns+'/items/'+id, {model:{
+    type:'minecraft:select', property:'minecraft:display_context',
+    cases:[{when:'gui',model:gui}], fallback:body({},id,geometry)
+  }});
+}
+const animals=read(wildlife+'items.json');
+for (const id of ['greenland_shark', 'wolffish', 'anglerfish', 'glow_fish', 'blind_fish']) {
+  items.push('angler:' + id, 'angler:' + id + '_spawn_egg');
+  const {rows,palette}=animals[id];
+  png('item/'+id,rows.flatMap(row=>[...row].map(c=>palette[c])));
+  fishModel('angler',id,fishSolid(rows,palette,3));
+}
+fishDrawings((id,radius,inside,rows)=>fishModel('minecraft',id,fishSolid(rows,artPalette,radius)),
+  (rows,key)=>rows.map(row=>[...row].map(c=>key[c]??c).join('')));
+for(const [id,en,pl] of [
+  ['cod','Cold seas and oceans','Zimne morza i oceany'],
+  ['salmon','Rivers and frozen seas','Rzeki i zamarznięte morza'],
+  ['tropical_fish','Warm waters','Ciepłe wody'],
+  ['pufferfish','Warm waters and oceans','Ciepłe wody i oceany']
+])label('gui.angler.fishing.'+id,en,pl);
 json(data + 'horizon/creative_tab/tackle', { title: 'itemGroup.angler.tackle', icon: 'angler:cork_rod', items });
 for (const [k, en, pl] of [
   ['bite', 'Strike now!', 'Zatnij teraz!'],

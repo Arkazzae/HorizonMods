@@ -1,7 +1,7 @@
 # Angler
 
 Samodzielny mod do Minecrafta 26.4.1 na Horizon `nightly-2026-12-25-0342a42`.
-Zawiera minigrę z MerryChristmasCraft, 24 gatunki ryb, 11 nowych wędek
+Zawiera minigrę z MerryChristmasCraft, 33 gatunki ryb, 11 nowych wędek
 i model 3D podstawowej wędki. Działa bez MerryChristmasCraft i bez osobnej
 paczki tekstur. Interfejs obsługuje polski i angielski.
 
@@ -15,6 +15,26 @@ Skopiuj `dist/angler.hmod` do folderu `horizon-native-mods` instancji.
 W launcherze włącz Anglera, zbuduj mody natywne i uruchom grę.
 W rozgrywce sieciowej tę samą wersję instaluje host i każdy gracz.
 
+## Ryby i album
+
+Angler samodzielnie dodaje pięć gatunków pływających w świecie. Obok 24 pierwotnych wpisów w albumie i na tablicy rekordów znajdziesz te pięć gatunków oraz dorsza, łososia, rybę tropikalną i rozdymkę. Ryby vanilla zachowują swoje identyfikatory i mają przestrzenne modele w dłoni, także po upieczeniu dorsza lub łososia. Progi warsztatu liczą pierwsze 24 gatunki.
+
+| Gatunek | Gdzie szukać | Przynęta do wędki |
+| --- | --- | --- |
+| Rekin polarny | Przy dnie głębokiego zimnego oceanu | Surowy dorsz |
+| Zębacz | Przy żwirze lub kamieniu w zimnym oceanie | Surowy dorsz |
+| Żabnica | W ciemności poniżej Y 30 w głębokim oceanie | Świecące jagody |
+| Świecąca rybka | Nocą przy wrakach w letnim oceanie | Świecące jagody |
+| Ślepa rybka | W ciemnych zalanych jaskiniach poza oceanami | Przynęta rybaka |
+
+Warunki łowienia zależą od miejsca zarzucenia spławika. Z wędki dostajesz ten sam przedmiot co po pokonaniu moba, ale tylko połów uzupełnia album. Zapisane albumy i rekordy z 24 lub 29 wpisami zachowują kolejność. Zrób kopię świata przed aktualizacją. Stare moby, jaja i przedmioty ryb z identyfikatorami `christmasfriends:` nie są automatycznie konwertowane.
+
+## Opcjonalne połączenia
+
+- [Friends & Foes](../christmasfriends) pozwala karmić pingwiny i foki srebrnym śledziem, sielawą, ślepą i świecącą rybką.
+- [Food & Festivities](../christmasfestivities) pozwala piec zębacza, podać karpia na półmisku lub ugotować zupę z miętusa.
+- [Wardrobe](../wardrobe) oferuje strój rybaka. Spławik znika z pasa, gdy trzymasz wędkę w którejkolwiek dłoni.
+
 ## Pierwszy połów
 
 1. Weź zwykłą lub bambusową wędkę do głównej ręki. Do drugiej możesz
@@ -27,7 +47,7 @@ W rozgrywce sieciowej tę samą wersję instaluje host i każdy gracz.
    kliknij postawioną tablicę. Nagłówek przełącza między własnymi połowami
    i rekordami świata, a stopka zmienia stronę. Przy brakujących rybach
    znajdziesz podpowiedzi o łowisku.
-4. Po trzech różnych gatunkach z Overworldu otwórz stół wędkarski.
+4. Po trzech różnych gatunkach z Overworldu z pierwszych 24 wpisów otwórz stół wędkarski.
    Wybierz wędkę, klikaj części w ekwipunku, a następnie wędkę po prawej.
    Każdy poziom kosztuje jedną część. Kliknięcie części na stole obniży
    poziom i po zatwierdzeniu zwróci ją do ekwipunku. Ikona albumu pokazuje
