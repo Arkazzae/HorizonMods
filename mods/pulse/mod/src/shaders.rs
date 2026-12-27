@@ -104,7 +104,12 @@ fn specialize(
     }
     if enabled {
         if id == "skyreach" && weather_group == Some([8, 8, 1]) {
-            count += edit(files, "weather_map.wgsl", 0x93c99dd0d6d15d23, weather_map);
+            for rev in [0xf02cfa2579d27071, 0x93c99dd0d6d15d23] {
+                if edit(files, "weather_map.wgsl", rev, weather_map) == 1 {
+                    count += 1;
+                    break;
+                }
+            }
         }
         count += edit(files, "vertex.wgsl", vertex, weather);
         count += edit(files, "post/mist.wgsl", mist, mist_samples);
