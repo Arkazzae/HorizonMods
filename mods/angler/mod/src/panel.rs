@@ -123,7 +123,10 @@ pub fn draw(d: &mut dyn DrawContext, scene: u8, f: &Fight, look: &Look, [x, y]: 
         .push_clip([x + WATER[0], y + WATER[1], WATER[2], WATER[3]])
         .is_ok();
     for b in &look.bubbles {
-        d.fill([x + b[0].floor(), y + b[1].floor(), b[2], b[2]], 0xccc8ebfa);
+        d.fill(
+            [x + b[0].floor(), y + b[1].floor(), b[2], b[2]],
+            DUST[usize::from(scene.min(3))],
+        );
     }
     // The line goes behind a fish that has turned away.
     let pose = Pose::of(f, look);
@@ -195,6 +198,8 @@ impl Pose {
     }
 }
 
+/// Bubbles in water, embers in lava, and glowing dust in the void.
+const DUST: [u32; 4] = [0xccc8ebfa, 0xccffd763, 0xccd9a8f2, 0xccc8ebfa];
 const INK: u32 = 0x030912;
 /// Light from the water on the back and the fins, in each scene.
 const RIM: [u32; 4] = [0x4fa3b8, 0xc45a30, 0x8468ab, 0x6f86bd];
