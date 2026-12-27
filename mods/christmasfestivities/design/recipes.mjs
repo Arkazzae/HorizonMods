@@ -67,8 +67,8 @@ export const stations=[
   ]},
   {id:'garden',outdoor:true,name:'Uprawy',recipes:[
     {id:'pineapple',name:'Ananas',size:'1 × 1',ingredients:[],action:'Zbierz ananasy',
-      source:'Zasadź ananasa na ziemi w dżungli. Dojrzała roślina daje dwa owoce. Zachowaj jeden do ponownego sadzenia.'},
-    {...recipe('sunflower_seeds',{giant_sunflower:1},'Z jednego kwiatu uzyskasz cztery pestki. Zasadź pestkę na ziemi lub zjedz ją.','Zbierz słonecznik'),
+      source:'Zasadź ananasa na zaoranej ziemi. Dojrzała roślina daje dwa owoce. Zachowaj jeden do ponownego sadzenia.'},
+    {...recipe('sunflower_seeds',{giant_sunflower:1},'Z jednego kwiatu uzyskasz cztery pestki. Zasadź pestkę na zaoranej ziemi lub zjedz ją.','Zbierz słonecznik'),
       size:'2 bloki wysokości',count:4,name:'Słonecznik'},
     {...recipe('cactus_juice',{barrel_cactus:1,glass_bottle:1},'Połącz kaktus z butelką na stole rzemieślniczym. Sok daje 30 s odporności na ogień.','Zbierz kaktus'),
       size:'1 × 1',name:'Kaktus'},

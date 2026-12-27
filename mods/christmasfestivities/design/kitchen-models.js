@@ -1,3 +1,4 @@
+import {cropStages} from './crops.mjs';
 import {sweets} from './food/harvest.mjs';
 import * as T from 'three';
 import {box,bake,group,maps} from './geometry.js';
@@ -27,10 +28,27 @@ function serving(g,names,x,y,z,scale,flat=false){
   return dish;
 }
 
-// Read the actual Minecraft cuboids, including face-specific material keys.
+// Cutout elements have a distinct front and back and rotate around
+// their model pivot. Only the visible side contributes to depth.
+function cutout(parent,{from,to,faces,rotation}){
+  const [x,y,z]=rotation.origin;
+  const pivot=group(parent,x-8,y,z-8);
+  pivot.rotation[rotation.axis]=rotation.angle*Math.PI/180;
+  const geometry=new T.PlaneGeometry(to[0]-from[0],to[1]-from[1]);
+  for(const side of ['south','north']){
+    const key=faces[side].texture;
+    const mesh=new T.Mesh(geometry,materials.get(key));
+    mesh.position.set((from[0]+to[0])/2-x,(from[1]+to[1])/2-y,from[2]-z);
+    if(side==='north')mesh.rotation.y=Math.PI;
+    pivot.add(mesh);
+  }
+}
+
 function place(g,id,x=0,y=0,z=0){
   const node=group(g,x,y,z);
-  for(const {from,to,faces} of blocks[id].elements){
+  for(const element of blocks[id].elements){
+    const {from,to,faces}=element;
+    if(from[2]===to[2]){cutout(node,element);continue;}
     const size=from.map((a,i)=>to[i]-a);
     const pos=from.map((a,i)=>a+size[i]/2-(i===1?0:8));
     const ordered=['east','west','up','down','south','north'].map(dir=>faces[dir]);
@@ -42,9 +60,11 @@ function place(g,id,x=0,y=0,z=0){
 }
 const materials=new Map();
 function prepareMaterials(){
+  const unshaded=new Set(Object.values(blocks).flatMap(model=>model.elements
+    .filter(e=>e.shade===false).flatMap(e=>Object.values(e.faces).map(f=>f.texture))));
   for(const [id,map] of Object.entries(maps)){
     if(!id.startsWith('block_'))continue;
-    const Kind=id==='block_coals'?T.MeshBasicMaterial:T.MeshLambertMaterial;
+    const Kind=id==='block_coals'||unshaded.has('#'+id.slice(6))?T.MeshBasicMaterial:T.MeshLambertMaterial;
     materials.set('#'+id.slice(6),new Kind({map,alphaTest:.5}));
   }
 }
@@ -255,15 +275,29 @@ function garden(g){
     const scale=flower?1:1.75;
     node.scale.setScalar(scale);
     const floor=desert?'block_sand':'block_turf';
+    const stages=cropStages[id];
+    function plant(x,z,index){
+      const root=group(node,x,-1,z);
+      stages[index].forEach((name,level)=>place(root,name,0,level*16,0));
+      return root;
+    }
     for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
       const high=j<-4||Math.abs(i)>4?Math.floor(Math.abs(Math.cos(i*.5+j*.7))*2):0;
-      block(field,16*i,-8,16*j,16,16,16,floor);
+      const farm=!desert&&Math.abs(i)<=2&&j>=-2&&j<=1;
+      if(farm){
+        block(field,16*i,-8.5,16*j,16,15,16,'block_farmland');
+        if(j<=0&&(i||j)){
+          const age=j===0?0:j===-1?Math.abs(i)%2:(Math.abs(i)+1)%3;
+          plant(i*16,j*16,age);
+        }
+      }else block(field,16*i,-8,16*j,16,16,16,floor);
       if(high){
         block(field,16*i,6,16*j,16,12,16,desert?floor:'block_soil');
         block(field,16*i,14,16*j,16,4,16,floor);
       }
     }
     for(const [x,z] of [[-30,-26],[33,-16],[48,20],[-43,7],[-34,-3],[17,-34]]){
+      if(!desert&&Math.abs(x)<40&&z>-40)continue;
       if(desert){
         for(let i=-1;i<=1;i++)block(field,x+i*2,2,z,1,4-Math.abs(i),1,'block_disk');
       }else{
@@ -274,31 +308,25 @@ function garden(g){
       box(field,[x,29+Math.sin(x)*4,-98],[40,4,24],0xf5f9ff,null,true);
     }
     bake(field);
-    const crop=group(node);
-    if(flower){
-      place(crop,'sunflower_stem');
-      place(crop,'giant_sunflower',0,16,0);
-    }else if(desert)place(crop,'barrel_cactus');
-    else{
-      place(crop,'pineapple_base');
-      place(crop,'pineapple_fruit');
-    }
+    const crop=desert?[place(node,'barrel_cactus')]:stages.map((_,n)=>plant(0,0,n));
     const drops=Array.from({length:flower?4:desert?1:2},(_,i)=>{
       if(desert)return place(node,'barrel_cactus');
       if(flower)return serving(node,['seed'],0,0,0,1);
-      const fruit=group(node);
-      place(fruit,'pineapple_fruit',0,-4,0);
-      return fruit;
+      return place(node,'pineapple_pick');
     });
     scenes[id]={node,crop,drops,h:flower?23:desert?9:10};
   }
   return (t,id)=>{
     for(const [key,scene] of Object.entries(scenes))scene.node.visible=id===key;
     const {crop,drops,h}=scenes[id];
-    crop.visible=t<.69;
-    const growth=phase(t,.16,.48);
-    crop.scale.setScalar(1-.8*(phase(t,0,.15)-growth));
-    crop.rotation.z=.055*wave(t,.48,.68);
+    const age=t===0?crop.length-1:Math.min(crop.length-1,Math.floor(t/.16));
+    crop.forEach((stage,n)=>{
+      stage.visible=t<.69&&n===age;
+      stage.rotation.z=.055*wave(t,.48,.68);
+    });
+    if(id==='cactus_juice'){
+      crop[0].scale.setScalar(1-.8*(phase(t,0,.15)-phase(t,.16,.48)));
+    }
     drops.forEach((drop,i)=>{
       const u=phase(t,.69,.97);
       drop.visible=t>=.69;

@@ -65,7 +65,8 @@ tray, stirring spoon, food and cooking effects animate in the HTML.
 ## Crops and candy
 
 Open **Kuchnia → Uprawy** or use `#garden`, `#sunflower` and `#cactus`.
-Right-click to preview growth and harvest. A mature pineapple yields two
+Right-click to preview growth and harvest. Pineapples and sunflowers
+advance through four distinct stages on tilled soil. A mature pineapple yields two
 fruits. One giant sunflower makes four edible seeds. A barrel cactus and
 a glass bottle make cactus juice. These two conversions use the crafting
 table. The crop preview and crafting inventory run independently.
@@ -78,8 +79,10 @@ from the factory. It returns after a bite. The preview loops freely
 without enforcing the original cooldown or potion effects.
 
 The models directory includes the plant blocks, eight new food icons
-and 16 item model states. The sunflower head sits above its stem.
-The pineapple base and fruit share a single block position.
+and 16 item model states. The crop models use crossed 16 × 16 cutouts.
+The sunflower head has a separate tilted face and a green back.
+The two mature sunflower blocks stack vertically. Each pineapple
+stage occupies one block. The stage order is in `design/crops.mjs`.
 
 ## Recipe book
 

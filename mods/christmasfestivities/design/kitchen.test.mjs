@@ -1,3 +1,4 @@
+import {cropStages} from './crops.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
@@ -50,7 +51,7 @@ test('one upright trunk supports the crown and four harvestable clusters',()=>{
   assert.ok(!blocks.trunk.elements[0].rotation);
 });
 test('kitchen blocks fit a single cell without overlapping parts',()=>{
-  for(const id of ['table','oven','hotplate','stove','wooden_plate','table_dumpling','pineapple_base','pineapple_fruit','giant_sunflower','sunflower_stem','barrel_cactus']){
+  for(const id of ['table','oven','hotplate','stove','wooden_plate','table_dumpling','barrel_cactus']){
     const {elements}=blocks[id];
     for(const [i,part] of elements.entries()){
       assert.ok([...part.from,...part.to].every(v=>v>=0&&v<=16));
@@ -59,6 +60,34 @@ test('kitchen blocks fit a single cell without overlapping parts',()=>{
       }
     }
   }
+});
+
+const cutouts=new Set([...Object.values(cropStages).flat(2),'pineapple_pick']);
+test('crops use four ages of two-sided cutouts with a separate sunflower face',()=>{
+  for(const [id,ages] of Object.entries(cropStages)){
+    assert.equal(ages.length,4);
+    assert.deepEqual(ages.map(age=>age.length),id==='pineapple'?[1,1,1,1]:[1,1,2,2]);
+    assert.equal(new Set(ages.map(age=>age.join())).size,4);
+  }
+  for(const id of cutouts){
+    const planes=blocks[id].elements;
+    assert.deepEqual(planes.slice(0,2).map(p=>p.rotation.angle),[-45,45]);
+    for(const plane of planes){
+      assert.deepEqual(plane.from,[0,0,8]);
+      assert.deepEqual(plane.to,[16,16,8]);
+      assert.deepEqual(Object.keys(plane.faces).sort(),['north','south']);
+      assert.equal(plane.shade,false);
+      for(const face of Object.values(plane.faces)){
+        const pixels=tiles[face.texture.slice(1)];
+        assert.ok(pixels.some(Boolean)&&pixels.includes(null));
+        assert.deepEqual(face.uv,[0,0,16,16]);
+      }
+    }
+  }
+  const face=blocks.giant_sunflower.elements[2];
+  assert.notEqual(face.faces.north.texture,face.faces.south.texture);
+  assert.equal(face.rotation.axis,'x');
+  assert.equal(face.rotation.angle,-22.5);
 });
 
 test('the countertop uses three full-size low-detail dumplings on the block grid',async()=>{
@@ -107,10 +136,10 @@ test('block faces map to intact 16px tiles at one texel per unit',()=>{
     assert.equal(pixels.length,256);
     assert.ok(pixels.every(pixel=>pixel===null||/^#[a-f0-9]{6}$/.test(pixel)),id);
   }
-  for(const {textures,elements} of Object.values(blocks)){
+  for(const [id,{textures,elements}] of Object.entries(blocks)){
     for(const {from,to,faces} of elements){
       const [x,y,z]=to.map((v,i)=>v-from[i]);
-      assert.ok([x,y,z].every(v=>Number.isInteger(v)&&v>0));
+      assert.ok([x,y,z].every((v,i)=>Number.isInteger(v)&&(v>0||i===2&&v===0&&cutouts.has(id))));
       for(const [dir,face] of Object.entries(faces)){
         const key=face.texture.slice(1);
         assert.ok(tiles[key]&&textures[key]);
