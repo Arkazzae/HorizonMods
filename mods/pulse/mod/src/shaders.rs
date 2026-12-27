@@ -113,6 +113,9 @@ fn specialize(
                 }
             }
         }
+        if id == "skyreach" {
+            count += edit(files, "post/steady.wgsl", 0x275acb1c9d0e9973, history);
+        }
         count += edit(files, "vertex.wgsl", vertex, weather);
         let fog = if mist == SKYREACH_MIST {
             mist_steps
@@ -299,4 +302,33 @@ fn air_at({air}"
     result.push_str("    return Air(");
     result.push_str(after);
     Some(result)
+}
+
+// Distance occupies the high nine bits and age the low three. Decoding
+// is monotone, so only the two ends of the packed range need exp2.
+fn history(text: &str) -> Option<String> {
+    let body = once(
+        text,
+        "fn kept_away(kept: vec4<f32>) -> vec4<f32>",
+        "fn kept_away(kept: vec2<f32>) -> vec2<f32>",
+    )?;
+    let (_, tail) = body.split_once("    var near_then = SKY_AWAY;")?;
+    let (loop_body, _) = tail.split_once("    if far_then <")?;
+    once(
+        &body,
+        &format!("    var near_then = SKY_AWAY;{loop_body}"),
+        "    let step_uv = vec2<f32>(1.0) / frame.resolution;
+    let a = textureGather(3, steady_previous, linear_sampler, old_uv - step_uv);
+    let b = textureGather(3, steady_previous, linear_sampler, old_uv + vec2<f32>(step_uv.x, -step_uv.y));
+    let c = textureGather(3, steady_previous, linear_sampler, old_uv + vec2<f32>(-step_uv.x, step_uv.y));
+    let d = textureGather(3, steady_previous, linear_sampler, old_uv + step_uv);
+    let low = min(min(a, b), min(c, d));
+    let high = max(max(a, b), max(c, d));
+    let bounds = kept_away(vec2<f32>(
+        min(min(low.x, low.y), min(low.z, low.w)),
+        max(max(high.x, high.y), max(high.z, high.w))));
+    let near_then = min(SKY_AWAY, bounds.x);
+    let far_then = max(0.0, bounds.y);
+",
+    )
 }

@@ -18,6 +18,7 @@ fn skyreach() -> Files {
         "post/mist.wgsl",
         "post/compose.wgsl",
         "post/mirror.wgsl",
+        "post/steady.wgsl",
         "horizon-shaders.toml",
     ]
     .map(|name| (name.into(), fs::read(path.join(name)).unwrap()))
@@ -47,6 +48,7 @@ fn rejects_other_packs_revisions_and_changed_shared_code() {
 fn preserve_local_edits_and_both_sides_of_an_incomplete_metal_pair() {
     let mut files = skyreach();
     files.get_mut("weather_map.wgsl").unwrap().push(b' ');
+    files.get_mut("post/steady.wgsl").unwrap().push(b' ');
     files.remove("lamp_rays.wgsl");
     files.remove("sky_dome.wgsl");
     files.get_mut("post/mist.wgsl").unwrap().push(b' ');
@@ -54,6 +56,7 @@ fn preserve_local_edits_and_both_sides_of_an_incomplete_metal_pair() {
     assert_eq!(run(&mut files), 3);
     for name in [
         "light.wgsl",
+        "post/steady.wgsl",
         "weather_map.wgsl",
         "cloud_shade.wgsl",
         "post/mist.wgsl",
@@ -69,7 +72,7 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
     let original = files.clone();
     assert_eq!(
         run(&mut files),
-        if cfg!(target_os = "macos") { 8 } else { 6 }
+        if cfg!(target_os = "macos") { 9 } else { 7 }
     );
     assert_eq!(run(&mut files), 0);
     assert!(files["horizon-shaders.toml"] == original["horizon-shaders.toml"]);
@@ -205,5 +208,43 @@ fn weather_tile_covers_all_spline_taps_across_wraps() {
                 (low(texel) + tap - 1).rem_euclid(64)
             );
         }
+    }
+}
+
+#[test]
+fn temporal_history_decodes_only_the_extremes_and_keeps_age_separate() {
+    let mut files = skyreach();
+    let original = files["post/steady.wgsl"].clone();
+    run(&mut files);
+    let before = std::str::from_utf8(&original).unwrap();
+    let after = std::str::from_utf8(&files["post/steady.wgsl"]).unwrap();
+    let (taps, finish) = after.split_once("    if far_then <").unwrap();
+    assert_eq!(finish, before.split_once("    if far_then <").unwrap().1);
+    assert!(taps.contains("let bounds = kept_away(vec2<f32>("));
+    assert_eq!(taps.matches("textureGather(").count(), 4);
+    for corner in [
+        "old_uv - step_uv",
+        "old_uv + vec2<f32>(step_uv.x, -step_uv.y)",
+        "old_uv + vec2<f32>(-step_uv.x, step_uv.y)",
+        "old_uv + step_uv",
+    ] {
+        assert!(taps.contains(&format!(
+            "textureGather(3, steady_previous, linear_sampler, {corner})"
+        )));
+    }
+    assert!(taps.contains("let low = min(min(a, b), min(c, d));"));
+    assert!(taps.contains("let high = max(max(a, b), max(c, d));"));
+    assert!(taps.contains("let near_then = min(SKY_AWAY, bounds.x);"));
+    assert!(taps.contains("let far_then = max(0.0, bounds.y);"));
+
+    // Include all ages on both sides of each distance boundary and
+    // values where the near limit saturates at the sky distance.
+    let distance = |v: i32| ((((v + 2048) / 8) as f32 + 0.5) / 34.0).exp2() - 1.0;
+    for start in -2048..=2047 {
+        let packed = std::array::from_fn::<_, 16, _>(|i| (start + (i * 7 % 16) as i32).min(2047));
+        let near = packed.map(distance).into_iter().fold(30000.0, f32::min);
+        let far = packed.map(distance).into_iter().fold(0.0, f32::max);
+        assert_eq!(near, distance(*packed.iter().min().unwrap()).min(30000.0));
+        assert_eq!(far, distance(*packed.iter().max().unwrap()));
     }
 }
