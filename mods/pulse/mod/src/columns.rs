@@ -1,7 +1,7 @@
 //! Fast paths for tall columns. No assumptions about sea level, terrain or biome.
 type Channel<'a> = (&'a [u8], &'a [u8], &'a [Vec<u8>]);
-type Layers<'a> = (Option<&'a [u8]>, Option<&'a [u8]>);
-static DARK: [u8; 2048] = [0; 2048];
+pub type Layers<'a> = (Option<&'a [u8]>, Option<&'a [u8]>);
+pub(crate) static DARK: [u8; 2048] = [0; 2048];
 
 /// Packet indices include one light section below and above the dimension.
 /// Consume out-of-view data too, to preserve the indexing of subsequent layers.

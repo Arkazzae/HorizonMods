@@ -115,7 +115,15 @@ mod streaming {
     include!("distance.rs");
 }
 #[allow(dead_code)]
+mod columns;
+#[allow(dead_code)]
 mod integration;
+#[allow(dead_code)]
+mod light_rows;
+#[allow(dead_code)]
+mod packets;
+#[allow(dead_code)]
+mod rendering;
 #[allow(dead_code)]
 mod visibility;
 
@@ -283,6 +291,7 @@ fn main() {
         rows.len() + fixtures.len()
     );
     println!("                              Horizon      Pulse");
+    packets::check();
     tall_columns();
     for (name, row) in fixtures {
         measure(name, if name == "checker" { 100 } else { 1000 }, |fast| {

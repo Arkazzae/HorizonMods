@@ -73,6 +73,70 @@ pub fn priority_y(height: usize, relative: f64, velocity: f64, current: i32) -> 
     }
 }
 
+/// Drop complete section pairs that are byte-for-byte unchanged, before
+/// Horizon merges channels or takes a mutable copy of a shared chunk. Return
+/// the prefix to decode and whether its two-block remesh masks are complete.
+/// The reader returns a constant nibble or fills the packed buffer.
+pub fn filter_light(
+    layers: &mut [crate::columns::Layers<'_>],
+    skylight: bool,
+    masks: &mut [u32],
+    mut read: impl FnMut(usize, bool, &mut [u8; 2048]) -> Option<u8>,
+) -> (usize, bool) {
+    let len = layers.len();
+    if len > masks.len() {
+        return (len, false);
+    }
+    let mut old = [0; 2048];
+    let mut end = 0;
+    let mut changes = 0;
+    for (i, pair) in layers.iter_mut().enumerate() {
+        let mut mask = 0;
+        for (sky, channel) in [(true, pair.0), (false, pair.1)] {
+            let Some(new) = channel else { continue };
+            if sky && !skylight {
+                continue;
+            }
+            if new.len() != old.len() {
+                return (len, false);
+            }
+            if let Some(level) = read(i, sky, &mut old) {
+                // Empty masks borrow this exact immutable zero layer. A
+                // data-bearing all-zero layer still needs a full comparison.
+                if level == 0 && std::ptr::eq(new, &crate::columns::DARK[..]) {
+                    continue;
+                }
+                let byte = level * 17;
+                if new
+                    .as_chunks::<64>()
+                    .0
+                    .iter()
+                    .all(|line| *line == [byte; 64])
+                {
+                    continue;
+                }
+                old.fill(byte);
+            } else if old.as_slice() == new {
+                continue;
+            }
+            mask |= affected(&old, new);
+        }
+        if mask == 0 {
+            *pair = (None, None);
+            continue;
+        }
+        // Bound the extra work on dense packets. Earlier matches can stay
+        // filtered, but leave all further comparisons to the stock decoder.
+        changes += 1;
+        if changes > 8 {
+            return (len, false);
+        }
+        masks[i] = mask;
+        end = i + 1;
+    }
+    (end, true)
+}
+
 // The mesh worker's padded cube has a two-block halo. Each packed byte is
 // two adjacent X cells. Both belong to the same halo, including x=14..15.
 // Only a changed boundary can invalidate a neighboring section.
@@ -123,6 +187,86 @@ pub const ALL: u32 = (1 << 27) - 1;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn repeated_tall_packet_with_one_change_keeps_its_exact_neighbors() {
+        let sky = [0xff; 2048];
+        let block = [0; 2048];
+        let mut layers = vec![(Some(&sky[..]), Some(&block[..])); 215];
+        let mut masks = [0; 256];
+        let read = |_: usize, sky: bool, _: &mut [u8; 2048]| Some(if sky { 15 } else { 0 });
+        assert_eq!(
+            filter_light(&mut layers.clone(), true, &mut masks, read),
+            (0, true)
+        );
+
+        let mut edge = sky;
+        edge[0] = 0xfe;
+        let mut opposite = block;
+        opposite[2047] = 0x10;
+        layers[137] = (Some(&edge), Some(&opposite));
+        let expected = affected(&sky, &edge) | affected(&block, &opposite);
+        assert_eq!(
+            filter_light(&mut layers, true, &mut masks, read),
+            (138, true)
+        );
+        assert_eq!(masks[137], expected);
+        assert_eq!(expected.count_ones(), 15);
+        assert_eq!(layers[137], (Some(&edge[..]), Some(&opposite[..])));
+        assert_eq!(layers.iter().filter(|e| **e != (None, None)).count(), 1);
+    }
+
+    #[test]
+    fn missing_and_ignored_channels_never_clear_light() {
+        let dark = [0; 2048];
+        let mut masks = [0; 3];
+        let mut layers = [
+            (Some(&dark[..]), None),
+            (None, None),
+            (None, Some(&dark[..])),
+        ];
+        let plan = filter_light(&mut layers, false, &mut masks, |i, sky, out| {
+            assert_eq!((i, sky), (2, false));
+            out.fill(0x33);
+            None
+        });
+        assert_eq!(plan, (3, true));
+        assert_eq!(masks, [0, 0, ALL]);
+        assert_eq!(layers[0], (None, None));
+        assert_eq!(layers[2], (None, Some(&dark[..])));
+    }
+
+    #[test]
+    fn dense_and_unexpected_packets_keep_unchecked_layers() {
+        let dark = [0; 2048];
+        let mut masks = [0; 24];
+        let layer = (None, Some(&dark[..]));
+        let mut layers = [layer; 24];
+        let mut reads = 0;
+        let plan = filter_light(&mut layers, true, &mut masks, |i, _, out| {
+            reads += 1;
+            out.fill(if i == 0 { 0 } else { 0x22 });
+            None
+        });
+        assert_eq!(plan, (24, false));
+        assert_eq!(reads, 10);
+        assert_eq!(layers[0], (None, None));
+        assert_eq!(layers[1..], [layer; 23]);
+        layers[0].0 = Some(&dark[..16]);
+        let unexpected = layers;
+        for capacity in [0, 23, 24] {
+            assert_eq!(
+                filter_light(
+                    &mut layers,
+                    true,
+                    &mut masks[..capacity],
+                    |_, _, _| panic!()
+                ),
+                (24, false)
+            );
+            assert_eq!(layers, unexpected);
+        }
+    }
+
     #[test]
     fn exact_two_block_halo_for_every_voxel() {
         let old = [0u8; 2048];

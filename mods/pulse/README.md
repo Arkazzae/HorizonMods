@@ -16,6 +16,18 @@ The chart compares three batches on an Apple M5 running macOS 27.0, using Rust 1
 
 Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup took 3,189.6 ns on Horizon and 3,230.0 ns with Pulse (0.99×). Both paths include the cost of copying the tables. The section test ends before mesh construction. The [benchmark](#build-and-test) runs without rendering or ticking a world, so in-game FPS, TPS and chunk generation rates remain unmeasured.
 
+### Repeated light packets
+
+A separate run on the same setup measured packet decoding before marking sections. The fixture shares an initially dark column between two owners. It sends full 2,048-byte light layers and changes the last block-light byte in the selected sections. The dense test omits sky data in alternating sections. The comparison includes copying the layer list, the shared section references on mutation and the SDK's light decoder. It excludes network parsing, block palettes and world bookkeeping.
+
+| Sections changed out of 215 | Horizon | With Pulse |
+| ---: | ---: | ---: |
+| 0 | 30.07 µs | 14.43 µs |
+| 1 | 30.36 µs | 15.99 µs |
+| 215 | 114.89 µs | 117.44 µs |
+
+Unchanged updates keep the original shared chunk. When every section changed, checking the first nine sections added about 2% in this run. The benchmark also checks all four light storage variants, both sky modes and the list of changed sections across 80 cases.
+
 ## Read the HUD
 
 The first line shows local FPS and the 95th percentile of frame times over the last sample, up to 2,048 frames. The second shows local process memory (RSS) and the particle count (FX). The server sends a small summary about once a second. A stale server reading disappears after four seconds. F1 and F3 hide the panel.
@@ -63,7 +75,7 @@ Pulse works independently of Horizon's built-in `/pregen` switch. Use one genera
 Pulse leaves graphics, simulation distance and render distance unchanged. Settings in **Options → Mods → Config → Pulse** control the HUD, four standard optimizations, the GPU profiler and three experimental options. The profiler and the experiments default to off. The retired adaptive settings and `/pulse view` have no effect. Skyreach's independent distant terrain settings still apply.
 
 - **GPU occlusion checks on camera motion** give Horizon's occlusion system another chance to find hidden terrain after a turn of 45° horizontally or 35° vertically, a 12-block climb or drop, or 24 blocks of horizontal travel. This happens at most once per 12 frames when the previous hidden share was below 10%. The original rendering path still decides whether the device, scene and draw count qualify. The flag is restored after the draw, including on an error. A probe costs GPU time in an open scene.
-- **Incremental light remeshing** compares packed light values in incoming packets affecting up to eight layers. Each changed voxel marks only sections whose two-block mesh border reaches it. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. Larger packets, malformed channel lengths, custom section geometry and custom tint callbacks take a conservative path. This works at section granularity. It does not update individual triangles.
+- **Incremental light remeshing** compares incoming light with the column after pending local light edits have run. It skips unchanged sections and leaves a fully repeated packet out of the decoder. Up to eight changed sections use exact two-block mesh borders, even in a tall packet. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. The ninth change ends the comparison early. Dense packets, unexpected channel lengths, custom section geometry and custom tint callbacks use conservative remesh masks. Turning this setting off restores the stock layer comparison.
 - **Vertical upload priority** predicts up to eight ticks ahead in worlds over 32 sections tall. During a climb or fall of 0.5–5 blocks per tick the priority center of a queued batch moves at most one section. The upload byte budget, update count, pending meshes and view radius stay intact. Small immediate batches bypass the queue.
 
 ### Shaders and distant terrain

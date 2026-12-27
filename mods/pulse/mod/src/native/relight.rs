@@ -9,7 +9,7 @@ fn relight(game: &mut Game<'_>, p: &play::LightUpdate) {
         return;
     }
     let column = format.column.sections();
-    let layers = if column <= 32 {
+    let mut layers = if column <= 32 {
         format.light_slices(&p.light)
     } else {
         let data = &p.light;
@@ -25,32 +25,34 @@ fn relight(game: &mut Game<'_>, p: &play::LightUpdate) {
         )
     };
     game.streaming.light_backlog_first(&mut game.world, [key]);
-    // Compare the same packed channels that the decoder will apply. A
-    // custom geometry or tint callback can read beyond the two-block halo.
+    // Read after draining the backlog, which can change the old light.
     let mut footprint = [0u32; 256];
-    let precise = pulse::rendering::INCREMENTAL.load(std::sync::atomic::Ordering::Relaxed)
-        && column <= footprint.len()
-        && layers.len() <= column
-        && layers
-            .iter()
-            .filter(|(s, b)| s.is_some() || b.is_some())
-            .take(9)
-            .count()
-            <= 8
-        && !horizon_client::mesher::has_section_geometry()
-        && !horizon_client::mesher::has_custom_block_tint_sources();
-    if precise && let Some(chunk) = game.world.chunks.get(&key) {
-        let mut old = [0u8; 2048];
-        for (i, (sky, block)) in layers.iter().enumerate().take(chunk.sections.len()) {
-            for (is_sky, packet) in [(true, sky), (false, block)] {
-                if let Some(new) = packet
-                    && (!is_sky || format.has_skylight)
-                {
-                    chunk.sections[i].light.write_layer(is_sky, &mut old);
-                    footprint[i] |= pulse::rendering::affected(&old, new);
+    let mut precise = false;
+    if pulse::rendering::INCREMENTAL.load(std::sync::atomic::Ordering::Relaxed)
+        && let Some(chunk) = game.world.chunks.get(&key)
+    {
+        layers.truncate(chunk.sections.len());
+        let (end, complete) = pulse::rendering::filter_light(
+            &mut layers,
+            format.has_skylight,
+            &mut footprint,
+            |i, sky, old| {
+                let light = &chunk.sections[i].light;
+                if let horizon_client::chunk::Light::Uniform(v) = light {
+                    return Some(if sky { v >> 4 } else { v & 15 });
                 }
-            }
+                light.write_layer(sky, old);
+                None
+            },
+        );
+        if end == 0 {
+            return;
         }
+        layers.truncate(end);
+        // Custom callbacks can read beyond the two-block halo.
+        precise = complete
+            && !horizon_client::mesher::has_section_geometry()
+            && !horizon_client::mesher::has_custom_block_tint_sources();
     }
     let Some(changed) = game.world.chunks.mutate_chunk(key, |chunk| {
         horizon_client::light::update_light_layers(

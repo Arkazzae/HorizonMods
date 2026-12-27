@@ -46,6 +46,15 @@ fn optimized(game: &mut Tables, removed: &[Key]) {
     shutil.copyfile(sdk / 'crates/horizon-core/src/fast_hash.rs', tmp / 'fast_hash.rs')
     render = sdk / 'crates/horizon-client-render/src'
     shutil.copyfile(render / 'section_mask.rs', tmp / 'section_mask.rs')
+    # Use the pinned SIMD paths and packed light variants for packet replay.
+    shutil.copyfile(render / 'chunk/light_rows.rs', tmp / 'light_rows.rs')
+    (tmp / 'packet_sdk.rs').write_text(
+        extract(render / 'chunk.rs', '#[derive(Clone, Hash)]\npub enum Light {', '/// Most writes a packet map') +
+        extract(render / 'light.rs', 'fn nibble(layer:', '/// Whether `Section::compact`') +
+        extract(render / 'light.rs', 'pub fn update_light_layers', '/// Resident chunks'))
+    shutil.copyfile(mod / 'src/columns.rs', tmp / 'columns.rs')
+    shutil.copyfile(mod / 'src/rendering.rs', tmp / 'rendering.rs')
+    shutil.copyfile(root / 'packets.rs', tmp / 'packets.rs')
     dirty = extract(render / 'world.rs', '#[derive(Clone, Debug, Default)]\npub struct DirtySections', '/// The most writes')
     original = extract(render / 'streaming.rs', 'pub fn light_updated(', '/// Give back meshes')
     pulse = extract(mod / 'src/native/relight.rs', '    let height = game.world.layout()', '    game.ask_updated_light_emission')
@@ -63,5 +72,9 @@ fn combined(world: &mut World, x: i32, z: i32, changed: &[usize]) {
     shutil.copyfile(mod / 'src/visibility.rs', tmp / 'visibility.rs')
     shutil.copyfile(mod / 'src/integration.rs', tmp / 'integration.rs')
     shutil.copyfile(root / 'compare.rs', tmp / 'main.rs')
-    subprocess.run(['rustc', '+1.99.1', '--edition=2024', '-O', 'main.rs'], cwd=tmp, check=True)
+    rustc = ['rustc', '+1.99.1', '--edition=2024', '-O']
+    subprocess.run([*rustc, '--crate-name=horizon_simd', '--crate-type=rlib',
+                    sdk / 'crates/horizon-simd/src/lib.rs'], cwd=tmp, check=True)
+    subprocess.run([*rustc, '--extern', 'horizon_simd=libhorizon_simd.rlib', 'main.rs'],
+                   cwd=tmp, check=True)
     subprocess.run([tmp / 'main'], cwd=tmp, check=True)
