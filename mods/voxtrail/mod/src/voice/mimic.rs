@@ -52,6 +52,17 @@ pub fn clear() {
     stop();
 }
 
+fn allowed_level(id: &str, who: u128) -> bool {
+    id == "minecraft:overworld"
+        || id
+            .strip_prefix("heknockstwice:solitude/")
+            .is_some_and(|key| {
+                key.len() == 32
+                    && key.bytes().all(|c| c.is_ascii_hexdigit())
+                    && u128::from_str_radix(key, 16) == Ok(who)
+            })
+}
+
 fn listener(host: &dyn ClientHost) -> Option<(PlayerRef, i64)> {
     if host.setting_bool("postman_echo") != Some(true)
         || !host.is_loaded("heknockstwice")
@@ -66,7 +77,7 @@ fn listener(host: &dyn ClientHost) -> Option<(PlayerRef, i64)> {
     }
     let p = host.local_player()?;
     let level = host.client_session().client_level()?;
-    if level.dimension().id(host).as_deref() != Some("minecraft:overworld")
+    if !allowed_level(&level.dimension().id(host)?, p.uuid())
         || p.entity().is_alive(host) != Some(true)
         || p.is_spectator(host) != Some(false)
     {
@@ -158,4 +169,18 @@ pub fn tick(host: &mut dyn ClientHost) {
         }
     }
     *PLAYER.lock().unwrap() = active;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn voice_stays_with_its_owner() {
+        assert!(allowed_level("minecraft:overworld", 42));
+        let id = "heknockstwice:solitude/0000000000000000000000000000002a";
+        assert!(allowed_level(id, 42));
+        assert!(!allowed_level(id, 43));
+        assert!(!allowed_level("heknockstwice:solitude/2a", 42));
+        assert!(!allowed_level("heknockstwice:krampus_realm", 42));
+    }
 }

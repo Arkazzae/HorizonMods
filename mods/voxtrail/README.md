@@ -68,7 +68,9 @@ With both mods installed and another player connected, enable it and speak in pr
 Use `/hkt mimic` within a minute to test the effect. Only you hear the lowered, delayed echo.
 The latest 1.6 seconds of your own outgoing speech are kept in memory for up to a minute.
 The echo never reads incoming voice audio, opens the microphone, saves a recording or sends extra voice packets.
-Muting, deafening, leaving the Overworld or disabling the setting clears the phrase.
+The echo works in the Overworld and your own private He Knocks Twice dimension.
+In the valley, listen toward the distant islands. Each phrase plays at most once.
+Muting, deafening, entering an unrelated dimension or disabling the setting clears the phrase.
 Microphone tests do not supply speech.
 
 ## Build and test
