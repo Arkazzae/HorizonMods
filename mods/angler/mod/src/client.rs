@@ -23,6 +23,11 @@ struct Ui {
     cast: u32,
     fight: Option<Fight>,
     look: crate::panel::Look,
+    /// How far the line bends the rod, and seconds left of a nibble.
+    bend: f32,
+    nibble: f32,
+    /// The bobber as it was last drawn.
+    float: Option<[f64; 3]>,
     reel: Reel,
     elapsed: f32,
     card: Option<(String, u16, bool, bool)>,
@@ -73,6 +78,7 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
             return Some(());
         }
         NIBBLE => {
+            ui.nibble = 0.8;
             ui.sound = Some("minecraft:entity.fishing_bobber.splash");
             return Some(());
         }
@@ -112,6 +118,7 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
     }
     if matches!(tag, WIN | LOST | SNAP | STOP) {
         ui.hook = None;
+        ui.float = None;
         ui.swing = 0.;
         ui.rendered = None
     }
@@ -136,14 +143,19 @@ pub fn input(host: &mut dyn ClientHost, e: &mut InteractionKeyMappingTriggeredEv
         e.swing_hand = false;
         return Flow::Cancel;
     }
-    if !press
-        && host
-            .local_player()
-            .and_then(|p| LivingRef::new(p.entity()).equipment(host, EquipmentSlot::MainHand))
-            .is_some_and(|s| gear::rod(&s.item().id(host).to_string()).is_some())
+    if host
+        .local_player()
+        .and_then(|p| LivingRef::new(p.entity()).equipment(host, EquipmentSlot::MainHand))
+        .is_some_and(|s| gear::rod(&s.item().id(host).to_string()).is_some())
     {
-        e.swing_hand = false;
-        return Flow::Cancel;
+        if !press {
+            e.swing_hand = false;
+            return Flow::Cancel;
+        }
+        if host.camera_type().is_first_person() {
+            e.swing_hand = false;
+            crate::hold::thrown();
+        }
     }
     Flow::Continue
 }
@@ -197,6 +209,8 @@ pub fn frame(host: &mut dyn ClientHost, dt: f32) {
         w.u32(ui.cast);
         out.push(w)
     }
+    ui.nibble = (ui.nibble - dt).max(0.);
+    ui.load(dt);
     if ui.stage == STRIKE
         && let Some(f) = &mut ui.fight
     {
@@ -375,17 +389,80 @@ pub fn tooltip(h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
     }
 }
 
-pub fn hand(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) {
-    if e.render.hand != Hand::Main {
-        return;
-    }
+/// The swing with which the world has drawn the line, when it is out. The next frame uses the one of this hand.
+pub fn swung(e: &RenderHandEvent<'_, '_>) -> Option<f32> {
     let mut ui = UI.lock().unwrap();
-    let view = ui.view;
     let active = ui.hook.is_some();
     let swing = ui.swing;
-    ui.swing = if active { e.render.swing } else { 0. };
-    drop(ui);
-    crate::line::hand(h, e, view, active.then_some(swing))
+    if e.render.hand == Hand::Main {
+        ui.swing = if active { e.render.swing } else { 0. };
+    }
+    active.then_some(swing)
+}
+pub fn view() -> crate::line::HandView {
+    UI.lock().unwrap().view
+}
+pub fn float_at() -> Option<[f64; 3]> {
+    UI.lock().unwrap().float
+}
+
+/// What goes on at the end of the line, for the rod in the hand.
+#[derive(Clone, Copy, Default)]
+pub struct Pull {
+    /// How far the rod is bent, 0 to about 1.2.
+    pub bend: f32,
+    pub nibbles: f32,
+    pub bites: bool,
+    pub fights: bool,
+    /// The line is wound in, or runs out.
+    pub reels: bool,
+    pub runs: bool,
+    /// How much it trembles, 0 to about 4, and how near it is to snapping, 0 to 1.
+    pub trembles: f32,
+    pub strain: f32,
+}
+impl Ui {
+    fn live(&self) -> Option<&Fight> {
+        self.fight
+            .as_ref()
+            .filter(|f| self.stage == STRIKE && f.end.is_none())
+    }
+    /// The rod follows the tension of the line.
+    fn load(&mut self, dt: f32) {
+        let (goal, rate) = match (self.stage, self.live()) {
+            (_, Some(f)) => {
+                let jerk = if f.phase == Phase::Jerk {
+                    (f.time as f32 * 40.).sin() * 0.06
+                } else {
+                    0.
+                };
+                ((0.12 + f.tension as f32 * 0.95).min(1.15) + jerk, 16.)
+            }
+            (BITE, _) => (0.3, 8.),
+            (WAIT, _) if self.nibble > 0. => (0.12, 8.),
+            _ => (0.06, 8.),
+        };
+        self.bend += (goal - self.bend) * (1. - (-dt * rate).exp());
+    }
+}
+pub fn pull() -> Pull {
+    let ui = UI.lock().unwrap();
+    let live = ui.live();
+    let strain = live.map_or(0., |f| f.tension as f32 - crate::tuning::YELLOW_FROM as f32);
+    Pull {
+        bend: ui.bend,
+        nibbles: if ui.stage == WAIT && ui.nibble > 0. {
+            (ui.nibble * 15.).sin().abs()
+        } else {
+            0.
+        },
+        bites: ui.stage == BITE,
+        fights: live.is_some(),
+        reels: live.is_some() && ui.claimed,
+        runs: live.is_some_and(|f| !ui.claimed && f.pull > 0.4),
+        trembles: if strain > 0. { 1. + strain * 5. } else { 0. },
+        strain: live.map_or(0., |f| ((f.tension as f32 - 0.62) / 0.38).clamp(0., 1.)),
+    }
 }
 
 /// The bobber is thrown, or stands in lava or the void without the game's own hook.
@@ -430,6 +507,7 @@ pub fn float(h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
     } else {
         return;
     };
+    ui.float = Some(at);
     drop(ui);
     let start = if h.camera_type().is_first_person() {
         crate::line::first_person(h, e.view.camera, swing)
