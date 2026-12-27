@@ -8,7 +8,7 @@ import time
 from itertools import pairwise
 from pathlib import Path
 
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 
 def capture(socket, scene, angles):
@@ -120,9 +120,48 @@ def check_blend(frame):
                 raise SystemExit(f"Hard colour boundary on the {surface}")
 
 
+def wall_sample(frame, yaw):
+    # Right wall at (-4, 171.7, 8.2), viewed from (2, 173, 3).
+    angle = math.radians(yaw)
+    pitch = math.radians(4)
+    focal = 180 / math.tan(math.radians(35))
+    side = 6 * math.cos(angle) - 5.2 * math.sin(angle)
+    ahead = 6 * math.sin(angle) + 5.2 * math.cos(angle)
+    depth = ahead * math.cos(pitch) + 1.3 * math.sin(pitch)
+    x = round(320 + focal * side / depth)
+    y = round(180 + focal * (1.3 * math.cos(pitch) - ahead * math.sin(pitch)) / depth)
+    with Image.open(frame) as image:
+        red = image.crop((x - 13, y - 8, x + 13, y + 8)).getchannel("R")
+        smooth = red.filter(ImageFilter.GaussianBlur(1))
+        return ImageStat.Stat(ImageChops.difference(red, smooth)).rms[0]
+
+
+def check_overlap(frames, angles):
+    # The soul lantern casts a shadow in the red channel of the warm
+    # light. Skipping that shadow entirely also gives a low noise score.
+    for frame, yaw in zip(frames, angles):
+        if yaw != 0:
+            continue
+        with Image.open(frame) as image:
+            def level(y):
+                return ImageStat.Stat(image.crop((428, y - 2, 448, y + 2))).mean[0]
+
+            dip = (level(244) + level(264)) / 2 - level(254)
+            print(f"Lantern shadow on floor, red drop {dip:.2f}/255")
+            if not 12 < dip < 36:
+                raise SystemExit("Check the shadow behind the soul lantern with ray tracing on")
+
+    noise = [wall_sample(frame, yaw) for frame, yaw in zip(frames, angles) if 0 <= yaw <= 34]
+    average = sum(noise) / len(noise)
+    print(f"Right wall red noise, mean {average:.2f}, peak {max(noise):.2f}")
+    if average > 1.35 or max(noise) > 2.5:
+        raise SystemExit("Coloured speckles on the wall behind the soul lantern")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scene", choices=["row", "pair"])
+    parser.add_argument("--rt", action="store_true", help="check the traced shadow in the pair scene")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--socket", type=Path, help="capture the room with horizon-ctl")
     source.add_argument("--export", type=Path, help="recheck the same export")
@@ -149,6 +188,8 @@ def main():
     check_return(args.scene, frames, angles)
     if args.scene == "pair":
         check_blend(frames[angles.index(0)])
+        if args.rt:
+            check_overlap(frames, angles)
     else:
         for frame, yaw in zip(frames, angles):
             if yaw == -90:

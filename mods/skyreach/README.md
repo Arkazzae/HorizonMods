@@ -673,6 +673,14 @@ The pair test measures the change in red minus blue over ten pixels
 across the two pools of light. Use `--export /path/to/frames` in place
 of `--socket` to recheck a recording. Repeat with ray tracing on.
 
+For the traced pair, add `--rt` to the check. The soul lantern partly
+blocks the warm light. Follow the lower right wall as it enters the
+frame. The shadow should stay blue without a scatter of bright dots.
+The check follows the same patch through both turns and measures noise
+in the red channel, where the warm light makes the largest difference.
+It also checks the shadow on the floor behind the soul lantern so losing
+the shadow cannot pass as a reduction in noise.
+
 Skyreach reads Horizon's light volume for lamps outside the view.
 At some build heights Horizon can skip sections. Where a sample is
 missing, Skyreach uses the local block grid and recently seen emitters.

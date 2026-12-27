@@ -219,7 +219,22 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // Spend unused rays on the extent of a nearby flame. Sample
         // different heights so the base of a torch casts a penumbra.
         let close = away < 18.0 && distance(origin, one.center) < 4.0;
-        let extra = min(spare, select(u32(partial), 3u, close));
+        // A lantern in front of another can mask part of the flame,
+        // even where the light grid treats both blocks as open. Test
+        // the centre line before jittering so the ray count cannot
+        // depend on whether the first sample hit the lantern.
+        var overlap = false;
+        if temporal && !close && away < 18.0 && count > 1u && 4u * count <= budget {
+            let beam = one.center - origin;
+            for (var n = 0u; n < count; n++) {
+                if n == k { continue; }
+                let other = best[n].center - origin;
+                let t = dot(other, beam) / dot(beam, beam);
+                let gap = other - t * beam;
+                if t > 0.0 && t < 1.0 && dot(gap, gap) < 0.64 { overlap = true; break; }
+            }
+        }
+        let extra = min(spare, select(u32(partial), 3u, close || overlap));
         spare -= extra;
         let taps = 1u + extra;
         var hits = 0.0;
