@@ -56,6 +56,18 @@ impl Board {
         }
         Some(b)
     }
+    fn load(file: Result<Vec<u8>, ConfigFileError>) -> Result<Self, String> {
+        match file {
+            Ok(bytes) => Self::decode(&bytes).ok_or_else(|| "damaged file".into()),
+            Err(ConfigFileError::NotFound) => Ok(Self::default()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+fn error(host: &dyn ServerHost, message: &str) {
+    let _ = host
+        .messages()
+        .console_log("angler", ConsoleLevel::Error, message);
 }
 static RECORDS: Mutex<Option<Board>> = Mutex::new(None);
 pub fn reset() {
@@ -64,13 +76,20 @@ pub fn reset() {
 fn board(host: &dyn ServerHost, entry: Option<(usize, String, u16)>) -> (Vec<u8>, bool) {
     let mut guard = RECORDS.lock().unwrap();
     let path = ConfigPath::new("records-v1.dat").unwrap();
-    let rows = guard.get_or_insert_with(|| {
-        host.world_data_files()
-            .read(&path)
-            .ok()
-            .and_then(|bytes| Board::decode(&bytes))
-            .unwrap_or_default()
-    });
+    if guard.is_none() {
+        match Board::load(host.world_data_files().read(&path)) {
+            Ok(rows) => *guard = Some(rows),
+            // Stay unloaded, so that no catch replaces the file and the next call retries.
+            Err(e) => {
+                error(
+                    host,
+                    &format!("Unable to read world records, keeping records-v1.dat: {e}"),
+                );
+                return (Board::default().encode(), false);
+            }
+        }
+    }
+    let rows = guard.as_mut().unwrap();
     let mut best = false;
     if let Some((i, name, mm)) = entry
         && mm > rows.0[i].1
@@ -80,11 +99,7 @@ fn board(host: &dyn ServerHost, entry: Option<(usize, String, u16)>) -> (Vec<u8>
     }
     let bytes = rows.encode();
     if best && host.world_data_files().write(&path, &bytes).is_err() {
-        let _ = host.messages().console_log(
-            "angler",
-            ConsoleLevel::Error,
-            "Unable to save world records",
-        );
+        error(host, "Unable to save world records");
     }
     (bytes, best)
 }
@@ -95,15 +110,23 @@ pub fn screen(host: &mut dyn ServerHost, p: PlayerRef, kind: u8) -> Writer {
     w
 }
 pub fn caught(host: &mut dyn ServerHost, p: PlayerRef, i: usize, mm: u16) -> (bool, bool) {
-    let mut a = album(host, p);
-    let fresh = a.add(i, mm);
-    if ALBUM.set(host, Holder::Player(p.uuid()), a).is_err() {
-        let _ = host.messages().console_log(
-            "angler",
-            ConsoleLevel::Error,
-            "Unable to save fishing album",
-        );
-    }
+    let holder = Holder::Player(p.uuid());
+    let fresh = match ALBUM.get(host, holder) {
+        Ok(mut a) => {
+            let fresh = a.add(i, mm);
+            if ALBUM.set(host, holder, a).is_err() {
+                error(host, "Unable to save fishing album");
+            }
+            fresh
+        }
+        Err(e) => {
+            error(
+                host,
+                &format!("Unable to read fishing album, keeping the saved one: {e:?}"),
+            );
+            false
+        }
+    };
     let who = p.name(host).unwrap_or_else(|| p.uuid().to_string());
     let best = board(host, Some((i, who, mm))).1;
     (fresh, best)
@@ -134,6 +157,17 @@ mod tests {
         let mut old = b.encode();
         old.truncate(old.len() - 3 * (crate::waters::TOTAL - n));
         assert_eq!(Board::decode(&old).unwrap().0, b.0);
+    }
+    #[test]
+    fn only_a_missing_file_starts_an_empty_board() {
+        let mut b = Board::default();
+        b.0[2] = ("Ola".into(), 300);
+        let bytes = b.encode();
+        assert_eq!(Board::load(Ok(bytes.clone())).ok().unwrap().0, b.0);
+        assert!(Board::load(Err(ConfigFileError::NotFound)).is_ok());
+        assert!(Board::load(Ok(bytes[..43].to_vec())).is_err());
+        assert!(Board::load(Ok(Vec::new())).is_err());
+        assert!(Board::load(Err(ConfigFileError::Io("denied".into()))).is_err());
     }
     #[test]
     fn persistence() {
