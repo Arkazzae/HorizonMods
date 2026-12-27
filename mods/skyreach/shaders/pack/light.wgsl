@@ -366,12 +366,24 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     // Daylight drowns lamps in the street, not in a room or under a deep roof.
     let boost = (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
     var total = lamps * (1.0 + 0.9 * boost);
-    total += climate[C_AMBIENT].rgb * occlusion * shade;
+    let cell = local_probe(position, face);
+    var sky = vec4<f32>(1.0);
+    if cell.w > 0.0 && levels.y > 0.0 {
+        sky = mix(sky, local_sample(cell.xyz, 1000.0), cell.w);
+    }
+    // Light scattered from the floor can reach a corner that sees
+    // little of the sky. Keep some contact shade at the join.
+    let contact = mix(occlusion, 1.0, 0.26 * (1.0 - sky.a) * levels.y);
+    total += climate[C_AMBIENT].rgb * contact * shade;
     // Under the open sky the side towards the sun is warmer than the other one, and lit snow throws some light back up.
     let side = dot(normal.xz, climate[C_SUN].xz);
     var above = climate[C_SKY_LIGHT].rgb * (1.0 - 0.18 * side) + climate[C_GLOW].rgb * (0.10 + 0.20 * max(side, 0.0));
-    above += climate[C_BOUNCE].rgb * (0.5 - 0.5 * normal.y) * levels.y;
-    total += above * pow(levels.y, 1.4) * occlusion * shade;
+    let openness = sky.a * (1.45 - 0.45 * sky.a);
+    let diffuse = mix(0.35, 1.0, openness);
+    above *= diffuse;
+    let reflected = mix(0.12, 1.0, openness);
+    above += climate[C_BOUNCE].rgb * (0.5 - 0.5 * normal.y) * levels.y * reflected;
+    total += above * pow(levels.y, 1.4) * contact * shade;
 
     var direct = vec3<f32>(0.0);
     var reach = 0.0;
@@ -384,10 +396,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
         reach = sun_shadow(probe, select(face, frame.light_direction, thin), levels.y, screen);
         reach *= cloud_shade(position);
         direct = climate[C_LIGHT].rgb * facing * reach;
-        let cell = local_probe(position, face);
-        if cell.w > 0.0 && reach > 0.0 && colored_lamps > 0.0 {
-            direct *= mix(vec3<f32>(1.0), local_sample(cell.xyz, 1000.0).rgb, cell.w * colored_lamps);
-        }
+        direct *= mix(vec3<f32>(1.0), sky.rgb, colored_lamps);
     }
     // The lamps in the ceiling of the Inner Earth stand in for a sun. No shadow map follows them.
     let ceiling = saturate(dot(normal, vec3<f32>(0.520, 0.720, 0.460)) + soft * 0.3);

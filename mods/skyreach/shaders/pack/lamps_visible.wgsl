@@ -145,10 +145,7 @@ fn open_face(mask: u32, neighbor: u32, axis: u32, signum: i32) -> f32 {
 
 // Diffuse one cell per frame. An open neighbour passes its last value on.
 // A wall reflects this cell's light back into it, never sampling across it.
-fn bounce_at(start: vec3<i32>, mask: u32, pos: vec3<i32>, light: vec4<f32>, dir: vec3<f32>, transmitted: vec3<f32>) -> vec3<f32> {
-    // A camera crossing a bin boundary moves the grid by eight blocks.
-    let old_corner = floor((frame.camera_position - frame.camera_motion) / 8.0) * 8.0 - 16.0;
-    let old = pos + vec3<i32>(local_corner() - old_corner);
+fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir: vec3<f32>, transmitted: vec3<f32>) -> vec3<f32> {
     let weight = max(light.a, 0.0001);
     let power = lamp_falloff(0.84 * sqrt(min(light.a, 1.0)), 0.0);
     let incident = horizon_decode(light.rgb / weight) * power * transmitted;
@@ -176,9 +173,46 @@ fn bounce_at(start: vec3<i32>, mask: u32, pos: vec3<i32>, light: vec4<f32>, dir:
     return result / 6.0;
 }
 
+// Skylight levels alone give a narrow shaft the same bounce as open
+// ground. Estimate how much open space a nearby surface can see.
+// Spread only across open faces. The current light level still gates
+// the result, so closing the last opening cuts off daylight immediately.
+fn sky_access(start: vec3<i32>, old: vec3<i32>, mask: u32) -> f32 {
+    if mask == 255u { return 0.0; }
+    var roof = 9;
+    for (var y = 1; y <= 8; y++) {
+        if occupancy(block_at(start + vec3<i32>(0, y, 0))) == 255u {
+            roof = y;
+            break;
+        }
+    }
+    if roof == 9 { return 1.0; }
+    var strongest = 0.0;
+    var total = 0.0;
+    for (var axis = 0u; axis < 3u; axis++) {
+        for (var side = -1; side <= 1; side += 2) {
+            var step = vec3<i32>(0);
+            step[axis] = side;
+            let at = old + step;
+            if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(40)) { continue; }
+            let area = open_face(mask, occupancy(block_at(start + step)), axis, side);
+            if area <= 0.0 { continue; }
+            let light = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1000), 0).a * area;
+            total += light;
+            strongest = max(strongest, light);
+        }
+    }
+    // A narrow opening should still contribute in a wide passage.
+    let spread = 0.58 * strongest + 0.26 * total / 6.0;
+    return max(smoothstep(3.0, 9.0, f32(roof)), spread);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let pos = vec3<i32>(input.cell);
+    // A camera crossing a bin boundary moves the grid by eight blocks.
+    let old_corner = floor((frame.camera_position - frame.camera_motion) / 8.0) * 8.0 - 16.0;
+    let old = pos + vec3<i32>(local_corner() - old_corner);
     let texel = local_texel(pos);
     let start = block_cell(local_corner() - frame.camera_position + 0.5) + pos;
     var light = vec4<f32>(0.0);
@@ -220,7 +254,7 @@ fn compute(input: ComputeInput) {
         // Filter each lamp before blending. Keep a separate ratio for
         // the traced path and the engine's own block-light colour.
         let loss = absorbed / max(light.rgb, vec3<f32>(0.0001));
-        bounce = bounce_at(start, mask, pos, light, direction.xyz, 1.0 - loss * colored_lamps);
+        bounce = bounce_at(start, mask, old, light, direction.xyz, 1.0 - loss * colored_lamps);
     }
     // Shadow maps already decide visibility. Only tint unobstructed rays.
     var sky = vec3<f32>(1.0);
@@ -228,7 +262,11 @@ fn compute(input: ComputeInput) {
         let ray = transmission(start, frame.light_direction * 15.0, first);
         if ray.a > 0.0 { sky = ray.rgb; }
     }
-    textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, 0.0));
+    var access = 1.0;
+    if frame.has_skylight != 0u && frame.has_ceiling == 0u {
+        access = sky_access(start, old, mask);
+    }
+    textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
     textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 400), closest);

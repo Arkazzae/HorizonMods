@@ -40,8 +40,10 @@ fn post(input: PostInput) -> vec4<f32> {
             // What the sun or a lamp shines on straight needs little of it, and what fog hides needs none.
             let bright = luma(color) * climate[C_AMBIENT].w;
             let share = (1.0 - 0.65 * smoothstep(0.35, 1.1, bright)) * (1.0 - fog_amount(length(view_position(input.uv, input.depth)), climate[C_FOG].w));
+            // Daylight already carries vertex shade and the local roof coverage.
+            let contact = share * (1.0 - 0.30 * climate[C_EASED].w);
             // Shade in snow and wood is blue or brown, never grey: the darker, the richer.
-            color *= pow(vec3<f32>(mix(1.0, air.nook, share)), vec3<f32>(1.0, 0.96, 0.86));
+            color *= pow(vec3<f32>(mix(1.0, air.nook, contact)), vec3<f32>(1.0, 0.96, 0.86));
         }
         if mist_quality > 0u { color = color * air.mist.a + air.mist.rgb; }
     }

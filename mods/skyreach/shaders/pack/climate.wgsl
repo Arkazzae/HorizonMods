@@ -73,7 +73,11 @@ fn compute(input: ComputeInput) {
     let ground = select(mix(old.z, feet, ease(select(3.0, 0.5, feet < old.z))), feet, fresh);
     // The camera can see daylight through a window while standing in shade.
     // Keep the sky pass independent of the light available to the nearby water and air.
-    let daylight_access = mix(old.w, smoothstep(0.0, 0.40, frame.eye_light.y), select(ease(0.24), 1.0, fresh));
+    // Stop scattering sky colour as soon as the last shaft closes.
+    // The camera can take longer to adjust when stepping outside.
+    let daylight = smoothstep(0.0, 0.40, frame.eye_light.y);
+    let response = ease(select(0.24, 0.045, daylight < old.w));
+    let daylight_access = mix(old.w, daylight, select(response, 1.0, fresh));
     climate[C_EASED] = vec4<f32>(1.0, hidden, ground, daylight_access);
     // ---- Indoors on the surface: a warm room, or a dark cave in a mountain ----
     let indoors = open * (1.0 - daylight_access);

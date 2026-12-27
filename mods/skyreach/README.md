@@ -905,6 +905,46 @@ Restore the clear roof and save `skyagain.png` after three seconds.
 Run `python3 mods/skyreach/shaders/tools/check_glass.py /path/to/shots`
 for both ray tracing settings.
 
+### Daylight in a tunnel
+
+The local grid looks up to eight blocks above each cell to estimate
+how much daylight can bounce off nearby surfaces. Neighbouring cells
+exchange that estimate through open faces. The game's skylight still
+determines whether any daylight reaches a surface. A low stone roof
+reduces the bounce while the sun can still shine through a shaft.
+
+Use the native mod in a disposable world with the turn test settings.
+Set noon and use `horizon-ctl camera pose 40.5 53.35 -6.5 0 9 --fov 70`.
+Save each named PNG after two seconds unless a step gives another time.
+
+```mcfunction
+tp @s 40.5 52 -6
+time set 6000
+fill 34 49 -10 46 63 18 minecraft:stone
+fill 39 51 -8 41 53 15 minecraft:air
+fill 39 54 0 41 112 2 minecraft:air
+```
+
+Save `wide.png`. Narrow the opening to one block and save `single.png`.
+
+```mcfunction
+fill 39 54 0 41 63 2 minecraft:stone
+fill 40 54 1 40 63 1 minecraft:air
+```
+
+- Move the camera to `40.5 52.7 -2.5 0 18 --fov 70` for `close.png`.
+  Run `setblock 40 58 1 minecraft:stone` through the control socket.
+  Capture `plug.png` after 0.18 seconds and `dark.png` two seconds later.
+  Replace that block with air for `reopened.png`.
+- Run `fill 39 51 3 41 53 3 minecraft:stone`. Move the camera to
+  `40.5 52.7 4.2 0 4 --fov 70` for `blocked.png`. Replace the partition
+  with air for `behind.png`.
+- Restore the first camera pose and run `time set 7800` for `slant.png`.
+  Seal the shaft with `setblock 40 54 1 minecraft:stone` for `sealed.png`.
+
+Run `python3 mods/skyreach/shaders/tools/check_skylight.py /path/to/shots`
+with each set of captures, with ray tracing on and off.
+
 ### Fog in custom dimensions
 
 A dimension can supply a different fog colour on consecutive frames. Check
