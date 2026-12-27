@@ -8,6 +8,7 @@ pub mod rendering;
 mod server;
 pub use server::take_profile_stop;
 pub mod shaders;
+pub mod snowline;
 pub mod terrain;
 pub mod visibility;
 
