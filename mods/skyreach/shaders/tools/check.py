@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Validate the default, preset, extreme and ray-traced shader variants."""
-import os, re, shutil, subprocess, sys, tempfile, tomllib
+import os, re, shutil, struct, subprocess, sys, tempfile, tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from fnmatch import fnmatchcase
@@ -63,6 +63,25 @@ def check_materials():
             assert material(plant + "_bottom") == 8, f"missing wind on {plant}"
 
 
+def check_showers():
+    """Only skip distant showers when even filtered, fading precipitation is below the visibility threshold."""
+    manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
+    passes = manifest["before_world"]
+    stages = {p["file"]: i for i, p in enumerate(passes)}
+    assert stages["climate.wgsl"] < stages["weather_map.wgsl"] < stages["cloud_view.wgsl"]
+    writers = [p["file"] for p in passes if "showers" in p.get("writes", [])]
+    assert writers == ["climate.wgsl", "weather_map.wgsl"]
+    assert "atomicStore(&showers[0], 0u)" in (PACK / "climate.wgsl").read_text()
+    weather = (PACK / "weather_map.wgsl").read_text()
+    snow = (PACK / "snowfall.wgsl").read_text()
+    assert weather.index("mix(old.rgb, wanted.rgb, k)") < weather.index("atomicStore(&showers[0], 1u)")
+    threshold = float(re.search(r"if next.z > ([0-9.]+)", weather)[1])
+    visible = float(re.search(r"if weather.z > ([0-9.]+)", snow)[1])
+    # Bilinear sampling cannot exceed the largest rounded RGBA16F texel.
+    rounded = struct.unpack("e", struct.pack("e", threshold))[0]
+    assert 0 < rounded < visible, "fading showers can disappear too early"
+
+
 def check_fall_grid():
     """A valid pack can still lose the spray if the GPU buffer is short or the scan runs before the clear."""
     manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
@@ -94,6 +113,7 @@ def check_fall_grid():
 def main():
     check_materials()
     check_fall_grid()
+    check_showers()
     if sys.argv[1:2] == ["--copy"]:
         return copy_pack(sys.argv[2], sys.argv[3])
     checker = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("HORIZON_SHADER", "horizon-shader")

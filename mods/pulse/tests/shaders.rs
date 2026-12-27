@@ -151,6 +151,15 @@ fn weather_tile_covers_all_spline_taps_across_wraps() {
     let text = std::str::from_utf8(&files["weather_map.wgsl"]).unwrap();
     assert!(text.find("workgroupBarrier();").unwrap() < text.find("if !input.in_bounds").unwrap());
     assert!(text.contains("pulse_cells[delta.x + 7 * delta.y] * x[o.x] * y[o.y]"));
+    // Shared tile reads must leave history and the global shower flag intact.
+    let history = "let old_uv =";
+    let tail = std::str::from_utf8(&original)
+        .unwrap()
+        .split_once(history)
+        .unwrap()
+        .1;
+    assert!(tail.contains("atomicStore(&showers[0], 1u)"));
+    assert_eq!(text.split_once(history).unwrap().1, tail);
     let low = |i: i32| (((i as f32 + 0.5) / 192.0) * 64.0 - 0.5).floor() as i32;
     for texel in 0..192 {
         let anchor = low(texel / 8 * 8);

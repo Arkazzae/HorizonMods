@@ -33,6 +33,8 @@ It leaves world generation, game rules and server saves alone.
   pack can only infer a custom sky from skylight and ceiling flags.
 - [Weatherfront](../weatherfront) adds the optional cloud simulation,
   ground snow and local fog. Without it, Skyreach reads the game’s weather.
+  After the last distant shower fades, Skyreach skips the precipitation
+  samples for the sky. Terrain still follows changes in fog density.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
   bank and deeper basins absorb more light.

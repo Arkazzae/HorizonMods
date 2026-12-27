@@ -18,7 +18,10 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     let clip = frame.projection * frame.view * vec4<f32>(position, 1.0);
     let pixel = (clip.xy / clip.w * 0.5 + 0.5) * frame.resolution;
     var snow = Falling(0.0, 900.0, distance);
-    if distance > CURTAINS_FROM * 0.5 && climate[C_TOP].w > 0.0 && frame.eye_in == 0u {
+    // Even a dry ray can cross different fog densities. Only a uniform
+    // thick_way() makes the distance in the local shower irrelevant.
+    let need_path = showers[0] != 0u || climate[C_FOG].w > climate[C_BOUNCE].w;
+    if need_path && distance > CURTAINS_FROM * 0.5 && climate[C_TOP].w > 0.0 && frame.eye_in == 0u {
         snow = falling(frame.camera_position, direction, distance, 8u, moving_noise(pixel));
     }
     var amount = max(fog_amount(thick_way(distance, snow.here), 1.0), edge);

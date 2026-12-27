@@ -23,7 +23,7 @@ fn clouds_before(position: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
     let direction = position / max(distance, 1e-3);
     let seen = clouds(frame.camera_position, direction, distance, 8u + 8u * cloud_quality, dither);
     var light = with_flash(seen);
-    if frame.camera_position.y < climate[C_CLOUDS].x && seen.through < 0.98 {
+    if showers[0] != 0u && frame.camera_position.y < climate[C_CLOUDS].x && seen.through < 0.98 {
         // From below there is falling snow in front of them. It lies over the land already, here it goes over the cloud.
         let falling = curtains(frame.camera_position, direction, distance, dither);
         light = light * falling.through + with_flash(falling) * (1.0 - seen.through);

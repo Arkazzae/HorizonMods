@@ -45,5 +45,9 @@ fn compute(input: ComputeInput) {
     let old_uv = (vec2<f32>(texel) + 0.5) / MAP - climate[C_CLOUD_FROM].w * vec2<f32>(4.0, 2.0) * frame.delta_time / 4096.0;
     let old = textureSampleLevel(weather_map_previous, noise_sampler, old_uv, 0.0);
     let k = select(1.0 - exp2(-frame.delta_time / 1.2), 1.0, old.w < 0.5 || frame.delta_time <= 0.0);
-    textureStore(weather_map, texel, vec4<f32>(mix(old.rgb, wanted.rgb, k), 1.0));
+    let next = mix(old.rgb, wanted.rgb, k);
+    // Include fading storms. Leave room for half-float storage and filtering
+    // below the 0.02 threshold in falling().
+    if next.z > 0.019 { atomicStore(&showers[0], 1u); }
+    textureStore(weather_map, texel, vec4<f32>(next, 1.0));
 }
