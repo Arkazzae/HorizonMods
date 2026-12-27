@@ -1,9 +1,53 @@
+// Only exposed surfaces need a flow direction. Find the nearest column
+// feeding this pool, including when its wall is outside the picture.
+fn lava_surface(cell: vec3<i32>, level: u32) -> u32 {
+    let up = vec3<i32>(0, 1, 0);
+    if block_at(cell + up).filled { return 0u; }
+    let east = vec3<i32>(1, 0, 0);
+    let south = vec3<i32>(0, 0, 1);
+    var shape = level;
+    if level < 8u && block_at(cell - up).filled {
+        if !block_at(cell + east).filled { shape |= 16u; }
+        if !block_at(cell - east).filled { shape |= 32u; }
+        if !block_at(cell + south).filled { shape |= 64u; }
+        if !block_at(cell - south).filled { shape |= 128u; }
+    }
+    var best = 12;
+    var offset = vec3<i32>(0);
+    for (var z = -3; z <= 3; z++) {
+        for (var x = -3; x <= 3; x++) {
+            let r = x * x + z * z;
+            if r == 0 || r >= best { continue; }
+            let delta = vec3<i32>(x, 0, z);
+            if block_at(cell + delta + up).fluid != BLOCK_FLUID_LAVA { continue; }
+            if block_at(cell + delta + 2 * up).fluid != BLOCK_FLUID_LAVA { continue; }
+            offset = delta;
+            best = r;
+        }
+    }
+    if best == 12 { return shape; }
+    let source = cell + offset + 2 * up;
+    // Extend the centreline through adjoining columns, leaving a round
+    // end wherever a sheet breaks off into open air.
+    let joins = select(0u, 1u, block_at(source + east).fluid == BLOCK_FLUID_LAVA)
+        | select(0u, 2u, block_at(source - east).fluid == BLOCK_FLUID_LAVA)
+        | select(0u, 4u, block_at(source + south).fluid == BLOCK_FLUID_LAVA)
+        | select(0u, 8u, block_at(source - south).fluid == BLOCK_FLUID_LAVA);
+    return shape | (u32(offset.x + 4) << 8u) | (u32(offset.z + 4) << 12u) | (joins << 16u);
+}
+
 fn compute(input: ComputeInput) {
-    if !input.in_bounds || block_grid.w == 0.0 { return; }
+    if !input.in_bounds { return; }
     let at = vec3<i32>(input.cell);
     let pos = at - 16;
     let origin = block_cell(local_corner() - frame.camera_position + 0.5);
-    let id = block_at(origin + pos).material;
+    let block = block_at(origin + pos);
+    var lava = 0u;
+    if block.fluid == BLOCK_FLUID_LAVA {
+        lava = lava_surface(origin + pos, block.fluid_level);
+    }
+    lava_cells[lava_index(at)] = lava;
+    let id = block.material;
     if id < M_LANTERN || id > M_TORCH { return; }
     let range = i32(local_reach(id));
     let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));

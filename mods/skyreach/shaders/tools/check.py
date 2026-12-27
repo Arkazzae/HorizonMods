@@ -73,6 +73,10 @@ def check_fall_grid():
     limit = int(re.search(r"const LAMPS: u32 = (\d+)u", layout)[1])
     assert start >= nearest + limit + 1, "waterfalls overlap the lamp cutoff"
     assert buffer >= (start + 10 * area + 6) * 4, "no room for waterfall history and spray bounds"
+    scan = next(p for p in manifest["before_world"] if p["file"] == "lamps_collect.wgsl")
+    lava = next(r for r in manifest["resource"] if r["name"] == "lava_cells")
+    assert scan["dispatch"] == [72, 72, 72] and lava["buffer"] == 4 * 72**3, "one lava word per scanned cell"
+    assert "lava_cells" in scan["writes"] and "lava_cells" in manifest["material"]["reads"]
     stages = {p["file"]: i for i, p in enumerate(manifest["post"])}
     clear = stages["post/fall_clear.wgsl"]
     assert clear < stages["post/lamp_seen.wgsl"] < stages["post/lamp_spread.wgsl"] < stages["post/mist.wgsl"]

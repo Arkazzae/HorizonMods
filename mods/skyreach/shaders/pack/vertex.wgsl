@@ -24,7 +24,11 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let fold = sin(p.x * 1.27 + p.z * 0.83 - 0.56 * t + 0.6 * sin(p.z + t * 0.23));
         let roll = sin(p.z * 1.89 - p.x * 0.54 + 0.42 * t);
         let rise = clamp(fold * 0.068 + roll * 0.041 - 0.016, -level * 0.48, (1.0 - level) * 0.82);
-        return input.position + vec3<f32>(0.0, rise * free * near, 0.0);
+        // Flatten the last thin film into the ground while leaving full
+        // joints pinned. Shared side and top vertices follow the same curve.
+        let film = (1.0 - smoothstep(0.27, 0.58, level)) * smoothstep(0.0, 0.08, level);
+        let edge = (0.013 - level) * film;
+        return input.position + vec3<f32>(0.0, (rise * free * (1.0 - film) + edge) * near, 0.0);
     }
     let h = heavens();
     if input.fluid == 1u {

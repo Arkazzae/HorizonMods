@@ -124,7 +124,13 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             if (lip & TURN_CAP) != 0u {
                 let at = p.xz - center;
                 let ray = normalize(frame.camera_position.xz - p.xz + vec2<f32>(0.00001));
-                let free = smoothstep(0.0, 1.3, min(top - p.y, p.y - foot));
+                // Looking down a stream, the far side of the block can be
+                // below the pool by the time the ray crosses the column.
+                // Open the outline earlier to keep the ground covered.
+                let sight = frame.camera_position - p;
+                let slope = min(8.0, max(0.0, sight.y) / max(0.01, length(sight.xz)));
+                let bottom = smoothstep(0.32 * slope, 1.3 + 0.95 * slope, p.y - foot);
+                let free = min(bottom, smoothstep(0.0, 1.3, top - p.y));
                 let amount = free * (1.0 - smoothstep(22.0, 35.0, distance));
                 let phase = select(falling_phase(p.y, result.plunge), p.y + frame.time * 0.48, lava);
                 let ripple = sin(phase * 2.4 + sin(phase * 1.3 + center.x + center.y));

@@ -141,6 +141,108 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
     return Lava(mix(distant, body + shine, near), n);
 }
 
+// A thin tongue on solid ground can recede along its exposed sides.
+// Use a rounded box so the two ends of a narrow flow also stay curved.
+fn lava_edge(q: vec2<f32>, shape: u32, radius: f32) -> f32 {
+    let plus = select(vec2<f32>(-1.0), q, (vec2<u32>(shape) & vec2<u32>(16u, 64u)) != vec2<u32>(0u));
+    let minus = select(vec2<f32>(-1.0), -q, (vec2<u32>(shape) & vec2<u32>(32u, 128u)) != vec2<u32>(0u));
+    let edge = max(plus, minus);
+    let d = edge - (0.5 - radius);
+    return length(max(d, vec2<f32>(0.0))) + min(max(d.x, d.y), 0.0) - radius;
+}
+
+fn lava_shape(cell: vec3<f32>) -> u32 {
+    let grid = vec3<i32>(cell - local_corner()) + 16;
+    if any(grid < vec3<i32>(0)) || any(grid >= vec3<i32>(72)) { return 0u; }
+    return lava_cells[lava_index(grid)];
+}
+
+// Carry one surface sample from the exposed pool up the vertical wall.
+struct LavaContact {
+    cell: vec3<f32>,
+    shape: u32,
+}
+
+fn lava_contact(p: vec3<f32>, n: vec3<f32>) -> LavaContact {
+    let wall = abs(n.y) < 0.35;
+    let shift = select(vec3<f32>(0.0, 0.002, 0.0), -n * 0.02, wall);
+    var cell = floor(p + shift);
+    var shape = lava_shape(cell);
+    if wall && shape == 0u {
+        // A wall has two windings. The outward one and its reverse must
+        // agree on how far a thin film recedes over the ground.
+        let other = floor(p - shift);
+        cell = other;
+        shape = lava_shape(other);
+        // Share the pool's coordinates for the lower part of the drop.
+        // Look one layer lower over a pool than over a slope on land.
+        for (var i = 1; i <= 2 && shape < 256u; i++) {
+            let below = other - vec3<f32>(0.0, f32(i), 0.0);
+            let at = lava_shape(below);
+            if at >= 256u {
+                cell = below;
+                shape = at;
+            }
+        }
+    }
+    return LavaContact(cell, shape);
+}
+
+fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32, sky: f32, surface: Lava) -> Lava {
+    let shape = contact.shape;
+    let cell = contact.cell;
+    let q = p.xz - cell.xz - 0.5;
+    let near = 1.0 - smoothstep(18.0, 29.0, distance);
+    var result = surface;
+    let on_ground = (shape & 240u) != 0u && p.y < cell.y + 0.98;
+    let source = vec2<f32>(f32((shape >> 8u) & 15u), f32((shape >> 12u) & 15u)) - 4.0;
+    let joins = vec2<u32>(shape >> 16u);
+    let hi = select(vec2<f32>(0.0), vec2<f32>(0.5), (joins & vec2<u32>(1u, 4u)) != vec2<u32>(0u));
+    let lo = select(vec2<f32>(0.0), vec2<f32>(-0.5), (joins & vec2<u32>(2u, 8u)) != vec2<u32>(0u));
+    let delta = q - source;
+    let radial = delta - clamp(delta, lo, hi);
+    let radius = max(0.001, length(radial));
+    let outflow = radial / radius;
+    if on_ground {
+        let pulse = lava_noise(p.xz * 1.57 + frame.time * 0.082).x;
+        let inset = (0.03 + 0.045 * pulse) * near;
+        // A thin convex corner flows farther along the connected sides.
+        // Taper the inset where this cell meets the rest of the sheet.
+        let support = smoothstep(0.025, 0.26, p.y - cell.y);
+        let free = vec2<bool>((shape & select(32u, 16u, q.x > 0.0)) != 0u,
+                              (shape & select(128u, 64u, q.y > 0.0)) != 0u);
+        let edge = select(abs(q), vec2<f32>(0.0), free);
+        let join = smoothstep(0.32, 0.50, max(edge.x, edge.y));
+        let rim = lava_edge(q, shape, 0.47 * near) + inset * (1.0 - 0.88 * join);
+        if rim > 0.38 * support && near > 0.01 { discard; }
+        let crust = smoothstep(-0.15, 0.0, rim) * near;
+        result.color *= mix(vec3<f32>(1.0), vec3<f32>(0.37, 0.18, 0.13), crust);
+    }
+    if shape < 256u { return result; }
+    let run = max(0.0, radius - 0.50);
+    let lift = max(0.0, p.y - cell.y - 0.93);
+    let t = frame.time;
+    let eddy = lava_noise(p.xz * 0.91 - outflow * 0.25 + vec2<f32>(t * 0.057, -t * 0.067));
+    let reach = 1.45 + eddy.x * 1.12;
+    let hot = (1.0 - smoothstep(0.35, reach, run)) * near
+        * (1.0 - smoothstep(0.15, 1.04, lift));
+    if hot <= 0.0 { return result; }
+    // Carry the falling folds out over the pool. Compress them as they
+    // cool so each successive ridge travels a little less far.
+    let travel = run * (1.0 + 0.52 * run);
+    let foot = p.xz - outflow * run * (1.0 - 0.40 * smoothstep(0.0, 1.6, run));
+    let phase = 7.8 * (travel - t * 0.48) + eddy.y * 3.4;
+    let swell = sin(phase) * smoothstep(0.02, 0.58, run);
+    let incline = 1.0 - smoothstep(0.0, 0.70, run) + swell * 0.44 + 2.0 * lift;
+    let bent = normalize(vec3<f32>(outflow.x * incline, 1.0, outflow.y * incline));
+    let at = vec3<f32>(foot.x, p.y - travel + 0.095 * swell, foot.y);
+    let ribbon = lava_skin(at, bent, view, distance, sky, true);
+    let skin = ribbon.color * (1.0 + 0.30 * swell);
+    result.color = mix(result.color, skin, hot);
+    result.normal = normalize(mix(result.normal, ribbon.normal, hot));
+    return result;
+}
+
 // The opaque surface data is an f32. Six bits per channel and four
 // for emission fit exactly. Post must never learn a hue from lit fog.
 fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
@@ -330,13 +432,29 @@ fn material(input: MaterialInput) -> Surface {
             if turn.cut { discard; }
             let radial = vec3<f32>(turn.radial.x, 0.0, turn.radial.y);
             let rounded = normalize(mix(normal, radial, turn.roundness));
-            let lava = lava_skin(pos, rounded, view, distance, sky, abs(normal.y) < 0.35);
+            // The fan of triangles around a spreading flow gives adjacent
+            // facets different downhill directions. Use one continuous grade.
+            let wall = abs(normal.y) < 0.35;
+            var contact = LavaContact();
+            if distance < 29.0 && normal.y > -0.35 {
+                contact = lava_contact(pos, normal);
+            }
+            var grade = rounded;
+            if !wall && contact.shape >= 256u {
+                grade = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), rounded, smoothstep(18.0, 29.0, distance)));
+            }
+            let lava = lava_skin(pos, grade, view, distance, sky, wall);
             slanted = lava.normal;
             albedo = lava.color;
             if turn.share > 0.0 {
                 let strand = lava_skin(turn.position, turn.normal, view, distance, sky, true);
                 slanted = normalize(mix(slanted, strand.normal, turn.share));
                 albedo = mix(albedo, strand.color, turn.share);
+            }
+            if contact.shape >= 16u {
+                let pool = lava_pool(pos, contact, view, distance, sky, Lava(albedo, slanted));
+                slanted = pool.normal;
+                albedo = pool.color;
             }
         }
         color = vec3<f32>(0.0);

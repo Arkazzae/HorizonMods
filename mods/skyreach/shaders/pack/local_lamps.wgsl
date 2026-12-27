@@ -26,3 +26,7 @@ fn local_tint(id: u32) -> vec3<f32> {
 fn local_texel(pos: vec3<i32>) -> vec2<i32> {
     return pos.xz + vec2<i32>(pos.y % 8, pos.y / 8) * 40;
 }
+
+fn lava_index(cell: vec3<i32>) -> u32 {
+    return u32(cell.x + 72 * (cell.y + 72 * cell.z));
+}

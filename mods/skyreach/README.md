@@ -44,6 +44,10 @@ It leaves world generation, game rules and server saves alone.
   the wind. Spray starts where a visible sheet meets a nearby pool. It
   fades out of view when the camera loses sight of the impact.
 - **Lava** forms slow folds on a drop and a darker crust over pools.
+  At the base of a fall, hot folds spread across the pool before a
+  darker crust forms. Thin flows on stone taper into rounded tips.
+  The close-up effect fades between 18 and 29 blocks. The edges can
+  look narrower than the area where Minecraft applies lava damage.
   Enable **Wind in plants and water** to see the surface rise and settle.
   Minecraft still controls how fast fluids spread and how players interact with them.
 
@@ -396,6 +400,36 @@ horizon-ctl camera pose 129 154 35 34 8 --fov 70
 horizon-ctl blocks 124 152 39 126 152 41
 horizon-ctl export start thread --size 1280x720 --fps 30 --frames 90
 python3 mods/skyreach/shaders/tools/check_jet.py /path/to/exports/thread
+```
+
+### Lava landing regression
+
+Use the same spectator settings and a 1728 × 972 viewport. Start with
+a single column over a lake. The stone rim keeps the source in place.
+
+```mcfunction
+tp @s 70 150 30
+fill 57 146 33 83 167 55 minecraft:air
+fill 50 141 12 90 145 65 minecraft:stone
+fill 51 144 13 89 145 64 minecraft:lava
+fill 69 164 41 71 164 43 minecraft:stone
+fill 70 146 42 70 163 42 minecraft:lava[level=8]
+fill 70 164 42 70 164 42 minecraft:lava
+```
+
+Look for folds spreading away from the column. Replace the lake with
+stone, then allow at least seven seconds for the lava to spread before
+taking the next two screenshots. Let each camera pose settle first.
+
+```sh
+horizon-ctl camera pose 74 148 39 45 19 --fov 70
+horizon-ctl screenshot /tmp/jet.png
+horizon-ctl command 'fill 51 144 13 89 145 64 minecraft:stone'
+sleep 7
+horizon-ctl screenshot /tmp/ground.png
+horizon-ctl camera pose 70.5 152 40.5 0 73 --fov 70
+horizon-ctl screenshot /tmp/overhead.png
+python3 mods/skyreach/shaders/tools/check_lava_pool.py /tmp/jet.png /tmp/ground.png /tmp/overhead.png
 ```
 
 ### Enclosed pool regression
