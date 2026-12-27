@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | [Skyreach](mods/skyreach) | Client | [`tools/skyreach pack`](mods/skyreach#build-on-linux) |
 | [Weatherfront](mods/weatherfront) | Host and players | [`tools/weatherfront pack`](mods/weatherfront#build-and-test) |
+| [Wardrobe](mods/wardrobe) | Host and players | [`tools/wardrobe pack`](mods/wardrobe#build-and-test) |
 | [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 | [Snowbound](mods/snowbound) | Host and players | [`tools/snowbound pack`](mods/snowbound#build-and-test) |
@@ -57,6 +58,14 @@ Works with or without Skyreach.
 ![Warming up by a campfire during snowfall in a village, with two wetness drops beside the hotbar](docs/weatherfront.png)
 
 *Captured in Horizon with [Skyreach](mods/skyreach).*
+
+## [Wardrobe](mods/wardrobe)
+
+Combine 84 pieces of clothing in seven slots over your armor.
+[Weatherfront](mods/weatherfront) lets the clothes slow cooling and soaking.
+[Trailbound](mods/trailbound) keeps its separate backpack slot.
+
+![A player wearing Santa’s outfit on fresh snow](docs/wardrobe.png)
 
 ## [Voxtrail](mods/voxtrail)
 
