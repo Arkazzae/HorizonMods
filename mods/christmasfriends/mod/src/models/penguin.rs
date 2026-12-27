@@ -46,21 +46,21 @@ pub static PENGUIN: Model = Model {
     ],
     bones: &[
         Bone { name: "body", parent: None, pivot: [0.0, 1.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-3.98, 1.0, -4.0], to: [3.98, 12.35, 4.0], grow: 0.0, faces: [0, 0, 1, 1, 2, 0] },
+            Cube { from: [-4.0, 1.0, -4.0], to: [4.0, 12.0, 4.0], grow: 0.0, faces: [0, 0, 1, 1, 2, 0] },
             Cube { from: [-3.0, 2.0, 4.0], to: [2.98, 9.0, 4.55], grow: 0.0, faces: [3, 3, 3, 3, 4, 3] },
             Cube { from: [-2.0, 1.0, -6.0], to: [2.0, 3.0, -4.0], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
-        Bone { name: "head", parent: Some(0), pivot: [0.0, 11.2, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-3.87, 10.55, -3.0], to: [3.87, 19.0, 4.03], grow: 0.0, faces: [5, 5, 6, 6, 7, 5] },
+        Bone { name: "head", parent: Some(0), pivot: [0.0, 12.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-3.87, 12.0, -3.0], to: [3.87, 19.0, 4.03], grow: 0.0, faces: [5, 5, 6, 6, 7, 5] },
             Cube { from: [-1.5, 13.0, 4.0], to: [1.5, 15.0, 7.0], grow: 0.0, faces: [8, 9, 10, 10, 11, 10] },
         ] },
-        Bone { name: "wing_left", parent: Some(0), pivot: [4.2, 12.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 6.0], cubes: &[
-            Cube { from: [4.0, 6.0, -2.5], to: [5.5, 12.0, 2.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+        Bone { name: "wing_left", parent: Some(0), pivot: [4.2, 10.3, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 6.0], cubes: &[
+            Cube { from: [4.0, 6.0, -2.5], to: [5.5, 10.65, 2.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
             Cube { from: [4.0, 4.0, -2.5], to: [5.5, 6.0, 1.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
             Cube { from: [4.0, 3.0, -2.0], to: [5.5, 4.0, 0.0], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
-        Bone { name: "wing_right", parent: Some(0), pivot: [-4.2, 12.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, -6.0], cubes: &[
-            Cube { from: [-5.5, 6.0, -2.5], to: [-4.0, 12.0, 2.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
+        Bone { name: "wing_right", parent: Some(0), pivot: [-4.2, 10.3, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, -6.0], cubes: &[
+            Cube { from: [-5.5, 6.0, -2.5], to: [-4.0, 10.65, 2.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
             Cube { from: [-5.5, 4.0, -2.5], to: [-4.0, 6.0, 1.5], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
             Cube { from: [-5.5, 3.0, -2.0], to: [-4.0, 4.0, 0.0], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },

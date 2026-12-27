@@ -331,8 +331,17 @@ impl EntityRenderer for MobRenderer {
         let dead = living.is_some_and(|l| l.death_time > 0.0);
         let red = living.is_some_and(|l| l.has_red_overlay);
         if let (Some(living), Some(head)) = (living, model.bone("head")) {
-            poses[head].turn[0] += living.x_rot.clamp(-28., 30.).to_radians();
             poses[head].turn[1] -= living.y_rot.clamp(-42., 42.).to_radians();
+            if model.id == "penguin" {
+                // Both flat faces meet at the yaw pivot. Tip the whole bird to look up.
+                let limit = 45_f32.to_radians();
+                poses[head].turn[1] = poses[head].turn[1].clamp(-limit, limit);
+                if let Some(body) = model.bone("body") {
+                    poses[body].turn[0] += living.x_rot.clamp(-20., 20.).to_radians() * 0.15;
+                }
+            } else {
+                poses[head].turn[0] += living.x_rot.clamp(-28., 30.).to_radians();
+            }
             if living.is_baby {
                 poses[head].size = poses[head].size.map(|s| s * BABY_HEAD);
             }

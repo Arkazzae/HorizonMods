@@ -86,21 +86,25 @@ mod tests {
         );
     }
     #[test]
-    fn penguin_head_pivots_inside_the_chest_without_a_neck_block() {
+    fn penguin_head_turns_on_the_chest_plane_without_a_neck_block() {
         let model = crate::models::all().find(|m| m.id == "penguin").unwrap();
         let body = model.bone("body").unwrap();
         let head = &model.bones[model.bone("head").unwrap()];
         assert_eq!(head.parent, Some(body as u16));
-        // The head and chest overlap around their shared pivot in any pose.
-        assert_eq!(model.bones[body].cubes.len(), 3);
-        let covers = |cube: &crate::models::Cube, margin: f32| {
-            (0..3).all(|axis| {
-                cube.from[axis] + margin <= head.pivot[axis]
-                    && head.pivot[axis] + margin <= cube.to[axis]
-            })
-        };
-        assert!(head.cubes.iter().any(|c| covers(c, 0.6)));
-        assert!(covers(&model.bones[body].cubes[0], 1.1));
+        assert_eq!(head.shift, [0.; 3]);
+        assert_eq!(head.turn, [0.; 3]);
+        let seam = head.pivot[1];
+        let chest = &model.bones[body].cubes;
+        assert_eq!(chest.len(), 3);
+        assert_eq!(chest[0].to[1], seam);
+        assert_eq!(head.cubes[0].from[1], seam);
+        assert!(chest.iter().all(|c| c.to[1] + c.grow <= seam));
+        assert!(head.cubes.iter().all(|c| c.from[1] - c.grow >= seam));
+        for wing in ["wing_left", "wing_right"] {
+            let wing = &model.bones[model.bone(wing).unwrap()];
+            assert_eq!(wing.parent, Some(body as u16));
+            assert!(wing.cubes.iter().all(|c| c.to[1] < seam));
+        }
     }
 
     #[test]
