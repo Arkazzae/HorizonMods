@@ -46,6 +46,15 @@ fn optimized(game: &mut Tables, removed: &[Key]) {
     shutil.copyfile(sdk / 'crates/horizon-core/src/fast_hash.rs', tmp / 'fast_hash.rs')
     render = sdk / 'crates/horizon-client-render/src'
     shutil.copyfile(render / 'section_mask.rs', tmp / 'section_mask.rs')
+    # Run both versions with the SDK's real material marks and run merger.
+    entity = render / 'gfx/native_entity.rs'
+    native = game / 'modding/native_shaders.rs'
+    (tmp / 'runs.rs').write_text(
+        extract(entity, '#[derive(Clone, Copy, Debug, PartialEq, Eq)]', '/// The bits of a quad') +
+        extract(entity, '#[derive(Default, Debug, PartialEq, Eq)]\npub struct EntityRuns', '    pub(super) fn is_empty(') +
+        "}\nimpl Game {\n" + extract(native, '    fn lit_run(', '    /// The entity vertices') + "}\n" +
+        (mod / 'src/native/shader_runs.rs').read_text().replace("Game<'_>", "Game"))
+    shutil.copyfile(root / 'entities.rs', tmp / 'entities.rs')
     # Use the pinned SIMD paths and packed light variants for packet replay.
     shutil.copyfile(render / 'chunk/light_rows.rs', tmp / 'light_rows.rs')
     (tmp / 'packet_sdk.rs').write_text(

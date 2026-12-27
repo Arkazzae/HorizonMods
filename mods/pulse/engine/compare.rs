@@ -206,7 +206,10 @@ mod far {
     }
 }
 
+mod entities;
+
 fn main() {
+    entities::check();
     far::check();
     let mut seed = 0x5D71B33Du32;
     let mut rand = || {

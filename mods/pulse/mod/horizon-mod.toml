@@ -95,3 +95,16 @@ kind = "OVERWRITE"
 fingerprint = "c3e07cace6c3feb82152d81a635752c053c2c0cfd4a1d520d932468fb5a7200a"
 helper = "src/native/lod_edits.rs"
 bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
+id = "shader_runs"
+target = "horizon_client::game::native_shaders::Game::lit_run"
+kind = "OVERWRITE"
+fingerprint = "13ac4aa05985117c96c3dec39fd3503cc79316839cbeb9a209e56a40f260287d"
+helper = "src/native/shader_runs.rs"
+bindings = [
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+  { name = "run", ty = "std::ops::Range<usize>", value = "run" },
+  { name = "posed", ty = "u32", value = "posed" },
+  { name = "kind", ty = "EntityKind", value = "kind" },
+]

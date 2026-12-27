@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
+pub static SHADER_RUNS: AtomicBool = AtomicBool::new(true);
 pub static SHADER_LOD: AtomicBool = AtomicBool::new(true);
 pub static GPU_TIMES: AtomicBool = AtomicBool::new(false);
 pub static HUD: AtomicBool = AtomicBool::new(false);

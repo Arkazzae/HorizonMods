@@ -3,6 +3,7 @@
   "setting.pulse.worker_priority": "Priorytet budowy sekcji w kierunku lotu",
   "setting.pulse.visibility": "Szybszy test widoczności odroczonych sekcji",
   "setting.pulse.shader_lod": "Wspólny budżet wysyłania terenu i LOD",
+  "setting.pulse.shader_runs": "Szybsze przygotowanie oświetlenia bytów w Skyreach i Scarry Christmas",
   "setting.pulse.shader_profile": "Pomiar GPU shaderów Skyreach i Scarry Christmas",
   "setting.pulse.gpu_probe": "Test zasłonięcia na GPU przy ruchu kamery",
   "setting.pulse.incremental": "Częściowa przebudowa po zmianach światła",
