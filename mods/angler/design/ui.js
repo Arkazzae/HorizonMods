@@ -365,7 +365,7 @@ function describe(o) {
                 ['Montaż', 'Stół wędkarski', 5, 6],
               ]
             : []),
-          ...(idx === 2 ? [['Wymiary', '3 × 2 bloki']] : [['Dostępność', 'Wszystkie wymiary']]),
+          ...(idx === 2 ? [['Wymiary', '1 × 1 blok']] : [['Dostępność', 'Wszystkie wymiary']]),
         ],
         [
           ['Otwórz album', 'Zamknij album', 'Zobacz album', 'Zobacz haczyk', 'Zobacz kołowrotek', 'Zobacz żyłkę'][

@@ -1,6 +1,6 @@
 use crate::{
     rules::Album,
-    wire::{Reader, Writer},
+    wire::{self, Reader, Writer},
 };
 use mod_api::*;
 use std::sync::Mutex;
@@ -30,7 +30,7 @@ pub fn album(host: &mut dyn ServerHost, p: PlayerRef) -> Album {
         .unwrap_or_default()
 }
 
-struct Board([(String, u16); crate::waters::TOTAL]);
+pub struct Board(pub [(String, u16); crate::waters::TOTAL]);
 impl Default for Board {
     fn default() -> Self {
         Self(std::array::from_fn(|_| Default::default()))
@@ -45,7 +45,7 @@ impl Board {
         }
         w.0
     }
-    fn decode(bytes: &[u8]) -> Option<Self> {
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
         let mut b = Self::default();
         let mut r = Reader(bytes);
         for (i, row) in b.0.iter_mut().enumerate() {
@@ -106,6 +106,11 @@ fn board(host: &dyn ServerHost, entry: Option<(usize, String, u16)>) -> (Vec<u8>
 pub fn screen(host: &mut dyn ServerHost, p: PlayerRef, kind: u8) -> Writer {
     let mut w = Writer(vec![kind]);
     w.album(&album(host, p));
+    w.0.extend(board(host, None).0);
+    w
+}
+pub fn table(host: &dyn ServerHost) -> Writer {
+    let mut w = Writer(vec![wire::RECORDS]);
     w.0.extend(board(host, None).0);
     w
 }

@@ -46,7 +46,9 @@ Warunki łowienia zależą od miejsca zarzucenia spławika. Z wędki dostajesz t
 3. Album uzupełnia się od pierwszego połowu. Użyj książki z albumem lub
    kliknij postawioną tablicę. Nagłówek przełącza między własnymi połowami
    i rekordami świata, a stopka zmienia stronę. Przy brakujących rybach
-   znajdziesz podpowiedzi o łowisku.
+   znajdziesz podpowiedzi o łowisku. Tablicę powiesisz na pełnej ścianie bloku.
+   Co 5 sekund pokazuje kolejną rekordową rybę, imię łowcy i długość połowu,
+   a sąsiednie tablice wyświetlają różne rekordy.
 4. Po trzech różnych gatunkach z Overworldu z pierwszych 24 wpisów otwórz stół wędkarski.
    Wybierz wędkę, klikaj części w ekwipunku, a następnie wędkę po prawej.
    Każdy poziom kosztuje jedną część. Kliknięcie części na stole obniży
@@ -110,7 +112,8 @@ Logika holu, obsługa świata, sieci i GUI znajdują się w `mod/src`.
 
 Otwórz lokalnie `design/index.html` albo wygeneruj samodzielny HTML.
 Galeria zawiera też podgląd mobów z MCC i przykładowe wpisy na tablicy.
-W grze ryby są przedmiotami 3D. Aktualne wyniki odczytasz po kliknięciu tablicy.
+W grze ryby są przedmiotami 3D. Aktualne rekordy pokazuje powieszona tablica,
+a pełną listę otworzysz jej kliknięciem.
 
 ## Przeglądanie
 
@@ -134,9 +137,9 @@ W grze ryby są przedmiotami 3D. Aktualne wyniki odczytasz po kliknięciu tablic
   wędce przełączysz widok między przedmiotem w dłoni a wersją po rzucie.
   W Endzie perłowy spławik pasuje do wody na wyspach, a kotwica pustki
   do rzutu poza krawędź. W Netherze zestawy służą do łowienia w lawie.
-- **Album** ma wersję otwartą i zamkniętą. **Rekordy** pokazują wiszącą
-  tablicę o wymiarach 3 × 2 bloki. Trzy przykładowe wpisy pokazują rybę, imię
-  i długość połowu. Dopisz `#records` do adresu galerii, by otworzyć ten model.
+- **Album** ma wersję otwartą i zamkniętą. **Rekordy** pokazują tablicę
+  na jeden blok z przykładowym rekordem: rybą, imieniem i długością połowu.
+  Dopisz `#records` do adresu galerii, by otworzyć ten model.
 - Przeciągaj model, żeby go obracać. Kółko myszy oraz plus i minus zmieniają
   powiększenie. Kiedy model ma fokus, obracaj go strzałkami. Klawisz 0
   przywraca widok. Poza modelem strzałki w lewo i prawo zmieniają miniaturę.

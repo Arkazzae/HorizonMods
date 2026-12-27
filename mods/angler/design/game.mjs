@@ -19,6 +19,7 @@ import {
   starterRod,
   starterForms,
   benchBlock,
+  boardBoxes,
   benchPanel,
   fishingHud,
   encodePng,
@@ -406,10 +407,10 @@ for (const index of rods.keys()) {
 }
 code += '];\n';
 write('src/catalog.rs', code);
-function block(id, en, pl, definition, shapes) {
+function block(id, en, pl, definition, shapes, template = 'white_glazed_terracotta') {
   item(id, en, pl, id, null, model('block/' + id));
   json(data + 'horizon/block/' + id, {
-    template: 'minecraft:white_glazed_terracotta',
+    template: 'minecraft:' + template,
     properties: {
       hardness: 1.5,
       explosion_resistance: 2,
@@ -418,8 +419,8 @@ function block(id, en, pl, definition, shapes) {
       requires_tool: false,
       push_reaction: 'POPPED',
     },
-    shapes: { default: shapes },
-    collision_shapes: { default: shapes },
+    shapes,
+    collision_shapes: shapes,
   });
   json(assets + 'blockstates/' + id, {
     variants: Object.fromEntries(
@@ -442,28 +443,39 @@ function block(id, en, pl, definition, shapes) {
   });
 }
 tileSet(gear[6], 'block/');
-block('bench', 'Fishing Workbench', gear[6].name, benchBlock, [[0, 0, 0, 1, 1, 1]]);
+block('bench', 'Fishing Workbench', gear[6].name, benchBlock, { default: [[0, 0, 0, 1, 1, 1]] });
 craft('bench', 'spruce_planks*4 copper_ingot*2 iron_ingot');
-const board = [box([-16, 0, 1], [32, 32, 2], 'board_dark_oak')];
-for (const x of [-16, 29]) board.push(box([x, 0, 2], [x + 3, 32, 5], 'board_spruce'));
-for (const y of [0, 29]) board.push(box([-13, y, 2], [29, y + 3, 5], 'board_spruce'));
-for (const y of [4, 12.5, 21]) {
-  board.push(box([-11, y, 2], [27, y + 7, 4], 'board_oak'));
-  for (const x of [-10, 25]) board.push(box([x, y + 3, 4], [x + 1, y + 4, 5], 'board_iron'));
-}
+// Vanilla wood, with each face showing the part of the plank it covers.
 block(
   'board',
   'Fishing Records',
   gear[2].name,
   {
-    textures: { ...tileSet(gear[2], 'block/'), particle: '#board_spruce' },
-    elements: board,
-    display: {
-      firstperson_righthand: { scale: [0.3, 0.3, 0.3] },
-      thirdperson_righthand: { scale: [0.3, 0.3, 0.3] },
+    parent: 'minecraft:block/block',
+    textures: {
+      board_spruce: 'minecraft:block/spruce_planks',
+      board_dark_oak: 'minecraft:block/stripped_dark_oak_log',
+      board_oak: 'minecraft:block/oak_planks',
+      particle: '#board_spruce',
     },
+    elements: boardBoxes.map(([from, to, wood]) => ({
+      from,
+      to,
+      faces: Object.fromEntries(faces.map((d) => [d, { texture: '#' + wood }])),
+    })),
   },
-  [[0, 0, 0.06, 1, 1, 0.32]],
+  {
+    properties: ['facing'],
+    values: {
+      south: [[0, 0, 0, 1, 1, 0.125]],
+      west: [[0.875, 0, 0, 1, 1, 1]],
+      north: [[0, 0, 0.875, 1, 1, 1]],
+      east: [[0, 0, 0, 0.125, 1, 1]],
+    },
+    default: [[0, 0, 0, 1, 1, 0.125]],
+  },
+  // A ladder hangs on a solid wall face and drops without it.
+  'ladder',
 );
 craft('board', 'spruce_planks*4 oak_sign*3 iron_ingot');
 for (let i = 0; i < 4; i++) {
@@ -536,6 +548,7 @@ for (const [k, en, pl] of [
   ['record', 'World record!', 'Rekord świata!'],
   ['hint', 'Bait goes in the off hand', 'Przynęta do drugiej ręki'],
   ['missing', 'Undiscovered', 'Nieodkryty'],
+  ['empty', 'No records yet', 'Brak rekordów'],
   ['catch', 'Caught', 'Złowiono'],
   ['mount', 'Fit a rod at the bench', 'Wybierz wędkę przy stole'],
 ])

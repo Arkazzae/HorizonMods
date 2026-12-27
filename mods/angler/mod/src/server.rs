@@ -203,6 +203,12 @@ fn send(host: &mut dyn ServerHost, p: PlayerRef, w: Writer) {
         let _ = token.send(host, p, &Packet { data: w.0 });
     }
 }
+pub fn show_records(host: &mut dyn ServerHost, players: &[PlayerRef]) {
+    let table = records::table(host);
+    for &p in players {
+        send(host, p, Writer(table.0.clone()))
+    }
+}
 fn say(host: &mut dyn ServerHost, p: PlayerRef, key: &str) {
     let _ = p.tell(host, Text::translate(format!("gui.angler.{key}"), vec![]));
 }
@@ -609,6 +615,10 @@ fn award(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, prize: Prize,
     let (new, record) = prize
         .fish
         .map_or((false, false), |i| records::caught(host, p, i, prize.mm));
+    if record {
+        let players = host.players().server_players();
+        show_records(host, &players)
+    }
     if let Some([x, y, z]) = p.entity().position(host) {
         level.award_experience(host, x, y, z, 1 + (quality * 6.) as u32);
     }
