@@ -112,8 +112,7 @@
   "message.trailbound.meeting_accept": "[Akceptuj]",
   "message.trailbound.meeting_deny": "[Odrzuć]",
   "message.trailbound.meeting_revoke": "[Cofnij zgodę]",
-  "message.trailbound.meeting_none": "Brak aktywnych połączeń. Użyj Shift + PPM na graczu, aby wysłać prośbę.",
-  "message.trailbound.meeting_allowed": "Gracz %s może Cię odwiedzać. Zgody znajdziesz pod /meeting.",
+  "message.trailbound.meeting_allowed": "Gracz %s może Cię odwiedzać.",
   "message.trailbound.meeting_linked": "Kryształ powiązany z graczem %s",
   "message.trailbound.meeting_denied": "Prośba o połączenie odrzucona.",
   "message.trailbound.meeting_revoked": "Zgoda na teleportację cofnięta.",
@@ -126,5 +125,15 @@
   "message.trailbound.meeting_blocked": "Brak bezpiecznego miejsca obok gracza.",
   "message.trailbound.meeting_charge": "Spotkanie za %s…",
   "message.trailbound.meeting_arrival": "Teleportacja do gracza %s",
-  "message.trailbound.meeting_visitor": "Gracz %s pojawił się obok Ciebie."
+  "message.trailbound.meeting_visitor": "Gracz %s pojawił się obok Ciebie.",
+  "tip.trailbound.meeting_panel": "Shift + PPM w powietrzu – zarządzaj zgodami",
+  "gui.trailbound.visits": "Zgody na teleportację",
+  "gui.trailbound.visits_hint": "Kto może się do Ciebie teleportować?",
+  "gui.trailbound.visits_empty": "Nikt nie ma jeszcze zgody",
+  "gui.trailbound.visits_wait": "Tu pojawią się prośby graczy.",
+  "gui.trailbound.visit_request": "Prośba",
+  "gui.trailbound.visit_allowed": "Ma zgodę",
+  "gui.trailbound.visit_accept": "Akceptuj",
+  "gui.trailbound.visit_deny": "Odrzuć",
+  "gui.trailbound.visit_revoke": "Cofnij zgodę"
 }

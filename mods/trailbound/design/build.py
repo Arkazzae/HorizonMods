@@ -95,6 +95,9 @@ def content():
         if tip:
             info.setdefault('components', {})[MC+'lore'] = [
                 {'translate': 'tip.trailbound.'+tip, 'color': 'gray', 'italic': False}]
+        if name == 'meeting_crystal':
+            info['components'][MC+'lore'].append(
+                {'translate': 'tip.trailbound.meeting_panel', 'color': 'gray', 'italic': False})
         save(DATA, 'horizon/'+('block/' if block else 'item/')+name, info)
         if block and name not in BEDS and name not in PACKS:
             item = model('block/'+name)
@@ -157,9 +160,10 @@ def verify(entries):
         lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))
         languages.append(set(lang))
         assert bond['description']['translate'] in lang
-        for tip in ('chalk','sleep','stone','pack','crystal','meeting'):
+        for tip in ('chalk','sleep','stone','pack','crystal','meeting','meeting_panel'):
             assert 'tip.trailbound.'+tip in lang
-        for key in ('done', 'hint'):
+        for key in ('done', 'hint', 'visits', 'visits_hint', 'visits_empty', 'visits_wait',
+                    'visit_request', 'visit_allowed', 'visit_accept', 'visit_deny', 'visit_revoke'):
             assert 'gui.trailbound.'+key in lang
         for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'stroke', 'soft', 'smooth', 'grain', 'grid', 'hints'):
             assert 'setting.trailbound.'+key in lang

@@ -10,6 +10,7 @@ mod signals;
 mod stroke;
 mod symbols;
 
+use meeting::panel;
 use mod_api::*;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 const MOD_ID: &str = "trailbound";
@@ -84,6 +85,7 @@ enum Deed {
     RollUp(Pos),
     Signal(Hand),
     Crystal(Hand, Option<Pos>),
+    Visit(panel::Decision),
     Mark(Hand, Pos, Pos),
     Save(chalk::Page),
 }
@@ -139,6 +141,7 @@ impl Hooks for Trailbound {
         signals::register(r);
         chalk::register(r);
         crystal::register(r);
+        panel::register(r);
         for setting in editor::settings() {
             let _ = r.register_setting(setting);
         }
@@ -230,6 +233,7 @@ impl Hooks for Trailbound {
                 Deed::HeldPack(hand) => packs::held(h, p, hand),
                 Deed::GroundPack(pos) => packs::ground::access(h, p, pos),
                 Deed::RollUp(pos) => beds::roll_up(h, l, p, pos),
+                Deed::Visit(decision) => panel::apply(h, p, decision),
                 Deed::Crystal(hand, pos) => crystal::activate(h, l, p, hand, pos),
                 Deed::Signal(hand) => signals::fire(h, l, p, hand),
                 Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),
@@ -274,7 +278,7 @@ impl Hooks for Trailbound {
     }
     fn player_logged_out(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         lock(&ACTIONS).retain(|(who, _)| *who != e.player);
-        meeting::left(e.player);
+        meeting::left(h, e.player);
         crystal::cancel(h, e.player);
         chalk::left(e.player);
         packs::ground::leave(e.player);
@@ -304,9 +308,11 @@ impl Hooks for Trailbound {
         packs::client(h);
         chalk::client(h);
         editor::tick(h);
+        panel::tick(h);
     }
     fn client_level_load(&self, _: &mut dyn ClientHost, _: &mut ClientLevelLoadEvent<'_>) {
         chalk::reset();
+        panel::closed();
         editor::closed()
     }
     fn render_living_pre(&self, host: &dyn ClientHost, e: &mut RenderLivingPreEvent<'_>) -> Flow {
@@ -334,7 +340,7 @@ impl Hooks for Trailbound {
         chalk::draw(h, e)
     }
     fn screen_render_post(&self, h: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
-        if h.mod_screen() == Some(MOD_ID) {
+        if h.mod_screen() == Some(MOD_ID) && !panel::draw(h, e.draw, e.screen.mouse) {
             editor::draw(h, e.draw, e.screen.mouse)
         }
     }
@@ -343,7 +349,8 @@ impl Hooks for Trailbound {
         h: &dyn ClientHost,
         e: &mut ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
-        if h.mod_screen() == Some(MOD_ID) && editor::key(e.key, e.modifiers) {
+        if h.mod_screen() == Some(MOD_ID) && (panel::key(e.key) || editor::key(e.key, e.modifiers))
+        {
             Flow::Cancel
         } else {
             Flow::Continue
@@ -357,8 +364,21 @@ impl Hooks for Trailbound {
         if h.mod_screen() != Some(MOD_ID) {
             return Flow::Continue;
         }
-        editor::press(e.screen.mouse, e.button);
+        if !panel::press(e.screen.mouse, e.button) {
+            editor::press(e.screen.mouse, e.button);
+        }
         Flow::Cancel
+    }
+    fn screen_mouse_scrolled_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenMouseScrolledPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() == Some(MOD_ID) && panel::scroll(e.scroll[1]) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
     fn screen_mouse_dragged_pre(
         &self,
@@ -383,6 +403,7 @@ impl Hooks for Trailbound {
         Flow::Cancel
     }
     fn screen_closing(&self, _: &dyn ClientHost, _: &mut ScreenClosingEvent<'_>) {
+        panel::closed();
         editor::closed()
     }
 }

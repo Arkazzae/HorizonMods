@@ -1,5 +1,7 @@
 //! Consent belongs to the player being visited. The item remembers the
 //! destination UUID, but possession of the item alone grants no permission.
+pub mod panel;
+
 use crate::{MOD_ID, crystal, distance, lock, say};
 use mod_api::text::TextClick;
 use mod_api::*;
@@ -66,8 +68,16 @@ struct Request {
     created: Instant,
 }
 static REQUESTS: Mutex<Vec<Request>> = Mutex::new(Vec::new());
-pub fn left(player: u128) {
-    lock(&REQUESTS).retain(|q| q.from != player && q.to != player);
+pub fn left(h: &mut dyn ServerHost, player: u128) {
+    let recipient = {
+        let mut requests = lock(&REQUESTS);
+        let to = requests.iter().find(|q| q.from == player).map(|q| q.to);
+        requests.retain(|q| q.from != player && q.to != player);
+        to
+    };
+    if let Some(p) = recipient.and_then(|id| h.player(id)) {
+        panel::send(h, p, false);
+    }
 }
 pub fn closed() {
     lock(&REQUESTS).clear();
@@ -119,15 +129,20 @@ fn tell(h: &mut dyn ServerHost, p: PlayerRef, key: &str) {
     );
 }
 
-pub fn request(
+pub fn interact(
     h: &mut dyn ServerHost,
     level: LevelRef,
     from: PlayerRef,
     hand: Hand,
     stack: ItemStack,
+    in_air: bool,
 ) {
     let Some(target) = aimed_at(h, level, from).filter(|p| near(h, from, *p)) else {
-        say(h, from, "meeting_unbound", vec![]);
+        if in_air {
+            panel::send(h, from, true);
+        } else {
+            say(h, from, "meeting_unbound", vec![]);
+        }
         return;
     };
     let to = target.uuid();
@@ -156,12 +171,12 @@ pub fn request(
     .append(button("accept", &name, "green"))
     .append(button("deny", &name, "red"));
     let _ = target.tell(h, msg);
+    panel::send(h, target, false);
     say(h, from, "meeting_sent", vec![Text::literal(other)]);
 }
 
 pub fn commands(event: &mut RegisterCommandsEvent<'_>) {
     for usage in [
-        "meeting",
         "meeting accept <name:word>",
         "meeting deny <name:word>",
         "meeting revoke <name:word>",
@@ -184,40 +199,69 @@ pub fn command(h: &mut dyn ServerHost, cmd: &CommandInvocation) -> Flow {
     let Some(p) = cmd.player() else {
         return Flow::Cancel;
     };
-    let action = cmd.literals.get(1).map(String::as_str).unwrap_or("");
-    let name = match cmd.argument("name") {
-        Some(CommandArgumentValue::String(name)) => name.as_str(),
-        _ => "",
+    // The chat buttons also work for recipients without their own crystal.
+    let action = match cmd.literals.get(1).map(String::as_str) {
+        Some("accept") => Action::Accept,
+        Some("deny") => Action::Deny,
+        Some("revoke") => Action::Revoke,
+        _ => return Flow::Continue,
     };
-    if let Err(why) = respond(h, p, action, name) {
-        tell(h, p, why);
+    let Some(CommandArgumentValue::String(name)) = cmd.argument("name") else {
+        return Flow::Cancel;
+    };
+    let id = if action == Action::Revoke {
+        GUESTS
+            .get_existing(h, Holder::Player(p.uuid()))
+            .ok()
+            .flatten()
+            .and_then(|list| {
+                list.into_iter()
+                    .find(|(_, n)| n.eq_ignore_ascii_case(name))
+                    .map(|(id, _)| id)
+            })
+    } else {
+        h.players()
+            .server_players()
+            .into_iter()
+            .find(|other| other.name(h).is_some_and(|n| n.eq_ignore_ascii_case(name)))
+            .map(|from| from.uuid())
+    };
+    if let Some(id) = id {
+        decide(h, p, action, id);
+    } else {
+        tell(h, p, "meeting_missing");
     }
     Flow::Cancel
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PayloadCodec)]
+enum Action {
+    Accept,
+    Deny,
+    Revoke,
+}
+
+fn decide(h: &mut dyn ServerHost, p: PlayerRef, action: Action, id: u128) {
+    if let Err(why) = respond(h, p, action, id) {
+        tell(h, p, why);
+    }
+    panel::send(h, p, false);
 }
 
 fn respond(
     h: &mut dyn ServerHost,
     p: PlayerRef,
-    action: &str,
-    name: &str,
+    action: Action,
+    id: u128,
 ) -> Result<(), &'static str> {
     let holder = Holder::Player(p.uuid());
     let mut guests = GUESTS
         .get_existing(h, holder)
         .map_err(|_| "interrupted")?
         .unwrap_or_default();
-    if action.is_empty() {
-        if guests.is_empty() {
-            tell(h, p, "meeting_none");
-        }
-        for (_, name) in guests {
-            let _ = p.tell(h, allowed(&name));
-        }
-        return Ok(());
-    }
-    if action == "revoke" {
+    if action == Action::Revoke {
         let len = guests.len();
-        guests.retain(|(_, n)| !n.eq_ignore_ascii_case(name));
+        guests.retain(|(guest, _)| *guest != id);
         if guests.len() == len {
             return Err("meeting_missing");
         }
@@ -225,12 +269,7 @@ fn respond(
         tell(h, p, "meeting_revoked");
         return Ok(());
     }
-    let from = h
-        .players()
-        .server_players()
-        .into_iter()
-        .find(|other| other.name(h).is_some_and(|n| n.eq_ignore_ascii_case(name)))
-        .ok_or("meeting_missing")?;
+    let from = h.player(id).ok_or("meeting_missing")?;
     let q = {
         let mut requests = lock(&REQUESTS);
         let i = requests
@@ -239,7 +278,7 @@ fn respond(
             .ok_or("meeting_missing")?;
         requests.swap_remove(i)
     };
-    if action != "accept" {
+    if action == Action::Deny {
         tell(h, p, "meeting_denied");
         say(h, from, "meeting_denied", vec![]);
         return Ok(());
@@ -257,6 +296,7 @@ fn respond(
     let lore = [
         Text::translate("tip.trailbound.partner", vec![Text::literal(&other)]),
         Text::translate("tip.trailbound.meeting_cost", vec![]),
+        Text::translate("tip.trailbound.meeting_panel", vec![]),
     ];
     crystal::write_link(
         h,

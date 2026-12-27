@@ -112,8 +112,7 @@
   "message.trailbound.meeting_accept": "[Accept]",
   "message.trailbound.meeting_deny": "[Decline]",
   "message.trailbound.meeting_revoke": "[Revoke]",
-  "message.trailbound.meeting_none": "No active links. Sneak and use a Meeting Crystal on a player to send a request.",
-  "message.trailbound.meeting_allowed": "%s can visit you. Manage visits with /meeting.",
+  "message.trailbound.meeting_allowed": "%s can visit you.",
   "message.trailbound.meeting_linked": "Crystal linked to %s",
   "message.trailbound.meeting_denied": "Meeting request declined.",
   "message.trailbound.meeting_revoked": "Meeting permission revoked.",
@@ -126,5 +125,15 @@
   "message.trailbound.meeting_blocked": "No safe place beside that player.",
   "message.trailbound.meeting_charge": "Meeting in %s…",
   "message.trailbound.meeting_arrival": "Arrived beside %s",
-  "message.trailbound.meeting_visitor": "%s arrived beside you."
+  "message.trailbound.meeting_visitor": "%s arrived beside you.",
+  "tip.trailbound.meeting_panel": "Sneak and use in the air to manage visits",
+  "gui.trailbound.visits": "Teleport permissions",
+  "gui.trailbound.visits_hint": "Who can teleport to you?",
+  "gui.trailbound.visits_empty": "No visitors allowed yet",
+  "gui.trailbound.visits_wait": "Player requests will appear here.",
+  "gui.trailbound.visit_request": "Request",
+  "gui.trailbound.visit_allowed": "Allowed",
+  "gui.trailbound.visit_accept": "Accept",
+  "gui.trailbound.visit_deny": "Decline",
+  "gui.trailbound.visit_revoke": "Revoke"
 }

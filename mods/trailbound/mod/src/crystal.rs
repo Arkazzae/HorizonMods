@@ -197,7 +197,7 @@ pub fn activate(
     let id = ours(h, &item);
     if id.as_deref() == Some(meeting::ITEM) {
         if entity.is_shift_key_down(h) == Some(true) {
-            meeting::request(h, l, p, hand, item);
+            meeting::interact(h, l, p, hand, item, clicked.is_none());
             return;
         }
         let Some(to) = custom(&item).and_then(meeting::read) else {
