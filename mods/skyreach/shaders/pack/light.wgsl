@@ -54,7 +54,8 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 
 // The first plane stores visible light. The second stores the sum of its
 // directions and the weight that solid blocks intercepted. The other
-// planes hold the nearest emitter, diffuse light, absorbed lamp RGB and sky transmission.
+// planes hold the nearest emitter, reflected lamp light, absorbed lamp
+// RGB, direct sky absorption and the diffuse cast from stained glass.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
@@ -284,7 +285,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
 const SUN_SPREAD: f32 = 0.045;
 const WIDEST: f32 = 1.1;
 
-fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>) -> f32 {
+fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>, scatter: f32) -> f32 {
     let gate = smoothstep(0.72, 1.0, sky_level);
     let agree = climate[C_LIGHT].w;
     if !shadows || agree <= 0.0 || sky_level <= 0.02 { return gate; }
@@ -330,8 +331,10 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
             }
         }
         let least = texel * 1.3;
-        let radius = clamp(gap / max(hits, 1.0) * SUN_SPREAD, least, max(WIDEST, least));
-        let samples = select(6u, 12u, shadow_softness > 1u);
+        // Diffusion in coloured glass broadens the penumbra with distance.
+        let spread = SUN_SPREAD + 0.085 * scatter;
+        let radius = clamp(gap / max(hits, 1.0) * spread, least, max(WIDEST, least));
+        let samples = select(6u, 12u, shadow_softness > 1u || scatter > 0.2);
         for (var i = 0u; i < samples; i += 1u) {
             let angle = f32(i) * 2.39996 + turn;
             let o = (right * cos(angle) + up * sin(angle)) * sqrt((f32(i) + 0.5) / f32(samples)) * radius;
@@ -367,9 +370,19 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     let boost = (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
     var total = lamps * (1.0 + 0.9 * boost);
     let cell = local_probe(position, face);
-    var sky = vec4<f32>(1.0);
+    var sky = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    var scattered = vec3<f32>(0.0);
+    var beam = vec3<f32>(1.0);
     if cell.w > 0.0 && levels.y > 0.0 {
         sky = mix(sky, local_sample(cell.xyz, 1000.0), cell.w);
+        if colored_lamps > 0.0 {
+            let glass = local_sample(cell.xyz, 1200.0);
+            scattered = glass.rgb * (cell.w * colored_lamps);
+            // Blocked rays carry no colour. Normalise by the open
+            // fraction to keep a white rim out of the penumbra.
+            let loss = sky.rgb * colored_lamps / max(glass.a, 0.001);
+            beam -= mix(scattered, loss, 0.32 * smoothstep(0.0, 0.4, glass.a));
+        }
     }
     // Light scattered from the floor can reach a corner that sees
     // little of the sky. Keep some contact shade at the join.
@@ -383,6 +396,9 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     above *= diffuse;
     let reflected = mix(0.12, 1.0, openness);
     above += climate[C_BOUNCE].rgb * (0.5 - 0.5 * normal.y) * levels.y * reflected;
+    let power = max(scattered.r, max(scattered.g, scattered.b));
+    above *= 1.0 - scattered * 0.94;
+    above += climate[C_BOUNCE].rgb * (power - scattered) * 0.31;
     total += above * pow(levels.y, 1.4) * contact * shade;
 
     var direct = vec3<f32>(0.0);
@@ -393,10 +409,10 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
         // Light goes through a block of leaves, so it is what stands in front of that block that shades it.
         let thin = soft > 0.6;
         let probe = position + frame.light_direction * select(sun_offset, 0.9, thin);
-        reach = sun_shadow(probe, select(face, frame.light_direction, thin), levels.y, screen);
+        reach = sun_shadow(probe, select(face, frame.light_direction, thin), levels.y, screen, power);
         reach *= cloud_shade(position);
         direct = climate[C_LIGHT].rgb * facing * reach;
-        direct *= mix(vec3<f32>(1.0), sky.rgb, colored_lamps);
+        direct *= saturate(beam);
     }
     // The lamps in the ceiling of the Inner Earth stand in for a sun. No shadow map follows them.
     let ceiling = saturate(dot(normal, vec3<f32>(0.520, 0.720, 0.460)) + soft * 0.3);

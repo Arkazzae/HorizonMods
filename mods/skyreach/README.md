@@ -905,6 +905,47 @@ Restore the clear roof and save `skyagain.png` after three seconds.
 Run `python3 mods/skyreach/shaders/tools/check_glass.py /path/to/shots`
 for both ray tracing settings.
 
+#### Daylight on the walls
+
+Coloured daylight spreads through open faces of the local grid. Adjacent
+windows can tint the same wall. The shader estimates the diffuse colour
+from the strongest paths and mixes their hues over several frames.
+An opaque partition stops the spread. The direct beam uses the open
+part of each sample so a roof edge cannot add a white border.
+
+Use the same white room, clear the interior and restore the solid roof.
+Set noon and camera pose `0.5 174 -5 0 0 --fov 70`. Wait two seconds
+after each fill unless noted.
+
+```mcfunction
+fill -6 171 -6 6 176 7 minecraft:air
+fill -7 177 -7 7 177 9 minecraft:white_concrete
+fill -3 177 -1 3 177 4 minecraft:glass
+```
+
+1. Save `plain.png`. Repeat the last fill with red stained glass for
+   `red.png`. Run `fill 0 177 -1 3 177 4 minecraft:blue_stained_glass`.
+   Save `split.png` and `repeat.png` half a second apart. Save `floor.png`
+   at pose `0.5 175 -4 0 43 --fov 70`, return to the original pose and
+   restore the clear skylight for `clear.png`.
+2. Fill the skylight with white concrete. Run
+   `fill -7 172 -3 -7 175 4 minecraft:glass` for `window.png`. Repeat
+   with `lime_stained_glass_pane` for `side.png`. Restore white concrete
+   in that wall.
+3. Build two rooms and set the camera to `2.5 174 -4 0 0 --fov 70`.
+
+```mcfunction
+fill 2 177 -3 5 177 5 minecraft:glass
+fill -5 177 -3 -2 177 5 minecraft:glass
+fill -1 171 -6 -1 176 7 minecraft:white_concrete
+```
+
+Save `neutral.png`. Repeat the second fill with red stained glass for
+`wall.png`. Repeat the third fill with air for `joined.png`. The white
+room should pick up red only after the partition disappears.
+Run `python3 mods/skyreach/shaders/tools/check_glass_room.py /path/to/shots`
+with ray tracing on and off.
+
 ### Daylight in a tunnel
 
 The local grid looks up to eight blocks above each cell to estimate

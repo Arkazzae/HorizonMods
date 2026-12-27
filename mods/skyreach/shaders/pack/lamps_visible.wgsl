@@ -207,6 +207,43 @@ fn sky_access(start: vec3<i32>, old: vec3<i32>, mask: u32) -> f32 {
     return max(smoothstep(3.0, 9.0, f32(roof)), spread);
 }
 
+// Propagate the missing RGB through connected air. Keep the brightest
+// path for range, but average hues so two windows can light the same wall.
+fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec3<f32>, access: f32) -> vec3<f32> {
+    var seed = beam;
+    let pane = stained(id);
+    // Unfiltered open sky dominates any tint outside the window.
+    if !pane && access >= 1.0 && all(seed == vec3<f32>(0.0)) { return seed; }
+    var strongest = 0.0;
+    var weight = 0.0;
+    var sum = vec3<f32>(0.0);
+    for (var axis = 0u; axis < 3u; axis++) {
+        for (var side = -1; side <= 1; side += 2) {
+            var step = vec3<i32>(0);
+            step[axis] = side;
+            let at = old + step;
+            if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(40)) { continue; }
+            let area = open_face(mask, occupancy(block_at(start + step)), axis, side);
+            if area <= 0.0 { continue; }
+            // A side window admits diffuse sky even with the sun overhead.
+            if pane {
+                let outside = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1000), 0).a;
+                seed = max(seed, (1.0 - GLASS_TINT[id - M_STAINED]) * outside * area);
+            }
+            let incoming = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1200), 0).rgb * area;
+            let power = max(incoming.r, max(incoming.g, incoming.b));
+            sum += incoming * power;
+            weight += power * power;
+            strongest = max(strongest, power);
+        }
+    }
+    let spread = sum * (strongest / max(weight, 0.0001));
+    if any(seed > vec3<f32>(0.0)) && strongest > 0.0 {
+        return mix(seed, spread, 0.74);
+    }
+    return max(seed, spread * 0.92);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let pos = vec3<i32>(input.cell);
@@ -257,15 +294,23 @@ fn compute(input: ComputeInput) {
         bounce = bounce_at(start, mask, old, light, direction.xyz, 1.0 - loss * colored_lamps);
     }
     // Shadow maps already decide visibility. Only tint unobstructed rays.
-    var sky = vec3<f32>(1.0);
-    if mask != 255u && colored_lamps > 0.0 && frame.light_direction.y > 0.0 && atomicLoad(&local_sources[GLASS_FLAG]) != 0u {
-        let ray = transmission(start, frame.light_direction * 15.0, first);
-        if ray.a > 0.0 { sky = ray.rgb; }
-    }
+    var sky = vec3<f32>(0.0);
+    var scatter = vec4<f32>(0.0);
     var access = 1.0;
     if frame.has_skylight != 0u && frame.has_ceiling == 0u {
         access = sky_access(start, old, mask);
+        if mask != 255u && colored_lamps > 0.0 && atomicLoad(&local_sources[GLASS_FLAG]) != 0u {
+            var visible = 0.0;
+            if frame.light_direction.y > 0.0 {
+                let ray = transmission(start, frame.light_direction * 15.0, first);
+                visible = ray.a;
+                sky = (1.0 - ray.rgb) * visible;
+            }
+            let loss = glass_scatter(start, old, mask, first.material, sky, access);
+            scatter = vec4<f32>(loss, visible);
+        }
     }
+    textureStore(local_light, texel + vec2<i32>(0, 1200), scatter);
     textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
     textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, 0.0));
