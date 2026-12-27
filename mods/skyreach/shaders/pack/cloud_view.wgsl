@@ -38,7 +38,10 @@ fn compute(input: ComputeInput) {
         let dither = fract(hash21(vec2<f32>(texel)) + turn * 0.6180340);
         let steps = array<u32, 4>(0u, 20u, 34u, 56u)[cloud_quality];
         let now = clouds(frame.camera_position, direction, CLOUD_REACH, steps, dither);
-        let falling = curtains(frame.camera_position, direction, CLOUD_REACH, dither);
+        var falling = Clouds(vec3<f32>(0.0), 1.0, 900.0, 0.0);
+        if showers[0] != 0u {
+            falling = curtains(frame.camera_position, direction, CLOUD_REACH, dither);
+        }
         // It snows below the clouds: in front of them for whoever stands down there, and behind them for whoever is up here.
         let up_here = frame.camera_position.y > layer.x;
         let past = select(vec2<f32>(falling.through, 1.0), vec2<f32>(1.0, now.through), up_here);

@@ -54,6 +54,7 @@ fn cloud_history() {
 
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
+    atomicStore(&showers[0], 0u);
     let h = heavens();
     let p = palette(h);
 

@@ -16,6 +16,13 @@ buffer = 18176
 element = "vec4<f32>"
 keep = "world"
 
+# One bit for the whole filtered weather map, cleared before each rebuild.
+[[resource]]
+name = "showers"
+buffer = 4
+element = "atomic<u32>"
+keep = "world"
+
 [kept]
 reach = 64
 
@@ -25,7 +32,7 @@ files = ["palette.wgsl", "climate_layout.wgsl", "lamp_grid.wgsl", "fall_grid.wgs
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
 reads = ["lamp_source_previous"]
-writes = ["climate", "lamp_seen"]
+writes = ["climate", "lamp_seen", "showers"]
 
 # Clouds are worked out before the world draws: once for the picture and once as a map of the sky for reflections.
 [[resource]]
@@ -59,7 +66,7 @@ files = ["climate_layout.wgsl"]
 dispatch = [192, 192, 1]
 workgroup = [8, 8, 1]
 reads = ["climate", "weather_map_previous"]
-writes = ["weather_map"]
+writes = ["weather_map", "showers"]
 
 [[before_world]]
 file = "sky_dome.wgsl"
@@ -74,7 +81,7 @@ file = "cloud_view.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl"]
 dispatch = "pixels"
 workgroup = [8, 8, 1]
-reads = ["climate", "weather_map", "cloud_view_previous"]
+reads = ["climate", "weather_map", "cloud_view_previous", "showers"]
 writes = ["cloud_view"]
 
 [sky]
@@ -134,7 +141,7 @@ coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "lava_cells"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "lava_cells", "showers"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -143,7 +150,7 @@ files = ["waves.wgsl"]
 [entity]
 file = "entity.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "showers"]
 
 [weather]
 file = "weather.wgsl"
@@ -377,7 +384,7 @@ reads = ["climate"]
 file = "post/compose.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl"]
 name = "Compose"
-reads = ["climate", "weather_map", "cloud_view"]
+reads = ["climate", "weather_map", "cloud_view", "showers"]
 
 [[resource]]
 name = "steady"
