@@ -3,6 +3,7 @@
 import os, re, shutil, subprocess, sys, tempfile, tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from fnmatch import fnmatchcase
 
 sys.dont_write_bytecode = True
 from variants import rays_files, write_rays_pack
@@ -38,6 +39,23 @@ def copy_pack(preset, folder):
     manifest.write_text(with_defaults(manifest.read_text(), preset_values(HERE / "presets" / f"{preset}.txt")))
 
 
+def check_wind_materials():
+    """Lower door panels must stay joined to the upper panels while stems sway."""
+    for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
+        rules = tomllib.loads(text)["materials"]
+
+        def material(name):
+            return next((rule["id"] for rule in rules
+                         if any(fnmatchcase("block/" + name, pattern) for pattern in rule.get("sprites", []))), 0)
+
+        for door in ("spruce", "dark_oak", "iron", "weathered_copper"):
+            for half in ("bottom", "top"):
+                name = f"{door}_door_{half}"
+                assert material(name) not in (7, 8, 15, 16, 18), f"wind moves {name}"
+        for plant in ("tall_grass", "large_fern", "tall_seagrass", "sunflower", "peony", "lilac", "rose_bush", "small_dripleaf_stem"):
+            assert material(plant + "_bottom") == 8, f"missing wind on {plant}"
+
+
 def check_fall_grid():
     """A valid pack can still lose the spray if the GPU buffer is short or the scan runs before the clear."""
     manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
@@ -63,6 +81,7 @@ def check_fall_grid():
 
 
 def main():
+    check_wind_materials()
     check_fall_grid()
     if sys.argv[1:2] == ["--copy"]:
         return copy_pack(sys.argv[2], sys.argv[3])
