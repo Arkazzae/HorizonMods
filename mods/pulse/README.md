@@ -102,9 +102,11 @@ The following controls need operator level 2 or cheats in single player. Start a
 /pulse profile stop
 ```
 
-Horizon automatically stops after 200 ticks, roughly ten seconds at 20 TPS. Read the report during or after the recording. Use `stop` to end it early and read the results. Only one recording can run at a time. A new recording replaces the previous report.
+The default recording lasts 200 ticks, roughly ten seconds at 20 TPS. To record a shorter interval, pass a duration from 1 to 200 ticks, for example `/pulse profile start 5`. Read the report during or after the recording. Use `stop` to end it early. The command shows a preview. Run `/pulse profile report` again for the final hook timings after Horizon drains the buffers. Only one recording can run at a time. A new recording replaces the previous report.
 
-Pulse lists up to three expensive mod hooks, the costliest tick stage, mob type, block entity type and chunk by block entity time. Values are averaged per recorded tick. Times can overlap. This is a local summary of Horizon counters, with no external upload or stack sampling.
+Pulse lists up to three expensive mod hooks, the costliest tick stage, mob type, block entity type and chunk by block entity time. Completed recordings show averages per tick. Times can overlap. The summary stays local.
+
+Horizon collects up to 4,096 calls per thread before it drains the buffers every ten ticks or at the end of a recording. While recording or when calls are missing, Pulse shows the mean time per recorded hook call and the sample count (`n`). Other rows still show time per tick. If calls are missing, try `/pulse profile start 1` during the slowdown and read the report again. Even one tick can overflow on a busy thread.
 
 ## Pregenerate chunks
 
@@ -219,6 +221,8 @@ The benchmark uses a temporary copy of the pinned SDK source for the visibility 
 - The LOD coverage test moves the view by a chunk over a grid of full 215-section columns. Separate checks cover partial columns, teleports and shrinking views. The LOD edit rows use 4,096 edits. A run stays in one column for the given number of edits. A cycle visits that many columns in turn.
 - The remaining tests compare visibility masks, light values, remesh lists, block data and piston order. The unload test includes cloning the tables on both sides.
 
-For an in-game check, use a disposable save. Compare the same seed, position, camera path, time, weather, resolution and hardware with Pulse disabled and enabled. Keep Skyreach settings fixed. Visit the surface, a vertical shaft, the lowest and highest sections and a cave. Toggle lights across section boundaries, check chunk reloads with hoppers and pistons, and compare screenshots, frame p95, TPS and tick p95. Run a small pregen, pause, verify that the count stays put, resume, save and reopen the world. Check the engine patch separately.
+For an in-game check, use a disposable save. Compare the same seed, position, camera path, time, weather, resolution and hardware with Pulse disabled and enabled. Keep Skyreach settings fixed. When moving a detached camera between scenes, move the player with it and wait for uploads to finish. A room outside the player’s full render distance can lose torches and show coarse shadows even with Pulse disabled. Visit the surface, a vertical shaft, the lowest and highest sections and a cave. Toggle lights across section boundaries, check chunk reloads with hoppers and pistons, and compare screenshots, frame p95, TPS and tick p95. Run a small pregen, pause, verify that the count stays put, resume, save and reopen the world. Check the engine patch separately.
+
+With an English test world running and commands enabled, run `python3 mods/pulse/tests/check_profile.py --socket /path/to/ctl.sock` with `horizon-ctl` on your PATH. It stops a recording early and checks that a one-tick capture can start immediately.
 
 To check compatibility, enter a clear Skyreach scene, add Weatherfront and then switch the shader pack off. Check the weather label against the active weather source. In MerryChristmasCraft, follow a lift between the surface and Inner Earth and return. Look for an accurate LOD count when tiles return. Compare manual upload limits with automatic scheduling and verify that a growing queue drains after motion stops. Enable GPU timing on a device with timestamps, capture the same scene twice and verify that disabling the profiler leaves the normal F3 timing controls intact.

@@ -113,3 +113,25 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
         }
     }
 }
+
+#[test]
+fn keep_skyreach_fluid_motion_spray_and_daylight_shading() {
+    let mut files = skyreach();
+    let original = files.clone();
+    run(&mut files);
+    for (name, start, end) in [
+        ("vertex.wgsl", "if input.fluid == 2u", "\n    }"),
+        ("post/mist.wgsl", "fn splash(", "fn post("),
+        (
+            "post/compose.wgsl",
+            "fn post(",
+            "if mist_quality > 0u { color",
+        ),
+    ] {
+        let before = std::str::from_utf8(&original[name]).unwrap();
+        let after = std::str::from_utf8(&files[name]).unwrap();
+        let (_, tail) = before.split_once(start).unwrap();
+        let (body, _) = tail.split_once(end).unwrap();
+        assert!(after.contains(&format!("{start}{body}{end}")), "{name}");
+    }
+}

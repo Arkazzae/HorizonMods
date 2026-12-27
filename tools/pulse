@@ -36,7 +36,8 @@ case ${1:-pack} in
     package
     stage=$(mktemp -d)
     trap 'rm -rf "$stage"' EXIT
-    cp "$repo/dist/pulse.hmod" "$stage/"
+    # The native builder discovers source directories with horizon-mod.toml.
+    python3 -m zipfile -e "$repo/dist/pulse.hmod" "$stage/pulse"
     "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-25-0342a42 --profile optimized --trust-native-code
     ;;
   *) echo "usage: tools/pulse [test|pack|bench CHECKOUT|native]" >&2; exit 2 ;;

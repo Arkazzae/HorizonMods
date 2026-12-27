@@ -5,6 +5,16 @@ use crate::{
 use mod_api::*;
 use std::time::Instant;
 
+// Horizon cannot drain the active hook's own timer. Stop on the same
+// server thread once command dispatch or shutdown has returned.
+thread_local! {
+    static STOP: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn take_profile_stop() -> Option<u32> {
+    STOP.take()
+}
+
 #[derive(Default)]
 pub struct Server {
     job: Option<Job>,
@@ -21,6 +31,7 @@ pub fn commands(commands: &mut Vec<Command>) {
     commands.extend(
         [
             "pulse profile start",
+            "pulse profile start <ticks:integer(1,200)>",
             "pulse profile report",
             "pulse profile stop",
             "pulse pregen start <radius:integer(16,8192)>",
@@ -109,11 +120,25 @@ fn report(profile: &ProfileReport) -> Vec<Text> {
             lines.push(msg(key, timing(&row.name, row.nanos)));
         }
     }
-    for row in profile.mods.iter().take(3) {
-        lines.push(msg(
-            "hook",
-            timing(&format!("{} / {}", row.mod_id, row.hook), row.nanos),
-        ));
+    // Horizon flushes hook samples in batches. A running or overflowing
+    // recording cannot provide a reliable total per tick for these rows.
+    for row in profile.mods.iter().filter(|row| row.calls > 0).take(3) {
+        let name = format!("{} / {}", row.mod_id, row.hook);
+        if profile.running || profile.mod_calls_dropped > 0 {
+            lines.push(Text::translate(
+                "message.pulse.sample",
+                vec![
+                    Text::literal(name),
+                    Text::literal(format!(
+                        "{:.2}",
+                        row.nanos as f64 / 1000. / row.calls as f64
+                    )),
+                    Text::literal(row.calls.to_string()),
+                ],
+            ));
+        } else {
+            lines.push(msg("hook", timing(&name, row.nanos)));
+        }
     }
     if let Some(row) = profile.chunks.first() {
         let [x, z] = row.chunk;
@@ -123,7 +148,12 @@ fn report(profile: &ProfileReport) -> Vec<Text> {
         ));
     }
     if profile.mod_calls_dropped > 0 {
-        lines.push(msg("dropped", profile.mod_calls_dropped.to_string()));
+        let key = if !profile.running && profile.ticks > 1 {
+            "retry"
+        } else {
+            "dropped"
+        };
+        lines.push(msg(key, profile.mod_calls_dropped.to_string()));
     }
     lines
 }
@@ -221,7 +251,7 @@ impl Server {
             }
         }
         if let Some(id) = self.profile {
-            host.profiler_stop(id);
+            STOP.set(Some(id.id));
         }
         *self = Self::default();
     }
@@ -256,16 +286,24 @@ impl Server {
                 return Ok(lines);
             }
             ("profile", "start") => {
-                let scope = ProfileScope::new(ProfileLevel::Chunks, 200, None);
+                let ticks = match c.argument("ticks") {
+                    None => 200,
+                    Some(CommandArgumentValue::Integer(n @ 1..=200)) => *n as u32,
+                    _ => return Err("invalid"),
+                };
+                let scope = ProfileScope::new(ProfileLevel::Chunks, ticks, None);
                 self.profile = Some(host.profiler_start(scope).map_err(|_| "busy")?);
-                msg("started", "200")
+                msg("started", ticks.to_string())
             }
             ("profile", action @ ("stop" | "report")) => {
                 let id = self.profile.ok_or("no_report")?;
-                if action == "stop" {
-                    host.profiler_stop(id);
+                let profile = host.profiler_report(id).ok_or("no_report")?;
+                let mut lines = report(&profile);
+                if action == "stop" && profile.running {
+                    STOP.set(Some(id.id));
+                    lines[0] = msg("stopping", profile.ticks.to_string());
                 }
-                return Ok(report(&host.profiler_report(id).ok_or("no_report")?));
+                return Ok(lines);
             }
             ("pregen", "start") => {
                 if self.job.is_some() {
@@ -343,6 +381,31 @@ mod tests {
             let public = matches!(cmd.usage.as_str(), "pulse" | "pulse stats");
             assert_eq!(cmd.level, if public { 0 } else { 2 }, "{}", cmd.usage);
         }
+    }
+
+    #[test]
+    fn incomplete_profiles_only_average_the_calls_horizon_recorded() {
+        let mut profile = ProfileReport::new(false, 10, 0);
+        profile
+            .mods
+            .push(ModHookCost::new("demo".into(), "draw".into(), 4, 800_000));
+        assert_eq!(report(&profile)[1], msg("hook", "demo / draw 0.080 ms/t"));
+        let sample = Text::translate(
+            "message.pulse.sample",
+            vec![
+                Text::literal("demo / draw"),
+                Text::literal("200.00"),
+                Text::literal("4"),
+            ],
+        );
+        profile.running = true;
+        assert_eq!(report(&profile)[1], sample);
+        profile.running = false;
+        profile.mod_calls_dropped = 123;
+        assert_eq!(&report(&profile)[1..], &[sample, msg("retry", "123")]);
+        profile.ticks = 1;
+        profile.mods[0].calls = 0;
+        assert_eq!(&report(&profile)[1..], &[msg("dropped", "123")]);
     }
 
     #[test]

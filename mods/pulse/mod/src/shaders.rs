@@ -56,17 +56,32 @@ fn specialize(id: &str, version: &str, files: &mut Files, enabled: bool, metal: 
     let Some(shared) = files.get("common.wgsl") else {
         return 0;
     };
-    let (vertex, mist, light) = match (id, revision(shared)) {
+    let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // Keep the vertex revision paired with its weather and snow helpers.
-        ("skyreach", 0x19d7d50215fc927b) => {
-            (0x048e911db8509523, 0x6360680e01e1c32b, 0xd9c05064f4e9b61f)
-        }
-        ("skyreach", 0xb69e93bcc19b8b65) => {
-            (0x92554cb5ecad7c9d, 0x6360680e01e1c32b, 0xd9c05064f4e9b61f)
-        }
-        ("merry_christmas_craft", 0x0e759b54704c47c3) => {
-            (0x1dc8e5daadcf4388, 0x729f72c48f0f97f8, 0xadf0a0a38b89c2b8)
-        }
+        ("skyreach", 0xb2fe167607caa763) => (
+            0x0e11856e5298e931,
+            0x8fded8ed5c2f6de0,
+            0x3ce7e3e59b9dde69,
+            0x43655ae2bf3c436a,
+        ),
+        ("skyreach", 0x19d7d50215fc927b) => (
+            0x048e911db8509523,
+            0x6360680e01e1c32b,
+            0xd9c05064f4e9b61f,
+            0x7a2585be5026d7c0,
+        ),
+        ("skyreach", 0xb69e93bcc19b8b65) => (
+            0x92554cb5ecad7c9d,
+            0x6360680e01e1c32b,
+            0xd9c05064f4e9b61f,
+            0x7a2585be5026d7c0,
+        ),
+        ("merry_christmas_craft", 0x0e759b54704c47c3) => (
+            0x1dc8e5daadcf4388,
+            0x729f72c48f0f97f8,
+            0xadf0a0a38b89c2b8,
+            0x7a2585be5026d7c0,
+        ),
         _ => return 0,
     };
     let mut count = 0;
@@ -78,7 +93,7 @@ fn specialize(id: &str, version: &str, files: &mut Files, enabled: bool, metal: 
         count += edit(files, "vertex.wgsl", vertex, weather);
         count += edit(files, "post/mist.wgsl", mist, mist_samples);
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
-        count += edit(files, "post/compose.wgsl", 0x7a2585be5026d7c0, compose);
+        count += edit(files, "post/compose.wgsl", composition, compose);
         if source(files, "sky_dome.wgsl", 0xbf4ebeea94afea87).is_some() {
             count += edit(files, "cloud_shade.wgsl", 0xdc0d670287200884, cloud_shade);
         }
