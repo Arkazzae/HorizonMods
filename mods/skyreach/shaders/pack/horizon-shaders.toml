@@ -390,6 +390,7 @@ file = "post/steady.wgsl"
 name = "Temporal smoothing"
 output = "steady"
 option = "temporal"
+files = ["post/shadow_sample.wgsl"]
 reads = ["steady_previous"]
 
 [[post]]

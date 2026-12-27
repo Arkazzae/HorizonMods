@@ -50,13 +50,16 @@ fn remembered(uv: vec2<f32>) -> vec3<f32> {
 fn post(input: PostInput) -> vec4<f32> {
     let now = squeezed(input.color.rgb);
     let distance_now = away(input.uv, textureLoad(scene_depth, vec2<i32>(input.pixel), 0));
-    if frame.reset_reasons != 0u || frame.delta_time <= 0.0 { return vec4<f32>(input.color.rgb, kept_as(distance_now, 0.0)); }
+    let reset = frame.reset_reasons != 0u || frame.delta_time <= 0.0;
+    if reset && !traced_shadows() { return vec4<f32>(input.color.rgb, kept_as(distance_now, 0.0)); }
 
     // Colours around, and the nearest thing among them: an edge belongs to what stands in front.
     let texel = vec2<i32>(input.pixel);
     let last = vec2<i32>(frame.resolution) - 1;
     var sum = vec3<f32>(0.0);
     var squares = vec3<f32>(0.0);
+    var dx = vec3<f32>(0.0);
+    var dy = vec3<f32>(0.0);
     var nearest = 0.0;
     var farthest = 1.0;
     var at = vec2<i32>(0);
@@ -66,6 +69,8 @@ fn post(input: PostInput) -> vec4<f32> {
         let c = squeezed(textureLoad(previous, q, 0).rgb);
         sum += c;
         squares += c * c;
+        dx += f32(o.x) * c;
+        dy += f32(o.y) * c;
         let depth = textureLoad(scene_depth, q, 0);
         if depth > nearest { nearest = depth; at = o; }
         farthest = min(farthest, depth);
@@ -78,12 +83,22 @@ fn post(input: PostInput) -> vec4<f32> {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) - frame.jitter;
     let eye = frame.projection_inverse * vec4<f32>(ndc, max(nearest, 1e-6), 1.0);
     let position = (frame.view_inverse * vec4<f32>(eye.xyz / eye.w, 0.0)).xyz;
+    // Reject texture edges too. In a 3 by 3 patch the sum of squared
+    // offsets is six per axis. A straight step explains 75% of the
+    // local variance, a single bright sample at most 37.5%.
+    let variance = dot(spread, spread);
+    let trend = (dot(dx, dx) + dot(dy, dy)) / max(54.0 * variance, 1e-8);
+    let flatness = smoothstep(0.96, 0.995, farthest / max(nearest, 1e-7)) * (1.0 - smoothstep(0.40, 0.70, trend));
     let motion = select(frame.camera_motion, vec3<f32>(0.0), nearest <= 0.0);
     let before = frame.previous_view_projection * vec4<f32>(position + motion, 1.0);
     let here = frame.projection * frame.view * vec4<f32>(position, 1.0);
     let moved = (before.xy / before.w - here.xy / here.w) * vec2<f32>(0.5, -0.5);
     let old_uv = input.uv + moved;
-    if before.w <= 0.0 || any(old_uv <= vec2<f32>(0.0)) || any(old_uv >= vec2<f32>(1.0)) { return vec4<f32>(input.color.rgb, kept_as(distance_now, 0.0)); }
+    if reset || before.w <= 0.0 || any(old_uv <= vec2<f32>(0.0)) || any(old_uv >= vec2<f32>(1.0)) {
+        if !traced_shadows() { return vec4<f32>(input.color.rgb, kept_as(distance_now, 0.0)); }
+        let first = shadow_sample(now, mean, position, flatness, 0.0);
+        return vec4<f32>(stretched(first), kept_as(distance_now, 0.0));
+    }
 
     // The distances around this place now and a frame ago. When they have nothing in common, something else stood here:
     // the old colours go, and the first new picture is softened a little instead.
@@ -114,5 +129,6 @@ fn post(input: PostInput) -> vec4<f32> {
     var fresh = max(mix(0.07, 0.16, saturate(speed / 24.0)), select(1.0 / (age + 2.0), 0.0, age > OLDEST - 0.5));
     // The sea moves by itself, and nothing tells how far. A long memory would smooth its ripples away.
     if frame.min_y < -1000 && abs(position.y + frame.camera_position.y - SEA_LEVEL + 0.1) < 0.6 { fresh = max(fresh, 0.22); }
-    return vec4<f32>(stretched(mix(held, now, fresh)), kept_as(distance_now, age + 1.0));
+    let current = shadow_sample(now, mean, position, flatness, age + 1.0);
+    return vec4<f32>(stretched(mix(held, current, fresh)), kept_as(distance_now, age + 1.0));
 }

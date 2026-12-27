@@ -955,6 +955,31 @@ above for each ray tracing setting. A diagonal crossing two panels
 in the same layer should leave a smooth pool of light on the floor.
 An additional layer should darken it.
 
+### Lamp noise after a turn
+
+Use the [trapdoor partition](#light-through-adjoining-trapdoors) in
+the north configuration at midnight. With temporal smoothing on, hold
+a 56-frame export at 960 × 540 and 60 FPS. Keep the camera at
+`0.5 176.5 -1.5`, yaw 0 and FOV 70. Start at pitch 90. Counting from
+zero, set pitch to -80 before frames 10, 24, 38 and 52. Return to 90
+before frames 14, 28 and 42.
+
+Repeat with ray tracing on and off. On a traced shadow, Skyreach reuses
+the neighbours already read by temporal smoothing while the first few
+frames accumulate. It checks for changes in depth and colour to keep the
+edge of a block sharp. To test that edge with ray tracing on, replace
+part of the floor and record just the first 28 frames of the same sequence.
+
+```mcfunction
+fill -5 170 -4 -1 170 0 birch_planks
+fill -2 170 -4 -2 170 0 black_concrete
+```
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_history.py /path/to/turns`
+for both recordings of the white floor. Add `--edge /path/to/planks` for
+the run with ray tracing. The test checks isolated bright pixels on the
+floor after each turn and the contrast across the concrete border.
+
 ### Stained glass
 
 All 16 dyes filter nearby lamp light and direct sunlight. A pane and a

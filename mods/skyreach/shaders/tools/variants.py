@@ -20,7 +20,9 @@ def rays_files():
     """What differs, name and content."""
     text = (PACK / MANIFEST).read_text()
     added = (('"lamp_relief", ', '"lamp_relief", "lamp_shadows", '), ('"water_quality", ', '"water_quality", "traced_mirrors", '))
-    for old, new in (*added, ("\n[budget]\n", None)):
+    shadows = ('files = ["post/shadow_sample.wgsl"]\nreads = ["steady_previous"]',
+               'files = ["local_lamps.wgsl", "post/shadow_sample.wgsl"]\nreads = ["steady_previous", "local_light"]')
+    for old, new in (*added, shadows, ("\n[budget]\n", None)):
         assert text.count(old) == 1, f"{MANIFEST}: {old!r} must be there once"
         text = text.replace(old, new) if new else text
     changes = (RAYS / "changes.toml").read_text().split("\n\n", 1)[1]
