@@ -37,7 +37,7 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
 
 test('each placement and alternate state resolves to its model and an outline',()=>{
   assert.deepEqual(list(assets+'/models/block'),modelIds);
-  assert.equal(modelIds.length,114);
+  assert.equal(modelIds.length,120);
   for(const {id,alt} of catalog){
     const block=json(data+'/horizon/block/'+id);
     const states=json(assets+'/blockstates/'+id).variants;
@@ -72,7 +72,7 @@ test('each placement and alternate state resolves to its model and an outline',(
         continue;
       }
       const wide=!!block.state_properties?.segment;
-      for(const box of block.shapes.values[dir+(wide?',center':strand?',row':'')]){
+      for(const box of block.shapes.values[dir+(wide?',center':strand?',row':id.startsWith('gift_')?',false':'')]){
         assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1),id);
       }
       for(const model of alt?[id,alt]:[id]){
@@ -80,6 +80,29 @@ test('each placement and alternate state resolves to its model and an outline',(
         assert.equal(states[key].model,strand?'christmasdecor:hanging/empty':'christmasdecor:block/'+model);
       }
     }
+  }
+});
+
+test('opened presents keep their paper and lid and cannot drop a fresh present',()=>{
+  const gifts=catalog.filter(({id})=>id.startsWith('gift_'));
+  assert.equal(gifts.length,6);
+  const toggles=read('src/interactive.rs').toString().split('];')[0];
+  for(const {id,alt} of gifts){
+    assert.ok(!toggles.includes(id));
+    const block=json(data+'/horizon/block/'+id);
+    assert.equal(block.default_state.alternate,'false');
+    const empty=json(assets+'/models/block/'+alt);
+    assert.deepEqual(empty.textures,json(assets+'/models/block/'+id).textures);
+    assert.deepEqual(block.shapes,block.collision_shapes);
+    for(const dir of ['north','south','west','east']){
+      assert.deepEqual(block.shapes.values[dir+',false'],[[0,0,0,1,1,1]]);
+      const shape=block.shapes.values[dir+',true'];
+      assert.equal(shape.length,empty.elements.length);
+      assert.equal(bounds(shape)[4],13/16);
+      assert.ok(!shape.some(([x,y,z,X,Y,Z])=>x<.5&&X>.5&&z<.5&&Z>.5&&Y>.5));
+    }
+    const drop=json(data+'/loot_table/blocks/'+id).pools[0];
+    assert.deepEqual(drop.condition,{type:'minecraft:match_block',blocks:'christmasdecor:'+id,state:{alternate:'false'}});
   }
 });
 
@@ -335,7 +358,29 @@ test('inventory models keep the placed model in hand and fit inside one slot',()
   assert.equal(unique.size,keys.length);
 });
 
-test('Advent decorations have a solid base, four removable flames and a detachable bow',()=>{
+test('candle particles stay on the tips of the four lit wicks for every facing',()=>{
+  const id='advent_candles';
+  const light=json(data+'/horizon/block/'+id).state_light;
+  assert.deepEqual(light.values,{false:13,true:0});
+  const base=json(assets+'/models/block/'+id+'_unlit').elements;
+  const wax=base.filter(({from,to})=>from[1]===4&&to[1]-from[1]>=4);
+  assert.equal(wax.length,4);
+  const generated=read('src/interactive.rs').toString();
+  const wicks=JSON.parse(generated.match(/pub const WICKS: .* = (.*);/)[1]);
+  assert.equal(wicks.length,4);
+  for(const {from,to} of wax){
+    const [x,,z]=from;
+    assert.equal(to[0]-x,2);
+    assert.equal(to[2]-z,2);
+    let u=(x+1)/16,v=(z+1)/16;
+    for(const row of wicks){
+      assert.deepEqual(row.find(([a,,b])=>a===u&&b===v),[u,(to[1]+1.25)/16,v]);
+      [u,v]=[1-v,u];
+    }
+  }
+});
+
+test('Advent decorations have a solid base, four glowing wick tips and a detachable bow',()=>{
   for(const [id,suffix] of [['advent_candles','_unlit'],['simple_wreath','_plain']]){
     const path=assets+'/models/block/'+id;
     const {elements}=json(path);

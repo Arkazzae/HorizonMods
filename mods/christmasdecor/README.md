@@ -24,11 +24,12 @@ with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
 | Stockings | Fill a single slot. The stocking shows a parcel while it contains an item. |
 | Shelf and plain spruce table | Store a stack and display the item. The display uses the base item model. |
 | Desk | Open a 3 × 3 crafting grid. Keep an item from your starting inventory with you to keep the menu open. |
-| Six wrapped presents | Open once. The present disappears and drops a random reward. |
+| Six wrapped presents | Open once for a random reward. The empty box and lid stay as decorations. |
 | Café, dining and Christmas dinner tables | Set or clear one, two or six places. |
 | Curtains in four colors | Open or close the curtains. |
 | Fireplace with or without a chimney | Light or extinguish the fire. A shovel also puts it out. |
-| Advent candles, trees, baubles and floor lamp | Toggle the light. |
+| Advent candles | Light or extinguish four red candles together. Each wick emits a small flame and occasional smoke. |
+| Trees, baubles and floor lamp | Toggle the light. |
 | Seven light strands | Switch the lights and set the strand swinging. |
 | Wreath | Add or remove a bow. |
 | Brass, silver and copper bells | Ring the bell at its own pitch. |
@@ -72,7 +73,7 @@ Place the tallest tree and the fireplace with a built-in chimney one
 block above the floor. Their bases extend down one block.
 The 3 × 2 fireplace without a chimney sits directly on the floor.
 
-The collection includes 114 block models counting alternate states.
+The collection includes 120 block models counting alternate states.
 The inventory and hotbar show 62 textured models, six flat glass panes
 and 11 pixel sprites for curtains and strands. In hand and in the world
 all 79 items keep their full models.
@@ -127,4 +128,6 @@ the gap and check that the second click leaves both cells empty.
 Sit on a chair at ordinary building height. Check that the dismount hint
 appears, press the sneak key and sit again. Put an item in a stocking,
 reload the world and check that both the item and filled model persist.
-Open a present and check that its reward drops only once.
+Open a present twice and check that only one reward drops. Reload the
+world and check that the box stays open. Breaking the empty box in
+Survival should not give you another wrapped present.

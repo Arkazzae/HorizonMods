@@ -1,4 +1,4 @@
-// One entry per creative item. A second model on a row is an empty-hand toggle.
+// One entry per creative item. A second model on a row represents an alternate state.
 export const catalog=[];
 function add(id,en,pl,alt=null,light=0){
   catalog.push({id,en,pl,alt,light});
@@ -36,7 +36,7 @@ for(const [id,en,pl] of [
 for(const [id,en,pl] of [
   ['cranberry','Cranberry','Żurawinowy'],['fir','Fir','Świerkowy'],['frost','Frost','Lodowy'],
   ['vanilla','Cream','Kremowy'],['plum','Plum','Śliwkowy'],['ginger','Gingerbread','Piernikowy'],
-])add('gift_'+id,en+' Present',pl+' prezent');
+])add('gift_'+id,en+' Present',pl+' prezent','gift_'+id+'_open');
 
 for(const [id,en,pl] of [
   ['small','Small','Mała'],['medium','Medium','Średnia'],['large','Large','Duża'],

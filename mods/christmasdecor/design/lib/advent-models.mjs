@@ -15,8 +15,8 @@ const ribbon=[
   'bcddbcba','acdeccba','bbdeccbd','acdccbcd',
 ];
 const wax=[
-  'feefeeef','efdedfec','dfdcdedc','dddcdddc',
-  'edccdcdc','dddcdddc','cddccddc','bcccbbcc',
+  'feeffefe','dfeebede','ddedccde','ccfdcdcd',
+  'cdedcccd','ccddbbcc','bcdbbccb','abbbabbb',
 ];
 function atlas(red){
   return [...fir.map((row,i)=>row+red[i]),
@@ -94,17 +94,18 @@ function candles(){
   }
   for(const [x,z] of [[4,14],[11,14],[2,4],[13,4]])base.push(block(x,3,z,1,1,1,brass));
   const details=[],flames=[];
-  for(const [x,z,height] of [[5,5,8],[11,5,6],[5,11,4],[11,11,5]]){
+  // Two-pixel tapers with a pale rim, a dark wick and a tiny glowing
+  // ember. The moving part of the flame is a particle, not a solid block.
+  for(const [x,z,height,u] of [[5,5,8,8],[11,5,6,12],[5,11,4,10],[11,11,5,8]]){
     const y=4+height;
     base.push(
-      block(x-2,3,z-2,4,1,4,[0,9,4,10],brass),
-      block(x-1.5,4,z-1.5,3,height,3,[8,0,11,height],[8,8,12,12],[12,0,15,height]),
+      block(x-1.5,3,z-1.5,3,1,3,[0,9,3,10],[0,8,3,11]),
+      block(x-1,4,z-1,2,height,2,[u,0,u+2,height],[8,8,10,10],[14,0,16,height]),
       block(x-.375,y,z-.375,.75,.75,.75,wick),
     );
     flames.push({x,y:y+.75,z});
-    const body=block(x-.75,y+.75,z-.75,1.5,1.5,1.5,[13,9,16,12]);
-    const tip=block(x-.375,y+2.25,z-.375,.75,.875,.75,[13,8,14,10]);
-    for(const e of [body,tip])details.push({...e,light_emission:15,shade:false});
+    const ember=block(x-.375,y+.75,z-.375,.75,.5,.75,[13,9,14,10],[14,9,15,10]);
+    details.push({...ember,light_emission:15,shade:false});
   }
   return {base,details,flames};
 }

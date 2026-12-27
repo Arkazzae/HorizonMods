@@ -231,19 +231,32 @@ function pose(id,quads,t){
   return parts.flat().concat(props);
 }
 
-// Grow each flame from its wick. The cold model also gives the boundary
-// between the permanent foliage and the removable bow.
-function adventPose({fixed,flames},quads,t){
-  if(t===1)return quads;
+// Small camera-facing sparks stand in for the game's particle provider.
+// Use depth-tested quads so nearer candles can hide the ones behind them.
+const candleTiles=[
+  ['..o..','..y..','.oyo.','.ywy.','oywyo','.oyo.'],
+  ['...o.','..oo.','..yo.','.ywy.','oywyo','.oyo.'],
+  ['.....','..o..','.oyo.','oyyyo','oywyo','.oyo.'],
+  ['.o...','.yo..','.oyo.','oywy.','oywyo','.oyo.'],
+].map(rows=>{
+  const colors={o:[248,100,26],y:[255,200,45],w:[255,252,205]};
+  return rows.flatMap(row=>[...row.padEnd(16,'.')].map(k=>colors[k]));
+});
+function adventPose({fixed,flames},quads,t,yaw,pitch,now){
   const base=quads.slice(0,fixed);
   if(!t)return base;
   const details=quads.slice(fixed);
   if(!flames)return base.concat(moveFaces(details,(x,y,z)=>[8+(x-8)*t,4+(y-4)*t,4+(z-4)*t]));
   const count=details.length/flames.length;
+  const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
   for(const [i,{x,y,z}] of flames.entries()){
     const f=Math.max(0,Math.min(1,(flames.length+1)*t-i));
-    if(f)base.push(...moveFaces(details.slice(i*count,(i+1)*count),
+    if(!f)continue;
+    base.push(...moveFaces(details.slice(i*count,(i+1)*count),
       (a,b,c)=>[x+(a-x)*f,y+(b-y)*f,z+(c-z)*f]));
+    const tile=(Math.floor(now/(130+i*12))+i)%candleTiles.length;
+    const corner=(u,v)=>[x+(c*u+s*b*v)*f,y+(1.1+a*v)*f,z+(s*u-c*b*v)*f];
+    base.push([[...corner(-.85,1),...corner(.85,1),...corner(-.85,-1)],1,[tile+1,0,0,5,6]]);
   }
   return base;
 }

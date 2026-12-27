@@ -89,6 +89,13 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
   }));
   const quads=facesOf(elements);
   if(prefix==="strand_")return;
+  if(prefix==='gift_'){
+    const empty={...model,elements:variant.opened};
+    writeFileSync(new URL(assets+'models/block/'+id+'_open.json',root),JSON.stringify(empty,null,2)+'\n');
+    const gift={empty,quads:facesOf(empty.elements)};
+    series.at(-1).push({id,name,model,png:png.toString('base64'),quads,pitch,gift});
+    return;
+  }
   if(prefix==='glass_'){
     const entry=glazing[variant.style]??={name,png:png.toString('base64')};
     entry[variant.pane?'pane':'block']={id,model,quads,pitch};
@@ -145,7 +152,7 @@ function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='sp
     group.variants.push({id,colour,swatch,png:png.toString('base64'),skin:model.textures.skin});
     return;
   }
-  if (prefix!=='gift_' && !ideas[id]) throw Error('Missing interaction for '+id);
+  if (!ideas[id]) throw Error('Missing interaction for '+id);
   let tucked;
   if(id==='spruce_chair'){
     for(const [pose,distance] of Object.entries(slides)){

@@ -42,9 +42,9 @@ p{font-size:14px;color:#aabfbb;margin:20px auto 28px;text-align:center}
 .idea button{width:100%;padding:10px 12px;color:#f6e8cd;border:1px solid #455b5d;background:#24383e}
 .idea button:hover{background:#324e52;border-color:#82a598}
 .row{position:relative}
-.opened canvas,.opened aside{visibility:hidden}
-output{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:15px;color:#ffe1a5;font-weight:600;pointer-events:none}
-output img{max-width:none;width:clamp(96px,10vw,144px);outline:0;box-shadow:none;filter:drop-shadow(0 6px 3px #10191e88)}
+.opened aside{visibility:hidden}
+output{position:absolute;right:2%;width:28%;text-align:center;display:grid;justify-items:center;gap:12px;color:#ffe1a5;font-size:14px;font-weight:600;pointer-events:none}
+output img{width:64%;outline:0;box-shadow:none;filter:drop-shadow(0 6px 3px #10191e88)}
 @media(min-width:941px) and (max-width:1140px){.wide{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .row{overflow:hidden}
 .lit .row{background:radial-gradient(ellipse at 35% 36%,#84633b,#433f34 32%,#1c292f 77%)}
@@ -325,7 +325,7 @@ const buttons=[...document.querySelectorAll('nav button')];
 function select(index) {
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
 }
-function giftPreview(card,canvas,name) {
+function giftPreview(card,canvas,name,showBox) {
   const button=document.createElement('button'), output=card.querySelector('output');
   button.textContent='Otwórz prezent';
   card.querySelector('.idea').append(button);
@@ -344,9 +344,10 @@ function giftPreview(card,canvas,name) {
         {transform:'translateY(3%) rotate(-5deg)',offset:.23},
         {transform:'translateY(-6%) rotate(5deg)',offset:.55},
         {transform:'translateY(-6%) rotate(-3deg)',offset:.74},
-        {transform:'translateY(4%) scale(.1)',opacity:0}
+        {transform:'none'}
       ],{duration:420,easing:'ease-in-out'}).finished;
     }
+    showBox(true);
     output.replaceChildren(icon,reward.name);
     card.classList.add('opened');
     button.disabled=false;
@@ -355,6 +356,7 @@ function giftPreview(card,canvas,name) {
   }
   button.onclick=()=>{
     if(!card.classList.contains('opened'))return open();
+    showBox(false);
     card.classList.remove('opened');
     output.replaceChildren();
     button.textContent='Otwórz prezent';
@@ -370,7 +372,7 @@ async function readPixels(image){
   const rgba=ctx.getImageData(0,0,16,16).data;
   return Array.from({length:256},(_,i)=>rgba[i*4+3]?rgba.subarray(i*4,i*4+3):null);
 }
-async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened,tree,textures,alternate,hearth,stocking,pane,block,bell,dining},section){
+async function create({id,name,model,tucked,gift,png,quads,pitch,idea,variants,opened,tree,textures,alternate,hearth,stocking,pane,block,bell,dining},section){
   const card=document.querySelector('template').content.firstElementChild.cloneNode(true);
   const canvas=card.querySelector('canvas'), image=card.querySelector('img');
   const [jsonLink,pngLink]=card.querySelectorAll('a');
@@ -464,8 +466,14 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
     section.append(card);
   }else{
     setFiles(id,png,model,name);
-    if(id.startsWith('gift_'))open=giftPreview(card,canvas,name);
-    else if(dining){
+    if(gift){
+      const wrapped=quads;
+      open=giftPreview(card,canvas,name,empty=>{
+        quads=empty?gift.quads:wrapped;
+        setJson(empty?gift.empty:model,empty?id+'_open':id);
+        paint();
+      });
+    }else if(dining){
       card.querySelector('h3').textContent=name+' · '+dining.size;
       lightButton=document.createElement('button');
       lightButton.onclick=toggle;
@@ -544,6 +552,15 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
     if(changed && hearth.fire)setJson(burning?model:hearth.cold,burning?id:id+'_unlit');
     paint();
   });
+  if(alternate?.flames){
+    let timer;
+    new IntersectionObserver(([entry])=>{
+      clearInterval(timer);
+      if(entry.isIntersecting)timer=setInterval(()=>{
+        if(t===1&&!document.hidden&&!reducedMotion.matches)paint();
+      },140);
+    }).observe(canvas);
+  }
   if(tree)treeZoom.addEventListener('click',()=>paint());
   const angle=dining ? -.5 : bell ? -.35 : pane ? -.4 : stocking ? .32 : hearth ? .43 : advent?(alternate.flames ? .38 : .25):opened ? .22 : tree ? .42 : .54;
   const angles=[[angle,pitch],[0,0],[Math.PI/2,0],[0,Math.PI/2]];
@@ -573,7 +590,9 @@ async function create({id,name,model,tucked,png,quads,pitch,idea,variants,opened
       card.classList.toggle('lit',candles&&t>.25);
       lightButton.textContent=candles?(target?'Zgaś świece':'Zapal świece'):(target?'Zdejmij kokardę':'Załóż kokardę');
       const fixed=candles?{center:[8,7,8],span:20}:{center:[8,7.5,3],span:17};
-      renderModel(canvas,adventPose(alternate,quads,t),yaw,elevation,key=>material(key,pixels),false,false,fixed);
+      const now=reducedMotion.matches?0:performance.now();
+      const faces=adventPose(alternate,quads,t,yaw,elevation,now);
+      renderModel(canvas,faces,yaw,elevation,key=>key?candleTiles[key-1]:pixels,false,false,fixed);
     }else if(tree){
       lightButton.textContent=target?'Zgaś lampki':'Zapal lampki';
       card.classList.toggle('glowing',t>.5);

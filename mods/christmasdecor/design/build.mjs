@@ -10,7 +10,7 @@ import {catalog} from './catalog.mjs';
 import {decodePng,texturePng} from './lib/png.mjs';
 import {strandSprite,curtainSprite} from './lib/item-sprites.mjs';
 import {inventoryModel} from './lib/icons.mjs';
-import {bounds,facingShapes} from './lib/model.mjs';
+import {bounds,facingShapes,turn} from './lib/model.mjs';
 
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
 const ns='christmasdecor';
@@ -110,13 +110,22 @@ for(const item of catalog){
     block.state_properties={facing:{type:'enum',values:directions}};
     block.default_state={facing:'south'};
   }
-  const strand=id.startsWith('strand_');
+  const strand=id.startsWith('strand_'),gift=id.startsWith('gift_');
   const fire=id==='brick_fireplace'||id==='brick_hearth';
   if(fire)block.template='minecraft:campfire';
   if(!fire&&(alt||strand)){
-    if(!storage&&!id.startsWith('stocking_'))toggle.push(id);
+    if(!storage&&!gift&&!id.startsWith('stocking_'))toggle.push(id);
     block.state_properties={alternate:{type:'boolean'}};
     block.default_state={alternate:'false'};
+  }
+  if(gift){
+    const open=facingShapes(model(alt).elements.map(e=>[...e.from,...e.to]));
+    const values={};
+    for(const dir of directions){
+      values[dir+',false']=block.shapes.values[dir];
+      values[dir+',true']=open.values[dir];
+    }
+    block.shapes=block.collision_shapes={properties:['facing','alternate'],values};
   }
   if(strand)mounts(block,directions);
   if(bauble)block.state_light={properties:['alternate'],values:{false:0,true:9},default:0};
@@ -180,9 +189,12 @@ for(const item of catalog){
     fallback:{type:'minecraft:model',model:ref},
   }});
   write(data+'/horizon/block/'+id+'.json',block);
+  const condition=bed||gift
+    ? {type:'minecraft:match_block',blocks:key,state:bed?{part:'head'}:{alternate:'false'}}
+    : {type:'minecraft:survives_explosion'};
   write(data+'/loot_table/blocks/'+id+'.json',{
     type:'minecraft:block',random_sequence:ns+':blocks/'+id,
-    pools:[{condition:bed?{type:'minecraft:match_block',blocks:key,state:{part:'head'}}:{type:'minecraft:survives_explosion'},rolls:1,entries:[{type:'minecraft:item',name:key}]}],
+    pools:[{condition,rolls:1,entries:[{type:'minecraft:item',name:key}]}],
   });
 }
 write(data+'/horizon/creative_tab/holiday.json',{title,icon:ns+':tree_small',items:catalog.map(item=>ns+':'+item.id)});
@@ -195,6 +207,12 @@ write(assets+'/lang/pl_pl.json',pl);
 writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.filter(id=>!footprint(id)&&!id.startsWith('strand_')).map(id=>'    "'+id+'",\n').join('')+'];\n'+
   'pub const MAX_SPAN: f32 = '+maxSpan+'.0;\n'+
   'pub const STRANDS: &[(&str, usize)] = &[\n'+strands.map(({id,starts})=>'    ("'+id+'", '+starts.length+'),').join('\n')+'\n];\n');
+// The flame origins follow the actual ember geometry for each placement.
+const embers=model('advent_candles').elements.filter(e=>e.light_emission).map(e=>[...e.from,...e.to]);
+const wicks=directions.map((_,i)=>turn(embers,i).map(([x,,z,X,Y,Z])=>
+  [(x+X)/32,Y/16,(z+Z)/32]));
+writeFileSync(root+'src/interactive.rs','pub const WICKS: [[[f64; 3]; 4]; 4] = '+
+  JSON.stringify(wicks)+';\n',{flag:'a'});
 const wide=catalog.filter(({id})=>footprint(id));
 const layoutName=id=>Object.keys(layouts).find(name=>layouts[name]===footprint(id));
 const layoutCode=Object.entries(layouts).map(([name,parts])=>'const '+name+': &[(&str, [i32; 3])] = &[\n'+

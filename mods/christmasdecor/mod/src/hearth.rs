@@ -1,11 +1,11 @@
-//! Campfire placement, extinguishing and indoor smoke.
+//! Campfires, candle flames and indoor smoke.
 use std::sync::OnceLock;
 
 use mod_api::{
     BlockAnimateTickEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost, EquipmentSlot,
-    Hand, HostBlockStates, Identifier, InteractionResult, ItemStack, LevelHost, LivingRef,
-    ParticleKey, ParticleOptions, PlacementSource, RandomSource, Registrar, ServerHost, SoundPlay,
-    SoundSource, StateForPlacementEvent, UseItemOnEvent, UseWithoutItemEvent,
+    Hand, HostBlockStates, Identifier, InteractionResult, ItemStack, LevelHost, LevelRef,
+    LivingRef, ParticleKey, ParticleOptions, PlacementSource, RandomSource, Registrar, ServerHost,
+    SoundPlay, SoundSource, StateForPlacementEvent, UseItemOnEvent, UseWithoutItemEvent,
 };
 
 const BLOCKS: [&str; 2] = ["brick_fireplace", "brick_hearth"];
@@ -16,6 +16,7 @@ const LIT: &str = "lit=true";
 const HISS: i32 = 1009;
 
 struct Particles {
+    candle: ParticleKey,
     spark: ParticleKey,
     smoke: ParticleKey,
     plume: ParticleKey,
@@ -27,6 +28,7 @@ static BURNING: OnceLock<Vec<(BlockState, f64)>> = OnceLock::new();
 
 pub fn register(registrar: &mut dyn Registrar) {
     let _ = PARTICLES.set(Particles {
+        candle: registrar.particle_key("minecraft:small_flame"),
         spark: registrar.particle_key("minecraft:lava"),
         smoke: registrar.particle_key("minecraft:smoke"),
         plume: registrar.particle_key("minecraft:campfire_cosy_smoke"),
@@ -163,6 +165,75 @@ fn is_shovel(host: &dyn ServerHost, stack: &ItemStack) -> bool {
     tag.and_then(|tag| host.tags().is_in_tag(stack.item(), tag)) == Some(true)
 }
 
+/// Play the extinguishing sound once for the wreath, with one puff per wick.
+pub fn snuff(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], state: &str) {
+    let [x, y, z] = pos.map(f64::from);
+    level.play_sound(
+        host,
+        "minecraft:block.candle.extinguish",
+        [x + 0.5, y + 0.5, z + 0.5],
+        SoundSource::Blocks,
+        1.0,
+        1.0,
+    );
+    let Some(particles) = PARTICLES.get() else {
+        return;
+    };
+    let facing = state
+        .split_once("facing=")
+        .map(|(_, rest)| rest)
+        .unwrap_or("");
+    let Some(side) = SIDES.iter().position(|dir| facing.starts_with(dir)) else {
+        return;
+    };
+    let smoke = ParticleOptions::simple(particles.smoke);
+    for [dx, dy, dz] in crate::interactive::WICKS[side] {
+        level.send_particles(
+            host,
+            &smoke,
+            None,
+            [x + dx, y + dy, z + dz],
+            [0.0; 3],
+            0.0,
+            1,
+        );
+    }
+}
+
+// As with fireplaces, only resolve block names once. Each orientation has
+// different wick heights at the four corners of the wreath.
+fn candles(host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
+    static LIT_CANDLES: OnceLock<[Option<BlockState>; 4]> = OnceLock::new();
+    let states = LIT_CANDLES.get_or_init(|| {
+        SIDES.map(|side| {
+            host.block_state_id(&format!(
+                "christmasdecor:advent_candles[alternate=false,facing={side}]"
+            ))
+        })
+    });
+    let Some(side) = states.iter().position(|&s| s == Some(event.state)) else {
+        return;
+    };
+    let Some(particles) = PARTICLES.get() else {
+        return;
+    };
+    let [x, y, z] = event.pos.map(f64::from);
+    for [dx, dy, dz] in crate::interactive::WICKS[side] {
+        let tip = [x + dx, y + dy, z + dz];
+        host.add_particle(&ParticleOptions::simple(particles.candle), tip, [0.0; 3]);
+        let chance = event.random.next_float();
+        if chance < 0.3 {
+            host.add_particle(&ParticleOptions::simple(particles.smoke), tip, [0.0; 3]);
+        }
+        if chance < 0.02 {
+            let sound = SoundPlay::at("minecraft:block.candle.ambient", SoundSource::Blocks, tip)
+                .with_volume(0.5 + event.random.next_float() * 0.5)
+                .with_pitch(0.3 + event.random.next_float() * 0.7);
+            host.play_local_sound(&sound, 0);
+        }
+    }
+}
+
 /// What a burning campfire does around it, with the game's own odds.
 pub fn animate(host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
     let burning = BURNING.get_or_init(|| {
@@ -179,7 +250,7 @@ pub fn animate(host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>)
         states
     });
     let Some((_, offset)) = burning.iter().find(|(state, _)| *state == event.state) else {
-        return;
+        return candles(host, event);
     };
     let Some(particles) = PARTICLES.get() else {
         return;

@@ -28,9 +28,29 @@ const variants = [
   ['ginger', 'Piernikowy', '704023 8d5229 a76837 be7e43 d29251 eba965 102e26 164534 215e41 2e774c 41945d 69af73'],
 ];
 
+// The lid rests behind the open box. Cut the lining and the folded
+// tissue from the paper and ribbon swatches on the same 16px skin.
+function openBox(box) {
+  function lining(x,y,z,w,h,d,uv){
+    const part=box(x,y,z,w,h,d,[0,0]);
+    for(const face of Object.values(part.faces))face.uv=uv;
+    return part;
+  }
+  return [
+    lining(3,0,5,10,1,10,[0,10,6,16]),
+    ...[2,13].map(x=>box(x,0,4,1,8,12,[x,8],[x,2],[2,8])),
+    ...[4,15].map(z=>box(3,0,z,10,8,1,[3,8],[3,0],[1,8])),
+    lining(3,1,5,10,4,4,[6,0,10,5]),
+    lining(5,1,9,8,3,6,[6,10,10,15]),
+    lining(8,5,6,4,2,4,[6,0,10,4]),
+    box(1,0,1,14,13,2,[1,1],[1,0],[0,1]),
+  ];
+}
+
 export function gifts(box, emit) {
+  const opened=openBox(box);
   for (const [key, name, tones] of variants) {
     const colours = Object.fromEntries(tones.split(' ').map((hex,i)=>['0123456789AB'[i],'#'+hex]));
-    emit(key, name, wrapping, [box(0,0,0,16,16,16,[0,0])], .41, colours, 'gift_');
+    emit(key, name, wrapping, [box(0,0,0,16,16,16,[0,0])], .41, colours, 'gift_', {opened});
   }
 }

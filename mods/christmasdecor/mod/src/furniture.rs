@@ -198,6 +198,13 @@ impl BlockPart for Gift {
             return None;
         }
         let level = player.entity().level(host)?;
+        let opened = event
+            .state
+            .with(&host.block_states(), "alternate", "true")
+            .ok()?;
+        if opened == event.state || level.block_state(host, click.pos) != Some(event.state) {
+            return None;
+        }
         let [x, y, z] = click.pos.map(|v| v as f64 + 0.5);
         let loot = level
             .roll_loot(
@@ -208,21 +215,20 @@ impl BlockPart for Gift {
                 Some(player.entity()),
             )
             .ok()??;
-        if loot.is_empty() || level.block_state(host, click.pos) != Some(event.state) {
+        if loot.is_empty() {
             return None;
         }
-        let air = host.block_state_id("minecraft:air")?;
         if level.set_block(
             host,
             click.pos,
-            air,
+            opened,
             BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
         ) != Ok(true)
         {
             return None;
         }
         for stack in loot {
-            let _ = level.spawn_item(host, x, y, z, stack, 10);
+            let _ = level.spawn_item(host, x, y + 0.4, z, stack, 10);
         }
         level.play_sound(
             host,

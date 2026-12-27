@@ -145,6 +145,11 @@ impl BlockPart for Switch {
                 BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
             )
             .ok()?;
+        if current.starts_with("christmasdecor:advent_candles[")
+            && current.contains("alternate=false")
+        {
+            hearth::snuff(host, level, click.pos, &current);
+        }
         Some(InteractionResult::SuccessServer)
     }
 }
