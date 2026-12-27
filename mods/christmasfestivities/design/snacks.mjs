@@ -1,9 +1,11 @@
+import {vanillaBites} from './food/vanilla-models.mjs';
 // Port of the right-hand snack poses in MerryChristmasCraft's arms/snacks.rs.
 // Coordinates are in blocks, rotations in degrees, model points in pixels.
 import {clamp,ease} from '../../betterperspective/design/motion.mjs';
 export const mouth=[0,-.165,-.38];
 const held=[[.36,-.42,-.72],[-4,20,-6]];
 export const bites={
+  ...vanillaBites,
   apple:[[9,-1,8.5],.77,[[26,8,-9],[28,-27,12],[20,5,1]],[[4.8,7.8,10],[10.5,7.6,10],[7.5,3.3,9]],[[.36,-.45,-.75],[10,18,-6]]],
   loaf:[[11,-1,8],.86,[25,-8,-32],[[2.6,4.6,8.5],[6.8,5,8],[11.3,5,8]],[[.36,-.42,-.75],[7,-9,-18]]],
   dates:[[8.4,-1.7,9],.91,[22,8,2],[[5,7.6,8],[6,4,10],[10,4,9]]],
@@ -15,6 +17,8 @@ export const bites={
   bread:[[11.6,.4,9],.85,[36,4,0],[[6,10.4,8.4],[10.6,8.8,8.4],[5.6,5.4,8.4]],[[.36,-.43,-.72],[-14,18,-8]]],
   fish:[[8,-3.6,8.3],.8,[18,-4,62],[[8,11.4,9.4],[8,8.6,9.6],[8,6,9.6]],[[.4,-.46,-.76],[-6,16,6]]],
 };
+bites.mc_golden_apple=bites.apple;
+bites.mc_enchanted_golden_apple=bites.apple;
 export const mix=(from,to,t)=>from.map((v,i)=>v+(to[i]-v)*t);
 export function offset(mark,turn,grip,size){
   const [a,b,c]=turn.map(d=>d*Math.PI/180);

@@ -19,7 +19,7 @@ async function loadModels(){
 test('each kitchen result leads to one existing food animation',()=>{
   const results=stations.flatMap(s=>s.recipes);
   const ids=[...results.map(r=>r.id),...Object.keys(gathering),...futureFish];
-  assert.deepEqual(ids.sort(),catalog.map(item=>item.id).sort());
+  assert.deepEqual(ids.sort(),catalog.filter(item=>item.section<4).map(item=>item.id).sort());
   for(const recipe of results){
     assert.equal(catalog.filter(item=>item.id===recipe.id).length,1);
     assert.ok(recipe.source);

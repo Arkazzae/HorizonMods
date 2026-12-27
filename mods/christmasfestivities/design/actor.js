@@ -78,7 +78,7 @@ function basic(prop,p,third,drink){
   if(drink)prop.rotateZ(.49*lift);
   prop.scale.setScalar(.56);
 }
-function held(model,p,m,third,style){
+function held(model,p,m,third,style,enhanced){
   const {root,g}=model;
   const [a,b,c]=m.turn.map(v=>v*rad);
   g.position.set(...m.grip).negate();
@@ -99,7 +99,11 @@ function held(model,p,m,third,style){
         root.position.lerp(vec(-.4,26.4,5.5).sub(point),focus);
       }
       root.position.y+=Math.min(0,m.at[1]+.5)*12;
-    }else if(style==='bowl'){
+    }else if(style==='cake'){
+      root.position.set(0,16,12);
+      root.rotation.set(0,Math.PI,0);
+      root.scale.setScalar(1);
+    }else if(style==='bowl'||style==='bucket'){
       root.position.set(-5.4*(1-l),18+8.45*l+.18*p.bob,5.6-.95*l);
     }else if(style==='bottle'||style==='mug'){
       root.position.set(-6+3*l,15+10.5*l+.4*p.bob,4+4*l);
@@ -110,7 +114,8 @@ function held(model,p,m,third,style){
   root.updateMatrixWorld(true);
   const toWorld=at=>vec(...at).applyMatrix4(g.matrixWorld);
   const lips=third?vec(0,26.5,4.7):vec(...mouth).multiplyScalar(16);
-  model.move(p,m,g.worldToLocal(lips));
+  model.move(p,m,g.worldToLocal(lips),enhanced);
+  if(style==='cake')return [m.hand?toWorld(m.hand):null,null];
   const grip=toWorld(m.hand??m.grip);
   if(third&&style==='snack')grip.add(vec(0,-.8,-1.25));
   return [grip,m.other?toWorld(m.other):null];
@@ -135,12 +140,12 @@ export function actor(scene,front){
   function draw(item,p,enhanced,third){
     const target=third?scene:front;
     body.visible=third;
-    const m=enhanced?mealPose(item,p):null;
+    const m=enhanced||item.style==='cake'?mealPose(item,p):null;
     const prop=m?model.root:flat;
     model.root.visible=!!m;
     flat.visible=!m;
     if(prop.parent!==target)target.add(prop);
-    const [grip,other]=m?held(model,p,m,third,item.style):[basic(flat,p,third,item.kind==='drink'),null];
+    const [grip,other]=m?held(model,p,m,third,item.style,enhanced):[basic(flat,p,third,item.kind==='drink'),null];
     if(third){
       head.rotation.set(p.nod*2.7+.05*p.lift,enhanced?-.15*p.lift:0,0);
       right(grip);

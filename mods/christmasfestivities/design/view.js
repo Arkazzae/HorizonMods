@@ -37,7 +37,7 @@ async function start(){
   for(const light of scene.children.filter(o=>o.isLight&&!o.isPointLight))front.add(light.clone());
   const camera=new T.PerspectiveCamera(54,1,.1,360),eye=new T.PerspectiveCamera(70,1,.1,64);
   const player=actor(scene,front);
-  let third=false,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let vanilla=false,third=false,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   let time=playing?0:.21,rate=1,item,dirty=true,last=performance.now();
   const timeline=$('input');
   function reset(){
@@ -59,19 +59,29 @@ async function start(){
     canvases[1].tabIndex=third?0:-1;
     dirty=true;
   }
+  const category=entry=>vanilla?entry.vanillaSection:entry.section;
+  const lastChoice=[0,catalog.findIndex(entry=>entry.id==='apple')];
   function select(i){
     item=catalog[i];
+    lastChoice[Number(vanilla)]=i;
+    const active=category(item);
+    $('#meals').classList.toggle('vanilla',vanilla);
+    $('#food').setAttribute('aria-pressed',!vanilla&&!cooking);
+    $('#vanillaTab').setAttribute('aria-pressed',vanilla&&!cooking);
     for(const [j,button] of [...$('nav').children].entries()){
-      button.hidden=catalog[j].section!==item.section;
+      button.hidden=category(catalog[j])!==active;
       button.setAttribute('aria-pressed',i===j);
     }
-    for(const [i,button] of [...$('.sections').children].entries())button.setAttribute('aria-pressed',i===item.section);
-    $('nav').style.setProperty('--count',catalog.filter(e=>e.section===item.section).length);
+    for(const [i,button] of [...$('.sections').children].entries()){
+      button.hidden=vanilla!==(i>=4);
+      button.setAttribute('aria-pressed',i===active);
+    }
+    $('nav').style.setProperty('--count',catalog.filter(e=>category(e)===active).length);
     player.equip(item);
-    const station=stationFor(item.id);
+    const station=!vanilla&&stationFor(item.id);
     $('#recipeJump').hidden=!station;
     $('#recipeJump').textContent=station?(item.id==='dates'?'Zobacz zbiór':'Składniki i przepis')+' →':'';
-    $('#obtain span').textContent=gathering[item.id]??(futureFish.includes(item.id)?
+    $('#obtain span').textContent=vanilla?item.source:gathering[item.id]??(futureFish.includes(item.id)?
       'Gatunek z planowanego moda rybnego. Tutaj dostępna jest animacja.':'');
     $('#action').textContent={eat:'Jedzenie',drink:'Picie'}[item.kind];
     if(playing)time=0;
@@ -80,7 +90,7 @@ async function start(){
   sections.forEach((name,index)=>{
     const b=document.createElement('button');
     b.textContent=name;
-    b.onclick=()=>{if(item.section!==index)select(catalog.findIndex(entry=>entry.section===index))};
+    b.onclick=()=>{if(category(item)!==index)select(catalog.findIndex(entry=>category(entry)===index))};
     $('.sections').append(b);
   });
   for(const [i,entry] of catalog.entries()){
@@ -183,6 +193,7 @@ async function start(){
   let cooking=false;
   const work=kitchen(renderer,id=>{
     show(false);
+    vanilla=false;
     select(catalog.findIndex(entry=>entry.id===id));
     time=0;
     running(true);
@@ -192,14 +203,22 @@ async function start(){
     cooking=value;
     $('#meals').hidden=value;
     $('#cooking').hidden=!value;
-    $('#food').setAttribute('aria-pressed',!value);
+    $('#food').setAttribute('aria-pressed',!value&&!vanilla);
+    $('#vanillaTab').setAttribute('aria-pressed',!value&&vanilla);
     $('#kitchenTab').setAttribute('aria-pressed',value);
     if(value)work.open(id);
     dirty=true;
   }
   $('#recipeJump').onclick=()=>show(true);
   $('#kitchenTab').onclick=()=>{if(!cooking)show(true)};
-  $('#food').onclick=()=>show(false);
+  function meals(isVanilla){
+    show(false);
+    if(isVanilla===vanilla)return;
+    vanilla=isVanilla;
+    select(lastChoice[Number(vanilla)]);
+  }
+  $('#food').onclick=()=>meals(false);
+  $('#vanillaTab').onclick=()=>meals(true);
   function frame(now){
     if(cooking){
       work.draw(now);
@@ -221,7 +240,9 @@ async function start(){
     }
     requestAnimationFrame(frame);
   }
-  const requested=catalog.findIndex(entry=>entry.id===location.hash.slice(1));
+  const hash=location.hash.slice(1);
+  const requested=catalog.findIndex(entry=>entry.id===(hash==='vanilla'?'apple':hash));
+  vanilla=!!catalog[requested]?.vanilla;
   select(Math.max(0,requested));perspective(false);running(playing);
   const target={kitchen:'pierogi',oven:'gingerbread_cookie',stove:'borscht',palm:'dates'};
   const key=location.hash.slice(1);

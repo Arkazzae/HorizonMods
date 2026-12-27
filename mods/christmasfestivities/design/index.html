@@ -133,6 +133,19 @@ figcaption{margin-bottom:5px}
 header{margin-bottom:10px}
 .display{aspect-ratio:1.16}
 }
+#meals.vanilla .sections{flex-wrap:wrap}
+#meals.vanilla nav button{padding-inline:4px}
+#obtain span{display:inline-block;margin-top:8px}
+@media(max-width:1100px){
+  #meals.vanilla .foodbar{flex-wrap:wrap;gap:8px}
+  #meals.vanilla .sections{gap:4px}
+  #meals.vanilla .sections button{font-size:14px}
+}
+@media(max-width:740px){
+  #meals.vanilla .sections{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 4px}
+  #meals.vanilla .sections button{font-size:13px}
+  .pages button{padding-inline:2px}
+}
 </style>
 <main>
 <header>
@@ -140,6 +153,7 @@ header{margin-bottom:10px}
 <h1><span>Minecraft</span>Christmas Food &amp; Festivities</h1>
 <div class="pages" role="group" aria-label="Widok">
 <button id="food" aria-pressed="true">Jedzenie</button>
+<button id="vanillaTab" aria-pressed="false">Vanilla</button>
 <button id="kitchenTab" aria-pressed="false">Kuchnia</button>
 </div>
 </header>

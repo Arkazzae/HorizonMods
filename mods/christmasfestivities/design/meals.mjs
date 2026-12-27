@@ -49,6 +49,16 @@ export function mealPose({style,part,seconds},p){
     turn[0]+=lift*(7*up-4*dip);
     return {grip:[8,-2.4,8.6],size:1,at,turn,toss:clamp((charge-.2)/.64)};
   }
+  if(style==='cake'){
+    // A placed block remains on the counter throughout the seven servings.
+    return {grip:[8,0,8],size:1.55,at:[0,-.52,-1.23],turn:[9,-12,0]};
+  }
+  if(style==='bucket'){
+    const at=mix([.32,-.28,-.6],[0,-.17,-.37],lift);
+    at[1]+=.012*bob;
+    return {grip:[8,11,13.8],size:.8,at,turn:mix([6,12,0],[12+53*charge+3*bob,0,0],lift),
+      hand:[16,6.3,9],other:lift>.02?mix([-9,-6,16],[0,6.3,9],lift):null};
+  }
   if(style==='bowl'){
     // Rotate around the near rim. Both hands stay attached to the sides.
     const sip=ease(charge,.12,.95);

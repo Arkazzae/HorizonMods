@@ -1,8 +1,9 @@
+import {vanillaShapes,broths} from './vanilla-models.mjs';
 import {everyday} from './everyday.mjs';
 
 // Two corners in model pixels and the material for each original food part.
 export const shapes={
-  ...everyday,
+  ...everyday,...vanillaShapes,
   berry:[
     [7,6,6,9,10,10,'berry'],
     [6,6,7,7,10,9,'berry'],
@@ -1197,3 +1198,10 @@ export const shapes={
     [6,8,6,10,10,10,'pale'],
   ],
 };
+
+for(const [id,[color]] of Object.entries(broths)){
+  shapes['mc_'+id]=shapes.bowl_soup.map(([x,y,z,X,Y,Z])=>
+    [x,y,z,X,Y,Z,y>=6?'pine':'plate']);
+  shapes['mc_'+id+'_top']=shapes.bowl_soup_top.map(([x,y,z,X,Y,Z])=>
+    [x,y,z,X,Y,Z,'pixel_'+color]);
+}

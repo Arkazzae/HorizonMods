@@ -1,8 +1,8 @@
 # Minecraft Christmas Food & Festivities
 
 Compare the basic motion with [Better Perspective](../betterperspective)
-in a single offline HTML file. The menu groups 17 original animated foods
-and drinks from MerryChristmasCraft with four new three-dimensional models.
+in a single offline HTML file. The two menus cover 63 distinct items.
+Apple and bread appear in both menus.
 
 - Snacks take three bites. The gingerbread man changes expression before
   the first bite. The foot kicks and the bun drips jam. Gummies and berries
@@ -20,6 +20,25 @@ and drinks from MerryChristmasCraft with four new three-dimensional models.
 The browser uses the original part dimensions, material swatches and
 first-person motion curves. Third-person poses, liquid motion and particles
 are adaptations for the preview. Neither prototype installs a game mod.
+
+## Vanilla
+
+Open **Vanilla** or append `#vanilla` to the URL. Individual IDs such as
+`#cooked_beef`, `#mushroom_stew` and `#cake` open the corresponding model.
+Each selection includes a short source or crafting hint.
+
+- The 26.4.1 registry contains 40 items with both food and consumable
+  components. All are represented, including spoiled foods and honey.
+  The four soups use the preview's two-handed drinking animation.
+- Milk, drinkable potions and ominous bottles have their own entries.
+  A single potion model represents the shared drinking motion.
+- Cake stays on a counter and disappears in seven portions. Its playback
+  interval is a preview choice. Fish buckets do not have a consume action.
+
+The build exports static JSON models, bite stages, empty containers and
+16 × 16 PNG textures to `dist/christmasfestivities-vanilla/`. The namespace
+is `christmasfestivities`. This is source art for editing. Pose curves,
+moving liquid, steam and glow are implemented in the browser.
 
 ## Kitchen
 
@@ -57,6 +76,9 @@ npm ci
 npm test
 npm run build
 ```
+
+For a live comparison of vanilla IDs and use times against the local game,
+run `HORIZON_ITEMS=/path/to/26.4.1/items.json npm test` in the same folder.
 
 Open `dist/christmasfestivities.html` at the repository root in a browser
 with WebGL 2. The single file embeds Three.js, the food textures, the

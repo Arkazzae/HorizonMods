@@ -1,3 +1,5 @@
+import {vanilla,vanillaGroups} from './food/vanilla.mjs';
+import {drawings,artPalette} from './food/vanilla-art.mjs';
 // Hand-drawn stand-ins for everyday foods.
 const palette={k:'#342331',r:'#a12124',R:'#d93528',s:'#f96339',w:'#ffefbb',g:'#618d36',G:'#a1c24c',
  b:'#66351d',c:'#a55c28',y:'#d78b37',Y:'#f5be62'};
@@ -22,7 +24,7 @@ const plated={
     '.gbcccccccb..b','bGggYGGggYYGgb',
   ],
 };
-export const sections=['Przekąski','Napoje','Dania','Pozostałe'];
+export const sections=['Przekąski','Napoje','Dania','Pozostałe',...vanillaGroups];
 const entries=[
   ['gingerbread_cookie','Piernik','snack','cookie'],
   ['gingerbread_piece','Nóżka ludzika','snack','leg'],
@@ -83,4 +85,17 @@ for(const item of catalog){
     item.palette={...palette,t:'#d09d59',f:'#f4d28d',a:'#b07c4a',F:'#ffeda2'};
   }
   item.seconds=item.style==='bottle'?2:item.style==='toss'||item.id==='dates'?.8:1.6;
+}
+
+// Keep one entry per item, including the two previously modelled staples.
+for(const entry of vanilla){
+  const current=catalog.find(item=>item.id===entry.id);
+  if(current){
+    current.vanilla=true;
+    current.source=entry.source;
+    current.vanillaSection=4+entry.section;
+    continue;
+  }
+  catalog.push({...entry,section:4+entry.section,vanillaSection:4+entry.section,
+    rows:drawings[entry.id].rows,palette:artPalette});
 }

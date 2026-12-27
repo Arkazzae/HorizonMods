@@ -1,6 +1,6 @@
 // The same 16-pixel grid as the festive foods. Each row runs along X.
 // Slice the solids at the bite marks, then join adjacent pixels into boxes.
-function sculpt(material){
+export function sculpt(material){
   const boxes=[];
   for(let y=0;y<16;y++){
     const strips=new Map();

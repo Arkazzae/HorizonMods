@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {group,box,bake} from '../geometry.js';
+import {broths} from './vanilla-models.mjs';
 import {shapes} from './shapes.mjs';
 import {clamp,ease} from '../../../betterperspective/design/motion.mjs';
 import {mix} from '../snacks.mjs';
@@ -25,6 +26,14 @@ const middle=[8,8,8];
 function snack(g,key){
   const stages=[0,1,2].map(n=>part(g,key+'_'+n));
   if(key==='fish')stages.push(part(g,'fish_3'));
+  const shimmer=[];
+  if(key==='mc_enchanted_golden_apple'||key==='mc_glow_berries'){
+    for(const stage of stages)for(const mesh of stage.children){
+      mesh.material=mesh.material.clone();
+      mesh.material.emissive.setHex(key==='mc_glow_berries'?0xff8c10:0x9a36ec);
+      shimmer.push(mesh.material);
+    }
+  }
   const faces=key==='cookie'&&['smile','fright'].map(id=>part(g,'cookie_'+id));
   const foot=key==='leg'&&part(g,'leg_foot',[8,10,8]);
   const jam=key==='bun'&&[[8.2,3,12.4],[5.4,2.6,11]].map(pos=>{
@@ -33,6 +42,7 @@ function snack(g,key){
   });
   return ({time,lift,charge},{bitten,fright,turn})=>{
     stages.forEach((s,i)=>s.visible=i===bitten);
+    shimmer.forEach((mat,i)=>mat.emissiveIntensity=.1+.09*Math.sin(time*6+i*.8));
     if(faces)faces.forEach((s,i)=>s.visible=!bitten&&i===Number(fright));
     if(foot){
       const f=time*.31%1;
@@ -55,18 +65,21 @@ function brew(g,key,bowl){
   const surface=group(g,8,bowl?5.8:9,8);
   const top=part(surface,key==='mug_body'?'mug_cocoa':key+'_top');
   top.position.set(-8,-surface.position.y,-8);
-  const bits=bowl?
+  const bucket=key==='mc_milk_bucket';
+  const garnish=broths[key.slice(3)]?.[1];
+  const bits=bucket?[]:bowl?
     [[-2.4,1.2,0xffecc8],[1,2.6,0xffecc8],[-1.2,-2.2,0xffecc8],[2.4,-.4,0xffefd7],[.2,.3,0x679136],[-3.2,-.7,0x679136]]:
     [[-1.5,-1.1,0x6a3044],[1.3,.9,0xffb43c],[-.7,1.7,0xf6dfae]];
   const pieces=bits.map(([x,z,col],i)=>{
-    const colour=key==='mug_body'?0xfff8ec:key==='mug_tea'?0xfdee70:key==='bowl_soup'?[0xf5c299,0xf77a23,0xffca90,0x8cbe45,0x638d3c,0x657934][i]:col;
+    const colour=garnish?garnish[i]:key==='mug_body'?0xfff8ec:key==='mug_tea'?0xfdee70:key==='bowl_soup'?[0xf5c299,0xf77a23,0xffca90,0x8cbe45,0x638d3c,0x657934][i]:col;
     return box(surface,[x,.16,z],i>=4||key==='mug_tea'?[.45,.4,.45]:[1.2,.8,1],colour);
   });
   return ({charge,time},{turn})=>{
-    const used=bowl?ease(charge,.12,.96):.92*charge;
-    surface.position.y=bowl?5.8-2.7*used:9-5*used;
+    const used=bucket||bowl?ease(charge,.12,.96):.92*charge;
+    surface.position.y=bucket?10-7*used:bowl?5.8-2.7*used:9-5*used;
     surface.visible=used<.96;
-    surface.rotation.x=-rad*Math.min(turn[0],bowl?9:21);
+    if(bucket)surface.scale.x=surface.scale.z=surface.position.y<6.2?.78:.99;
+    surface.rotation.x=-rad*Math.min(turn[0],bucket?5:bowl?9:21);
     pieces.forEach((b,i)=>{
       b.visible=!bowl||used<(i+1)/pieces.length;
       b.position.y=.16+.12*Math.sin(time*8+i*2);
@@ -81,16 +94,27 @@ function brew(g,key,bowl){
     });
   };
 }
-function bottle(g){
-  part(g,'syrup_glass');
+function bottle(g,key){
+  const [color,glint]=({
+    mc_honey_bottle:[0xffac12,0xffdb55],mc_potion:[0x397aea,0x78edff],
+    mc_ominous_bottle:[0x5d1d86,0xda73e8],
+  })[key]??[0xda902c,0xe8a02c];
+  const frame=part(g,'syrup_glass');
+  if(key==='mc_ominous_bottle'||key==='mc_honey_bottle'){
+    const tint=key==='mc_ominous_bottle'?0x58496f:0xffe6a3;
+    for(const m of frame.children){
+      m.material=m.material.clone();
+      m.material.color.setHex(tint);
+    }
+  }
   const panes=part(g,'syrup_panes');
   for(const m of panes.children){
     m.material=m.material.clone();
     Object.assign(m.material,{transparent:true,opacity:.22,depthWrite:false,alphaTest:0});
   }
   const cap=part(g,'syrup_cork');
-  const liquid=Array.from({length:6},(_,i)=>box(g,[8,1,5.5+i],[6,1,1],0xda902c));
-  const neck=box(g,[8,7,8],[2,1,2],0xe8a02c);
+  const liquid=Array.from({length:6},(_,i)=>box(g,[8,1,5.5+i],[6,1,1],color));
+  const neck=box(g,[8,7,8],[2,1,2],glint);
   return ({charge},{cork,turn})=>{
     cap.position.set(...cork);
     const amount=1-.97*ease(charge,.08,1);
@@ -164,11 +188,38 @@ function handful(g,key){
     last.scale.set(.6/Math.sqrt(h),.6*h,.6/Math.sqrt(h));
   };
 }
+export function cakeProgress(charge){
+  const progress=clamp(charge)*7;
+  const n=Math.min(6,Math.floor(progress)),t=progress-n;
+  return {n,t,eaten:n+Number(t>=.7)};
+}
+function cake(g){
+  box(g,[8,-1,8],[16,2,16],'block_board');
+  box(g,[8,-9,8],[15,14,15],'block_frame');
+  const slices=Array.from({length:7},(_,i)=>part(g,'cake_slice_'+i,[2+i*2,4,8]));
+  return ({charge},m,lips,enhanced)=>{
+    const {n,t,eaten}=cakeProgress(charge);
+    const start=[14-2*n,4,8],home=[19,-1,18];
+    const up=ease(t,.22,.64);
+    const target=mix(start,lips.toArray(),up);
+    target[1]+=Math.sin(up*Math.PI)*4;
+    const hand=target.map((v,i)=>v+[2.4,.4,4*(1-up)][i]);
+    m.hand=enhanced?mix(mix(home,hand,ease(t,0,.2)),home,ease(t,.71,1)):null;
+    slices.forEach((slice,i)=>{
+      const held=enhanced&&i===6-n;
+      slice.visible=i<7-eaten;
+      slice.position.set(...(held?target:[2+2*i,4,8]));
+      slice.scale.setScalar(held?1-.78*up:1);
+      slice.rotation.z=held?-.4*up:0;
+    });
+  };
+}
 export function foodModel({part:key,style}){
   const root=new T.Group(),g=group(root);
-  const move=style==='snack'?snack(g,key):style==='mug'||style==='bowl'?brew(g,key,style==='bowl'):
-    style==='bottle'?bottle(g):style==='toss'?handful(g,key):dish(g,key);
-  const hot=style==='mug'||style==='bowl'||style==='plate'||key==='fish';
+  const move=style==='cake'?cake(g):style==='snack'?snack(g,key):
+    ['mug','bucket','bowl'].includes(style)?brew(g,key,style==='bowl'):
+    style==='bottle'?bottle(g,key):style==='toss'?handful(g,key):dish(g,key);
+  const hot=style==='mug'||style==='bowl'||style==='plate'||key==='fish'||key.startsWith('mc_cooked_')||key==='mc_baked_potato';
   if(!hot)return {root,g,move,key};
   const vapor=group(g,8,style==='bowl'?6.4:key==='pierog'?8:10,8);
   const puffs=Array.from({length:12},()=>{
