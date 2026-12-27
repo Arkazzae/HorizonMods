@@ -164,7 +164,10 @@ impl Hooks for Angler {
         if let HostSide::Client(h) = &host
             && e.click.stack.item().id(*h) == "angler:album"
         {
-            album::used(*h, e.click.hand)
+            album::used(*h, e.click.hand);
+            // The click ends here, or the game would go on to use the other hand.
+            *e.cancellation_result = InteractionResult::Consume;
+            return Flow::Cancel;
         }
         server::item(host, e)
     }

@@ -81,23 +81,33 @@ fn request(uuid: u128, action: Request) {
     }
 }
 pub fn block(side: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
-    let HostSide::Server(host) = side else {
-        return Flow::Continue;
+    // The client answers as well, or it would go on to use the item in the other hand.
+    let used = match side {
+        HostSide::Client(host) => host.local_player().is_some_and(|p| opens(host, p, e.click)),
+        HostSide::Server(host) => {
+            let Some(p) = host.player(e.click.player) else {
+                return Flow::Continue;
+            };
+            let used = opens(host, p, e.click);
+            if used {
+                request(p.uuid(), Request::Block(e.click.pos))
+            }
+            used
+        }
     };
-    let Some(p) = host.player(e.click.player) else {
-        return Flow::Continue;
-    };
-    if e.click.hand != Hand::Main || p.is_secondary_use_active(host) == Some(true) {
-        return Flow::Continue;
-    }
-    if let Some(level) = p.entity().level(host)
-        && station(host, level, e.click.pos).is_some()
-    {
-        request(p.uuid(), Request::Block(e.click.pos));
+    if used {
         *e.cancellation_result = InteractionResult::Success;
-        return Flow::Cancel;
+        Flow::Cancel
+    } else {
+        Flow::Continue
     }
-    Flow::Continue
+}
+fn opens(host: &dyn Host, p: PlayerRef, click: &BlockClick<'_>) -> bool {
+    click.hand == Hand::Main
+        && p.is_secondary_use_active(host) != Some(true)
+        && p.entity()
+            .level(host)
+            .is_some_and(|level| station(host, level, click.pos).is_some())
 }
 fn station(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<u8> {
     let key = level.block(host, pos)?;
