@@ -1,0 +1,91 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {book} from './crafting.mjs';
+import {catalog} from './catalog.mjs';
+import {futureFish} from './recipes.mjs';
+import {blocks,liquids} from './blocks.mjs';
+
+execFileSync(process.execPath,[fileURLToPath(new URL('native.mjs',import.meta.url))]);
+const root=fileURLToPath(new URL('../mod/',import.meta.url));
+const ns='christmasfestivities';
+const data=root+'data/'+ns+'/',assets=root+'assets/'+ns+'/';
+const json=path=>JSON.parse(readFileSync(path+'.json','utf8'));
+const model=id=>json(assets+'models/'+id);
+const local=id=>id.slice(ns.length+1);
+
+test('the pot shows the correct liquid and a tilted spoon for every serving and facing',()=>{
+  const {variants}=json(assets+'blockstates/stove');
+  const dishes=book.filter(r=>r.station==='stove').map(r=>r.id);
+  assert.deepEqual(dishes.sort(),Object.keys(liquids).sort());
+  for(const dish of dishes){
+    for(const dir of ['north','south','east','west']){
+      const mesh=model(local(variants['facing='+dir+',dish='+dish].model));
+      assert.deepEqual(mesh.elements.slice(0,blocks.stove.elements.length),blocks.stove.elements);
+      const [soup,handle,tip]=mesh.elements.slice(blocks.stove.elements.length);
+      assert.equal(mesh.textures.liquid,ns+':block/'+liquids[dish]);
+      assert.equal(soup.faces.up.texture,'#liquid');
+      assert.deepEqual(soup.from,[3,14,3]);
+      assert.deepEqual(soup.to,[13,15,13]);
+      assert.deepEqual(handle.rotation,tip.rotation);
+      assert.equal(handle.rotation.angle,-22.5);
+      assert.ok(handle.from[1]<soup.to[1] && handle.to[1]>16);
+    }
+  }
+});
+
+test('native foods have translated names, edible components, icons and held models',()=>{
+  const tab=json(data+'horizon/creative_tab/kitchen').items;
+  const langs=['en_us','pl_pl'].map(id=>json(assets+'lang/'+id));
+  for(const key of tab){
+    const id=local(key);
+    for(const lang of langs)assert.ok(lang['item.'+ns+'.'+id],id);
+    assert.ok(json(assets+'items/'+id).model);
+  }
+  const foods=catalog.filter(i=>!i.vanilla&&!futureFish.includes(i.id));
+  assert.equal(foods.length,24);
+  for(const {id,kind} of foods){
+    const crop=['pineapple','sunflower_seeds'].includes(id);
+    const def=json(data+'horizon/'+(crop?'block/':'item/')+id);
+    const consume=def.components['minecraft:consumable'];
+    assert.equal(consume.animation??'eat',kind==='drink'?'drink':'eat');
+    assert.ok(tab.includes(ns+':'+id));
+    const appearance=json(assets+'items/'+id).model;
+    assert.equal(appearance.cases[0].when,'gui');
+    assert.ok(model(local(appearance.fallback.model)).elements.length>0);
+  }
+});
+
+test('all generated models resolve their local textures',()=>{
+  for(const folder of ['item','block']){
+    for(const file of readdirSync(assets+'models/'+folder)){
+      const mesh=model(folder+'/'+file.slice(0,-5));
+      for(const path of Object.values(mesh.textures)){
+        if(!path.startsWith(ns+':'))continue;
+        const png=readFileSync(assets+'textures/'+local(path)+'.png');
+        assert.equal(png.toString('ascii',1,4),'PNG',file);
+      }
+    }
+  }
+});
+
+test('survival crafting and station menus cover the kitchen book',()=>{
+  const rust=readFileSync(root+'src/generated.rs','utf8');
+  const stations=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
+  assert.equal(stations.length,20);
+  for(const {station,id,count} of stations){
+    assert.ok(json(data+'horizon/menu/'+station));
+    const owner=id==='bread'?'minecraft':ns;
+    assert.ok(rust.includes('output:"'+owner+':'+id+'",count:'+count+','),id);
+  }
+  for(const id of ['table','oven','hotplate','stove','wooden_plate','sunflower_seeds','cactus_juice']){
+    assert.equal(json(data+'recipe/'+id).result.id,ns+':'+id);
+  }
+  for(const id of ['pineapple','sunflower_seeds']){
+    const {variants}=json(assets+'blockstates/'+id);
+    assert.equal(Object.keys(variants).length,4);
+    for(const {model:path} of Object.values(variants))assert.ok(model(local(path)).elements.length);
+  }
+});

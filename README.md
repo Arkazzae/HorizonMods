@@ -12,6 +12,7 @@
 | [Trailbound](mods/trailbound) | Host and players | [`tools/trailbound pack`](mods/trailbound#build-and-test) |
 | [Lifeline](mods/lifeline) | Host and players | [`tools/lifeline pack`](mods/lifeline#build-and-test) |
 | [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
+| [Minecraft Christmas Food & Festivities](mods/christmasfestivities) | Host and players | [`tools/christmasfestivities pack`](mods/christmasfestivities#build-and-test) |
 | [He Knocks Twice](mods/heknockstwice) | Host and players | [`tools/heknockstwice pack`](mods/heknockstwice#build-and-test) |
 | [Pulse](mods/pulse) | Host and players | [`tools/pulse pack`](mods/pulse#build-and-test) |
 

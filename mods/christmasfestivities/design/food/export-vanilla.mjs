@@ -8,7 +8,7 @@ import {catalog} from '../catalog.mjs';
 // Keep the model states separate for import into a block model editor.
 // Keys derived from a pixel code must survive case-insensitive filesystems.
 const textureId=m=>m.startsWith('pixel_')?'tone_'+m.charCodeAt(6):m;
-const drinks={cactus_juice:'l',honey_bottle:'a',potion:'B',ominous_bottle:'J'};
+const drinks={syrup_bottle:'y',cactus_juice:'l',honey_bottle:'a',potion:'B',ominous_bottle:'J'};
 function states({id,part,style}){
   if(style==='candy'){
     const wrap=shapes[id+'_wrap'];
@@ -25,10 +25,10 @@ function states({id,part,style}){
   }
   return [[...shapes[part],...shapes[part+'_top']],shapes[part]];
 }
-export function vanillaModels(items=catalog.filter(i=>i.vanilla)){
+export function vanillaModels(items=catalog.filter(i=>i.vanilla),getStates=states){
   const models={};
   for(const item of items){
-    states(item).forEach((boxes,n)=>{
+    getStates(item,states).forEach((boxes,n)=>{
       const textures={};
       const elements=boxes.map(([x,y,z,X,Y,Z,material])=>{
         const key=textureId(material);
@@ -79,7 +79,10 @@ function writeItems(base,images,items){
     const name='pixel_'+code;
     if(used.has(textureId(name))&&!images['gear_'+name])writeFileSync(root+'textures/item/'+textureId(name)+'.png',texturePng([swatch(name)]));
   }
+  writeFileSync(root+'textures/item/pane.png',glassPane());
+}
+export function glassPane(){
   const pane=new Uint8Array(1024);
   for(let i=0;i<256;i++)pane.set([190,226,255,55],i*4);
-  writeFileSync(root+'textures/item/pane.png',encodePng(16,16,pane));
+  return encodePng(16,16,pane);
 }

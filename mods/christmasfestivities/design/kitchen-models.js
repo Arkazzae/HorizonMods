@@ -3,7 +3,7 @@ import {sweets} from './food/harvest.mjs';
 import * as T from 'three';
 import {box,bake,group,maps} from './geometry.js';
 import {part} from './food/models.js';
-import {blocks,palmLayout} from './blocks.mjs';
+import {blocks,palmLayout,liquids} from './blocks.mjs';
 import {heat,flour} from './kitchen-fx.js';
 function block(g,x,y,z,w,h,d,m){
   const uv=typeof m==='string'&&m.startsWith('block_')?
@@ -230,8 +230,6 @@ function stove(g){
   const pancakes=serving(hotplate,['pancake_0','butter'],0,12,0,.86);
   const liquid=block(pot,0,14.5,0,10,1,10,'gear_beetroot');
   liquid.material=liquid.material.clone();
-  const liquids={borscht:'beetroot',hot_cocoa:'cocoa',dried_fruit_compote:'compote',
-    syrup_bottle:'syrup',gummies:'jam',sulfur_tea:'sulfur'};
   const spoon=group(pot,0,15,0);
   block(spoon,0,3,0,1,10,1,'block_spruce');
   block(spoon,0,7,0,1.1,1,1.1,'block_board');

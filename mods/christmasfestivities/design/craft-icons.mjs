@@ -20,7 +20,7 @@ draw('oven','..bbbbbbbb../.bddeeedddcb/bccbcccbcccb/bddddddddddb/bccckkkkcccb/bc
 draw('furnace','kkkkkkkkkkkk/kUiiiUUUUiUk/kuuuuuuuuuuk/kuukkkkkkuuk/kUuuuuuuuuUk/kUUiiUUUiUuk/kuukkkkkkuuk/kukkkkkkkkuk/kkkkuuuukkkk/kUUUUiiUUUuk/kuuuuuuuuuuk/kkkkkkkkkkkk');
 const plate='kuuuuuuuuuuk/kUiUUUiUUiuk/kkkkkkkkkkkk/kuukkkkkkuuk/kukkkOkkkkuk/kukOaYaOkkuk/kuuOOOOOuuuk/kkkkkkkkkkkk';
 draw('hotplate','kUiiiiiiiiUk/'+plate);
-draw('stove','..bbbbbbbb../bbefeeeeeebb/.beddccdddb/.bcdddedccb/..bbbbbbbb../'+plate);
+draw('stove','.........db/........bd/........cb/..beeffedb../kubrRsRrbduk/.bfeeeeeedb/.bdddccddcb/..bbbbbbbb../'+plate);
 draw('wooden_plate','..bbbbbbbbbb/.beffffffffeb/bfecccccccceeb/bebddddddddbdb/.bcffffffffcb/..bbbbbbbbbb');
 draw('bowl','..bbbbbbbb/.beccccccdb/bfbbbbbbbceb/beeeeeeedddb/.bddddddccb/..bcccccbb/...bbbbbb');
 draw('wheat','...........n/.........nyY/.......ynyYn/.......YyYyy/.....ynyyynn/....nYyyYyy/....nyyynnn/..LnYyyYyy/...Lyyynn/...ngyy...l/..gGyn.llG/.gglGlGG/..glg/.lg/g');

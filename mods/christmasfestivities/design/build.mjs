@@ -6,7 +6,7 @@ import {playerSkins} from '../../christmasdecor/design/lib/player-skins.mjs';
 import {texturePng} from '../../christmasdecor/design/lib/png.mjs';
 import {swatch} from './food/swatches.mjs';
 import {shapes} from './food/shapes.mjs';
-import {blocks,tiles} from './blocks.mjs';
+import {blocks,tiles,servedPot,liquids} from './blocks.mjs';
 import {book,names,batchSize,heatedStations} from './crafting.mjs';
 import {craftIcons} from './craft-icons.mjs';
 import {catalog} from './catalog.mjs';
@@ -30,7 +30,8 @@ for(const [id,pixels] of Object.entries(tiles)){
   images['block_'+id]='data:image/png;base64,'+data.toString('base64');
   writeFileSync(pack+'textures/block/'+id+'.png',data);
 }
-for(const [id,model] of Object.entries(blocks)){
+writeFileSync(pack+'textures/block/'+liquids.borscht+'.png',read('design/food/gear_'+liquids.borscht+'.png'));
+for(const [id,model] of Object.entries({...blocks,stove:servedPot('borscht')})){
   writeFileSync(pack+'models/block/'+id+'.json',JSON.stringify(model,null,2)+'\n');
 }
 for(const [id,pixels] of Object.entries(craftIcons)){

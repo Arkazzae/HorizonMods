@@ -1,0 +1,253 @@
+import {mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {dirname} from 'node:path';
+import {catalog} from './catalog.mjs';
+import {book,names} from './crafting.mjs';
+import {blocks,tiles,palmLayout,servedPot,liquids} from './blocks.mjs';
+import {cropStages} from './crops.mjs';
+import {craftIcons} from './craft-icons.mjs';
+import {futureFish} from './recipes.mjs';
+import {shapes} from './food/shapes.mjs';
+import {swatch} from './food/swatches.mjs';
+import {glassPane,vanillaModels} from './food/export-vanilla.mjs';
+import {texturePng} from '../../christmasdecor/design/lib/png.mjs';
+
+process.chdir(fileURLToPath(new URL('../mod/',import.meta.url)));
+const ns='christmasfestivities',key=id=>ns+':'+id;
+const a='assets/'+ns+'/',d='data/'+ns+'/';
+for(const path of [a,d])rmSync(path,{recursive:true,force:true});
+function write(path,data){
+  mkdirSync(dirname(path),{recursive:true});
+  writeFileSync(path,data);
+}
+const json=(path,data)=>write(path+'.json',JSON.stringify(data,null,2)+'\n');
+const lang={en_us:{},pl_pl:{}};
+function text(id,en,pl){lang.en_us[id]=en;lang.pl_pl[id]=pl;}
+const tab=[];
+const item=id=>catalog.find(i=>i.id===id);
+const foods=catalog.filter(i=>!i.vanilla&&!futureFish.includes(i.id));
+const gear=['table','oven','hotplate','stove','wooden_plate'];
+const crops=['pineapple','sunflower_seeds'];
+const extras=['mint','giant_sunflower','barrel_cactus','palm_sapling','trunk','leaves','cluster'];
+const custom=new Set([...foods.map(i=>i.id),...gear,...extras]);
+const full=id=>custom.has(id)?key(id):'minecraft:'+id;
+const label={
+  table:'Kitchen Table',oven:'Bread Oven',stove:'Copper Pot Stove',hotplate:'Griddle',wooden_plate:'Wooden Plate',
+  mint:'Mint',giant_sunflower:'Giant Sunflower',barrel_cactus:'Barrel Cactus',palm_sapling:'Date Palm Sapling',
+  trunk:'Date Palm Log',leaves:'Date Palm Leaves',cluster:'Date Cluster',sunflower_head:'Sunflower Head',
+};
+const polish={palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika'};
+function declare(id,definition,block=false){
+  const type=block?'block':'item';
+  const en=label[id]??nutrition[id]?.[0],pl=polish[id]??names[id];
+  if(!en||!pl)throw Error('Missing translation '+id);
+  text(type+'.'+ns+'.'+id,en,pl);
+  if(block)text('item.'+ns+'.'+id,en,pl);
+  if(id!=='sunflower_head')tab.push(key(id));
+  json(d+'horizon/'+type+'/'+id,definition);
+}
+
+// Hunger and saturation match MerryChristmasCraft. Durations are in seconds.
+const nutrition={
+  gingerbread_cookie:['Gingerbread Cookie',4,2.4],gingerbread_piece:['Gingerbread Foot',3,1.8],
+  poppy_seed_roll:['Poppy Seed Roll',6,7.2],honeyberry_bun:['Honeyberry Bun',5,6,'regeneration',6],
+  bread_with_dripping:['Bread with Dripping',8,11.2],baked_fish:['Baked Fish',6,9.6],
+  gummies:['Gummies',2,.4,'jump_boost',60,1],honeyberry:['Honeyberries',2,.8],
+  hot_cocoa:['Hot Cocoa',3,3.6],dried_fruit_compote:['Dried Fruit Compote',4,4.8],
+  sulfur_tea:['Sulfur Tea',0,0,'fire_resistance',180],syrup_bottle:['Syrup Bottle',5,1.2],
+  pierogi:['Pierogi',10,12],syrup_pancakes:['Syrup Pancakes',8,9.6,'speed',40],
+  borscht:['Borscht',8,9.6],dates:['Dates',3,2.4],pineapple:['Pineapple',4,2.4],
+  sunflower_seeds:['Sunflower Seeds',1,.6],cactus_juice:['Cactus Juice',2,.8,'fire_resistance',30],
+  cream_candy_drop:['Cream Candy',2,.4],mint_candy_drop:['Mint Candy',2,.4],
+  raspberry_candy_drop:['Raspberry Candy',2,.4],toffee_candy_drop:['Toffee',2,.4],
+  everlasting_candy:['Everlasting Candy',1,.2],
+};
+function edible({id,style,kind,seconds}){
+  const [,nutritionValue,saturation,effect,duration,amplifier=0]=nutrition[id];
+  const drink=kind==='drink',endless=id==='everlasting_candy';
+  const remainder=endless?key(id):style==='plate'?key('wooden_plate'):style==='bowl'?'minecraft:bowl':
+    style==='bottle'?'minecraft:glass_bottle':null;
+  const consume={consume_seconds:seconds};
+  if(drink)Object.assign(consume,{animation:'drink',sound:'minecraft:entity.generic.drink',has_consume_particles:false});
+  if(effect)consume.on_consume_effects=[{type:'minecraft:apply_effects',effects:[{id:'minecraft:'+effect,duration:20*duration,amplifier}]}];
+  const components={'minecraft:consumable':consume};
+  if(nutritionValue)components['minecraft:food']={nutrition:nutritionValue,saturation,can_always_eat:drink||id==='gummies'};
+  if(remainder)components['minecraft:use_remainder']={id:remainder};
+  if(endless)components['minecraft:use_cooldown']={seconds:20};
+  return {components,...(endless?{max_stack_size:1,rarity:'rare'}:drink||style==='plate'||style==='bowl'?{max_stack_size:16}:{})};
+}
+
+function icon(id){
+  const food=item(id);
+  if(food&&!food.rows)return readFileSync('../design/food/'+id+'.png');
+  const pixels=Array(256).fill(null);
+  if(food){
+    const y0=(16-food.rows.length)>>1,x0=(16-food.rows[0].length)>>1;
+    food.rows.forEach((row,y)=>[...row].forEach((c,x)=>pixels[(y+y0)*16+x+x0]=food.palette[c]??null));
+  }else if(craftIcons[id])return texturePng([craftIcons[id]]);
+  else throw Error('Missing icon '+id);
+  return texturePng([pixels]);
+}
+const simple=model=>({type:'minecraft:model',model:key(model)});
+function display(id,held){
+  write(a+'textures/item/icon/'+id+'.png',icon(id));
+  json(a+'models/item/'+id,{parent:'minecraft:item/generated',textures:{layer0:key('item/icon/'+id)}});
+  const flat=simple('item/'+id);
+  json(a+'items/'+id,{model:held?{type:'minecraft:select',property:'minecraft:display_context',
+    cases:[{when:'gui',model:flat}],fallback:simple(held)}:flat});
+}
+function blockModel(id){
+  const model=blocks[id];
+  json(a+'models/block/'+id,{parent:'minecraft:block/block',...model});
+}
+for(const [id,pixels] of Object.entries(tiles))write(a+'textures/block/'+id+'.png',texturePng([pixels]));
+for(const id of Object.keys(blocks))if(id!=='stove')blockModel(id);
+const model=id=>({model:key('block/'+id)});
+function singleton(id,block=id){
+  json(a+'blockstates/'+id,{variants:{'':model(block)}});
+  json(a+'items/'+id,{model:simple('block/'+block)});
+}
+function drops(id,output=id,count=1){
+  const entry={type:'minecraft:item',name:full(output)};
+  if(count!==1)entry.modifier=[{type:'minecraft:set_count',count}];
+  json(d+'loot_table/blocks/'+id,{type:'minecraft:block',pools:[{rolls:1,condition:{type:'minecraft:survives_explosion'},entries:[entry]}]});
+}
+const props=(sounds,hardness=1)=>({hardness,explosion_resistance:hardness*2,sounds:'minecraft:'+sounds,occludes:false,requires_tool:false,push_reaction:'POPPED'});
+function station(id){
+  const hot=id!=='table';
+  const facing=['south','west','north','east'];
+  const shapes={default:[[0,0,0,1,id==='hotplate'?.75:1,1]]};
+  const definition={template:'minecraft:white_glazed_terracotta',properties:props(hot?'stone':'spruce_planks'),shapes,collision_shapes:shapes};
+  if(hot){
+    definition.state_properties={heat:{type:'enum',values:Array.from({length:8},(_,n)=>'h'+n)}};
+    definition.default_state={heat:'h0'};
+    definition.properties.light=9;
+  }
+  const variants={};
+  if(id==='stove'){
+    definition.state_properties.dish={type:'enum',values:Object.keys(liquids)};
+    definition.default_state.dish='borscht';
+    shapes.default=[[0,0,0,1,.75,1],[.125,.75,.125,.875,1,.875]];
+    for(const dish of Object.keys(liquids)){
+      const name=dish==='borscht'?'stove':'stove_'+dish;
+      const texture=liquids[dish];
+      write(a+'textures/block/'+texture+'.png',readFileSync('../design/food/gear_'+texture+'.png'));
+      json(a+'models/block/'+name,{parent:'minecraft:block/block',...servedPot(dish)});
+      facing.forEach((dir,i)=>variants['facing='+dir+',dish='+dish]={...model(name),y:i*90});
+    }
+  }else facing.forEach((dir,i)=>variants['facing='+dir]={...model(id),y:i*90});
+  declare(id,definition,true);
+  json(a+'blockstates/'+id,{variants});
+  json(d+'horizon/menu/'+id,{slots:1});
+  drops(id);
+  display(id,'block/'+id);
+}
+for(const id of gear.slice(0,4))station(id);
+for(const id of ['wooden_plate','mint']){
+  declare(id,{template:'minecraft:feather'});
+  display(id,id==='mint'?null:'block/wooden_plate');
+}
+const noCollision={default:[]};
+for(const food of foods){
+  const {id}=food;
+  if(crops.includes(id)){
+    const variants={},values={};
+    cropStages[id].forEach(([name],age)=>{
+      variants['age='+age]=model(name);
+      values[age]=[[.125,0,.125,.875,[.3125,.625,.9,1][age],.875]];
+    });
+    declare(id,{template:'minecraft:nether_wart',properties:props('wheat',0),shapes:{properties:['age'],values},
+      collision_shapes:noCollision,...edible(food)},true);
+    json(a+'blockstates/'+id,{variants});
+    const mature={type:'minecraft:match_block',blocks:key(id),state:{age:'3'}};
+    const entry=name=>({type:'minecraft:item',name:key(name)});
+    const yes=entry(id==='pineapple'?id:'giant_sunflower');
+    yes.condition=mature;
+    if(id==='pineapple')yes.modifier=[{type:'minecraft:set_count',count:2}];
+    json(d+'loot_table/blocks/'+id,{type:'minecraft:block',pools:[{rolls:1,entries:[{type:'minecraft:alternatives',children:[yes,entry(id)]}]}]});
+  }else declare(id,{template:'minecraft:feather',...edible(food)});
+  display(id,'item/'+id+'_held');
+}
+declare('sunflower_head',{template:'minecraft:moss_carpet',properties:props('wheat',0),
+  state_properties:{bloom:{type:'enum',values:['bud','open']}},default_state:{bloom:'bud'},
+  shapes:{default:[[.125,0,.25,.875,1,.75]]},collision_shapes:noCollision},true);
+json(a+'blockstates/sunflower_head',{variants:{'bloom=bud':model('sunflower_bud'),'bloom=open':model('giant_sunflower')}});
+json(a+'items/sunflower_head',{model:simple('block/giant_sunflower')});
+json(d+'loot_table/blocks/sunflower_head',{type:'minecraft:block',pools:[]});
+declare('giant_sunflower',{template:'minecraft:feather'});
+display('giant_sunflower');
+declare('barrel_cactus',{template:'minecraft:moss_carpet',properties:props('cactus_flower',.4),
+  shapes:{default:[[.125,0,.125,.875,.875,.875]]},collision_shapes:{default:[[.125,0,.125,.875,.7,.875]]}},true);
+singleton('barrel_cactus');drops('barrel_cactus');
+for(const [id,sound,shape] of [['trunk','oak_log'],['leaves','short_grass'],['cluster','short_grass',[.25,.125,.25,.75,1,.75]],['palm_sapling','short_grass',[.125,0,.125,.875,.65,.875]]]){
+  declare(id,{template:shape?'minecraft:nether_wart':'minecraft:stone',properties:props(sound,id==='trunk'?2:.3),
+    ...(shape?{shapes:{default:[shape]},collision_shapes:noCollision}:{})},true);
+  singleton(id,id==='palm_sapling'?'pineapple_base':id);
+  if(id==='cluster')drops(id,'dates',{type:'minecraft:uniform',min:2,max:4});
+  else drops(id,id==='leaves'?'palm_sapling':id);
+}
+text('itemGroup.'+ns+'.kitchen','Christmas Food & Festivities','Świąteczna kuchnia');
+json(d+'horizon/creative_tab/kitchen',{title:'itemGroup.'+ns+'.kitchen',icon:key('gingerbread_cookie'),items:tab});
+for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['fuel','Coal','Węgiel'],['need','Missing ingredients','Brak składników'],['full','No room in inventory','Brak miejsca'],['bag','Inventory','Ekwipunek'],['water','Water Bottle','Butelka wody'],['fire','Fire Resistance','Odporność na ogień']])
+  text('container.'+ns+'.'+id,en,pl);
+for(const [locale,entries] of Object.entries(lang))json(a+'lang/'+locale,entries);
+
+function recipe(id,data){json(d+'recipe/'+id,data);}
+for(const r of book.filter(r=>r.group==='gear'&&gear.includes(r.id))){
+  const pattern=[],keys={};
+  for(let i=0;i<9;i+=3)pattern.push(r.slots.slice(i,i+3).map(ingredient=>{
+    if(!ingredient)return ' ';
+    const value=ingredient==='spruce_planks'?'#minecraft:planks':ingredient==='spruce_slab'?'#minecraft:wooden_slabs':full(ingredient);
+    keys[value]??=String.fromCharCode(65+Object.keys(keys).length);
+    return keys[value];
+  }).join(''));
+  const rows=pattern.filter(row=>row.trim());
+  while(rows.every(row=>row.endsWith(' ')))rows.forEach((row,i)=>rows[i]=row.slice(0,-1));
+  recipe(r.id,{type:'minecraft:crafting_shaped',category:'misc',pattern:rows,
+    key:Object.fromEntries(Object.entries(keys).map(([v,k])=>[k,v])),result:{id:key(r.id)}});
+}
+for(const r of book.filter(r=>r.group==='kitchen'&&r.station==='crafting_table')){
+  recipe(r.id,{type:'minecraft:crafting_shapeless',category:'misc',ingredients:r.slots.filter(Boolean).map(full),result:{id:key(r.id),count:r.count}});
+}
+const quote=JSON.stringify;
+const list=ids=>'&['+ids.map(id=>quote(full(id))).join(',')+']';
+const stations=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
+const recipes=stations.map(r=>{
+  const slots=r.slots.map(slot=>list(slot?[slot].flat():[]));
+  return 'Recipe{station:'+quote(r.station)+',slots:['+slots+'],output:'+quote(full(r.id))+',count:'+r.count+',returns:'+list(r.returns)+'}';
+});
+write('src/generated.rs','use super::Recipe;\npub const RECIPES: &[Recipe] = &[\n'+recipes.join(',\n')+'\n];\n'+
+  'pub const PALM: &[(&str,i32,i32,i32)] = &['+palmLayout.map(([id,x,y,z])=>'('+quote(key(id))+','+[x,y,z].join(',')+')').join(',')+'];\n');
+function held(food,defaults){
+  const {id}=food;
+  const combined=(...parts)=>parts.flatMap(name=>shapes[name]);
+  if(id==='gingerbread_cookie')return [combined('cookie_0','cookie_smile')];
+  if(id==='gingerbread_piece')return [combined('leg_0','leg_foot')];
+  if(id==='syrup_pancakes')return [combined('plate','pancake_0','butter')];
+  if(id==='pierogi'){
+    const dumplings=[[-3,-4,2],[3,-4,2],[0,-4,-3]].flatMap(([x,y,z])=>
+      shapes.pierog.map(([a,b,c,A,B,C,m])=>[a*.75+x+2,b+y,c*.8+z+1,A*.75+x+2,B+y,C*.8+z+1,m]));
+    return [[...shapes.plate,...dumplings]];
+  }
+  if(id==='hot_cocoa')return [combined('mug_body','mug_cocoa')];
+  return defaults(food);
+}
+const models=vanillaModels(foods,held);
+const textures=new Set();
+for(const food of foods){
+  const {id}=food;
+  const mesh=models[id];
+  mesh.parent='minecraft:block/block';
+  mesh.display={firstperson_righthand:{rotation:[12,20,-8],translation:[1,3,1],scale:[.64,.64,.64]},
+    thirdperson_righthand:{rotation:[30,5,0],translation:[0,3,1],scale:[.55,.55,.55]}};
+  json(a+'models/item/'+id+'_held',mesh);
+  for(const name of Object.keys(mesh.textures))if(name!=='particle')textures.add(name);
+}
+for(const name of textures){
+  const mat=name.startsWith('tone_')?'pixel_'+String.fromCharCode(Number(name.slice(5))):name;
+  const pixels=mat==='pane'?null:swatch(mat);
+  const buffer=mat==='pane'?glassPane():
+    pixels?texturePng([pixels]):readFileSync('../design/food/gear_'+name+'.png');
+  write(a+'textures/item/'+name+'.png',buffer);
+}
+console.log(tab.length+' creative entries, '+foods.length+' foods, '+recipes.length+' station recipes');

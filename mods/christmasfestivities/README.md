@@ -1,5 +1,62 @@
 # Minecraft Christmas Food & Festivities
 
+The native Horizon mod adds 24 foods and drinks, four kitchen stations,
+wooden plates, crops and a date palm. Install it on the host and each
+player's client. Open **Christmas Food & Festivities** in the creative
+inventory or craft the equipment in survival.
+
+## Cooking in the game
+
+Use a station to open its recipes. Select a dish along the top row.
+The grid shows what the station will take from your inventory. Red
+slots indicate missing ingredients. **Prepare** makes one batch and
+returns any empty containers. Leave room for the result in your bag.
+
+- The kitchen table handles dumplings, spreads, sweets and other cold dishes.
+- The bread oven bakes loaves, rolls, buns, gingerbread and fish.
+- The griddle makes pancakes. Upgrade it with three copper ingots
+  to cook in a pot. Keep a second griddle for pancakes.
+- Each heated station gets eight batches per coal or charcoal. The
+  remaining heat belongs to that block. The pot shows the last recipe
+  cooked in it and starts with red borscht.
+
+Plant pineapples and sunflower seeds on farmland. Use bone meal or
+wait for growth. Leave a second block free above sunflowers. Craft the
+harvested flower into four seeds. Plant a date palm sapling on sand
+with room for an eight-block tree. Break a cluster for dates.
+
+| Break | Extra drop | Chance |
+| --- | --- | --- |
+| Jungle leaves | Pineapple | 1 in 24 |
+| Sunflower base | Sunflower seeds | Always |
+| Fern | Mint | 1 in 4 |
+| Cactus | Barrel cactus | 1 in 4 |
+| Dead bush | Date palm sapling | 1 in 12 |
+
+Everlasting candy is available in creative. Recipes finish immediately.
+The game uses standard eating and drinking motions with 3D items.
+The stirring animation, alternate camera, vanilla food models and three
+future fishing dishes are exclusive to the preview.
+
+## Build and test
+
+Use Node.js 24 or newer, Rust 1.99.1 and Horizon's cargo-horizon-mod
+for Minecraft 26.4.1 on nightly-2026-12-25-0342a42. From the repository
+root, run
+
+```sh
+tools/christmasfestivities test
+tools/christmasfestivities pack
+```
+
+Both commands generate the resources and Rust recipe data from the
+design files, check the package and run the native tests. The second
+also writes `dist/christmasfestivities.hmod`. Edit the source in
+`design/` and `mod/src/`. The resource folders and `generated.rs`
+are regenerated on each build.
+
+## Offline preview
+
 Compare the basic motion with [Better Perspective](../betterperspective)
 in a single offline HTML file. The two menus cover 71 distinct items.
 Apple and bread appear in both menus.
@@ -19,7 +76,7 @@ Apple and bread appear in both menus.
 
 The browser uses the original part dimensions, material swatches and
 first-person motion curves. Third-person poses, liquid motion and particles
-are adaptations for the preview. Neither prototype installs a game mod.
+are adaptations for the preview. Opening the preview leaves the game unchanged.
 
 ## Vanilla
 
@@ -50,7 +107,7 @@ opens the matching eating or drinking animation.
 
 Choose **Składniki i przepis** on the food page to open the corresponding
 recipe. Expand an ingredient to see its source or jump to its own recipe.
-The kitchen has 20 proposed recipes, including bread, syrup and pancakes.
+The kitchen has 20 recipes, including bread, syrup and pancakes.
 Ordinary baked fish accepts either raw cod or salmon. The three species
 reserved for the fishing mod have animation previews only.
 
@@ -110,9 +167,8 @@ lists alternatives. Shapeless recipes show one possible arrangement.
 Gathering and future entries have no slots. The vanilla examples show
 one common material or method where the game allows more.
 
-The new recipes and palm growth conditions are design proposals. Inventory
-counts are shared across recipes, with no stack limits, crop growth or
-fishing simulation. The JSON is a design reference for the planned mod.
+The browser inventory is shared across recipes and has no stack limits.
+In the game the server checks inventory space and handles plant growth.
 
 ## Build the preview
 

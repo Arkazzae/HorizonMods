@@ -172,6 +172,8 @@ const hotplate=[
   cube(4,8,15,8,1,1,'copper'),
   cube(0,11,0,16,1,16,'iron',{up:['range',0,0]}),
 ];
+export const liquids={borscht:'beetroot',hot_cocoa:'cocoa',dried_fruit_compote:'compote',
+  syrup_bottle:'syrup',gummies:'jam',sulfur_tea:'sulfur'};
 const stove=[
   ...hotplate,
   cube(3,12,3,10,1,10,'copper'),
@@ -212,3 +214,14 @@ export const blocks=Object.fromEntries(Object.entries({table,table_dumpling,oven
   textures.particle=Object.values(textures)[0];
   return [id,{textures,elements}];
 }));
+
+// The browser moves these parts separately. Static models use the first
+// stirring pose, rounded to the closest block model rotation.
+export function servedPot(dish){
+  const prefix='christmasfestivities:block/';
+  const textures={...blocks.stove.textures,board:prefix+'board',spruce:prefix+'spruce',liquid:prefix+liquids[dish]};
+  const tilt=part=>({...part,rotation:{axis:'z',origin:[11,15,8],angle:-22.5}});
+  const elements=[...blocks.stove.elements,cube(3,14,3,10,1,10,'liquid'),
+    tilt(cube(10.5,13,7.5,1,9,1,'spruce')),tilt(cube(10.45,22,7.45,1.1,1,1.1,'board'))];
+  return {textures,elements};
+}
