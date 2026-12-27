@@ -1,0 +1,121 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "trailbound:block/trail_board",
+    "spruce_planks": "minecraft:block/spruce_planks",
+    "trail_board": "trailbound:block/trail_board",
+    "trail_sign_harbour": "trailbound:block/trail_sign_harbour",
+    "trail_paint_white": "trailbound:block/trail_paint_white"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0.4465,
+        0
+      ],
+      "scale": [
+        0.6314,
+        0.6314,
+        0.6314
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.1818,
+        0.1818,
+        0.1818
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.3636,
+        0.3636,
+        0.3636
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.2727,
+        0.2727,
+        0.2727
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.2909,
+        0.2909,
+        0.2909
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.2909,
+        0.2909,
+        0.2909
+      ]
+    }
+  },
+  "elements": [
+    {"from": [6, 0.02, 6], "to": [10, 16, 10], "faces": {"up": {"uv": [6, 6, 10, 10], "texture": "#spruce_planks", "cullface": "up"}, "down": {"uv": [6, 6, 10, 10], "texture": "#spruce_planks", "cullface": "down"}, "south": {"uv": [6, 0, 10, 16], "texture": "#spruce_planks"}, "north": {"uv": [6, 0, 10, 16], "texture": "#spruce_planks"}, "west": {"uv": [6, 0, 10, 16], "texture": "#spruce_planks"}, "east": {"uv": [6, 0, 10, 16], "texture": "#spruce_planks"}}},
+    {"from": [0, 5.25, 10], "to": [12, 12.75, 12], "faces": {"up": {"uv": [0, 10, 16, 12], "texture": "#trail_board"}, "down": {"uv": [0, 4, 16, 6], "texture": "#trail_board"}, "south": {"uv": [0, 2, 16, 12], "texture": "#trail_sign_harbour"}, "north": {"uv": [0, 2, 16, 12], "texture": "#trail_sign_harbour"}, "west": {"uv": [10, 2, 12, 12], "texture": "#trail_board"}, "east": {"uv": [4, 2, 6, 12], "texture": "#trail_board"}}},
+    {"from": [12, 6.0, 10], "to": [13.5, 12.0, 12], "faces": {"up": {"uv": [12, 10, 14, 12], "texture": "#trail_paint_white"}, "down": {"uv": [12, 4, 14, 6], "texture": "#trail_paint_white"}, "south": {"uv": [12, 3, 14, 11], "texture": "#trail_paint_white"}, "north": {"uv": [2, 3, 4, 11], "texture": "#trail_paint_white"}, "west": {"uv": [10, 3, 12, 11], "texture": "#trail_paint_white"}, "east": {"uv": [4, 3, 6, 11], "texture": "#trail_paint_white"}}},
+    {"from": [13.5, 7.5, 10], "to": [14.75, 10.5, 12], "faces": {"up": {"uv": [14, 10, 16, 12], "texture": "#trail_paint_white"}, "down": {"uv": [14, 4, 16, 6], "texture": "#trail_paint_white"}, "south": {"uv": [14, 5, 16, 9], "texture": "#trail_paint_white"}, "north": {"uv": [0, 5, 2, 9], "texture": "#trail_paint_white"}, "west": {"uv": [10, 5, 12, 9], "texture": "#trail_paint_white"}, "east": {"uv": [4, 5, 6, 9], "texture": "#trail_paint_white", "cullface": "east"}}},
+    {"from": [14.75, 8.25, 10], "to": [15.99, 9.75, 12], "faces": {"up": {"uv": [0, 10, 2, 12], "texture": "#trail_paint_white"}, "down": {"uv": [0, 4, 2, 6], "texture": "#trail_paint_white"}, "south": {"uv": [0, 6, 2, 8], "texture": "#trail_paint_white"}, "north": {"uv": [14, 6, 16, 8], "texture": "#trail_paint_white"}, "west": {"uv": [10, 6, 12, 8], "texture": "#trail_paint_white"}, "east": {"uv": [4, 6, 6, 8], "texture": "#trail_paint_white"}}}
+  ]
+}

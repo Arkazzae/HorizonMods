@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "trailbound:block/fur_sleeping_bag",
+    "bag0": "trailbound:block/fur_sleeping_bag",
+    "bag1": "trailbound:block/fur_sleeping_bag_1",
+    "bag3": "trailbound:block/fur_sleeping_bag_3",
+    "bag4": "trailbound:block/fur_sleeping_bag_4",
+    "bag5": "trailbound:block/fur_sleeping_bag_5"
+  },
+  "elements": [
+    {"from": [0, 0.02, 0], "to": [16, 2, 16], "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#bag0"}, "down": {"uv": [0, 16, 16, 0], "texture": "#bag0", "cullface": "down"}, "south": {"uv": [0, 0, 16, 2], "texture": "#bag1", "cullface": "south"}, "north": {"uv": [16, 2, 0, 4], "texture": "#bag1", "cullface": "north"}, "west": {"uv": [0, 2, 16, 4], "texture": "#bag1", "cullface": "west"}, "east": {"uv": [16, 2, 0, 4], "texture": "#bag1", "cullface": "east"}}},
+    {"from": [0, 2, 0], "to": [16, 4, 9], "faces": {"up": {"uv": [0, 1, 16, 10], "texture": "#bag4"}, "south": {"uv": [0, 8, 16, 10], "texture": "#bag3"}, "west": {"uv": [1, 12, 10, 14], "texture": "#bag3"}, "east": {"uv": [10, 12, 1, 14], "texture": "#bag3"}}},
+    {"from": [1, 2, 9], "to": [15, 4, 16], "faces": {"up": {"uv": [0, 0, 14, 7], "texture": "#bag5"}, "south": {"uv": [0, 14, 14, 16], "texture": "#bag3", "cullface": "south"}, "north": {"uv": [14, 10, 0, 12], "texture": "#bag4"}, "west": {"uv": [7, 13, 14, 15], "texture": "#bag1"}, "east": {"uv": [14, 13, 7, 15], "texture": "#bag1"}}},
+    {"from": [7, 4, 1], "to": [9, 5, 2], "faces": {"up": {"uv": [12, 12, 14, 13], "texture": "#bag1"}, "south": {"uv": [12, 12, 14, 13], "texture": "#bag1"}, "north": {"uv": [14, 12, 12, 13], "texture": "#bag1"}, "west": {"uv": [14, 14, 15, 15], "texture": "#bag1"}, "east": {"uv": [15, 14, 14, 15], "texture": "#bag1"}}},
+    {"from": [7, 4, 6], "to": [9, 5, 7], "faces": {"up": {"uv": [12, 12, 14, 13], "texture": "#bag1"}, "south": {"uv": [12, 12, 14, 13], "texture": "#bag1"}, "north": {"uv": [14, 12, 12, 13], "texture": "#bag1"}, "west": {"uv": [14, 14, 15, 15], "texture": "#bag1"}, "east": {"uv": [15, 14, 14, 15], "texture": "#bag1"}}}
+  ]
+}

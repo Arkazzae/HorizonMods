@@ -1,0 +1,105 @@
+# Trailbound
+
+Leave directions at a fork, draw on the ceiling of a cave and set up camp
+with a temporary respawn point. Trailbound adds 45 craftable items for
+Horizon 26.4.1. Install it on the host and every client.
+
+![A hiker wearing a caver's backpack follows a hand-drawn mountain sign beside a campfire](../../docs/trailbound.png)
+
+## Mark a trail
+
+Craft white chalk with calcite and paper. Include red, yellow, green or blue
+dye for colored chalk, or a glow ink sac for glow chalk. Aim at any solid
+face, including the ground and ceiling, or one of the 13 Trailbound signs.
+
+| Control | Action |
+| --- | --- |
+| Right-click with chalk | Place an arrow, then cycle through eight symbols on that surface |
+| Sneak and right-click with chalk | Open the current drawing with the chalk in your hand |
+| Click the chalk above the drawing | Pick another color from your inventory or off hand |
+| Left drag / right drag | Draw / erase |
+| Ctrl + Z / Ctrl + Shift + Z | Undo / redo a stroke (Command also works on macOS) |
+| Backspace or Delete | Clear the drawing |
+| Done or Enter | Save the drawing, or restore the original surface if the drawing is empty |
+| Escape | Discard changes |
+
+You start with the chalk in your hand. If you carry several colors, click
+the chalk icon or name, then pick a stick. You can draw with several colors
+before saving. Each color appears once, even if you have several sticks.
+A regular right-click in the world replaces the drawing with a preset.
+
+Open **Options → Mods → Trailbound → Config** to set the chalk width
+(1–3 pixels), change the canvas size, show a grid or hide the mouse hints.
+These settings are saved per client. Changing the canvas size only changes
+the preview.
+
+![Six carried chalk colors above a drawing of mountains, pines and a stream on a sign](../../docs/trailbound-chalk.png)
+
+Each face holds a separate drawing. Blocks use a 32 × 32 grid, wooden
+signposts use 48 × 30 and wall arrows use 36 × 30. The host checks the
+surface, reach, previous drawing and the chalk you hold when you save.
+You only need to carry the colors you add. Each chunk holds
+up to 64 marks. Removing the supporting block clears its marks. Floor and
+ceiling designs follow the direction you face when you draw them.
+
+![A red warning on a mine wall and chalk arrows on the floor and ceiling pointing to the tracks](../../docs/trailbound-mine.png)
+
+Combine a spruce sign, a stick and wheat to mark a village. Replace wheat
+with an iron ingot to mark a mine. Make four trail markers from a spruce
+log, white wool and red, blue, green, yellow or black dye. Use an empty
+hand on a milestone to change its number from one to nine. Leave one block
+of space above a trail pole or binnacle.
+
+### Drawing together
+
+Other players see a mark as soon as you save it. They can add their own
+strokes with a different color. If someone else saves first, reopen the
+drawing to work on their latest version. Marks stay in the world after
+players leave and the host restarts.
+
+![A returning player sees a friend holding green chalk beside the pine trees, mountains and hand-drawn arrow at a mine entrance](../../docs/trailbound-multiplayer.png)
+
+## Camp and signals
+
+![Two sleeping bags set out by a campfire with a trail pole, chest and crafting table](../../docs/trailbound-camp.png)
+
+- Use a backpack in your hand to wear it. Press **K** to open it. Sneak
+  and press **K** with an empty main hand to take it off. Rebind the key
+  in Controls. Packs hold 9, 18 or 27 stacks. The miner's frame takes
+  stone and minerals, and the stove pack accepts food and fuel.
+- Place either sleeping bag like a bed. The quilt takes a four-by-two
+  space for four players. Sneak and use an empty hand to roll it up.
+  Your earlier spawn point is restored when the sleeping bag is gone.
+- Use a flare for a three-minute colored particle signal. Use a rocket
+  under open sky for a burst followed by a 30-second descent. These
+  signals use particles and end when the server stops.
+
+## Build and test
+
+Use Python 3.9 or newer, Rust 1.99.1 and the Horizon mod SDK tools for
+`nightly-2026-12-25-0342a42`. From the repository root run
+
+```sh
+tools/trailbound test
+tools/trailbound pack
+```
+
+The test command generates the content, validates the catalog, compiles the
+native library, checks the archive and runs the Rust tests. Pack also
+writes `dist/trailbound.hmod`.
+
+Copy the archive to the instance's `horizon-native-mods` directory, enable
+it in Horizon and build the native mods. In a fresh Creative world, mark the
+top, bottom and sides of one block. With two clients connected, draw with
+two colors in one edit. Check the other client after saving, after rejoining
+and after restarting the host with the same world. Break the block and
+check that its marks disappear.
+Check a full pack after removing and equipping it again, and roll up a quilt
+after everyone gets out of bed.
+
+The screenshots were captured in Creative mode with the native development
+client on Horizon `0342a42` for Minecraft 26.4.1. The multiplayer screenshot
+shows the second client after reconnecting to a LAN world.
+
+The models, stencils and equipment logic were adapted from the author's
+MerryChristmasCraft project.

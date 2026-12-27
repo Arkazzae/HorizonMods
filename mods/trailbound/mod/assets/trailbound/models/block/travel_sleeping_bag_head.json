@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "trailbound:block/travel_sleeping_bag",
+    "bag0": "trailbound:block/travel_sleeping_bag",
+    "bag1": "trailbound:block/travel_sleeping_bag_1",
+    "bag2": "trailbound:block/travel_sleeping_bag_2"
+  },
+  "elements": [
+    {"from": [0, 0.02, 0], "to": [16, 2, 16], "faces": {"up": {"uv": [0, 0, 16, 15.98], "texture": "#bag0"}, "down": {"uv": [0, 15.98, 16, 0], "texture": "#bag0"}, "north": {"uv": [16, 0, 0, 2], "texture": "#bag1"}, "west": {"uv": [0, 0, 15.98, 2], "texture": "#bag1"}, "east": {"uv": [15.98, 0, 0, 2], "texture": "#bag1"}}},
+    {"from": [2, 2, 1], "to": [14, 4, 9], "faces": {"up": {"uv": [0, 2, 12, 10], "texture": "#bag1"}, "south": {"uv": [0, 10, 12, 12], "texture": "#bag1"}, "north": {"uv": [12, 10, 0, 12], "texture": "#bag1"}, "west": {"uv": [0, 12, 8, 14], "texture": "#bag1"}, "east": {"uv": [8, 12, 0, 14], "texture": "#bag1"}}},
+    {"from": [15.98, 2, 11], "to": [17, 3, 16], "faces": {"up": {"uv": [12, 2, 13, 6.9801], "texture": "#bag1"}, "down": {"uv": [12, 6.9801, 13, 2], "texture": "#bag1"}, "north": {"uv": [14, 2, 13, 3], "texture": "#bag1"}, "west": {"uv": [8, 12, 12.9801, 13], "texture": "#bag1"}, "east": {"uv": [12.9801, 12, 8, 13], "texture": "#bag1"}}},
+    {"from": [17, 2, 11], "to": [18, 3, 12], "faces": {"up": {"uv": [14, 2, 15, 3], "texture": "#bag1"}, "down": {"uv": [14, 3, 15, 2], "texture": "#bag1"}, "south": {"uv": [13, 2, 14, 3], "texture": "#bag1"}, "north": {"uv": [14, 2, 13, 3], "texture": "#bag1"}, "west": {"uv": [14, 2, 15, 3], "texture": "#bag1"}, "east": {"uv": [15, 2, 14, 3], "texture": "#bag1"}}},
+    {"from": [17, 2, 15], "to": [18, 3, 16], "faces": {"up": {"uv": [14, 2, 15, 2.9804], "texture": "#bag1"}, "down": {"uv": [14, 2.9804, 15, 2], "texture": "#bag1"}, "north": {"uv": [14, 2, 13, 3], "texture": "#bag1"}, "west": {"uv": [14, 2, 14.9804, 3], "texture": "#bag1"}, "east": {"uv": [14.9804, 2, 14, 3], "texture": "#bag1"}}},
+    {"from": [18, 2, 11], "to": [19, 3, 16], "faces": {"up": {"uv": [15, 2, 16, 6.9801], "texture": "#bag1"}, "down": {"uv": [15, 6.9801, 16, 2], "texture": "#bag1"}, "north": {"uv": [14, 2, 13, 3], "texture": "#bag1"}, "west": {"uv": [8, 12, 12.9801, 13], "texture": "#bag1"}, "east": {"uv": [12.9801, 12, 8, 13], "texture": "#bag1"}}},
+    {"from": [0, 2, 13], "to": [16, 5, 16], "faces": {"up": {"uv": [0, 0, 16, 3], "texture": "#bag2"}, "north": {"uv": [16, 8, 0, 11], "texture": "#bag2"}, "west": {"uv": [8, 13, 11, 16], "texture": "#bag1"}, "east": {"uv": [11, 13, 8, 16], "texture": "#bag1"}}}
+  ]
+}

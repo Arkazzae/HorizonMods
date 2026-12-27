@@ -1,0 +1,115 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "trailbound:block/trail_pole",
+    "trail_pole": "trailbound:block/trail_pole"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        -2.8762,
+        0
+      ],
+      "scale": [
+        0.5109,
+        0.5109,
+        0.5109
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.1379,
+        0.1379,
+        0.1379
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.2759,
+        0.2759,
+        0.2759
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.2069,
+        0.2069,
+        0.2069
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.2207,
+        0.2207,
+        0.2207
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.2207,
+        0.2207,
+        0.2207
+      ]
+    }
+  },
+  "elements": [
+    {"from": [7, 0.02, 7], "to": [9, 16, 9], "faces": {"down": {"uv": [7, 7, 9, 9], "texture": "#trail_pole", "cullface": "down"}, "south": {"uv": [7, 0, 9, 16], "texture": "#trail_pole"}, "north": {"uv": [7, 0, 9, 16], "texture": "#trail_pole"}, "west": {"uv": [7, 0, 9, 16], "texture": "#trail_pole"}, "east": {"uv": [7, 0, 9, 16], "texture": "#trail_pole"}}},
+    {"from": [7, 16, 7], "to": [9, 28, 9], "faces": {"up": {"uv": [7, 7, 9, 9], "texture": "#trail_pole"}, "south": {"uv": [7, 4, 9, 16], "texture": "#trail_pole"}, "north": {"uv": [7, 4, 9, 16], "texture": "#trail_pole"}, "west": {"uv": [7, 4, 9, 16], "texture": "#trail_pole"}, "east": {"uv": [7, 4, 9, 16], "texture": "#trail_pole"}}}
+  ]
+}

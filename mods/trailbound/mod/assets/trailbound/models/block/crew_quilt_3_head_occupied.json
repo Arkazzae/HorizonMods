@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "trailbound:block/crew_quilt",
+    "bag0": "trailbound:block/crew_quilt",
+    "bag1": "trailbound:block/crew_quilt_1",
+    "bag2": "trailbound:block/crew_quilt_2",
+    "bag4": "trailbound:block/crew_quilt_4",
+    "bag5": "trailbound:block/crew_quilt_5",
+    "bag11": "trailbound:block/crew_quilt_11",
+    "bag13": "trailbound:block/crew_quilt_13",
+    "bag16": "trailbound:block/crew_quilt_16",
+    "bag17": "trailbound:block/crew_quilt_17"
+  },
+  "elements": [
+    {"from": [0, 0.02, 0], "to": [16, 2, 16], "faces": {"up": {"uv": [0, 0, 16, 15.98], "texture": "#bag0"}, "down": {"uv": [0, 15.98, 16, 0], "texture": "#bag0"}, "north": {"uv": [16, 0, 0, 2], "texture": "#bag1"}, "west": {"uv": [0, 0, 15.98, 2], "texture": "#bag1"}, "east": {"uv": [15.98, 0, 0, 2], "texture": "#bag1"}}},
+    {"from": [2, 2, 1], "to": [14, 4, 9], "faces": {"up": {"uv": [0, 8, 12, 16], "texture": "#bag16"}, "south": {"uv": [0, 0, 12, 2], "texture": "#bag17"}, "north": {"uv": [12, 2, 0, 4], "texture": "#bag17"}, "west": {"uv": [6, 13, 14, 15], "texture": "#bag13"}, "east": {"uv": [14, 13, 6, 15], "texture": "#bag13"}}},
+    {"from": [0, 2, 9], "to": [16, 8, 13], "faces": {"up": {"uv": [0, 0, 16, 4], "texture": "#bag2"}, "south": {"uv": [0, 6, 16, 12], "texture": "#bag4"}, "north": {"uv": [16, 6, 0, 12], "texture": "#bag4"}, "west": {"uv": [0, 0, 4, 6], "texture": "#bag5"}, "east": {"uv": [4, 0, 0, 6], "texture": "#bag5"}}},
+    {"from": [0, 2, 13], "to": [16, 7, 16], "faces": {"up": {"uv": [0, 4, 16, 7], "texture": "#bag17"}, "north": {"uv": [16, 5, 0, 10], "texture": "#bag11"}, "west": {"uv": [0, 11, 3, 16], "texture": "#bag17"}, "east": {"uv": [3, 11, 0, 16], "texture": "#bag17"}}}
+  ]
+}

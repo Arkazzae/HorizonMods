@@ -1,0 +1,116 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "trailbound:block/milestone",
+    "milestone": "trailbound:block/milestone",
+    "milestone_100": "trailbound:block/milestone_100"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0.3238,
+        0
+      ],
+      "scale": [
+        0.7477,
+        0.7477,
+        0.7477
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  },
+  "elements": [
+    {"from": [1, 0, 5], "to": [15, 12, 11], "faces": {"up": {"uv": [1, 5, 15, 11], "texture": "#milestone"}, "down": {"uv": [1, 5, 15, 11], "texture": "#milestone", "cullface": "down"}, "south": {"uv": [1, 4, 15, 16], "texture": "#milestone_100"}, "north": {"uv": [1, 4, 15, 16], "texture": "#milestone_100"}, "west": {"uv": [5, 4, 11, 16], "texture": "#milestone"}, "east": {"uv": [5, 4, 11, 16], "texture": "#milestone"}}},
+    {"from": [2, 12, 5], "to": [14, 14, 11], "faces": {"up": {"uv": [2, 5, 14, 11], "texture": "#milestone"}, "down": {"uv": [2, 5, 14, 11], "texture": "#milestone"}, "south": {"uv": [2, 2, 14, 4], "texture": "#milestone_100"}, "north": {"uv": [2, 2, 14, 4], "texture": "#milestone_100"}, "west": {"uv": [5, 2, 11, 4], "texture": "#milestone"}, "east": {"uv": [5, 2, 11, 4], "texture": "#milestone"}}}
+  ]
+}

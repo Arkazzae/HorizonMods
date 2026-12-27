@@ -1,0 +1,120 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/dark_oak_planks",
+    "dark_oak_planks": "minecraft:block/dark_oak_planks",
+    "mine_sign_right": "trailbound:block/mine_sign_right",
+    "chain_metal": "trailbound:block/chain_metal"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        8,
+        24,
+        0
+      ],
+      "translation": [
+        2.6138,
+        -0.9197,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.375,
+        0.375,
+        0.375
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    }
+  },
+  "elements": [
+    {"from": [1, 3, 0], "to": [13, 13, 1.4], "faces": {"up": {"uv": [1, 0, 13, 1.4], "texture": "#dark_oak_planks"}, "down": {"uv": [1, 14.6, 13, 16], "texture": "#dark_oak_planks"}, "south": {"uv": [1, 3, 13, 13], "texture": "#mine_sign_right"}, "north": {"uv": [3, 3, 15, 13], "texture": "#dark_oak_planks", "cullface": "north"}, "west": {"uv": [0, 3, 1.4, 13], "texture": "#dark_oak_planks"}, "east": {"uv": [14.6, 3, 16, 13], "texture": "#dark_oak_planks"}}},
+    {"from": [13, 4.6, 0], "to": [14.4, 11.4, 1.4], "faces": {"up": {"uv": [13, 0, 14.4, 1.4], "texture": "#dark_oak_planks"}, "down": {"uv": [13, 14.6, 14.4, 16], "texture": "#dark_oak_planks"}, "south": {"uv": [13, 4.6, 14.4, 11.4], "texture": "#mine_sign_right"}, "north": {"uv": [1.6, 4.6, 3, 11.4], "texture": "#dark_oak_planks", "cullface": "north"}, "west": {"uv": [0, 4.6, 1.4, 11.4], "texture": "#dark_oak_planks"}, "east": {"uv": [14.6, 4.6, 16, 11.4], "texture": "#dark_oak_planks"}}},
+    {"from": [14.4, 6.2, 0], "to": [15.6, 9.8, 1.4], "faces": {"up": {"uv": [14.4, 0, 15.6, 1.4], "texture": "#dark_oak_planks"}, "down": {"uv": [14.4, 14.6, 15.6, 16], "texture": "#dark_oak_planks"}, "south": {"uv": [14.4, 6.2, 15.6, 9.8], "texture": "#mine_sign_right"}, "north": {"uv": [0.4, 6.2, 1.6, 9.8], "texture": "#dark_oak_planks", "cullface": "north"}, "west": {"uv": [0, 6.2, 1.4, 9.8], "texture": "#dark_oak_planks"}, "east": {"uv": [14.6, 6.2, 16, 9.8], "texture": "#dark_oak_planks"}}},
+    {"from": [1.8, 11, 1.4], "to": [2.8, 12, 1.8], "faces": {"up": {"uv": [1.8, 1.4, 2.8, 1.8], "texture": "#chain_metal"}, "down": {"uv": [1.8, 14.2, 2.8, 14.6], "texture": "#chain_metal"}, "south": {"uv": [1.8, 4, 2.8, 5], "texture": "#chain_metal"}, "north": {"uv": [13.2, 4, 14.2, 5], "texture": "#chain_metal"}, "west": {"uv": [1.4, 4, 1.8, 5], "texture": "#chain_metal"}, "east": {"uv": [14.2, 4, 14.6, 5], "texture": "#chain_metal"}}},
+    {"from": [1.8, 4, 1.4], "to": [2.8, 5, 1.8], "faces": {"up": {"uv": [1.8, 1.4, 2.8, 1.8], "texture": "#chain_metal"}, "down": {"uv": [1.8, 14.2, 2.8, 14.6], "texture": "#chain_metal"}, "south": {"uv": [1.8, 11, 2.8, 12], "texture": "#chain_metal"}, "north": {"uv": [13.2, 11, 14.2, 12], "texture": "#chain_metal"}, "west": {"uv": [1.4, 11, 1.8, 12], "texture": "#chain_metal"}, "east": {"uv": [14.2, 11, 14.6, 12], "texture": "#chain_metal"}}}
+  ]
+}

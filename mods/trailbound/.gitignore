@@ -1,0 +1,8 @@
+/mod/assets/trailbound/items/
+/mod/assets/trailbound/blockstates/
+/mod/data/trailbound/
+
+# Keep local prototypes out of the mod.
+/design/preview/
+/design/preview.py
+*.html

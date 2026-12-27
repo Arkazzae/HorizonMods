@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "trailbound:block/crew_quilt",
+    "bag0": "trailbound:block/crew_quilt",
+    "bag1": "trailbound:block/crew_quilt_1",
+    "bag4": "trailbound:block/crew_quilt_4",
+    "bag5": "trailbound:block/crew_quilt_5",
+    "bag6": "trailbound:block/crew_quilt_6",
+    "bag7": "trailbound:block/crew_quilt_7",
+    "bag10": "trailbound:block/crew_quilt_10",
+    "bag11": "trailbound:block/crew_quilt_11",
+    "bag17": "trailbound:block/crew_quilt_17",
+    "bag18": "trailbound:block/crew_quilt_18"
+  },
+  "elements": [
+    {"from": [0, 0.02, 0], "to": [16, 2, 16], "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#bag0"}, "down": {"uv": [0, 16, 16, 0], "texture": "#bag0", "cullface": "down"}, "south": {"uv": [0, 0, 16, 2], "texture": "#bag1", "cullface": "south"}, "north": {"uv": [16, 0, 0, 2], "texture": "#bag1", "cullface": "north"}, "west": {"uv": [0, 0, 16, 2], "texture": "#bag1", "cullface": "west"}, "east": {"uv": [16, 0, 0, 2], "texture": "#bag1", "cullface": "east"}}},
+    {"from": [15.98, 2, 14], "to": [19, 5, 17], "faces": {"up": {"uv": [11, 0, 14, 3], "texture": "#bag5"}, "down": {"uv": [11, 3, 14, 0], "texture": "#bag5"}, "south": {"uv": [11, 3, 14, 6], "texture": "#bag5"}, "north": {"uv": [15, 10, 12, 13], "texture": "#bag6"}, "west": {"uv": [12, 8, 15, 11], "texture": "#bag1"}, "east": {"uv": [15, 8, 12, 11], "texture": "#bag1"}}},
+    {"from": [0, 2, 0], "to": [16, 7, 4], "faces": {"up": {"uv": [0, 7, 16, 11], "texture": "#bag17"}, "south": {"uv": [0, 0, 16, 5], "texture": "#bag11"}, "west": {"uv": [3, 11, 7, 16], "texture": "#bag17"}, "east": {"uv": [7, 11, 3, 16], "texture": "#bag17"}}},
+    {"from": [0, 2, 4], "to": [16, 7, 10], "faces": {"up": {"uv": [0, 0, 16, 6], "texture": "#bag18"}, "south": {"uv": [0, 0, 16, 5], "texture": "#bag10"}, "north": {"uv": [16, 5, 0, 10], "texture": "#bag10"}, "west": {"uv": [7, 11, 13, 16], "texture": "#bag17", "cullface": "west"}, "east": {"uv": [13, 11, 7, 16], "texture": "#bag17", "cullface": "east"}}},
+    {"from": [0, 2, 10], "to": [16, 6, 16], "faces": {"up": {"uv": [0, 0, 16, 6], "texture": "#bag4"}, "south": {"uv": [0, 12, 16, 16], "texture": "#bag4", "cullface": "south"}, "north": {"uv": [16, 0, 0, 4], "texture": "#bag7"}, "west": {"uv": [6, 10, 12, 14], "texture": "#bag6", "cullface": "west"}, "east": {"uv": [12, 10, 6, 14], "texture": "#bag6", "cullface": "east"}}}
+  ]
+}

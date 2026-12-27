@@ -1,0 +1,177 @@
+"""Generate Horizon content from the model collection and vanilla ingredients."""
+import json
+from pathlib import Path
+from shutil import rmtree
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / 'mod/assets/trailbound'
+DATA = ROOT / 'mod/data/trailbound'
+T = 'trailbound:'
+MC = 'minecraft:'
+PACKS = dict(caver_backpack='lantern', sailcloth_sack='white_wool',
+             miner_pack_frame='iron_pickaxe', rescue_backpack='golden_apple',
+             stove_backpack='furnace', diver_pack='nautilus_shell',
+             traveler_backpack='diamond')
+BEDS = dict(travel_sleeping_bag='blue_wool', fur_sleeping_bag='leather', crew_quilt='yellow_wool')
+SIGNS = dict(village='wheat', mine='iron_ingot', harbour='oak_boat', pines='spruce_sapling',
+             lake='lily_pad', observatory='spyglass', house='dark_oak_log', wreck='oak_planks',
+             glacier='ice', well='bucket', cave='cobblestone')
+CHALK = ['white', 'red', 'yellow', 'green', 'blue', 'glow']
+TRAIL = ['red', 'blue', 'green', 'yellow', 'black']
+SIGNALS = ['red', 'golden', 'green', 'blue']
+FACING = ['south', 'west', 'north', 'east']
+
+
+def save(root, path, data):
+    file = root / (path + '.json')
+    file.parent.mkdir(exist_ok=True, parents=True)
+    file.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+
+
+def model(path):
+    assert (ASSETS / 'models' / (path + '.json')).is_file(), path
+    return {'type': MC+'model', 'model': T+path}
+
+
+def rotation(path, turns):
+    result = {'model': model('block/'+path)['model']}
+    if turns:
+        result['y'] = 90 * turns
+    return result
+
+
+def variants(name):
+    if name in BEDS:
+        result = {}
+        for place in range(4 if name == 'crew_quilt' else 1):
+            suffix = f',place={place}' if name == 'crew_quilt' else ''
+            base = f'{name}_{place}' if suffix else name
+            for occupied in (False, True):
+                for part in ('head', 'foot'):
+                    path = base + '_' + part + ('_occupied' if occupied else '')
+                    for turns, face in enumerate(['north', 'east', 'south', 'west']):
+                        key = f'facing={face},occupied={str(occupied).lower()},part={part}{suffix}'
+                        result[key] = rotation(path, turns)
+        return result
+    if name == 'milestone':
+        return {f'distance={i},facing={face}': rotation(name if i == 1 else f'{name}_distance_{i}', turns)
+                for i in range(1, 10) for turns, face in enumerate(FACING)}
+    return {f'facing={face}': rotation(name, turns) for turns, face in enumerate(FACING)}
+
+
+def content():
+    # Remove obsolete outputs when a variant is retired. All three directories are generated.
+    for path in (DATA, ASSETS/'items', ASSETS/'blockstates'):
+        if path.is_dir():
+            rmtree(path)
+    entries = []
+    recipes = set()
+
+    def add(name, ingredients, block=None, count=1, tip=None):
+        assert name not in entries
+        entries.append(name)
+        ingredients = [item if ':' in item else MC + item for item in ingredients.split()]
+        assert 1 <= len(ingredients) <= 9 and tuple(sorted(ingredients)) not in recipes
+        recipes.add(tuple(sorted(ingredients)))
+        save(DATA, 'recipe/'+name, {'type': MC+'crafting_shapeless', 'category': 'equipment',
+             'ingredients': ingredients, 'result': {'id': T+name, 'count': count}})
+        if block:
+            info = json.loads((ROOT / 'design/blocks' / (block+'.json')).read_text())
+            save(ASSETS, 'blockstates/'+name, {'variants': variants(name)})
+            pool = {'rolls': 1, 'entries': [{'type': MC+'item', 'name': T+name}]}
+            if name in BEDS:
+                state = {'part': 'head'}
+                if name == 'crew_quilt':
+                    state['place'] = '0'
+                pool['condition'] = {'type': MC+'match_block', 'blocks': T+name, 'state': state}
+                info['components'] = {MC+'max_stack_size': 1}
+            save(DATA, 'loot_table/blocks/'+name, {'type': MC+'block', 'pools': [pool]})
+        else:
+            info = {'template': MC+'feather', 'max_stack_size': 1 if name in PACKS or name.endswith('_chalk') else 16}
+        if tip:
+            info.setdefault('components', {})[MC+'lore'] = [
+                {'translate': 'tip.trailbound.'+tip, 'color': 'gray', 'italic': False}]
+        save(DATA, 'horizon/'+('block/' if block else 'item/')+name, info)
+        if block and name not in BEDS:
+            item = model('block/'+name)
+        else:
+            item = model('item/'+name)
+            if name not in PACKS:
+                item = {'type': MC+'select', 'property': MC+'display_context',
+                        'cases': [{'when':'gui','model':item}],
+                        'fallback': model('item/'+name+('_rolled' if name in BEDS else '_model'))}
+        save(ASSETS, 'items/'+name, {'model': item})
+
+    for name, material in PACKS.items():
+        add(name, 'leather leather leather string string chest '+material, tip='pack')
+    for name, material in BEDS.items():
+        add(name, 'white_wool white_wool string string '+material +
+            (' white_wool white_wool yellow_wool yellow_wool' if name=='crew_quilt' else ''), name, tip='sleep')
+    for color in CHALK:
+        extra = '' if color == 'white' else ' glow_ink_sac' if color == 'glow' else ' '+color+'_dye'
+        add(color+'_chalk', 'calcite paper'+extra, tip='chalk')
+    for destination, material in SIGNS.items():
+        add('trail_sign_'+destination, 'spruce_sign stick '+material, 'trail_sign')
+    for name, material in [('mine_sign','arrow'), ('mine_sign_left','flint')]:
+        add(name, 'spruce_sign '+material, name)
+    for color in TRAIL:
+        add(color+'_trail_marker', 'spruce_log white_wool '+color+'_dye', 'trail_marker', 4)
+    add('trail_pole', 'stick stick stick yellow_dye', 'trail_pole', 4)
+    add('milestone', 'stone stone black_dye', 'milestone', tip='stone')
+    add('binnacle', 'compass spruce_planks gold_ingot', 'binnacle')
+    for color in SIGNALS:
+        dye = 'yellow' if color == 'golden' else color
+        add(color+'_flare', 'stick gunpowder glowstone_dust '+dye+'_dye', count=2)
+        add(color+'_signal_rocket', T+color+'_flare paper gunpowder')
+    save(DATA, 'horizon/creative_tab/trailbound', {'title':'itemGroup.trailbound.gear',
+         'icon':T+'caver_backpack','items':[T+k for k in entries]})
+    return entries
+
+
+def verify(entries):
+    assert len(entries) == 45
+    assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
+    assert all('lantern' not in key for key in entries)
+    languages = []
+    for loc in ('en_us','pl_pl'):
+        lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))
+        languages.append(set(lang))
+        for tip in ('chalk','sleep','stone','pack'):
+            assert 'tip.trailbound.'+tip in lang
+        for key in ('done', 'hint'):
+            assert 'gui.trailbound.'+key in lang
+        for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'grid', 'hints'):
+            assert 'setting.trailbound.'+key in lang
+        for key in entries:
+            assert any(kind+'.trailbound.'+key in lang for kind in ('item','block')), key
+    assert languages[0] == languages[1]
+    for name in BEDS:
+        states=variants(name)
+        assert len(states)==(64 if name=='crew_quilt' else 16)
+    assert len(variants('milestone'))==36
+    for path in (ASSETS/'models').rglob('*.json'):
+        data = json.loads(path.read_text())
+        for image in data['textures'].values():
+            if image.startswith(T):
+                assert (ASSETS/'textures'/(image[len(T):]+'.png')).is_file(), image
+        for box in data.get('elements', []):
+            for face in box['faces'].values():
+                assert face['texture'][1:] in data['textures'], path
+    # A sign and the entire painted surface must stay in the same block.
+    board = json.loads((ROOT/'design/blocks/trail_sign.json').read_text())
+    for name in SIGNS:
+        path = ASSETS/'models/block'/('trail_sign_'+name+'.json')
+        boxes = json.loads(path.read_text())['elements']
+        assert boxes[1]['from'] == [0,5.25,10] and boxes[1]['to'] == [12,12.75,12], name
+        for box in boxes:
+            assert all(0 <= a < b <= 16 for a,b in zip(box['from'], box['to'])), name
+        expected = [[n / 16 for n in e['from'] + e['to']] for e in boxes[1:]]
+        for facing in FACING:
+            actual = board['shapes']['values'][facing][1:]
+            assert actual == expected, (name, facing)
+            expected = [[1-f,b,a,1-c,e,d] for a,b,c,d,e,f in expected]
+    print(f'Trailbound: verified {len(entries)} recipes and catalog entries')
+
+
+if __name__ == '__main__':
+    verify(content())

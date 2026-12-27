@@ -1,0 +1,349 @@
+//! Trailbound for Horizon 26.4.1.
+mod bag;
+mod beds;
+mod chalk;
+mod editor;
+mod packs;
+mod signals;
+mod symbols;
+
+use mod_api::*;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+const MOD_ID: &str = "trailbound";
+type Pos = [i32; 3];
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+fn ours(host: &dyn Host, stack: &ItemStack) -> Option<String> {
+    stack
+        .item()
+        .id(host)
+        .to_string()
+        .strip_prefix("trailbound:")
+        .map(str::to_owned)
+}
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+}
+fn say(host: &mut dyn ServerHost, p: PlayerRef, key: &str, args: Vec<Text>) {
+    let _ = p.action_bar(
+        host,
+        Text::translate(format!("message.trailbound.{key}"), args),
+    );
+}
+fn sound(host: &mut dyn ServerHost, l: LevelRef, at: [f64; 3], id: &str) {
+    l.play_sound(host, id, at, SoundSource::Players, 0.8, 1.);
+}
+
+// These two models extend into the next block. Check both placement orders,
+// including the secondary blocks of beds, doors and tall plants.
+fn needs_headroom(id: &str) -> bool {
+    matches!(id, "trailbound:trail_pole" | "trailbound:binnacle")
+}
+fn obstructed(host: &dyn ServerHost, event: &EntityPlaceEvent) -> bool {
+    let Some(level) = event.placer.and_then(|e| e.level(host)) else {
+        return false;
+    };
+    let blocked = |p: BlockPos, state: BlockState| {
+        let below = [p.x, p.y - 1, p.z];
+        if level
+            .block(host, below)
+            .is_some_and(|b| needs_headroom(&b.id(host).to_string()))
+        {
+            return true;
+        }
+        let Some(id) = host.block_state_string(state) else {
+            return false;
+        };
+        if !needs_headroom(id.split('[').next().unwrap_or_default()) {
+            return false;
+        }
+        let above = [p.x, p.y + 1, p.z];
+        level.block(host, above).is_none_or(|b| {
+            !matches!(
+                b.id(host).to_string().as_str(),
+                "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air" | "minecraft:light"
+            )
+        })
+    };
+    match &event.placement {
+        Placement::Multi(blocks) => blocks.iter().any(|b| blocked(b.pos, b.state)),
+        _ => blocked(event.pos, event.state),
+    }
+}
+
+enum Deed {
+    Equip(Hand),
+    Pack,
+    RollUp(Pos),
+    Signal(Hand),
+    Mark(Hand, Pos, Pos),
+    Save(chalk::Page),
+}
+// Host inventory writes must run after the game's own item use finishes.
+static ACTIONS: Mutex<Vec<(u128, Deed)>> = Mutex::new(Vec::new());
+fn queue(player: u128, action: Deed) {
+    let mut q = lock(&ACTIONS);
+    if q.iter().filter(|(who, _)| *who == player).count() < 8 && q.len() < 512 {
+        q.push((player, action))
+    }
+}
+
+#[derive(PayloadCodec)]
+struct OpenPack {
+    key: u8,
+}
+static PACK: OnceLock<ToServer<OpenPack>> = OnceLock::new();
+struct Milestone;
+#[mod_api::horizon_part]
+impl BlockPart for Milestone {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let c = e.click;
+        if c.stack.is_some() || c.hand != Hand::Main {
+            return None;
+        }
+        let l = host.player(c.player)?.entity().level(host)?;
+        let facing = l.block_property(host, c.pos, "facing")?;
+        let n = l
+            .block_property(host, c.pos, "distance")?
+            .parse::<u8>()
+            .ok()?;
+        let state = host.block_state_id(&format!(
+            "trailbound:milestone[distance={},facing={facing}]",
+            1 + n % 9
+        ))?;
+        l.set_block(host, c.pos, state, BlockUpdateFlags::CLIENTS)
+            .ok()?;
+        Some(InteractionResult::SuccessServer)
+    }
+}
+
+#[derive(Default)]
+struct Trailbound;
+#[mod_api::horizon_mod]
+impl Hooks for Trailbound {
+    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+        beds::register(r);
+        packs::register(r);
+        signals::register(r);
+        chalk::register(r);
+        for setting in editor::settings() {
+            let _ = r.register_setting(setting);
+        }
+        let stone = r.block_key("trailbound:milestone");
+        r.block_part(stone, Milestone);
+        r.register_key_mapping(
+            KeyRegistration::new("pack", "key.keyboard.k")
+                .label("key.trailbound.pack")
+                .category("key.categories.trailbound")
+                .context(KeyConflictContext::InGame),
+        );
+        let mut handlers = r.payload_handlers();
+        let mut view = handlers.registrar("1");
+        let up =
+            view.play_to_server_typed::<OpenPack>(PayloadId("trailbound:pack".into()), |_, cx| {
+                let player = cx.player().map_err(|e| format!("{e:?}"))?;
+                queue(player.uuid(), Deed::Pack);
+                Ok(())
+            });
+        let _ = PACK.set(up);
+    }
+    fn right_click_block(&self, host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        let (host, server): (&dyn Host, bool) = match host {
+            HostSide::Client(h) => (h, false),
+            HostSide::Server(h) => (h, true),
+        };
+        if event
+            .click
+            .stack
+            .and_then(|s| ours(host, s))
+            .is_some_and(|id| chalk::color(&id).is_some())
+        {
+            *event.use_block = TriState::False;
+            return Flow::Continue;
+        }
+        beds::click(host, server, event)
+    }
+    fn right_click_item(&self, host: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
+        let (h, server): (&dyn Host, bool) = match host {
+            HostSide::Client(h) => (h, false),
+            HostSide::Server(h) => (h, true),
+        };
+        if let Some(id) = ours(h, e.click.stack)
+            && packs::Pack::from_id(&id).is_some()
+        {
+            if server {
+                queue(e.click.player, Deed::Equip(e.click.hand))
+            }
+            *e.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+    fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
+        let HostSide::Server(h) = host else { return };
+        let l = event.level;
+        let players = l.online_players(h).unwrap_or_default();
+        chalk::cleanup(h, l);
+        let actions: Vec<_> = lock(&ACTIONS)
+            .extract_if(.., |(id, _)| players.iter().any(|p| p.uuid() == *id))
+            .collect();
+        for (id, action) in actions {
+            let Some(p) = players.iter().copied().find(|p| p.uuid() == id) else {
+                continue;
+            };
+            if p.is_spectator(h) != Some(false) || p.entity().is_alive(h) != Some(true) {
+                continue;
+            }
+            match action {
+                Deed::Pack => {
+                    packs::access(h, p);
+                    packs::refresh(h, p)
+                }
+                Deed::Equip(hand) => {
+                    packs::put_on(h, l, p, hand);
+                    packs::refresh(h, p)
+                }
+                Deed::RollUp(pos) => beds::roll_up(h, l, p, pos),
+                Deed::Signal(hand) => signals::fire(h, l, p, hand),
+                Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),
+                Deed::Save(page) => chalk::save(h, l, p, page),
+            }
+        }
+        beds::tick(h, l, &players);
+
+        signals::tick(h, l);
+    }
+    fn chunk_load(&self, _: &mut dyn ServerHost, e: &mut ChunkLoadEvent<'_>) {
+        if !e.new {
+            chalk::reindex(e.dimension)
+        }
+    }
+    fn chunk_unload(&self, _: &mut dyn ServerHost, e: &mut ChunkUnloadEvent<'_>) {
+        chalk::reindex(e.dimension)
+    }
+    fn block_changed(&self, _: &dyn LevelHost, event: &mut BlockChangedEvent) {
+        chalk::changed(event)
+    }
+    fn entity_place(&self, host: &mut dyn ServerHost, e: &mut EntityPlaceEvent) -> Flow {
+        if obstructed(host, e) {
+            return Flow::Cancel;
+        }
+        beds::placed(host, e)
+    }
+    fn player_set_spawn(&self, host: &mut dyn ServerHost, e: &mut PlayerSetSpawnEvent<'_>) -> Flow {
+        beds::sets_spawn(host, e);
+        Flow::Continue
+    }
+    fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
+        if let Some(p) = h.player(e.player) {
+            beds::joined(h, p);
+            packs::refresh(h, p)
+        }
+    }
+    fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+        lock(&ACTIONS).retain(|(who, _)| *who != e.player);
+        chalk::left(e.player);
+    }
+    fn level_save(&self, h: &mut dyn ServerHost, _: &mut LevelSaveEvent<'_>) {
+        beds::save(h)
+    }
+    fn server_stopping(&self, h: &mut dyn ServerHost, _: &mut ServerStoppingEvent) {
+        beds::save(h)
+    }
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        lock(&ACTIONS).clear();
+        beds::closed();
+        chalk::closed();
+        signals::closed();
+    }
+    fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        if h.consume_click(MOD_ID, "pack")
+            && h.current_screen().is_none()
+            && let Some(up) = PACK.get()
+        {
+            let _ = up.send(h, &OpenPack { key: 1 });
+        }
+        packs::client(h);
+        chalk::client(h);
+        editor::tick(h);
+    }
+    fn client_level_load(&self, _: &mut dyn ClientHost, _: &mut ClientLevelLoadEvent<'_>) {
+        chalk::reset();
+        editor::closed()
+    }
+    fn render_living_pre(&self, host: &dyn ClientHost, e: &mut RenderLivingPreEvent<'_>) -> Flow {
+        beds::watch_sleeper(host, e.entity);
+        Flow::Continue
+    }
+    fn living_model_posed(&self, _: &dyn LoopContext, e: &mut LivingModelPosedEvent<'_>) {
+        beds::pose_sleeper(e)
+    }
+    fn register_entity_layers(
+        &self,
+        _: &RegistrationContext,
+        e: &mut RegisterEntityLayersEvent<'_>,
+    ) {
+        packs::layers(e)
+    }
+    fn submit_custom_geometry(&self, h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
+        chalk::draw(h, e)
+    }
+    fn screen_render_post(&self, h: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
+        if h.mod_screen() == Some(MOD_ID) {
+            editor::draw(h, e.draw, e.screen.mouse)
+        }
+    }
+    fn screen_key_pressed_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenKeyPressedPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() == Some(MOD_ID) && editor::key(e.key, e.modifiers) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+    fn screen_mouse_button_pressed_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenMouseButtonPressedPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() != Some(MOD_ID) {
+            return Flow::Continue;
+        }
+        editor::press(e.screen.mouse, e.button);
+        Flow::Cancel
+    }
+    fn screen_mouse_dragged_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenMouseDraggedPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() != Some(MOD_ID) {
+            return Flow::Continue;
+        }
+        editor::drag(e.screen.mouse);
+        Flow::Cancel
+    }
+    fn screen_mouse_button_released_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenMouseButtonReleasedPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() != Some(MOD_ID) {
+            return Flow::Continue;
+        }
+        editor::release(e.screen.mouse);
+        Flow::Cancel
+    }
+    fn screen_closing(&self, _: &dyn ClientHost, _: &mut ScreenClosingEvent<'_>) {
+        editor::closed()
+    }
+}

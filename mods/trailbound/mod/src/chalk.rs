@@ -1,0 +1,784 @@
+//! Draw on the clicked support, without placing a block in the adjacent cell.
+//! Coordinates, dimension and revision belong to the server's edit session.
+use crate::{Deed, MOD_ID, Pos, distance, editor, lock, ours, queue, say, sound, symbols::MASKS};
+use mod_api::*;
+use std::collections::{HashMap, HashSet};
+use std::sync::{
+    LazyLock, Mutex, OnceLock,
+    atomic::{AtomicI32, Ordering},
+};
+
+pub const COLORS: [u32; 7] = [
+    0, 0xfff3f5f7, 0xffed6054, 0xffffd247, 0xff69ce6b, 0xff5caaf2, 0xff9affed,
+];
+pub const INKS: [&str; 6] = [
+    "white_chalk",
+    "red_chalk",
+    "yellow_chalk",
+    "green_chalk",
+    "blue_chalk",
+    "glow_chalk",
+];
+pub fn color(name: &str) -> Option<u8> {
+    INKS.iter().position(|v| *v == name).map(|i| i as u8 + 1)
+}
+
+// Keep the opening chalk first. Include the hotbar, main inventory and off hand,
+// but never infer ownership from existing pixels or the contents of a bag.
+pub fn carried_inks(h: &dyn Host, p: PlayerRef, held: u8) -> Vec<u8> {
+    let mut inks = vec![held];
+    let offhand = LivingRef::new(p.entity()).hand_item(h, Hand::Off);
+    for stack in p.inventory(h).into_iter().flatten().chain(offhand) {
+        if let Some(ink) = ours(h, &stack).and_then(|id| color(&id))
+            && !inks.contains(&ink)
+        {
+            inks.push(ink);
+        }
+    }
+    inks
+}
+
+const NORMALS: [Pos; 6] = [
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [-1, 0, 0],
+    [0, 0, -1],
+    [1, 0, 0],
+];
+const FACES: [BlockFace; 6] = [
+    BlockFace::Up,
+    BlockFace::Down,
+    BlockFace::South,
+    BlockFace::West,
+    BlockFace::North,
+    BlockFace::East,
+];
+const LIMIT: usize = 64;
+pub const FREE: u8 = 8;
+
+#[derive(Clone, Debug, PartialEq, Eq, PayloadCodec)]
+pub struct Page {
+    pub serial: i32,
+    pub kind: u8,
+    pub ink: u8,
+    pub preset: u8,
+    pub turn: u8,
+    pub pixels: Vec<u8>,
+}
+impl Page {
+    pub fn size(&self) -> (usize, usize) {
+        match self.kind {
+            3 => (48, 30),
+            4 | 5 => (36, 30),
+            _ => (32, 32),
+        }
+    }
+    pub fn blank(kind: u8, ink: u8) -> Self {
+        let mut p = Self {
+            serial: 0,
+            kind,
+            ink,
+            preset: FREE,
+            turn: 0,
+            pixels: vec![],
+        };
+        let (w, h) = p.size();
+        p.pixels.resize(w * h, 0);
+        p
+    }
+    pub fn valid(&self) -> bool {
+        let (w, h) = self.size();
+        self.kind <= 5
+            && (1..=6).contains(&self.ink)
+            && self.turn < 4
+            && self.preset <= FREE
+            && self.pixels.len() == w * h
+            && self.pixels.iter().all(|v| *v <= 6)
+    }
+    pub fn stamp(&mut self, symbol: u8, turn: u8) {
+        self.turn = turn % 4;
+        self.preset = symbol;
+        self.pixels.fill(0);
+        let (w, h) = self.size();
+        for (y, row) in MASKS[symbol as usize].iter().enumerate() {
+            for x in 0..16 {
+                if row & (1 << x) == 0 {
+                    continue;
+                }
+                let (mut u, mut v) = (x, y);
+                for _ in 0..self.turn {
+                    (u, v) = (15 - v, u)
+                }
+                for i in 0..2 {
+                    for j in 0..2 {
+                        let xx = w / 2 + u * 2 + i - 16;
+                        let yy = h / 2 + v * 2 + j;
+                        if (16..h + 16).contains(&yy) {
+                            self.pixels[xx + w * (yy - 16)] = self.ink
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Horizontal drawings are stored north-up in the world. Rotate the square
+    // canvas into the player's view for editing and back again on save.
+    fn rotate_pixels(&mut self, turns: u8) {
+        if turns.is_multiple_of(4) {
+            return;
+        }
+        let (w, h) = self.size();
+        debug_assert_eq!(w, h);
+        let source = self.pixels.clone();
+        for (i, c) in source.into_iter().enumerate() {
+            let (mut u, mut v) = (i % w, i / w);
+            for _ in 0..turns % 4 {
+                (u, v) = (w - 1 - v, u);
+            }
+            self.pixels[u + w * v] = c;
+        }
+        self.turn = (self.turn + turns) % 4;
+    }
+    fn cycle(&mut self, ink: u8) {
+        self.ink = ink;
+        self.stamp(
+            if self.preset == FREE {
+                0
+            } else {
+                (self.preset + 1) % FREE
+            },
+            0,
+        );
+    }
+    pub fn runs(&self, mut visit: impl FnMut(usize, usize, usize, u8)) {
+        let w = self.size().0;
+        for (y, row) in self.pixels.chunks_exact(w).enumerate() {
+            let mut x = 0;
+            while x < w {
+                let start = x;
+                let c = row[x];
+                x += 1;
+                while x < w && row[x] == c {
+                    x += 1
+                }
+                if c != 0 {
+                    visit(start, y, x - start, c)
+                }
+            }
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Surface {
+    pos: Pos,
+    face: u8,
+    kind: u8,
+    block: String,
+}
+impl Surface {
+    fn holder(&self) -> Holder {
+        Holder::Chunk([self.pos[0] >> 4, self.pos[2] >> 4])
+    }
+    fn center(&self) -> [f64; 3] {
+        self.pos.map(|v| v as f64 + 0.5)
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Mark {
+    site: Surface,
+    page: Page,
+}
+
+fn encode(marks: &Vec<Mark>) -> Result<Compound, AttachmentError> {
+    let mut bytes = Vec::new();
+    for m in marks {
+        for n in m.site.pos {
+            bytes.extend(n.to_le_bytes())
+        }
+        let p = &m.page;
+        let id = m.site.block.as_bytes();
+        let len = u8::try_from(id.len()).map_err(|_| AttachmentError::Encode)?;
+        bytes.extend([m.site.face, p.kind, p.ink, p.preset, p.turn, len]);
+        bytes.extend(id);
+        for pair in p.pixels.as_chunks::<2>().0 {
+            bytes.push(pair[0] | pair[1] << 4)
+        }
+    }
+    Ok(Compound::from([("v1".into(), Tag::ByteArray(bytes))]))
+}
+fn decode(mut bytes: &[u8]) -> Option<Vec<Mark>> {
+    let mut all = Vec::new();
+    while !bytes.is_empty() {
+        if all.len() >= LIMIT {
+            return None;
+        }
+        let mut pos = [0; 3];
+        for n in &mut pos {
+            *n = i32::from_le_bytes(bytes.split_off(..4)?.try_into().ok()?)
+        }
+        let [face, kind, ink, preset, turn, len]: [u8; 6] =
+            bytes.split_off(..6)?.try_into().ok()?;
+        if face > 5 || kind > 5 {
+            return None;
+        }
+        let block = std::str::from_utf8(bytes.split_off(..len as usize)?)
+            .ok()?
+            .to_string();
+        let mut page = Page::blank(kind, ink);
+        page.turn = turn;
+        page.preset = preset;
+        let raw = bytes.split_off(..page.pixels.len() / 2)?;
+        for (pair, b) in page.pixels.as_chunks_mut::<2>().0.iter_mut().zip(raw) {
+            pair.copy_from_slice(&[b & 15, b >> 4])
+        }
+        if !page.valid() {
+            return None;
+        }
+        all.push(Mark {
+            site: Surface {
+                pos,
+                face,
+                kind,
+                block,
+            },
+            page,
+        });
+    }
+    Some(all)
+}
+static MARKS: AttachmentType<Vec<Mark>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "chalk",
+    copy_on_death: false,
+    sync: true,
+    default: Vec::new,
+    codec: Some(AttachmentCodec {
+        encode,
+        decode: |data| match data.get(&"v1".into()) {
+            Some(Tag::ByteArray(bytes)) => decode(bytes).ok_or(AttachmentError::Decode),
+            _ => Err(AttachmentError::Decode),
+        },
+    }),
+};
+fn surface_turn(kind: u8, yaw: f32) -> u8 {
+    let quarter = ((yaw / 90.).round() as i32).rem_euclid(4) as u8;
+    match kind {
+        1 => (2 + quarter) % 4,
+        2 => (6 - quarter) % 4,
+        _ => 0,
+    }
+}
+struct Session {
+    ink: u8,
+    surface_turn: u8,
+    level: LevelRef,
+    hand: Hand,
+    site: Surface,
+    old: Option<Page>,
+    serial: i32,
+}
+static SESSIONS: LazyLock<Mutex<HashMap<u128, Session>>> = LazyLock::new(Default::default);
+static SERIAL: AtomicI32 = AtomicI32::new(1);
+static DOWN: OnceLock<ToClient<Page>> = OnceLock::new();
+static UP: OnceLock<ToServer<Page>> = OnceLock::new();
+pub fn register(r: &mut dyn Registrar) {
+    for ink in INKS {
+        let key = r.item_key(&format!("trailbound:{ink}"));
+        r.item_part(key, Chalk)
+    }
+    let mut payloads = r.payload_handlers();
+    let mut view = payloads.registrar("1");
+    let _ = DOWN.set(view.play_to_client_typed::<Page>(
+        PayloadId("trailbound:edit".into()),
+        |p, _| {
+            if p.valid() {
+                editor::open(p)
+            }
+            Ok(())
+        },
+    ));
+    let _ = UP.set(view.play_to_server_typed::<Page>(
+        PayloadId("trailbound:save".into()),
+        |p, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?;
+            if p.valid() {
+                queue(player.uuid(), Deed::Save(p))
+            }
+            Ok(())
+        },
+    ));
+}
+pub fn send(h: &mut dyn ClientHost, p: &Page) {
+    if let Some(up) = UP.get() {
+        let _ = up.send(h, p);
+    }
+}
+struct Chalk;
+#[mod_api::horizon_part]
+impl ItemPart for Chalk {
+    fn use_on(&self, host: HostSide, e: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
+        if let HostSide::Server(_) = host {
+            queue(e.player, Deed::Mark(e.hand, e.pos, e.face))
+        }
+        Some(InteractionResult::Success)
+    }
+}
+fn target(
+    h: &dyn ServerHost,
+    l: LevelRef,
+    p: PlayerRef,
+    hand: Hand,
+    pos: Pos,
+    normal: Pos,
+) -> Option<(Surface, u8)> {
+    let stack = LivingRef::new(p.entity()).hand_item(h, hand)?;
+    let ink = color(&ours(h, &stack)?)?;
+    let center = pos.map(|x| x as f64 + 0.5);
+    if distance(p.entity().eye_position(h)?, center) > 6.0
+        || !p.may_build(h)?
+        || !p.may_interact(h, pos)?
+    {
+        return None;
+    }
+    let block = l.block(h, pos)?.id(h).to_string();
+    let mut face = NORMALS.iter().position(|n| *n == normal)?;
+    let kind = if block.starts_with("trailbound:trail_sign_")
+        || block == "trailbound:mine_sign"
+        || block == "trailbound:mine_sign_left"
+    {
+        let facing = l.block_property(h, pos, "facing")?;
+        face = 2 + ["south", "west", "north", "east"]
+            .iter()
+            .position(|v| *v == facing)?;
+        if block.ends_with("_left") {
+            5
+        } else if block.ends_with("mine_sign") {
+            4
+        } else {
+            3
+        }
+    } else {
+        if l.block_face_sturdy(h, pos, FACES[face], SupportType::Full) != Some(true) {
+            return None;
+        }
+        match face {
+            0 => 1,
+            1 => 2,
+            _ => 0,
+        }
+    };
+    Some((
+        Surface {
+            pos,
+            face: face as u8,
+            kind,
+            block,
+        },
+        ink,
+    ))
+}
+fn existing(h: &mut dyn ServerHost, s: &Surface) -> Option<Page> {
+    MARKS
+        .get_existing(h, s.holder())
+        .ok()??
+        .into_iter()
+        .find(|m| m.site == *s)
+        .map(|m| m.page)
+}
+fn store(h: &mut dyn ServerHost, holder: Holder, marks: Vec<Mark>) -> bool {
+    if marks.is_empty() {
+        MARKS.remove(h, holder).is_ok()
+    } else {
+        MARKS.set(h, holder, marks).is_ok()
+    }
+}
+fn commit(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, site: Surface, mut page: Page) {
+    let holder = site.holder();
+    let Ok(old) = MARKS.get_existing(h, holder) else {
+        return;
+    };
+    let mut all = old.unwrap_or_default();
+    all.retain(|m| m.site != site);
+    let at = site.center();
+    page.serial = 0;
+    if page.pixels.iter().any(|v| *v > 0) {
+        if all.len() >= LIMIT {
+            say(h, p, "full", vec![]);
+            return;
+        }
+        all.push(Mark { site, page });
+    }
+    if store(h, holder, all) {
+        refresh_sites(h, l);
+        sound(h, l, at, "minecraft:item.book.page_turn")
+    } else {
+        say(h, p, "changed", vec![])
+    }
+}
+pub fn mark(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, hand: Hand, pos: Pos, normal: Pos) {
+    let Some((site, ink)) = target(h, l, p, hand, pos, normal) else {
+        say(h, p, "unsuitable", vec![]);
+        return;
+    };
+    let turns = surface_turn(site.kind, p.entity().rotation(h).map_or(180., |r| r[0]));
+    let old = existing(h, &site);
+    let mut page = old.clone().unwrap_or_else(|| Page::blank(site.kind, ink));
+    if p.entity().is_shift_key_down(h) == Some(true) {
+        let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
+        page.ink = ink;
+        page.rotate_pixels((4 - turns) % 4);
+        page.serial = serial;
+        lock(&SESSIONS).insert(
+            p.uuid(),
+            Session {
+                ink,
+                surface_turn: turns,
+                site,
+                level: l,
+                hand,
+                old,
+                serial,
+            },
+        );
+        if let Some(down) = DOWN.get() {
+            let _ = down.send(h, p, &page);
+        }
+    } else {
+        left(p.uuid());
+        page.cycle(ink);
+        page.rotate_pixels(turns);
+        commit(h, l, p, site, page)
+    }
+}
+pub fn save(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, mut page: Page) {
+    let session = {
+        let mut sessions = lock(&SESSIONS);
+        if sessions
+            .get(&p.uuid())
+            .is_none_or(|s| s.serial != page.serial)
+        {
+            return;
+        }
+        sessions.remove(&p.uuid()).unwrap()
+    };
+    let s = session.site;
+    let same = page.valid()
+        && page.kind == s.kind
+        && page.ink == session.ink
+        && l == session.level
+        && target(h, l, p, session.hand, s.pos, NORMALS[s.face as usize])
+            .is_some_and(|(now, ink)| now == s && ink == session.ink)
+        && existing(h, &s) == session.old;
+    if !same {
+        say(h, p, "changed", vec![]);
+        return;
+    }
+    page.rotate_pixels(session.surface_turn);
+    // Compare in world coordinates, even when the player turned between edits.
+    let inks = carried_inks(h, p, session.ink);
+    match edit_changed(&page, session.old.as_ref(), &inks) {
+        None => say(h, p, "changed", vec![]),
+        Some(false) => {} // Preserve the preset and rotation on an unchanged page.
+        Some(true) => {
+            page.preset = FREE;
+            page.turn = 0;
+            commit(h, l, p, s, page);
+        }
+    }
+}
+
+// Existing colours may stay. Check only new strokes against the player's current inventory.
+fn edit_changed(page: &Page, old: Option<&Page>, inks: &[u8]) -> Option<bool> {
+    let mut changed = false;
+    for (i, &color) in page.pixels.iter().enumerate() {
+        if color != old.map_or(0, |p| p.pixels[i]) {
+            if color != 0 && !inks.contains(&color) {
+                return None;
+            }
+            changed = true;
+        }
+    }
+    Some(changed)
+}
+pub fn left(player: u128) {
+    lock(&SESSIONS).remove(&player);
+}
+pub fn closed() {
+    lock(&SESSIONS).clear();
+    lock(&DIRTY).clear();
+    lock(&SITES).clear();
+    lock(&REINDEX).clear()
+}
+
+// Only marked coordinates can schedule a cleanup. No chunk loads or world writes inside block_changed.
+static SITES: LazyLock<Mutex<HashMap<String, HashSet<Pos>>>> = LazyLock::new(Default::default);
+static DIRTY: Mutex<Vec<(String, Pos)>> = Mutex::new(Vec::new());
+static REINDEX: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
+pub fn reindex(dimension: &str) {
+    lock(&REINDEX).insert(dimension.to_owned());
+}
+pub fn changed(e: &BlockChangedEvent) {
+    if e.old.block() == e.new.block() {
+        return;
+    }
+    let pos = [e.pos.x, e.pos.y, e.pos.z];
+    let dimension = e.dimension.key().id();
+    if lock(&SITES)
+        .get(dimension)
+        .is_some_and(|v| v.contains(&pos))
+    {
+        lock(&DIRTY).push((dimension.to_owned(), pos));
+    }
+}
+pub fn cleanup(h: &mut dyn ServerHost, l: LevelRef) {
+    let Some(dimension) = l.dimension().id(h) else {
+        return;
+    };
+    let keys: Vec<_> = lock(&DIRTY)
+        .extract_if(.., |(id, _)| *id == dimension)
+        .collect();
+    let changed = !keys.is_empty();
+    for (_, p) in keys {
+        let holder = Holder::Chunk([p[0] >> 4, p[2] >> 4]);
+        if let Ok(Some(mut chunk)) = MARKS.get_existing(h, holder) {
+            chunk.retain(|m| m.site.pos != p);
+            store(h, holder, chunk);
+        }
+    }
+    if changed || lock(&REINDEX).remove(&dimension) {
+        refresh_sites(h, l)
+    }
+}
+fn refresh_sites(h: &dyn ServerHost, l: LevelRef) {
+    let Some(dimension) = l.dimension().id(h) else {
+        return;
+    };
+    if let Ok(rows) = h.query(&MARKS) {
+        let mut tracked = lock(&SITES);
+        let set = tracked.entry(dimension).or_default();
+        set.clear();
+        for row in rows.iter().flatten() {
+            set.extend(row.value.iter().map(|m| m.site.pos));
+        }
+    }
+}
+
+fn point(site: &Surface, u: f64, v: f64) -> [f64; 3] {
+    let mut c = site.center();
+    let n = NORMALS[site.face as usize].map(f64::from);
+    let (depth, shift, height, width, tall) = match site.kind {
+        3 => (0.253, -0.125, 0.0625, 0.75, 0.46875),
+        4 | 5 => (
+            -0.408,
+            if site.kind == 4 { -0.0625 } else { 0.0625 },
+            0.,
+            0.75,
+            0.625,
+        ),
+        _ => (0.503, 0., 0., 1., 1.),
+    };
+    let x = (u - 0.5) * width + shift;
+    let y = (0.5 - v) * tall + height;
+    if n[1] != 0. {
+        return [c[0] + x, c[1] + n[1] * depth, c[2] - y * n[1]];
+    }
+    c[0] += n[0] * depth + n[2] * x;
+    c[1] += y;
+    c[2] += n[2] * depth - n[0] * x;
+    c
+}
+fn geometry(m: &Mark) -> Vec<WorldQuad> {
+    let mut quads = vec![];
+    let (w, h) = m.page.size();
+    let mut rect = |x: usize, y: usize, width: usize, height: usize, col| {
+        let pt = |xx, yy| point(&m.site, xx as f64 / w as f64, yy as f64 / h as f64);
+        let [a, b, c, d] = [
+            pt(x, y),
+            pt(x, y + height),
+            pt(x + width, y + height),
+            pt(x + width, y),
+        ];
+        quads.push(WorldQuad::new([a, b, c, d], col, WorldDepth::Tested));
+    };
+    // Replace the sign's printed motif with wood before applying freehand strokes.
+    if m.site.kind >= 3 {
+        for i in 0..6 {
+            rect(0, i * 5, w, 5, [0xff805333, 0xff734527, 0xff633f26][i % 3]);
+        }
+    }
+    m.page
+        .runs(|x, y, len, c| rect(x, y, len, 1, COLORS[c as usize]));
+    quads
+}
+struct Visible {
+    mark: Mark,
+    quads: Vec<WorldQuad>,
+}
+static VISIBLE: Mutex<Vec<Visible>> = Mutex::new(Vec::new());
+pub fn reset() {
+    lock(&VISIBLE).clear()
+}
+pub fn client(h: &dyn ClientHost) {
+    let Some(cam) = h.camera() else {
+        reset();
+        return;
+    };
+    let Ok(rows) = h.query(&MARKS) else {
+        reset();
+        return;
+    };
+    let mut next = Vec::new();
+    let mut prev = lock(&VISIBLE);
+    for row in rows.iter().flatten() {
+        for m in row.value {
+            if distance(cam.position, m.site.center()) > 48. {
+                continue;
+            }
+            let old = prev.iter().position(|v| v.mark == *m);
+            next.push(match old {
+                Some(i) => prev.swap_remove(i),
+                None => Visible {
+                    mark: m.clone(),
+                    quads: geometry(m),
+                },
+            })
+        }
+    }
+    next.sort_by(|a, b| {
+        distance(cam.position, a.mark.site.center())
+            .total_cmp(&distance(cam.position, b.mark.site.center()))
+    });
+    *prev = next;
+}
+pub fn draw(h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
+    let Some(cam) = h.camera() else { return };
+    for v in lock(&VISIBLE).iter() {
+        let s = &v.mark.site;
+        let pos = point(s, 0.5, 0.5);
+        // The extracted render camera already includes eye height.
+        let dot: f64 = (0..3)
+            .map(|i| (cam.position[i] - pos[i]) * NORMALS[s.face as usize][i] as f64)
+            .sum();
+        if dot > 0. && e.draw.quads(&v.quads).is_err() {
+            break;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn sample(face: u8) -> Mark {
+        let kind = match face {
+            0 => 1,
+            1 => 2,
+            _ => 0,
+        };
+        let mut page = Page::blank(kind, 1);
+        page.stamp(face, 0);
+        Mark {
+            site: Surface {
+                pos: [-1, 50, -17],
+                face,
+                kind,
+                block: "minecraft:stone".to_string(),
+            },
+            page,
+        }
+    }
+    #[test]
+    fn separate_faces_and_negative_chunks() {
+        let all: Vec<_> = (0..6).map(sample).collect();
+        assert_eq!(all[0].site.holder(), Holder::Chunk([-1, -2]));
+        for m in &all {
+            let s = &m.site;
+            let c = s.center();
+            let p = point(s, 0.5, 0.5);
+            for i in 0..3 {
+                assert!((p[i] - c[i] - 0.503 * NORMALS[s.face as usize][i] as f64).abs() < 0.00001)
+            }
+        }
+        let data = encode(&all).unwrap();
+        let Some(Tag::ByteArray(bytes)) = data.get(&"v1".into()) else {
+            panic!()
+        };
+        assert_eq!(decode(bytes), Some(all));
+        assert!(decode(&bytes[..bytes.len() - 1]).is_none());
+    }
+    #[test]
+    fn wire_round_trip_and_sign_bounds() {
+        let mut m = sample(2);
+        m.site.kind = 3;
+        m.page = Page::blank(3, 5);
+        m.page.serial = 214;
+        m.page.stamp(5, 2);
+        let wire = encode_payload(&m.page, 4096).unwrap();
+        assert_eq!(decode_payload::<Page>(&wire).unwrap(), m.page);
+        assert!(decode_payload::<Page>(&wire[1..]).is_err());
+        assert!(geometry(&m).len() > 6);
+        let [x, y, z] = point(&m.site, 0.5, 0.5);
+        assert_eq!((x, y), (-0.625, 50.5625));
+        assert!((z + 16.247).abs() < 0.00001);
+    }
+    #[test]
+    fn horizontal_camera_rotation_round_trips() {
+        for kind in [1, 2] {
+            for yaw in [-180., -90., 0., 90., 180., 270., 360.] {
+                let mut page = Page::blank(kind, 3);
+                page.stamp(0, 0);
+                page.pixels[0] = 6;
+                let original = page.clone();
+                let turns = surface_turn(kind, yaw);
+                page.rotate_pixels(turns);
+                if yaw == 0. {
+                    assert_eq!(page.pixels.last(), Some(&6));
+                }
+                page.rotate_pixels((4 - turns) % 4);
+                assert_eq!(page, original);
+            }
+        }
+        assert_eq!(surface_turn(1, 90.), 3);
+        assert_eq!(surface_turn(2, 90.), 1);
+        assert_eq!(surface_turn(0, 0.), 0);
+    }
+    #[test]
+    fn edit_keeps_old_colours_and_only_adds_carried_chalk() {
+        let mut old = Page::blank(1, 1);
+        old.stamp(2, 0);
+        let mut page = old.clone();
+        page.ink = 4;
+        page.rotate_pixels(3);
+        page.rotate_pixels(1);
+        assert_eq!(edit_changed(&page, Some(&old), &[4]), Some(false));
+        page.pixels[0] = 4;
+        assert_eq!(edit_changed(&page, Some(&old), &[4]), Some(true));
+        assert_eq!(edit_changed(&page, None, &[4]), None);
+        page.pixels[1] = 6;
+        assert_eq!(edit_changed(&page, Some(&old), &[4, 6]), Some(true));
+        assert_eq!(edit_changed(&page, Some(&old), &[4]), None);
+        page.pixels.fill(0);
+        assert_eq!(edit_changed(&page, Some(&old), &[4]), Some(true));
+        assert_eq!(edit_changed(&page, None, &[4]), Some(false));
+    }
+    #[test]
+    fn cycles_rotates_and_rejects_bad_pixels() {
+        for kind in 0..=5 {
+            let mut p = Page::blank(kind, 1);
+            for n in 0..=8 {
+                p.cycle(3);
+                assert_eq!(p.preset, n % 8);
+                assert!(p.valid() && p.pixels.contains(&3));
+            }
+            let original = p.pixels.clone();
+            p.stamp(0, 1);
+            assert_ne!(original, p.pixels);
+            p.stamp(0, 4);
+            assert_eq!(original, p.pixels);
+            p.pixels[0] = 255;
+            assert!(!p.valid());
+            p.pixels.pop();
+            assert!(!p.valid());
+        }
+    }
+}

@@ -9,6 +9,7 @@
 | [Voxtrail](mods/voxtrail) | Host and players | [`tools/voxtrail pack`](mods/voxtrail#build-and-test) |
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 | [Snowbound](mods/snowbound) | Host and players | [`tools/snowbound pack`](mods/snowbound#build-and-test) |
+| [Trailbound](mods/trailbound) | Host and players | [`tools/trailbound pack`](mods/trailbound#build-and-test) |
 | [Lifeline](mods/lifeline) | Host and players | [`tools/lifeline pack`](mods/lifeline#build-and-test) |
 | [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
 | [He Knocks Twice](mods/heknockstwice) | Host and players | [`tools/heknockstwice pack`](mods/heknockstwice#build-and-test) |
@@ -72,6 +73,15 @@ Raise huskies and reindeer, hitch a team and steer a sled over snow and ice.
 Bring a chest along or take a passenger.
 
 ![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
+
+## [Trailbound](mods/trailbound)
+
+Mark cave walls, floors, ceilings and wooden signposts with chalk. Right-click
+to cycle symbols or sneak and right-click to [draw with friends](mods/trailbound#drawing-together).
+Switch between chalk colors from your inventory as you draw.
+Carry a backpack, roll out a sleeping bag and signal friends with a flare.
+
+![A hiker wearing a caver's backpack follows a hand-drawn mountain sign beside a campfire](docs/trailbound.png)
 
 ## [Lifeline](mods/lifeline)
 
