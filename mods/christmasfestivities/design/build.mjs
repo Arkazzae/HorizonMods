@@ -7,6 +7,8 @@ import {texturePng} from '../../christmasdecor/design/lib/png.mjs';
 import {swatch} from './food/swatches.mjs';
 import {shapes} from './food/shapes.mjs';
 import {blocks,tiles} from './blocks.mjs';
+import {book,names,batchSize,heatedStations} from './crafting.mjs';
+import {craftIcons} from './craft-icons.mjs';
 import {catalog} from './catalog.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const base='../christmasdecor/mod/assets/christmasdecor/';
@@ -29,6 +31,9 @@ for(const [id,pixels] of Object.entries(tiles)){
 for(const [id,model] of Object.entries(blocks)){
   writeFileSync(pack+'models/block/'+id+'.json',JSON.stringify(model,null,2)+'\n');
 }
+for(const [id,pixels] of Object.entries(craftIcons)){
+  images[id]='data:image/png;base64,'+texturePng([pixels]).toString('base64');
+}
 const skin=playerSkins()[0];
 images.player='data:image/png;base64,'+skin.png;
 for(const name of ['tree_large','brick_fireplace','winter_rug_square','simple_wreath','advent_candles',
@@ -42,7 +47,11 @@ images.fire=png('../christmasdecor/design/materials/flame.png');
 const {outputFiles:[bundle]}=await build({entryPoints:['design/view.js'],bundle:true,write:false,
   target:'es2022',minify:true,legalComments:'inline',define:{__ASSETS__:JSON.stringify({images,models,parts:skin.parts})}});
 const script='/* '+read('node_modules/three/LICENSE','utf8')+' */\n'+bundle.text.replaceAll('</script','<\\/script');
-const html=read('design/index.html','utf8').replace('/* PREVIEW */',()=>script);
+const html=read('design/index.html','utf8').replace('/* CRAFTING */',read('design/crafting.css','utf8'))
+  .replace('/* PREVIEW */',()=>script);
 mkdirSync('../../dist',{recursive:true});
 writeFileSync('../../dist/christmasfestivities.html',html);
+writeFileSync('../../dist/christmasfestivities-recipes.json',JSON.stringify({
+  names,heat:{stations:heatedStations,fuel:'coal',uses:batchSize},recipes:book,
+},null,2)+'\n');
 console.log('Wrote dist/christmasfestivities.html');

@@ -146,6 +146,7 @@ header{margin-bottom:10px}
   #meals.vanilla .sections button{font-size:13px}
   .pages button{padding-inline:2px}
 }
+/* CRAFTING */
 </style>
 <main>
 <header>
@@ -155,6 +156,7 @@ header{margin-bottom:10px}
 <button id="food" aria-pressed="true">Jedzenie</button>
 <button id="vanillaTab" aria-pressed="false">Vanilla</button>
 <button id="kitchenTab" aria-pressed="false">Kuchnia</button>
+<button id="bookOpen" aria-haspopup="dialog">Receptury</button>
 </div>
 </header>
 <section id="meals">
@@ -175,7 +177,7 @@ header{margin-bottom:10px}
 <div class="control"><input type="range" min="0" max="1000" value="0" aria-label="Moment animacji"><output></output></div>
 <button id="speed" title="Zmień tempo" aria-label="Zmień tempo odtwarzania">1×</button>
 </div>
-<div id="obtain"><button id="recipeJump"></button><span></span></div>
+<div id="obtain"><button id="recipeJump"></button><span></span><button id="itemBook" aria-haspopup="dialog">Otwórz w książce →</button></div>
 <div class="tips"><p id="hint"></p><button id="reset" hidden>Przywróć kamerę</button></div>
 </section>
 <section id="cooking" hidden>
@@ -191,6 +193,7 @@ header{margin-bottom:10px}
 <ul id="needs"></ul>
 <p id="source"></p>
 <div class="links"><button id="related"></button></div>
+<button id="stationBook" aria-haspopup="dialog"></button>
 <button id="prepare" aria-live="polite"></button>
 <button id="taste"></button>
 </div>
@@ -199,5 +202,37 @@ header{margin-bottom:10px}
 </section>
 <p id="problem" role="alert" hidden></p>
 </main>
+<dialog id="craft" aria-label="Książka receptur">
+  <div class="book">
+    <div class="bookTitle"><img id="bookIcon" alt=""><h2>Książka receptur</h2><button class="dismiss" aria-label="Zamknij">×</button></div>
+    <input type="search" id="findRecipe" placeholder="Szukaj potrawy lub składnika…" aria-label="Szukaj we wszystkich przepisach">
+    <div id="bookTabs" role="group" aria-label="Dział książki"></div>
+    <div id="entries" role="group" aria-label="Przepisy"></div>
+    <div id="pages"><button id="prev" aria-label="Poprzednia strona">◀</button><span></span><button id="next" aria-label="Następna strona">▶</button></div>
+    <div class="notes">
+      <h3 id="dishName"></h3>
+      <div id="amounts"></div>
+      <p id="description"></p>
+      <button id="preview"></button>
+    </div>
+  </div>
+  <div class="bench">
+    <div class="bookTitle"><img id="benchIcon" alt=""><h2 id="benchName"></h2><button id="stationPlan">Jak zrobić?</button><button class="dismiss" aria-label="Zamknij">×</button></div>
+    <div id="assembly">
+      <div class="matrix">
+        <div id="pattern"></div>
+        <div id="flow"><div class="arrow"></div><span id="fuel"></span></div>
+        <div class="result"><div id="product"></div><button id="make"></button></div>
+      </div>
+      <div id="tools"><button id="clearGrid">Wyczyść</button><button id="fillGrid">Ułóż</button><button id="swap"></button></div>
+    </div>
+    <div id="gather"><img alt=""><div><h3></h3><p></p></div></div>
+    <div class="bagTitle"><h3>Ekwipunek</h3><button id="backRecipe">← Wróć</button><button id="restock">Odnów zapasy</button></div>
+    <div id="bag"></div>
+    <div id="lastMade"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+  <div id="label" hidden></div>
+</dialog>
 <script>/* PREVIEW */</script>
 </html>

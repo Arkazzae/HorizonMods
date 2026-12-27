@@ -55,6 +55,7 @@ export function kitchen(renderer,taste){
       cabin.visible=!outdoors.visible;
       reset();
     }
+    $('#stationBook').textContent=id==='palm'?'Pokaż w książce':'Otwórz '+({table:'stół',oven:'piec',stove:'kuchenkę'})[id];
     selected=station;
     recipe=food;
     start=null;
@@ -164,5 +165,5 @@ export function kitchen(renderer,taste){
     renderer.render(scene,camera);
     canvas.getContext('2d').drawImage(renderer.domElement,0,0);
   }
-  return {draw,open};
+  return {draw,open,current:()=>recipe.id};
 }

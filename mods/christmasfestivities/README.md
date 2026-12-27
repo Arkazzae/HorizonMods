@@ -62,8 +62,35 @@ under `dist/christmasfestivities-models/assets/christmasfestivities/`.
 The viewer uses the exported block cuboids and their UVs. The knife,
 tray, stirring spoon, food and cooking effects animate in the HTML.
 
-These recipes and the palm's growth conditions are design proposals.
-The preview does not simulate inventories, fuel, crop growth or fishing.
+## Recipe book
+
+Open **Receptury**, append `#crafting` to the URL or open the active
+station from **Kuchnia**. The book has 55 playable recipes across
+**Kuchnia**, **Sprzęt** and **Vanilla**. **Zbiory** covers 26 sources
+and the three entries reserved for the fishing mod. Search by Polish
+name, ingredient or output ID. Both ways to make bread are included.
+
+- Click a filled slot to remove an ingredient. Click a suggested slot or
+  an ingredient in the inventory to add it. **Ułóż** fills the gaps.
+  **Zamień** switches between alternatives such as cod and salmon.
+- Follow an underlined ingredient or **Jak zrobić?** to see a component
+  or station recipe. **Wróć** returns to the previous recipe.
+- Click the output to craft. The bottom row tracks recent results and
+  returned containers. When switching recipes unused inputs go back
+  into stock. **Odnów zapasy** resets the demo inventory.
+- The demo starts with eight units of each input and shares one fuel
+  reserve between heated stations. A coal powers eight batches. Stocks
+  last until reload. Eating animations run separately from crafting.
+
+The build exports the preview data to `dist/christmasfestivities-recipes.json`.
+Each recipe has nine row-major slots. A null slot is empty and an array
+lists alternatives. Shapeless recipes show one possible arrangement.
+Gathering and future entries have no slots. The vanilla examples show
+one common material or method where the game allows more.
+
+The new recipes and palm growth conditions are design proposals. Inventory
+counts are shared across recipes, with no stack limits, crop growth or
+fishing simulation. The JSON is a design reference for the planned mod.
 
 ## Build the preview
 

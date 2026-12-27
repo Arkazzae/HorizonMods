@@ -3,6 +3,7 @@ import {catalog,sections} from './catalog.mjs';
 import {pose,orbit,clamp,duration} from '../../betterperspective/design/motion.mjs';
 import {assets,maps,texture} from './geometry.js';
 import {stationFor,gathering,futureFish} from './recipes.mjs';
+import {crafting} from './crafting.js';
 import {kitchen} from './kitchen.js';
 import {room} from './room.js';
 import {actor} from './actor.js';
@@ -39,7 +40,7 @@ async function start(){
   const player=actor(scene,front);
   let vanilla=false,third=false,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   let time=playing?0:.21,rate=1,item,dirty=true,last=performance.now();
-  const timeline=$('input');
+  const timeline=$('input[type=range]');
   function reset(){
     yaw=.48;
     pitch=.15;
@@ -119,7 +120,7 @@ async function start(){
     dirty=true;
   };
   document.addEventListener('keydown',e=>{
-    if(!cooking&&e.code==='Space'&&!e.repeat&&!e.target.matches('button,input')){
+    if(!$('#craft').open&&!cooking&&e.code==='Space'&&!e.repeat&&!e.target.matches('button,input')){
       e.preventDefault();
       running(!playing);
     }
@@ -191,14 +192,19 @@ async function start(){
     }
   }
   let cooking=false;
-  const work=kitchen(renderer,id=>{
+  function taste(id){
     show(false);
-    vanilla=false;
+    vanilla=catalog.find(entry=>entry.id===id).section>=4;
     select(catalog.findIndex(entry=>entry.id===id));
     time=0;
     running(true);
     $('.stage').scrollIntoView({block:'nearest'});
-  });
+  }
+  const work=kitchen(renderer,taste);
+  const openBook=crafting(taste,id=>show(true,id));
+  $('#bookOpen').onclick=()=>openBook(cooking?work.current():item.id,vanilla&&!cooking);
+  $('#itemBook').onclick=()=>openBook(item.id,vanilla);
+  $('#stationBook').onclick=()=>openBook(work.current());
   function show(value,id=item.id){
     cooking=value;
     $('#meals').hidden=value;
@@ -220,6 +226,7 @@ async function start(){
   $('#food').onclick=()=>meals(false);
   $('#vanillaTab').onclick=()=>meals(true);
   function frame(now){
+    if($('#craft').open){last=now;requestAnimationFrame(frame);return;}
     if(cooking){
       work.draw(now);
       last=now;
@@ -246,6 +253,11 @@ async function start(){
   select(Math.max(0,requested));perspective(false);running(playing);
   const target={kitchen:'pierogi',oven:'gingerbread_cookie',stove:'borscht',palm:'dates'};
   const key=location.hash.slice(1);
+  if(key==='crafting'){
+    show(true,'pierogi');
+    work.draw(performance.now());
+    openBook('pierogi');
+  }
   if(Object.hasOwn(target,key))show(true,target[key]);
   requestAnimationFrame(frame);
 }
