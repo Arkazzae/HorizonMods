@@ -106,57 +106,6 @@ impl Pen<'_> {
     }
 }
 
-// A reload can put the wrist more than a block from the camera. Continue
-// just the last texel of the sleeve toward the shoulder so its cap is out
-// of view, preserving the original skin and proportions around the hand.
-fn extend_sleeve(part: &mut ModelPart) {
-    let mut pieces = Vec::new();
-    for face in &mut part.polygons {
-        let top = face
-            .vertices
-            .iter()
-            .map(|v| v.pos[1])
-            .fold(f32::INFINITY, f32::min);
-        if top > 0. {
-            continue;
-        }
-        let old = face.vertices;
-        let mut extension = face.clone();
-        let mut side = false;
-        for (i, v) in face.vertices.iter_mut().enumerate() {
-            if v.pos[1] != top {
-                continue;
-            }
-            if let Some(below) = [old[(i + 1) % 4], old[(i + 3) % 4]]
-                .into_iter()
-                .find(|other| other.pos[1] > top + 1.)
-            {
-                side = true;
-                let j = if old[(i + 1) % 4].pos[1] > top + 1. {
-                    (i + 1) % 4
-                } else {
-                    (i + 3) % 4
-                };
-                let f = 1. / (below.pos[1] - top);
-                v.pos[1] += 1.;
-                v.u += (below.u - v.u) * f;
-                v.v += (below.v - v.v) * f;
-                extension.vertices[j] = *v;
-                extension.vertices[i].pos[1] -= 48.;
-            } else {
-                v.pos[1] -= 48.;
-            }
-        }
-        if side {
-            pieces.push(extension);
-        }
-    }
-    part.polygons.extend(pieces);
-    for (_, child) in part.children_mut() {
-        extend_sleeve(child)
-    }
-}
-
 pub fn arm(
     host: &dyn ClientHost,
     draw: &mut dyn BlockEntityDrawContext,
@@ -169,12 +118,7 @@ pub fn arm(
     };
     let mut arms = lock(&ARMS);
     if arms.as_ref().is_none_or(|(kept, _)| *kept != slim) {
-        *arms = crate::arm_pose::arms(host, slim).map(|mut pair| {
-            for arm in &mut pair {
-                extend_sleeve(arm)
-            }
-            (slim, pair)
-        });
+        *arms = crate::arm_pose::arms(host, slim).map(|pair| (slim, pair));
     }
     let Some((_, both)) = arms.as_ref() else {
         return;
@@ -205,29 +149,4 @@ pub fn in_world(host: &dyn ClientHost, [x, y, z]: Spot) -> Option<Point> {
     Some(std::array::from_fn(|i| {
         camera.position[i] + right[i] * x + up[i] * y + back[i] * z
     }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn sleeve_continues_up_the_arm_without_moving_the_hand() {
-        use mod_api::{ModelPolygon, ModelVertex, PartPose};
-        let side = ModelPolygon::new(
-            [[0., -2., 0.], [4., -2., 0.], [4., 10., 0.], [0., 10., 0.]]
-                .map(|p| ModelVertex::new(p, p[0] / 64., p[1] / 64.)),
-            Z,
-        );
-        let original = side.vertices;
-        let mut part = ModelPart::new(vec![side], vec![], PartPose::default());
-        extend_sleeve(&mut part);
-        assert_eq!(part.polygons.len(), 2);
-        let [front, back] = [&part.polygons[0].vertices, &part.polygons[1].vertices];
-        for i in [0, 1] {
-            assert_eq!(front[3 - i].pos, original[3 - i].pos);
-            assert_eq!(front[3 - i].v, original[3 - i].v);
-            assert_eq!(front[i].pos, back[3 - i].pos);
-            assert!(back[i].pos[1] < -45.);
-        }
-    }
 }

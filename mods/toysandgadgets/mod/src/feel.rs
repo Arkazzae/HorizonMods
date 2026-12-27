@@ -215,16 +215,16 @@ const fn sights(gun: Gun) -> f32 {
     }
 }
 
-const HIP: Pose = Pose::new([0.27, -0.27, -0.50], [2.5, 5.0, 0.0]);
+const HIP: Pose = Pose::new([0.255, -0.308, -0.45], [2.5, 8.0, 0.0]);
 const RUN: Pose = Pose::new([0.20, -0.40, -0.52], [18.0, 50.0, -16.0]);
-/// The musket stands on its butt, so to say, with the muzzle before the eyes.
-const LOADING: Pose = Pose::new([0.285, -0.505, -0.56], [26.0, 44.0, -5.0]);
+/// Turn the barrel across the lap to bring the muzzle within reach.
+const LOADING: Pose = Pose::new([0.425, -0.495, -0.365], [10.5, 59.0, -4.0]);
 
 fn shouldered(gun: Gun) -> Pose {
     let near = if matches!(gun, Gun::Musket) {
         -0.36
     } else {
-        -0.46
+        -0.425
     };
     Pose::new([0.0, -sights(gun) / 16.0 * SCALE, near], [0.0; 3])
 }
@@ -235,7 +235,7 @@ fn recoil(gun: Gun, t: f32, aim: f32) -> Pose {
     let back = jolt(t, 0.014, 0.11);
     let up = jolt(t, 0.03, 0.15);
     Pose::new(
-        [0.012 * back * hard, 0.035 * up * hard, 0.075 * back * hard],
+        [0.012 * back * hard, -0.032 * up * hard, 0.075 * back * hard],
         [
             (13.0 * up - 3.0 * wobble(t - 0.18, 14.0, 0.12)) * hard,
             -2.5 * wobble(t, 18.0, 0.12) * hard,
@@ -284,7 +284,7 @@ pub fn hold(gun: Gun, m: &Moment) -> Hold {
 }
 
 fn musket(m: &Moment) -> Hold {
-    const FORE: Spot = [6.9, 6.5, -2.0];
+    const FORE: Spot = [6.9, 6.4, 1.65];
     const BELT: Spot = [-6.0, -2.0, 5.0];
     const MOUTH: Spot = [4.1, 10.4, -17.5];
     let down = ease(m.lowered, 0.0, 1.0);
@@ -320,7 +320,7 @@ fn musket(m: &Moment) -> Hold {
             let over = ease(p, 0.30, 0.36) * (1. - ease(p, 0.68, 0.74));
             let slide = -20.8 * outside + 17.5 * press;
             hold.slide = [0., 3. * over, slide];
-            let end = [5.55, 8. + 3. * over, -14.5 + slide * 0.52];
+            let end = [5.55, 8. + 3. * over, -14.5 + slide * 0.26];
             hold.left = mix3(MOUTH, end, ease(p, 0., 0.12));
             hold.gun.at[1] -= 0.024 * jolt(p - 0.49, 0.018, 0.05);
         }
@@ -353,7 +353,7 @@ fn snow_launcher(m: &Moment) -> Hold {
     let mut hold = Hold {
         gun: carried(Gun::SnowLauncher, m),
         right: [8.0, 4.6, 12.6],
-        left: [6.7, 4.0, -3.0],
+        left: [6.7, 4.0, -0.95],
         ..Hold::default()
     };
     if let Some((Stage::Pump, p)) = m.load {
@@ -406,14 +406,14 @@ pub fn hold_hook(m: &Rope) -> Hold {
     };
     let mut gun =
         carried(Gun::SnowLauncher, &still).plus(Pose::new([0.05, -0.09, -0.16], [0.0; 3]));
-    // both hands go up when the player hangs
+    // Brace the winch against the chest as the line takes the weight.
     let hang = m.load.clamp(0.0, 2.5) * m.follows;
     let towards = m.towards.map(|v| v.clamp(-60.0, 70.0) * 0.72 * m.follows);
     gun = gun.plus(Pose::new(
         [
-            -0.06 * m.follows,
-            0.05 * m.follows + 0.02 * hang,
-            -0.04 * hang,
+            -0.1 * m.follows,
+            -0.035 * m.winds - 0.06 * m.follows,
+            0.085 * m.winds + 0.015 * hang,
         ],
         [towards[1], towards[0], 0.0],
     ));

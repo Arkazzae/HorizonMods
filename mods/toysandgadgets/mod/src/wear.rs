@@ -179,10 +179,6 @@ fn body_pose(rig: &mut Rig, yaw: f32, pitch: f32, crouch: f32) {
             let load = if gun == Gun::Musket { m.lowered } else { 0. };
             let kick = m.shot.map_or(0., |t| feel::jolt(t, 0.02, 0.14));
             if gun == Gun::Musket {
-                // Keep the supporting hand on the lower half of the ramrod.
-                if matches!(m.load, Some((crate::Stage::Ram, _))) {
-                    h.left[2] -= h.slide[2] * 0.26;
-                }
                 h.left = feel::mix3([6.7, 7.7, 5.6], h.left, load);
             } else {
                 h.left = [6.5, 5., 1.5 + h.slide[2] * 0.72];

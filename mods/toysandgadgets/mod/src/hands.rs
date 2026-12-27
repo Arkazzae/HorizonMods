@@ -480,3 +480,75 @@ fn render_tool(
     }
     Flow::Cancel
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arm_pose::{ARM_SCALE, Wrist};
+
+    // Project the four shoulder corners of a regular 12-texel arm onto
+    // the bottom plane of the hand camera. The grip is at texel 9, the
+    // shoulder at -2. Slim arms fit inside the same width.
+    fn check_reach(rig: Rig) {
+        let slope = (crate::in_hand::HAND_FOV as f32 * 0.5).to_radians().tan();
+        for (grip, side) in [(rig.hold.left, -1.), (rig.hold.right, 1.)] {
+            let hand = rig.point(grip);
+            let [pitch, yaw, roll] = Wrist::new(hand, side).rotation;
+            let (sx, cx) = pitch.sin_cos();
+            let (sy, cy) = yaw.sin_cos();
+            let (sz, cz) = roll.sin_cos();
+            for x in [-2.25, 2.25] {
+                for z in [-2.25, 2.25] {
+                    let (x, z) = (cy * x + sy * z, cy * z - sy * x);
+                    let (y, z) = (-11. * cx - sx * z, -11. * sx + cx * z);
+                    let y = sz * x + cz * y;
+                    let top = hand[1] - slope * hand[2] + (y - slope * z) * ARM_SCALE / 16.;
+                    assert!(top < 0., "shoulder visible at grip {hand:?}: {top}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn standard_arms_reach_both_weapons_through_recoil_and_reloading() {
+        for gun in [Gun::Musket, Gun::SnowLauncher] {
+            for aim in [0., 0.25, 0.5, 0.75, 1.] {
+                for frame in 0..=crate::server::delay(gun) * 16 {
+                    let mut m = client::gun_moment(gun, Some(frame as f32 / 16.));
+                    m.taken = 1.;
+                    m.aim = aim;
+                    check_reach(Rig::sample(InHands::Gun(gun, m)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn winch_stays_in_reach_through_a_full_turn() {
+        for lift in [-13., 0., 13.] {
+            for follows in [0., 0.4, 0.8] {
+                for pitch in [-60., 0., 70.] {
+                    for yaw in [-60., 0., 70.] {
+                        for angle in 0..36 {
+                            let rope = feel::Rope {
+                                taken: 1.,
+                                crank: angle as f32 * 10.,
+                                load: 1.5,
+                                towards: [yaw, pitch],
+                                follows,
+                                winds: 1.,
+                                lift,
+                                ..Default::default()
+                            };
+                            check_reach(Rig::sample(InHands::Hook {
+                                chain: false,
+                                out: true,
+                                rope,
+                            }));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
