@@ -50,7 +50,7 @@ test('one upright trunk supports the crown and four harvestable clusters',()=>{
   assert.ok(!blocks.trunk.elements[0].rotation);
 });
 test('kitchen blocks fit a single cell without overlapping parts',()=>{
-  for(const id of ['table','oven','hotplate','stove','wooden_plate']){
+  for(const id of ['table','oven','hotplate','stove','wooden_plate','table_dumpling']){
     const {elements}=blocks[id];
     for(const [i,part] of elements.entries()){
       assert.ok([...part.from,...part.to].every(v=>v>=0&&v<=16));
@@ -58,6 +58,23 @@ test('kitchen blocks fit a single cell without overlapping parts',()=>{
         assert.ok(part.from.some((v,j)=>v>=other.to[j]||part.to[j]<=other.from[j]),id);
       }
     }
+  }
+});
+
+test('the countertop uses three full-size low-detail dumplings on the block grid',async()=>{
+  const workstation=await loadModels();
+  const table=workstation(new T.Scene(),'table');
+  table.move(1,'pierogi');
+  const {maps}=await import('./geometry.js');
+  const pastry=[];
+  table.root.traverseVisible(obj=>{
+    if(obj.isMesh&&obj.material.map===maps.block_pastry)pastry.push(obj);
+  });
+  assert.equal(pastry.length,3*blocks.table_dumpling.elements.length);
+  for(const mesh of pastry){
+    assert.equal(mesh.parent.position.y,16);
+    assert.deepEqual(mesh.parent.scale.toArray(),[1,1,1]);
+    assert.ok(Object.values(mesh.geometry.parameters).every(Number.isInteger));
   }
 });
 

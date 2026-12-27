@@ -29,6 +29,14 @@ tile('board','583023 783f24 95552b af6d38 c18449 d59b58 e4b36b f3c887 fde4ae',[
   '3455655555455552','3555555555555552','3444444444444442','3666676666666762',
   '3566655555555652','3555555544555552','3455555555554452','2222222222222221',
 ]);
+// The top five columns form one dumpling at countertop scale.
+// Reserve a second strip below for the potato filling.
+tile('pastry','c48e4c e6b774 f6d496 ffe6b4 d89b36 f4ba48 ffd870',[
+  '2322223322232232','2233222223322223','2221222122212221','1111111111111111',
+  '2332323233232322','2223222322222222','2122212221222212','1111111111111111',
+  '6566565656656665','5655556555565555','5455554554554555','4454455455444554',
+  '6556666566565656','5655655565556555','5554555554455545','4455544455445444',
+]);
 tile('runner','761523 a11c24 bb272c da3733 f15845 c68557 ffe6b7 fff7df',[
   '1233333212333332','1232233212322332','1226622212266222','1267762212677622',
   '1226622212266222','1222222212222222','1566666515666665','1222122212221222',
@@ -112,6 +120,12 @@ function cube(x,y,z,w,h,d,material,overrides={}){
   return {from:[x,y,z],to:[x+w,y+h,z+d],faces};
 }
 const wooden_plate=shapes.plate.map(([x,y,z,X,Y,Z])=>cube(x,y,z,X-x,Y-y,Z-z,'plate'));
+// A folded half-moon with a single higher row over the filling.
+const table_dumpling=[
+  cube(5,0,7,5,1,2,'pastry',{south:['pastry',0,2]}),
+  cube(6,0,9,3,1,1,'pastry',{south:['pastry',1,3]}),
+  cube(6,1,7,3,1,2,'pastry',{up:['pastry',1,4],south:['pastry',1,1]}),
+];
 const table=[
   cube(0,0,0,16,2,16,'spruce'),
   cube(0,2,0,16,12,2,'spruce'),
@@ -188,7 +202,7 @@ for(const [x,z] of [[0,1],[1,0],[0,-1],[-1,0]]){
   if(z!==1)palmLayout.push(['leaves',3*x,6,3*z],['leaves',3*x,5,3*z],['leaves',4*x,5,4*z]);
   if(x)palmLayout.push(['leaves',2*x,6,x],['leaves',2*x,5,x]);
 }
-export const blocks=Object.fromEntries(Object.entries({table,oven,stove,hotplate,wooden_plate,trunk,leaves,cluster}).map(([id,elements])=>{
+export const blocks=Object.fromEntries(Object.entries({table,table_dumpling,oven,stove,hotplate,wooden_plate,trunk,leaves,cluster}).map(([id,elements])=>{
   const textures={};
   for(const e of elements)for(const {texture} of Object.values(e.faces)){
     const name=texture.slice(1);

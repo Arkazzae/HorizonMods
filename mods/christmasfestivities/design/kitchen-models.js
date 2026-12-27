@@ -100,12 +100,14 @@ function dumplings(g){
   block(knife,0,1.9,-4.5,1.2,1.2,4,'block_spruce');
   block(knife,0,1.9,-3,1.3,1.3,.8,'block_copper');
   const dust=flour(g);
-  const portions=[[-4,2],[0,-2],[4,2]].map(([x,z],i)=>{
+  const portions=[[-4,2],[-2,-4],[5,2]].map(([x,z],i)=>{
     const filling=group(g);
-    block(filling,0,0,0,2,1.8,i===1?3.5:2.6,'gear_dough');
-    block(filling,0,1,0,1.9,.6,2,'gear_butter');
-    const dough=block(g,x,16.3,z,3.8,.55,4,'gear_dough');
-    const piece=serving(g,['pierog'],x,16,z,.53);
+    const depth=i===1?4:2;
+    const sides=[[depth,2],[depth,2],[2,depth],[2,depth],[2,2],[2,2]];
+    box(filling,[0,0,0],[2,2,depth],'block_pastry',
+      sides.map(([w,h])=>[2*i,8,2*i+w,8+h]));
+    const dough=block(g,x,16.5,z,4,1,4,'block_pastry');
+    const piece=place(g,'table_dumpling',x,16,z);
     return {filling,dough,piece,x,z};
   });
   return t=>{
@@ -118,11 +120,12 @@ function dumplings(g){
     portions.forEach(({filling,dough,piece,x,z},i)=>{
       const slice=.16+i*.14;
       const slide=phase(t,slice,slice+.16),fold=phase(t,.59+i*.09,.79+i*.09);
-      filling.position.set((i*2-2)*(1-slide)+x*slide,17.6+wave(t,slice,slice+.16)*3,z*slide);
+      filling.position.set((i*2-2)*(1-slide)+x*slide,17+slide+wave(t,slice,slice+.16)*3,z*slide);
       filling.scale.setScalar(1-.38*slide);
       filling.visible=dough.visible=fold<.68;
       dough.scale.z=1-.5*fold;
-      dough.scale.y=1+2*fold;
+      dough.scale.y=1+fold;
+      dough.position.y=16+dough.scale.y/2;
       piece.visible=fold>=.68;
       piece.position.y=16+wave(fold,.68,1);
     });
