@@ -69,21 +69,32 @@ players leave and the host restarts.
 ## Return Crystal
 
 Craft a Return Crystal with two amethyst shards, one Ender Pearl and a gold
-ingot. Right-click a Trailbound signpost or mine arrow to bind it. The
-tooltip shows the sign and its coordinates. Right-click a different sign
-to change the destination.
+ingot. Right-click a Trailbound signpost or mine arrow to save it and make
+it your current destination. Each crystal keeps its own list. Clicking the
+same sign again selects it without adding a duplicate.
+
+**Sneak and right-click in the air** to open the list. Use the coordinates
+to tell similar signs apart. Click **Select** to switch destinations for
+free, then close the list with **Done** or **Esc**. The crystal's tooltip
+shows the selected sign and its coordinates.
+
+![Return Crystal showing five saved signs with Pine Heath selected](../../docs/trailbound-return-list.png)
+
+Use the mouse wheel or page buttons for longer lists. To forget a sign,
+click **×** and confirm with **Delete**. Removing the selected sign leaves
+the crystal without a destination until you choose another one.
 
 Right-click in the air and keep the crystal in hand for three seconds.
 You arrive beside the sign facing it. Switch items to cancel. The sign
 must still be there, in the same dimension, with room to stand nearby.
 
-- In Survival, a successful return consumes an ordinary crystal.
+- In Survival, a successful return consumes an ordinary crystal and its list.
 - Enchant the crystal with **Bond** at an enchanting table to keep it.
   Each successful return then uses one Ender Pearl from your inventory.
 - A cancelled or failed return costs nothing. Creative players travel for free.
 
-The crystal keeps its destination when you disconnect and when the host
-restarts. Each crystal can remember a different sign.
+The list and selection survive reconnects and world restarts. Crystals
+from older worlds start with their original sign selected.
 
 ![A player arrives at a hand-drawn mountain sign with an enchanted Return Crystal](../../docs/trailbound-crystal.png)
 
@@ -197,6 +208,10 @@ Bind a crystal with Bond on a Survival client, leave the sign's chunk
 and reconnect. Check the tooltip, use the crystal and count the remaining
 pearls. Repeat after restarting the host. Disconnect during the countdown
 to check that the return is cancelled and costs nothing.
+
+Save several signs, select the first and confirm that the others remain
+after a return. Remove the selected entry and check that right-clicking
+cannot send you to a different sign until you select one.
 
 Open permissions on one Survival client and send a request from another.
 Accept the request in the open screen. Restart the host, then
