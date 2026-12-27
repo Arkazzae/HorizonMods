@@ -103,9 +103,11 @@ If the Postman or the Sack takes you, you have seven minutes to find your way ho
 
 ## [Pulse](mods/pulse)
 
-![Pulse artwork with a snow-covered valley and a luminous pulse above the mountains](docs/pulse.png)
+![Pulse 0.1.0 CPU timings, pregeneration and profiler commands, HUD and shader support](docs/pulse.png)
 
 Pulse shows frame times and server tick times side by side. Record 200 ticks with `/pulse profile start`, then use `/pulse profile report` to find expensive work. Run `/pulse pregen start 256` to prepare terrain around you.
+
+The [CPU measurements](mods/pulse#cpu-microbenchmarks) compare individual operations on an Apple M5. In-game FPS and TPS remain unmeasured.
 
 Pulse 0.1.0 [coordinates terrain uploads with Skyreach and Scarry Christmas](mods/pulse#shaders-and-distant-terrain), reports LOD activity and can time shader passes on the GPU. It also checks occlusion after camera motion, limits rebuilding after local light changes and prioritizes uploads during vertical travel. Pulse preserves graphics settings and view distances. The [optional Hi-Z and mesh controls](mods/pulse#experimental-controls-on-stock-horizon) run on the stock Horizon build `0342a42` with native mods enabled. See [installation and optional engine patches](mods/pulse#build-and-test).
 

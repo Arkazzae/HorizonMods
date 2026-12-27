@@ -1,8 +1,20 @@
 # Pulse
 
-![Pulse artwork](../../docs/pulse.png)
+![Pulse 0.1.0 CPU timings, pregeneration and profiler commands, HUD and shader support](../../docs/pulse.png)
 
 Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and prepares terrain ahead of players. Install the same version on the host and all clients. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
+
+## CPU microbenchmarks
+
+The chart compares three batches on an Apple M5 running macOS 27.0, using Rust 1.99.1 with `-O` and Horizon `0342a42`. Each bar pair uses its own Horizon baseline. Times are medians of 16 timed runs after one warm-up, with the running order alternating. The chart rounds times to hundredths of a microsecond. The ratios use the original timings.
+
+| Operation | Batch | Horizon | With Pulse | Speedup |
+| --- | --- | ---: | ---: | ---: |
+| Mark sections for rebuild | Light changed in all 215 sections of a column | 5,611.2 ns | 1,052.9 ns | 5.33× |
+| Collect LOD columns | 4,096 light edits, 64 consecutive edits per column | 7,259.2 ns | 1,253.1 ns | 5.79× |
+| Clean up server tables | 64 chunks unloaded, 3,072 entries across three tables | 124,366.9 ns | 5,238.1 ns | 23.74× |
+
+Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup took 3,189.6 ns on Horizon and 3,230.0 ns with Pulse (0.99×). Both paths include the cost of copying the tables. The section test ends before mesh construction. The [benchmark](#build-and-test) runs without rendering or ticking a world, so in-game FPS, TPS and chunk generation rates remain unmeasured.
 
 ## Read the HUD
 
