@@ -103,11 +103,11 @@ test('album item silhouettes, model variants and PNG dimensions', () => {
     }
   }
 });
-test('the 3 × 2 record board uses its wood, metal and three catch textures', () => {
+test('the record board fits one block and uses its wood and catch textures', () => {
   const board = gear.find((o) => o.shape === 'board');
   const { dims, faces } = model(board);
-  assert.equal(dims[0], 48);
-  assert.equal(dims[1], 32);
+  assert.equal(dims[0], 16);
+  assert.equal(dims[1], 16);
   const tiles = materialTiles(board);
   const used = new Set();
   for (const { uv, col } of faces) {
@@ -117,16 +117,7 @@ test('the 3 × 2 record board uses its wood, metal and three catch textures', ()
     assert.equal(tiles[name].length, 256);
     assert.equal(tiles[name][16 * v + u], col);
   }
-  for (const name of [
-    'board_oak',
-    'board_dark_oak',
-    'board_spruce',
-    'board_iron',
-    'ice_pike',
-    'christmas_carp',
-    'polar_grayling',
-  ])
-    assert.ok(used.has(name), name);
+  for (const name of ['board_oak', 'board_dark_oak', 'board_spruce', 'ice_pike']) assert.ok(used.has(name), name);
 });
 test('tackle uses the same item pixels on the model front and in the embedded PNG', () => {
   const items = [...gear.slice(3, 6), lists[0][3][0]];

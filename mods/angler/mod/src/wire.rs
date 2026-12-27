@@ -75,6 +75,7 @@ pub const FIT: u8 = 12;
 pub const REJECT: u8 = 13;
 pub const NIBBLE: u8 = 14;
 pub const LAUNCH: u8 = 15;
+pub const RECORDS: u8 = 16;
 
 impl Writer {
     pub fn setup(&mut self, s: FightSetup) {

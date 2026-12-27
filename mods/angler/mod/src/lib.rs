@@ -18,6 +18,7 @@ const MOD_ID: &str = "angler";
 mod gear;
 mod line;
 mod menu;
+mod plaque;
 mod records;
 mod reel;
 mod rng;
@@ -118,6 +119,7 @@ impl Hooks for Angler {
     }
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         server::register(r);
+        plaque::register(r);
         let mut payloads = r.payload_handlers();
         let mut view = payloads.registrar("2");
         let up = view.play_to_server_typed::<Packet>(
@@ -146,6 +148,11 @@ impl Hooks for Angler {
     }
     fn player_fish(&self, host: &mut dyn ServerHost, e: &mut PlayerFishEvent<'_>) -> Flow {
         server::hook(host, e)
+    }
+    fn player_logged_in(&self, host: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
+        if let Some(p) = host.player(e.player) {
+            server::show_records(host, &[p])
+        }
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         server::left(e.player)
@@ -199,6 +206,7 @@ impl Hooks for Angler {
         _: &mut dyn ClientHost,
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
-        client::reset()
+        client::reset();
+        plaque::reset()
     }
 }

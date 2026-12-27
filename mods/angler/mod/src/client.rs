@@ -50,6 +50,9 @@ pub fn closed() {
 pub fn receive(bytes: &[u8]) -> Option<()> {
     let mut r = Reader(bytes);
     let tag = r.u8()?;
+    if tag == RECORDS {
+        return crate::plaque::receive(r.0);
+    }
     let mut ui = UI.lock().unwrap();
     match tag {
         BOOK | BOARD | BENCH => {

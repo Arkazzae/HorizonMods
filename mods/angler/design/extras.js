@@ -159,12 +159,17 @@ function buildGear(kind, v) {
     }
 }
 
-// Three hanging signs in the same 48 × 32 footprint as MCC's trophy board.
-// These entries illustrate the layout, without loading a player's save.
-const boardRows = [
-  ['ice_pike', 'Nilo', '112'],
-  ['christmas_carp', 'Inga', '86'],
-  ['polar_grayling', 'Otto', '51'],
+// One record on a one-block wall plaque. The game draws the current record.
+// The gallery shows a sample, without loading a player's save.
+const boardSample = ['ice_pike', 'Nilo', '112 cm'];
+// Boxes in block pixels with the wall at z = 0, shared with the block model.
+const boardBoxes = [
+  [[1, 1, 0], [15, 15, 1], 'board_spruce'],
+  [[0, 0, 0], [16, 1, 2], 'board_dark_oak'],
+  [[0, 15, 0], [16, 16, 2], 'board_dark_oak'],
+  [[0, 1, 0], [1, 15, 2], 'board_dark_oak'],
+  [[15, 1, 0], [16, 15, 2], 'board_dark_oak'],
+  [[2, 2, 1], [14, 6, 2], 'board_oak'],
 ];
 function woodGrain(seed, palette) {
   const rand = rnd(seed);
@@ -183,61 +188,22 @@ const boardTiles = {
   board_oak: woodGrain(106, ['#ab783f', '#c2904c', '#d19e59', '#dda961', '#e8bd78']),
   board_spruce: woodGrain(47, ['#4c3019', '#6e4726', '#79512f', '#8b6036', '#976c40']),
   board_dark_oak: woodGrain(76, ['#29190f', '#3a2416', '#452c1c', '#523622', '#61412a']),
-  board_iron: woodGrain(91, ['#292830', '#40404b', '#50525e', '#656875', '#8c8d96']),
-  ...Object.fromEntries(boardRows.map(([id]) => [id, pixels[id]])),
+  [boardSample[0]]: pixels[boardSample[0]],
 };
 
 function buildRecordBoard(patch) {
   const cells = new Map();
   const key = (x, y, z) => x + 64 * y + 4096 * z;
-  const oak = 'board_oak',
-    spruce = 'board_spruce',
-    dark = 'board_dark_oak',
-    iron = 'board_iron';
-  function beam(x, y, z, w, h, d, material, across = false) {
-    for (let i = x; i < x + w; i++)
-      for (let j = y; j < y + h; j++)
-        for (let k = z; k < z + d; k++) cells.set(key(i, j, k), { at: [i, j, k], material, across });
-  }
-  // The recessed backing and raised rim share a flush wall face.
-  beam(2, 1, 0, 44, 25, 2, dark);
-  for (const x of [1, 44]) beam(x, 1, 0, 3, 25, 4, spruce, true);
-  for (const y of [0, 25]) {
-    beam(0, y, 0, 48, 2, 5, spruce);
-    beam(1, y === 0 ? 0 : 26, 0, 46, 1, 4, dark);
-  }
-  for (const x of [2, 43]) {
-    for (const y of [0, 24]) {
-      beam(x, y, 0, 3, 3, 5, iron);
-      beam(x + 1, y + 1, 5, 1, 1, 1, '#a7a9ac');
-    }
-  }
-  // Edge-on link through the eye of each broad iron link.
-  for (const x of [7, 38]) {
-    beam(x, 26, 1, 3, 1, 3, iron);
-    beam(x, 27, 2, 3, 1, 1, iron);
-    beam(x, 28, 2, 1, 2, 1, iron);
-    beam(x + 2, 28, 2, 1, 2, 1, iron);
-    beam(x, 30, 2, 3, 1, 1, iron);
-    beam(x + 1, 29, 1, 1, 3, 1, iron);
-    beam(x + 1, 29, 3, 1, 3, 1, iron);
-    beam(x + 1, 31, 2, 1, 1, 1, iron);
-    beam(x + 1, 29, 2, 1, 1, 1, iron);
-  }
-  for (let i = 0; i < 3; i++) {
-    const y = 18 - i * 8;
-    beam(4, y, 2, 40, 7, 2, oak);
-    // Shadowed recess for a mounted catch and a strip of light oak for the score.
-    beam(5, y, 3, 10, 7, 1, spruce);
-    beam(6, y, 3, 8, 7, 1, dark);
-    for (const x of [4, 43]) beam(x, y + 3, 4, 1, 1, 1, iron);
-  }
+  for (const [from, to, material] of boardBoxes)
+    for (let i = from[0]; i < to[0]; i++)
+      for (let j = from[1]; j < to[1]; j++)
+        for (let k = from[2]; k < to[2]; k++) cells.set(key(i, j, k), { at: [i, j, k], material });
   const axes = [
     [1, 0, 0],
     [0, 1, 0],
     [0, 0, 1],
   ];
-  for (const { at, material, across } of cells.values()) {
+  for (const { at, material } of cells.values()) {
     for (let axis = 0; axis < 3; axis++)
       for (const sign of [-1, 1]) {
         const normal = mul3(axes[axis], sign);
@@ -246,8 +212,8 @@ function buildRecordBoard(patch) {
           b = axes[(axis + 2) % 3];
         const u = at[axis === 0 ? 2 : 0] % 16,
           v = 15 - (at[axis === 1 ? 2 : 1] % 16);
-        const uv = boardTiles[material] ? [material, across ? v : u, across ? u : v] : null;
-        const color = uv ? boardTiles[material][16 * uv[2] + uv[1]] : material;
+        const uv = [material, u, v];
+        const color = boardTiles[material][16 * v + u];
         patch(add3(at, mul3(normal, 0.5)), a, b, color, uv);
       }
   }
@@ -256,22 +222,13 @@ function buildRecordBoard(patch) {
   // The original MCC fishing HUD stores one 5-bit row per base32 digit.
   const glyphs = {
     N: 'hhpljhh',
-    I: 'e44444e',
-    O: 'ehhhhhe',
     i: '4044444',
     l: '8888884',
     o: '00ehhhe',
-    n: '00mphhh',
-    g: '00fhhhf1e',
-    a: '00e1fhf',
-    t: '88s8884',
     c: '00ehghe',
     m: '00qllll',
     1: '4c4444e',
     2: 'eh1248v',
-    5: 'vggu1he',
-    6: '68guhhe',
-    8: 'ehhehhe',
   };
   function lettering(text, x, top, size) {
     for (const ch of text) {
@@ -285,36 +242,34 @@ function buildRecordBoard(patch) {
       });
       const left = Math.min(...strokes.map(([k]) => k));
       for (const [k, j] of strokes) {
-        patch([x + (k - left) * size, top - j * size, 3.52], [size, 0, 0], [0, size, 0], '#29190e');
+        patch([x + (k - left) * size, top - j * size, 1.52], [size, 0, 0], [0, size, 0], '#29190e');
       }
       x += (Math.max(...strokes.map(([k]) => k)) - left + 2) * size;
     }
   }
-  boardRows.forEach(([fish, name, score], i) => {
-    const y = 21 - i * 8;
-    lettering(name, 15.85, y + 1.55, 0.515);
-    lettering(score + ' cm', score.length === 3 ? 28.2 : 30.9, y + 1.35, 0.45);
-    const sprite = boardTiles[fish];
-    sprite.forEach((color, index) => {
-      if (!color) return;
-      const u = index % 16,
-        v = index >> 4;
-      const center = [9.5 + (u - 7.5) * 0.57, y + (8 - v) * 0.57, 4.1];
-      patch(center, [0.57, 0, 0], [0, 0.57, 0], color, [fish, u, v]);
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        if (u + dx >= 0 && u + dx < 16 && sprite[index + dx - 16 * dy]) continue;
-        patch(
-          add3(center, [dx * 0.285, dy * 0.285, -0.3]),
-          [-dy * 0.57, dx * 0.57, 0],
-          [0, 0, 0.6],
-          shadeHex(color, 0.65),
-        );
-      }
-    });
+  const [fish, name, score] = boardSample;
+  lettering(name, 5.9, 5.1, 0.2);
+  lettering(score, 5.3, 3.3, 0.2);
+  const sprite = boardTiles[fish];
+  sprite.forEach((color, index) => {
+    if (!color) return;
+    const u = index % 16,
+      v = index >> 4;
+    const center = [7.5 + (u - 7.5) * 0.5, 9.5 + (8 - v) * 0.5, 1.1];
+    patch(center, [0.5, 0, 0], [0, 0.5, 0], color, [fish, u, v]);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      if (u + dx >= 0 && u + dx < 16 && sprite[index + dx - 16 * dy]) continue;
+      patch(
+        add3(center, [dx * 0.25, dy * 0.25, -0.3]),
+        [-dy * 0.5, dx * 0.5, 0],
+        [0, 0, 0.6],
+        shadeHex(color, 0.65),
+      );
+    }
   });
 }

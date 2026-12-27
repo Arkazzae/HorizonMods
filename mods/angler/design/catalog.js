@@ -412,8 +412,8 @@ const gear = [
   {
     name: 'Tablica rekordów',
     shape: 'board',
-    note: 'Trzy dębowe tabliczki w świerkowej ramie. Przy każdej rybie widać imię rekordzisty i długość połowu. Wyniki są przykładowe.',
-    material: 'Dąb, świerk i żelazo',
+    note: 'Świerkowa tablica na jeden blok z dębową tabliczką. Pokazuje rekordową rybę, imię łowcy i długość połowu. Wynik jest przykładowy.',
+    material: 'Dąb i świerk',
     use: 'Rekordy świata',
   },
   {
