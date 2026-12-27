@@ -14,7 +14,6 @@
 {"bone":"neck","target":"rotation","keyframes":[{"timestamp":0,"target":[74,40,0],"interpolation":"linear"}]},
 {"bone":"head","target":"rotation","keyframes":[{"timestamp":0,"target":[-66,34,0],"interpolation":"linear"}]},
 {"bone":"head","target":"position","keyframes":[{"timestamp":0,"target":[0,-0.6,0],"interpolation":"linear"}]},
-{"bone":"tongue","target":"scale","keyframes":[{"timestamp":0,"target":[0,0,0],"interpolation":"linear"}]},
 {"bone":"ear_left","target":"rotation","keyframes":[{"timestamp":0,"target":[0,0,0],"interpolation":"linear"},{"timestamp":3.6,"target":[0,0,0],"interpolation":"linear"},{"timestamp":3.6167,"target":[22,0,0],"interpolation":"linear"},{"timestamp":3.7833,"target":[22,0,0],"interpolation":"linear"},{"timestamp":3.8,"target":[0,0,0],"interpolation":"linear"},{"timestamp":6,"target":[0,0,0],"interpolation":"linear"}]},
 {"bone":"tail","target":"rotation","keyframes":[{"timestamp":0,"target":[24,0,-98],"interpolation":"linear"}]},
 {"bone":"tail","target":"position","keyframes":[{"timestamp":0,"target":[0,4.6,1],"interpolation":"linear"}]},

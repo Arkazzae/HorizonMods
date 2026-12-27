@@ -216,3 +216,16 @@ fn animals_keep_their_gear_and_natural_colours() {
         assert_eq!(deer.texture(i, true), "entity/reindeer_glow");
     }
 }
+
+#[test]
+fn husky_mouth_stays_within_the_muzzle() {
+    let dog = &husky::HUSKY;
+    let jaw = &dog.bones[dog.bone("jaw").unwrap()];
+    assert_eq!(jaw.parent, Some(dog.bone("head").unwrap() as u16));
+    let chin = &jaw.cubes[0];
+    let mouth = &jaw.cubes[1];
+    assert!(mouth.from[1] < chin.to[1]);
+    assert!(mouth.to[2] < chin.to[2]);
+    assert!(mouth.from[0] > chin.from[0] && mouth.to[0] < chin.to[0]);
+    assert!(dog.bone("tongue").is_none());
+}

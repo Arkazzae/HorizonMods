@@ -42,7 +42,9 @@ for(const [name,[d,m,l,h]] of Object.entries(dogs)){
   const cheeks=pixels(p,'mmmmmlm','mlmmmmd','mmlmmdh','lmmlmhs','mlhhssw','hsswwww','swwwwws');
   const flank=pixels(p,'mmlmmmmlmmmmml','mdmmmmmmmmmlmm','mmmmlmmmdmmmmm','lmmmmlmmlmmmlh',
     'hllmmllhlmlhhs','shhhllshhhswww','wwsshswwswwwww','wwwwwwwwwwwwss');
-  atlas(name,4,4,[fur,white,gear(0),mask,ink,shades('ab5058','cb6867','e38880'),
+  // Only the inside of the open jaw shows the tongue.
+  const mouth=pixels({k:'29212a',t:'974e55',s:'753a45'},'kkkk','kssk','kttk','kkkk');
+  atlas(name,4,4,[fur,white,gear(0),mask,ink,mouth,
     pixels(p,'ddd','did','mim'),gear(1),gear(2),gear(3),gear(4),cheeks,flank,
     pixels(p,'mlhl','lhll','hssw','ssww','wwww'),shades('84817f','b3aeab','d5d1cc')]);
 }

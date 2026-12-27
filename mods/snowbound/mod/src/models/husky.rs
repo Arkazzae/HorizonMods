@@ -10,8 +10,8 @@ pub static HUSKY: Model = Model {
     skins: &["black", "grey", "red", "white", "cream", "chocolate", "silver"],
     quads: 312,
     options: &[
-        Choice { name: "harness", on: false, bones: &[23] },
-        Choice { name: "kerchief", on: false, bones: &[24] },
+        Choice { name: "harness", on: false, bones: &[22] },
+        Choice { name: "kerchief", on: false, bones: &[23] },
         Choice { name: "boots", on: false, bones: &[9, 10, 11, 12] },
     ],
     clips: &[
@@ -46,7 +46,7 @@ pub static HUSKY: Model = Model {
         Face { paint: 2, cut: Cut::Tiled }, // dzianka_husky
         Face { paint: 3, cut: Cut::Window([0.0, 0.0, 8.0, 7.0]) }, // twarz_husky_ciemna
         Face { paint: 4, cut: Cut::Tiled }, // kopyto
-        Face { paint: 5, cut: Cut::Tiled }, // jezyk
+        Face { paint: 5, cut: Cut::Window([0.0, 0.0, 4.0, 4.0]) }, // inner mouth
         Face { paint: 6, cut: Cut::Window([0.0, 0.0, 3.0, 3.0]) }, // skora_nietoperza
         Face { paint: 7, cut: Cut::Tiled }, // wstega
         Face { paint: 8, cut: Cut::Tiled }, // mosiadz
@@ -119,11 +119,9 @@ pub static HUSKY: Model = Model {
             Cube { from: [0.925, 17.1, 11.825], to: [3.075, 18.27, 12.055], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
             Cube { from: [-3.075, 17.1, 11.825], to: [-0.925, 18.27, 12.055], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
-        Bone { name: "jaw", parent: Some(14), pivot: [0.0, 14.76, 11.2], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-1.575, 14.17, 11.03], to: [1.575, 15.21, 14.73], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
-        ] },
-        Bone { name: "tongue", parent: Some(16), pivot: [0.0, 14.8, 14.8], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
-            Cube { from: [-0.86, 15.0, 14.0], to: [0.86, 15.23, 15.68], grow: 0.0, faces: [5, 5, 5, 5, 5, 5] },
+        Bone { name: "jaw", parent: Some(14), pivot: [0.0, 15.0, 11.48], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-1.64, 14.08, 11.22], to: [1.64, 14.82, 14.86], grow: 0.0, faces: [4, 1, 1, 1, 1, 1] },
+            Cube { from: [-1.58, 14.79, 11.38], to: [1.58, 15.12, 14.81], grow: 0.0, faces: [5, 4, 4, 4, 4, 4] },
         ] },
         Bone { name: "ear_left", parent: Some(14), pivot: [2.6, 20.8, 8.38], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, -8.0], cubes: &[
             Cube { from: [1.3, 20.55, 7.605], to: [3.9, 23.55, 9.155], grow: 0.0, faces: [0, 0, 0, 0, 6, 0] },
@@ -136,10 +134,10 @@ pub static HUSKY: Model = Model {
         Bone { name: "tail", parent: Some(0), pivot: [0.0, 13.2, -6.4], shift: [0.0, 0.0, 0.0], turn: [-34.0, 0.0, 0.0], cubes: &[
             Cube { from: [-1.625, 12.26, -8.34], to: [1.625, 18.11, -5.04], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
-        Bone { name: "tail1", parent: Some(20), pivot: [0.0, 17.6, -6.69], shift: [0.0, 0.0, 0.0], turn: [58.0, 0.0, 0.0], cubes: &[
+        Bone { name: "tail1", parent: Some(19), pivot: [0.0, 17.6, -6.69], shift: [0.0, 0.0, 0.0], turn: [58.0, 0.0, 0.0], cubes: &[
             Cube { from: [-1.9, 16.87, -8.59], to: [1.9, 22.01, -4.79], grow: 0.0, faces: [0, 0, 0, 0, 0, 0] },
         ] },
-        Bone { name: "tail2", parent: Some(21), pivot: [0.0, 21.5, -6.69], shift: [0.0, 0.0, 0.0], turn: [69.0, 0.0, 0.0], cubes: &[
+        Bone { name: "tail2", parent: Some(20), pivot: [0.0, 21.5, -6.69], shift: [0.0, 0.0, 0.0], turn: [69.0, 0.0, 0.0], cubes: &[
             Cube { from: [-1.725, 20.87, -8.455], to: [1.725, 25.01, -4.925], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
         ] },
         Bone { name: "harness", parent: Some(0), pivot: [0.0, 12.0, 2.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
