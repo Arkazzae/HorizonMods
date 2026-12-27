@@ -12,6 +12,7 @@ pub fn settings() -> Vec<SettingSpec> {
         SettingSpec::toggle("hud", "setting.pulse.hud", true),
         SettingSpec::toggle("shader_lod", "setting.pulse.shader_lod", true),
         SettingSpec::toggle("shader_runs", "setting.pulse.shader_runs", true),
+        SettingSpec::toggle("shader_gpu", "setting.pulse.shader_gpu", true),
         SettingSpec::toggle("shader_profile", "setting.pulse.shader_profile", false),
         SettingSpec::toggle("hiz", "setting.pulse.hiz", false),
         SettingSpec::toggle("worker_priority", "setting.pulse.worker_priority", false),
@@ -47,6 +48,7 @@ impl Client {
     pub fn configure(&self, host: &dyn ClientHost) {
         for (setting, flag) in [
             ("shader_lod", &crate::integration::SHADER_LOD),
+            ("shader_gpu", &crate::shaders::ENABLED),
             ("shader_runs", &crate::integration::SHADER_RUNS),
             ("gpu_probe", &crate::rendering::GPU),
             ("incremental", &crate::rendering::INCREMENTAL),

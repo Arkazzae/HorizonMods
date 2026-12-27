@@ -6,6 +6,7 @@ mod metrics;
 mod pregen;
 pub mod rendering;
 mod server;
+pub mod shaders;
 pub mod terrain;
 pub mod visibility;
 

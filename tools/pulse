@@ -26,6 +26,9 @@ case ${1:-pack} in
   test)
     if [[ ! -f .horizon/sdk/build ]]; then package; fi
     cargo +1.99.1 test --lib --locked
+    mkdir -p target
+    rustc +1.99.1 --edition 2024 --test ../tests/shaders.rs -o target/shader-tests
+    target/shader-tests
     ;;
   pack) package ;;
   bench) python3 ../engine/compare.py "${2:?supply the pinned Horizon source checkout}" ;;

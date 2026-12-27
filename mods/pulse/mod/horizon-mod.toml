@@ -108,3 +108,10 @@ bindings = [
   { name = "posed", ty = "u32", value = "posed" },
   { name = "kind", ty = "EntityKind", value = "kind" },
 ]
+
+[[native.mixin]]
+id = "shader_snapshot"
+target = "horizon_client::game::native_shaders::validate_pack_snapshot"
+kind = "RETURN"
+helper = "src/native/shader_snapshot.rs"
+bindings = [{ name = "value", ty = "std::result::Result<Pack, (String, bool)>", value = "$value" }]

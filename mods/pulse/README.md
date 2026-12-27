@@ -4,6 +4,23 @@
 
 Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and prepares terrain ahead of players. Install the same version on the host and all clients. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
 
+## In-game GPU test
+
+On an Apple M5, Skyreach averaged **29.44 → 30.84 FPS** (+4.8%) over two runs per build. GPU time fell from 33.92 to 32.37 ms per frame. The first Scarry Christmas comparison had substantially more background work on the older build. Its FPS difference includes that change in load.
+
+Each row compares [the previous Pulse 0.1.0](https://github.com/Arkazzae/HorizonMods/tree/361f702609d2296ada9c4fb4a6d2c7af1040c012/mods/pulse) with the GPU update. Both sides include Pulse. The second run reverses the order of the builds for each pack.
+
+| Pack | Run | FPS | Mean frame (ms) | P95 frame (ms) | Mean GPU (ms) | FPS change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Skyreach | 1 | 29.46 → 31.01 | 33.95 → 32.25 | 37.61 → 36.07 | 33.89 → 32.20 | +5.3% |
+| Skyreach | 2 | 29.42 → 30.67 | 33.99 → 32.60 | 37.12 → 36.38 | 33.94 → 32.55 | +4.3% |
+| Scarry Christmas | 1 | 23.94 → 30.73 | 41.78 → 32.54 | 68.41 → 38.47 | 41.73 → 32.50 | +28.4% |
+| Scarry Christmas | 2 | 29.64 → 31.03 | 33.74 → 32.23 | 39.45 → 37.84 | 33.68 → 32.19 | +4.7% |
+
+- Stock Horizon `0342a42`, optimized native mods, macOS 27, Metal, offscreen client and integrated server. Native 2560×1440, no VSync, frame generation or dynamic resolution. Render and simulation distance 12 chunks, full LOD at 48. Both builds used the same Skyreach and MerryChristmasCraft binaries, with matching inline WGSL initializers for Metal. The timed Skyreach snapshot predates the new snow banks. A separate compatibility run with Skyreach `634fc27` loaded all 30 shader passes and full LOD at 48.
+- Restore the same copy of `merrychristmascraft:island` (seed 24, 215 sections high) at time 6000, clear weather. Warm up by flying both ways. Measure 8 seconds at (0, 1028, −72), 12 seconds to (0, 1132, 72) and 12 seconds back, with pitch 26° and yaw 0° outbound, 180° returning. Take screenshots and GPU pass samples outside the timed intervals.
+- FPS is total frames divided by total frame time. P95 uses all frames in a run. These are measurements of one route on one machine. Both builds logged the same missing MCC `bauble_cap` sprite. Other worlds, hardware and ray tracing need separate tests.
+
 ## CPU microbenchmarks
 
 The chart records the [previous Pulse build](https://github.com/Arkazzae/HorizonMods/tree/3a014c9d3f7e8fc2981ddd406db256a3b9563d65/mods/pulse). It compares four operations on an Apple M5 running macOS 27.0, using Rust 1.99.1 with `-O` and Horizon `0342a42`. Each bar pair uses its own Horizon baseline. Times are medians of 16 timed runs after one warm-up, with the running order alternating. The chart rounds times to hundredths of a microsecond. The ratios use the original timings.
@@ -95,7 +112,7 @@ Pulse works independently of Horizon's built-in `/pregen` switch. Use one genera
 
 ## Rendering and server work
 
-Pulse leaves graphics, simulation distance and render distance unchanged. Settings in **Options → Mods → Config → Pulse** control the HUD, five standard optimizations, the GPU profiler and three experimental options. The profiler and the experiments default to off. The retired adaptive settings and `/pulse view` have no effect. Skyreach's independent distant terrain settings still apply.
+Pulse leaves graphics, simulation distance and render distance unchanged. Settings in **Options → Mods → Config → Pulse** control the HUD, six standard optimizations, the GPU profiler and three experimental options. The profiler and the experiments default to off. The retired adaptive settings and `/pulse view` have no effect. Skyreach's independent distant terrain settings still apply.
 
 - **GPU occlusion checks on camera motion** give Horizon's occlusion system another chance to find hidden terrain after a turn of 45° horizontally or 35° vertically, a 12-block climb or drop, or 24 blocks of horizontal travel. This happens at most once per 12 frames when the previous hidden share was below 10%. The original rendering path still decides whether the device, scene and draw count qualify. The flag is restored after the draw, including on an error. A probe costs GPU time in an open scene.
 - **Incremental light remeshing** compares incoming light with the column after pending local light edits have run. It skips unchanged sections and leaves a fully repeated packet out of the decoder. Up to eight changed sections use exact two-block mesh borders, even in a tall packet. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. The ninth change switches to [packed decoding](#repeated-light-packets). Unexpected channel lengths fall back to Horizon's decoder. Dense packets, custom section geometry and custom tint callbacks use conservative remesh masks. Turning this setting off restores the stock layer decoder.
@@ -106,6 +123,10 @@ Pulse leaves graphics, simulation distance and render distance unchanged. Settin
 
 These features run on the stock Horizon build. Pulse checks the running pack's manifest name each frame. Both **Skyreach** and **Scarry Christmas** work with their normal and ray-tracing variants. Neither pack is required.
 
+- **Optimize Skyreach and Scarry Christmas on GPU** is on by default. Change `shader_gpu` and reload the pack or restart the client. On Horizon's loading worker, Pulse checks the validated pack ID, version, shared code and individual file revisions before changing WGSL in memory. It leaves the installed files and manifest untouched. An unknown revision keeps its original code.
+  - Terrain and far tiles check whether water or vegetation moves before calculating wind and weather. Above the highest possible cloud shadow the shader skips both shadow texture reads. Distant reflections check the end of the pack's own fade before decoding the surface.
+  - Fog reuses noise at the same point along a ray. The 4×4 filter evaluates all 16 taps in the original order, skipping the ambient occlusion read for sky pixels that never use it. The sample positions, step counts, LOD coverage and render distances stay unchanged.
+  - On macOS, Pulse also inlines the two known aggregate initializers in the standard packs to avoid Metal rejecting their global constructors. This compatibility fix remains active with `shader_gpu` off. It requires both original lighting files, so it leaves custom lighting and ray tracing variants alone.
 - **Faster entity lighting setup for Skyreach and Scarry Christmas** appends material IDs in draw order when the previous model ends before the new geometry. Pulse checks the CPU and GPU posed vertex streams separately. Overlapping ranges and stale marks go through Horizon's full search. The setting is on by default. Other packs use Horizon's normal path.
 - **Coordinate terrain and LOD uploads** reserves time for pending distant tiles when one of these packs is active and the last frame took at least 8 ms of CPU encoding. It caps the automatic near queue at 1.5 ms on that frame. This can move some uploads to later frames. It leaves manual budgets, immediate batches, joins, teleports and queues of 128 or more sections alone. It never removes queued meshes, changes shader options or moves the LOD boundary.
 - **GPU timing for Skyreach and Scarry Christmas** asks Horizon to time shader passes while the Pulse HUD is enabled. It keeps Horizon's sampling interval and any existing F3 or capture timing. After the first samples, the GPU line shows the pass with the highest median time, in milliseconds. The line stays hidden if timestamp queries are unavailable or the pack has no readings. Timing adds overhead, so turn it off after a diagnosis.
@@ -149,6 +170,8 @@ tools/pulse pack
 tools/pulse test
 tools/pulse bench /path/to/horizon-at-0342a42
 ```
+
+The shader regression tests use the Skyreach sources in this checkout. They verify the filter order, animation gates, file revision guards and Metal fallback. An intentional change to those shaders needs a review of the corresponding Pulse revision markers.
 
 The script copies the shared settings module, fetches the pinned SDK as needed and checks the package. This CLI writes the source archive before reporting that native replacements need the launcher. The pack step accepts only that specific diagnostic and validates a freshly written archive. Copy `dist/pulse.hmod` into the instance's `horizon-native-mods` folder, replacing any older Pulse. Enable and build native mods in the launcher. For a separate local test installation, `tools/pulse native` calls the launcher's native builder. Dedicated hosts need a [native server export](https://github.com/horizon-rust/horizon/blob/0342a42bd8279d6d5ba4b06ef6f3271b797f5667/docs/modding/src/how-to/native-mods/12-standalone-server-export.md) with Pulse. Each of the eight fingerprinted overrides needs exclusive access to its function. Review and recompile them before updating Horizon.
 

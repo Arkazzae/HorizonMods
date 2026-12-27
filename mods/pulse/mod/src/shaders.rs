@@ -1,0 +1,210 @@
+//! Specialize only known shader revisions, once, on Horizon's pack worker.
+//! The far terrain uses the same pack as near terrain. No changes to mesh
+//! coverage, sampling locations, precision, frame history or pack options.
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+pub static ENABLED: AtomicBool = AtomicBool::new(true);
+type Files = BTreeMap<String, Vec<u8>>;
+
+pub fn prepare(id: &str, version: &str, files: &mut Files) -> usize {
+    specialize(
+        id,
+        version,
+        files,
+        ENABLED.load(Ordering::Relaxed),
+        cfg!(target_os = "macos"),
+    )
+}
+
+// FNV-1a is a revision marker, not a trust check. In addition to the file
+// revision, require every anchor exactly once before committing the change.
+fn revision(data: &[u8]) -> u64 {
+    data.iter().fold(0xcbf29ce484222325, |hash, &b| {
+        (hash ^ u64::from(b)).wrapping_mul(0x100000001b3)
+    })
+}
+
+fn source<'a>(files: &'a Files, path: &str, expected: u64) -> Option<&'a str> {
+    let data = files.get(path)?;
+    if revision(data) != expected {
+        return None;
+    }
+    std::str::from_utf8(data).ok()
+}
+
+fn once(text: &str, old: &str, new: &str) -> Option<String> {
+    let (a, b) = text.split_once(old)?;
+    if b.contains(old) {
+        return None;
+    }
+    Some(format!("{a}{new}{b}"))
+}
+
+fn edit(files: &mut Files, path: &str, expected: u64, apply: fn(&str) -> Option<String>) -> usize {
+    let Some(text) = source(files, path, expected).and_then(apply) else {
+        return 0;
+    };
+    files.insert(path.into(), text.into_bytes());
+    1
+}
+
+fn specialize(id: &str, version: &str, files: &mut Files, enabled: bool, metal: bool) -> usize {
+    if version != "0.1.0" {
+        return 0;
+    }
+    let Some(shared) = files.get("common.wgsl") else {
+        return 0;
+    };
+    let (vertex, mist, light) = match (id, revision(shared)) {
+        // Keep the vertex revision paired with its weather and snow helpers.
+        ("skyreach", 0x19d7d50215fc927b) => {
+            (0x048e911db8509523, 0x6360680e01e1c32b, 0xd9c05064f4e9b61f)
+        }
+        ("skyreach", 0xb69e93bcc19b8b65) => {
+            (0x92554cb5ecad7c9d, 0x6360680e01e1c32b, 0xd9c05064f4e9b61f)
+        }
+        ("merry_christmas_craft", 0x0e759b54704c47c3) => {
+            (0x1dc8e5daadcf4388, 0x729f72c48f0f97f8, 0xadf0a0a38b89c2b8)
+        }
+        _ => return 0,
+    };
+    let mut count = 0;
+    // Keep Metal compatibility independent of the optional optimizations.
+    if metal && inline_initializers(files, light).is_some() {
+        count += 2;
+    }
+    if enabled {
+        count += edit(files, "vertex.wgsl", vertex, weather);
+        count += edit(files, "post/mist.wgsl", mist, mist_samples);
+        count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
+        count += edit(files, "post/compose.wgsl", 0x7a2585be5026d7c0, compose);
+        if source(files, "sky_dome.wgsl", 0xbf4ebeea94afea87).is_some() {
+            count += edit(files, "cloud_shade.wgsl", 0xdc0d670287200884, cloud_shade);
+        }
+    }
+    count
+}
+
+// Apple Metal rejects global constructors for these two aggregate literals.
+// Take the exact constructors from this revision (Traced differs by pack).
+// Change both consumers together or leave both alone.
+fn inline_initializers(files: &mut Files, expected: u64) -> Option<()> {
+    let mut light = source(files, "light.wgsl", expected)?.to_owned();
+    let mut rays = source(files, "lamp_rays.wgsl", 0x0308ca7179445ba4)?.to_owned();
+    for (name, ty) in [("NO_SOURCE", "Source"), ("NO_RAYS", "Traced")] {
+        let prefix = format!("const {name}: {ty} = ");
+        let line = light.lines().find(|line| line.starts_with(&prefix))?;
+        let literal = line.strip_prefix(&prefix)?.strip_suffix(';')?;
+        rays = rays.replace(name, literal);
+        light = once(&light, line, "")?.replace(name, literal);
+    }
+    files.insert("light.wgsl".into(), light.into_bytes());
+    files.insert("lamp_rays.wgsl".into(), rays.into_bytes());
+    Some(())
+}
+
+// A static vertex, including far tiles and shadow casters, needs no weather.
+// Water and foliage retain the original displacement and distance tests.
+fn weather(text: &str) -> Option<String> {
+    let body = once(text, "    let h = heavens();\n", "")?;
+    let body = once(
+        &body,
+        "        let high = swell(",
+        "        let h = heavens();\n        let high = swell(",
+    )?;
+    once(
+        &body,
+        "    let outside = smoothstep(",
+        "    let h = heavens();\n    let outside = smoothstep(",
+    )
+}
+
+// At or beyond the endpoint of the existing reflection fade, share is
+// exactly zero. Reject before fetching the surface and unpacking its normal.
+fn mirror(text: &str) -> Option<String> {
+    let body = once(
+        text,
+        "    let position = view_position(uv, depth);\n    let far = length(position);\n",
+        "",
+    )?;
+    once(
+        &body,
+        "    let surface = surface_at(",
+        "    let position = view_position(uv, depth);\n    let far = length(position);\n    if far >= 70.0 { return vec4<f32>(0.0); }\n    let surface = surface_at(",
+    )
+}
+
+// sky_dome stores a weighted mean of 14 non-negative midpoint heights,
+// at most 13.5/14 of layer.y. Even after half-float storage and filtering,
+// 2.1 * layer.y comfortably bounds twice the mean. Above that bound
+// pow(max(seen.x, 1e-3), 0) is one for both shadow maps.
+fn cloud_shade(text: &str) -> Option<String> {
+    let line = "    let over = position.y + frame.camera_position.y - climate[C_CLOUDS].x;";
+    let body = once(text, line, "")?;
+    let gate = "    if strength <= 0.0 { return 1.0; }";
+    once(
+        &body,
+        gate,
+        &format!(
+            "{gate}\n{line}\n    if over > max(2.1 * climate[C_CLOUDS].y, 2.0) {{ return 1.0; }}"
+        ),
+    )
+}
+
+fn mist_samples(text: &str) -> Option<String> {
+    let body = once(
+        text,
+        "        if height > 0.0 && low.w > 0.0 {\n            thickness += 0.07 * height * height * drifting(p, wind) * length_here;",
+        "        let dense = height > 0.0 && low.w > 0.0;\n        var drift = 0.0;\n        if dense {\n            drift = drifting(p, wind);\n            thickness += 0.07 * height * height * drift * length_here;",
+    )?;
+    // The hoarfrost contribution is multiplied by lowland. Retain the
+    // background scatter (0.4) even where the frost is zero.
+    once(
+        &body,
+        "                    let hoar = exp(-abs(p.y - shape.x) * 0.055) * lowland * drifting(p, wind);",
+        "                    var hoar = 0.0;\n                    if lowland > 0.0 {\n                        if !dense { drift = drifting(p, wind); }\n                        hoar = exp(-abs(p.y - shape.x) * 0.055) * lowland * drift;\n                    }",
+    )
+}
+
+// Expose the 16 independent depth, mist and AO reads to the GPU compiler.
+// Retain the original row-major sum, including the epsilon at each tap.
+// The sky never consumes nook shade. Mist still contributes there.
+fn compose(text: &str) -> Option<String> {
+    let start = "    for (var i = 0; i < 16; i += 1) {\n        let o = vec2<f32>(f32(i & 3), f32(i >> 2u)) - 1.0;\n";
+    let (before, tail) = text.split_once(start)?;
+    let (tap, after) = tail.split_once("    }\n    return Air(")?;
+    unroll(before, tap, after)
+}
+
+fn unroll(before: &str, tap: &str, after: &str) -> Option<String> {
+    use std::fmt::Write;
+    let tap = once(tap, "if nooks {", "if nooks && depth > 0.0 {")?;
+    // Keep the tap in a function so that Naga's override pass never
+    // introduces folded vector constants into nested blocks twice.
+    let tap = once(&tap, "sum +=", "*sum +=")?;
+    let tap = once(&tap, "nook +=", "*nook +=")?;
+    let tap = once(&tap, "weights +=", "*weights +=")?;
+    let (header, air) = before.split_once("fn air_at(")?;
+    let mut result = format!(
+        "{header}fn pulse_air_tap(
+    x: f32, y: f32, corner: vec2<f32>, f: vec2<f32>, here: f32, size: vec2<f32>, depth: f32,
+    sum: ptr<function, vec4<f32>>, nook: ptr<function, f32>, weights: ptr<function, f32>
+) {{
+        let o = vec2<f32>(x, y);
+{tap}}}
+
+fn air_at({air}"
+    );
+    for y in -1..=2 {
+        for x in -1..=2 {
+            writeln!(
+                result,
+                "    pulse_air_tap({x}.0, {y}.0, corner, f, here, size, depth, &sum, &nook, &weights);"
+            ).ok()?;
+        }
+    }
+    result.push_str("    return Air(");
+    result.push_str(after);
+    Some(result)
+}

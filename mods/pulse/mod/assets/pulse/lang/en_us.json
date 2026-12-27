@@ -4,6 +4,7 @@
   "setting.pulse.visibility": "Fast deferred section visibility",
   "setting.pulse.shader_lod": "Coordinate terrain and LOD uploads",
   "setting.pulse.shader_runs": "Faster entity lighting setup for Skyreach and Scarry Christmas",
+  "setting.pulse.shader_gpu": "Optimize Skyreach and Scarry Christmas on GPU (reload pack)",
   "setting.pulse.shader_profile": "GPU timing for Skyreach and Scarry Christmas",
   "setting.pulse.gpu_probe": "GPU occlusion checks on camera motion",
   "setting.pulse.incremental": "Incremental light remeshing",

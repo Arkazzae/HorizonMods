@@ -1,0 +1,115 @@
+use std::{collections::BTreeMap, fs, path::Path};
+
+#[path = "../mod/src/shaders.rs"]
+mod shaders;
+
+type Files = BTreeMap<String, Vec<u8>>;
+
+fn skyreach() -> Files {
+    let path = Path::new("../../skyreach/shaders/pack");
+    [
+        "common.wgsl",
+        "vertex.wgsl",
+        "light.wgsl",
+        "lamp_rays.wgsl",
+        "sky_dome.wgsl",
+        "cloud_shade.wgsl",
+        "post/mist.wgsl",
+        "post/compose.wgsl",
+        "post/mirror.wgsl",
+        "horizon-shaders.toml",
+    ]
+    .map(|name| (name.into(), fs::read(path.join(name)).unwrap()))
+    .into()
+}
+
+fn run(files: &mut Files) -> usize {
+    shaders::prepare("skyreach", "0.1.0", files)
+}
+
+#[test]
+fn rejects_other_packs_revisions_and_changed_shared_code() {
+    let mut files = skyreach();
+    let original = files.clone();
+    assert_eq!(shaders::prepare("custom", "0.1.0", &mut files), 0);
+    assert_eq!(shaders::prepare("skyreach", "0.1.1", &mut files), 0);
+    assert_eq!(
+        shaders::prepare("merry_christmas_craft", "0.1.0", &mut files),
+        0
+    );
+    assert!(files == original);
+    files.get_mut("common.wgsl").unwrap().push(b' ');
+    assert_eq!(run(&mut files), 0);
+}
+
+#[test]
+fn preserve_local_edits_and_both_sides_of_an_incomplete_metal_pair() {
+    let mut files = skyreach();
+    files.remove("lamp_rays.wgsl");
+    files.remove("sky_dome.wgsl");
+    files.get_mut("post/mist.wgsl").unwrap().push(b' ');
+    let original = files.clone();
+    assert_eq!(run(&mut files), 3);
+    for name in [
+        "light.wgsl",
+        "cloud_shade.wgsl",
+        "post/mist.wgsl",
+        "horizon-shaders.toml",
+    ] {
+        assert!(files[name] == original[name], "{name}");
+    }
+}
+
+#[test]
+fn specialize_once_with_identical_filter_order_and_animation_limits() {
+    let mut files = skyreach();
+    let original = files.clone();
+    assert_eq!(
+        run(&mut files),
+        if cfg!(target_os = "macos") { 7 } else { 5 }
+    );
+    assert_eq!(run(&mut files), 0);
+    assert!(files["horizon-shaders.toml"] == original["horizon-shaders.toml"]);
+    let text = |file: &str| std::str::from_utf8(&files[file]).unwrap();
+    let compose = text("post/compose.wgsl");
+    let taps: Vec<_> = compose
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with("pulse_air_tap("))
+        .collect();
+    assert_eq!(taps.len(), 16);
+    for (i, tap) in taps.iter().enumerate() {
+        let i = i as i32;
+        assert!(tap.starts_with(&format!(
+            "pulse_air_tap({}.0, {}.0,",
+            (i & 3) - 1,
+            (i >> 2) - 1
+        )));
+    }
+    assert!(compose.contains("if nooks && depth > 0.0"));
+    let v = text("vertex.wgsl");
+    // Lowered snow-bank corners must not depend on wind animation.
+    assert!(v.contains("snow_bank(input.shaded_tint.rgb)"));
+    let snow = std::str::from_utf8(&original["vertex.wgsl"])
+        .unwrap()
+        .split_once("if !waving")
+        .unwrap()
+        .0;
+    assert!(v.starts_with(snow));
+    let (water, foliage) = v.split_once("    let id = input.material;").unwrap();
+    for (part, gate) in [(water, "away > 120.0"), (foliage, "away > 90.0")] {
+        assert!(part.find(gate).unwrap() < part.find("let h = heavens();").unwrap());
+    }
+    let mist = text("post/mist.wgsl");
+    assert!(mist.contains("let steps = select(7u, 14u, mist_quality > 1u);"));
+    assert!(mist.contains("if !dense { drift = drifting(p, wind); }"));
+    let mirror = text("post/mirror.wgsl");
+    assert!(mirror.find("far >= 70.0").unwrap() < mirror.find("surface_at(").unwrap());
+    assert!(mirror.contains("smoothstep(70.0, 40.0, far)"));
+    if cfg!(target_os = "macos") {
+        for name in ["light.wgsl", "lamp_rays.wgsl"] {
+            assert!(!text(name).contains("NO_RAYS"));
+            assert!(!text(name).contains("NO_SOURCE"));
+        }
+    }
+}
