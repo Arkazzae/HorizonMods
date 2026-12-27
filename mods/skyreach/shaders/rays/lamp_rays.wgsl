@@ -29,7 +29,14 @@ fn sees_lamp(start: vec3<f32>, center: vec3<f32>, dice: vec3<f32>) -> bool {
     return reach <= 0.0 || !lamp_blocked(start, to, reach);
 }
 
-struct Candidate { center: vec3<f32>, weight: f32, color: vec3<f32>, telling: f32, level: f32 }
+struct Candidate {
+    center: vec3<f32>,
+    weight: f32,
+    color: vec3<f32>,
+    telling: f32,
+    level: f32,
+    spread: f32,
+}
 
 // How much a lamp's colour counts among others: a crystal must not drown in the light of the chandeliers around it.
 fn telling(color: vec3<f32>, level: f32) -> f32 {
@@ -146,7 +153,15 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var strongest = 0.0;
     var glow = vec4<f32>(0.0);
     var nearby: LocalLamp;
-    if list.y > budget { nearby = nearby_lamp(position + face * 0.05); }
+    // A close torch normally gets four samples across its base. Keep
+    // them when a group behind a partition would take the spare rays.
+    let close_view = temporal && away < 18.0;
+    if list.y > budget || (close_view && list.y > budget - 3u) {
+        let local = nearby_lamp(position + face * 0.05);
+        if list.y > budget || local.level == local_reach(M_RED_TORCH) { nearby = local; }
+    }
+    let keep_flame = nearby.level == local_reach(M_RED_TORCH);
+    let limit = budget - select(0u, 3u, keep_flame && close_view && distance(nearby.position, position) < 4.0);
     let extra_lamp = u32(nearby.level > 0.0);
     var reserved = 0u;
     for (var i = 0u; i < min(list.y, 24u) + extra_lamp; i++) {
@@ -170,17 +185,20 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         let confidence = reaches(level, way, lamp.level / 15.0);
         glow += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level) * confidence;
         let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
-        let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level), there);
+        // Widen the penumbra under a weak flame. A narrow, dark band
+        // there becomes a hard edge when seen through moving water.
+        let spread = select(1.0, 1.55, lamp.level == local_reach(M_RED_TORCH));
+        let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level), there, spread);
         if dot(normal, way) <= 0.0 && soft <= 0.0 { continue; }
         if next.weight <= 0.001 { continue; }
         if i < extra_lamp { reserved = 1u; }
         total_weight += next.weight;
-        if count < budget {
+        if count < limit {
             best[count] = next;
             count += 1u;
         } else {
             var least = reserved;
-            for (var k = reserved + 1u; k < budget; k += 1u) {
+            for (var k = reserved + 1u; k < limit; k += 1u) {
                 if best[k].weight < best[least].weight { least = k; }
             }
             cutoff = max(cutoff, min(next.weight, best[least].weight));
@@ -208,7 +226,9 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         partial = min(textureLoad(local_light, cell, 0).a,
             textureLoad(local_light, cell + vec2<i32>(0, 200), 0).a) > 0.001;
     }
-    var found = false;
+    // A ray to the torch that hits its support is a real shadow.
+    // Falling back to screen light here would fill that shadow back in.
+    var found = keep_flame && reserved > 0u;
     for (var k = 0u; k < count; k += 1u) {
         let one = best[k];
         sampled += one.weight;
@@ -240,7 +260,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         var hits = 0.0;
         for (var j = 0u; j < taps; j += 1u) {
             let at = fract(offset + f32(j) * vec3<f32>(0.618, 1.0 / f32(taps), 0.414));
-            if sees_lamp(origin, one.center, at) { hits += 1.0; }
+            if sees_lamp(origin, one.center, (at - 0.5) * one.spread + 0.5) { hits += 1.0; }
         }
         if hits > 0.0 {
             if k < reserved { found = true; }

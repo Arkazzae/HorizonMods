@@ -31,6 +31,7 @@ const M_GREEN_WALL: u32 = 30u;
 const M_WHITE_WALL: u32 = 31u;
 const M_WOOD: u32 = 32u;
 const M_STAINED: u32 = 33u;
+const M_RED_TORCH: u32 = 49u;
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
@@ -75,7 +76,7 @@ fn looks_like(material: u32) -> u32 {
         case M_GLOW_HANGING, M_GLOW_STILL: { return M_GLOW_PLANT; }
         case M_PLANT_TOP: { return M_PLANT; }
         case M_VINE_STILL: { return M_LEAVES; }
-        case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH: { return M_LAMP; }
+        case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH, M_RED_TORCH: { return M_LAMP; }
         case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_WOOD: { return 0u; }
         default: { return material; }
     }

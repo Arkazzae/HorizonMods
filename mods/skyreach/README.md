@@ -585,6 +585,22 @@ shadow under the island is expected with ray tracing. The check measures
 the red channel minus green in the corner and along two strips, so a sharp
 edge cannot hide in the average colour of the whole pool.
 
+To compare the same wave phases, rebuild the wet room above. Keep
+temporal smoothing on. After three seconds, record the torch alone.
+
+```sh
+horizon-ctl export start torch --size 640x360 --fps 30 --frames 210
+```
+
+After the export finishes, apply the `twelve` command, wait three seconds
+and export again with `twelve` as the name. Repeat for `panel` and `tint`
+in that order. Run
+`python3 mods/skyreach/shaders/tools/check_pool_shadow.py /path/to/exports --rt`.
+Repeat without `--rt` on a separate set of exports with ray tracing off.
+The check skips the first second, compares the wall and the shadow at
+matching times, and measures the penumbra. A missing shadow fails the
+traced check even if every frame looks the same.
+
 ### Steady lights and flames
 
 Use the pool camera at midnight. Reset the room and put a single light
@@ -746,8 +762,12 @@ In every dimension it checks the blocks between a surface and nearby
 lanterns, torches, sea lanterns,
 glowstone and lit redstone lamps. A 40-block cube stores visible light,
 its direction and the light reflected from nearby surfaces.
-Each eight-block region tracks up to 32 sources. When the ray budget is
-full, one ray can check the strongest lamp visible from the local cell.
+Each eight-block region tracks up to 32 sources and four redstone
+torches. A panel behind a wall can fill all 24 slots in Horizon's light
+list. Skyreach reserves a ray for the strongest visible local lamp.
+If those lamps are blocked, it can trace the nearest redstone torch
+instead. With temporal smoothing, a close flame keeps four samples
+within the same ray budget so its support still casts a soft shadow.
 
 When the pack loads, the native mod divides each slab and stair into
 eight half-size cubes using the block state's outline. This also covers

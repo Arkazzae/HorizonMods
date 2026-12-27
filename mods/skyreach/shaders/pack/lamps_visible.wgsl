@@ -10,7 +10,7 @@ fn occupancy(block: GridBlock) -> u32 {
     let id = block.material;
     let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_LEAVES || id == M_PLANT ||
         id == M_PLANT_TOP || id == M_VINE_STILL || id == M_LANTERN || id == M_SOUL_LANTERN ||
-        id == M_SEA_LANTERN || id == M_TORCH || id == M_LAMP;
+        id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP;
     return select(255u, 0u, clear);
 }
 
@@ -392,7 +392,7 @@ fn compute(input: ComputeInput) {
         for (var i = 0u; i < BIN_LIMIT; i++) {
             let item = atomicLoad(&local_sources[base + i]);
             if item == 0u { break; }
-            let delta = vec3<i32>((vec3<u32>(item) >> vec3<u32>(0u, 7u, 14u)) & vec3<u32>(127u)) - 16 - pos;
+            let delta = source_cell(item) - pos;
             let id = ((item >> 21u) & 3u) + M_LANTERN;
             let reach = local_reach(id);
             let d = length(vec3<f32>(delta));
@@ -425,6 +425,22 @@ fn compute(input: ComputeInput) {
         // the traced path and the engine's own block-light colour.
         let loss = absorbed / max(light.rgb, vec3<f32>(0.0001));
         bounce = bounce_at(start, mask, old, light, direction.xyz, 1.0 - loss * colored_lamps);
+    }
+    // A panel behind a wall can fill the ray list. Keep the nearest
+    // redstone torch for a visibility ray even in the shadow of its base.
+    // The block light grid already accounts for its colour and energy.
+    if strongest == 0.0 && mask != 255u {
+        var nearest = 81.0;
+        for (var i = 0u; i < RED_SLOTS; i++) {
+            let item = atomicLoad(&local_sources[base + BIN_LIMIT + i]);
+            if item == 0u { break; }
+            let cell = source_cell(item);
+            let d = vec3<f32>(cell - pos);
+            if dot(d, d) < nearest {
+                closest = vec4<f32>(vec3<f32>(cell) + 0.5, f32(M_RED_TORCH));
+                nearest = dot(d, d);
+            }
+        }
     }
     // Shadow maps already decide visibility. Only tint unobstructed rays.
     var sky = vec3<f32>(0.0);

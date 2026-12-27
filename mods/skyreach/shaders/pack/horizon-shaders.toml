@@ -89,8 +89,8 @@ sun_path_rotation = 0.0
 
 [[resource]]
 name = "local_sources"
-# 125 bins of 32 sources, then a flag for nearby stained glass.
-buffer = 16004
+# 125 bins of 32 regular lights and four redstone torches, then the glass flag.
+buffer = 18004
 element = "atomic<u32>"
 keep = "world"
 
@@ -109,7 +109,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
-dispatch = [4001, 1, 1]
+dispatch = [4501, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 
@@ -907,8 +907,12 @@ id = 32
 sprites = ["block/oak_planks", "block/spruce_planks", "block/jungle_planks", "block/birch_planks", "block/dark_oak_planks"]
 
 [[materials]]
+id = 49
+sprites = ["block/redstone_torch"]
+
+[[materials]]
 id = 5
-sprites = ["block/redstone_torch*", "block/*candle*_lit", "block/shroomlight", "block/end_rod", "block/*froglight*"]
+sprites = ["block/redstone_torch_off", "block/*candle*_lit", "block/shroomlight", "block/end_rod", "block/*froglight*"]
 
 [[lights]]
 color = [0.36, 0.86, 1.0]

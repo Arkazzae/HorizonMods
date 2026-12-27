@@ -49,11 +49,15 @@ fn compute(input: ComputeInput) {
     lava_cells[lava_index(at)] = lava;
     let id = block.material;
     if stained(id) { atomicStore(&local_sources[GLASS_FLAG], 1u); }
-    if id < M_LANTERN || id > M_TORCH { return; }
-    let range = i32(local_reach(id));
+    let weak = id == M_RED_TORCH;
+    if !weak && (id < M_LANTERN || id > M_TORCH) { return; }
+    // A redstone torch's radial falloff extends beyond its vanilla level.
+    let range = select(i32(local_reach(id)), 9, weak);
+    let offset = select(0u, BIN_LIMIT, weak);
+    let slots = select(BIN_LIMIT, RED_SLOTS, weak);
     let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));
     let last = min((pos + range) / 8, vec3<i32>(4));
-    let key = u32(at.x | (at.y << 7u) | (at.z << 14u)) | ((id - M_LANTERN) << 21u);
+    let key = u32(at.x | (at.y << 7u) | (at.z << 14u)) | (select(id - M_LANTERN, 0u, weak) << 21u);
     for (var y = first.y; y <= last.y; y++) {
         for (var z = first.z; z <= last.z; z++) {
             for (var x = first.x; x <= last.x; x++) {
@@ -61,10 +65,10 @@ fn compute(input: ComputeInput) {
                 let d = vec3<f32>(pos - bin * 8) - 3.5;
                 let gap = max(abs(d) - 3.5, vec3<f32>(0.0));
                 if dot(gap, gap) >= f32(range * range) { continue; }
-                let base = bin_start(bin);
+                let base = bin_start(bin) + offset;
                 // Keep a deterministic order even when a panel fills a bin.
                 var item = key | ((511u - u32(dot(d, d))) << 23u);
-                for (var i = 0u; i < BIN_LIMIT && item != 0u; i++) {
+                for (var i = 0u; i < slots && item != 0u; i++) {
                     item = min(item, atomicMax(&local_sources[base + i], item));
                 }
             }
