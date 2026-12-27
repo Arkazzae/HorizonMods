@@ -5,6 +5,10 @@ wooden plates, crops and a date palm. Install it on the host and each
 player's client. Open **Christmas Food & Festivities** in the creative
 inventory or craft the equipment in survival.
 
+![A pot of borscht simmering beside the bread oven, kitchen table and griddle](../../docs/christmasfestivities.webp)
+
+*Captured in Horizon with [Skyreach](../skyreach) and [Furniture & Decor](../christmasdecor).*
+
 ## Cooking in the game
 
 Use a station to open its recipes. Select a dish along the top row.
@@ -24,6 +28,8 @@ Plant pineapples and sunflower seeds on farmland. Use bone meal or
 wait for growth. Leave a second block free above sunflowers. Craft the
 harvested flower into four seeds. Plant a date palm sapling on sand
 with room for an eight-block tree. Break a cluster for dates.
+
+![Sunflowers in bloom above rows of ripe pineapples in the morning sun](../../docs/christmasfestivities-garden.webp)
 
 | Break | Extra drop | Chance |
 | --- | --- | --- |

@@ -110,6 +110,15 @@ standalone model collection and interactive offline gallery.
 
 *Captured at dusk in Horizon with [Skyreach](mods/skyreach).*
 
+## [Minecraft Christmas Food & Festivities](mods/christmasfestivities)
+
+Make pierogi at the kitchen table, bake gingerbread and simmer borscht.
+Grow pineapples, sunflowers and date palms for your next batch.
+
+![A pot of borscht simmering beside the bread oven, kitchen table and griddle](docs/christmasfestivities.webp)
+
+*Captured in Horizon with [Skyreach](mods/skyreach) and [Furniture & Decor](mods/christmasdecor).*
+
 ## [He Knocks Twice](mods/heknockstwice)
 
 Sometimes you hear two knocks. Sometimes you look up and he’s already smiling.
