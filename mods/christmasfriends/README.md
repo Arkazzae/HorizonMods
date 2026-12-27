@@ -2,9 +2,9 @@
 
 Find penguins on sea ice, watch for falling icicles and dive with narwhals. This standalone mod adds 20 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-25-0342a42`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
 
-![Penguins and a seal approaching a player holding cod in a test world](../../docs/christmasfriends.png)
+![Two penguins and a seal on the frozen ocean at dawn](../../docs/christmasfriends.webp)
 
-[Watch a gameplay clip of the new movement and attacks](../../docs/christmasfriends-motion.mp4)
+*Captured in Horizon with [Skyreach](../skyreach).*
 
 ## Install
 
@@ -49,21 +49,13 @@ Feeding heals two hearts. Each animal needs a minute before feeding again.
 
 A monkey may take one common item from a stack. If it is carrying an item, it trades it back for food instead of healing. It waits a minute before it can steal again, even if you leave the area and return.
 
-![A ceiling vine snatcher and a rooted vine snatcher on moss](../../docs/christmasfriends-vines.png)
-
-![A fennec in the desert](../../docs/christmasfriends-fennec.png)
-
 ## Giant centipede
-
-![A rusty giant centipede in a test cave](../../docs/christmasfriends-centipede.png)
 
 Each species has three colour variants. To try the centipede, stand on a wide patch of dirt and run `/summon christmasfriends:giant_centipede ~ ~ ~8`. Switch to Survival on Normal difficulty. Sneak to pass quietly or walk to attract it from up to 16 blocks away. Loose soil rises over its back as it moves. The gravel crunch gives you 15 ticks to dodge before the bite. On hard ground it runs on the surface and bites faster.
 
 Burrowing uses ordinary mob navigation and leaves terrain intact. The exposed plates and soil show where to strike. A successful bite inflicts Poison I for five seconds. A shield can block it.
 
 When idle near a solid wall, the centipede climbs up, crosses the ceiling and walks down the far wall. Breaking its support makes it fall. Walk directly under it and it can drop to ambush you. It follows continuous full-block surfaces in a vertical plane.
-
-![The centipede turning from the wall onto the ceiling](../../docs/christmasfriends-ceiling.png)
 
 ## Optional Angler integration
 

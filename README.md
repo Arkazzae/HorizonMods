@@ -99,9 +99,9 @@ Meet 20 creatures across all three vanilla dimensions. Feed penguins raw
 cod, trade fruit for stolen goods and watch for venomous centipedes overhead.
 [Angler](mods/angler) adds four more fish you can feed to penguins and seals.
 
-![Penguins and a seal following a player holding cod](docs/christmasfriends.png)
+![Two penguins and a seal on the frozen ocean at dawn](docs/christmasfriends.webp)
 
-[Watch the creatures in motion](docs/christmasfriends-motion.mp4)
+*Captured in Horizon with [Skyreach](mods/skyreach).*
 
 ## [Angler](mods/angler)
 
