@@ -1,0 +1,57 @@
+// The Polish labels describe the source items. Action labels refer to the viewer.
+const groups = {
+  'Gadżety': [
+    ['grappling_hook','Hak z liną','Zaczep hak o ścianę lub sufit. Podciągnij się na sprężystej linie albo rozhuśtaj się i puść w locie.','Wystrzel hak','hook'],
+    ['chain_grappling_hook','Hak na łańcuchu','Sięga dalej i zwija się szybciej. Sztywny łańcuch prawie nie sprężynuje po złapaniu krawędzi.','Wystrzel hak','chain'],
+    ['wind_up_helper','Nakręcany pomocnik','Nakręć kluczyk. Mały mechaniczny pomocnik przez maksymalnie minutę przynosi przedmioty i walczy u twojego boku.','Nakręć','march'],
+    ['snow_launcher','Śnieżkomiot','Salwa śnieżek spowalnia trafione stworzenia. Do mocniejszego strzału załaduj lodową kulę.','Oddaj strzał','snow'],
+    ['glider','Lotnia','W dłoni mieści się zwinięty żagiel. W locie rozkłada się nad głową i pozwala szybować między drzewami.','Rozwiń skrzydła','glide'],
+    ['cups_on_a_string','Telefon z kubków','Podaj drugi kubek znajomemu. Napięty sznurek przenosi głos na odległość do 100 bloków.','Nadaj sygnał','wave'],
+    ['hand_sonar','Ręczny sonar','Jeden impuls pokazuje żywe stworzenia za ścianami. Kolejnego możesz użyć po minucie.','Wyślij impuls','wave'],
+    ['tuning_fork','Kamerton','Pomaga znaleźć ukryte przejścia. Im bliżej wejścia, tym głośniej dźwięczy.','Wpraw w drgania','wave'],
+    ['prism_pipes','Pryzmatowa fletnia','Raz na godzinę przywołuje drużynę. Gracze, którzy kucną, zostają na miejscu.','Pokaż z bliska','inspect'],
+    ['gummy_boots','Żelkowe buty','Miękkie podeszwy zamieniają upadek w odbicie od ziemi.','Odbij','bounce'],
+    ['ice_skates','Łyżwy','Na lodzie nabierasz prędkości. Na lądzie w tych samych butach chodzi się wolniej.','Pokaż ślizg','slide'],
+    ['rattle','Grzechotka','Rzucona na ziemię szeleści przez dziesięć sekund i odwraca uwagę piaskowych czerwi.','Potrząśnij','shake'],
+    ['thumper','Dudnik','Po postawieniu przez pół minuty wybija rytm i wabi stworzenia polujące na słuch.','Uruchom','wave'],
+    ['jingle_bells','Pas z dzwonkami','Dzwonią przy każdym kroku. Kucnij, żeby je uciszyć.','Porusz','shake'],
+    ['ice_ball','Lodowa kula','Twardsza amunicja do śnieżkomiotu. W zestawie z wyrzutnią daje mocniejszy strzał.','Rzuć','bounce'],
+  ],
+  'Zabawki': [
+    ['teddy_bear','Pluszowy miś','Miś z fabryki zabawek. Ma jasny brzuszek, wyszyty pyszczek i małą kokardę.','Przytul','hug'],
+    ['jack_in_the_box','Pajacyk z pudełka','Pod wieczkiem czeka pajacyk na sprężynie. Model ma osobną wersję zamkniętą i otwartą.','Otwórz pudełko','jack'],
+    ['rocking_reindeer','Renifer na biegunach','Drewniany renifer na dwóch płozach. Sprawdź, jak kołysze się w przód i w tył.','Rozkołysz','rock'],
+    ['tin_soldier','Ołowiany żołnierzyk','Malowany żołnierzyk z odlewni. W fabryce można też znaleźć surowe i wadliwe odlewy.','Pokaż marsz','march'],
+    ['letter_blocks','Klocki z literami','Drewniane kostki z kolorowymi literami. W zbiorach są trzy układy klocków.','Przełóż klocki','swap'],
+    ['doll','Lalka','Lalka z fabryki. Główki i szklane oczy można też obejrzeć osobno w warsztacie.','Obróć lalkę','inspect'],
+    ['music_box','Pozytywka','Mechaniczna miniatura w drewnianej szkatułce. W podglądzie możesz obejrzeć ją ze wszystkich stron.','Obróć','turn'],
+    ['decorative_minecart','Ozdobny wagonik','Miniatura wagonika na półkę. Zajrzyj do środka i obejrzyj ładunek z góry.','Przetocz','slide'],
+    ['snow_globe','Śnieżna kula','Mała zimowa scena pod szklaną kopułą. Potrząśnij nią, żeby wzbić śnieg.','Potrząśnij','globe'],
+    ['wooden_nutcracker','Dziadek do orzechów','Drewniana figurka w mundurze. Tutaj można ją zestawić z modelem żołnierzyka.','Pokaż marsz','march'],
+    ['glowing_figurine','Świecąca figurka','Mała rzeźba z jasnego kryształu na ozdobnej podstawce.','Rozświetl','shine'],
+    ['candle_carousel','Karuzela ze świecami','Dekoracyjna karuzela z małymi figurkami. Przyjrzyj się detalom podczas obrotu.','Zakręć','turn'],
+    ['ship_in_a_bottle','Statek w butelce','Mały statek zamknięty w szkle. Obróć butelkę, żeby obejrzeć komin i kadłub.','Rozkołysz','rock'],
+    ['rocket_in_a_bottle','Rakieta w butelce','Mała rakieta osadzona w szyjce butelki. W oryginale ma kilka kolorów papieru.','Pokaż z bliska','inspect'],
+    ['garden_swing','Huśtawka','Proste siedzisko na dwóch linach. W podglądzie buja się wokół górnego mocowania.','Rozhuśtaj','swing'],
+    ['cuckoo_clock','Zegar z kukułką','Ścienny zegar w drewnianej obudowie. Obejrzyj daszek, tarczę i zawieszki.','Pokaż z bliska','inspect'],
+  ],
+  'Warsztat': [
+    ['wind_up_key','Kluczyk','Mosiężny kluczyk do nakręcania mechanicznych zabawek.','Przekręć','key'],
+    ['toy_mould','Forma odlewnicza','Forma do odlewania figurek. Obejrzyj pustą formę i wersję z odlewem.','Pokaż odlew','swap'],
+    ['doll_heads','Główki lalek','Elementy lalek z hali produkcyjnej.','Obróć','inspect'],
+    ['glass_eyes','Szklane oczy','Zapas szklanych oczu z fabryki zabawek.','Obróć','inspect'],
+    ['paint_tins','Puszki z farbą','Zestaw farb z malarni. Zobacz trzy układy puszek.','Zmień układ','swap'],
+    ['broken_toy','Zepsuta zabawka','Uszkodzona zabawka. W zestawie można ją porównać z gotowymi figurkami.','Obróć','inspect'],
+    ['toy_parts','Części zabawek','Drobne elementy z rozebranych zabawek. W oryginale służą do handlu z zabawkarką.','Pokaż z bliska','inspect'],
+    ['cogwheel','Koło zębate','Część mechanizmu przydatna przy składaniu i naprawie zabawek.','Zakręć','key'],
+    ['vine_rope','Lina z pnączaka','Materiał na elastyczną linę zwykłego haka.','Obróć','inspect'],
+  ],
+  'Pomysły': [
+    ['yoyo','Jojo','Wypuść drewniane jojo. Sznurek odwija się z osi, a zabawka wraca do dłoni.','Wypuść jojo','yoyo'],
+    ['slingshot','Proca','Naciągnij gumę i wystrzel kamyk. Trafienie w drewniany przycisk mogłoby go wcisnąć.','Strzel','sling'],
+    ['boomerang','Bumerang','Rzuć go po łuku. W drodze powrotnej mógłby zbierać przedmioty z ziemi.','Rzuć','return'],
+    ['wind_up_car','Nakręcane autko','Po nakręceniu rusza przed siebie. Przy przeszkodzie mogłoby zawrócić.','Nakręć','drive'],
+  ]
+};
+export const items = Object.entries(groups).flatMap(([group,rows])=>rows.map(([id,name,description,action,motion])=>({id,name,description,action,motion,group})));
+export const extra = ['jack_in_the_box_open','letter_blocks_2','letter_blocks_3','toy_mould_full','paint_tins_2','paint_tins_3'];

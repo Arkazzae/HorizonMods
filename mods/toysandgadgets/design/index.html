@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Toys &amp; Gadgets • Kolekcja 3D</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg width="51" height="45" viewBox="0 0 23 21" shape-rendering="crispEdges" aria-hidden="true">
+            <path
+              fill="#242622"
+              d="M7 0h3v1h3V0h3v4h-3V3h-1v3h7v2h2v3h2v6h-3v2h-2v2H5v-2H3v-2H0v-6h2V8h2V6h6V3H9v1H7Z"
+            />
+            <path fill="#e86731" d="M2 12h2v4H2zm17 0h2v4h-2zM5 8h13v11H5z" />
+            <path fill="#ffb237" d="M5 8h13v9H5z" />
+            <path fill="#ffe59b" d="M5 8h13v1H6v3H5Z" />
+            <path fill="#252522" d="M7 11h2v3H7zm7 0h2v3h-2zm-4 4h3v1h-3z" /></svg
+          >Toys &amp; Gadgets
+        </div>
+        <nav>
+          <button id="all" aria-haspopup="dialog">
+            <i data-icon="list"></i><span>Spis przedmiotów</span>
+          </button>
+          <button
+            id="sound"
+            class="square"
+            title="Efekty dźwiękowe"
+            aria-label="Efekty dźwiękowe"
+            aria-pressed="true"
+          >
+            <i data-icon="sound"></i>
+          </button>
+          <button id="help" class="square" title="Sterowanie" aria-label="Sterowanie">
+            <i data-icon="keys"></i>
+          </button>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="wrap split">
+          <div class="copy">
+            <div id="tag"><span class="marker"></span><span id="kind"></span><span id="seq"></span></div>
+            <h1></h1>
+            <p id="desc"></p>
+            <div id="stats"></div>
+            <div class="actions">
+              <button id="play"><i data-icon="play"></i><span></span></button
+              ><button id="reset" title="Przywróć widok (0)" aria-label="Przywróć widok">
+                <i data-icon="reset"></i>
+              </button>
+            </div>
+          </div>
+          <div id="stage">
+            <div id="draft"><div></div></div>
+            <div class="shadow"></div>
+            <canvas id="model" tabindex="0" aria-label="Model 3D"></canvas>
+            <button id="expand" class="square" title="Powiększ widok" aria-label="Powiększ widok">
+              <i data-icon="expand"></i>
+            </button>
+            <div id="hint"><i data-icon="orbit"></i> Przeciągnij, aby obrócić</div>
+            <div id="zoom">
+              <button aria-label="Oddal" id="minus">−</button
+              ><button aria-label="Przybliż" id="plus">+</button>
+            </div>
+            <span id="loading">Wczytuję modele…</span>
+          </div>
+        </div>
+      </section>
+      <section class="wrap library">
+        <div class="tools">
+          <div id="tabs"></div>
+          <div class="pager">
+            <span id="position"></span
+            ><button class="square" id="prev" aria-label="Poprzedni przedmiot">
+              <i data-icon="left"></i></button
+            ><button class="square" id="next" aria-label="Następny przedmiot">
+              <i data-icon="right"></i>
+            </button>
+          </div>
+        </div>
+        <div id="strip"></div>
+      </section>
+    </main>
+    <dialog id="inventory">
+      <div class="dhead">
+        <h2>Spis przedmiotów</h2>
+        <button class="square close" aria-label="Zamknij"><i data-icon="close"></i></button>
+      </div>
+      <div class="search">
+        <i data-icon="search"></i
+        ><input
+          id="query"
+          type="search"
+          placeholder="Szukaj po nazwie lub ID…"
+          aria-label="Szukaj przedmiotu"
+        />
+      </div>
+      <div id="info"></div>
+      <div id="results"></div>
+    </dialog>
+    <dialog id="guide">
+      <div class="dhead">
+        <h2>Sterowanie</h2>
+        <button class="square close" aria-label="Zamknij"><i data-icon="close"></i></button>
+      </div>
+      <dl>
+        <dt>Obrót modelu</dt>
+        <dd>Przeciąganie</dd>
+        <dt>Przybliżenie</dt>
+        <dd>Kółko lub + / −</dd>
+        <dt>Animacja</dt>
+        <dd>PPM lub spacja</dd>
+        <dt>Inny przedmiot</dt>
+        <dd>← / →</dd>
+        <dt>Przywróć widok</dt>
+        <dd>0</dd>
+        <dt>Pełny widok</dt>
+        <dd>F</dd>
+      </dl>
+      <p>
+        To podgląd modeli. Opisy odnoszą się do przedmiotów z MerryChristmasCraft. Ruchy na planszy pokazują,
+        jak mogłyby działać w Toys &amp; Gadgets. Cztery nowe projekty znajdziesz w zakładce Pomysły.
+      </p>
+      <p>Efekty dźwiękowe mają oba haki, śnieżkomiot i lotnia.</p>
+    </dialog>
+    <script>
+      /*APP*/
+    </script>
+    <!--LICENSES-->
+  </body>
+</html>
