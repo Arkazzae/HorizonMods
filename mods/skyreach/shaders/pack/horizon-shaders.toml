@@ -89,7 +89,8 @@ sun_path_rotation = 0.0
 
 [[resource]]
 name = "local_sources"
-buffer = 16000
+# 125 bins of 32 sources, then a flag for nearby stained glass.
+buffer = 16004
 element = "atomic<u32>"
 keep = "world"
 
@@ -103,12 +104,12 @@ keep = "world"
 [[resource]]
 name = "local_light"
 format = "rgba16float"
-size = [320, 800]
+size = [320, 1200]
 keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
-dispatch = [4000, 1, 1]
+dispatch = [4001, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 
@@ -517,7 +518,7 @@ default = true
 [[options]]
 id = "colored_lamps"
 name = "Coloured lamps"
-description = "How much crystals and lamps colour their surroundings. / Jak mocno kryształy i lampy barwią okolicę."
+description = "How strongly lamps, crystals and stained glass colour nearby surfaces. / Jak mocno lampy, kryształy i barwione szkło zabarwiają otoczenie."
 type = "float"
 default = 1.0
 min = 0.0
@@ -798,7 +799,71 @@ sprites = ["block/powder_snow"]
 
 [[materials]]
 id = 22
-sprites = ["block/glass", "block/*_stained_glass", "block/glass_pane_top", "block/*_stained_glass_pane_top"]
+sprites = ["block/glass", "block/glass_pane_top"]
+
+[[materials]]
+id = 33
+sprites = ["block/white_stained_glass", "block/white_stained_glass_pane_top"]
+
+[[materials]]
+id = 34
+sprites = ["block/orange_stained_glass", "block/orange_stained_glass_pane_top"]
+
+[[materials]]
+id = 35
+sprites = ["block/magenta_stained_glass", "block/magenta_stained_glass_pane_top"]
+
+[[materials]]
+id = 36
+sprites = ["block/light_blue_stained_glass", "block/light_blue_stained_glass_pane_top"]
+
+[[materials]]
+id = 37
+sprites = ["block/yellow_stained_glass", "block/yellow_stained_glass_pane_top"]
+
+[[materials]]
+id = 38
+sprites = ["block/lime_stained_glass", "block/lime_stained_glass_pane_top"]
+
+[[materials]]
+id = 39
+sprites = ["block/pink_stained_glass", "block/pink_stained_glass_pane_top"]
+
+[[materials]]
+id = 40
+sprites = ["block/gray_stained_glass", "block/gray_stained_glass_pane_top"]
+
+[[materials]]
+id = 41
+sprites = ["block/light_gray_stained_glass", "block/light_gray_stained_glass_pane_top"]
+
+[[materials]]
+id = 42
+sprites = ["block/cyan_stained_glass", "block/cyan_stained_glass_pane_top"]
+
+[[materials]]
+id = 43
+sprites = ["block/purple_stained_glass", "block/purple_stained_glass_pane_top"]
+
+[[materials]]
+id = 44
+sprites = ["block/blue_stained_glass", "block/blue_stained_glass_pane_top"]
+
+[[materials]]
+id = 45
+sprites = ["block/brown_stained_glass", "block/brown_stained_glass_pane_top"]
+
+[[materials]]
+id = 46
+sprites = ["block/green_stained_glass", "block/green_stained_glass_pane_top"]
+
+[[materials]]
+id = 47
+sprites = ["block/red_stained_glass", "block/red_stained_glass_pane_top"]
+
+[[materials]]
+id = 48
+sprites = ["block/black_stained_glass", "block/black_stained_glass_pane_top"]
 
 [[materials]]
 id = 23

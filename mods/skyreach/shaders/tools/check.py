@@ -39,14 +39,21 @@ def copy_pack(preset, folder):
     manifest.write_text(with_defaults(manifest.read_text(), preset_values(HERE / "presets" / f"{preset}.txt")))
 
 
-def check_wind_materials():
-    """Lower door panels must stay joined to the upper panels while stems sway."""
+def check_materials():
     for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
         rules = tomllib.loads(text)["materials"]
 
         def material(name):
             return next((rule["id"] for rule in rules
                          if any(fnmatchcase("block/" + name, pattern) for pattern in rule.get("sprites", []))), 0)
+
+        dyes = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+                "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
+        for index, dye in enumerate(dyes, start=33):
+            for suffix in ("_stained_glass", "_stained_glass_pane_top"):
+                assert material(dye + suffix) == index, f"wrong glass filter on {dye + suffix}"
+        assert material("glass") == material("glass_pane_top") == 22
+        assert material("tinted_glass") == 21
 
         for door in ("spruce", "dark_oak", "iron", "weathered_copper"):
             for half in ("bottom", "top"):
@@ -85,7 +92,7 @@ def check_fall_grid():
 
 
 def main():
-    check_wind_materials()
+    check_materials()
     check_fall_grid()
     if sys.argv[1:2] == ["--copy"]:
         return copy_pack(sys.argv[2], sys.argv[3])

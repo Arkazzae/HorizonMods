@@ -48,6 +48,7 @@ fn compute(input: ComputeInput) {
     }
     lava_cells[lava_index(at)] = lava;
     let id = block.material;
+    if stained(id) { atomicStore(&local_sources[GLASS_FLAG], 1u); }
     if id < M_LANTERN || id > M_TORCH { return; }
     let range = i32(local_reach(id));
     let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));

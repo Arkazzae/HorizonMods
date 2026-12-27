@@ -34,8 +34,16 @@ def check(folder):
     slit = gain_at(wall, "air")
     bars = slit("bars", 0.40, 0.90)
     slit("copper", 0.40, 0.90)
-    for name in ("pane", "blue"):
-        slit(name, 0.90, 1.10)
+    slit("pane", 0.90, 1.10)
+
+    # A blue pane should pass the lantern's blue component while absorbing green.
+    def rgb(name):
+        return ImageStat.Stat(patch(folder / f"{name}.png", wall, "RGB")).mean
+
+    stone, clear, blue = map(rgb, ("stone", "pane", "blue"))
+    if (blue[2] - stone[2] < 0.75 * (clear[2] - stone[2]) or
+            blue[1] - stone[1] > 0.50 * (clear[1] - stone[1])):
+        raise SystemExit(f"Check the blue pane above the slit, got {blue} against {clear}")
     for name in ("tinted", "solid", "rear"):
         slit(name, -0.10, 0.10)
     for name in ("oak", "iron"):

@@ -54,11 +54,11 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 
 // The first plane stores visible light. The second stores the sum of its
 // directions and the weight that solid blocks intercepted. The other
-// planes hold the nearest visible emitter and the diffuse light.
+// planes hold the nearest emitter, diffuse light, absorbed lamp RGB and sky transmission.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
-    let size = vec2<f32>(320.0, 800.0);
+    let size = vec2<f32>(textureDimensions(local_light));
     let a = uv + 40.0 * vec2<f32>(y % 8.0, floor(y / 8.0));
     let b = uv + 40.0 * vec2<f32>((y + 1.0) % 8.0, floor((y + 1.0) / 8.0));
     return mix(textureSampleLevel(local_light, noise_sampler, a / size, 0.0),
@@ -226,12 +226,20 @@ const LAMP_REST: f32 = 0.34;
 
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
     var bounce = vec3<f32>(0.0);
+    var glass = vec3<f32>(1.0);
     var power_in_range = level > 0.0 || block_light_color(position).a > 0.0;
     if lamp_relief {
         let probe = local_probe(position, face);
         if probe.w > 0.0 {
             if !power_in_range {
                 power_in_range = local_sample(probe.xyz, 0.0).a > 0.0;
+            }
+            if colored_lamps > 0.0 {
+                let absorbed = local_sample(probe.xyz, 800.0).rgb;
+                if any(absorbed > vec3<f32>(0.0)) {
+                    let energy = local_sample(probe.xyz, 0.0).rgb;
+                    glass -= probe.w * colored_lamps * saturate(absorbed / max(energy, vec3<f32>(0.002)));
+                }
             }
             let illumination = local_sample(probe.xyz, 600.0).rgb;
             let power = max(illumination.r, max(illumination.g, illumination.b));
@@ -266,7 +274,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
         let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
         light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), traced);
     }
-    return light + bounce;
+    return light * glass + bounce;
 }
 
 // 1 in the light, 0 in the shadow. The edge is sharp where a thing touches its shadow and gets wider with the distance
@@ -376,6 +384,10 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
         reach = sun_shadow(probe, select(face, frame.light_direction, thin), levels.y, screen);
         reach *= cloud_shade(position);
         direct = climate[C_LIGHT].rgb * facing * reach;
+        let cell = local_probe(position, face);
+        if cell.w > 0.0 && reach > 0.0 && colored_lamps > 0.0 {
+            direct *= mix(vec3<f32>(1.0), local_sample(cell.xyz, 1000.0).rgb, cell.w * colored_lamps);
+        }
     }
     // The lamps in the ceiling of the Inner Earth stand in for a sun. No shadow map follows them.
     let ceiling = saturate(dot(normal, vec3<f32>(0.520, 0.720, 0.460)) + soft * 0.3);

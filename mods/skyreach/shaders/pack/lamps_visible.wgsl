@@ -8,7 +8,7 @@ fn occupancy(block: GridBlock) -> u32 {
     // Neighbouring emitters form a single luminous panel. Otherwise
     // sampling through a clear window can draw their cell boundaries.
     let id = block.material;
-    let clear = id == M_CLEAR_GLASS || id == M_ICE || id == M_LEAVES || id == M_PLANT ||
+    let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_LEAVES || id == M_PLANT ||
         id == M_PLANT_TOP || id == M_VINE_STILL || id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_LAMP;
     return select(255u, 0u, clear);
@@ -51,20 +51,28 @@ fn project_shape(mask: u32, at: vec3<f32>) -> u32 {
 
 // Walk once per lamp. Keep the same samples through successive shapes:
 // matching half openings stay open, opposing halves close the beam.
-fn transmission(start: vec3<i32>, delta: vec3<i32>, first: u32) -> f32 {
-    let stride = sign(delta);
-    let way = vec3<f32>(delta);
+fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32> {
+    let stride = vec3<i32>(sign(way));
     let step = 1.0 / max(abs(way), vec3<f32>(0.001));
     var next = step * 0.5;
     var at = start;
     var blocked = 0u;
     var through = 1.0;
     var entry = 0.0;
-    var mask = first;
-    // At most sqrt(3) * 15 cell crossings for a lamp with reach 15.
-    for (var i = 0; i < 27; i++) {
-        let exit = min(next.x, min(next.y, next.z));
-        if mask == 255u { return 0.0; }
+    var block = first;
+    var tint = vec3<f32>(1.0);
+    let extent = max(abs(way.x), max(abs(way.y), abs(way.z)));
+    // A 15-block ray from a cell centre can cross 27 faces before its final cell.
+    for (var i = 0; i < 28; i++) {
+        let exit = min(1.0, min(next.x, min(next.y, next.z)));
+        let mask = occupancy(block);
+        if stained(block.material) {
+            // Grazing a corner should not count as crossing a whole pane.
+            // Two half cells of the same sheet give one full filter.
+            let fraction = saturate((exit - entry) * extent);
+            tint *= pow(GLASS_TINT[block.material - M_STAINED], vec3<f32>(fraction));
+        }
+        if mask == 255u { return vec4<f32>(0.0); }
         if mask > 255u {
             if (mask & 32u) != 0u {
                 let axis = (mask >> 8u) & 3u;
@@ -82,16 +90,18 @@ fn transmission(start: vec3<i32>, delta: vec3<i32>, first: u32) -> f32 {
             let origin = vec3<f32>(start - at);
             blocked |= project_shape(mask, origin + way * entry);
             blocked |= project_shape(mask, origin + way * exit);
-            if blocked == 255u { return 0.0; }
+            if blocked == 255u { return vec4<f32>(0.0); }
+        }
+        if exit >= 1.0 {
+            return vec4<f32>(tint, through * (1.0 - f32(countOneBits(blocked)) / 8.0));
         }
         let crossed = next <= vec3<f32>(exit);
         at += select(vec3<i32>(0), stride, crossed);
-        if all(at == start + delta) { return through * (1.0 - f32(countOneBits(blocked)) / 8.0); }
-        mask = occupancy(block_at(at));
+        block = block_at(at);
         entry = exit;
         next += select(vec3<f32>(0.0), step, crossed);
     }
-    return 0.0;
+    return vec4<f32>(0.0);
 }
 
 // The block grid gives material IDs, without texture pixels. Approximate
@@ -135,13 +145,13 @@ fn open_face(mask: u32, neighbor: u32, axis: u32, signum: i32) -> f32 {
 
 // Diffuse one cell per frame. An open neighbour passes its last value on.
 // A wall reflects this cell's light back into it, never sampling across it.
-fn bounce_at(start: vec3<i32>, mask: u32, pos: vec3<i32>, light: vec4<f32>, dir: vec3<f32>) -> vec3<f32> {
+fn bounce_at(start: vec3<i32>, mask: u32, pos: vec3<i32>, light: vec4<f32>, dir: vec3<f32>, transmitted: vec3<f32>) -> vec3<f32> {
     // A camera crossing a bin boundary moves the grid by eight blocks.
     let old_corner = floor((frame.camera_position - frame.camera_motion) / 8.0) * 8.0 - 16.0;
     let old = pos + vec3<i32>(local_corner() - old_corner);
     let weight = max(light.a, 0.0001);
     let power = lamp_falloff(0.84 * sqrt(min(light.a, 1.0)), 0.0);
-    let incident = horizon_decode(light.rgb / weight) * power;
+    let incident = horizon_decode(light.rgb / weight) * power * transmitted;
     let scattered = previous_bounce(old);
     var result = vec3<f32>(0.0);
     for (var axis = 0u; axis < 3u; axis++) {
@@ -155,7 +165,11 @@ fn bounce_at(start: vec3<i32>, mask: u32, pos: vec3<i32>, light: vec4<f32>, dir:
                 result += (1.0 - area) * (incident * (0.25 + 0.75 * cosine) + scattered) * wall_reflectance(block.material & 255u);
             }
             if area > 0.0 {
-                result += area * previous_bounce(old + step) * 0.975;
+                var incoming = previous_bounce(old + step);
+                if stained(block.material) {
+                    incoming *= mix(vec3<f32>(1.0), GLASS_TINT[block.material - M_STAINED], colored_lamps);
+                }
+                result += area * incoming * 0.975;
             }
         }
     }
@@ -173,7 +187,9 @@ fn compute(input: ComputeInput) {
     var strongest = 0.0;
     let base = bin_start(pos / 8);
     var bounce = vec3<f32>(0.0);
-    let mask = occupancy(block_at(start));
+    let first = block_at(start);
+    let mask = occupancy(first);
+    var absorbed = vec3<f32>(0.0);
     if atomicLoad(&local_sources[base]) != 0u && mask != 255u {
         for (var i = 0u; i < BIN_LIMIT; i++) {
             let item = atomicLoad(&local_sources[base + i]);
@@ -184,8 +200,11 @@ fn compute(input: ComputeInput) {
             let d = length(vec3<f32>(delta));
             if d >= reach { continue; }
             let falloff = 1.0 - d / reach;
-            var open = 1.0;
-            if mask != 0u || d > 1.0 { open = transmission(start, delta, mask); }
+            var beam = vec4<f32>(1.0);
+            if mask != 0u || d > 1.0 || stained(first.material) {
+                beam = transmission(start, vec3<f32>(delta), first);
+            }
+            let open = beam.a;
             direction.w += falloff * falloff * (1.0 - open);
             let w = falloff * falloff * open;
             if w <= 0.0 { continue; }
@@ -193,11 +212,24 @@ fn compute(input: ComputeInput) {
                 closest = vec4<f32>(vec3<f32>(delta + pos) + 0.5, f32(id));
                 strongest = w;
             }
-            light += vec4<f32>(local_tint(id), 1.0) * w;
+            let color = local_tint(id);
+            light += vec4<f32>(color, 1.0) * w;
+            absorbed += color * (vec3<f32>(1.0) - beam.rgb) * w;
             direction = vec4<f32>(direction.xyz + vec3<f32>(delta) * (w * 15.0 / (reach * max(d, 1.0))), direction.w);
         }
-        bounce = bounce_at(start, mask, pos, light, direction.xyz);
+        // Filter each lamp before blending. Keep a separate ratio for
+        // the traced path and the engine's own block-light colour.
+        let loss = absorbed / max(light.rgb, vec3<f32>(0.0001));
+        bounce = bounce_at(start, mask, pos, light, direction.xyz, 1.0 - loss * colored_lamps);
     }
+    // Shadow maps already decide visibility. Only tint unobstructed rays.
+    var sky = vec3<f32>(1.0);
+    if mask != 255u && colored_lamps > 0.0 && frame.light_direction.y > 0.0 && atomicLoad(&local_sources[GLASS_FLAG]) != 0u {
+        let ray = transmission(start, frame.light_direction * 15.0, first);
+        if ray.a > 0.0 { sky = ray.rgb; }
+    }
+    textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, 0.0));
+    textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 400), closest);
     textureStore(local_light, texel, light);

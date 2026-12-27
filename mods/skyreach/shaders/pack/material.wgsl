@@ -490,5 +490,14 @@ fn material(input: MaterialInput) -> Surface {
         set_surface(select(slanted, leaning, bank), smooth_as, shining);
     }
 
-    return Surface(vec4<f32>(fogged_lamp(color, glow, input.position), alpha));
+    var surface = fogged_lamp(color, glow, input.position);
+    if input.translucent && stained(input.material) {
+        // Alpha blending alone adds the dye colour over bright scenery.
+        // Filter part of the background and leave room for other translucent layers.
+        let transmitted = behind_at(input.screen).color * GLASS_TINT[input.material - M_STAINED];
+        let share = (1.0 - alpha) * 0.72;
+        surface = (surface * alpha + transmitted * share) / (alpha + share);
+        alpha += share;
+    }
+    return Surface(vec4<f32>(surface, alpha));
 }

@@ -660,9 +660,8 @@ once when the pack loads. A door or trapdoor also records which side
 of the block it covers. Light can pass over a horizontal trapdoor and
 through the holes in an upright one. These shadows approximate the
 total open area, so individual holes have no matching spots of light.
-Animated textures use the frame available at load time. Glass lets
-light through and tinted glass blocks it. Resource packs that replace
-lamp sprites or change model shapes can give different results.
+Animated textures use the frame available at load time. Resource packs
+that replace lamp sprites or change model shapes can give different results.
 Beyond the grid, light can still cross a thin wall.
 
 With **Light from the lamps' side** enabled, each open cell receives
@@ -844,6 +843,67 @@ Use the original slit command with `iron_bars[waterlogged=true]` for
 Run `python3 mods/skyreach/shaders/tools/check_lamp_panels.py /path/to/shots`
 for both ray tracing settings. It measures the wall above the opening,
 checks both hinge directions and compares the light before and after the turn.
+
+### Stained glass
+
+All 16 dyes filter nearby lamp light and direct sunlight. A pane and a
+block of the same colour apply the same filter. A second layer absorbs
+more light. Adjacent beams mix on the receiving surface. Clear glass
+stays neutral and tinted glass blocks lamp light.
+
+**Coloured lamps** adjusts the cast on nearby surfaces. The glass itself
+keeps its colour at zero. Leave **Light from the lamps' side** enabled
+for coloured lamp light. The shader uses the local 40-block grid and
+checks up to 15 blocks towards the sun. It treats a pane as a whole
+cell and uses the vanilla dye palette even with custom textures.
+
+#### Checking the blend
+
+Use the turn test settings and the native mod. Set the camera with
+`horizon-ctl camera pose 0.5 174 -5 0 12 --fov 70`. Build a white room
+with two sea lanterns and a clear partition.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 7 177 9 minecraft:white_concrete
+fill -6 171 -6 6 176 7 minecraft:air
+setblock -3 173 4 minecraft:sea_lantern
+setblock 3 173 4 minecraft:sea_lantern
+fill -6 171 2 6 176 2 minecraft:glass
+```
+
+Wait two seconds per change. Save `plain.png`, then split the partition.
+
+```mcfunction
+fill -6 171 2 -1 176 2 minecraft:red_stained_glass
+fill 0 171 2 6 176 2 minecraft:blue_stained_glass
+```
+
+Save `split.png` and `repeat.png` half a second apart. Save `ceiling.png`
+at camera pose `0.5 175 -4 0 -13 --fov 70` and return to the first pose.
+Repeat the last two fills with the corresponding panes for `panes.png`,
+then use lime stained glass on both sides for `green.png`. Restore the
+clear partition for `again.png`.
+
+Move the camera to `0.5 175 -4 0 45 --fov 70`. Clear the room and let
+the daylight settle for four seconds before saving `sky.png`.
+
+```mcfunction
+fill -6 171 -6 6 176 7 minecraft:air
+time set 6000
+fill -6 177 -5 6 177 6 minecraft:glass
+```
+
+Split the roof, wait three seconds and save `skylight.png`.
+
+```mcfunction
+fill -6 177 -5 -1 177 6 minecraft:red_stained_glass
+fill 0 177 -5 6 177 6 minecraft:blue_stained_glass
+```
+
+Restore the clear roof and save `skyagain.png` after three seconds.
+Run `python3 mods/skyreach/shaders/tools/check_glass.py /path/to/shots`
+for both ray tracing settings.
 
 ### Fog in custom dimensions
 

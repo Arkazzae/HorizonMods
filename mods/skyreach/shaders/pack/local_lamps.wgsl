@@ -1,6 +1,7 @@
 // Five 8-block bins per axis, centred on the camera's current bin. Each
 // list includes the lamps within reach of any block in it.
 const BIN_LIMIT: u32 = 32u;
+const GLASS_FLAG: u32 = 125u * BIN_LIMIT;
 fn bin_start(bin: vec3<i32>) -> u32 {
     return u32(bin.x + 5 * bin.y + 25 * bin.z) * BIN_LIMIT;
 }

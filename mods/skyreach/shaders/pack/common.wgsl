@@ -30,6 +30,33 @@ const M_BLUE_WALL: u32 = 29u;
 const M_GREEN_WALL: u32 = 30u;
 const M_WHITE_WALL: u32 = 31u;
 const M_WOOD: u32 = 32u;
+const M_STAINED: u32 = 33u;
+
+// Fraction of linear RGB transmitted by a single thickness. The block
+// grid carries material IDs but no texture samples. Blocks and panes
+// of one dye share an entry.
+const GLASS_TINT = array<vec3<f32>, 16>(
+    vec3<f32>(0.84, 0.86, 0.88), // white
+    vec3<f32>(0.99, 0.31, 0.045), // orange
+    vec3<f32>(0.95, 0.09, 0.69), // magenta
+    vec3<f32>(0.14, 0.66, 0.99), // light blue
+    vec3<f32>(0.99, 0.84, 0.065), // yellow
+    vec3<f32>(0.36, 0.96, 0.055), // lime
+    vec3<f32>(0.99, 0.35, 0.47), // pink
+    vec3<f32>(0.25, 0.28, 0.32), // gray
+    vec3<f32>(0.58, 0.61, 0.63), // light gray
+    vec3<f32>(0.06, 0.68, 0.77), // cyan
+    vec3<f32>(0.54, 0.075, 0.94), // purple
+    vec3<f32>(0.075, 0.16, 0.99), // blue
+    vec3<f32>(0.54, 0.22, 0.07), // brown
+    vec3<f32>(0.15, 0.55, 0.055), // green
+    vec3<f32>(0.99, 0.048, 0.035), // red
+    vec3<f32>(0.115, 0.12, 0.14), // black
+);
+
+fn stained(id: u32) -> bool {
+    return id >= M_STAINED && id < M_STAINED + 16u;
+}
 
 // A bank has a blue tint. Its green byte carries the drop to the
 // supporting surface in sixteenths of a block (see snow.rs).
@@ -43,6 +70,7 @@ fn snow_drop(green: f32) -> f32 {
 
 // The number whose look a surface has. Moss blocks are plain ground, they only must not be taken for leaves.
 fn looks_like(material: u32) -> u32 {
+    if stained(material) { return 0u; }
     switch material {
         case M_GLOW_HANGING, M_GLOW_STILL: { return M_GLOW_PLANT; }
         case M_PLANT_TOP: { return M_PLANT; }
