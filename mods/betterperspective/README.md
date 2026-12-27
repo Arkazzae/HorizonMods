@@ -52,9 +52,11 @@ models remain part of the resource pack.
 ## Feeding and equipment
 
 Use food on a compatible animal in [Christmas Friends & Foes](../christmasfriends)
-or [Snowbound](../snowbound) to extend the hand towards it. Equipping a husky
-harness or reindeer saddle uses the same motion. A whistle or echo horn lifts
-to the mouth and a sled lowers towards the ground. These gestures follow the
+or [Snowbound](../snowbound) to extend the hand towards it. Use the same gesture to fit a harness,
+saddle or muskox pack, catch a jellyfish or glowing fish in a water bucket,
+or attach a glowing lure to a boat. A whistle or echo horn lifts to the mouth.
+The hand lowers to place a sled, raptor egg or vine rope and to release a
+bucketed creature. These gestures follow the
 local player in first and third person and share the meal animation toggle.
 They show an attempt. The server still checks ownership, distance and feeding
 cooldowns. No companion mod is required for the vanilla animations.

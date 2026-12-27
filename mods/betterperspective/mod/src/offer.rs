@@ -77,7 +77,9 @@ fn offered(target: &str, item: &str) -> bool {
                 | "angler:blind_fish"
         ),
         "christmasfriends:ptarmigan" => item == "minecraft:wheat_seeds",
-        "christmasfriends:muskox" => item == "minecraft:wheat",
+        "christmasfriends:muskox" => {
+            matches!(item, "minecraft:wheat" | "christmasfriends:muskox_pack")
+        }
         "christmasfriends:capybara" => item == "minecraft:melon_slice",
         "christmasfriends:fennec" => item == "minecraft:rabbit",
         "christmasfriends:thieving_monkey" => {
@@ -88,7 +90,15 @@ fn offered(target: &str, item: &str) -> bool {
             "minecraft:dandelion" | "minecraft:poppy" | "minecraft:sunflower"
         ),
         "christmasfriends:narwhal" => item == "minecraft:salmon",
-        "christmasfriends:feathered_raptor" => item == "minecraft:chicken",
+        "christmasfriends:feathered_raptor" => {
+            matches!(item, "minecraft:chicken" | "christmasfriends:raptor_saddle")
+        }
+        "christmasfriends:jellyfish" | "angler:glow_fish" => item == "minecraft:water_bucket",
+        "angler:anglerfish" => item == "minecraft:glow_berries",
+        "angler:wolffish" => item == "minecraft:cod",
+        id if id.starts_with("minecraft:") && (id.ends_with("_boat") || id.ends_with("_raft")) => {
+            item == "angler:glowing_lure"
+        }
         _ => false,
     }
 }
@@ -147,6 +157,24 @@ pub fn item(host: &dyn ClientHost, e: &RightClickItemEvent<'_>) {
     begin(action, e.click.hand, e.click.stack.clone());
 }
 
+pub fn place(host: &dyn ClientHost, event: &RightClickBlockEvent<'_>) {
+    if !host.setting_bool("meals").unwrap_or(true) {
+        return;
+    }
+    let Some(stack) = event.click.stack else {
+        return;
+    };
+    if matches!(
+        stack.item().id(host).to_string().as_str(),
+        "christmasfriends:raptor_egg"
+            | "christmasfriends:vine_rope"
+            | "christmasfriends:jellyfish_bucket"
+            | "angler:glow_fish_bucket"
+    ) {
+        begin(Action::SetDown, event.click.hand, stack.clone());
+    }
+}
+
 pub fn clear() {
     *GESTURE.lock().unwrap() = None;
 }
@@ -179,6 +207,25 @@ mod tests {
         assert!(offered("snowbound:husky", "snowbound:dog_food"));
         assert!(!offered("snowbound:reindeer", "snowbound:dog_food"));
         assert!(!offered("minecraft:wolf", "minecraft:bone"));
+    }
+    #[test]
+    fn equipment_targets_match_their_owners() {
+        for (target, item) in [
+            ("christmasfriends:muskox", "christmasfriends:muskox_pack"),
+            (
+                "christmasfriends:feathered_raptor",
+                "christmasfriends:raptor_saddle",
+            ),
+            ("christmasfriends:jellyfish", "minecraft:water_bucket"),
+            ("angler:glow_fish", "minecraft:water_bucket"),
+            ("angler:anglerfish", "minecraft:glow_berries"),
+            ("angler:wolffish", "minecraft:cod"),
+            ("minecraft:bamboo_raft", "angler:glowing_lure"),
+            ("minecraft:oak_chest_boat", "angler:glowing_lure"),
+        ] {
+            assert!(offered(target, item));
+            assert!(!offered("minecraft:horse", item));
+        }
     }
     #[test]
     fn gestures_return_to_rest_with_mirrored_hands() {

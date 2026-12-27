@@ -48,6 +48,12 @@ impl Hooks for Perspective {
         }
         None
     }
+    fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
+        if let HostSide::Client(host) = host {
+            offer::place(host, e);
+        }
+        Flow::Continue
+    }
     fn right_click_item(&self, host: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
         if let HostSide::Client(host) = host {
             offer::item(host, e);
