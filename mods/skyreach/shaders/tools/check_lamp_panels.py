@@ -70,7 +70,50 @@ def check(folder):
         raise SystemExit("Check the two hinge directions")
 
 
+def check_wall(folder):
+    def level(name, box=(564, 468, 1164, 504)):
+        return ImageStat.Stat(patch(folder / f"{name}.png", box)).mean[0]
+
+    # Diagonal rays here cross the join between two rows of upright
+    # panels. A strip one block to either side misses that join.
+    for name in ("north", "south", "iron"):
+        near, far = [level(name, (564, y - 18, 1164, y + 18)) for y in (360, 612)]
+        dip = (near + far) / 2 - level(name)
+        print(f"{name} centre strip darkening {dip:.2f}/255")
+        if dip > 5:
+            raise SystemExit(f"Extra shadow at the joint in {name}")
+
+    dark, bright = level("stone"), level("air")
+    if bright - dark < 90 or max(abs(level(s) - dark) for s in ("solid", "rear", "ceiling")) > 5:
+        raise SystemExit("Check the open and sealed references")
+    single = level("north")
+    if not dark + 10 < level("pair") < single - 15:
+        raise SystemExit("The second layer should reduce the light without blocking it")
+    if level("side") < single + 15:
+        raise SystemExit("Turning panels edge-on should let more light through")
+    if level("half", (404, 336, 604, 636)) < level("half", (1124, 336, 1324, 636)) + 20:
+        raise SystemExit("The solid half of the partition lost its shadow")
+    for name in ("bottom", "top"):
+        if not dark + 25 < level(name) < level("sky") - 25:
+            raise SystemExit(f"Check the horizontal panels in {name}")
+
+    # The west view crosses the local lighting grid boundary at X 0.
+    # Shift the sample with the same patch of floor under the camera.
+    reference = patch(folder / "north.png", (564, 320, 1164, 654))
+    for name in ("still0", "still1", "still2", "return", "west", "east", "home"):
+        shift = {"west": -126, "east": 126}.get(name, 0)
+        shot = patch(folder / f"{name}.png", (564 + shift, 320, 1164 + shift, 654))
+        change = ImageStat.Stat(ImageChops.difference(reference, shot)).mean[0]
+        print(f"{name} mean absolute change {change:.2f}/255")
+        if change > 4:
+            raise SystemExit(f"Unstable shadow in {name}")
+
+
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
-    check(parser.parse_args().folder)
+    parser.add_argument("--wall", type=Path, help="trapdoor partition and ceiling views")
+    args = parser.parse_args()
+    check(args.folder)
+    if args.wall:
+        check_wall(args.wall)

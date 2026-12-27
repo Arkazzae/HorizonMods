@@ -77,10 +77,13 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
             if (mask & 32u) != 0u {
                 let axis = (mask >> 8u) & 3u;
                 let side = f32(panel_side(mask));
-                let t = select(entry, exit, side * way[axis] > 0.0);
-                let nearest = side * (f32(start[axis] - at[axis]) + way[axis] * t);
-                let overlap = smoothstep(0.5 - 2.0 * panel_depth(mask), 0.5, nearest);
-                through *= 1.0 - panel_coverage(mask) * overlap;
+                // A diagonal can leave one panel partway through its
+                // thickness and enter the next at the same depth. Divide
+                // out the loss up to that join so it only counts once.
+                let distance = side * (f32(start[axis] - at[axis]) + way[axis] * vec2<f32>(entry, exit));
+                let depth = smoothstep(vec2<f32>(0.5 - 2.0 * panel_depth(mask)), vec2<f32>(0.5), distance);
+                let remaining = 1.0 - panel_coverage(mask) * depth;
+                through *= min(remaining.x, remaining.y) / max(max(remaining.x, remaining.y), 1e-5);
             } else {
                 // Interpolate the three silhouettes as a lamp moves off axis.
                 let coverage = dot(fence_area(mask), abs(way)) / dot(abs(way), vec3<f32>(1.0));

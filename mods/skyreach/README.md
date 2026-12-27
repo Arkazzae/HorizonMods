@@ -905,6 +905,56 @@ Run `python3 mods/skyreach/shaders/tools/check_lamp_panels.py /path/to/shots`
 for both ray tracing settings. It measures the wall above the opening,
 checks both hinge directions and compares the light before and after the turn.
 
+### Light through adjoining trapdoors
+
+Use the [rail joint room](#shadows-at-rail-joints) and its overhead
+camera. Replace the whole partition with `fill -6 171 2 6 176 2 <block>`.
+Wait two seconds before saving each view as `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| air | `air` |
+| north | `oak_trapdoor[facing=north,open=true]` |
+| south | `oak_trapdoor[facing=south,open=true]` |
+| iron | `iron_trapdoor[facing=north,open=true]` |
+| solid | `spruce_trapdoor[facing=north,open=true]` |
+| rear | `spruce_trapdoor[facing=south,open=true]` |
+| side | `oak_trapdoor[facing=east,open=true]` |
+| return | `oak_trapdoor[facing=north,open=true]` |
+
+After `north`, leave the scene still and take three further shots
+320 ms apart as `still0.png` through `still2.png`. After `return`, keep
+the camera pointing down. Set camera X to -0.5, 1.5 and 0.5 in turn
+and save `west.png`, `east.png` and `home.png` after 700 ms each.
+
+Add a second layer and save `pair.png`. Remove that layer, then replace
+half of the original wall with solid panels for `half.png`.
+
+```mcfunction
+fill -6 171 3 6 176 3 oak_trapdoor[facing=south,open=true]
+fill -6 171 3 6 176 3 air
+fill -6 171 2 -1 176 2 spruce_trapdoor[facing=north,open=true]
+```
+
+Clear the partition and move the lantern overhead.
+
+```mcfunction
+fill -6 171 2 6 176 2 air
+setblock 0 173 4 air
+setblock 0 175 0 sea_lantern
+```
+
+Set `horizon-ctl camera pose 0.5 172.85 0.5 0 90 --fov 70` and capture
+`sky.png`. Use `fill -6 173 -6 6 173 7 <block>` with
+`oak_trapdoor[half=bottom]`, `oak_trapdoor[half=top]` and
+`spruce_trapdoor[half=bottom]` for `bottom.png`, `top.png` and `ceiling.png`.
+
+Pass this series as `--wall /path/to/partition` to the panel check
+above for each ray tracing setting. A diagonal crossing two panels
+in the same layer should leave a smooth pool of light on the floor.
+An additional layer should darken it.
+
 ### Stained glass
 
 All 16 dyes filter nearby lamp light and direct sunlight. A pane and a
