@@ -86,13 +86,13 @@ mod tests {
         );
     }
     #[test]
-    fn penguin_head_and_neck_overlap_during_look_and_idle() {
+    fn penguin_head_pivots_inside_the_chest_without_a_neck_block() {
         let model = crate::models::all().find(|m| m.id == "penguin").unwrap();
         let body = model.bone("body").unwrap();
         let head = &model.bones[model.bone("head").unwrap()];
         assert_eq!(head.parent, Some(body as u16));
-        // Rotation cannot separate two solids containing a ball around the
-        // pivot. Reserve another half pixel on the neck for the idle bob.
+        // The head and chest overlap around their shared pivot in any pose.
+        assert_eq!(model.bones[body].cubes.len(), 3);
         let covers = |cube: &crate::models::Cube, margin: f32| {
             (0..3).all(|axis| {
                 cube.from[axis] + margin <= head.pivot[axis]
@@ -100,7 +100,7 @@ mod tests {
             })
         };
         assert!(head.cubes.iter().any(|c| covers(c, 0.6)));
-        assert!(model.bones[body].cubes.iter().any(|c| covers(c, 1.1)));
+        assert!(covers(&model.bones[body].cubes[0], 1.1));
     }
 
     #[test]
