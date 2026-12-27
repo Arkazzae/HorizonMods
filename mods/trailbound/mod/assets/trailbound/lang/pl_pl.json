@@ -126,8 +126,8 @@
   "message.trailbound.meeting_charge": "Spotkanie za %s…",
   "message.trailbound.meeting_arrival": "Teleportacja do gracza %s",
   "message.trailbound.meeting_visitor": "Gracz %s pojawił się obok Ciebie.",
-  "tip.trailbound.meeting_panel": "Shift + PPM w powietrzu – zarządzaj zgodami",
-  "gui.trailbound.visits": "Zgody na teleportację",
+  "tip.trailbound.meeting_panel": "Shift + PPM w powietrzu – zgody i cele",
+  "gui.trailbound.visits": "Kryształ Spotkania",
   "gui.trailbound.visits_hint": "Kto może się do Ciebie teleportować?",
   "gui.trailbound.visits_empty": "Nikt nie ma jeszcze zgody",
   "gui.trailbound.visits_wait": "Tu pojawią się prośby graczy.",
@@ -135,5 +135,14 @@
   "gui.trailbound.visit_allowed": "Ma zgodę",
   "gui.trailbound.visit_accept": "Akceptuj",
   "gui.trailbound.visit_deny": "Odrzuć",
-  "gui.trailbound.visit_revoke": "Cofnij zgodę"
+  "gui.trailbound.visit_revoke": "Cofnij zgodę",
+  "gui.trailbound.visits_tab": "Moi goście",
+  "gui.trailbound.targets_tab": "Odwiedzam",
+  "gui.trailbound.targets_hint": "Wybierz cel, potem użyj PPM w grze.",
+  "gui.trailbound.targets_empty": "Brak dostępnych graczy",
+  "gui.trailbound.targets_wait": "Shift + PPM na graczu wysyła prośbę.",
+  "gui.trailbound.target_current": "Cel kryształu",
+  "gui.trailbound.target_selected": "Wybrano",
+  "gui.trailbound.target_available": "Dostępny",
+  "gui.trailbound.target_select": "Wybierz"
 }

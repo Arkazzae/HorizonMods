@@ -76,7 +76,7 @@ pub fn left(h: &mut dyn ServerHost, player: u128) {
         to
     };
     if let Some(p) = recipient.and_then(|id| h.player(id)) {
-        panel::send(h, p, false);
+        panel::send(h, p, None);
     }
 }
 pub fn closed() {
@@ -139,7 +139,7 @@ pub fn interact(
 ) {
     let Some(target) = aimed_at(h, level, from).filter(|p| near(h, from, *p)) else {
         if in_air {
-            panel::send(h, from, true);
+            panel::send(h, from, Some(hand));
         } else {
             say(h, from, "meeting_unbound", vec![]);
         }
@@ -171,7 +171,7 @@ pub fn interact(
     .append(button("accept", &name, "green"))
     .append(button("deny", &name, "red"));
     let _ = target.tell(h, msg);
-    panel::send(h, target, false);
+    panel::send(h, target, None);
     say(h, from, "meeting_sent", vec![Text::literal(other)]);
 }
 
@@ -235,7 +235,7 @@ pub fn command(h: &mut dyn ServerHost, cmd: &CommandInvocation) -> Flow {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PayloadCodec)]
-enum Action {
+pub enum Action {
     Accept,
     Deny,
     Revoke,
@@ -245,7 +245,7 @@ fn decide(h: &mut dyn ServerHost, p: PlayerRef, action: Action, id: u128) {
     if let Err(why) = respond(h, p, action, id) {
         tell(h, p, why);
     }
-    panel::send(h, p, false);
+    panel::send(h, p, None);
 }
 
 fn respond(
@@ -293,19 +293,7 @@ fn respond(
     }
     let other = p.name(h).ok_or("meeting_expired")?;
     let guest = from.name(h).ok_or("meeting_expired")?;
-    let lore = [
-        Text::translate("tip.trailbound.partner", vec![Text::literal(&other)]),
-        Text::translate("tip.trailbound.meeting_cost", vec![]),
-        Text::translate("tip.trailbound.meeting_panel", vec![]),
-    ];
-    crystal::write_link(
-        h,
-        &mut stack,
-        LINK,
-        Tag::String(p.uuid().to_string().as_str().into()),
-        lore,
-    )
-    .ok_or("interrupted")?;
+    write_target(h, &mut stack, p.uuid(), &other)?;
     guests.retain(|(id, _)| *id != from.uuid());
     guests.push((from.uuid(), guest.clone()));
     h.transaction(|h, _| {
@@ -319,6 +307,27 @@ fn respond(
     let _ = p.tell(h, allowed(&guest));
     say(h, from, "meeting_linked", vec![Text::literal(other)]);
     Ok(())
+}
+
+fn write_target(
+    h: &dyn Host,
+    stack: &mut ItemStack,
+    id: u128,
+    name: &str,
+) -> Result<(), &'static str> {
+    let lore = [
+        Text::translate("tip.trailbound.partner", vec![Text::literal(name)]),
+        Text::translate("tip.trailbound.meeting_cost", vec![]),
+        Text::translate("tip.trailbound.meeting_panel", vec![]),
+    ];
+    crystal::write_link(
+        h,
+        stack,
+        LINK,
+        Tag::String(id.to_string().as_str().into()),
+        lore,
+    )
+    .ok_or("interrupted")
 }
 
 pub fn read(data: &Compound) -> Option<u128> {

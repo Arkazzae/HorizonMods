@@ -1,12 +1,12 @@
-//! Private visitor list. The server chooses whose list to edit from the connection.
+//! Visitors and destinations for the connected player and the crystal in hand.
 use super::{Action, GUESTS, REQUESTS, TTL, decide};
-use crate::{Deed, MOD_ID, lock, queue};
+use crate::{Deed, MOD_ID, crystal, lock, ours, queue};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-#[derive(Clone, Copy, PayloadCodec)]
-struct Id(i64, i64);
+#[derive(Clone, Copy, PartialEq, Eq, PayloadCodec)]
+pub struct Id(i64, i64);
 impl Id {
     fn new(id: u128) -> Self {
         Self((id >> 64) as i64, id as i64)
@@ -23,14 +23,28 @@ struct Row {
 }
 #[derive(PayloadCodec)]
 struct List {
-    open: bool,
+    open: Option<u8>,
     rows: Vec<Row>,
 }
-#[derive(Clone, Copy, PayloadCodec)]
-pub struct Decision {
-    action: Action,
-    player: Id,
+#[derive(PayloadCodec)]
+struct Targets {
+    slot: u8,
+    selected: Option<Id>,
+    rows: Vec<Row>,
 }
+impl Targets {
+    // Look up the UUID again in the freshly authorized list. Its order may
+    // have changed while the visitor had the screen open.
+    fn choice(&self, id: Id) -> Option<&Row> {
+        self.rows.iter().find(|row| row.player == id)
+    }
+}
+#[derive(Clone, Copy, PayloadCodec)]
+pub enum Decision {
+    Visit { action: Action, player: Id },
+    Targets { slot: u8, pick: Option<Id> },
+}
+static TARGETS: OnceLock<ToClient<Targets>> = OnceLock::new();
 static DOWN: OnceLock<ToClient<List>> = OnceLock::new();
 static UP: OnceLock<ToServer<Decision>> = OnceLock::new();
 static INBOX: Mutex<Option<List>> = Mutex::new(None);
@@ -43,8 +57,22 @@ pub fn register(r: &mut dyn Registrar) {
         PayloadId("trailbound:visitors".into()),
         |mut list, _| {
             let mut inbox = lock(&INBOX);
-            list.open |= inbox.as_ref().is_some_and(|old| old.open);
+            list.open = list.open.or_else(|| inbox.as_ref()?.open);
             *inbox = Some(list);
+            Ok(())
+        },
+    ));
+    let _ = TARGETS.set(view.play_to_client_typed::<Targets>(
+        PayloadId("trailbound:destinations".into()),
+        |targets, _| {
+            if let Some(panel) = lock(&PANEL).as_mut()
+                && panel.slot == targets.slot
+            {
+                panel.targets = Some(targets);
+                if panel.tab == Tab::Destinations {
+                    panel.buttons.clear();
+                }
+            }
             Ok(())
         },
     ));
@@ -59,10 +87,73 @@ pub fn register(r: &mut dyn Registrar) {
 }
 
 pub fn apply(h: &mut dyn ServerHost, p: PlayerRef, decision: Decision) {
-    decide(h, p, decision.action, decision.player.uuid());
+    match decision {
+        Decision::Visit { action, player } => decide(h, p, action, player.uuid()),
+        Decision::Targets { slot, pick } => destinations(h, p, slot, pick),
+    }
 }
 
-pub fn send(h: &mut dyn ServerHost, p: PlayerRef, open: bool) {
+// Read the authoritative hand and permissions again on every selection.
+// A destination changes only this stack. Payment and travel still require use.
+const OFFHAND: u8 = 40;
+fn held(h: &dyn Host, p: PlayerRef, slot: u8) -> Option<(Hand, ItemStack)> {
+    let hand = match slot {
+        OFFHAND => Hand::Off,
+        0..=8 if p.selected_slot(h)? == usize::from(slot) => Hand::Main,
+        _ => return None,
+    };
+    let stack = LivingRef::new(p.entity()).hand_item(h, hand)?;
+    (ours(h, &stack)? == super::ITEM).then_some((hand, stack))
+}
+
+fn destinations(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, pick: Option<Id>) {
+    let Some(down) = TARGETS.get() else { return };
+    let mut list = Targets {
+        slot,
+        selected: None,
+        rows: vec![],
+    };
+    if let Some((hand, mut stack)) = held(h, p, slot) {
+        list.selected = crystal::custom(&stack).and_then(super::read).map(Id::new);
+        let players = p
+            .entity()
+            .level(h)
+            .and_then(|l| l.online_players(h))
+            .unwrap_or_default();
+        for other in players {
+            let id = other.uuid();
+            if id != p.uuid()
+                && super::partner(h, p, id).is_ok()
+                && let Some(name) = other.name(h)
+            {
+                list.rows.push(Row {
+                    player: Id::new(id),
+                    name,
+                    seconds: None,
+                });
+            }
+        }
+        list.rows.sort_by(|a, b| a.name.cmp(&b.name));
+        if let Some(id) = pick
+            && let Some(target) = list.choice(id)
+            && super::write_target(h, &mut stack, id.uuid(), &target.name).is_ok()
+            && LivingRef::new(p.entity()).set_hand_item(h, hand, Some(stack)) == Ok(true)
+        {
+            crystal::cancel(h, p.uuid());
+            list.selected = Some(id);
+        }
+    }
+    let _ = down.send(h, p, &list);
+}
+
+pub fn send(h: &mut dyn ServerHost, p: PlayerRef, opening: Option<Hand>) {
+    let open = opening.and_then(|hand| {
+        if hand == Hand::Off {
+            Some(OFFHAND)
+        } else {
+            p.selected_slot(h)?.try_into().ok()
+        }
+    });
     let Some(down) = DOWN.get() else { return };
     let Ok(guests) = GUESTS.get_existing(h, Holder::Player(p.uuid())) else {
         return;
@@ -94,14 +185,24 @@ pub fn send(h: &mut dyn ServerHost, p: PlayerRef, open: bool) {
 
 type Point = [f32; 2];
 type Rect = [f32; 4];
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Visitors,
+    Destinations,
+}
 #[derive(Clone, Copy)]
 enum Click {
+    Tab(Tab),
     Close,
     Prev,
     Next,
     Decide(Decision),
 }
 struct Panel {
+    slot: u8,
+    tab: Tab,
+    targets: Option<Targets>,
+    last_check: Option<Instant>,
     rows: Vec<Row>,
     received: Instant,
     page: usize,
@@ -110,13 +211,49 @@ struct Panel {
     pending: Option<Click>,
 }
 impl Panel {
+    fn new(slot: u8, rows: Vec<Row>) -> Self {
+        Self {
+            slot,
+            tab: Tab::Visitors,
+            targets: None,
+            last_check: None,
+            rows,
+            received: Instant::now(),
+            page: 0,
+            pages: 1,
+            buttons: Vec::new(),
+            pending: None,
+        }
+    }
     fn click(&mut self, click: Click) {
         match click {
+            Click::Tab(tab) => {
+                self.tab = tab;
+                self.page = 0;
+                self.last_check = None;
+            }
             Click::Prev => self.page = self.page.saturating_sub(1),
             Click::Next => self.page = (self.page + 1).min(self.pages - 1),
             _ => self.pending = Some(click),
         }
         self.buttons.clear();
+    }
+    fn next_action(&mut self) -> Option<Click> {
+        if let Some(click) = self.pending.take() {
+            return Some(click);
+        }
+        if self.tab == Tab::Destinations
+            && self
+                .last_check
+                .is_none_or(|t| t.elapsed() >= Duration::from_secs(2))
+        {
+            self.last_check = Some(Instant::now());
+            return Some(Click::Decide(Decision::Targets {
+                slot: self.slot,
+                pick: None,
+            }));
+        }
+        None
     }
 }
 
@@ -128,22 +265,19 @@ pub fn tick(h: &mut dyn ClientHost) {
     let update = lock(&INBOX).take();
     if let Some(list) = update {
         let open = lock(&PANEL).is_some();
-        if !open && list.open && h.current_screen().is_none() && h.mod_screen_open(MOD_ID) {
-            *lock(&PANEL) = Some(Panel {
-                rows: list.rows,
-                received: Instant::now(),
-                page: 0,
-                pages: 1,
-                buttons: Vec::new(),
-                pending: None,
-            });
+        if !open
+            && let Some(slot) = list.open
+            && h.current_screen().is_none()
+            && h.mod_screen_open(MOD_ID)
+        {
+            *lock(&PANEL) = Some(Panel::new(slot, list.rows));
         } else if let Some(panel) = lock(&PANEL).as_mut() {
             panel.rows = list.rows;
             panel.received = Instant::now();
             panel.buttons.clear();
         }
     }
-    let click = lock(&PANEL).as_mut().and_then(|p| p.pending.take());
+    let click = lock(&PANEL).as_mut().and_then(Panel::next_action);
     match click {
         Some(Click::Close) => h.mod_screen_close(MOD_ID),
         Some(Click::Decide(choice)) => {
@@ -176,6 +310,11 @@ pub fn key(key: &str) -> bool {
         return false;
     };
     panel.click(match key {
+        "key.keyboard.tab" => Click::Tab(if panel.tab == Tab::Visitors {
+            Tab::Destinations
+        } else {
+            Tab::Visitors
+        }),
         "key.keyboard.left" | "key.keyboard.page.up" => Click::Prev,
         "key.keyboard.right" | "key.keyboard.page.down" => Click::Next,
         "key.keyboard.enter" | "key.keyboard.keypad.enter" => Click::Close,
@@ -200,6 +339,7 @@ pub fn scroll(amount: f64) -> bool {
 
 const WIDTH: f32 = 268.;
 const ROW: f32 = 32.;
+const TOP: f32 = 58.;
 struct Layout {
     x: f32,
     y: f32,
@@ -209,9 +349,9 @@ struct Layout {
 }
 impl Layout {
     fn new([sw, sh]: Point, len: usize) -> Self {
-        let capacity = ((sh - 88.) / ROW).floor().clamp(1., 5.) as usize;
+        let capacity = ((sh - TOP - 54.) / ROW).floor().clamp(1., 5.) as usize;
         let count = len.max(2).min(capacity);
-        let height = 72. + count as f32 * ROW;
+        let height = TOP + 38. + count as f32 * ROW;
         Self {
             x: ((sw - WIDTH) / 2.).floor(),
             y: ((sh - height) / 2.).floor(),
@@ -253,6 +393,14 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
     let elapsed = p.received.elapsed().as_secs();
     p.rows
         .retain(|row| row.seconds.is_none_or(|s| u64::from(s) > elapsed));
+    let destinations = p.tab == Tab::Destinations;
+    let (rows, selected) = if destinations {
+        p.targets.as_ref().map_or((&[][..], None), |list| {
+            (list.rows.as_slice(), list.selected)
+        })
+    } else {
+        (p.rows.as_slice(), None)
+    };
     let [sw, sh] = d.size();
     let Layout {
         x,
@@ -260,7 +408,7 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
         height,
         count,
         pages,
-    } = Layout::new([sw, sh], p.rows.len());
+    } = Layout::new([sw, sh], rows.len());
     p.pages = pages;
     p.page = p.page.min(pages - 1);
     let bottom = y + height;
@@ -274,12 +422,19 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
     }
     d.text(&label(h, "visits"), [x + 35., y + 8.], 0xff303030, false);
     d.text(
-        &label(h, "visits_hint"),
+        &label(
+            h,
+            if destinations {
+                "targets_hint"
+            } else {
+                "visits_hint"
+            },
+        ),
         [x + 35., y + 19.],
         0xff545454,
         false,
     );
-    let top = y + 34.;
+    let top = y + TOP;
     let mid = x + WIDTH / 2.;
     d.fill(
         [x + 7., top - 1., WIDTH - 14., ROW * count as f32 + 2.],
@@ -290,10 +445,19 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
         0xff373737,
     );
     d.fill([x + 8., top, WIDTH - 16., ROW * count as f32], 0xff252425);
-    if p.rows.is_empty() {
+    if rows.is_empty() {
         let center = top + ROW * count as f32 / 2.;
-        centered(d, &label(h, "visits_empty"), mid, center - 10., 0xffeeeeee);
-        centered(d, &label(h, "visits_wait"), mid, center + 3., 0xffaaaaaa);
+        let (title, hint) = if destinations {
+            ("targets_empty", "targets_wait")
+        } else {
+            ("visits_empty", "visits_wait")
+        };
+        if destinations && p.targets.is_none() {
+            centered(d, "…", mid, center - 4., 0xffeeeeee);
+        } else {
+            centered(d, &label(h, title), mid, center - 10., 0xffeeeeee);
+            centered(d, &label(h, hint), mid, center + 3., 0xffaaaaaa);
+        }
     }
     p.buttons.clear();
     let mut button = |d: &mut dyn DrawContext, r: Rect, text: Text, click: Click, enabled: bool| {
@@ -306,12 +470,28 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
             p.buttons.push((r, click));
         }
     };
-    for (n, row) in p.rows.iter().skip(p.page * count).take(count).enumerate() {
+    let text = |key| Text::translate(format!("gui.trailbound.{key}"), vec![]);
+    for (left, tab, key) in [
+        (x + 8., Tab::Visitors, "visits_tab"),
+        (mid + 1., Tab::Destinations, "targets_tab"),
+    ] {
+        let r = [left, y + 33., 125., 20.];
+        if tab == p.tab {
+            d.fill(r, 0xff29272c);
+            d.fill([left + 1., y + 34., 123., 18.], 0xff50495c);
+            d.fill([left + 1., y + 50., 123., 2.], 0xffc7a2ef);
+            centered(d, &label(h, key), left + 62.5, y + 38., 0xffffffff);
+        } else {
+            button(d, r, text(key), Click::Tab(tab), true);
+        }
+    }
+    for (n, row) in rows.iter().skip(p.page * count).take(count).enumerate() {
         let ry = top + ROW * n as f32;
         let player = row.player;
+        let active = Some(player) == selected;
         d.fill(
             [x + 8., ry, WIDTH - 16., ROW - 1.],
-            if row.seconds.is_some() {
+            if row.seconds.is_some() || active {
                 0xff40384a
             } else {
                 0xff373737
@@ -334,9 +514,25 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
             name.push('…');
         }
         d.text(&name, [x + 38., ry + 6.], 0xffffffff, true);
-        let decide = |action| Click::Decide(Decision { player, action });
-        let text = |key| Text::translate(format!("gui.trailbound.{key}"), vec![]);
-        if let Some(sec) = row.seconds {
+        let decide = |action| Click::Decide(Decision::Visit { player, action });
+        if destinations {
+            let (status, color, key) = if active {
+                ("target_current", 0xffd5b5ff, "target_selected")
+            } else {
+                ("target_available", 0xff91df88, "target_select")
+            };
+            d.text(&label(h, status), [x + 38., ry + 18.], color, true);
+            button(
+                d,
+                [x + 168., ry + 6., 86., 20.],
+                text(key),
+                Click::Decide(Decision::Targets {
+                    slot: p.slot,
+                    pick: Some(player),
+                }),
+                !active,
+            );
+        } else if let Some(sec) = row.seconds {
             let time = format!(
                 "{} · {} s",
                 label(h, "visit_request"),
@@ -415,12 +611,52 @@ mod tests {
     #[test]
     fn decisions_use_the_full_player_id_even_when_rows_move() {
         for uuid in [0, u128::MAX, 1 << 127, 1 << 63, 1 << 64, 42] {
-            let click = Decision {
-                action: Action::Revoke,
-                player: Id::new(uuid),
-            };
-            assert_eq!(click.player.uuid(), uuid);
+            assert_eq!(Id::new(uuid).uuid(), uuid);
         }
+    }
+
+    #[test]
+    fn destinations_refresh_only_when_visible_and_never_auto_select() {
+        let mut panel = Panel::new(OFFHAND, vec![]);
+        assert!(panel.next_action().is_none());
+        panel.page = 3;
+        panel.click(Click::Tab(Tab::Destinations));
+        assert_eq!(panel.page, 0);
+        assert!(matches!(
+            panel.next_action(),
+            Some(Click::Decide(Decision::Targets {
+                slot: OFFHAND,
+                pick: None
+            }))
+        ));
+        assert!(panel.next_action().is_none());
+        panel.click(Click::Tab(Tab::Visitors));
+        assert!(panel.next_action().is_none());
+    }
+
+    #[test]
+    fn removed_players_cannot_be_chosen_by_a_stale_row() {
+        let id = Id::new(u128::MAX);
+        let mut list = Targets {
+            slot: 1,
+            selected: Some(id),
+            rows: vec![
+                Row {
+                    player: id,
+                    name: "Reader".into(),
+                    seconds: None,
+                },
+                Row {
+                    player: Id::new(4),
+                    name: "Writer".into(),
+                    seconds: None,
+                },
+            ],
+        };
+        assert_eq!(list.choice(id).unwrap().name, "Reader");
+        list.rows.remove(0);
+        assert!(list.choice(id).is_none());
+        assert_eq!(list.choice(Id::new(4)).unwrap().name, "Writer");
     }
 
     #[test]
@@ -430,7 +666,7 @@ mod tests {
                 let layout = Layout::new(size, len);
                 assert!(layout.x >= 0. && layout.x + WIDTH <= size[0]);
                 assert!(layout.y >= 0. && layout.y + layout.height <= size[1]);
-                assert!(34. + ROW * (layout.count as f32) < layout.height - 28.);
+                assert!(TOP + ROW * (layout.count as f32) < layout.height - 28.);
                 assert!(layout.count * layout.pages >= len);
                 assert!((layout.pages - 1) * layout.count < len.max(1));
             }

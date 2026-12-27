@@ -136,7 +136,7 @@ pub fn write_link(
         ]))
         .ok()
 }
-fn custom(stack: &ItemStack) -> Option<&Compound> {
+pub(super) fn custom(stack: &ItemStack) -> Option<&Compound> {
     match stack.components()?.as_nbt().get(&CUSTOM.into())? {
         Tag::Compound(data) => Some(data),
         _ => None,

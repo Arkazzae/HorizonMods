@@ -163,7 +163,9 @@ def verify(entries):
         for tip in ('chalk','sleep','stone','pack','crystal','meeting','meeting_panel'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint', 'visits', 'visits_hint', 'visits_empty', 'visits_wait',
-                    'visit_request', 'visit_allowed', 'visit_accept', 'visit_deny', 'visit_revoke'):
+                    'visit_request', 'visit_allowed', 'visit_accept', 'visit_deny', 'visit_revoke',
+                    'visits_tab', 'targets_tab', 'targets_hint', 'targets_empty', 'targets_wait',
+                    'target_current', 'target_selected', 'target_available', 'target_select'):
             assert 'gui.trailbound.'+key in lang
         for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'stroke', 'soft', 'smooth', 'grain', 'grid', 'hints'):
             assert 'setting.trailbound.'+key in lang

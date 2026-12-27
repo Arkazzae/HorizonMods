@@ -126,8 +126,8 @@
   "message.trailbound.meeting_charge": "Meeting in %s…",
   "message.trailbound.meeting_arrival": "Arrived beside %s",
   "message.trailbound.meeting_visitor": "%s arrived beside you.",
-  "tip.trailbound.meeting_panel": "Sneak and use in the air to manage visits",
-  "gui.trailbound.visits": "Teleport permissions",
+  "tip.trailbound.meeting_panel": "Sneak and use in the air for visits and targets",
+  "gui.trailbound.visits": "Meeting Crystal",
   "gui.trailbound.visits_hint": "Who can teleport to you?",
   "gui.trailbound.visits_empty": "No visitors allowed yet",
   "gui.trailbound.visits_wait": "Player requests will appear here.",
@@ -135,5 +135,14 @@
   "gui.trailbound.visit_allowed": "Allowed",
   "gui.trailbound.visit_accept": "Accept",
   "gui.trailbound.visit_deny": "Decline",
-  "gui.trailbound.visit_revoke": "Revoke"
+  "gui.trailbound.visit_revoke": "Revoke",
+  "gui.trailbound.visits_tab": "My visitors",
+  "gui.trailbound.targets_tab": "Destinations",
+  "gui.trailbound.targets_hint": "Pick a player, then right-click in game.",
+  "gui.trailbound.targets_empty": "No players available",
+  "gui.trailbound.targets_wait": "Sneak and use on a player to ask.",
+  "gui.trailbound.target_current": "Current target",
+  "gui.trailbound.target_selected": "Selected",
+  "gui.trailbound.target_available": "Available",
+  "gui.trailbound.target_select": "Select"
 }
