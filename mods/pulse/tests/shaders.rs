@@ -118,6 +118,40 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
 }
 
 #[test]
+fn mist_skips_only_empty_steps_and_keeps_lamps_and_spray() {
+    let mut files = skyreach();
+    let original = files["post/mist.wgsl"].clone();
+    run(&mut files);
+    let mist = std::str::from_utf8(&files["post/mist.wgsl"]).unwrap();
+    let before = std::str::from_utf8(&original).unwrap();
+    let (march, finish) = mist.split_once("    light += lamp_air(").unwrap();
+    assert_eq!(
+        finish,
+        before.split_once("    light += lamp_air(").unwrap().1
+    );
+    let mut rest = march;
+    for anchor in [
+        "let needed = sunlit || low.w > 0.0;",
+        "needed && i < steps",
+        "start = end;",
+        "let dense = height > 0.0 && low.w > 0.0;",
+        "thickness +=",
+        "if !sunlit && direction.y >= 0.0 && !dense { break; }",
+        "if sunlit {",
+        "let lit = textureSampleCompareLevel(",
+        "if lit == 0.0 { continue; }",
+        "if in_sea {",
+        "light += sun_light * lit * sea_beams",
+        "light += sun_light * lit * phase",
+    ] {
+        rest = rest
+            .split_once(anchor)
+            .unwrap_or_else(|| panic!("missing or out of order: {anchor}"))
+            .1;
+    }
+}
+
+#[test]
 fn keep_skyreach_fluid_motion_spray_and_daylight_shading() {
     let mut files = skyreach();
     let original = files.clone();
