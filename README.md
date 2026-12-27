@@ -84,7 +84,8 @@ Bring a chest along or take a passenger.
 
 Mark cave walls, floors, ceilings and wooden signposts with chalk. Right-click
 to cycle symbols or sneak and right-click to [draw with friends](mods/trailbound#drawing-together).
-Switch between chalk colors from your inventory as you draw.
+Switch between chalk colors from your inventory as you draw. Bind a
+[Return Crystal](mods/trailbound#return-crystal) to a signpost to find your way back.
 Open a backpack in your hand, wear it or set it down to share supplies.
 Roll out a sleeping bag and signal friends with a flare.
 

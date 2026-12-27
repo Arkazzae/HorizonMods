@@ -1,7 +1,7 @@
 # Trailbound
 
 Leave directions at a fork, draw on the ceiling of a cave and set up camp
-with a temporary respawn point. Trailbound adds 45 craftable items for
+with a temporary respawn point. Trailbound adds 46 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
 ![A hiker wearing a caver's backpack follows a hand-drawn mountain sign beside a campfire](../../docs/trailbound.png)
@@ -66,6 +66,27 @@ players leave and the host restarts.
 
 ![A returning player sees a friend wearing a rescue backpack beside the pine trees, mountains and hand-drawn arrow at a mine entrance](../../docs/trailbound-multiplayer.png)
 
+## Return Crystal
+
+Craft a Return Crystal with two amethyst shards, one Ender Pearl and a gold
+ingot. Right-click a Trailbound signpost or mine arrow to bind it. The
+tooltip shows the sign and its coordinates. Right-click a different sign
+to change the destination.
+
+Right-click in the air and keep the crystal in hand for three seconds.
+You arrive beside the sign facing it. Switch items to cancel. The sign
+must still be there, in the same dimension, with room to stand nearby.
+
+- In Survival, a successful return consumes an ordinary crystal.
+- Enchant the crystal with **Bond** at an enchanting table to keep it.
+  Each successful return then uses one Ender Pearl from your inventory.
+- A cancelled or failed return costs nothing. Creative players travel for free.
+
+The crystal keeps its destination when you disconnect and when the host
+restarts. Each crystal can remember a different sign.
+
+![A player arrives at a hand-drawn mountain sign with an enchanted Return Crystal](../../docs/trailbound-crystal.png)
+
 ## Backpacks
 
 ![The seven backpacks placed on a wooden platform beneath chalk arrows](../../docs/trailbound-packs.png)
@@ -124,6 +145,11 @@ In Survival, put supplies in a held pack, set it down and open it on two
 clients. Check that transfers appear on both screens. Restart the world,
 break the pack and check the item counts after equipping it through the
 inventory slot. Roll up a quilt after everyone gets out of bed.
+
+Bind a crystal with Bond on a Survival client, leave the sign's chunk
+and reconnect. Check the tooltip, use the crystal and count the remaining
+pearls. Repeat after restarting the host. Disconnect during the countdown
+to check that the return is cancelled and costs nothing.
 
 The screenshots were captured in Creative and Survival with the native development
 client on Horizon `0342a42` for Minecraft 26.4.1. The multiplayer screenshot
