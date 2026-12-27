@@ -139,6 +139,10 @@ for(const item of foods){
     const p=pose(item,(useStart+item.seconds*n/60)/duration(item),true);
     const m=mealPose(item,p);
     const [base,extra,by=zero,scale=[1,1,1],cap,capBy=zero]=sampler(p,m,destination(m));
+    if(item.style==='bowl'){
+      m.hand=[14,5,8.5];
+      if(m.other)m.other=mix([-9,-6,16],[2,5,8.5],p.lift);
+    }
     const hand=pt=>add(m.at,offset(pt,m.turn,m.grip,m.size));
     const frame=[base??-1,extra??-1,cap??-1,
       ...quantize(m.at,10000),...quantize(m.turn,100),...quantize(m.grip,100),

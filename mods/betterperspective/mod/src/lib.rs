@@ -66,6 +66,9 @@ impl Hooks for Perspective {
     fn set_player_pose(&self, host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
         meals::body(host, e)
     }
+    fn render_player_post(&self, host: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
+        meals::portion(host, e)
+    }
     fn render_frame_pre(&self, host: &mut dyn ClientHost, _: &mut RenderFramePreEvent) {
         orbit::update(host)
     }
