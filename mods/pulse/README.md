@@ -66,6 +66,10 @@ The first command prepares a square of 33 × 33 chunks in the execution dimensio
 
 Pulse uses Horizon's asynchronous chunk requests. It holds up to 192 tickets, with at most 32 pending, and schedules at most eight requests per tick. It stops submitting new work when average tick cost reaches 80% of the tick budget or the host has no time left. Loaded chunks get another 40 ticks for lighting before release. Horizon handles saving. Completion counts released requests and does not verify each chunk on disk.
 
+Use `/pulse pregen status` to see how many requests are pending and how many loaded chunks are waiting for lighting or their turn to be released. If the last tick hit the load threshold, ran out of time or encountered a refused request, the command explains the delay. The public `/pulse stats` output stays compact.
+
+At or above 80% load, Pulse checks each request every tick for the first eight ticks, then once every four ticks. A ready chunk can take up to three extra ticks to be noticed under load. The 40-tick hold begins on detection. Pulse checks all outstanding requests as soon as load falls and always checks a ticket on its timeout tick. In a simulated queue of 32 older requests still pending after 100 overloaded ticks, this reduced status calls from 3,200 to 800.
+
 Only one Pulse task runs at a time. Pause releases its tickets. Resume retries the unfinished part. A refused, missing or timed-out request never advances the cursor. Repeated refusals or a stall pause the job. Cancellation keeps generated terrain. On a clean shutdown, the world stores the released prefix in `horizon-mod-data/pulse/pregen.txt`. After reopening, the task stays paused until `/pulse pregen resume`. Pulse rechecks the border, requests unfinished terrain again and measures speed from the new session. A crash can lose the cursor. In that case repeat the same center and radius.
 
 Pulse works independently of Horizon's built-in `/pregen` switch. Use one generator at a time, especially when MerryChristmasCraft is still building its island.

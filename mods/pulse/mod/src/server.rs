@@ -1,6 +1,6 @@
 use crate::{
     metrics::{self, Sample},
-    pregen::{Area, Job, Step},
+    pregen::{Area, Job, Step, Throttle},
 };
 use mod_api::*;
 use std::time::Instant;
@@ -60,6 +60,29 @@ fn status(job: &Job) -> Text {
         if job.paused { 0. } else { cps }
     );
     msg(if job.paused { "paused" } else { "running" }, details)
+}
+
+fn progress(job: &Job) -> Vec<Text> {
+    let mut lines = vec![status(job)];
+    if job.paused {
+        return lines;
+    }
+    let (pending, ready) = job.counts();
+    lines.push(Text::translate(
+        "message.pulse.queue",
+        vec![
+            Text::literal(pending.to_string()),
+            Text::literal(ready.to_string()),
+        ],
+    ));
+    let reason = match job.throttle {
+        Throttle::None => return lines,
+        Throttle::Load => "message.pulse.load",
+        Throttle::Deadline => "message.pulse.deadline",
+        Throttle::Refusal => "message.pulse.refusal",
+    };
+    lines.push(Text::translate(reason, Vec::new()));
+    lines
 }
 
 fn report(profile: &ProfileReport) -> Vec<Text> {
@@ -268,12 +291,12 @@ impl Server {
                 job.pause(host);
                 msg("cancelled", job.done.to_string())
             }
-            ("pregen", action @ ("pause" | "resume" | "status")) => {
+            ("pregen", "status") => return Ok(progress(self.job.as_ref().ok_or("idle")?)),
+            ("pregen", action @ ("pause" | "resume")) => {
                 let job = self.job.as_mut().ok_or("idle")?;
                 if action == "pause" {
                     job.pause(host);
-                }
-                if action == "resume" {
+                } else {
                     job.resume();
                 }
                 status(job)
@@ -287,6 +310,31 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn operator_status_explains_waits_without_changing_the_public_summary() {
+        let level = LevelRef::new(WorldEpoch::new(1), DimensionKey::OVERWORLD);
+        let area = Area::new([0, 0], 16, [-128., -128., 128., 128.]).unwrap();
+        let mut job = Job::new(level, area);
+        let queue = Text::translate(
+            "message.pulse.queue",
+            vec![Text::literal("0"), Text::literal("0")],
+        );
+        assert_eq!(progress(&job), vec![status(&job), queue.clone()]);
+        for (reason, key) in [
+            (Throttle::Load, "message.pulse.load"),
+            (Throttle::Deadline, "message.pulse.deadline"),
+            (Throttle::Refusal, "message.pulse.refusal"),
+        ] {
+            job.throttle = reason;
+            assert_eq!(
+                progress(&job),
+                vec![status(&job), queue.clone(), Text::translate(key, vec![])]
+            );
+        }
+        job.paused = true;
+        assert_eq!(progress(&job), vec![status(&job)]);
+    }
+
     #[test]
     fn only_observation_is_public() {
         let mut all = Vec::new();

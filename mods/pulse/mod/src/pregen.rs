@@ -8,6 +8,8 @@ const STRIP: u32 = 16;
 const WINDOW: usize = 192;
 const SETTLE: u64 = 40;
 const TIMEOUT: u64 = 1200;
+const FIRST_POLLS: u64 = 8;
+const BUSY_INTERVAL: u64 = 4;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Area {
@@ -98,6 +100,7 @@ pub struct Job {
     pub done: u32,
     previous: u32,
     pub paused: bool,
+    pub throttle: Throttle,
     queue: VecDeque<Pending>,
     // Absolute indices survive popping the completed prefix. A ticket leaves
     // this list once ready, even if an earlier chunk still blocks release.
@@ -113,6 +116,14 @@ pub enum Step {
     Working,
     Finished,
     Stalled,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Throttle {
+    None,
+    Load,
+    Deadline,
+    Refusal,
 }
 
 // Lower both issuance and concurrency before starving the server tick.
@@ -136,6 +147,7 @@ impl Job {
             done: 0,
             previous: 0,
             paused: false,
+            throttle: Throttle::None,
             queue: VecDeque::with_capacity(WINDOW),
             waiting: Vec::with_capacity(32),
             clock: 0,
@@ -221,6 +233,12 @@ impl Job {
         Ok(Some(job))
     }
 
+    /// Outstanding requests and loaded chunks held for lighting or ordered release.
+    pub fn counts(&self) -> (usize, usize) {
+        let pending = self.waiting.len();
+        (pending, self.queue.len() - pending)
+    }
+
     pub fn speed(&self) -> f64 {
         let elapsed = if self.paused {
             self.elapsed
@@ -241,6 +259,7 @@ impl Job {
             self.elapsed += self.active.elapsed();
         }
         self.paused = true;
+        self.throttle = Throttle::None;
         // Uncommitted work starts again at the same cursor on resume.
         self.waiting.clear();
         for entry in self.queue.drain(..) {
@@ -270,13 +289,32 @@ impl Job {
             return Step::Working;
         }
         self.clock += 1;
+        let (batch, limit) = budget(load);
+        self.throttle = if batch == 0 {
+            Throttle::Load
+        } else {
+            Throttle::None
+        };
         let mut pending = 0;
         for i in 0..self.waiting.len() {
             let index = self.waiting[i];
             let entry = &mut self.queue[(index - self.done) as usize];
+            let age = self.clock - entry.requested;
+            // While the server cannot admit new work, spread older requests
+            // over four ticks. Always check the timeout tick itself. On the
+            // first cool tick poll every ticket before admitting replacements.
+            if batch == 0
+                && age > FIRST_POLLS
+                && age < TIMEOUT
+                && self.clock % BUSY_INTERVAL != u64::from(index) % BUSY_INTERVAL
+            {
+                self.waiting[pending] = index;
+                pending += 1;
+                continue;
+            }
             match host.state(entry.ticket) {
                 Some(ChunkTicketState::Ready) => entry.ready = Some(self.clock),
-                Some(ChunkTicketState::Pending) if self.clock - entry.requested < TIMEOUT => {
+                Some(ChunkTicketState::Pending) if age < TIMEOUT => {
                     self.waiting[pending] = index;
                     pending += 1;
                 }
@@ -311,14 +349,18 @@ impl Job {
         if self.done == self.area.total() {
             return Step::Finished;
         }
-        let (batch, limit) = budget(load);
         for _ in 0..batch.min(limit.saturating_sub(pending)) {
             let cursor = self.done + self.queue.len() as u32;
-            if self.queue.len() == WINDOW || cursor >= self.area.total() || !host.has_time() {
+            if self.queue.len() == WINDOW || cursor >= self.area.total() {
+                break;
+            }
+            if !host.has_time() {
+                self.throttle = Throttle::Deadline;
                 break;
             }
             let pos = self.area.chunk(cursor);
             let Some(ticket) = host.request(self.level, pos) else {
+                self.throttle = Throttle::Refusal;
                 self.refusals += 1;
                 if self.refusals >= 100 {
                     self.drain(|t| {
@@ -347,6 +389,7 @@ mod tests {
 
     #[derive(Default)]
     struct Fake {
+        polls: std::cell::Cell<usize>,
         busy: bool,
         refuse: bool,
         pending: bool,
@@ -368,6 +411,7 @@ mod tests {
             Some(ChunkRequestTicket::new(level, self.issued.len() as u64))
         }
         fn state(&self, ticket: ChunkRequestTicket) -> Option<ChunkTicketState> {
+            self.polls.set(self.polls.get() + 1);
             Some(if self.absent {
                 ChunkTicketState::Absent
             } else if self.pending || self.slow == Some(ticket.id()) {
@@ -397,14 +441,18 @@ mod tests {
             ..Default::default()
         };
         job.advance(&mut fake, 0.);
+        assert_eq!(job.throttle, Throttle::Deadline);
         fake.busy = false;
         job.advance(&mut fake, 1.);
+        assert_eq!(job.throttle, Throttle::Load);
         fake.refuse = true;
         for _ in 0..99 {
             assert_eq!(job.advance(&mut fake, 0.), Step::Working);
+            assert_eq!(job.throttle, Throttle::Refusal);
         }
         assert_eq!(job.advance(&mut fake, 0.), Step::Stalled);
         assert!(fake.issued.is_empty() && job.paused && job.done == 0);
+        assert_eq!(job.throttle, Throttle::None);
         fake.refuse = false;
         job.resume();
         job.advance(&mut fake, 0.);
@@ -424,6 +472,80 @@ mod tests {
         assert_eq!(job.done, 9);
         assert_eq!(fake.issued[0], fake.issued[8]);
         assert_eq!(fake.released.len(), 17);
+    }
+
+    #[test]
+    fn overloaded_ticks_share_the_polling_work_and_catch_up_immediately() {
+        let mut job = fresh(256);
+        let mut fake = Fake {
+            pending: true,
+            ..Default::default()
+        };
+        for _ in 0..4 {
+            job.advance(&mut fake, 0.);
+        }
+        assert_eq!(job.counts(), (32, 0));
+        for _ in 0..FIRST_POLLS {
+            job.advance(&mut fake, 0.80);
+        }
+        fake.polls.set(0);
+        for tick in 1..=100 {
+            assert_eq!(job.advance(&mut fake, 0.80), Step::Working);
+            assert_eq!(fake.polls.get(), 8 * tick);
+            assert_eq!(job.counts(), (32, 0));
+        }
+        assert_eq!(fake.issued.len(), 32);
+        assert_eq!(job.done, 0);
+        fake.pending = false;
+        job.advance(&mut fake, 0.81);
+        assert_eq!(job.counts(), (24, 8));
+        job.advance(&mut fake, 0.);
+        assert_eq!(job.throttle, Throttle::None);
+        assert_eq!(job.counts(), (8, 32));
+        assert_eq!(fake.polls.get(), 832);
+        for _ in 0..SETTLE - 2 {
+            job.advance(&mut fake, 1.);
+        }
+        assert_eq!(job.done, 0);
+        for _ in 0..800 {
+            if job.advance(&mut fake, 0.) == Step::Finished {
+                break;
+            }
+        }
+        assert_eq!(job.done, job.area.total());
+        assert_eq!(job.counts(), (0, 0));
+        assert_eq!(fake.issued.len(), fake.released.len());
+    }
+
+    #[test]
+    fn busy_polling_checks_the_deadline_even_outside_the_tickets_slot() {
+        for ready_at_deadline in [false, true] {
+            let mut job = fresh(16);
+            let mut fake = Fake {
+                pending: true,
+                ..Default::default()
+            };
+            job.advance(&mut fake, 0.);
+            for _ in 1..TIMEOUT {
+                assert_eq!(job.advance(&mut fake, 1.), Step::Working);
+            }
+            fake.pending = !ready_at_deadline;
+            let result = job.advance(&mut fake, 1.);
+            if ready_at_deadline {
+                assert_eq!(result, Step::Working);
+                assert_eq!(job.counts(), (0, 8));
+                for _ in 0..SETTLE {
+                    job.advance(&mut fake, 1.);
+                }
+                assert_eq!(job.done, 8);
+            } else {
+                assert_eq!(result, Step::Stalled);
+                assert!(job.paused);
+                assert_eq!(job.done, 0);
+            }
+            assert_eq!(job.counts(), (0, 0));
+            assert_eq!(fake.released.len(), 8);
+        }
     }
 
     #[test]
