@@ -1,6 +1,7 @@
 mod bridge;
 mod door;
 mod doubt;
+mod gate;
 mod mind;
 mod night;
 mod perch;
@@ -24,6 +25,8 @@ struct Hunt {
     who: u128,
     postman: bool,
     inside: bool,
+    gate: Option<gate::Watch>,
+    rush: Option<i64>,
     entry: Option<door::Entry>,
     visitor: bool,
     started: i64,
@@ -145,13 +148,16 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
     let Some(l) = player.level(host) else {
         return false;
     };
-    let inside = action == "pursuit";
-    let dimension = if inside {
-        crate::realm::DIM
-    } else {
-        "minecraft:overworld"
+    let inside = matches!(action, "pursuit" | "gate" | "rush");
+    let Some(dimension) = l.dimension().id(host) else {
+        return false;
     };
-    if l.dimension().id(host).as_deref() != Some(dimension) {
+    let allowed = if inside {
+        crate::realm::owner(&dimension) == Some(p.uuid())
+    } else {
+        dimension == "minecraft:overworld"
+    };
+    if !allowed {
         return false;
     }
     let Some(target @ [x, _, z]) = player.position(host) else {
@@ -186,9 +192,9 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
     }
     let phase = match action {
         "perch" | "ceiling" if above.is_some() => Phase::Observe,
-        "doubt" => Phase::Observe,
+        "gate" | "doubt" => Phase::Observe,
         "intruder" => Phase::Observe,
-        "bridge" | "pursuit" => Phase::Chase,
+        "bridge" | "pursuit" | "rush" => Phase::Chase,
         "visit" if pane.is_none() => return false,
         "visit" => Phase::Visit,
         "postman" | "watch" if pane.is_some() => Phase::Visit,
@@ -205,6 +211,9 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
         .or(above)
         .or(pane)
         .or_else(|| {
+            if action == "gate" {
+                return gate::place(host, l);
+            }
             route::place(
                 host,
                 l,
@@ -247,7 +256,17 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
     let _ = mob_models::look(host, e, |look| {
         look.skin = if postman { "postman" } else { "sack" }.into()
     });
-    let _ = mob_models::play(host, e, if entry.is_some() { "walk" } else { "stare" });
+    let _ = mob_models::play(
+        host,
+        e,
+        if action == "gate" {
+            "post_gate"
+        } else if entry.is_some() {
+            "walk"
+        } else {
+            "stare"
+        },
+    );
     if !manual && matches!(phase, Phase::Chase | Phase::Ambush | Phase::Feint) {
         night::rest(host, p, 1);
     }
@@ -261,12 +280,14 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
     }
     HUNTS.lock().unwrap().push(Hunt {
         perch: above.map(|_| perch::Perch::new(now, yaw, true, seed)),
-        hang_once: postman && seed % 2 == 0,
+        hang_once: postman && !matches!(action, "rush" | "gate") && seed % 2 == 0,
         doubt: doubt.then(|| doubt::Doubt::new(seed >> 8, now)),
         id,
         who: p.uuid(),
         postman,
         inside,
+        gate: (action == "gate").then(|| gate::Watch::new(yaw)),
+        rush: (action == "rush").then_some(now),
         visitor: entry.is_some(),
         entry,
         started: now,
@@ -381,6 +402,28 @@ fn advance(
         h.mind.since = now;
         h.mind.last = target;
         h.mind.until = now + 95;
+    }
+    if let Some(watch) = &mut h.gate {
+        if watch.wait(host, e, now, at, target, yaw) {
+            return true;
+        }
+        h.gate = None;
+        h.rush = Some(now);
+        h.claws.watch_once = false;
+        h.mind = Mind::new(Phase::Chase, target, now, h.mind.side);
+        h.walk.pause(host, e, at);
+        let _ = mob_models::play(host, e, "chase");
+    }
+    if let Some(start) = h.rush {
+        let dt = now - start;
+        if dt < 38 && dt % 5 == 0 {
+            e.play_sound(
+                host,
+                "minecraft:block.deepslate.step",
+                1.3,
+                if dt % 10 == 0 { 0.64 } else { 0.8 },
+            );
+        }
     }
     let mind = &mut h.mind;
     let eye = player.eye_position(host).unwrap_or(high(target, 1.62));
@@ -515,7 +558,7 @@ fn advance(
         }
         return true;
     }
-    if chasing && age < 32 {
+    if chasing && age < 32 && h.rush.is_none() {
         return true;
     }
     if chasing && h.postman && h.claws.tick(host, l, e, now, Some(mind.last), true) {
@@ -596,7 +639,7 @@ fn advance(
         }
     } else {
         h.walk.step(host, e, mind, at, mind.last, now);
-        if h.postman && h.bridge.step(host, e, now, at, eye, visible) {
+        if h.postman && h.rush.is_none() && h.bridge.step(host, e, now, at, eye, visible) {
             return true;
         }
         if mob_models::playing(host, e) != "chase" {
@@ -635,11 +678,12 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef, inside: bool) {
         if e.is_alive(host) != Some(true) {
             return false;
         }
+        // A tick in a different private valley cannot end this pursuit.
+        if e.level(host) != Some(l) {
+            return true;
+        }
         if let Some(&p) = players.iter().find(|p| p.uuid() == h.who)
-            && let Some(level) = e.level(host)
-            && level == l
-            && let Some(tick) = level.game_time(host)
-            && advance(host, level, h, e, p, tick)
+            && advance(host, l, h, e, p, now)
         {
             return true;
         }

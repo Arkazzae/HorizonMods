@@ -8,10 +8,10 @@ use mod_api::{
 use std::sync::Mutex;
 
 // Only the carrier and timing go to the client. The return ticket stays on the server.
-static MOMENT: AttachmentType<[i64; 2]> = AttachmentType {
+static MOMENT: AttachmentType<[i64; 3]> = AttachmentType {
     namespace: MOD_ID,
     name: "moment",
-    default: || [0; 2],
+    default: || [0; 3],
     copy_on_death: false,
     sync: true,
     codec: Some(AttachmentCodec {
@@ -19,19 +19,33 @@ static MOMENT: AttachmentType<[i64; 2]> = AttachmentType {
             Ok(Compound::from([
                 ("carrier".into(), Tag::Long(v[0])),
                 ("time".into(), Tag::Long(v[1])),
+                ("preview".into(), Tag::Long(v[2])),
             ]))
         },
-        decode: |d| Ok([nbt::long(d, "carrier")?, nbt::long(d, "time")?]),
+        decode: |d| {
+            Ok([
+                nbt::long(d, "carrier")?,
+                nbt::long(d, "time")?,
+                nbt::long(d, "preview").unwrap_or(0),
+            ])
+        },
     }),
 };
 pub fn moment(host: &mut dyn ServerHost, p: PlayerRef, carrier: Option<u32>, time: i64) {
     let _ = MOMENT.set(
         host,
         Holder::Player(p.uuid()),
-        [carrier.map_or(0, |id| i64::from(id) + 1), time],
+        [carrier.map_or(0, |id| i64::from(id) + 1), time, 0],
     );
 }
 
+pub fn preview(host: &mut dyn ServerHost, p: PlayerRef, end: i64, now: i64) {
+    let _ = MOMENT.set(host, Holder::Player(p.uuid()), [0, end, now.max(1)]);
+}
+pub fn clock(host: &mut dyn ClientHost, p: PlayerRef) -> Option<(i64, i64)> {
+    let [carrier, end, preview] = MOMENT.get_existing(host, Holder::Player(p.uuid())).ok()??;
+    (carrier == 0 && end > 0).then_some((end, preview))
+}
 #[derive(Default, Clone, Copy)]
 struct Cue {
     pressure: f32,
@@ -109,12 +123,12 @@ fn read(host: &mut dyn ClientHost) -> Option<Cue> {
     let level = host.client_session().client_level()?;
     let now = level.game_time(host)?;
     let dimension = level.dimension().id(host)?;
-    let [rider, when] = MOMENT
+    let [rider, when, _] = MOMENT
         .get_existing(host, Holder::Player(p.uuid()))
         .ok()
         .flatten()
         .unwrap_or_default();
-    if dimension == realm::DIM {
+    if realm::is_realm(&dimension) {
         if rider == 0 && when > 0 {
             next.danger = deadline(when - now);
         }

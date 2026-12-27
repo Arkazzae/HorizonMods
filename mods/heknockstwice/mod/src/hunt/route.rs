@@ -28,6 +28,26 @@ pub fn place(
 ) -> Option<Point> {
     let angle = view[0].atan2(view[2]);
     let eye = high(start, 1.62);
+    // The lake bed passes the collision test too. Start road pursuits on the
+    // causeway, preferring the stretch behind the player when it is visible.
+    if phase == Phase::Chase
+        && let Some(center) = crate::realm::road_point(start[2])
+        && (center[0] - start[0]).abs() <= 5.
+        && l.dimension()
+            .id(host)
+            .as_deref()
+            .is_some_and(crate::realm::is_realm)
+    {
+        let behind = if view[2] > 0. { -1. } else { 1. };
+        return [16., 13., 10., -16., -13., -10.]
+            .into_iter()
+            .find_map(|distance| {
+                let at = crate::realm::road_point(start[2] + behind * distance)?;
+                let p = ground(host, l, at)?;
+                (p[1] == at[1] && l.line_of_sight(host, eye, high(p, 2.1)) == Some(true))
+                    .then_some(p)
+            });
+    }
     let far = matches!(phase, Phase::Observe | Phase::Stalk);
     let (radius, offset) = match phase {
         Phase::Observe => (if manual { 13. } else { 30. }, 0.),

@@ -5,15 +5,29 @@ use mod_api::{
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-#[rustfmt::skip]
-#[path="realm/realm.rs"]
 mod valley;
+pub(crate) use valley::{road, road_point};
 #[rustfmt::skip]
 mod sack;
 
 pub const DIM: &str = "heknockstwice:krampus_realm";
+const PREFIX: &str = "heknockstwice:solitude/";
+pub fn personal(who: u128) -> String {
+    format!("{PREFIX}{who:032x}")
+}
+pub fn owner(id: &str) -> Option<u128> {
+    let key = id.strip_prefix(PREFIX)?;
+    if key.len() != 32 || !key.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    u128::from_str_radix(key, 16).ok()
+}
+pub fn is_realm(id: &str) -> bool {
+    id == DIM || owner(id).is_some()
+}
 const BAG: &str = "heknockstwice:krampus_sack";
-const VALLEY: [i32; 3] = [8192, 976, 8192];
+// Keep the flooded road clear of the former village when migrating saves.
+pub(crate) const VALLEY: [i32; 3] = [8192, 976, 9216];
 const SACK: [i32; 3] = [9216, 976, 8192];
 
 pub fn mark(id: &str) -> [f64; 3] {
@@ -85,16 +99,7 @@ impl ChunkGenerator for Map {
 
 pub fn register(r: &mut dyn Registrar) {
     let mut map = Map::default();
-    for (origin, min, size, states, runs) in [
-        (SACK, sack::MIN, sack::SIZE, sack::STATES, sack::RUNS),
-        (
-            VALLEY,
-            valley::MIN,
-            valley::SIZE,
-            valley::STATES,
-            valley::RUNS,
-        ),
-    ] {
+    for (origin, states) in [(SACK, sack::STATES), (VALLEY, valley::STATES)] {
         let offset = map.palette.len();
         for &state in states {
             let (id, props) = state.split_once('[').unwrap_or((state, ""));
@@ -114,13 +119,20 @@ pub fn register(r: &mut dyn Registrar) {
                 entity,
             });
         }
-        unpack(size, runs, |p, i| {
-            let at = [0, 1, 2].map(|n| origin[n] + min[n] + p[n]);
+        let mut place = |p: [i32; 3], i: usize| {
+            let at = [0, 1, 2].map(|n| origin[n] + p[n]);
             map.chunks
                 .entry((at[0] >> 4, at[2] >> 4))
                 .or_default()
                 .push((at, offset + i));
-        });
+        };
+        if origin == SACK {
+            unpack(sack::SIZE, sack::RUNS, |p, i| {
+                place([0, 1, 2].map(|n| sack::MIN[n] + p[n]), i)
+            });
+        } else {
+            valley::generate(place);
+        }
     }
     r.register_chunk_generator("krampus_realm", map);
     r.register_dimension(
@@ -158,13 +170,26 @@ pub fn register(r: &mut dyn Registrar) {
 mod tests {
     use super::*;
     #[test]
-    fn complete_layouts() {
-        for (size, states, runs) in [
-            (sack::SIZE, sack::STATES, sack::RUNS),
-            (valley::SIZE, valley::STATES, valley::RUNS),
-        ] {
-            unpack(size, runs, |_, i| assert!(i < states.len()));
+    fn one_owner_per_dimension() {
+        let ids = [0, 1, 1 << 64, u128::MAX];
+        for who in ids {
+            let id = personal(who);
+            assert_eq!(owner(&id), Some(who));
+            for other in ids {
+                assert_eq!(id == personal(other), who == other);
+            }
+            assert!(is_realm(&id));
+            assert_eq!(owner(&format!("{id}/extra")), None);
         }
+        assert_eq!(owner(DIM), None);
+        assert!(!is_realm("minecraft:overworld"));
+        assert!(!is_realm("heknockstwice:solitude/12"));
+    }
+    #[test]
+    fn complete_layouts() {
+        unpack(sack::SIZE, sack::RUNS, |_, i| {
+            assert!(i < sack::STATES.len())
+        });
         for room in 0..3 {
             assert!(mark(&format!("in_{room}"))[0] > 8704.);
             for n in 0..3 {

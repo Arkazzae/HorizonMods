@@ -160,7 +160,7 @@ static ECHO: AttachmentType<Compound> = AttachmentType {
         decode: |v| Ok(v.clone()),
     }),
 };
-fn echo(host: &mut dyn ServerHost, p: PlayerRef, start: i64, at: Point) {
+pub(crate) fn echo(host: &mut dyn ServerHost, p: PlayerRef, start: i64, at: Point) {
     let mut cue = Compound::from([("start".into(), Tag::Long(start))]);
     for (key, n) in ["x", "y", "z"].into_iter().zip(at) {
         cue.insert(key.into(), Tag::Long(n.to_bits() as i64));

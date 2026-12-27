@@ -1,4 +1,5 @@
 mod claws;
+mod descent;
 mod escape;
 mod hunt;
 mod inferno;
@@ -26,18 +27,50 @@ impl Hooks for HeKnocksTwice {
         ));
     }
     fn level_load(&self, host: &mut dyn ServerHost, e: &mut LevelLoadEvent) {
-        if e.dimension == realm::DIM
+        if realm::is_realm(e.dimension)
             && let Some(l) = host.level(e.dimension)
         {
             l.set_world_border_center(host, [8192., 8192.]);
             l.set_world_border_size(host, 8192., 0);
         }
     }
+    fn server_tick(&self, host: &mut dyn ServerHost, e: &mut ServerTickEvent<'_>) {
+        if matches!(
+            e.phase,
+            ServerTickPhase::ServerTickStart {
+                world_running: true
+            }
+        ) {
+            escape::service(host);
+        }
+    }
+    fn player_logged_in(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
+        escape::reconnect(e.player);
+    }
+    fn player_changed_dimension(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut PlayerChangedDimensionEvent<'_>,
+    ) {
+        if realm::is_realm(e.from) && !realm::is_realm(e.to) {
+            escape::returned(host, e.player);
+        }
+    }
+    fn entity_travel_to_dimension(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut EntityTravelToDimensionEvent<'_>,
+    ) -> Flow {
+        if realm::is_realm(e.dimension) && !escape::admitted(host, e.entity, e.dimension) {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
     fn level_tick_post(&self, host: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = host {
             match e.level.dimension().id(host).as_deref() {
-                Some(realm::DIM) => {
-                    escape::tick(host, e.level);
+                Some(id) if realm::is_realm(id) => {
+                    escape::tick(host, e.level, id);
                     hunt::tick(host, e.level, true);
                 }
                 Some("minecraft:overworld") => hunt::tick(host, e.level, false),
@@ -64,6 +97,7 @@ impl Hooks for HeKnocksTwice {
         }
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        escape::reset();
         hunt::reset();
     }
     fn register_commands(&self, _: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
@@ -73,6 +107,8 @@ impl Hooks for HeKnocksTwice {
             "bridge",
             "intruder",
             "pursuit",
+            "later",
+            "giant",
             "blink",
             "paralysis",
             "mimic",
@@ -119,6 +155,7 @@ impl Hooks for HeKnocksTwice {
                 "inside" | "valley" => escape::enter(host, p, action == "valley", None),
                 "out" => escape::leave(host, p),
                 "stop" => hunt::stop(host, p),
+                "later" | "giant" | "mimic" if escape::preview(host, p, action) => {}
                 _ => {
                     if !hunt::start(host, p, action, true) {
                         let _ = p.tell(host, Text::translate("heknockstwice.no_place", vec![]));
@@ -147,8 +184,12 @@ impl Hooks for HeKnocksTwice {
     ) {
         mob_models::register(e);
     }
+    fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
+        suspended::fold::declare(event);
+    }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         mob_models::load_clips(host);
+        suspended::fold::load(host);
     }
     fn client_resources_reloaded(
         &self,
@@ -156,11 +197,13 @@ impl Hooks for HeKnocksTwice {
         _: &mut ClientResourcesReloadedEvent,
     ) {
         mob_models::load_clips(host);
+        suspended::fold::load(host);
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         mob_models::client_tick(host);
         dread::tick(host);
         visions::tick(host);
+        suspended::tick(host);
         mob_models::tracks::tick(host);
     }
     fn movement_input(&self, host: &dyn ClientHost, event: &mut MovementInputEvent) {
@@ -188,6 +231,7 @@ impl Hooks for HeKnocksTwice {
     ) {
         dread::reset();
         visions::reset();
+        suspended::reset();
         mob_models::tracks::reset();
     }
     fn render_frame_pre(&self, host: &mut dyn ClientHost, _: &mut RenderFramePreEvent) {

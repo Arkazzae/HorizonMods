@@ -4,7 +4,7 @@
 
 At night, listen for two knocks. Sometimes the Postman just stands at the window, smiling. Walk past him and only his head follows you. He can also stop to watch in the open, climb a pillar and crawl across the ceiling. The Sack swallows you where you stand. Both take you into the same realm.
 
-The clock starts when you enter the first room. Follow the scratches through three rooms, pass the upside-down tree and step into the fireplace on the far side of the valley. You have **seven minutes** for the whole trip. The timer belongs to the player and survives a reload. Time advances in game ticks while the world runs. At zero, a player in Survival dies. A player in Creative or Spectator returns home.
+The clock starts when you enter the first room. Follow the scratches through three rooms, cross the flooded road beneath the floating obelisk and step through the white doorway beyond the tunnel. You have **seven minutes** for the whole trip. The timer belongs to the player and survives a reload. Time advances in game ticks while the world runs. At zero, a player in Survival dies. A player in Creative or Spectator returns home.
 
 ## Install
 
@@ -37,13 +37,38 @@ In roughly one hunt out of four, the Postman can fold backwards and run on his h
 
 A chase lasts at most 21 seconds. Break sight and sneak away in darkness. He checks the last place he saw you, and sprinting or mining can give him another clue. If he loses the trail, he searches nearby and leaves. Only a clear view lets him grab you.
 
-In the realm, the first pursuit attempt comes after 20 seconds. Further attempts come every 55 seconds, with a shorter interval in the final minute. A clear hit hurts you and the hunter disappears. The seven-minute timer keeps running.
+## Seven minutes to get home
 
-Look above the valley rooftops near the eclipse. Nine human silhouettes hang motionless high above the snow. They stay fixed in the world and cast no shadows. They cannot attack or block a path.
+The clock runs across all three rooms and the valley. Entering the valley early gives you more time to cross in silence.
+
+| Time left | What changes |
+| --- | --- |
+| 7:00 to 5:00 | Figures watch from the road. No timed pursuit starts. |
+| 5:00 to 3:00 | Footsteps sound behind you. Doors shift while you look away. The first pursuit can start at 4:40. |
+| 3:00 to 1:00 | Nine silhouettes descend toward the water. Hunts can start every 49 seconds. |
+| Last minute | The eclipse grows and cracks spread across the obelisk. The Postman can rush you every 25 seconds without his usual hesitation. |
+
+While another encounter is running, the next scheduled hunt is skipped. A clear hit hurts you and the hunter disappears. The clock keeps running.
+
+At the end of the tunnel, the Postman can be waiting beside the road even during the quiet period. His head follows you while he leans forward and smiles. He gives you seven ticks after you pass him, then runs up behind you. The white doorway always takes you home.
+
+On about one visit in fourteen a much larger Postman hangs motionless in the clouds to the left of the eclipse. Look at him, turn far enough to put him behind you, then look back.
+
+Figures on the road cast no shadows and cannot attack or block the route. Each player sees their own witnesses. The valley changes out of sight. At the first footsteps, stop, look back toward the two doors by the red threshold, then face the obelisk. Listen for two knocks and check the doors again. Once you pass beneath the stone, look back from the plaza. In the tunnel, walk toward the light before checking the entrance again.
+
+These changes use client-side models. Each player sees their own version of the road, and the extra walls fade when approached. They provide no cover against the hunter. The original collision shapes and the seven-minute timer remain in effect. Leaving the dimension resets the scene.
+
+## Private valleys
+
+Each player gets a separate Horizon runtime dimension from the first sack room to the white doorway. Only the owner can enter. The server saves and unloads empty instances and keeps their folders for the next visit. If the server has reached its runtime level limit, a new arrival stays outside and can try again. Old saves in the shared realm transfer to the player's own instance with the existing deadline. A player saved in the former village starts at the flooded road.
+
+The sky shows distant roads with a single silhouette, a gate and a suspended stone on each one. The layout varies by player and shifts with the viewpoint. The images use the sky shader alone and reveal no other players or server data.
+
+To check isolation, enter `/hkt valley` on two clients. Both should arrive at the same coordinates in different `heknockstwice:solitude/<uuid>` levels. A block placed on one road must leave the other unchanged. Run `/hkt pursuit` on each client and leave with `/hkt out` on just one. The other player's timer and pursuit should continue.
 
 ## Optional voice echo
 
-With Voxtrail on the host and clients, enable **Let the Postman mimic my voice** in Voxtrail’s mod settings. Speak in proximity chat with another player connected. During a mimic or false departure, you may hear your own words slowed and distorted from the apparition's direction. Only you hear the effect. Voxtrail uses the latest phrase once, up to 1.6 seconds of outgoing speech kept locally for up to a minute. He Knocks Twice sends only the time and position of the sound cue. With voice disabled or absent, the mimic still imitates a chest, eating and building.
+With Voxtrail on the host and clients, enable **Let the Postman mimic my voice** in Voxtrail’s mod settings. Speak in proximity chat with another player connected. During a mimic or false departure, you may hear your own words slowed and distorted from the apparition's direction. In your private valley the echo comes from the direction of the distant islands. The first cue plays four seconds after you reach the valley, then every 47 seconds if you have spoken again. Only you hear the effect. Voxtrail uses the latest phrase once, up to 1.6 seconds of outgoing speech kept locally for up to a minute. He Knocks Twice sends only the time and position of the sound cue. With voice disabled or absent, the mimic still imitates a chest, eating and building.
 
 ## Horror effects
 
@@ -79,7 +104,7 @@ Use a disposable world with operator permissions. Natural encounters start at ni
 | `/hkt intruder` | Leave both sides of an open door clear. He walks in and stares. Close the door before he crosses to block him. |
 | `/hkt blink` | Look across open ground. The silhouette closes the distance during a blink on Full. |
 | `/hkt paralysis` | Test the bedside figure. Full suppresses walking for up to 1.6 seconds. Jump to break free. Reduced and Off leave movement alone. |
-| `/hkt mimic` | Listen behind your shoulder. With Voxtrail enabled, speak in chat first. |
+| `/hkt mimic` | Listen behind your shoulder in the Overworld or toward the islands in the valley. With Voxtrail enabled, speak in chat first. |
 | `/hkt logout` | Face another visible player 3–18 blocks away. Their departure message and replacement silhouette appear only for you. They stay connected. |
 | `/hkt pursuit` | In the realm, start a hunt without waiting for the next attempt. |
 | `/hkt smile`, `/hkt shade` | Turn toward the peripheral grin. In an open field, look away from the distant silhouette and back twice. |
@@ -89,8 +114,10 @@ Use a disposable world with operator permissions. Natural encounters start at ni
 | `/hkt stop` | End your current encounter or apparition. |
 | `/hkt inside` | Enter the first room and start the clock. |
 | `/hkt valley` | Visit the valley under the eclipse. |
+| `/hkt later` | In Creative, advance the escape clock to 5:00, 3:00, 1:00 and back to 7:00. |
+| `/hkt giant` | In Creative in the valley, face yaw 121°, pitch −29° to see the giant. Turn around and check again. |
 | `/hkt out` | Return to your saved position. |
 
 In Creative, use `/hkt postman` away from windows and try a nine-block pillar, then a wall under a ceiling seven blocks above the ground. The Postman should climb, traverse the underside and drop near the player. Replace stained glass with solid stone to check that the censor bar disappears. Switch to Survival for abduction and the timer.
 
-For the sky comparison use seed 24, six chunks of render distance and 16 chunks of distant terrain. Enter the valley, then use `horizon-ctl camera pose 8192.5 978.9 8224 157 -25 --fov 76`. Check the eclipse behind the roofline with and without Skyreach. Use `horizon-ctl camera off` before leaving.
+For the sky comparison use seed 24, six chunks of render distance and 16 chunks of distant terrain. Enter the valley, then use `horizon-ctl camera pose 8192.5 977.65 9288.5 180 -14 --fov 76`. Check the eclipse to the left of the obelisk with and without Skyreach. Use `horizon-ctl camera off` before leaving.

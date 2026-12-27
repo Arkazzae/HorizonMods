@@ -12,9 +12,19 @@ pub(super) fn pose(model: &Model, poses: &mut [Pose], clip: &str, t: f32, actor:
     let seed = actor.wrapping_mul(0x9e3779b9);
     let side = if seed & 0x10000 == 0 { 1. } else { -1. };
     let watching = matches!(clip, "post_watch" | "post_window" | "post_hang" | "stare");
-    let time = if watching { t } else { 0. };
+    let time = if clip == "post_gate" {
+        56.
+    } else if watching {
+        t
+    } else {
+        0.
+    };
     let rise = |start, duration| ease((time - start) / duration);
-    let (amount, width, curl, tilt, shift) = match (u64::from(seed) * 5) >> 32 {
+    let (amount, width, curl, tilt, shift) = match if clip == "post_gate" {
+        3
+    } else {
+        (u64::from(seed) * 5) >> 32
+    } {
         // A tight smile that takes several seconds to register.
         0 => (rise(12., 38.), 0.56, 0.73, 0., 0.),
         // One corner hooks up, then holds there.

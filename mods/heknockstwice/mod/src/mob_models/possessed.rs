@@ -58,13 +58,29 @@ fn body(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze: [i16; 2], d
     let twitch = (t.floor() * 1.7).sin() * (t.floor() * 0.19).cos().powi(12);
     let wave = ((t / 2.).floor() * 2. * PI / 5.).sin();
     match clip {
-        "post_watch" | "post_window" => {
+        "post_watch" | "post_window" | "post_gate" => {
             // A single, motionless body. Only the head and the split in the face can move.
             for (bone, pose) in poses.iter_mut().enumerate() {
                 *pose = Pose::rest(model, bone);
             }
             let window = clip == "post_window";
-            let lean = if window { ease((135. - t) / 10.) } else { 0. };
+            let gate = clip == "post_gate";
+            let lean = if gate {
+                1.5
+            } else if window {
+                ease((135. - t) / 10.)
+            } else {
+                0.
+            };
+            if gate {
+                crouch(model, poses, root, 5.);
+                poses[chest].turn[0] = 0.27;
+                for name in ["arm_left", "arm_right"] {
+                    if let Some(i) = model.bone(name) {
+                        poses[i].turn[0] -= 0.27;
+                    }
+                }
+            }
             if window {
                 crouch(model, poses, root, 11. * lean);
                 poses[chest].turn[0] = 0.18 * lean;

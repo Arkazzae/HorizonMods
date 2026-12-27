@@ -2,13 +2,18 @@ use crate::{MOD_ID, nbt, realm};
 use mod_api::{
     AttachmentCodec, AttachmentType, Compound, Holder, LevelRef, PlayerRef, ServerHost, Tag, Text,
 };
+use mod_api::{RuntimeGenerator, RuntimeLevel, RuntimeLevelError};
+use std::sync::Mutex;
 
-const LIMIT: i64 = 7 * 60 * 20;
+use crate::descent::{self, FULL as LIMIT};
 #[derive(Clone, Debug, PartialEq)]
 struct Ticket {
     dimension: String,
     home: [f64; 3],
     end: Option<i64>,
+    resume: Option<[f64; 3]>,
+    greeted: bool,
+    next_voice: i64,
 }
 
 static TICKET: AttachmentType<Option<Ticket>> = AttachmentType {
@@ -30,6 +35,13 @@ static TICKET: AttachmentType<Option<Ticket>> = AttachmentType {
             for (k, v) in ["x", "y", "z"].into_iter().zip(t.home) {
                 out.insert(k.into(), Tag::Long(v.to_bits() as i64));
             }
+            out.insert("greeted".into(), Tag::Long(i64::from(t.greeted)));
+            out.insert("voice".into(), Tag::Long(t.next_voice));
+            if let Some(pos) = t.resume {
+                for (k, v) in ["rx", "ry", "rz"].into_iter().zip(pos) {
+                    out.insert(k.into(), Tag::Long(v.to_bits() as i64));
+                }
+            }
             Ok(out)
         },
         decode: |data| {
@@ -40,7 +52,13 @@ static TICKET: AttachmentType<Option<Ticket>> = AttachmentType {
             Ok(Some(Ticket {
                 dimension,
                 home: [n("x")?, n("y")?, n("z")?],
+                resume: match (n("rx"), n("ry"), n("rz")) {
+                    (Ok(x), Ok(y), Ok(z)) => Some([x, y, z]),
+                    _ => None,
+                },
                 end: nbt::long(data, "end").ok(),
+                greeted: nbt::long(data, "greeted").unwrap_or(0) != 0,
+                next_voice: nbt::long(data, "voice").unwrap_or(0),
             }))
         },
     }),
@@ -54,6 +72,139 @@ fn read(host: &mut dyn ServerHost, p: PlayerRef) -> Option<Ticket> {
         .flatten()
 }
 
+// The runtime registry publishes a newly opened level only after the tick.
+// Queue by UUID, never by transient entity handles or player names.
+struct Arrival {
+    who: u128,
+    ticket: Ticket,
+    pos: [f64; 3],
+    rot: [f32; 2],
+    waited: u8,
+}
+static WAITING: Mutex<Vec<Arrival>> = Mutex::new(Vec::new());
+static LOGIN: Mutex<Vec<u128>> = Mutex::new(Vec::new());
+
+pub fn reset() {
+    WAITING.lock().unwrap().clear();
+    LOGIN.lock().unwrap().clear();
+}
+
+pub fn reconnect(who: u128) {
+    LOGIN.lock().unwrap().push(who);
+}
+
+pub fn returned(host: &mut dyn ServerHost, who: u128) {
+    let _ = TICKET.set(host, Holder::Player(who), None);
+}
+
+pub fn admitted(host: &mut dyn ServerHost, entity: mod_api::EntityRef, id: &str) -> bool {
+    let Some(owner) = realm::owner(id) else {
+        return false;
+    };
+    host.player(owner)
+        .is_some_and(|p| p.entity() == entity && read(host, p).is_some())
+}
+
+fn queue(arrival: Arrival) {
+    let mut list = WAITING.lock().unwrap();
+    list.retain(|a| a.who != arrival.who);
+    list.push(arrival);
+}
+
+fn failed(host: &mut dyn ServerHost, p: PlayerRef, t: &Ticket) {
+    let e = p.entity();
+    if t.end.is_some() {
+        e.reset_fall_distance(host);
+        e.teleport_to_level(host, &t.dimension, t.home, None);
+    }
+    returned(host, p.uuid());
+    let _ = p.tell(host, Text::translate("heknockstwice.unavailable", vec![]));
+}
+
+pub fn service(host: &mut dyn ServerHost) {
+    // After a restart a saved runtime level may not be open when the player joins.
+    for who in std::mem::take(&mut *LOGIN.lock().unwrap()) {
+        if let Some(p) = host.player(who)
+            && let Some(ticket) = read(host, p)
+            && let Some(id) = p.entity().level(host).and_then(|l| l.dimension().id(host))
+            && !realm::is_realm(&id)
+        {
+            let pos = ticket.resume.unwrap_or_else(|| realm::mark("in_0"));
+            queue(Arrival {
+                who,
+                ticket,
+                pos,
+                rot: [if pos[0] < 8704. { 180. } else { 90. }, 0.],
+                waited: 0,
+            });
+        }
+    }
+    let pending = std::mem::take(&mut *WAITING.lock().unwrap());
+    for mut job in pending {
+        let Some(p) = host.player(job.who) else {
+            continue;
+        };
+        let e = p.entity();
+        if e.is_alive(host) != Some(true) {
+            continue;
+        }
+        // A first entry may be queued for several ticks. Do not pull a player
+        // back from another world if they left the source in the meantime.
+        if job.ticket.end.is_none()
+            && e.level(host)
+                .and_then(|l| l.dimension().id(host))
+                .as_deref()
+                != Some(&job.ticket.dimension)
+        {
+            continue;
+        }
+        let id = realm::personal(job.who);
+        if !host.runtime_levels().is_open(&id) {
+            if job.waited == 0 {
+                let level = RuntimeLevel::new(
+                    realm::DIM,
+                    RuntimeGenerator::Mod(realm::DIM.into()),
+                    (job.who ^ (job.who >> 64)) as i64,
+                );
+                if let Err(err) = host.runtime_levels().open(&id, level)
+                    && err != RuntimeLevelError::AlreadyOpen
+                {
+                    eprintln!("He Knocks Twice: could not open valley: {err:?}");
+                    failed(host, p, &job.ticket);
+                    continue;
+                }
+            }
+            if job.waited >= 40 {
+                failed(host, p, &job.ticket);
+                continue;
+            }
+            job.waited += 1;
+            queue(job);
+            continue;
+        }
+        let t = job.ticket;
+        if TICKET
+            .set(host, Holder::Player(job.who), Some(t.clone()))
+            .is_err()
+        {
+            failed(host, p, &t);
+            continue;
+        }
+        e.stop_riding(host);
+        e.reset_fall_distance(host);
+        if !e.teleport_to_level(host, &id, job.pos, Some(job.rot)) {
+            failed(host, p, &t);
+            continue;
+        }
+        if let Some(end) = t.end {
+            crate::dread::moment(host, p, None, end);
+        }
+        if t.end.is_none() {
+            let _ = p.tell(host, Text::translate("heknockstwice.hint", vec![]));
+        }
+    }
+}
+
 pub fn enter(host: &mut dyn ServerHost, p: PlayerRef, valley: bool, captured: Option<[f64; 3]>) {
     let e = p.entity();
     let Some(dimension) = e.level(host).and_then(|l| l.dimension().id(host)) else {
@@ -62,46 +213,104 @@ pub fn enter(host: &mut dyn ServerHost, p: PlayerRef, valley: bool, captured: Op
     let Some(home) = captured.or_else(|| e.position(host)) else {
         return;
     };
-    let dest = realm::mark(if valley { "arrival" } else { "in_0" });
-    let rot = Some([if valley { 180. } else { 90. }, 0.]);
-    if dimension == realm::DIM {
-        e.teleport_to(host, dest, rot);
+    let pos = realm::mark(if valley { "arrival" } else { "in_0" });
+    let rot = if valley { [180., -14.] } else { [90., 0.] };
+    if realm::owner(&dimension) == Some(p.uuid()) {
+        e.teleport_to(host, pos, Some(rot));
         return;
     }
-    let ticket = Ticket {
-        dimension: dimension.to_string(),
-        home,
-        end: None,
+    let ticket = if realm::is_realm(&dimension) {
+        let Some(t) = read(host, p) else { return };
+        t
+    } else {
+        Ticket {
+            dimension: dimension.to_string(),
+            home,
+            end: None,
+            resume: Some(pos),
+            greeted: false,
+            next_voice: 0,
+        }
     };
-    if TICKET
-        .set(host, Holder::Player(p.uuid()), Some(ticket))
-        .is_err()
-    {
-        return;
-    }
-    e.stop_riding(host);
-    e.reset_fall_distance(host);
-    e.teleport_to_level(host, realm::DIM, dest, rot);
-    let _ = p.tell(host, Text::translate("heknockstwice.hint", vec![]));
+    queue(Arrival {
+        who: p.uuid(),
+        ticket,
+        pos,
+        rot,
+        waited: 0,
+    });
 }
 
 pub fn leave(host: &mut dyn ServerHost, p: PlayerRef) {
+    WAITING.lock().unwrap().retain(|a| a.who != p.uuid());
     let Some(t) = read(host, p) else { return };
-    if p.entity()
+    let e = p.entity();
+    if !e
         .level(host)
         .and_then(|l| l.dimension().id(host))
         .as_deref()
-        != Some(realm::DIM)
+        .is_some_and(realm::is_realm)
     {
         return;
     }
-    p.entity().reset_fall_distance(host);
-    p.entity()
-        .teleport_to_level(host, &t.dimension, t.home, None);
-    crate::hunt::rest(host, p, 2);
-    crate::dread::moment(host, p, None, 0);
-    let _ = TICKET.set(host, Holder::Player(p.uuid()), None);
-    let _ = p.action_bar(host, Text::translate("heknockstwice.back", vec![]));
+    e.reset_fall_distance(host);
+    if e.teleport_to_level(host, &t.dimension, t.home, None) {
+        crate::hunt::rest(host, p, 2);
+        crate::dread::moment(host, p, None, 0);
+        let _ = p.action_bar(host, Text::translate("heknockstwice.back", vec![]));
+    }
+}
+
+fn island(host: &mut dyn ServerHost, p: PlayerRef, [x, y, z]: [f64; 3], now: i64) {
+    let side = if (((now / 940) as u128 ^ p.uuid()) & 1) == 0 {
+        1.
+    } else {
+        -1.
+    };
+    crate::visions::echo(host, p, now, [x + side * 11., y + 4., z - 3.]);
+}
+
+pub fn preview(host: &mut dyn ServerHost, p: PlayerRef, action: &str) -> bool {
+    let Some(level) = p.entity().level(host) else {
+        return false;
+    };
+    if level.dimension().id(host).as_deref().and_then(realm::owner) != Some(p.uuid()) {
+        return false;
+    }
+    let Some(mut t) = read(host, p) else {
+        return false;
+    };
+    let Some(now) = level.game_time(host) else {
+        return false;
+    };
+    let Some(end) = t.end else {
+        return false;
+    };
+    if action == "mimic" {
+        if let Some(at) = p.entity().position(host).filter(|at| at[0] < 8704.) {
+            island(host, p, at, now);
+            return true;
+        }
+        return false;
+    }
+    if p.is_creative(host) != Some(true) {
+        return false;
+    }
+    if action == "giant" {
+        crate::dread::preview(host, p, end, now);
+    } else {
+        let left = match end - now {
+            n if n > descent::FIVE => descent::FIVE,
+            n if n > descent::THREE => descent::THREE,
+            n if n > descent::ONE => descent::ONE,
+            _ => LIMIT,
+        };
+        t.end = Some(now + left);
+        if TICKET.set(host, Holder::Player(p.uuid()), Some(t)).is_ok() {
+            crate::dread::moment(host, p, None, now + left);
+        }
+    }
+    true
 }
 
 fn seconds(end: i64, now: i64) -> i64 {
@@ -111,19 +320,52 @@ fn near([x, y, z]: [f64; 3], [a, b, c]: [f64; 3], r: f64) -> bool {
     (y - b).abs() < 2. && (x - a).hypot(z - c) < r
 }
 
-pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
+pub fn tick(host: &mut dyn ServerHost, l: LevelRef, id: &str) {
+    let owner = realm::owner(id);
+    let mut occupied = false;
     let Some(now) = l.game_time(host) else { return };
     for p in host.players().server_players() {
         let e = p.entity();
         if e.level(host) != Some(l) || e.is_alive(host) != Some(true) {
             continue;
         }
-        let Some(mut t) = read(host, p) else { continue };
+        occupied = true;
+        let Some(mut t) = read(host, p) else {
+            // A foreign login or respawn must never share the owner's level.
+            recover(host, p);
+            continue;
+        };
+        if owner != Some(p.uuid()) {
+            if id == realm::DIM {
+                // Migrate old saves at the next login, preserving their deadline.
+                let at = e.position(host).unwrap_or_else(|| realm::mark("in_0"));
+                let pos = if at[0] < 8704. && at[2] < 8704. {
+                    realm::mark("arrival")
+                } else {
+                    at
+                };
+                if !WAITING.lock().unwrap().iter().any(|a| a.who == p.uuid()) {
+                    queue(Arrival {
+                        who: p.uuid(),
+                        ticket: t,
+                        pos,
+                        rot: [180., 0.],
+                        waited: 0,
+                    });
+                }
+            } else {
+                leave(host, p);
+            }
+            continue;
+        }
         let end = if let Some(end) = t.end {
             end
         } else {
             t.end = Some(now + LIMIT);
-            if TICKET.set(host, Holder::Player(p.uuid()), Some(t)).is_err() {
+            if TICKET
+                .set(host, Holder::Player(p.uuid()), Some(t.clone()))
+                .is_err()
+            {
                 leave(host, p);
                 continue;
             }
@@ -139,27 +381,50 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
             }
             continue;
         }
-        // The first grace period gives the player time to land and read the hint.
-        // Never start a second chase while the previous hunter is still present.
-        let elapsed = LIMIT - (end - now);
-        let interval = if left > 60 { 1100 } else { 600 };
-        if elapsed >= 400
-            && (elapsed - 400) % interval == 0
-            && !crate::hunt::busy(p)
-            && p.is_spectator(host) == Some(false)
-            && p.is_creative(host) == Some(false)
-        {
-            crate::hunt::start(host, p, "pursuit", false);
+        let remaining = end - now;
+        let elapsed = LIMIT - remaining;
+        let Some(at) = e.position(host) else { continue };
+        let [x, y, z] = [0, 1, 2].map(|i| at[i] - realm::VALLEY[i] as f64);
+        let valley = x.abs() < 97. && z.abs() < 97. && y.abs() < 7.;
+        let playing = p.is_spectator(host) == Some(false);
+        let mut save = false;
+        if playing && !crate::hunt::busy(p) {
+            // Reserve the far end of the road for the encounter by the white door.
+            if valley && !t.greeted && x.abs() < 18. && (-50. ..=-21.).contains(&z) {
+                t.greeted = crate::hunt::start(host, p, "gate", false);
+                save = t.greeted;
+            } else if descent::pursuit(remaining) && p.is_creative(host) == Some(false) {
+                let action = if remaining <= descent::ONE {
+                    "rush"
+                } else {
+                    "pursuit"
+                };
+                crate::hunt::start(host, p, action, false);
+            }
+        }
+        // Project the distant source into the positional mixer's audible range.
+        if playing && valley && now >= t.next_voice {
+            if t.next_voice != 0 {
+                island(host, p, at, now);
+            }
+            t.next_voice = now + if t.next_voice == 0 { 80 } else { 940 };
+            save = true;
         }
         if (end - now) % 20 == 0 {
             let time = Text::literal(format!("{}:{:02}", left / 60, left % 60));
             let _ = p.action_bar(host, Text::translate("heknockstwice.time", vec![time]));
         }
-        let Some(at) = e.position(host) else { continue };
         if at[1] < 955. {
             e.reset_fall_distance(host);
-            e.teleport_to(host, realm::mark("arrival"), Some([180., 0.]));
+            e.teleport_to(host, realm::mark("arrival"), Some([180., -14.]));
             continue;
+        }
+        if elapsed % 20 == 0 && t.resume != Some(at) {
+            t.resume = Some(at);
+            save = true;
+        }
+        if save {
+            let _ = TICKET.set(host, Holder::Player(p.uuid()), Some(t));
         }
         if at[0] < 8704. {
             if near(at, realm::mark("way_home"), 2.3) {
@@ -188,10 +453,30 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
             e.teleport_to(
                 host,
                 realm::mark(dest),
-                Some([if room == 2 { 180. } else { -90. }, 0.]),
+                Some(if room == 2 { [180., -14.] } else { [-90., 0.] }),
             );
         }
     }
+    if !occupied && owner.is_some() && now % 100 == 0 {
+        let _ = host.runtime_levels().unload(id);
+    }
+}
+
+fn recover(host: &mut dyn ServerHost, p: PlayerRef) {
+    let Some(spawn) = host
+        .level("minecraft:overworld")
+        .and_then(|l| l.respawn_data(host))
+    else {
+        return;
+    };
+    let [x, y, z] = spawn.pos.map(f64::from);
+    p.entity().reset_fall_distance(host);
+    p.entity().teleport_to_level(
+        host,
+        "minecraft:overworld",
+        [x + 0.5, y + 0.1, z + 0.5],
+        Some([spawn.yaw, spawn.pitch]),
+    );
 }
 
 #[cfg(test)]
@@ -204,12 +489,29 @@ mod tests {
         assert_eq!(seconds(LIMIT, 8400), 0);
     }
     #[test]
+    fn classic_save_without_checkpoint_retains_the_original_clock() {
+        let codec = TICKET.codec.as_ref().unwrap();
+        let data = Some(Ticket {
+            dimension: "minecraft:overworld".into(),
+            home: [2., 75., -4.],
+            end: Some(9000),
+            resume: None,
+            greeted: false,
+            next_voice: 0,
+        });
+        let saved = (codec.encode)(&data).unwrap();
+        assert_eq!((codec.decode)(&saved).unwrap(), data);
+    }
+    #[test]
     fn survives_reload() {
         let codec = TICKET.codec.as_ref().unwrap();
         let t = Some(Ticket {
             dimension: "minecraft:overworld".into(),
             home: [2.5, 72., -5.3],
             end: Some(87654),
+            resume: Some([8192.5, 976., 9210.5]),
+            greeted: true,
+            next_voice: 8123,
         });
         assert_eq!((codec.decode)(&(codec.encode)(&t).unwrap()).unwrap(), t);
     }
