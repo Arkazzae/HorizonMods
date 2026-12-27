@@ -18,6 +18,7 @@ import {
   encodePng,
   fishingHud,
   fishingScenes,
+  fishingLamps,
   benchPanel,
   slotPos,
   benchBlock,
@@ -177,6 +178,15 @@ test('four HUD mockups preserve the 288 × 76 interior, border and removable cat
     assert.equal(inflateSync(png.subarray(41, -16)).length, 94 * 1201);
   }
   assert.equal(variants.size, 4);
+});
+test('a lit bulb is brighter than the same bulb when it is off', () => {
+  assert.equal(fishingLamps.length, 8);
+  const light = (tile) =>
+    tile.filter(Boolean).reduce((sum, c) => sum + [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(i, i + 2), 16), 0), 0);
+  for (let i = 0; i < 8; i += 2) {
+    assert.equal(fishingLamps[i].length, 42);
+    assert.ok(light(fishingLamps[i + 1]) > 2 * light(fishingLamps[i]));
+  }
 });
 test('workbench uses one block of floor space and the exported 16px tiles', () => {
   const bench = gear.find((o) => o.shape === 'bench');

@@ -35,6 +35,7 @@ export const {
   encodePng,
   fishingHud,
   fishingScenes,
+  fishingLamps,
   benchPanel,
   slotPos,
   stages,
@@ -52,7 +53,7 @@ export const {
   boardBoxes,
 } = runInNewContext(
   sources.join('\n') +
-    '\n;({parts,fish,gear,waters,lists,rodFor,model,glb,pixels,itemArt,materialTiles,encodeTiles,encodePng,fishingHud,fishingScenes,benchPanel,slotPos,stages,albumStage,upgrades,planFor,buildCost,rodStats,catchTable,validBuild,treasureTable,starterRod,starterForms,benchBlock,boardBoxes})',
+    '\n;({parts,fish,gear,waters,lists,rodFor,model,glb,pixels,itemArt,materialTiles,encodeTiles,encodePng,fishingHud,fishingScenes,fishingLamps,benchPanel,slotPos,stages,albumStage,upgrades,planFor,buildCost,rodStats,catchTable,validBuild,treasureTable,starterRod,starterForms,benchBlock,boardBoxes})',
   { TextEncoder },
 );
 export const models = [...new Set(lists.flat(2)), starterRod.cast, ...fish.flat().map((o) => o.item)];

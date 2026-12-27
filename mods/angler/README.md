@@ -215,7 +215,8 @@ krajobrazy i bazę renderera wokseli. Nazwy i opisy pochodzą z
 Animacja otwierania albumu i jej dźwięki także pochodzą z MCC
 (`mod/src/arms/src/tools.rs` i `mod/src/glue/tools/draw.rs`).
 Cztery nowe ikony ryb w `fish.js` to pstrąg tęczowy, karp magmowy, płaszczka
-dusz i koi pustki. Wymiary panelu i rozkład lampek w `hud.js` pochodzą z
+dusz i koi pustki. Wymiary panelu, lampki, żyłka i ruch
+cienia ryby w `hud.js` i `mod/src/panel.rs` pochodzą z
 `mod/src/glue/fishing/paint.rs` i `mod/src/fishing/src/view.rs` w MCC.
 Tła oraz ramy są propozycjami dla Anglera. Znajdziesz je w `textures/hud`
 wewnątrz archiwum. Makieta nie symuluje rozgrywki.

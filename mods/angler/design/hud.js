@@ -26,6 +26,28 @@ const fishingScenes = [
     '19142c 48305a 714c79 9c6e9a e3b6d2',
   ],
 ];
+// The bulbs from MCC paint::lamps: slack, green, yellow and red, each off and lit.
+const lampSize = [6, 7];
+const fishingLamps = ['3f8fe0 bfe4ff', '2fae58 b6ffca', 'e8a02a fff0b0', 'e0303a ffc0b8'].flatMap((inks) => {
+  const [glass, core] = inks.split(' ').map((c) => '#' + c);
+  return [false, true].map((lit) => {
+    const rows = lit
+      ? ['..00..', '122221', '123321', '123321', '122221', '112211', '.1111.']
+      : ['..00..', '122221', '132221', '122221', '122221', '112211', '.1111.'];
+    const colors = ['#16301f', '#120d10', lit ? glass : shadeHex(glass, 0.34), lit ? core : shadeHex(glass, 0.6)];
+    return rows.flatMap((row) => [...row].map((c) => (c === '.' ? null : colors[+c])));
+  });
+});
+const lampLeft = (i) => Math.round(8 + 14.2 * (i + 0.5)) - 3;
+const lampBand = (i) => [0.18, 0.74, 0.88].filter((edge) => (i + 0.4) * 0.055 >= edge).length;
+// Half the height of the fish above and below its middle, from the nose (0) to the tail (1).
+function fishOutline(q, height) {
+  const body = q < 0.8 ? Math.sin(Math.PI * (q / 0.84) ** 0.72) : 0;
+  const tail = q > 0.74 ? (q - 0.74) / 0.26 : 0;
+  const down = Math.max(height * 0.5 * body, tail * height * 0.52, 1);
+  const fin = q > 0.34 && q < 0.58 ? Math.max(0, height * 0.2 * (1 - Math.abs(q - 0.46) * 8)) : 0;
+  return [down + fin, down];
+}
 function fishingHud(d) {
   const [, , bands, frame] = fishingScenes[d];
   const colors = (s) => s.split(' ').map((c) => '#' + c);
@@ -197,6 +219,8 @@ function fishingHud(d) {
     box(x, 7 - h, 3, h, wood[2]);
     box(x, 6 - h, 3, 1, wood[3]);
   }
+  // The wire of the lights droops between them.
+  for (let x = 0; x < 284; x++) dot(8 + x, 7 + Math.round(2 * Math.abs(Math.sin((x / 14.2) * Math.PI))), '#16301f');
   for (const x of [1, 294])
     for (const y of [6, 88]) {
       stamp(
@@ -207,19 +231,12 @@ function fishingHud(d) {
       );
     }
   target = action;
-  // The dots follow the game's slack / green / yellow / red thresholds.
-  for (let j = 0; j < 20; j++) {
-    const x = Math.round(8 + (j + 0.5) * 14.2),
-      t = (j + 0.4) * 0.055;
-    const level = t < 0.18 ? 0 : t < 0.74 ? 1 : t < 0.88 ? 2 : 3;
-    const c = colors('439ff1 4dd87b fbbd36 fe5153')[level],
-      lit = j < [11, 16, 13, 8][d];
-    stamp(
-      x - 3,
-      8,
-      ['..00..', '.0000.', '011110', '012210', '012210', '011110', '.0110.', '..00..'],
-      ['#15111b', lit ? c : shadeHex(c, 0.48), lit ? '#fffbd9' : shadeHex(c, 0.73)],
-    );
+  // A sample of what the game draws from the state of the fight.
+  for (let i = 0; i < 20; i++) {
+    const lamp = fishingLamps[2 * lampBand(i) + Number(i < [11, 16, 13, 8][d])];
+    lamp.forEach((c, k) => {
+      if (c) dot(lampLeft(i) + (k % lampSize[0]), 7 + Math.floor(k / lampSize[0]), c);
+    });
   }
   const fx = [159, 175, 148, 133][d],
     fy = [51, 48, 53, 51][d],
@@ -228,13 +245,32 @@ function fishingHud(d) {
     dot(
       x,
       Math.round(12 + ((fy - 12) * (x - 30)) / (fx - 30) + Math.sin((Math.PI * (x - 30)) / (fx - 30)) * 8),
-      '#fff4c4',
+      '#f4f8fb',
     );
-  const profile = [2, 4, 5, 6, 6, 7, 7, 7, 6, 6, 5, 4, 3, 2, 2, 3, 4, 6, 7, 8, 8];
-  for (const [i, h] of profile.entries()) box(fx + 2 * i, fy - h, 2, h * 2, ink);
-  for (let x = 0; x < 8; x++) box(fx + 11 + x, fy - 7 - Math.floor(x * 0.6), 1, 6, ink);
-  box(fx + 8, fy + 4, 4, 5, ink);
-  box(fx + 5, fy - 3, 2, 2, '#ffec96');
+  const rim = ['#2f6474', '#76371f', '#514169', '#445374'][d],
+    pale = ['#17313d', '#331a18', '#241e34', '#1e263a'][d];
+  for (let i = 0; i < 41; i++) {
+    const q = i / 40,
+      [up, down] = fishOutline(q, 14);
+    const middle = fy + Math.sin(q * 4.2 - 1) * q * 2.8;
+    const top = Math.round(middle - up),
+      bottom = Math.max(top + 1, Math.round(middle + down)),
+      fork = Math.max(0, (q - 0.88) / 0.12) * 4.2;
+    box(fx + i, top, 1, bottom - top, ink);
+    if (q < 0.7 && bottom - top > 5) {
+      const belly = Math.round((bottom - top) * 0.28);
+      box(fx + i, bottom - belly, 1, belly, pale);
+    }
+    if (q > 0.8 && i % 2 === 0) box(fx + i, top, 1, bottom - top, pale);
+    if (i === 10) box(fx + i, Math.round(middle - 3), 1, 7, rim);
+    const along = (q - 0.32) / 0.16;
+    if (along >= 0 && along <= 1)
+      box(fx + i, Math.round(middle + 1.1 + along * 2.2), 1, 1 + Math.round((1 - along) * 2.2), rim);
+    box(fx + i, top, 1, 1, rim);
+    if (fork >= 1)
+      for (let y = Math.round(middle - fork); y < Math.round(middle + fork); y++) dot(fx + i, y, null);
+  }
+  box(fx + 5, fy - 2, 2, 2, '#ffe9ab');
   for (const [x, y] of [
     [0, -6],
     [5, -12],

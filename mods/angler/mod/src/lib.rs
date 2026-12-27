@@ -21,6 +21,7 @@ const MOD_ID: &str = "angler";
 mod gear;
 mod line;
 mod menu;
+mod panel;
 mod plaque;
 mod records;
 mod reel;
