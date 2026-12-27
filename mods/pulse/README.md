@@ -4,6 +4,24 @@
 
 Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and prepares terrain ahead of players. Install the same version on the host and all clients. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
 
+## With and without Pulse
+
+On an Apple M5, the final pair of runs for each shader pack gave a combined **27.90 → 29.93 FPS (+7.3%)**. During flight the difference was **+9.5%**. With the camera still, Skyreach fell from 27.01 to 26.39 FPS (−2.3%) and Scarry Christmas rose from 25.16 to 25.76 FPS (+2.4%).
+
+Each row starts with the game without Pulse and ends with [Pulse 0.1.0 at `e5947ea`](https://github.com/Arkazzae/HorizonMods/tree/e5947ea7767f9321c9cd81b861ce2fa8495631f3/mods/pulse) with its default HUD. Only the second configuration loaded `libpulse.dylib`.
+
+| Full route | FPS | Mean frame (ms) | P95 frame (ms) | Mean GPU (ms) | FPS change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Skyreach | 28.21 → 29.64 | 35.45 → 33.73 | 39.78 → 38.94 | 35.45 → 33.67 | +5.1% |
+| Scarry Christmas | 27.59 → 30.22 | 36.25 → 33.09 | 40.78 → 39.20 | 36.24 → 33.05 | +9.5% |
+| Both packs | 27.90 → 29.93 | 35.84 → 33.41 | 40.52 → 39.13 | 35.84 → 33.36 | +7.3% |
+
+Both clients ran stock Horizon `0342a42` offscreen on Metal with the same MerryChristmasCraft island save, native 2560×1440, render and simulation distances of 12 chunks and full LOD at 48. Each run included 8 seconds at rest, 12 seconds climbing from Y 1028 to 1132 and 12 seconds returning. Both clients used the same Metal compatibility fix for two WGSL constants. The Skyreach snapshot predates the new snow banks.
+
+The table uses Skyreach pair 4 and Scarry Christmas pair 3. Both checked background CPU load before each segment. Earlier pairs had larger differences in system load or starting LOD tile counts. Background activity still varied during the final runs, so some of the difference may come from other processes. Combined FPS uses total frames divided by total frame time.
+
+[Download the interactive report](https://github.com/Arkazzae/HorizonMods/raw/refs/heads/main/docs/pulse/0.1.0-m5/report.html) and open it locally to compare frame times and screenshots. The [raw measurements (ZIP)](../../docs/pulse/0.1.0-m5/measurements.zip) cover all seven pairs, 14 launches and 12,374 frames.
+
 ## In-game GPU test
 
 On an Apple M5, Skyreach averaged **29.44 → 30.84 FPS** (+4.8%) over two runs per build. GPU time fell from 33.92 to 32.37 ms per frame. The first Scarry Christmas comparison had substantially more background work on the older build. Its FPS difference includes that change in load.
