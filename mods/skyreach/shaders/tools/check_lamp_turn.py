@@ -136,6 +136,21 @@ def wall_sample(frame, yaw):
         return ImageStat.Stat(ImageChops.difference(red, smooth)).rms[0]
 
 
+TORCH_COUNT = {"pair": 0, "three": 1, "four": 2, "six": 4}
+
+
+def check_torches(frame, scene):
+    # At the end of the turn each torch has a red tip against the wall.
+    # An export of just the lanterns would pass the noise check too.
+    tips = [(425, 265, 5), (451, 248, 5), (208, 202, 2), (234, 199, 2)]
+    with Image.open(frame) as image:
+        for index, (x, y, r) in enumerate(tips):
+            tip = image.crop((x - r, y - r, x + r, y + r)).convert("RGB")
+            red, green, _ = ImageStat.Stat(tip).mean
+            if (red - green > 40) != (index < TORCH_COUNT[scene]):
+                raise SystemExit(f"Wrong redstone torch layout for scene {scene}")
+
+
 def check_overlap(frames, angles):
     # The soul lantern casts a shadow in the red channel of the warm
     # light. Skipping that shadow entirely also gives a low noise score.
@@ -160,8 +175,8 @@ def check_overlap(frames, angles):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scene", choices=["row", "pair"])
-    parser.add_argument("--rt", action="store_true", help="check the traced shadow in the pair scene")
+    parser.add_argument("scene", choices=["row", *TORCH_COUNT])
+    parser.add_argument("--rt", action="store_true", help="check the traced shadow behind the soul lantern")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--socket", type=Path, help="capture the room with horizon-ctl")
     source.add_argument("--export", type=Path, help="recheck the same export")
@@ -186,7 +201,8 @@ def main():
                   for i, (a, b) in enumerate(pairwise(samples), 1) if i > 40)
     print(f"{folder} peak channel change {peak:.2f}/255 at {frames[i].name}")
     check_return(args.scene, frames, angles)
-    if args.scene == "pair":
+    if args.scene != "row":
+        check_torches(frames[angles.index(sweep[-1])], args.scene)
         check_blend(frames[angles.index(0)])
         if args.rt:
             check_overlap(frames, angles)
@@ -198,8 +214,8 @@ def main():
         raise SystemExit("Light jumped during a camera turn")
     if args.scene == "row" and any(b - r < 15 or rr - bb < 15 for r, _, b, rr, _, bb in samples[40:]):
         raise SystemExit("Expected blue and warm light on the far wall")
-    if args.scene == "pair" and max(row[0] for row in samples) < 80:
-        raise SystemExit("The pair did not light the wall")
+    if args.scene != "row" and max(row[0] for row in samples) < 80:
+        raise SystemExit("The lanterns did not light the wall")
 
 
 if __name__ == "__main__":

@@ -224,7 +224,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // the centre line before jittering so the ray count cannot
         // depend on whether the first sample hit the lantern.
         var overlap = false;
-        if temporal && !close && away < 18.0 && count > 1u && 4u * count <= budget {
+        if temporal && !close && away < 18.0 && count > 1u && 2u * count <= budget && spare > 0u {
             let beam = one.center - origin;
             for (var n = 0u; n < count; n++) {
                 if n == k { continue; }

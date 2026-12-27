@@ -642,7 +642,30 @@ Both lamps share a four-block cell. Watch for a sudden change on the wall.
 python3 mods/skyreach/shaders/tools/check_lamp_turn.py pair --socket /path/to/ctl.sock
 ```
 
-Replace the room with a row of three lamps and two more by the far wall.
+Add one redstone torch at a time. Run the same turn after each command,
+using `three` and then `four` in place of `pair`. Add `--rt` for all three
+recordings with ray tracing on.
+
+```mcfunction
+setblock -2 171 4 minecraft:redstone_torch
+setblock -3 171 4 minecraft:redstone_torch
+```
+
+Look at the blue shadow on the right wall. Even a dim torch can use
+a ray that would have sampled the warm lantern. The shadow should
+stay smooth as the torch tips enter the frame.
+
+To test **Lamp shadows** on **High**, keep both torches, add two
+more at the back and run the turn with `six --rt`. Use `six` without
+`--rt` to check the same scene with ray tracing off.
+
+```mcfunction
+setblock -2 171 12 minecraft:redstone_torch
+setblock -3 171 12 minecraft:redstone_torch
+```
+
+Return to default settings. Replace the room with a row of three lamps
+and two more by the far wall.
 
 ```mcfunction
 tp @s 11 172 0
