@@ -10,7 +10,8 @@ fn pipeline_fragment(input: PipelineInput) -> vec4<f32> {
     let footprint = fwidth(input.uv);
     // Negative UVs mark the wood that covers a sign's printed motif.
     if input.uv.x < 0.0 {
-        return input.color;
+        let wood = pipeline_texture(input.uv + vec2<f32>(2.0, 0.0));
+        return vec4<f32>(input.color.rgb * wood.rgb, 1.0);
     }
 
     // The bottom strip of the editor atlas holds 16 outline tiles.

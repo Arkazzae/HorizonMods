@@ -655,16 +655,8 @@ fn geometry(m: &Mark, alpha: u8, light: u8, style: Style) -> Vec<PipelineQuad> {
     };
     // Replace the sign's printed motif with wood before applying freehand strokes.
     if m.site.kind >= 3 {
-        for i in 0..6 {
-            rect(
-                0,
-                i * 5,
-                w,
-                5,
-                shade([0xff805333, 0xff734527, 0xff633f26][i % 3], light),
-                [[-1., -1.]; 4],
-            );
-        }
+        let uv = crate::stroke::board_uv(m.site.kind).map(|[u, v]| [u - 2., v]);
+        rect(0, 0, w, h, shade(0xffffffff, light), uv);
     }
     m.page.runs(style, |x, y, len, c, src| {
         rect(
@@ -754,11 +746,14 @@ pub fn draw(h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
         } else {
             // Keep marks readable when a resource pack or GPU rejects the shader.
             plain.clear();
-            plain.extend(
-                v.quads
-                    .iter()
-                    .map(|q| WorldQuad::new(q.corners, q.color, WorldDepth::Tested)),
-            );
+            plain.extend(v.quads.iter().map(|q| {
+                let color = if q.uv[0][0] < 0. {
+                    shade(0xff805333, v.light)
+                } else {
+                    q.color
+                };
+                WorldQuad::new(q.corners, color, WorldDepth::Tested)
+            }));
             if e.draw.quads(&plain).is_err() {
                 break;
             }
@@ -819,13 +814,13 @@ mod tests {
         m.page.stamp(2, 0);
         m.site.kind = 3;
         let quads = geometry(&m, 204, 9, Style::Soft);
-        assert!(
-            quads[..6]
-                .iter()
-                .all(|q| q.color >> 24 == 255 && q.uv[0][0] < 0.)
+        assert_eq!(quads[0].color, shade(0xffffffff, 9));
+        assert_eq!(
+            quads[0].uv,
+            [[-2., 1.], [-1.375, 1.], [-1.375, 0.], [-2., 0.]]
         );
-        assert!(quads[6..].iter().all(|q| q.uv[0][0] >= 0.));
-        assert!(quads[6..].iter().all(|q| q.color >> 24 == 204));
+        assert!(quads[1..].iter().all(|q| q.uv[0][0] >= 0.));
+        assert!(quads[1..].iter().all(|q| q.color >> 24 == 204));
         assert_eq!(light_cell(&m.site), m.site.pos);
     }
     #[test]

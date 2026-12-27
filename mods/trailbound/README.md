@@ -4,7 +4,9 @@ Leave directions at a fork, draw on the ceiling of a cave and set up camp
 with a temporary respawn point. Trailbound adds 47 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
-![A hiker wearing a caver's backpack follows a hand-drawn mountain sign beside a campfire](../../docs/trailbound.png)
+![A caver's backpack and lantern beneath a chalk map, with a campfire beside the trail](../../docs/trailbound.png)
+
+*Captured with [Skyreach](../skyreach) at a mountain campsite.*
 
 ## Mark a trail
 
@@ -27,6 +29,10 @@ You start with the chalk in your hand. If you carry several colors, click
 the chalk icon or name, then pick a stick. You can draw with several colors
 before saving. Each color appears once, even if you have several sticks.
 A regular right-click in the world replaces the drawing with a preset.
+
+The editor previews signs on the same stripped spruce texture you see
+in the world. Other blocks use stone in the preview and keep their own
+texture under the chalk when you save.
 
 Chalk fades at the outside edges of a drawing. Touching colors meet
 without a gap. Ordinary chalk dims at night and in caves. Glow chalk

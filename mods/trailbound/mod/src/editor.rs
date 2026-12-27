@@ -195,8 +195,9 @@ impl Board {
         let steps = dx.abs().max(dy.abs()).max(1);
         let (w, _) = self.page.size();
         for t in 0..=steps {
-            let offset = |d: i32| (d as f32 * t as f32 / steps as f32).round() as i32;
-            let [left, top, right, bottom] = self.brush([x + offset(dx), y + offset(dy)]);
+            // Round absolute coordinates so a reverse drag erases the same cells at half steps.
+            let at = |a, b| (a * (steps - t) + b * t + steps / 2) / steps;
+            let [left, top, right, bottom] = self.brush([at(x, to[0]), at(y, to[1])]);
             for v in top..bottom {
                 self.page.pixels[w * v + left..w * v + right].fill(color);
             }
@@ -294,44 +295,32 @@ fn outline(d: &mut dyn DrawContext, [x, y, w, h]: Rect, color: u32) {
     }
 }
 
-// Use the sign's wood tones and a neutral stone face for other surfaces.
-fn surface(d: &mut dyn DrawContext, [x, y, w, h]: Rect, wood: bool) {
-    let (light, dark, shades) = if wood {
+fn surface(d: &mut dyn DrawContext, [x, y, w, h]: Rect, kind: u8) {
+    let (light, dark, texture, uv) = if kind >= 3 {
         (
             0xffbb8754,
             0xff4a2d1b,
-            [0xff815333, 0xff784b2d, 0xff855736, 0xff744628],
+            crate::stroke::WOOD,
+            crate::stroke::board_uv(kind),
         )
     } else {
         (
             0xff929291,
             0xff353537,
-            [0xff58585b, 0xff525256, 0xff5d5d60, 0xff555559],
+            "minecraft:block/stone",
+            [[0., 0.], [0., 1.], [1., 1.], [1., 0.]],
         )
     };
     d.fill([x - 4., y - 4., w + 8., h + 8.], 0xff151311);
     d.fill([x - 3., y - 3., w + 6., h + 6.], dark);
     d.fill([x - 3., y - 3., w + 6., 2.], light);
     d.fill([x - 3., y - 2., 2., h + 3.], light);
-    let rows = if wood { 15 } else { 16 };
-    let cols = if wood { 8 } else { 16 };
-    let mut seed = 49u32;
-    for v in 0..rows {
-        let y0 = (v as f32 * h / rows as f32).round();
-        let y1 = ((v + 1) as f32 * h / rows as f32).round();
-        for u in 0..cols {
-            let x0 = (u as f32 * w / cols as f32).round();
-            let x1 = ((u + 1) as f32 * w / cols as f32).round();
-            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-            d.fill(
-                [x + x0, y + y0, x1 - x0, y1 - y0],
-                shades[(seed >> 30) as usize],
-            );
-        }
-        if wood && (v + 1) % 5 == 0 && v + 1 < rows {
-            d.fill([x, y + y1 - 1., w, 1.], 0x620e0601);
-            d.fill([x, y + y1, w, 1.], 0x25ffcd8b);
-        }
+    let corners = [[x, y], [x, y + h], [x + w, y + h], [x + w, y]];
+    if !d.sprite_quad(texture, corners, uv, None) {
+        d.fill(
+            [x, y, w, h],
+            if kind >= 3 { 0xff815333 } else { 0xff68686a },
+        );
     }
 }
 
@@ -407,15 +396,12 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) {
     let [sw, sh] = d.size();
     let (w, h) = b.page.size();
     b.layout = Layout::new([sw, sh], (w, h), b.options);
-    if b.stroke.is_some() {
-        b.stroke_to(mouse)
-    }
     let [x, y, pw, ph] = b.layout.pad;
     let unit = b.layout.unit;
     d.blur_behind();
     d.fill([0., 0., sw, sh], 0x8308060b);
     header(host, d, &mut b, mouse);
-    surface(d, b.layout.pad, b.page.kind >= 3);
+    surface(d, b.layout.pad, b.page.kind);
     let alpha = chalk::opacity(host);
     b.page
         .runs(crate::stroke::Style::read(host), |u, v, n, c, src| {
@@ -490,6 +476,21 @@ mod tests {
         grid: false,
         hints: true,
     };
+
+    #[test]
+    fn retracing_a_diagonal_erases_the_whole_stroke() {
+        for end in [[14., 7.], [7., 14.], [0., 4.], [13., 7.]] {
+            let mut board = Board::new(Page::blank(3, 2), OPTIONS);
+            board.layout.pad = [0., 0., 48., 30.];
+            board.layout.unit = 1.;
+            board.press([6., 3.], 0);
+            board.stroke_to(end);
+            assert!(board.page.pixels.contains(&2));
+            board.press(end, 1);
+            board.stroke_to([6., 3.]);
+            assert!(board.page.pixels.iter().all(|&pixel| pixel == 0));
+        }
+    }
 
     #[test]
     fn continuous_draw_erase_and_undo() {
