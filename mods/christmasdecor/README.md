@@ -51,6 +51,8 @@ Both designs have solid sides and a mantel. Extend the stack with up
 to 24 brick chimney blocks above the center. Smoke exits at the first
 open block above the stack. A solid cap stops the plume.
 
+![A lit brick fireplace with Advent candles on the mantel and presents under the tree](../../docs/christmasdecor-fireplace.webp)
+
 Six glass designs come in fixed panes and full blocks. Place them behind the curtains separately.
 
 Sneak and right-click an empty spruce chair with an empty hand to slide
