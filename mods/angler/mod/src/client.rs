@@ -388,10 +388,9 @@ pub fn hand(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) {
     crate::line::hand(h, e, view, active.then_some(swing))
 }
 
-pub fn line_out(h: &dyn ClientHost, stack: &ItemStack) -> bool {
-    let pole = gear::rod(&stack.item().id(h).to_string());
-    UI.try_lock()
-        .is_ok_and(|ui| ui.hook.is_some_and(|(_, i)| Some(i) == pole))
+/// The bobber is thrown, or stands in lava or the void without the game's own hook.
+pub fn line_out(h: &dyn ClientHost) -> bool {
+    UI.lock().unwrap().hook.is_some() || h.client_session().client_fishing_hook().is_some()
 }
 
 // Replace only the hook identified by the server, never another player's.

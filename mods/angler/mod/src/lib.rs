@@ -8,6 +8,7 @@ mod album;
 mod arm_pose;
 mod bobber;
 mod client;
+mod dangle;
 mod fight;
 mod fish;
 mod habitat;
@@ -64,10 +65,12 @@ impl Hooks for Angler {
         Flow::Continue
     }
     fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
-        album::declare(e)
+        album::declare(e);
+        dangle::declare(e)
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         album::load(host);
+        dangle::load(host);
         mob_models::load_clips(host)
     }
     fn client_resources_reloaded(
@@ -76,6 +79,7 @@ impl Hooks for Angler {
         _: &mut ClientResourcesReloadedEvent,
     ) {
         album::load(host);
+        dangle::load(host);
         mob_models::load_clips(host)
     }
     fn register_entity_renderers(
@@ -95,13 +99,19 @@ impl Hooks for Angler {
         {
             client::track_view(rotation);
             album::tick(h);
+            dangle::tick(h, e.player);
         }
     }
     // Before mods that draw held food, so that the open album can put it away.
     #[listener(priority = 100)]
     fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         client::hand(h, e);
-        album::render(h, e)
+        let equip = e.render.equip;
+        let flow = album::render(h, e);
+        if matches!(flow, Flow::Continue) {
+            dangle::draw(h, e, equip)
+        }
+        flow
     }
     fn render_player_post(&self, h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         if e.who.local && !h.camera_type().is_first_person() {
@@ -117,11 +127,6 @@ impl Hooks for Angler {
             return client::hook(e);
         }
         Flow::Continue
-    }
-    fn item_model_property(&self, h: &dyn ClientHost, e: &mut ItemModelPropertyEvent<'_>) {
-        if e.property == "angler:line_out" {
-            e.value = client::line_out(h, e.stack)
-        }
     }
     fn render_level_stage(&self, h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         client::float(h, e)
@@ -225,6 +230,7 @@ impl Hooks for Angler {
     ) {
         client::reset();
         album::reset();
+        dangle::reset();
         plaque::reset()
     }
 }

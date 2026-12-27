@@ -82,7 +82,8 @@ Na głównej wyspie Endu złowisz w wodzie węgorza. Po koi zabierz wodę
 na zewnętrzne wyspy. Gdy masz oba gatunki, zarzuć wędkę pustki poza
 krawędź, tak aby pod spławikiem nie było bloków.
 
-Wędka ma własny spławik 3D i haczyk. Kolor zależy od wędki. W Netherze
+Wędka ma własny spławik 3D i haczyk. W widoku z pierwszej osoby kołysze się
+na żyłce, gdy się obracasz, idziesz lub skaczesz. Kolor zależy od wędki. W Netherze
 łowisz z bazaltową boją, na wodach Endu ze spławikiem perłowym, a nad
 pustką z kotwicą z dwoma kryształami. Przy braniu spławik zanurza się
 i błyska. Modele po zarzuceniu są widoczne lokalnie dla łowiącego gracza.

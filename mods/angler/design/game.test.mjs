@@ -130,30 +130,20 @@ test('all twelve rods put the last guide on one hand-space anchor in either hand
   }
 });
 
-test('each custom rod switches from a hanging float to a bare tip after casting', () => {
-  for (const id of rods.filter((key) => key.startsWith('angler:'))) {
-    const hand = read(assets + 'items/' + id.slice(7)).model.fallback;
-    assert.deepEqual(
-      hand.cases.map((c) => c.when),
-      ['firstperson_righthand', 'firstperson_lefthand'],
-    );
-    const sides = hand.cases.map(({ model }) => {
-      assert.equal(model.property, 'angler:line_out');
-      const elements = (node) => read(assets + 'models/' + node.model.slice(7)).elements;
-      const cast = elements(model.on_true),
-        idle = elements(model.on_false);
-      assert.deepEqual(idle.slice(0, cast.length), cast);
-      const hanging = idle.slice(cast.length);
-      assert.ok(hanging.length >= 8);
-      assert.ok(hanging.every((box) => box.faces.up.texture === '#float'));
-      return hanging;
-    });
-    const swap = ([x, y, z]) => [y, x, z];
-    for (const [i, piece] of sides[0].entries()) {
-      const other = sides[1][i];
-      assert.deepEqual(swap(piece.from), other.from);
-      assert.deepEqual(swap(piece.to), other.to);
-      assert.equal(piece.rotation.angle, -other.rotation.angle);
+test('each rod has a loose bobber that hangs from the middle of its block', () => {
+  for (const i of rods.keys()) {
+    const { textures, elements } = read(assets + 'models/gear/float_' + i);
+    assert.ok(elements.length >= 8);
+    const top = Math.max(...elements.map((el) => el.to[1]));
+    assert.ok(Math.abs(top - 16) < 1e-6);
+    const cord = elements.find((el) => Math.abs(el.to[1] - top) < 1e-6);
+    for (const axis of [0, 2]) assert.ok(Math.abs((cord.from[axis] + cord.to[axis]) / 2 - 8) < 1e-6);
+    for (const { from, to, faces } of elements) {
+      assert.ok(from.every((n, axis) => n >= 0 && n < to[axis]));
+      for (const { texture } of Object.values(faces)) assert.ok(textures[texture.slice(1)]);
     }
   }
+  // In first person every rod is drawn without the bobber of its model.
+  const { cases } = read('assets/minecraft/items/fishing_rod').model;
+  assert.equal(cases[1].model.model, 'angler:item/cast');
 });
