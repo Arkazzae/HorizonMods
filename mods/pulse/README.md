@@ -84,7 +84,7 @@ Unchanged updates keep the original shared chunk. For dense updates Pulse builds
 
 ## Read the HUD
 
-The first line shows local FPS and the 95th percentile of frame times over the last sample, up to 2,048 frames. The second shows local process memory (RSS) and the particle count (FX). The server sends a small summary about once a second. A stale server reading disappears after four seconds. F1 and F3 hide the panel.
+The first line shows local FPS and the 95th percentile of frame times over the last sample, up to 2,048 frames. The second shows local process memory (RSS) and the particle count (FX). On Linux and Android, `~` marks an estimate from `/proc/self/statm`. The HUD and `/pulse stats` use this counter to avoid scanning every memory mapping on the render or server thread. The server sends a small summary about once a second. A stale server reading disappears after four seconds. F1 and F3 hide the panel.
 
 - **TPS** counts ticks over elapsed time, capped at the configured rate. **MSPT** is the engine's recent average tick duration. At 20 TPS the budget is 50 ms.
 - The server's **p95** uses up to 100 completed ticks. Around 95% of the measured ticks took at most that long. A high p95 alongside a low mean suggests intermittent slow ticks.

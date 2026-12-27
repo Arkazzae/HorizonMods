@@ -27,8 +27,13 @@ pub fn server_p95(host: &dyn ServerHost) -> f32 {
 }
 
 pub fn rss() -> String {
+    let prefix = if cfg!(any(target_os = "linux", target_os = "android")) {
+        "~"
+    } else {
+        ""
+    };
     memory_stats::memory_stats()
-        .map(|m| format!("{} MiB", m.physical_mem / 1_048_576))
+        .map(|m| format!("{prefix}{} MiB", m.physical_mem / 1_048_576))
         .unwrap_or_else(|| "—".into())
 }
 
