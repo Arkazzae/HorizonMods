@@ -16,7 +16,8 @@ src/native/lod_edits.rs combines repeated LOD light edits.
 src/native/vertical.rs prioritizes uploads during vertical motion
 and sizes the set of full-detail columns for far terrain.
 src/native/rods.rs bounds the scan to sections in vertical range.
-See those source files in this archive for the modifications (2026-12-27).
+src/native/streaks.rs groups rain and snow columns from game/interface/frame_geometry.rs.
+See those source files in this archive for the modifications (2026-12-27 to 2026-12-28).
 
 The optional source patches engine/visibility.patch and engine/terrain.patch
 in the repository modify the same Horizon revision under LGPL-3.0-or-later.

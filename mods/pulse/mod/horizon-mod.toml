@@ -135,3 +135,15 @@ bindings = [
   { name = "value", ty = "()", value = "$value" },
   { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
 ]
+
+[[native.mixin]]
+id = "streaks"
+target = "horizon_client::game::frame_geometry::Game::weather_geometry"
+kind = "OVERWRITE"
+fingerprint = "d3f26775598a706c2abfba5e7d8518b16ef08d39186bbd4330fe2e6aba260c50"
+helper = "src/native/streaks.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "camera", ty = "glam::DVec3", value = "camera" },
+  { name = "alpha", ty = "f64", value = "alpha" },
+]
