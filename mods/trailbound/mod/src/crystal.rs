@@ -1,10 +1,12 @@
 //! Shared travel, safe landing and payment for both kinds of crystal.
-use crate::meeting;
+mod book;
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
+use crate::{meeting, panel};
+pub use book::Book;
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
 
-const CRYSTAL: &str = "return_crystal";
+pub const CRYSTAL: &str = "return_crystal";
 const BOND: &str = "trailbound:bond";
 const WAYPOINT: &str = "trailbound:waypoint";
 const CUSTOM: &str = "minecraft:custom_data";
@@ -44,16 +46,30 @@ pub fn sign(id: &str) -> bool {
         || matches!(id, "trailbound:mine_sign" | "trailbound:mine_sign_left")
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct Waypoint {
-    dimension: String,
-    pos: Pos,
-    block: String,
+#[derive(Clone, Debug, PartialEq, Eq, PayloadCodec)]
+pub struct Waypoint {
+    pub dimension: String,
+    pub block: String,
+    x: i32,
+    y: i32,
+    z: i32,
 }
 
 impl Waypoint {
+    fn new(dimension: String, block: String, [x, y, z]: Pos) -> Self {
+        Self {
+            dimension,
+            block,
+            x,
+            y,
+            z,
+        }
+    }
+    pub fn pos(&self) -> Pos {
+        [self.x, self.y, self.z]
+    }
     fn encode(&self) -> Tag {
-        let [x, y, z] = self.pos;
+        let [x, y, z] = self.pos();
         Tag::Compound(Compound::from([
             (
                 "dimension".into(),
@@ -82,34 +98,17 @@ impl Waypoint {
         if !sign(&block) || pos.iter().any(|v| v.unsigned_abs() >= 30_000_000) {
             return None;
         }
-        Some(Self {
-            dimension: text("dimension")?,
-            pos,
-            block,
-        })
+        Some(Self::new(text("dimension")?, block, pos))
     }
     fn name(&self) -> Text {
         Text::translate(format!("block.{}", self.block.replace(':', ".")), vec![])
     }
     fn coordinates(&self) -> Text {
-        let [x, y, z] = self.pos;
+        let [x, y, z] = self.pos();
         Text::literal(format!("{x}, {y}, {z}"))
     }
-    fn write(&self, h: &dyn Host, stack: &mut ItemStack) -> Option<()> {
-        write_link(
-            h,
-            stack,
-            WAYPOINT,
-            self.encode(),
-            [
-                self.name(),
-                self.coordinates(),
-                Text::translate("tip.trailbound.bound", vec![]),
-            ],
-        )
-    }
 }
-// Only replace the link and lore. Preserve anvil names and enchantments.
+// Replace only Trailbound's data and lore, preserving anvil names and enchantments.
 pub fn write_link(
     h: &dyn Host,
     stack: &mut ItemStack,
@@ -119,9 +118,17 @@ pub fn write_link(
 ) -> Option<()> {
     let mut data = custom(stack).cloned().unwrap_or_default();
     data.insert(key.into(), value);
+    apply_link(h, stack, data, lines)
+}
+fn apply_link(
+    h: &dyn Host,
+    stack: &mut ItemStack,
+    data: Compound,
+    lines: impl IntoIterator<Item = Text>,
+) -> Option<()> {
     let lore = lines
         .into_iter()
-        .zip(["aqua", "gray", "gray"])
+        .zip(["aqua", "gray", "gray", "gray"])
         .map(|(mut line, color)| {
             line.style.color = Some(color.into());
             line.style.italic = Some(false);
@@ -214,6 +221,11 @@ pub fn activate(
     if id.as_deref() != Some(CRYSTAL) {
         return;
     }
+    if clicked.is_none() && entity.is_shift_key_down(h) == Some(true) {
+        let book = Book::read(h, &item);
+        panel::show_book(h, p, hand, book);
+        return;
+    }
     if let Some(pos) = clicked
         && let Some(id) = l
             .block(h, pos)
@@ -228,13 +240,11 @@ pub fn activate(
         {
             return;
         }
-        let target = Waypoint {
-            dimension: h.dimension().into(),
-            pos,
-            block: id,
-        };
+        let target = Waypoint::new(h.dimension().into(), id, pos);
+        let mut book = Book::read(h, &item);
+        book.save(target.clone());
         cancel(h, p.uuid());
-        if target.write(h, &mut item).is_some()
+        if book.write(h, &mut item).is_some()
             && living.set_hand_item(h, hand, Some(item)) == Ok(true)
         {
             sound(h, l, center, "minecraft:block.amethyst_block.chime");
@@ -276,9 +286,9 @@ fn start(
     let Some(start) = l.game_time(h) else { return };
     // A player's position is resolved at arrival. Only distant signs need tickets.
     let ticket = if let Destination::Sign(at) = &target
-        && !l.is_loaded(h, at.pos)
+        && !l.is_loaded(h, at.pos())
     {
-        let [x, _, z] = at.pos;
+        let [x, _, z] = at.pos();
         let Some(ticket) = CONTROLLER
             .get()
             .and_then(|c| l.request_chunk(h, [x >> 4, z >> 4], *c, false))
@@ -362,7 +372,7 @@ impl Return {
                 (position.map(|c| c.floor() as i32), Some(other))
             }
             Destination::Sign(target) => {
-                if !l.is_loaded(h, target.pos) {
+                if !l.is_loaded(h, target.pos()) {
                     if age < CHARGE + 100
                         && self.ticket.and_then(|t| t.state(h)) == Some(ChunkTicketState::Pending)
                     {
@@ -373,12 +383,12 @@ impl Return {
                     }
                     return Err("unavailable");
                 }
-                if l.block(h, target.pos)
+                if l.block(h, target.pos())
                     .is_none_or(|key| key.id(h) != target.block.as_str())
                 {
                     return Err("sign_gone");
                 }
-                (target.pos, None)
+                (target.pos(), None)
             }
         };
         let dest = landing(h, l, pos, partner, p).ok_or(if partner.is_some() {
@@ -582,7 +592,9 @@ mod tests {
         ] {
             let at = Waypoint {
                 dimension: "minecraft:overworld".into(),
-                pos: [-326, -43, 215],
+                x: -326,
+                y: -43,
+                z: 215,
                 block: block.into(),
             };
             assert_eq!(Waypoint::decode(&at.encode()), Some(at));
@@ -592,11 +604,13 @@ mod tests {
     fn malformed_waypoints_cannot_start_a_return() {
         let mut at = Waypoint {
             dimension: "minecraft:overworld".into(),
-            pos: [i32::MIN, 90, 4],
+            x: i32::MIN,
+            y: 90,
+            z: 4,
             block: "trailbound:trail_sign_lake".into(),
         };
         assert!(Waypoint::decode(&at.encode()).is_none());
-        at.pos = [0, 65, 0];
+        at.x = 0;
         at.block = "minecraft:stone".into();
         assert!(Waypoint::decode(&at.encode()).is_none());
         assert!(Waypoint::decode(&Tag::Compound(Compound::default())).is_none());

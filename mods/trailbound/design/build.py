@@ -95,9 +95,10 @@ def content():
         if tip:
             info.setdefault('components', {})[MC+'lore'] = [
                 {'translate': 'tip.trailbound.'+tip, 'color': 'gray', 'italic': False}]
-        if name == 'meeting_crystal':
+        if name in ('meeting_crystal', 'return_crystal'):
+            panel = 'meeting_panel' if name == 'meeting_crystal' else 'return_list'
             info['components'][MC+'lore'].append(
-                {'translate': 'tip.trailbound.meeting_panel', 'color': 'gray', 'italic': False})
+                {'translate': 'tip.trailbound.'+panel, 'color': 'gray', 'italic': False})
         save(DATA, 'horizon/'+('block/' if block else 'item/')+name, info)
         if block and name not in BEDS and name not in PACKS:
             item = model('block/'+name)
@@ -160,12 +161,14 @@ def verify(entries):
         lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))
         languages.append(set(lang))
         assert bond['description']['translate'] in lang
-        for tip in ('chalk','sleep','stone','pack','crystal','meeting','meeting_panel'):
+        for tip in ('chalk','sleep','stone','pack','crystal','meeting','meeting_panel','return_list'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint', 'visits', 'visits_hint', 'visits_empty', 'visits_wait',
                     'visit_request', 'visit_allowed', 'visit_accept', 'visit_deny', 'visit_revoke',
                     'visits_tab', 'targets_tab', 'targets_hint', 'targets_empty', 'targets_wait',
-                    'target_current', 'target_selected', 'target_available', 'target_select'):
+                    'target_current', 'target_selected', 'target_available', 'target_select',
+                    'return_title', 'return_hint', 'return_empty', 'return_save',
+                    'sign_remove', 'sign_cancel', 'sign_dimension'):
             assert 'gui.trailbound.'+key in lang
         for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'stroke', 'soft', 'smooth', 'grain', 'grid', 'hints'):
             assert 'setting.trailbound.'+key in lang

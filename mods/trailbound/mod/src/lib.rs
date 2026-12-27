@@ -10,7 +10,7 @@ mod signals;
 mod stroke;
 mod symbols;
 
-use meeting::panel;
+mod panel;
 use mod_api::*;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 const MOD_ID: &str = "trailbound";
@@ -85,7 +85,7 @@ enum Deed {
     RollUp(Pos),
     Signal(Hand),
     Crystal(Hand, Option<Pos>),
-    Visit(panel::Decision),
+    CrystalChoice(panel::Decision),
     Mark(Hand, Pos, Pos),
     Save(chalk::Page),
 }
@@ -233,7 +233,7 @@ impl Hooks for Trailbound {
                 Deed::HeldPack(hand) => packs::held(h, p, hand),
                 Deed::GroundPack(pos) => packs::ground::access(h, p, pos),
                 Deed::RollUp(pos) => beds::roll_up(h, l, p, pos),
-                Deed::Visit(decision) => panel::apply(h, p, decision),
+                Deed::CrystalChoice(decision) => panel::apply(h, p, decision),
                 Deed::Crystal(hand, pos) => crystal::activate(h, l, p, hand, pos),
                 Deed::Signal(hand) => signals::fire(h, l, p, hand),
                 Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),

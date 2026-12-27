@@ -1,6 +1,10 @@
-//! Visitors and destinations for the connected player and the crystal in hand.
-use super::{Action, GUESTS, REQUESTS, TTL, decide};
+//! Shared crystal screen. Each edit is checked against the server-side held item.
+mod signs;
 use crate::{Deed, MOD_ID, crystal, lock, ours, queue};
+use crate::{
+    crystal::{Book, Waypoint},
+    meeting::{self, Action, decide},
+};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -16,13 +20,23 @@ impl Id {
     }
 }
 #[derive(PayloadCodec)]
-struct Row {
+pub struct Row {
     player: Id,
     name: String,
     seconds: Option<u8>,
 }
+impl Row {
+    pub fn new(id: u128, name: String, seconds: Option<u8>) -> Self {
+        Self {
+            player: Id::new(id),
+            name,
+            seconds,
+        }
+    }
+}
 #[derive(PayloadCodec)]
 struct List {
+    book: Option<Book>,
     open: Option<u8>,
     rows: Vec<Row>,
 }
@@ -39,10 +53,21 @@ impl Targets {
         self.rows.iter().find(|row| row.player == id)
     }
 }
-#[derive(Clone, Copy, PayloadCodec)]
+#[derive(Clone, PayloadCodec)]
 pub enum Decision {
-    Visit { action: Action, player: Id },
-    Targets { slot: u8, pick: Option<Id> },
+    Sign {
+        slot: u8,
+        sign: Waypoint,
+        remove: bool,
+    },
+    Visit {
+        action: Action,
+        player: Id,
+    },
+    Targets {
+        slot: u8,
+        pick: Option<Id>,
+    },
 }
 static TARGETS: OnceLock<ToClient<Targets>> = OnceLock::new();
 static DOWN: OnceLock<ToClient<List>> = OnceLock::new();
@@ -57,7 +82,14 @@ pub fn register(r: &mut dyn Registrar) {
         PayloadId("trailbound:visitors".into()),
         |mut list, _| {
             let mut inbox = lock(&INBOX);
-            list.open = list.open.or_else(|| inbox.as_ref()?.open);
+            if let Some(prev) = inbox.as_ref()
+                && list.open.is_none()
+            {
+                if prev.book.is_some() != list.book.is_some() {
+                    return Ok(());
+                }
+                list.open = prev.open;
+            }
             *inbox = Some(list);
             Ok(())
         },
@@ -66,6 +98,7 @@ pub fn register(r: &mut dyn Registrar) {
         PayloadId("trailbound:destinations".into()),
         |targets, _| {
             if let Some(panel) = lock(&PANEL).as_mut()
+                && panel.book.is_none()
                 && panel.slot == targets.slot
             {
                 panel.targets = Some(targets);
@@ -80,7 +113,7 @@ pub fn register(r: &mut dyn Registrar) {
         PayloadId("trailbound:visit_decision".into()),
         |decision, cx| {
             let player = cx.player().map_err(|e| format!("{e:?}"))?;
-            queue(player.uuid(), Deed::Visit(decision));
+            queue(player.uuid(), Deed::CrystalChoice(decision));
             Ok(())
         },
     ));
@@ -88,6 +121,7 @@ pub fn register(r: &mut dyn Registrar) {
 
 pub fn apply(h: &mut dyn ServerHost, p: PlayerRef, decision: Decision) {
     match decision {
+        Decision::Sign { slot, sign, remove } => change_sign(h, p, slot, sign, remove),
         Decision::Visit { action, player } => decide(h, p, action, player.uuid()),
         Decision::Targets { slot, pick } => destinations(h, p, slot, pick),
     }
@@ -96,14 +130,14 @@ pub fn apply(h: &mut dyn ServerHost, p: PlayerRef, decision: Decision) {
 // Read the authoritative hand and permissions again on every selection.
 // A destination changes only this stack. Payment and travel still require use.
 const OFFHAND: u8 = 40;
-fn held(h: &dyn Host, p: PlayerRef, slot: u8) -> Option<(Hand, ItemStack)> {
+fn held(h: &dyn Host, p: PlayerRef, slot: u8, item: &str) -> Option<(Hand, ItemStack)> {
     let hand = match slot {
         OFFHAND => Hand::Off,
         0..=8 if p.selected_slot(h)? == usize::from(slot) => Hand::Main,
         _ => return None,
     };
     let stack = LivingRef::new(p.entity()).hand_item(h, hand)?;
-    (ours(h, &stack)? == super::ITEM).then_some((hand, stack))
+    (ours(h, &stack)? == item).then_some((hand, stack))
 }
 
 fn destinations(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, pick: Option<Id>) {
@@ -113,8 +147,8 @@ fn destinations(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, pick: Option<Id>
         selected: None,
         rows: vec![],
     };
-    if let Some((hand, mut stack)) = held(h, p, slot) {
-        list.selected = crystal::custom(&stack).and_then(super::read).map(Id::new);
+    if let Some((hand, mut stack)) = held(h, p, slot, meeting::ITEM) {
+        list.selected = crystal::custom(&stack).and_then(meeting::read).map(Id::new);
         let players = p
             .entity()
             .level(h)
@@ -123,7 +157,7 @@ fn destinations(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, pick: Option<Id>
         for other in players {
             let id = other.uuid();
             if id != p.uuid()
-                && super::partner(h, p, id).is_ok()
+                && meeting::partner(h, p, id).is_ok()
                 && let Some(name) = other.name(h)
             {
                 list.rows.push(Row {
@@ -136,7 +170,7 @@ fn destinations(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, pick: Option<Id>
         list.rows.sort_by(|a, b| a.name.cmp(&b.name));
         if let Some(id) = pick
             && let Some(target) = list.choice(id)
-            && super::write_target(h, &mut stack, id.uuid(), &target.name).is_ok()
+            && meeting::write_target(h, &mut stack, id.uuid(), &target.name).is_ok()
             && LivingRef::new(p.entity()).set_hand_item(h, hand, Some(stack)) == Ok(true)
         {
             crystal::cancel(h, p.uuid());
@@ -146,41 +180,62 @@ fn destinations(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, pick: Option<Id>
     let _ = down.send(h, p, &list);
 }
 
+fn slot(h: &dyn Host, p: PlayerRef, hand: Hand) -> Option<u8> {
+    if hand == Hand::Off {
+        Some(OFFHAND)
+    } else {
+        p.selected_slot(h)?.try_into().ok()
+    }
+}
 pub fn send(h: &mut dyn ServerHost, p: PlayerRef, opening: Option<Hand>) {
-    let open = opening.and_then(|hand| {
-        if hand == Hand::Off {
-            Some(OFFHAND)
-        } else {
-            p.selected_slot(h)?.try_into().ok()
-        }
-    });
-    let Some(down) = DOWN.get() else { return };
-    let Ok(guests) = GUESTS.get_existing(h, Holder::Player(p.uuid())) else {
+    if let Some(down) = DOWN.get()
+        && let Some(rows) = meeting::visitors(h, p)
+    {
+        let open = opening.and_then(|hand| slot(h, p, hand));
+        let _ = down.send(
+            h,
+            p,
+            &List {
+                open,
+                rows,
+                book: None,
+            },
+        );
+    }
+}
+pub fn show_book(h: &mut dyn ServerHost, p: PlayerRef, hand: Hand, book: Book) {
+    if let Some(slot) = slot(h, p, hand) {
+        send_book(h, p, Some(slot), book)
+    }
+}
+fn send_book(h: &mut dyn ServerHost, p: PlayerRef, open: Option<u8>, book: Book) {
+    if let Some(down) = DOWN.get() {
+        let _ = down.send(
+            h,
+            p,
+            &List {
+                open,
+                rows: vec![],
+                book: Some(book),
+            },
+        );
+    }
+}
+fn change_sign(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, sign: Waypoint, remove: bool) {
+    let Some((hand, mut stack)) = held(h, p, slot, crystal::CRYSTAL) else {
         return;
     };
-    let requests: Vec<_> = lock(&REQUESTS)
-        .iter()
-        .filter(|q| q.to == p.uuid())
-        .filter_map(|q| Some((q.from, TTL.checked_sub(q.created.elapsed())?)))
-        .collect();
-    let mut rows: Vec<_> = requests
-        .into_iter()
-        .filter_map(|(id, remaining)| {
-            Some(Row {
-                player: Id::new(id),
-                name: h.player(id)?.name(h)?,
-                seconds: Some(remaining.as_secs_f32().ceil() as u8),
-            })
-        })
-        .collect();
-    let mut guests = guests.unwrap_or_default();
-    guests.sort_by(|a, b| a.1.cmp(&b.1));
-    rows.extend(guests.into_iter().map(|(id, name)| Row {
-        player: Id::new(id),
-        name,
-        seconds: None,
-    }));
-    let _ = down.send(h, p, &List { open, rows });
+    let mut book = Book::read(h, &stack);
+    if book.change(&sign, remove) {
+        if book.write(h, &mut stack).is_none()
+            || LivingRef::new(p.entity()).set_hand_item(h, hand, Some(stack)) != Ok(true)
+        {
+            crate::say(h, p, "unavailable", vec![]);
+            return;
+        }
+        crystal::cancel(h, p.uuid());
+    }
+    send_book(h, p, None, book);
 }
 
 type Point = [f32; 2];
@@ -190,8 +245,9 @@ enum Tab {
     Visitors,
     Destinations,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Click {
+    Confirm(Option<usize>),
     Tab(Tab),
     Close,
     Prev,
@@ -199,6 +255,8 @@ enum Click {
     Decide(Decision),
 }
 struct Panel {
+    book: Option<Book>,
+    confirm: Option<usize>,
     slot: u8,
     tab: Tab,
     targets: Option<Targets>,
@@ -211,9 +269,11 @@ struct Panel {
     pending: Option<Click>,
 }
 impl Panel {
-    fn new(slot: u8, rows: Vec<Row>) -> Self {
+    fn new(slot: u8, rows: Vec<Row>, book: Option<Book>) -> Self {
         Self {
             slot,
+            book,
+            confirm: None,
             tab: Tab::Visitors,
             targets: None,
             last_check: None,
@@ -226,7 +286,9 @@ impl Panel {
         }
     }
     fn click(&mut self, click: Click) {
+        self.confirm = None;
         match click {
+            Click::Confirm(index) => self.confirm = index,
             Click::Tab(tab) => {
                 self.tab = tab;
                 self.page = 0;
@@ -270,8 +332,12 @@ pub fn tick(h: &mut dyn ClientHost) {
             && h.current_screen().is_none()
             && h.mod_screen_open(MOD_ID)
         {
-            *lock(&PANEL) = Some(Panel::new(slot, list.rows));
-        } else if let Some(panel) = lock(&PANEL).as_mut() {
+            *lock(&PANEL) = Some(Panel::new(slot, list.rows, list.book));
+        } else if let Some(panel) = lock(&PANEL).as_mut()
+            && panel.book.is_some() == list.book.is_some()
+        {
+            panel.book = list.book;
+            panel.confirm = None;
             panel.rows = list.rows;
             panel.received = Instant::now();
             panel.buttons.clear();
@@ -298,9 +364,9 @@ pub fn press(mouse: Point, button: i32) -> bool {
         return false;
     };
     if button == 0
-        && let Some(&(_, click)) = panel.buttons.iter().find(|(r, _)| inside(*r, mouse))
+        && let Some((_, click)) = panel.buttons.iter().find(|(r, _)| inside(*r, mouse))
     {
-        panel.click(click);
+        panel.click(click.clone());
     }
     true
 }
@@ -310,7 +376,8 @@ pub fn key(key: &str) -> bool {
         return false;
     };
     panel.click(match key {
-        "key.keyboard.tab" => Click::Tab(if panel.tab == Tab::Visitors {
+        "key.keyboard.escape" if panel.confirm.is_some() => Click::Confirm(None),
+        "key.keyboard.tab" if panel.book.is_none() => Click::Tab(if panel.tab == Tab::Visitors {
             Tab::Destinations
         } else {
             Tab::Visitors
@@ -348,10 +415,10 @@ struct Layout {
     pages: usize,
 }
 impl Layout {
-    fn new([sw, sh]: Point, len: usize) -> Self {
-        let capacity = ((sh - TOP - 54.) / ROW).floor().clamp(1., 5.) as usize;
+    fn new([sw, sh]: Point, len: usize, header: f32) -> Self {
+        let capacity = ((sh - header - 54.) / ROW).floor().clamp(1., 5.) as usize;
         let count = len.max(2).min(capacity);
-        let height = TOP + 38. + count as f32 * ROW;
+        let height = header + 38. + count as f32 * ROW;
         Self {
             x: ((sw - WIDTH) / 2.).floor(),
             y: ((sh - height) / 2.).floor(),
@@ -385,6 +452,17 @@ fn centered(d: &mut dyn DrawContext, text: &str, x: f32, y: f32, color: u32) {
     );
 }
 
+fn fit(d: &dyn DrawContext, text: &str, width: f32) -> String {
+    let mut name = text.to_owned();
+    if d.text_width(&name) > width {
+        while !name.is_empty() && d.text_width(&name) + d.text_width("…") > width {
+            name.pop();
+        }
+        name.push('…');
+    }
+    name
+}
+
 pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
     let mut state = lock(&PANEL);
     let Some(p) = state.as_mut() else {
@@ -401,6 +479,27 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
     } else {
         (p.rows.as_slice(), None)
     };
+    let (len, header, icon, title, hint) = if let Some(book) = &p.book {
+        (
+            book.signs.len(),
+            34.,
+            "trailbound:return_crystal",
+            "return_title",
+            "return_hint",
+        )
+    } else {
+        (
+            rows.len(),
+            TOP,
+            "trailbound:meeting_crystal",
+            "visits",
+            if destinations {
+                "targets_hint"
+            } else {
+                "visits_hint"
+            },
+        )
+    };
     let [sw, sh] = d.size();
     let Layout {
         x,
@@ -408,33 +507,21 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
         height,
         count,
         pages,
-    } = Layout::new([sw, sh], rows.len());
+    } = Layout::new([sw, sh], len, header);
     p.pages = pages;
     p.page = p.page.min(pages - 1);
     let bottom = y + height;
     d.blur_behind();
     d.fill([0., 0., sw, sh], 0x8308060b);
     frame(d, [x, y, WIDTH, height]);
-    if let Ok(id) = Identifier::parse("trailbound:meeting_crystal")
+    if let Ok(id) = Identifier::parse(icon)
         && let Some(key) = h.item_key(&id)
     {
         d.item(key, [x + 9., y + 8.], 20.);
     }
-    d.text(&label(h, "visits"), [x + 35., y + 8.], 0xff303030, false);
-    d.text(
-        &label(
-            h,
-            if destinations {
-                "targets_hint"
-            } else {
-                "visits_hint"
-            },
-        ),
-        [x + 35., y + 19.],
-        0xff545454,
-        false,
-    );
-    let top = y + TOP;
+    d.text(&label(h, title), [x + 35., y + 8.], 0xff303030, false);
+    d.text(&label(h, hint), [x + 35., y + 19.], 0xff545454, false);
+    let top = y + header;
     let mid = x + WIDTH / 2.;
     d.fill(
         [x + 7., top - 1., WIDTH - 14., ROW * count as f32 + 2.],
@@ -445,9 +532,11 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
         0xff373737,
     );
     d.fill([x + 8., top, WIDTH - 16., ROW * count as f32], 0xff252425);
-    if rows.is_empty() {
+    if len == 0 {
         let center = top + ROW * count as f32 / 2.;
-        let (title, hint) = if destinations {
+        let (title, hint) = if p.book.is_some() {
+            ("return_empty", "return_save")
+        } else if destinations {
             ("targets_empty", "targets_wait")
         } else {
             ("visits_empty", "visits_wait")
@@ -470,103 +559,108 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
             p.buttons.push((r, click));
         }
     };
-    let text = |key| Text::translate(format!("gui.trailbound.{key}"), vec![]);
-    for (left, tab, key) in [
-        (x + 8., Tab::Visitors, "visits_tab"),
-        (mid + 1., Tab::Destinations, "targets_tab"),
-    ] {
-        let r = [left, y + 33., 125., 20.];
-        if tab == p.tab {
-            d.fill(r, 0xff29272c);
-            d.fill([left + 1., y + 34., 123., 18.], 0xff50495c);
-            d.fill([left + 1., y + 50., 123., 2.], 0xffc7a2ef);
-            centered(d, &label(h, key), left + 62.5, y + 38., 0xffffffff);
-        } else {
-            button(d, r, text(key), Click::Tab(tab), true);
+    if let Some(book) = &p.book {
+        signs::Signs {
+            book,
+            slot: p.slot,
+            confirm: p.confirm,
+            page: p.page,
+            mouse,
         }
-    }
-    for (n, row) in rows.iter().skip(p.page * count).take(count).enumerate() {
-        let ry = top + ROW * n as f32;
-        let player = row.player;
-        let active = Some(player) == selected;
-        d.fill(
-            [x + 8., ry, WIDTH - 16., ROW - 1.],
-            if row.seconds.is_some() || active {
-                0xff40384a
+        .draw(h, d, [x, top], count, &mut button);
+    } else {
+        let text = |key| Text::translate(format!("gui.trailbound.{key}"), vec![]);
+        for (left, tab, key) in [
+            (x + 8., Tab::Visitors, "visits_tab"),
+            (mid + 1., Tab::Destinations, "targets_tab"),
+        ] {
+            let r = [left, y + 33., 125., 20.];
+            if tab == p.tab {
+                d.fill(r, 0xff29272c);
+                d.fill([left + 1., y + 34., 123., 18.], 0xff50495c);
+                d.fill([left + 1., y + 50., 123., 2.], 0xffc7a2ef);
+                centered(d, &label(h, key), left + 62.5, y + 38., 0xffffffff);
             } else {
-                0xff373737
-            },
-        );
-        let _ = d.gui_paint(&[GuiDraw::PlayerFace {
-            uuid: player.uuid(),
-            x: (x + 15.) as i32,
-            y: (ry + 8.) as i32,
-            size: 16,
-            hat: true,
-            flip: false,
-            color: 0xffffffff,
-        }]);
-        let mut name = row.name.clone();
-        if d.text_width(&name) > 102. {
-            while !name.is_empty() && d.text_width(&name) + d.text_width("…") > 102. {
-                name.pop();
+                button(d, r, text(key), Click::Tab(tab), true);
             }
-            name.push('…');
         }
-        d.text(&name, [x + 38., ry + 6.], 0xffffffff, true);
-        let decide = |action| Click::Decide(Decision::Visit { player, action });
-        if destinations {
-            let (status, color, key) = if active {
-                ("target_current", 0xffd5b5ff, "target_selected")
+        for (n, row) in rows.iter().skip(p.page * count).take(count).enumerate() {
+            let ry = top + ROW * n as f32;
+            let player = row.player;
+            let active = Some(player) == selected;
+            d.fill(
+                [x + 8., ry, WIDTH - 16., ROW - 1.],
+                if row.seconds.is_some() || active {
+                    0xff40384a
+                } else {
+                    0xff373737
+                },
+            );
+            let _ = d.gui_paint(&[GuiDraw::PlayerFace {
+                uuid: player.uuid(),
+                x: (x + 15.) as i32,
+                y: (ry + 8.) as i32,
+                size: 16,
+                hat: true,
+                flip: false,
+                color: 0xffffffff,
+            }]);
+            let name = fit(d, &row.name, 102.);
+            d.text(&name, [x + 38., ry + 6.], 0xffffffff, true);
+            let decide = |action| Click::Decide(Decision::Visit { player, action });
+            if destinations {
+                let (status, color, key) = if active {
+                    ("target_current", 0xffd5b5ff, "target_selected")
+                } else {
+                    ("target_available", 0xff91df88, "target_select")
+                };
+                d.text(&label(h, status), [x + 38., ry + 18.], color, true);
+                button(
+                    d,
+                    [x + 168., ry + 6., 86., 20.],
+                    text(key),
+                    Click::Decide(Decision::Targets {
+                        slot: p.slot,
+                        pick: Some(player),
+                    }),
+                    !active,
+                );
+            } else if let Some(sec) = row.seconds {
+                let time = format!(
+                    "{} · {} s",
+                    label(h, "visit_request"),
+                    u64::from(sec) - elapsed
+                );
+                d.text(&time, [x + 38., ry + 18.], 0xffffd66b, true);
+                button(
+                    d,
+                    [x + 144., ry + 6., 55., 20.],
+                    text("visit_accept"),
+                    decide(Action::Accept),
+                    true,
+                );
+                button(
+                    d,
+                    [x + 201., ry + 6., 53., 20.],
+                    text("visit_deny"),
+                    decide(Action::Deny),
+                    true,
+                );
             } else {
-                ("target_available", 0xff91df88, "target_select")
-            };
-            d.text(&label(h, status), [x + 38., ry + 18.], color, true);
-            button(
-                d,
-                [x + 168., ry + 6., 86., 20.],
-                text(key),
-                Click::Decide(Decision::Targets {
-                    slot: p.slot,
-                    pick: Some(player),
-                }),
-                !active,
-            );
-        } else if let Some(sec) = row.seconds {
-            let time = format!(
-                "{} · {} s",
-                label(h, "visit_request"),
-                u64::from(sec) - elapsed
-            );
-            d.text(&time, [x + 38., ry + 18.], 0xffffd66b, true);
-            button(
-                d,
-                [x + 144., ry + 6., 55., 20.],
-                text("visit_accept"),
-                decide(Action::Accept),
-                true,
-            );
-            button(
-                d,
-                [x + 201., ry + 6., 53., 20.],
-                text("visit_deny"),
-                decide(Action::Deny),
-                true,
-            );
-        } else {
-            d.text(
-                &label(h, "visit_allowed"),
-                [x + 38., ry + 18.],
-                0xff91df88,
-                true,
-            );
-            button(
-                d,
-                [x + 168., ry + 6., 86., 20.],
-                text("visit_revoke"),
-                decide(Action::Revoke),
-                true,
-            );
+                d.text(
+                    &label(h, "visit_allowed"),
+                    [x + 38., ry + 18.],
+                    0xff91df88,
+                    true,
+                );
+                button(
+                    d,
+                    [x + 168., ry + 6., 86., 20.],
+                    text("visit_revoke"),
+                    decide(Action::Revoke),
+                    true,
+                );
+            }
         }
     }
     let by = bottom - 28.;
@@ -617,7 +711,7 @@ mod tests {
 
     #[test]
     fn destinations_refresh_only_when_visible_and_never_auto_select() {
-        let mut panel = Panel::new(OFFHAND, vec![]);
+        let mut panel = Panel::new(OFFHAND, vec![], None);
         assert!(panel.next_action().is_none());
         panel.page = 3;
         panel.click(Click::Tab(Tab::Destinations));
@@ -663,12 +757,14 @@ mod tests {
     fn pages_fit_small_screens_and_leave_room_for_the_footer() {
         for size in [[320., 180.], [320., 240.], [480., 270.], [960., 540.]] {
             for len in 0..=128 {
-                let layout = Layout::new(size, len);
-                assert!(layout.x >= 0. && layout.x + WIDTH <= size[0]);
-                assert!(layout.y >= 0. && layout.y + layout.height <= size[1]);
-                assert!(TOP + ROW * (layout.count as f32) < layout.height - 28.);
-                assert!(layout.count * layout.pages >= len);
-                assert!((layout.pages - 1) * layout.count < len.max(1));
+                for header in [34., TOP] {
+                    let layout = Layout::new(size, len, header);
+                    assert!(layout.x >= 0. && layout.x + WIDTH <= size[0]);
+                    assert!(layout.y >= 0. && layout.y + layout.height <= size[1]);
+                    assert!(header + ROW * (layout.count as f32) < layout.height - 28.);
+                    assert!(layout.count * layout.pages >= len);
+                    assert!((layout.pages - 1) * layout.count < len.max(1));
+                }
             }
         }
     }

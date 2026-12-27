@@ -89,7 +89,7 @@
   "setting.trailbound.grain": "Grainy",
   "item.trailbound.return_crystal": "Return Crystal",
   "enchantment.trailbound.bond": "Bond",
-  "tip.trailbound.crystal": "Use on a signpost to bind",
+  "tip.trailbound.crystal": "Right-click a signpost to save it",
   "tip.trailbound.bound": "Use to return in 3 seconds",
   "message.trailbound.linked": "Bound to %s • %s",
   "message.trailbound.unbound": "Use the crystal on a Trailbound signpost first",
@@ -144,5 +144,13 @@
   "gui.trailbound.target_current": "Current target",
   "gui.trailbound.target_selected": "Selected",
   "gui.trailbound.target_available": "Available",
-  "gui.trailbound.target_select": "Select"
+  "gui.trailbound.target_select": "Select",
+  "tip.trailbound.return_list": "Sneak and use in the air to see saved signs",
+  "gui.trailbound.return_title": "Return Crystal",
+  "gui.trailbound.return_hint": "Select a sign, then right-click in game.",
+  "gui.trailbound.return_empty": "No saved signs",
+  "gui.trailbound.return_save": "Right-click a signpost to save it.",
+  "gui.trailbound.sign_remove": "Delete",
+  "gui.trailbound.sign_cancel": "Cancel",
+  "gui.trailbound.sign_dimension": "Other dimension"
 }

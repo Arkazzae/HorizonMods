@@ -1,6 +1,6 @@
 //! Consent belongs to the player being visited. The item remembers the
 //! destination UUID, but possession of the item alone grants no permission.
-pub mod panel;
+use crate::panel;
 
 use crate::{MOD_ID, crystal, distance, lock, say};
 use mod_api::text::TextClick;
@@ -175,6 +175,35 @@ pub fn interact(
     say(h, from, "meeting_sent", vec![Text::literal(other)]);
 }
 
+pub fn visitors(h: &mut dyn ServerHost, p: PlayerRef) -> Option<Vec<panel::Row>> {
+    let Ok(guests) = GUESTS.get_existing(h, Holder::Player(p.uuid())) else {
+        return None;
+    };
+    let requests: Vec<_> = lock(&REQUESTS)
+        .iter()
+        .filter(|q| q.to == p.uuid())
+        .filter_map(|q| Some((q.from, TTL.checked_sub(q.created.elapsed())?)))
+        .collect();
+    let mut rows: Vec<_> = requests
+        .into_iter()
+        .filter_map(|(id, remaining)| {
+            Some(panel::Row::new(
+                id,
+                h.player(id)?.name(h)?,
+                Some(remaining.as_secs_f32().ceil() as u8),
+            ))
+        })
+        .collect();
+    let mut guests = guests.unwrap_or_default();
+    guests.sort_by(|a, b| a.1.cmp(&b.1));
+    rows.extend(
+        guests
+            .into_iter()
+            .map(|(id, name)| panel::Row::new(id, name, None)),
+    );
+    Some(rows)
+}
+
 pub fn commands(event: &mut RegisterCommandsEvent<'_>) {
     for usage in [
         "meeting accept <name:word>",
@@ -241,7 +270,7 @@ pub enum Action {
     Revoke,
 }
 
-fn decide(h: &mut dyn ServerHost, p: PlayerRef, action: Action, id: u128) {
+pub fn decide(h: &mut dyn ServerHost, p: PlayerRef, action: Action, id: u128) {
     if let Err(why) = respond(h, p, action, id) {
         tell(h, p, why);
     }
@@ -309,7 +338,7 @@ fn respond(
     Ok(())
 }
 
-fn write_target(
+pub fn write_target(
     h: &dyn Host,
     stack: &mut ItemStack,
     id: u128,

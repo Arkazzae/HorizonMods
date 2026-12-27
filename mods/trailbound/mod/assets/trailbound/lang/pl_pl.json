@@ -89,7 +89,7 @@
   "setting.trailbound.grain": "Ziarnisty",
   "item.trailbound.return_crystal": "Kryształ Powrotu",
   "enchantment.trailbound.bond": "Więź",
-  "tip.trailbound.crystal": "PPM na drogowskazie, aby powiązać",
+  "tip.trailbound.crystal": "PPM na drogowskazie, aby go zapisać",
   "tip.trailbound.bound": "PPM, aby wrócić po 3 sekundach",
   "message.trailbound.linked": "Cel zapisany • %s • %s",
   "message.trailbound.unbound": "Najpierw użyj kryształu na drogowskazie Trailbound",
@@ -144,5 +144,13 @@
   "gui.trailbound.target_current": "Cel kryształu",
   "gui.trailbound.target_selected": "Wybrano",
   "gui.trailbound.target_available": "Dostępny",
-  "gui.trailbound.target_select": "Wybierz"
+  "gui.trailbound.target_select": "Wybierz",
+  "tip.trailbound.return_list": "Shift + PPM w powietrzu – drogowskazy",
+  "gui.trailbound.return_title": "Kryształ Powrotu",
+  "gui.trailbound.return_hint": "Wybierz drogowskaz i użyj PPM w grze.",
+  "gui.trailbound.return_empty": "Brak zapisanych drogowskazów",
+  "gui.trailbound.return_save": "Użyj PPM na drogowskazie, aby go zapisać.",
+  "gui.trailbound.sign_remove": "Usuń",
+  "gui.trailbound.sign_cancel": "Anuluj",
+  "gui.trailbound.sign_dimension": "Inny wymiar"
 }
