@@ -1,10 +1,11 @@
+use super::drifts::{self, DROP, POST, SNOW};
 use mod_api::{
     BlockState, ClientHost, HostBlockStates, LightLayer, SectionGeometry, SectionGeometryContext,
     SectionQuad, StateCollision,
 };
 use std::{
     collections::{HashMap, HashSet},
-    sync::OnceLock,
+    sync::{LazyLock, Mutex, OnceLock},
 };
 
 struct States {
@@ -13,6 +14,7 @@ struct States {
     powder: BlockState,
     layers: [BlockState; 8],
     soil: HashMap<BlockState, u8>,
+    stairs: HashMap<BlockState, u8>,
     narrow: HashSet<BlockState>,
 }
 
@@ -37,19 +39,41 @@ pub fn setup(host: &dyn ClientHost) {
     // Include mod blocks, glass, top slabs and any other full top face.
     let registry = host.block_states();
     let mut soil = HashMap::new();
+    let mut stairs = HashMap::new();
     let mut narrow = HashSet::new();
     for key in host.block_keys() {
         let Some(range) = registry.states_of(key) else {
             continue;
         };
+        let stair = range
+            .iter()
+            .next()
+            .and_then(|state| host.block_state_string(state))
+            .is_some_and(|s| s.split('[').next().unwrap_or_default().ends_with("_stairs"));
         for state in range.iter() {
             if registry.is_solid_render(state) == Some(true) {
                 soil.insert(state, 0);
                 continue;
             }
             if let Some(StateCollision::Fixed(boxes)) = registry.collision(state) {
+                if stair {
+                    // Reuse the light grid's x/y/z occupancy bits. Top stairs
+                    // form a flat floor. Bottom stairs have two exposed treads.
+                    let mask = (super::shape_word(0, &boxes) >> 8) as u8;
+                    if mask & 0xcc == 0xcc {
+                        soil.insert(state, 0);
+                    } else if mask & 0x33 == 0x33
+                        && mask & 0xcc != 0
+                        && !host
+                            .block_state_string(state)
+                            .is_some_and(|s| s.contains("waterlogged=true"))
+                    {
+                        stairs.insert(state, mask);
+                    }
+                    continue;
+                }
                 // A flat path is 1/16 below the block above it. A bottom
-                // slab is 8/16 lower. Never bridge the missing half of stairs.
+                // slab is 8/16 lower.
                 if let [b] = boxes.as_slice()
                     && b[0] <= 0.
                     && b[2] <= 0.
@@ -72,6 +96,7 @@ pub fn setup(host: &dyn ClientHost) {
     }
     let _ = STATES.set(States {
         soil,
+        stairs,
         narrow,
         air,
         full,
@@ -84,8 +109,11 @@ impl States {
     fn tile(&self, state: BlockState, below: impl FnOnce() -> BlockState) -> i8 {
         if state != self.air {
             let height = self.height(state);
-            if height == -1 && self.narrow.contains(&state) && self.floor(below()) != -1 {
-                return super::drifts::POST;
+            if height == -1
+                && self.narrow.contains(&state)
+                && matches!(self.floor(below()), 0 | SNOW)
+            {
+                return POST;
             }
             return height;
         }
@@ -94,12 +122,70 @@ impl States {
 
     fn floor(&self, below: BlockState) -> i8 {
         if self.height(below) == 8 {
-            super::drifts::SNOW
+            SNOW
+        } else if below == self.air {
+            DROP
         } else if self.soil.contains_key(&below) {
             0
         } else {
             -1
         }
+    }
+
+    fn patch(
+        &self,
+        base: i8,
+        stair: Option<bool>,
+        at: impl Fn(i32, i32, i32) -> BlockState,
+    ) -> Option<drifts::Patch> {
+        let mut heights: drifts::Patch = std::array::from_fn(|j| {
+            std::array::from_fn(|i| {
+                if (i, j) == (1, 1) {
+                    return base;
+                }
+                let (x, z) = (i as i32 - 1, j as i32 - 1);
+                if let Some(upper) = stair {
+                    // Both halves of the stair sample the same snow sources.
+                    let y = -i32::from(upper);
+                    let neighbour = at(x, y, z);
+                    return if self.height(at(x, y + 1, z)) > 0 {
+                        8
+                    } else if self.stairs.contains_key(&neighbour) {
+                        0
+                    } else {
+                        self.height(neighbour)
+                    };
+                }
+                self.tile(at(x, 0, z), || at(x, -1, z))
+            })
+        });
+        if !drifts::needs_bank(&heights) {
+            return None;
+        }
+        // Follow stacked snow from the foot. Each raised tread with
+        // open air on its downhill side already has a ramp of its own.
+        if matches!(base, 0 | SNOW)
+            && heights.iter().flatten().any(|&h| h == 8)
+            && !heights.iter().flatten().any(|&h| h == DROP)
+        {
+            let clearance = (1..drifts::HEIGHT)
+                .take_while(|&dy| at(0, dy, 0) == self.air)
+                .count() as i32;
+            for (j, row) in heights.iter_mut().enumerate() {
+                for (i, h) in row.iter_mut().enumerate() {
+                    if *h != 8 {
+                        continue;
+                    }
+                    for dy in 1..=clearance {
+                        if self.height(at(i as i32 - 1, dy, j as i32 - 1)) != 8 {
+                            break;
+                        }
+                        *h += 8;
+                    }
+                }
+            }
+        }
+        Some(heights)
     }
 
     fn height(&self, state: BlockState) -> i8 {
@@ -116,6 +202,57 @@ impl States {
     }
 }
 
+// Horizon invalidates one block beyond an edit. A tall bank can reach
+// further into the section above or below, including across chunk corners.
+static UPDATES: LazyLock<Mutex<HashSet<[i32; 3]>>> = LazyLock::new(Default::default);
+
+pub fn changed(host: &dyn ClientHost, event: &mod_api::ClientBlockChangedEvent<'_>) {
+    let (x, y, z) = (event.pos.x, event.pos.y, event.pos.z);
+    let offset = y.rem_euclid(16);
+    let section = if (1..drifts::HEIGHT - 1).contains(&offset) {
+        y - offset - 16
+    } else if (16 - drifts::HEIGHT..15).contains(&offset) {
+        y - offset + 16
+    } else {
+        return;
+    };
+    let Some(states) = STATES.get() else { return };
+    if states.height(event.old) < 1 && states.height(event.new) < 1 {
+        if event.old != states.air && event.new != states.air {
+            return;
+        }
+        let Some(level) = host.level(event.dimension) else {
+            return;
+        };
+        let snow_nearby = (-1..=1).any(|dx| {
+            (-1..=1).any(|dz| {
+                level
+                    .block_state(host, [x + dx, y.clamp(section, section + 15), z + dz])
+                    .is_some_and(|s| states.height(s) == 8)
+            })
+        });
+        if !snow_nearby {
+            return;
+        }
+    }
+    let mut dirty = UPDATES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for cx in (x - 1) >> 4..=(x + 1) >> 4 {
+        for cz in (z - 1) >> 4..=(z + 1) >> 4 {
+            dirty.insert([cx, section, cz]);
+        }
+    }
+}
+
+pub fn take_bank_updates() -> Vec<[i32; 3]> {
+    UPDATES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .drain()
+        .collect()
+}
+
 pub struct Banks;
 
 impl SectionGeometry for Banks {
@@ -124,56 +261,75 @@ impl SectionGeometry for Banks {
         let [ox, oy, oz] = origin;
         for z in oz..oz + 16 {
             for x in ox..ox + 16 {
-                let mut below = context.level().block_state([x, oy - 1, z]);
-                for y in oy..oy + 16 {
+                // Include banks rooted in the section just below this one.
+                let start = oy - (drifts::HEIGHT - 1);
+                let mut below = context.level().block_state([x, start - 1, z]);
+                for y in start..oy + 16 {
                     let level = context.level();
                     let pos = [x, y, z];
                     let state = level.block_state(pos);
                     let support = below;
                     let base = states.tile(state, || support);
                     below = state;
-                    if base == -1 || base == 8 {
+                    if y < oy && !matches!(base, 0 | SNOW) {
+                        continue;
+                    }
+                    let upper = state == states.air;
+                    let stair = if base == -1 {
+                        states.stairs.get(if upper { &support } else { &state })
+                    } else {
+                        None
+                    };
+                    if stair.is_none() && matches!(base, -1 | 8 | DROP) {
                         continue;
                     }
 
-                    let heights: super::drifts::Patch = std::array::from_fn(|j| {
-                        std::array::from_fn(|i| {
-                            if (i, j) == (1, 1) {
-                                return base;
-                            }
-                            let p = [x + i as i32 - 1, y, z + j as i32 - 1];
-                            states.tile(level.block_state(p), || {
-                                level.block_state([p[0], y - 1, p[2]])
-                            })
-                        })
-                    });
-                    if !super::drifts::needs_bank(&heights) {
+                    let Some(heights) = states.patch(base, stair.map(|_| upper), |dx, dy, dz| {
+                        level.block_state([x + dx, y + dy, z + dz])
+                    }) else {
+                        continue;
+                    };
+                    if y < oy
+                        && !heights
+                            .iter()
+                            .flatten()
+                            .any(|&h| i32::from(h) > 8 * (oy - y))
+                    {
                         continue;
                     }
-                    let drop = states.soil.get(&support).copied().unwrap_or(0);
+                    let lower = stair.is_some() && !upper;
+                    let drop = if lower {
+                        8
+                    } else {
+                        states.soil.get(&support).copied().unwrap_or(0)
+                    };
                     let sky = level.brightness(LightLayer::Sky, pos).clamp(0, 15) as u8;
                     // Sample the air above solid neighbours, never the dark interior.
                     let lamps: [[f32; 3]; 3] = std::array::from_fn(|j| {
                         std::array::from_fn(|i| {
                             let p = [
                                 x + i as i32 - 1,
-                                y + i32::from(heights[j][i] == 8),
+                                y + i32::from(heights[j][i].max(0)) / 8,
                                 z + j as i32 - 1,
                             ];
                             level.brightness(LightLayer::Block, p) as f32
                         })
                     });
-                    if context.remaining() < super::drifts::MAX_FACES {
+                    if context.remaining() < drifts::MAX_FACES {
                         return;
                     }
-                    super::drifts::banks(heights, [x, z], |face| {
+                    let mut emit = |face: [drifts::Vertex; 4]| {
                         let centre = |axis: usize| (face[0].0[axis] + face[2].0[axis]) * 0.5;
-                        let (lamp, fraction) =
-                            super::drifts::lamplight(&lamps, centre(0), centre(2));
-                        let fringe = (base == 0
-                            || base == super::drifts::POST && states.soil.contains_key(&support))
+                        let (lamp, fraction) = drifts::lamplight(&lamps, centre(0), centre(2));
+                        let wall = face[0].0[0] == face[3].0[0] && face[0].0[2] == face[3].0[2];
+                        let fringe = !wall
+                            && (stair.is_some()
+                                || base == 0
+                                || base == POST && states.soil.contains_key(&support))
                             && face.iter().all(|(p, _)| p[1] < 0.85)
-                            && face.iter().any(|(p, _)| p[1] < 0.14);
+                            && face
+                                .iter()
+                                .any(|(p, _)| p[1] < if lower { 0.64 } else { 0.14 });
                         let green = if fringe { 250 - drop } else { 250 };
                         context.add(
                             "minecraft:block/snow",
@@ -183,15 +339,26 @@ impl SectionGeometry for Banks {
                                 }),
                                 uvs: face.map(|(_, uv)| uv),
                                 // Frost tint identifies our smooth normals in snow.wgsl.
-                                color: 0xffe000ff
-                                    | (u32::from(fraction) << 16)
-                                    | (u32::from(green) << 8),
+                                color: if wall {
+                                    0xffffffff
+                                } else {
+                                    0xffe000ff
+                                        | (u32::from(fraction) << 16)
+                                        | (u32::from(green) << 8)
+                                },
                                 light: [sky, lamp],
                                 // Only the thin outer edge fades into the underlying terrain.
                                 translucent: fringe,
                             },
                         );
-                    });
+                    };
+                    if let Some(&mask) = stair {
+                        drifts::tread(heights, mask, upper, emit);
+                    } else {
+                        drifts::banks(heights, [x, z], |face| {
+                            drifts::clip(face, oy - y, &mut emit)
+                        });
+                    }
                 }
             }
         }

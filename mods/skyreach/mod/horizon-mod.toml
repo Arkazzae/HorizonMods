@@ -49,3 +49,12 @@ bindings = [
   { name = "value", ty = "horizon_client::gfx::NativePackOutcome<NativePackJobContext, NativePackBuiltMeta>", value = "$value" },
   { name = "game", ty = "&Game<'_>", value = "&*self" },
 ]
+
+[[native.mixin]]
+id = "bank_sections"
+target = "horizon_client::game::world_update::Game<'_>::handle_dropped_sections"
+kind = "HEAD"
+helper = "src/native/bank_sections.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+]

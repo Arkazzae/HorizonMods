@@ -6,6 +6,7 @@ mod shape;
 mod snow;
 
 pub use shape::{Silhouette, shape_word};
+pub use snow::take_bank_updates;
 
 use mod_api::{
     ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks,
@@ -71,6 +72,14 @@ impl Hooks for Skyreach {
         }) {
             eprintln!("skyreach: cannot install shaders: {e}");
         }
+    }
+
+    fn client_block_changed(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::ClientBlockChangedEvent<'_>,
+    ) {
+        snow::changed(host, event);
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {

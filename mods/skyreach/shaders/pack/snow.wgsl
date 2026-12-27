@@ -57,6 +57,20 @@ fn snow_loft(uv: vec2<f32>) -> f32 {
     return 1.0 - hollow * hollow;
 }
 
+fn snow_plane(plane: vec2<f32>, strength: f32, pixel: f32, facing: f32) -> SnowSurface {
+    let uv = plane / vec2<f32>(12.5, 9.5) + snow_noise(plane / 14.0).rg * 0.065;
+    let dx = vec2<f32>(0.006, 0.0);
+    let dy = vec2<f32>(0.0, 0.008);
+    let slope = vec2<f32>(snow_loft(uv + dx) - snow_loft(uv - dx), snow_loft(uv + dy) - snow_loft(uv - dy));
+    let tilt = vec3<f32>(slope, 0.0);
+
+    let grain = snow_noise(plane * 0.42).a - 0.5;
+    let pocket = 1.0 - smoothstep(0.08, 0.95, snow_loft(uv));
+    let frost = grain * 0.13 * (1.0 - smoothstep(0.002, 0.012, pixel)) + 0.08 * (1.0 - facing);
+    let tint = vec3<f32>(1.0) + strength * (vec3<f32>(frost) - pocket * vec3<f32>(0.31, 0.23, 0.13));
+    return SnowSurface(-tilt * strength * 0.65, tint);
+}
+
 fn snow_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distance: f32, cover: f32) -> SnowSurface {
     let facing = saturate(dot(normal, view));
     let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y) * max(facing, 0.08));
@@ -65,20 +79,32 @@ fn snow_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distan
 
     // Project in world space so the nap continues across neighbouring blocks and thin layers.
     let p = world(input.position);
-    let side = abs(normal.x) > 0.5;
-    let flat = abs(normal.y) > 0.01;
-    let plane = select(select(p.xy, p.zy, side), p.xz, flat);
     let loose = (input.tags & 8u) != 0u;
-    let strength = select(0.44, 1.0, flat) * near * cover * snow_relief * select(1.0, 1.32, loose);
-    let uv = plane / vec2<f32>(12.5, 9.5) + snow_noise(plane / 14.0).rg * 0.065;
-    let dx = vec2<f32>(0.006, 0.0);
-    let dy = vec2<f32>(0.0, 0.008);
-    let slope = vec2<f32>(snow_loft(uv + dx) - snow_loft(uv - dx), snow_loft(uv + dy) - snow_loft(uv - dy));
-    let tilt = select(select(vec3<f32>(slope, 0.0), vec3<f32>(0.0, slope.yx), side), vec3<f32>(slope.x, 0.0, slope.y), flat);
+    let strength = near * cover * snow_relief * select(1.0, 1.32, loose);
 
-    let grain = snow_noise(plane * 0.42).a - 0.5;
-    let pocket = 1.0 - smoothstep(0.08, 0.95, snow_loft(uv));
-    let frost = grain * 0.13 * (1.0 - smoothstep(0.002, 0.012, pixel)) + 0.08 * (1.0 - facing);
-    let tint = vec3<f32>(1.0) + strength * (vec3<f32>(frost) - pocket * vec3<f32>(0.31, 0.23, 0.13));
-    return SnowSurface(-tilt * strength * 0.65, tint);
+    // High banks stretch a top projection into long vertical streaks.
+    // Blend in the two side projections only where the snow turns down.
+    let top = smoothstep(0.18, 0.78, abs(normal.y));
+    let side = smoothstep(0.25, 0.75, abs(normal.x) - abs(normal.z) + 0.5);
+    var powder = SnowSurface(vec3<f32>(0.0), vec3<f32>(0.0));
+    if top > 0.0 {
+        let layer = snow_plane(p.xz, strength, pixel, facing);
+        powder = SnowSurface(layer.tilt.xzy * top, layer.tint * top);
+    }
+    if top < 1.0 {
+        let relief = strength * mix(0.44, 1.0, top);
+        if side > 0.0 {
+            let layer = snow_plane(p.zy, relief, pixel, facing);
+            let weight = side * (1.0 - top);
+            powder.tilt += layer.tilt.zyx * weight;
+            powder.tint += layer.tint * weight;
+        }
+        if side < 1.0 {
+            let layer = snow_plane(p.xy, relief, pixel, facing);
+            let weight = (1.0 - side) * (1.0 - top);
+            powder.tilt += layer.tilt * weight;
+            powder.tint += layer.tint * weight;
+        }
+    }
+    return powder;
 }

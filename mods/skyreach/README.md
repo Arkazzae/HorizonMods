@@ -20,11 +20,11 @@ It leaves world generation, game rules and server saves alone.
 - **Snow fluff** in Lighting and water adjusts the soft shading and grain
   on snow, powder snow and the snowy parts of ice. **Snow sparkle** controls
   individual crystals. The native mod builds rounded banks along layer
-  changes and full snow blocks, even when the shader pack is off. They
-  taper onto neighbouring full top faces. The pack fades the thin edge
-  into terrain and lowers it onto flat paths and slabs. Irregular shapes
-  such as stairs can still have exposed edges. Collision, targeting and
-  the actual layer count stay vanilla.
+  changes and full snow blocks, even when the shader pack is off.
+  Successive steps form a slope. Snow spreads onto the treads of nearby
+  dry stairs and rounds the sides of stacks up to four blocks high.
+  The pack fades the thin edge into terrain and lowers it onto flat paths
+  and slabs. Collision, targeting and the actual layer count stay vanilla.
 - Custom dimensions use their own fog, ambient light and sky type.
   An open Overworld sky supports clouds and the day cycle. End skies
   give diffuse light without solar shadows. A roofed world keeps its
@@ -129,6 +129,32 @@ that the snow meets the lower surface without a gap.
 Put one, three, five and seven layers in adjacent rows and
 look along the steps with a lantern at one end. Check for holes at corners
 and lighting seams across the banks.
+
+Check the side profile across the section boundary at Y 176. Run these
+commands in order, waiting for the terrain to update after each one.
+
+```mcfunction
+fill -12 172 -11 11 182 10 minecraft:air
+fill -12 172 -11 11 173 10 minecraft:snow_block
+fill -3 174 0 2 174 6 minecraft:snow_block
+fill -3 175 1 2 175 6 minecraft:snow_block
+fill -3 176 2 2 176 6 minecraft:snow_block
+fill -3 177 3 2 177 6 minecraft:snow_block
+```
+
+Look from `7.5 177.25 -2 55 14`. The shoulder should meet the uphill
+slope without a horizontal seam. Remove the top row and check that the
+lower half updates too. Then test stairs from `4.5 173.5 -2 53 15`.
+
+```mcfunction
+fill -12 172 -11 11 182 10 minecraft:air
+fill -6 171 -4 6 171 9 minecraft:spruce_planks
+fill -4 172 0 3 172 0 minecraft:oak_stairs[facing=south]
+fill -4 172 1 3 172 4 minecraft:snow_block
+```
+
+Both treads should catch snow. Clear the last fill with air and check
+that both treads are bare again.
 
 ### Dimension changes
 

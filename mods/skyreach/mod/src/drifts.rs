@@ -1,24 +1,143 @@
 // Heights are eighths of a block. 0 is a non-snow floor, -1 an
-// obstruction or a drop and SNOW the top of a full snow block.
+// obstruction, DROP an open edge and SNOW the top of a full snow block.
 pub const SNOW: i8 = -2;
+// Empty space on the outside of a descending run.
+pub const DROP: i8 = -4;
 // An upright fitting with at least a quarter block of clearance on each side.
 pub const POST: i8 = -3;
 pub type Patch = [[i8; 3]; 3];
 pub type Vertex = ([f32; 3], [f32; 2]);
 const N: usize = 8;
-pub const MAX_FACES: u32 = (N * N) as u32;
+// Limit the visual skirt to four blocks above its supporting floor.
+pub const HEIGHT: i32 = 4;
+pub const MAX_FACES: u32 = 2 * (N * N + 4 * N) as u32;
 
 pub fn needs_bank(tiles: &Patch) -> bool {
     let own = tiles[1][1];
-    tiles
-        .iter()
-        .flatten()
-        .any(|&h| h > own.max(0) || (h != own && (own > 0 || own == SNOW && h == -1)))
+    tiles.iter().flatten().any(|&h| {
+        h > own.max(0) || (h != own && (own > 0 || own == SNOW && matches!(h, -1 | DROP)))
+    })
 }
 
 fn smooth(t: f32) -> f32 {
     let v = t.clamp(0., 1.);
     v * v * (3. - 2. * v)
+}
+
+// Limit the initial tangent on tall flanks so the crest turns gradually.
+fn falloff(distance: f32, width: f32, height: f32) -> (f32, f32) {
+    let t = (distance / width).min(1.);
+    let k = 2. - 0.5 / height.max(1.);
+    (
+        (1. - t).powi(2) * (1. + k * t),
+        (1. - t) * (2. - k + 3. * k * t) / width,
+    )
+}
+
+// A stair run has to touch the high side at each block boundary.
+// Interpolate its shared corner heights instead of piling a new dome
+// on every tread. Keep the existing rounded profile at the outer foot.
+fn terrace(tiles: &Patch, x: f32, z: f32, width: f32) -> Option<Vertex> {
+    let own = tiles[1][1];
+    let edge_x = x == 0. || x == 1.;
+    let edge_z = z == 0. || z == 1.;
+    if own == POST || (edge_x && edge_z) {
+        return None;
+    }
+    let corner = |i: usize, j: usize| {
+        let h = tiles[j][i]
+            .max(tiles[j][i + 1])
+            .max(tiles[j + 1][i])
+            .max(tiles[j + 1][i + 1]);
+        f32::from(h.max(0)) / 8.
+    };
+    let [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)];
+    let lo = a.min(b).min(c).min(d);
+    let hi = a.max(b).max(c).max(d);
+    if hi == 0. || hi == lo {
+        return None;
+    }
+    let run = own == SNOW
+        && ((tiles[0][1] == DROP && tiles[2][1] > 0)
+            || (tiles[2][1] == DROP && tiles[0][1] > 0)
+            || (tiles[1][0] == DROP && tiles[1][2] > 0)
+            || (tiles[1][2] == DROP && tiles[1][0] > 0));
+    // The outside tile shares the exact profile of the raised edge.
+    let east_west = (a > 0. && c > 0. && a != c) || (b > 0. && d > 0. && b != d);
+    let north_south = (a > 0. && b > 0. && a != b) || (c > 0. && d > 0. && c != d);
+    let inside =
+        own == SNOW && (tiles[1][0] > 0 || tiles[1][2] > 0) && (tiles[0][1] > 0 || tiles[2][1] > 0);
+    if !run && !inside && !east_west && !north_south {
+        return None;
+    }
+    if !run && !inside && hi <= 1. {
+        if edge_x {
+            let (first, last) = if x == 0. { (a, c) } else { (b, d) };
+            if tiles[1][(x as usize) * 2] == -1 || first.min(last) == 0. || first == last {
+                return None;
+            }
+        }
+        if edge_z {
+            let (first, last) = if z == 0. { (a, b) } else { (c, d) };
+            if tiles[(z as usize) * 2][1] == -1 || first.min(last) == 0. || first == last {
+                return None;
+            }
+        }
+    }
+    // Use the same falloff as a single drift on the flanks, and keep
+    // most of the uphill tangent through each intermediate step.
+    let blend = |t: f32, start: bool, end: bool, crest: f32| {
+        if !run && (start || end) {
+            let (weight, rate) = falloff(if start { 1. - t } else { t }, width, crest);
+            return (if start { weight } else { 1. - weight }, rate);
+        }
+        let k = 0.06;
+        (t + k * (smooth(t) - t), 1. + k * (6. * t * (1. - t) - 1.))
+    };
+    let mix = |p: f32, q: f32, t: f32| p + (q - p) * t;
+    let (u, du) = blend(
+        x,
+        a == 0. && c == 0.,
+        b == 0. && d == 0.,
+        mix(a.max(b), c.max(d), z),
+    );
+    let (v, dv) = blend(
+        z,
+        a == 0. && b == 0.,
+        c == 0. && d == 0.,
+        mix(a.max(c), b.max(d), x),
+    );
+    let y = mix(mix(a, b, u), mix(c, d, u), v);
+    let dx = if edge_x && !run && hi <= 1. {
+        0.
+    } else {
+        mix(a - b, c - d, v) * du
+    };
+    let dz = if edge_z && !run && hi <= 1. {
+        0.
+    } else {
+        mix(a - c, b - d, u) * dv
+    };
+    let mut slope = [dx, dz];
+    let mut height = y;
+    if run {
+        // Roll the shoulder towards open air. Pin both ends of each
+        // riser so neighbouring sections still share the same outline.
+        for (i, j, axis, distance, sign) in [
+            (0, 1, 0, x, -1.),
+            (2, 1, 0, 1. - x, 1.),
+            (1, 0, 1, z, -1.),
+            (1, 2, 1, 1. - z, 1.),
+        ] {
+            if tiles[j][i] == DROP && tiles[2 - j][2 - i] <= 0 {
+                let t = (1. - distance / 0.48).max(0.);
+                let loft = 0.35 * y * (1. - y);
+                height += loft * t * t * (1. - t);
+                slope[axis] += sign * loft * t * (3. * t - 2.) / 0.48;
+            }
+        }
+    }
+    Some(point(x, height.min(hi), z, slope))
 }
 
 fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
@@ -31,7 +150,10 @@ fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
     let u = phase(wx, x);
     let v = phase(wz, z);
     let wind = (u * 517. + v * 221.).sin() * (v * 763. - u * 359.).cos();
-    let width = 0.88 + 0.11 * wind;
+    let width = 0.91 + 0.075 * wind;
+    if let Some(v) = terrace(tiles, x, z, width) {
+        return v;
+    }
     let mut surface = base;
     let mut slope = [0., 0.];
     let mut rim = 1f32;
@@ -45,7 +167,7 @@ fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
             let dx = [x, 0., x - 1.][i];
             let dz = [z, 0., z - 1.][j];
             let d = (dx * dx + dz * dz).sqrt();
-            if height == -1 || (own > 0 && height.max(0) < own) {
+            if matches!(height, -1 | DROP) || (own > 0 && height.max(0) < own) {
                 if height == -1 {
                     rim = rim.min(smooth(d / 0.29));
                 }
@@ -62,16 +184,14 @@ fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
             // Distance to the footprint rounds a convex corner in both axes.
             // Absolute heights keep the same envelope on either side of a step.
             let step = f32::from(height.max(0)) / 8.;
-            let t = d / width;
-            // Hermite profile with a sloping upper end. The crown on the
-            // block above continues this tangent across the join.
-            if t >= 1. {
+            if d >= width {
                 continue;
             }
-            let h = step * (1. - t).powi(2) * (1. + 1.5 * t);
+            let (weight, rate) = falloff(d, width, step);
+            let h = step * weight;
             if h > surface {
                 surface = h;
-                let rate = step * (1. - t) * (0.5 + 4.5 * t) / width;
+                let rate = step * rate;
                 let direction = if d > 0. {
                     [dx / d, dz / d]
                 } else {
@@ -124,9 +244,14 @@ fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
         ]
         .map(high);
         let k = 0.25 / width;
-        slope = [(a + c - b - d) * k, (a + b - c - d) * k];
+        let tilt = |h: f32| h.clamp(-2., 2.) * k;
+        slope = [tilt(a + c - b - d), tilt(a + b - c - d)];
     }
-    let y = y.min(1.);
+    let y = y.min(surface.max(1.));
+    point(x, y, z, slope)
+}
+
+fn point(x: f32, y: f32, z: f32, slope: [f32; 2]) -> Vertex {
     // The snow shader works in world space, leaving both sprite UVs
     // available for the horizontal components of a smooth unit normal.
     let scale = 0.5 / (1. + slope[0] * slope[0] + slope[1] * slope[1]).sqrt();
@@ -157,7 +282,7 @@ pub fn banks(tiles: Patch, pos: [i32; 2], mut emit: impl FnMut([Vertex; 4])) {
         resolution(high)
     };
     let n = density(1, 1);
-    let mut grid = [[([0.; 3], [0.; 2]); N + 1]; N + 1];
+    let mut grid = Grid::default();
     for (z, row) in grid.iter_mut().enumerate().take(n + 1) {
         for (x, v) in row.iter_mut().enumerate().take(n + 1) {
             *v = vertex(&tiles, pos, x as f32 / n as f32, z as f32 / n as f32);
@@ -188,8 +313,44 @@ pub fn banks(tiles: Patch, pos: [i32; 2], mut emit: impl FnMut([Vertex; 4])) {
             grid[z][x].1 = std::array::from_fn(|i| u[i] + (v[i] - u[i]) * t);
         }
     }
+    surface(&grid, n, base, |_, _| true, &mut emit);
+    // Close the exposed side of a run down to the original block.
+    for (side, [i, j]) in [[1, 0], [2, 1], [1, 2], [0, 1]].into_iter().enumerate() {
+        if tiles[j][i] != DROP {
+            continue;
+        }
+        let edge = |k: usize| match side {
+            0 => grid[0][k],
+            1 => grid[k][n],
+            2 => grid[n][n - k],
+            _ => grid[n - k][0],
+        };
+        let wall = |v: [f32; 3], h| ([v[0], h, v[2]], [v[if i == 1 { 0 } else { 2 }], 1. - h]);
+        for k in 0..n {
+            let (p, _) = edge(k);
+            let (q, _) = edge(k + 1);
+            if p[1].max(q[1]) <= base + 0.0005 {
+                continue;
+            }
+            emit([wall(p, p[1]), wall(q, q[1]), wall(q, base), wall(p, base)]);
+        }
+    }
+}
+
+type Grid = [[Vertex; N + 1]; N + 1];
+
+fn surface(
+    grid: &Grid,
+    n: usize,
+    base: f32,
+    include: impl Fn(usize, usize) -> bool,
+    mut emit: impl FnMut([Vertex; 4]),
+) {
     for z in 0..n {
         for x in 0..n {
+            if !include(x, z) {
+                continue;
+            }
             let mut face = [
                 grid[z][x],
                 grid[z + 1][x],
@@ -201,6 +362,125 @@ pub fn banks(tiles: Patch, pos: [i32; 2], mut emit: impl FnMut([Vertex; 4])) {
                 face.rotate_left(first);
                 emit(face);
             }
+        }
+    }
+}
+
+// Evaluate the same spill on the two halves of a stair. A full bank
+// reaches the riser. Weaker drifts leave some wood or stone showing.
+pub fn tread(tiles: Patch, mask: u8, upper: bool, emit: impl FnMut([Vertex; 4])) {
+    let high = |i: usize, j: usize| mask & (4 << (i + 4 * j)) != 0;
+    let base = if upper { 0. } else { 0.5 };
+    let depth = |x: f32, z: f32| {
+        let mut supply = 0f32;
+        let mut edge = 1f32;
+        for (j, row) in tiles.iter().enumerate() {
+            for (i, &height) in row.iter().enumerate() {
+                if (i, j) == (1, 1) || height == 0 {
+                    continue;
+                }
+                let dx = [x, 0., x - 1.][i];
+                let dz = [z, 0., z - 1.][j];
+                let distance = (dx * dx + dz * dz).sqrt();
+                if height > 0 {
+                    let falloff = 1. - smooth((distance - 0.5) * 2.);
+                    supply = supply.max(falloff * f32::from(height) / 8.);
+                } else if i == 1 || j == 1 {
+                    edge = edge.min(smooth(distance / 0.28));
+                }
+            }
+        }
+        let mut inset = 0.5f32;
+        for j in 0..2 {
+            for i in 0..2 {
+                if high(i, j) == upper {
+                    continue;
+                }
+                let delta = |t: f32, k: usize| ((t - 0.5 * k as f32 - 0.25).abs() - 0.25).max(0.);
+                let dx = delta(x, i);
+                let dz = delta(z, j);
+                inset = inset.min((dx * dx + dz * dz).sqrt());
+            }
+        }
+        let cap = if upper {
+            0.16 * smooth(inset / 0.28)
+        } else {
+            0.5 - 0.36 * smooth(inset / 0.5)
+        };
+        supply * edge * cap
+    };
+    let step = 1. / N as f32;
+    let heights: [[f32; N + 1]; N + 1] =
+        std::array::from_fn(|j| std::array::from_fn(|i| depth(i as f32 * step, j as f32 * step)));
+    let grid = std::array::from_fn(|j: usize| {
+        std::array::from_fn(|i: usize| {
+            let difference = |i: usize, f: &dyn Fn(usize) -> f32| {
+                let a = i.saturating_sub(1);
+                let b = (i + 1).min(N);
+                (f(a) - f(b)) / ((b - a) as f32 * step)
+            };
+            let slope = [
+                difference(i, &|x| heights[j][x]),
+                difference(j, &|z| heights[z][i]),
+            ];
+            point(
+                i as f32 * step,
+                base + heights[j][i],
+                j as f32 * step,
+                slope,
+            )
+        })
+    });
+    surface(
+        &grid,
+        N,
+        base,
+        |x, z| high(x * 2 / N, z * 2 / N) == upper,
+        emit,
+    );
+}
+
+// Horizon keeps every quad inside its 16-block section. Split a
+// crossing triangle on the same plane from either side of the border.
+pub fn clip(face: [Vertex; 4], bottom: i32, mut emit: impl FnMut([Vertex; 4])) {
+    let above = bottom > 0;
+    let limit = (if above { bottom } else { bottom + 16 }) as f32;
+    let outside = |v: Vertex| {
+        if above {
+            v.0[1] < limit
+        } else {
+            v.0[1] > limit
+        }
+    };
+    if !face.iter().copied().any(outside) {
+        emit(face);
+        return;
+    }
+    for [a, b, c] in [[0, 1, 2], [0, 2, 3]] {
+        let mut polygon = [face[a]; 4];
+        let mut n = 0;
+        for (i, j) in [(a, b), (b, c), (c, a)] {
+            let (p, u) = face[i];
+            let (q, v) = face[j];
+            if !outside(face[i]) {
+                polygon[n] = face[i];
+                n += 1;
+            }
+            if (p[1] - limit) * (q[1] - limit) < 0. {
+                let t = (limit - p[1]) / (q[1] - p[1]);
+                let mix = |a: f32, b: f32| a + (b - a) * t;
+                polygon[n] = (
+                    [mix(p[0], q[0]), limit, mix(p[2], q[2])],
+                    [mix(u[0], v[0]), mix(u[1], v[1])],
+                );
+                n += 1;
+            }
+        }
+        if n >= 3 {
+            if n == 3 {
+                polygon[3] = polygon[2];
+            }
+            emit(polygon);
         }
     }
 }
@@ -322,5 +602,99 @@ mod tests {
         assert!(y(&tiles, 0.25, 0.25) > y(&tiles, 0.75, 0.75));
         tiles[1][0] = -1;
         assert_eq!(y(&tiles, 0., 0.25), 0.25);
+    }
+    #[test]
+    fn layer_run_rises_without_a_dip_at_each_step() {
+        let steps = [1, 3, 5, 7, 8];
+        for (z, w) in steps.windows(3).enumerate() {
+            let patch = [[w[0]; 3], [w[1]; 3], [w[2]; 3]];
+            let mut last = w[1] as f32 / 8.;
+            for k in 1..=N {
+                let (p, _) = vertex(&patch, [15, z as i32], 0.5, k as f32 / N as f32);
+                assert!(p[1] > last && p[1] - last < 0.04);
+                last = p[1];
+            }
+            assert_eq!(last, w[2] as f32 / 8.);
+        }
+    }
+
+    #[test]
+    fn exposed_shoulder_rounds_over_and_closes_at_the_side() {
+        let patch = [[DROP; 3], [SNOW, SNOW, DROP], [8, 8, DROP]];
+        let height = |x| vertex(&patch, [0, 0], x, 0.5).0[1];
+        assert!(height(0.875) > height(1.));
+        assert_eq!(height(1.), height(0.5));
+        assert_eq!(
+            height(1.) + 1.,
+            vertex(
+                &[[8, SNOW, SNOW], [8, SNOW, SNOW], [16, SNOW, SNOW]],
+                [1, 0],
+                0.,
+                0.5
+            )
+            .0[1]
+        );
+        let mut sides = 0;
+        banks(patch, [0, 0], |face| {
+            if face.iter().all(|(p, _)| p[0] == 1.) {
+                assert_eq!(face[2].0[1], 0.);
+                assert_eq!(face[3].0[1], 0.);
+                sides += 1;
+            }
+        });
+        assert_eq!(sides, N);
+    }
+
+    #[test]
+    fn stair_spill_stays_on_the_correct_quarters() {
+        for mask in [0x3f, 0xf3, 0x77, 0xbb, 0xb3, 0xfb] {
+            for upper in [false, true] {
+                tread([[0; 3]; 3], mask, upper, |_| panic!("dry stairs"));
+                let mut count = 0;
+                tread([[8; 3]; 3], mask, upper, |face| {
+                    count += 1;
+                    let centre = |axis: usize| (face[0].0[axis] + face[2].0[axis]) * 0.5;
+                    let bit = 2 + usize::from(centre(0) > 0.5) + 4 * usize::from(centre(2) > 0.5);
+                    assert_eq!(mask & (1 << bit) != 0, upper);
+                    for ([_, y, _], _) in face {
+                        assert!(if upper {
+                            (0.0..=0.16).contains(&y)
+                        } else {
+                            (0.5..=1.0).contains(&y)
+                        });
+                    }
+                });
+                let quarters = (mask & 0xcc).count_ones() as usize;
+                assert_eq!(
+                    count,
+                    N * N / 4 * if upper { quarters } else { 4 - quarters }
+                );
+            }
+        }
+    }
+    #[test]
+    fn crossing_a_section_keeps_the_same_silhouette_and_normals() {
+        let bank = [[32; 3], [SNOW; 3], [SNOW; 3]];
+        for border in 1..4 {
+            let seam = |bottom| {
+                let mut vertices = Vec::new();
+                banks(bank, [1, 1], |quad| {
+                    clip(quad, bottom, |face| {
+                        for (p, n) in face {
+                            assert!((0.0..=16.0).contains(&(p[1] - bottom as f32)));
+                            if p[1] == border as f32 {
+                                vertices.push((p, n));
+                            }
+                        }
+                    })
+                });
+                vertices.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                vertices.dedup();
+                vertices
+            };
+            let lower = seam(border - 16);
+            assert!(lower.len() >= N);
+            assert_eq!(lower, seam(border));
+        }
     }
 }
