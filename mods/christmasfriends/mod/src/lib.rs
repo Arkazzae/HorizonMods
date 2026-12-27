@@ -1,3 +1,4 @@
+mod boots;
 mod burrow;
 mod compat;
 mod crawl;
@@ -123,7 +124,14 @@ impl Hooks for ChristmasFriends {
         }
         None
     }
+    fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
+        e.models.push(boots::MODEL.to_owned());
+    }
+    fn render_player_post(&self, host: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
+        boots::draw(host, e);
+    }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        boots::load(host);
         mob_models::load_clips(host)
     }
     fn client_resources_reloaded(
@@ -131,6 +139,7 @@ impl Hooks for ChristmasFriends {
         host: &mut dyn ClientHost,
         _: &mut ClientResourcesReloadedEvent,
     ) {
+        boots::load(host);
         mob_models::load_clips(host)
     }
     fn register_entity_renderers(

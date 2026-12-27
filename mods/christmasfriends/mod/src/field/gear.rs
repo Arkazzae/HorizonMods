@@ -114,14 +114,14 @@ struct Climb {
 }
 static CLIMBS: Mutex<BTreeMap<u32, Climb>> = Mutex::new(BTreeMap::new());
 static JUMPS: Mutex<BTreeMap<u32, i64>> = Mutex::new(BTreeMap::new());
-pub fn wearing_boots(h: &dyn Host, p: PlayerRef) -> bool {
-    LivingRef::new(p.entity())
+pub fn wearing_boots(h: &dyn Host, p: EntityRef) -> bool {
+    LivingRef::new(p)
         .equipment(h, EquipmentSlot::Feet)
         .is_some_and(|s| s.item().id(h).to_string() == BOOTS)
 }
 pub fn jump(h: &dyn Host, p: PlayerRef, pressed: bool) {
     if pressed
-        && wearing_boots(h, p)
+        && wearing_boots(h, p.entity())
         && let Some(now) = p.entity().level(h).and_then(|l| l.game_time(h))
     {
         JUMPS.lock().unwrap().insert(p.entity().id(), now);
@@ -135,7 +135,7 @@ pub fn leave(id: u32) {
 pub fn player(h: World, p: PlayerRef) {
     let e = p.entity();
     if e.on_ground(h) == Some(true) {
-        if wearing_boots(h, p)
+        if wearing_boots(h, p.entity())
             && let Some([_, y, _]) = e.position(h)
         {
             CLIMBS.lock().unwrap().insert(

@@ -112,3 +112,24 @@ put(a+'blockstates/'+molt+'.json',{variants:{'':{model:ns+':block/'+molt}}});
 put(a+'models/block/'+molt+'.json',{textures:{particle:'minecraft:block/purpur_block',plate:'minecraft:block/purpur_block',rim:'minecraft:block/blackstone'},elements:[3,7,11].map(x=>({
  from:[x,12,4],to:[x+3,16,12],faces:Object.fromEntries(['north','south','west','east','up','down'].map(side=>[side,{texture:side==='down'?'#plate':'#rim'}]))
 }))});
+
+// Worn chitin plates overlap the trouser hem. Take each material from the
+// inventory sprite so resource packs can recolour both views together.
+const boot=[];
+function plate(c,from,to){
+  const rows=art.boots.rows;
+  const y=rows.findIndex(row=>row.includes(c));
+  const x=rows[y].indexOf(c)+8-Math.ceil(Math.max(...rows.map(r=>r.length))/2);
+  const v=y+8-Math.ceil(rows.length/2);
+  const face={texture:'#boot',uv:[x,v,x+1,v+1]};
+  boot.push({from,to,faces:Object.fromEntries(['north','south','east','west','up','down'].map(k=>[k,face]))});
+}
+plate('V',[5.64,0,5.62],[10.36,.72,11.44]);
+plate('R',[5.73,.72,5.73],[10.27,5.65,10.27]);
+plate('r',[5.61,4.35,5.61],[10.39,5.35,10.39]);
+plate('c',[7.45,4.35,10.39],[8.55,5.35,10.6]);
+plate('v',[5.64,.72,5.65],[10.36,2.1,11.36]);
+plate('V',[5.68,2.1,5.68],[10.32,2.58,10.85]);
+plate('v',[5.67,2.58,5.67],[10.33,3.54,10.51]);
+for(const x of [6.25,8.75])plate('W',[x,.72,11.36],[x+1,1.56,11.92]);
+put(a+'models/gear/centipede_boot.json',{textures:{boot:ns+':item/centipede_boots'},elements:boot});

@@ -49,3 +49,15 @@ test('all ingredients work without companions and harvested parts have uses',()=
   assert.ok(read('data/minecraft/tags/item/arrows').values.includes('christmasfriends:poison_arrow'));
   assert.ok(read('data/minecraft/tags/block/climbable').values.includes('christmasfriends:vine_rope'));
 });
+test('worn centipede boots have a separate leg model with a grounded sole',()=>{
+  const worn=read(assets+'models/gear/centipede_boot');
+  assert.equal(worn.textures.boot,'christmasfriends:item/centipede_boots');
+  assert.equal(Math.min(...worn.elements.map(b=>b.from[1])),0);
+  for(const box of worn.elements){
+    assert.ok(box.from[0]>=5.6&&box.to[0]<=10.4);
+    assert.ok(box.to[1]<=6);
+    assert.equal(Object.keys(box.faces).length,6);
+  }
+  const item=read(data+'horizon/item/centipede_boots');
+  assert.equal(item.components['minecraft:equippable'].slot,'feet');
+});

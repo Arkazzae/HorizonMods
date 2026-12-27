@@ -42,7 +42,7 @@ fn controls(h: &dyn ClientHost) -> bool {
     h.local_player()
         .is_some_and(|p| match p.entity().vehicle(h) {
             Some(v) => kind(h, v) == RAPTOR,
-            None => crate::field::wearing_boots(h, p),
+            None => crate::field::wearing_boots(h, p.entity()),
         })
 }
 pub fn input(h: &dyn ClientHost, e: &MovementInputEvent) {
