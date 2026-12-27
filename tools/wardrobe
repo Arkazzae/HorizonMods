@@ -6,6 +6,7 @@ case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/wardrobe [test|pack]" >&2; exit 2 ;;
 esac
+node mods/wardrobe/design/fisher.mjs
 python3 mods/wardrobe/design/build.py
 cd mods/wardrobe/mod
 cargo +1.99.1 horizon-mod build

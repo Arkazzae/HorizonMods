@@ -1,4 +1,4 @@
-//! Skin pixels, Y up, front towards +Z. One shared atlas for every outfit.
+//! Skin pixels, Y up, front towards +Z. Outfit atlases are 256 pixels square.
 use crate::slots::Slot;
 use mod_api::*;
 use std::sync::{LazyLock, OnceLock};
@@ -201,6 +201,7 @@ pub struct Fit {
     pub sweater: bool,
     pub boots: bool,
     pub slim: bool,
+    pub rod: bool,
 }
 
 impl Garment {
@@ -272,7 +273,16 @@ impl Garment {
             draw.translate(original.map(|v| -v / 16.));
         }
         let variant = usize::from(armor) + 2 * usize::from(over_boots);
+        let atlas = if self.id.starts_with("wardrobe:fisher_") {
+            "wardrobe:entity/fisher"
+        } else {
+            "wardrobe:entity/cloth"
+        };
         for p in self.parts.iter().filter(|p| p.bone == bone) {
+            // The dangling float leaves the belt while the player holds a rod.
+            if fit.rod && self.id == "wardrobe:fisher_ornament" && matches!(p.sway, Sway::Bell) {
+                continue;
+            }
             let model = p.models[variant].get_or_init(|| p.bake(self.slot, armor, over_boots));
             draw.push();
             p.apply(draw, &self.parts, stride);
@@ -285,7 +295,7 @@ impl Garment {
             } else {
                 0xffffff
             };
-            draw.model_part(model, "wardrobe:entity/cloth", tint);
+            draw.model_part(model, atlas, tint);
             if lit {
                 draw.unlit(false)
             }
@@ -300,7 +310,7 @@ mod tests {
     use super::*;
     #[test]
     fn catalog_survives_style_sync_and_all_outfits_have_legwear() {
-        assert_eq!(GARMENTS.len(), 84);
+        assert_eq!(GARMENTS.len(), 91);
         assert!(by_number(0).is_none());
         assert!(find("minecraft:diamond_boots").is_none());
         assert!(find("trailbound:rescue_backpack").is_none());
@@ -312,7 +322,7 @@ mod tests {
         }
         for slot in [Slot::Pants, Slot::Boots] {
             let garments: Vec<_> = GARMENTS.iter().filter(|g| g.slot == slot).collect();
-            assert_eq!(garments.len(), 12);
+            assert_eq!(garments.len(), 13);
             for g in garments {
                 for leg in [HumanoidPart::LeftLeg, HumanoidPart::RightLeg] {
                     assert!(g.parts.iter().any(|p| p.bone == leg));

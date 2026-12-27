@@ -103,6 +103,13 @@ static VISIBLE: LazyLock<Mutex<HashMap<u32, Look>>> = LazyLock::new(Default::def
 pub fn clear() {
     lock(&VISIBLE).clear();
 }
+fn is_rod(id: &str) -> bool {
+    id == "minecraft:fishing_rod"
+        || id
+            .strip_prefix("angler:")
+            .is_some_and(|name| name.ends_with("_rod"))
+}
+
 pub fn client(h: &dyn ClientHost) {
     let mut next = HashMap::new();
     if let Ok(rows) = h.query(&STYLE) {
@@ -125,6 +132,13 @@ pub fn client(h: &dyn ClientHost) {
                 sweater: clothes[Slot::Sweater as usize].is_some(),
                 boots: clothes[Slot::Boots as usize].is_some(),
                 slim: false,
+                rod: clothes[Slot::Ornament as usize]
+                    .is_some_and(|g| g.id == "wardrobe:fisher_ornament")
+                    && [Hand::Main, Hand::Off].into_iter().any(|hand| {
+                        living
+                            .hand_item(h, hand)
+                            .is_some_and(|s| is_rod(&s.item().id(h).to_string()))
+                    }),
             };
             next.insert(
                 p.entity().id(),
@@ -240,4 +254,12 @@ pub fn arm(h: &dyn ClientHost, e: &mut RenderArmEvent<'_>) {
         tick,
     );
     e.draw.pop();
+}
+
+#[test]
+fn belt_only_responds_to_vanilla_or_angler_rods() {
+    assert!(is_rod("minecraft:fishing_rod"));
+    assert!(is_rod("angler:abyssal_rod"));
+    assert!(!is_rod("minecraft:blaze_rod"));
+    assert!(!is_rod("angler:album"));
 }

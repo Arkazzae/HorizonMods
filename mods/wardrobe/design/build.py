@@ -70,6 +70,8 @@ def build():
     with (ROOT / 'garments.csv').open(encoding='utf8', newline='') as f:
         rows = list(csv.DictReader(f))
     patterns = json.loads((ROOT / 'patterns.json').read_text())
+    patterns.update(json.loads((ROOT / 'fisher.json').read_text()))
+    assert (ART / 'textures/entity/fisher.png').is_file()
     ids = ['wardrobe:' + row['id'] for row in rows]
     assert len(set(ids)) == len(rows) == len(patterns)
     assert {row['slot'] for row in rows} == SLOTS.keys()

@@ -83,3 +83,10 @@ gardener_ornament,ornament,Orchard Belt,Pas sadownika,apple leather*2
 captain_ornament,ornament,Anchor Buckle,Klamra z kotwicą,iron_nugget*3 leather*2
 mechanic_ornament,ornament,Redstone Meter,Miernik redstone,redstone*2 copper_ingot leather
 mage_ornament,ornament,Pearl Belt,Pas z perłą,ender_pearl leather*2
+fisher_hat,hat,Oilskin Hat,Kapelusz sztormowy,yellow_wool*3 honeycomb string
+fisher_scarf,scarf,Harbour Scarf,Szalik portowy,cyan_wool*2 white_wool string
+fisher_sweater,sweater,Oilskin Jacket,Kurtka sztormowa,yellow_wool*5 honeycomb*2 copper_ingot
+fisher_pants,pants,Fishing Waders,Spodniobuty rybaka,green_wool*3 leather*2 string*2
+fisher_boots,boots,Deck Boots,Kalosze pokładowe,black_wool*2 leather*2 honeycomb
+fisher_mittens,mittens,Deck Gloves,Rękawice rybaka,cyan_wool*2 leather*2
+fisher_ornament,ornament,Tackle Belt,Pas ze spławikiem,leather*2 red_wool white_wool string iron_nugget

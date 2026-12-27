@@ -3,3 +3,6 @@
 /mod/assets/wardrobe/lang/
 /mod/assets/wardrobe/models/
 /mod/data/wardrobe/
+/design/fisher.json
+/mod/assets/wardrobe/textures/entity/fisher.png
+/mod/assets/wardrobe/textures/item/fisher_*.png

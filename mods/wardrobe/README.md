@@ -1,10 +1,18 @@
 # Wardrobe
 
 Wear a feathered hat, a scarf or a whole winter outfit over your skin and
-armor. Mix 84 pieces across seven slots. Every recipe uses vanilla materials.
+armor. Mix 91 pieces across seven slots. Every recipe uses vanilla materials.
 Wardrobe runs on its own on the **host and all players**.
 
 ![A player in a Santa hat, scarf, sweater, trousers, boots, mittens and a bell belt](../../docs/wardrobe.png)
+
+## Fishing outfit
+
+The seven pieces include an oilskin hat, harbour scarf, oilskin jacket, waders, deck boots, deck gloves and a tackle belt. The red and white float swings while walking. Hold a fishing rod in either hand to take the float off the belt. Put the rod away to return it. Vanilla rods and all eleven [Angler](../angler) rods work. The belt is cosmetic and never spends bait or changes catch chances.
+
+![Fishing kit on a dock with the float attached to the belt](../../docs/wardrobe-fisher.png)
+
+[See the outfit with an Angler rod in hand](../../docs/wardrobe-fisher-rod.png)
 
 ## Getting dressed
 
@@ -35,7 +43,7 @@ Wardrobe has no temperature or wetness simulation of its own.
 
 ## Build and test
 
-Use Rust 1.99.1 and Horizon nightly-2026-12-25-0342a42 for Minecraft 26.4.1.
+Use Node.js 24 or later, Rust 1.99.1 and Horizon nightly-2026-12-25-0342a42 for Minecraft 26.4.1.
 With the Horizon mod CLI on PATH, run from the repository root:
 
 ```sh
@@ -45,7 +53,7 @@ tools/weatherfront test
 tools/weatherfront pack
 ```
 
-The first two commands use Python 3 to compile the catalog and geometry,
+The first two commands use Node.js and Python 3 to compile the catalog and geometry,
 build and check the package and run the Rust tests. Pack copies the package
 to `dist/wardrobe.hmod`. The two Weatherfront commands are optional.
 Install the selected packages in `horizon-native-mods` and rebuild native
@@ -57,6 +65,8 @@ on iron boots and try `/give @s wardrobe:gardener_boots` with
 other and the iron boots in place. Rejoin to check persistence.
 
 ## Art and recipes
+
+Edit `design/fisher.mjs` to change the fishing outfit. The build refreshes its pattern, icons and separate fabric atlas.
 
 Edit `design/garments.csv` for names and ingredients. The geometry in
 `design/patterns.json` uses skin pixels with the feet at Y=0, front along
