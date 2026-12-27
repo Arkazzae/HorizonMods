@@ -9,7 +9,7 @@ import {catalog} from '../catalog.mjs';
 // Keys derived from a pixel code must survive case-insensitive filesystems.
 const textureId=m=>m.startsWith('pixel_')?'tone_'+m.charCodeAt(6):m;
 const drinks={syrup_bottle:'y',cactus_juice:'l',honey_bottle:'a',potion:'B',ominous_bottle:'J'};
-function states({id,part,style}){
+export function itemStates({id,part,style}){
   if(style==='candy'){
     const wrap=shapes[id+'_wrap'];
     const other=wrap.map(([x,y,z,X,Y,Z,m])=>[16-X,y,z,16-x,Y,Z,m]);
@@ -25,10 +25,10 @@ function states({id,part,style}){
   }
   return [[...shapes[part],...shapes[part+'_top']],shapes[part]];
 }
-export function vanillaModels(items=catalog.filter(i=>i.vanilla),getStates=states){
+export function vanillaModels(items=catalog.filter(i=>i.vanilla),getStates=itemStates){
   const models={};
   for(const item of items){
-    getStates(item,states).forEach((boxes,n)=>{
+    getStates(item,itemStates).forEach((boxes,n)=>{
       const textures={};
       const elements=boxes.map(([x,y,z,X,Y,Z,material])=>{
         const key=textureId(material);

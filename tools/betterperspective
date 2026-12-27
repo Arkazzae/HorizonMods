@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+case ${1:-pack} in
+  pack|test) ;;
+  *) echo "usage: tools/betterperspective [test|pack]" >&2; exit 2 ;;
+esac
+cp shared/client_config.rs mods/betterperspective/mod/src/
+cd mods/betterperspective
+node design/build.mjs
+cd mod
+cargo +1.99.1 horizon-mod build
+file=target/horizon-mod/betterperspective.hmod
+cargo +1.99.1 horizon-mod check "$file"
+cargo +1.99.1 test --lib --locked
+if [[ ${1:-pack} == pack ]]; then
+  mkdir -p "$repo/dist"
+  cp "$file" "$repo/dist/"
+fi

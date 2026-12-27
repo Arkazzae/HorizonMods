@@ -35,7 +35,8 @@ with room for an eight-block tree. Break a cluster for dates.
 
 Everlasting candy is available in creative. Recipes finish immediately.
 The game uses standard eating and drinking motions with 3D items.
-The stirring animation, alternate camera, vanilla food models and three
+Install [Better Perspective](../betterperspective) for the free camera,
+food animations and 3D vanilla food. The stirring animation and three
 future fishing dishes are exclusive to the preview.
 
 ## Build and test

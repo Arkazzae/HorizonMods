@@ -1,0 +1,163 @@
+import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {pose,duration,useStart,ease,clamp} from './motion.mjs';
+import {catalog} from '../../christmasfestivities/design/catalog.mjs';
+import {futureFish} from '../../christmasfestivities/design/recipes.mjs';
+import {mealPose,pickup} from '../../christmasfestivities/design/meals.mjs';
+import {offset,mouth,mix} from '../../christmasfestivities/design/snacks.mjs';
+import {shapes} from '../../christmasfestivities/design/food/shapes.mjs';
+import {vanillaModels,glassPane,itemStates} from '../../christmasfestivities/design/food/export-vanilla.mjs';
+import {swatch} from '../../christmasfestivities/design/food/swatches.mjs';
+import {texturePng} from '../../christmasdecor/design/lib/png.mjs';
+
+const root=fileURLToPath(new URL('../mod/',import.meta.url));
+const ns='betterperspective',assets=root+'assets/'+ns+'/';
+const models=[],textures=new Set(),meals=[];
+const third=root+'assets/minecraft/items/';
+mkdirSync(third,{recursive:true});
+const foods=catalog.filter(i=>i.style!=='cake'&&!futureFish.includes(i.id));
+for(const dir of ['models','textures']){
+  const path=assets+dir+(dir==='models'?'/meal/':'/block/meal/');
+  rmSync(path,{recursive:true,force:true});
+  mkdirSync(path,{recursive:true});
+}
+
+function model(id,boxes,display){
+  const mesh=vanillaModels([{id}],()=>[boxes])[id];
+  for(const [key,value] of Object.entries(mesh.textures)){
+    const name=value.split('/')[1];
+    mesh.textures[key]=ns+':block/meal/'+name;
+    textures.add(name);
+  }
+  if(display)mesh.display=display;
+  writeFileSync(assets+'models/meal/'+id+'.json',JSON.stringify(mesh));
+  if(display)return ns+':meal/'+id;
+  return models.push(ns+':meal/'+id)-1;
+}
+const add=(a,b)=>a.map((v,i)=>v+b[i]);
+const middle=[8,8,8],zero=[0,0,0];
+const placed=(boxes,center,scale=1)=>boxes.map(row=>[
+  ...row.slice(0,6).map((v,i)=>center[i%3]+(v-8)*scale),row[6]]);
+// Each sampler returns a base mesh, optionally a separately moving portion,
+// its translation in model pixels and the scale about the model origin.
+function parts(item){
+  const {id,part:k,style}=item;
+  const make=(key,boxes)=>model(id+'_'+key,boxes);
+  if(style==='snack'){
+    const stages=[0,1,2].map(n=>make(n,shapes[k+'_'+n]));
+    if(k==='fish')stages.push(make(3,shapes.fish_3));
+    const face=k==='cookie'?['smile','fright'].map(x=>make(x,shapes['cookie_'+x])):[];
+    if(k==='leg')face.push(make('foot',shapes.leg_foot));
+    return (p,m)=>[stages[m.bitten],m.bitten?null:face[Number(m.fright&&k==='cookie')]];
+  }
+  if(style==='plate'){
+    const pierog=k==='pierog';
+    const portions=[[8,7.2,8.6],[5,4.5,10],[11,4.5,10]];
+    const meshes=[0,1,2,3].map(i=>{
+      const food=pierog?portions.slice(i).flatMap(pt=>placed(shapes.pierog,pt,.86)):
+        i<3?[...shapes['pancake_'+i],...shapes.butter]:[];
+      return make(i,[...shapes.plate,...food]);
+    });
+    const piece=make('piece',placed(pierog?shapes.pierog:shapes.pancake_piece,middle,pierog?.86:1));
+    return (p,m,lips)=>{
+      const pick=pickup(k,p.charge,p.lift,lips);
+      if(p.lift>.02)m.other=pick.hand;
+      return [meshes[pick.stuck],pick.full?piece:null,pick.at.map(x=>x-8)];
+    };
+  }
+  if(style==='bottle'){
+    const [full,glass]=itemStates(item);
+    const shell=make('glass',glass),cork=make('cork',shapes.syrup_cork);
+    const liquid=make('liquid',[full.at(-1)]);
+    return (p,m)=>{
+      const h=1-.98*ease(p.charge,.12,1);
+      return [shell,liquid,[0,1-h,0],[1,h,1],cork,m.cork];
+    };
+  }
+  if(style==='candy'){
+    const candy=make('drop',shapes[k]),end=shapes[k+'_wrap'];
+    const paper=make('wrap',[...end,...end.map(([x,y,z,X,Y,Z,t])=>[16-X,y,z,16-x,Y,Z,t])]);
+    return (p,m,lips)=>{
+      const lift=ease(p.charge,.32,.78);
+      const refill=id==='everlasting_candy'&&p.charge>.83;
+      const at=mix(middle,lips,lift);
+      at[1]+=Math.sin(lift*Math.PI)*3;
+      return [p.charge<.4||refill?paper:null,refill||lift<1?candy:null,
+        refill?zero:at.map(v=>v-8)];
+    };
+  }
+  if(style==='toss'){
+    const y=k==='gummy'?2:1;
+    const palm=make('palm',[[-2,1.5],[1.8,1.4],[-1.6,-1.7],[1.6,-1.6]].flatMap(
+      ([x,z])=>placed(shapes[k],[8+x,y,8+z],.6)));
+    const single=make('single',placed(shapes[k],middle,.6));
+    return (p,m,lips)=>{
+      const at=mix([8,y*2.7,8],lips,m.toss);
+      at[1]+=29*m.toss*(1-m.toss);
+      return [palm,p.charge<.84?single:null,at.map(v=>v-8)];
+    };
+  }
+  const cup=make('cup',shapes[k]);
+  const top=make('top',shapes[k==='mug_body'?'mug_cocoa':k+'_top']);
+  const depth=style==='bucket'?7:style==='bowl'?2.7:5;
+  return p=>[cup,p.charge<.95?top:null,[0,-depth*ease(p.charge,.12,.96),0]];
+}
+// Invert the pose basis to express the mouth in plate coordinates.
+function destination(m){
+  const dir=mouth.map((v,i)=>v-m.at[i]);
+  return m.grip.map((v,i)=>{
+    const unit=zero.map((_,j)=>Number(j===i));
+    const axis=offset(unit,m.turn,zero,32);
+    return v+axis.reduce((s,n,j)=>s+n*dir[j],0)*32/m.size;
+  });
+}
+const quantize=(values,scale)=>values.map(v=>{
+  const n=Math.round(v*scale);
+  if(!Number.isFinite(n)||Math.abs(n)>32767)throw Error('Pose outside fixed point range '+v);
+  return n;
+});
+// Keep inventory and ground sprites. Only the two third-person display
+// contexts use the volumetric model. Potions retain their native tint.
+function thirdPerson(item){
+  if(!item.vanilla||item.id==='potion')return;
+  const {id,style}=item;
+  const blocks=itemStates(item)[0];
+  const dish=style==='bowl'||style==='bucket';
+  const transform={rotation:[dish?62:42,0,0],translation:[0,dish?2:2.5,1],scale:Array(3).fill(dish?.49:.45)};
+  const held=model(id+'_held',blocks,{thirdperson_righthand:transform,thirdperson_lefthand:transform});
+  const modelFor=name=>({type:'minecraft:model',model:name});
+  const replacement={type:'minecraft:select',property:'minecraft:display_context',
+    cases:[{when:['thirdperson_righthand','thirdperson_lefthand'],model:modelFor(held)}],
+    fallback:modelFor('minecraft:item/'+id)};
+  writeFileSync(third+id+'.json',JSON.stringify({model:replacement}));
+}
+
+for(const item of foods){
+  thirdPerson(item);
+  const sampler=parts(item),frames=[];
+  for(let n=0;n<=60;n++){
+    const p=pose(item,(useStart+item.seconds*n/60)/duration(item),true);
+    const m=mealPose(item,p);
+    const [base,extra,by=zero,scale=[1,1,1],cap,capBy=zero]=sampler(p,m,destination(m));
+    const hand=pt=>add(m.at,offset(pt,m.turn,m.grip,m.size));
+    const frame=[base??-1,extra??-1,cap??-1,
+      ...quantize(m.at,10000),...quantize(m.turn,100),...quantize(m.grip,100),
+      ...quantize([m.size],1000),...quantize(hand(m.hand??m.grip),10000),
+      ...quantize(m.other?hand(m.other):zero,10000),
+      ...quantize(by,100),...quantize(scale,1000),...quantize(capBy,100)];
+    frames.push('['+frame+']');
+  }
+  const owner=item.vanilla?'minecraft':'christmasfestivities';
+  meals.push('Meal { id:"'+owner+':'+item.id+'",style:Style::'+item.style[0].toUpperCase()+item.style.slice(1)+
+    ',frames:&[\n'+frames.join(',\n')+'\n] }');
+}
+for(const name of textures){
+  const mat=name.startsWith('tone_')?'pixel_'+String.fromCharCode(Number(name.slice(5))):name;
+  const pixels=mat==='pane'?null:swatch(mat);
+  const bytes=mat==='pane'?glassPane():pixels?texturePng([pixels]):
+    readFileSync(root+'../../christmasfestivities/design/food/gear_'+name+'.png');
+  writeFileSync(assets+'textures/block/meal/'+name+'.png',bytes);
+}
+writeFileSync(root+'src/generated.rs','use super::{Meal,Style};\npub(super) const MODELS:&[&str]=&'+
+  JSON.stringify(models)+';\npub(super) static MEALS:&[Meal]=&[\n'+meals.join(',\n')+'\n];\n');
+console.log(foods.length+' foods, '+models.length+' meshes, '+textures.size+' textures');

@@ -1,10 +1,58 @@
 # Better Perspective
 
-An independent camera and animation mod concept. The browser prototype
-covers first-person hand and camera motion, third-person body poses, and
-an orbit camera that keeps the player facing the same way. Food and drink
-share action types across the everyday and holiday examples.
+Client-side free look, movement and food animations for Horizon. The
+mod runs on its own. Install [Food & Festivities](../christmasfestivities)
+on the host and clients to add the holiday meals.
+
+## Controls
+
+- Press **F5** for third person. Rotate the camera with the mouse. Move
+  with **WASD** or diagonal combinations. The player turns into the walk
+  while the camera keeps its heading.
+- Hold **Left Alt** for a temporary orbit from first person. Release to
+  restore first person. Rebind this key in Controls.
+- Hold **Left Alt** and scroll to change the distance from 1.5 to 6 blocks.
+  Scrolling alone selects hotbar slots. The camera pulls in near walls.
+- Attack, mine or place a block to face the camera direction. Eating and
+  drinking leave the view free. The server still determines reach.
+
+In **Options → Mods → Better Perspective → Config**, switch the free
+camera or meal animations on and off. **Camera sway** defaults to 35%.
+Set it to 0 for a steady view. It varies camera roll and distance with
+time and movement speed. The center ray stays fixed. Settings are saved
+in `config/betterperspective/client.toml` after joining a world.
+
+## Food and drinks
+
+In first person the player's own skin holds the food. Snacks have three
+bites. Drinks tilt and empty, bowls use both hands and the free hand
+picks food off a plate. Timing follows the active item's use duration.
+In third person the local player's head, arms and elbows follow the
+meal. The held model stays whole in third person.
+
+The mod recognizes 43 vanilla items and 24 from Food & Festivities.
+Cake stays a placed block. Drinkable potions share a blue bottle in
+first person and keep the game's tint in third person. Other vanilla
+food and drink models use a third-person display override. Inventory
+and ground views reference the original item models. Resource packs
+that replace the same item definitions can affect this selection.
+The animation switch controls hand and body motion. The third-person
+models remain part of the resource pack.
+
+## Build and test
+
+Use Minecraft 26.4.1 on Horizon nightly-2026-12-25-0342a42, Rust 1.99.1,
+cargo-horizon-mod and Node.js 24 or newer. From the repository root run
+
+```sh
+tools/betterperspective test
+tools/betterperspective pack
+```
+
+The build reads the shared food designs directly. It samples the browser
+curves into 61 poses per item and generates standalone models and textures.
+Both commands check the archive and run the Rust tests. The second copies
+the package to `dist/betterperspective.hmod`. Install on the client only.
 
 [Build the side-by-side preview](../christmasfestivities#build-the-preview)
-to try the motion curves in `design/motion.mjs`. There is no Horizon runtime
-integration yet.
+to compare motion in the browser.
