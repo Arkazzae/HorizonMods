@@ -45,5 +45,16 @@ fn swell(at: vec2<f32>, sea: Sea) -> Swell {
         sum.drift -= way * (slope / k * cos(phase));
         k *= SWELL_STEP;
     }
+    // Two crossing trains carry the reflections over the same crests
+    // that move the mesh. Keep their wavelength above the block spacing.
+    let a = vec2<f32>(0.62, 0.41);
+    let b = vec2<f32>(-0.44, 1.06);
+    let phase = vec2<f32>(dot(a, at), dot(b, at))
+        - frame.time * vec2<f32>(wave_speed(length(a)), wave_speed(length(b)));
+    let amplitude = sea.steep * sea.swell * vec2<f32>(1.32, 0.74);
+    let slope = amplitude * cos(phase);
+    sum.height += dot(amplitude, sin(phase));
+    sum.slope += a * slope.x + b * slope.y;
+    sum.drift -= normalize(a) * slope.x + normalize(b) * slope.y;
     return sum;
 }

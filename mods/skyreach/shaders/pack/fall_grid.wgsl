@@ -9,6 +9,8 @@ const FALL_RADIUS: i32 = 7;
 // hold a filtered foot height, and the drop and light packed together.
 const FALL_POOL: u32 = FALL_GRID + 3u * FALL_AREA;
 const FALL_HISTORY: u32 = FALL_POOL + FALL_AREA;
+// Lip tags have 16 bits of height above two bits of face and fluid.
+const TURN_SINGLE: u32 = 1u << 18u;
 const TURN_GRID: u32 = FALL_HISTORY + 2u * FALL_AREA;
 // Vertical faces meeting at a corner need independent flow directions.
 const TURN_Z: u32 = TURN_GRID + 2u * FALL_AREA;

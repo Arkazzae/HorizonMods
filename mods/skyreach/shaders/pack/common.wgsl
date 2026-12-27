@@ -154,7 +154,7 @@ fn sea_steepness(h: Heavens) -> f32 {
 
 // How much long swell runs under the ripples: little on a fair day, all of it in a blizzard.
 fn sea_swell(h: Heavens) -> f32 {
-    return saturate(0.32 + 0.20 * h.snow + 0.68 * h.blizzard);
+    return saturate(0.56 + 0.14 * h.snow + 0.44 * h.blizzard);
 }
 
 fn bell(x: f32, width: f32) -> f32 {

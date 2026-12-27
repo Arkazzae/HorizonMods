@@ -126,7 +126,13 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
     let n = normalize(base - (u * bent.x + v * bent.y) * near);
     let away = reflect(-view, n);
     let warmth = saturate(0.50 + height * 2.3 - slope.x * 0.49 - slope.y * 0.33);
-    let body = mix(hot, cooled, crust) * (0.42 + 0.76 * warmth);
+    // A stretching skin exposes hot liquid between thin drifting flakes.
+    // The slow pool collects a thicker, darker crust.
+    let fresh = select(0.0, 0.82, falling);
+    let amber = vec3<f32>(1.30, 0.046 + 0.30 * fine.x * fine.x, 0.006)
+        + core * vec3<f32>(0.20, 0.54, 0.10) + grit.y * vec3<f32>(0.18, 0.042, 0.0);
+    let skin_cover = crust * (1.0 - fresh * (0.75 + 0.25 * grit.y));
+    let body = mix(mix(hot, amber, fresh), cooled, skin_cover) * (0.47 + 0.72 * warmth);
     let facing = select(away.y, dot(away, u * 0.90 + normal * 0.42), falling);
     let broad = smoothstep(0.58, 0.96, facing);
     let streak = smoothstep(0.926, 0.998, facing);
@@ -148,6 +154,8 @@ fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
 }
 
 fn material(input: MaterialInput) -> Surface {
+    // Keep the normal texture cutouts when the pack shapes a falling jet.
+    if input.albedo.a < select(0.5, 0.01, input.translucent) { discard; }
     let id = looks_like(input.material);
     if input.fluid == 1u { return Surface(water(input)); }
 
@@ -318,10 +326,13 @@ fn material(input: MaterialInput) -> Surface {
         if input.fluid == 2u {
             let pos = world(input.position);
             let sky = input.light.y * climate[C_TOP].w;
-            let lava = lava_skin(pos, normal, view, distance, sky, abs(normal.y) < 0.35);
+            let turn = liquid_turn(pos, input.normal, distance, true);
+            if turn.cut { discard; }
+            let radial = vec3<f32>(turn.radial.x, 0.0, turn.radial.y);
+            let rounded = normalize(mix(normal, radial, turn.roundness));
+            let lava = lava_skin(pos, rounded, view, distance, sky, abs(normal.y) < 0.35);
             slanted = lava.normal;
             albedo = lava.color;
-            let turn = liquid_turn(pos, input.normal, distance, true);
             if turn.share > 0.0 {
                 let strand = lava_skin(turn.position, turn.normal, view, distance, sky, true);
                 slanted = normalize(mix(slanted, strand.normal, turn.share));

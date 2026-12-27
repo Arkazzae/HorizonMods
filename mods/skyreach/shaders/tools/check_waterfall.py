@@ -22,7 +22,7 @@ def displacement(first, second, y):
         return ImageStat.Stat(ImageChops.difference(patch, candidate)).mean[0]
 
     # Include stationary and upward motion so a frozen or reversed sheet fails.
-    return min(range(-24, 25), key=error)
+    return min(range(-24, 25), key=lambda dy: (error(dy), abs(dy)))
 
 
 def main():
@@ -31,10 +31,16 @@ def main():
     folder = parser.parse_args().export
     upper, lower = [], []
     previous = read(folder / "frame_000012.png")
+    last_change = None
     for index in range(13, 48):
         current = read(folder / f"frame_{index:06}.png")
-        upper.append(displacement(previous, current, 210))
-        lower.append(displacement(previous, current, 385))
+        # A transparent sheet shows the fixed rock and sky behind it.
+        # Removing the static image keeps those edges from winning at zero.
+        change = ImageChops.subtract(current, previous, 1, 128)
+        if last_change is not None:
+            upper.append(displacement(last_change, change, 210))
+            lower.append(displacement(last_change, change, 385))
+        last_change = change
         previous = current
     top, bottom = median(upper), median(lower)
     print(f"Median descent in pixels per frame, upper {top}, lower {bottom}")

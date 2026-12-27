@@ -33,7 +33,10 @@ It leaves world generation, game rules and server saves alone.
   pack can only infer a custom sky from skylight and ceiling flags.
 - [Weatherfront](../weatherfront) adds the optional cloud simulation,
   ground snow and local fog. Without it, Skyreach reads the game’s weather.
-- **Reflecting** and **Realistic** water accelerates over the lip and
+- **Waves** controls the swell on seas and inland pools. The crests bend
+  reflections and the view of the bottom. Shallows keep the colour of the
+  bank and deeper basins absorb more light.
+- With **Reflecting** or **Realistic**, water accelerates over the lip and
   breaks into foamy strands as it falls. If the lip is out of view, the
   shader checks up to 32 blocks above the visible water to find it.
   Taller drops send stronger waves across the pool.
@@ -44,9 +47,11 @@ It leaves world generation, game rules and server saves alone.
   Enable **Wind in plants and water** to see the surface rise and settle.
   Minecraft still controls how fast fluids spread and how players interact with them.
 
-Near a waterfall or lava stream, the shader follows the visible faces over
-the lip and onto the pool. The effect fades between 22 and 36 blocks away.
-A side view can still show the outline of the blocks.
+The shader rounds the outline of a single falling column of water or
+lava when the nearby block grid confirms the gap on all four sides.
+The stream widens at both ends and returns to the block outline between
+22 and 36 blocks away. Wide sheets and their shadows can still have
+straight sides. The effect changes rendering only.
 
 ## Build on Linux
 
@@ -318,6 +323,24 @@ patterns fail the test.
 ```sh
 horizon-ctl export start visco --size 1280x720 --fps 30 --frames 120
 python3 mods/skyreach/shaders/tools/check_lava.py /path/to/exports/visco
+```
+
+To check a single stream, replace the wide fall with one source above a
+column of falling lava. A stack of sources spreads sideways and invalidates
+this test. Check that the middle of the stream is one block wide in the
+world and that both sides curve in the picture.
+
+```mcfunction
+fill 117 146 33 133 165 45 minecraft:air
+fill 125 146 40 125 158 40 minecraft:lava[level=8]
+fill 125 159 40 125 159 40 minecraft:lava
+```
+
+```sh
+horizon-ctl camera pose 129 154 35 34 8 --fov 70
+horizon-ctl blocks 124 152 39 126 152 41
+horizon-ctl export start thread --size 1280x720 --fps 30 --frames 90
+python3 mods/skyreach/shaders/tools/check_jet.py /path/to/exports/thread
 ```
 
 ### Enclosed pool regression

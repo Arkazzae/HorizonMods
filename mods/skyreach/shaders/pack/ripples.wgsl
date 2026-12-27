@@ -22,7 +22,7 @@ fn band_at(q: vec2<f32>, band: u32, turn: mat2x2<f32>, size: f32) -> vec4<f32> {
 fn band_slope(i: u32, sea: Sea, gust: f32) -> f32 {
     let place = f32(i);
     let long = mix(smoothstep(6.5, 4.5, place), 1.0, saturate(sea.swell * 1.4));
-    let own = 0.42 - 0.020 * abs(place - 3.0);
+    let own = mix(0.13, 0.34, smoothstep(2.0, 7.0, place));
     return sea.steep * own * long * mix(gust, 1.0, saturate(place / 7.0));
 }
 
@@ -31,7 +31,7 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
     var sum = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0);
     if sea.steep <= 0.0 { return sum; }
     // Even right before the eye there are ripples finer than the finest band.
-    sum.lost = 0.10 * sea.steep * sea.steep;
+    sum.lost = 0.035 * sea.steep * sea.steep;
     var q = at;
     if sea.swell > 0.0 {
         let long = swell(at, sea);

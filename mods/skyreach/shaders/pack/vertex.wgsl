@@ -28,15 +28,18 @@ fn vertex(input: VertexInput) -> vec3<f32> {
     }
     let h = heavens();
     if input.fluid == 1u {
-        // Only the surface of the sea, which lies a ninth below the top of its block. The rule asks for nothing that may
-        // differ between two blocks side by side, such as their light, or the water would tear there.
-        let calm = SEA_LEVEL - 0.111;
+        // Still water sits a ninth below its block top at any altitude.
+        // Only use position so shared vertices agree across section borders.
         let away = length(input.position);
-        if abs(p.y - calm) > 0.03 || away > 120.0 { return input.position; }
-        let high = swell(p.xz, Sea(sea_steepness(h) * wave_height, sea_swell(h))).height - 0.06;
-        // Never over the edge of a floe, which stands a ninth of a block above calm water.
-        let rise = max(0.5 * (high + 0.09 - sqrt((high - 0.09) * (high - 0.09) + 0.006)), -0.6);
-        return input.position + vec3<f32>(0.0, rise * smoothstep(120.0, 70.0, away), 0.0);
+        let free = 1.0 - smoothstep(0.008, 0.042, abs(fract(p.y) - 0.889));
+        if free == 0.0 || away > 120.0 || wave_height == 0.0 { return input.position; }
+        let high = swell(p.xz, Sea(sea_steepness(h) * wave_height, sea_swell(h))).height;
+        // Roll under the bank at the crest and limit the trough in shallow pools.
+        let limit = select(0.20, 0.55, abs(p.y - SEA_LEVEL) < 0.25);
+        let rise = tanh(high / limit) * limit;
+        let gap = rise - min(0.09, 0.995 - fract(p.y));
+        let bounded = rise - 0.5 * (gap + sqrt(gap * gap + 0.001));
+        return input.position + vec3<f32>(0.0, bounded * free * smoothstep(120.0, 70.0, away), 0.0);
     }
     let id = input.material;
     let rooted = id == M_PLANT || id == M_PLANT_TOP || id == M_GLOW_PLANT;

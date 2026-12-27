@@ -82,14 +82,6 @@ fn lace(at: vec2<f32>) -> f32 {
     return saturate(one * two * 1.5) * (0.55 + 0.75 * fine);
 }
 
-// Follow a parcel from the lip. The same interval of travel time
-// spans more blocks as gravity stretches the sheet.
-fn falling_phase(y: f32, drop: f32) -> f32 {
-    let speed = sqrt(3.2 * 3.2 + 19.62 * drop);
-    let elapsed = 2.0 * drop / (3.2 + speed);
-    return y + drop - 7.0 * elapsed + frame.time * 7.0;
-}
-
 // A coherent sheet at the top breaks into shorter, airy ribbons.
 // All octaves move down the same path, including the small bubbles.
 fn veil(side: f32, phase: f32, breakup: f32, detail: f32) -> f32 {
@@ -155,11 +147,12 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let force = smoothstep(1.5, 12.0, fall.drop) * (1.0 - smoothstep(48.0, 58.0, distance));
     var turn = Turn();
     if water_quality > 1u && !under { turn = liquid_turn(p, input.normal, distance, false); }
+    if turn.cut { discard; }
     let impact = force * (1.0 - smoothstep(0.55, 1.65, abs(p.y - fall.foot)));
     let plunge = turn.plunge;
     let tracked = 1.0 - smoothstep(28.0, 36.0, distance);
     let breakup = mix(0.5, smoothstep(0.0, 5.5, plunge), tracked);
-    let air = mix(0.38, 0.92, breakup);
+    let air = mix(0.10, 0.64, breakup);
     // ---- The surface ----
     // The sides of a pixel on the water: narrow across the view and long along it.
     let pixel = distance * 2.0 / (frame.projection[1][1] * frame.resolution.y);
@@ -180,7 +173,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let flow = length(lean);
         // The corners of the blocks ride the swell, so the triangles of the sea lean too. That is no current.
         let calm = SEA_LEVEL - 0.111;
-        let riding = abs(p.y - calm) < 0.75 && input.light.y > 0.25;
+        let riding = (abs(p.y - calm) < 0.75 && input.light.y > 0.25)
+            || (fract(p.y) > 0.67 && flow < 0.24);
         rushing = select(smoothstep(0.02, 0.25, flow), 0.0, riding);
         // Still water ends a ninth below the top of its block. It only stands higher right beside water that falls into it.
         if !riding { foot = smoothstep(0.885, 0.985, fract(p.y - 0.012)); }
@@ -206,7 +200,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
         }
         let bump = vec2<f32>(veil(side + 0.065, phase, breakup, detail), veil(side, phase + 0.15, breakup, detail)) - strand;
         let tilt = -bump * vec2<f32>(3.6, 2.4) * detail;
-        let curved = normalize(mix(normal, turn.normal, turn.share));
+        let radial = vec3<f32>(turn.radial.x, 0.0, turn.radial.y);
+        let rounded = mix(normal, radial, turn.roundness);
+        let curved = normalize(mix(rounded, turn.normal, turn.share));
         let lateral = vec3<f32>(abs(curved.z), 0.0, abs(curved.x));
         let bend = lateral * tilt.x + vec3<f32>(0.0, tilt.y, 0.0);
         let sheet = select(1.0, turn.share, lying);
@@ -230,7 +226,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // A lake inside a mountain gets its light from the opening or nearby lamps.
     let sky_access = smoothstep(0.0, 0.60, input.light.y);
     let own = mix(vec3<f32>(0.010, 0.040, 0.056), climate[C_WATER].rgb, sky_access);
-    let murk = mix(0.075, 0.035, sky_access);
+    let murk = mix(0.075, 0.016, sky_access);
     let loss = climate[C_WATER_LOSS].rgb;
     let body = own * (0.30 * sky_access + 1.5 * light.total);
 
@@ -297,7 +293,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         var floor_seen = straight;
         if lying {
             let flat_way = refract(-view, vec3<f32>(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
-            let broad = mix(ripple.slope, ripple.broad, 0.75);
+            let broad = mix(ripple.slope, ripple.broad, 0.90) * 1.35;
             let bent_way = refract(-view, normalize(vec3<f32>(-broad.x, 1.0, -broad.y)), 1.0 / WATER_INDEX);
             let moved = behind_at(screen_of(straight.position + (bent_way - flat_way) * min(way, 9.0)));
             // Not the things in front of the water, nor those that stand above it.
@@ -318,15 +314,18 @@ fn water(input: MaterialInput) -> vec4<f32> {
             let bend = normal - input.normal;
             let refracted = behind_at(screen_of(input.position - view * 1.15 - bend * 0.88));
             let valid = refracted.sky || dot(refracted.position, -view) > distance + 0.03;
-            let tint = 0.68 + 0.13 * air + 0.14 * wet;
+            let tint = 0.49 + 0.25 * air + 0.19 * wet;
             picture = mix(select(straight.color, refracted.color, valid), body, tint);
             alpha = 0.68 + 0.13 * air + 0.18 * wet;
         }
         if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
         // Light came down through the water before it came back up to the eye.
-        let clear = exp(-loss * (path + deep * 0.6) - murk * path);
+        // Preserve the colour of the bank in ankle-deep water. As the
+        // bottom recedes, red falls away first and the basin goes dark.
+        let basin = smoothstep(0.45, 5.2, deep) * sky_access;
+        let clear = exp(-loss * (path + deep * (0.32 + 0.84 * basin)) - murk * path);
         let filled = 1.0 - exp(-(loss * 0.45 + 0.085) * path);
-        color = picture * clear + body * filled;
+        color = picture * clear + body * filled * (1.0 - 0.66 * basin);
     }
 
     // Light that enters the back of a wave leaves through its crest, greener than the deep because it went a shorter way.
@@ -383,8 +382,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
             }
         } else {
             // Thin water between the ropes is clear, the ropes are full of air.
-            let spray = smoothstep(0.21, 0.85, white);
-            foam = 0.05 + air * (0.14 + 0.78 * spray);
+            let spray = smoothstep(0.37, 0.88, white);
+            foam = 0.02 + air * (0.08 + 0.86 * spray);
             if force > 0.0 && water_quality > 1u {
                 let lift = 0.5 + 0.3 * sin((p.x + p.z) * 2.7 + frame.time * 3.2) + 0.2 * (white - 0.5);
                 let froth = 1.0 - smoothstep(0.05, 0.45 + 2.4 * lift, p.y - fall.foot);
@@ -423,7 +422,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let bubbles = smoothstep(0.32, 0.86, white);
         let clear = body + light.total * vec3<f32>(0.025, 0.084, 0.11);
         let gloss = mix(clear, reflected, 0.12 + 0.57 * rim);
-        var curved = mix(gloss, pale, (0.12 + 0.44 * bubbles) * select(0.15, 1.0, water_foam));
+        var curved = mix(gloss, pale, (0.06 + 0.27 * bubbles) * select(0.15, 1.0, water_foam));
         if turn.landing {
             let outward = turn.normal.xz / max(length(turn.normal.xz), 0.01);
             let foam_at = p.xz - outward * turn.rise;

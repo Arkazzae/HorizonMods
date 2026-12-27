@@ -25,12 +25,16 @@ fn pool_height(at: vec2<u32>, bottom: u32) -> u32 {
     return lowest;
 }
 
+fn column_offset(at: vec2<u32>) -> vec2<f32> {
+    let local = vec2<f32>(at) + 0.5 - frame.camera_position.xz;
+    return local - 128.0 * floor(local / 128.0 + 0.5);
+}
+
 // A clipped sheet can start at the top of the screen. Follow that
 // column back to the real lip so looking down does not restart the flow.
 fn water_source(at: vec2<u32>, measured: u32) -> u32 {
     if block_grid.w == 0.0 { return measured; }
-    let local = vec2<f32>(at) + 0.5 - frame.camera_position.xz;
-    let xz = local - 128.0 * floor(local / 128.0 + 0.5);
+    let xz = column_offset(at);
     let y = f32(measured) * 0.125 - 4096.0;
     let cell = block_cell(vec3<f32>(xz.x, y - frame.camera_position.y - 0.0625, xz.y));
     var head = block_at(cell);
@@ -46,6 +50,20 @@ fn water_source(at: vec2<u32>, measured: u32) -> u32 {
     return measured;
 }
 
+// A gap in screen samples could just be an occluder. Only narrow a
+// stream when the world grid confirms that it stands on its own.
+fn single_stream(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> bool {
+    if block_grid.w == 0.0 || lip <= foot + 16u { return false; }
+    let xz = column_offset(at);
+    let mid = f32(lip + foot) * 0.0625 - 4096.0;
+    let cell = block_cell(vec3<f32>(xz.x, mid - frame.camera_position.y, xz.y));
+    if block_at(cell).fluid != fluid { return false; }
+    let x = vec3<i32>(1, 0, 0);
+    let z = vec3<i32>(0, 0, 1);
+    return block_at(cell + x).fluid != fluid && block_at(cell - x).fluid != fluid
+        && block_at(cell + z).fluid != fluid && block_at(cell - z).fluid != fluid;
+}
+
 fn spread_drop(at: vec2<u32>) {
     let column = at.x + 128u * at.y;
     let cell = FALL_GRID + column;
@@ -53,19 +71,21 @@ fn spread_drop(at: vec2<u32>) {
     let history = FALL_HISTORY + column;
     let state = atomicLoad(&lamp_seen[history]);
     let remaining = state >> 24u;
-    if top == 0u && remaining == 0u { return; }
+
     let sample = atomicLoad(&lamp_seen[cell + FALL_AREA]);
     let bottom = 65535u - (sample >> 16u);
-    if top > bottom + 3u {
-        top = water_source(at, top);
-        for (var axis = 0u; axis < 2u; axis++) {
-            let index = select(TURN_GRID, TURN_Z, axis == 1u) + column;
-            let tag = atomicLoad(&lamp_seen[index]);
-            if tag != 0u && (tag & 2u) == 0u {
-                atomicStore(&lamp_seen[index], (top << 2u) | (tag & 1u));
-            }
-        }
+    if top > bottom + 3u { top = water_source(at, top); }
+    for (var axis = 0u; axis < 2u; axis++) {
+        let index = select(TURN_GRID, TURN_Z, axis == 1u) + column;
+        let tag = atomicLoad(&lamp_seen[index]);
+        if tag == 0u { continue; }
+        let base = atomicLoad(&lamp_seen[index + FALL_AREA]);
+        let lip = select(tag >> 2u, top, (tag & 2u) == 0u && top > bottom + 3u);
+        let fluid = select(BLOCK_FLUID_WATER, BLOCK_FLUID_LAVA, (tag & 2u) != 0u);
+        let single = single_stream(at, lip, 65535u - (base >> 2u), fluid);
+        atomicStore(&lamp_seen[index], (lip << 2u) | (tag & 3u) | select(0u, TURN_SINGLE, single));
     }
+    if top == 0u && remaining == 0u { return; }
     var pool = 65535u;
     if top >= bottom + 16u { pool = pool_height(at, bottom); }
     let last = unpack2x16float(atomicLoad(&lamp_seen[history + FALL_AREA]));
@@ -105,8 +125,7 @@ fn spread_drop(at: vec2<u32>) {
     if hold == 1u { return; }
     // Recover the camera-relative foot from the wrapped grid. A single box
     // bounds the half-resolution march even if there are many waterfalls.
-    let local = vec2<f32>(at) + 0.5 - frame.camera_position.xz;
-    let xz = local - 128.0 * floor(local / 128.0 + 0.5);
+    let xz = column_offset(at);
     let point = vec3<f32>(xz.x, foot - frame.camera_position.y, xz.y);
     if length(point) < 64.0 {
         for (var axis = 0u; axis < 3u; axis++) {
