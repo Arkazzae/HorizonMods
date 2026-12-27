@@ -11,6 +11,11 @@ struct Animation {
     scan: u32,
     recharge: u32,
     aim: f32,
+    last_aim: f32,
+    winding: f32,
+    last_winding: f32,
+    follow: f32,
+    last_follow: f32,
     down: bool,
     kick: f64,
 }
@@ -129,6 +134,12 @@ pub fn tick(h: &dyn ClientHost) {
     if !h.mapping("key.use").ok().flatten().is_some_and(|k| k.down) {
         a.down = false
     }
+    a.last_aim = a.aim;
+    let launcher = hook::launcher();
+    a.last_follow = a.follow;
+    a.follow = (a.follow + if launcher.holds { 0.2 } else { -0.2 }).clamp(0., 0.8);
+    a.last_winding = a.winding;
+    a.winding = (a.winding + if launcher.out { 0.25 } else { -0.25 }).clamp(0., 1.);
     a.aim = (a.aim
         + if h
             .mapping("key.sneak")
@@ -142,12 +153,13 @@ pub fn tick(h: &dyn ClientHost) {
         })
     .clamp(0., 1.);
 }
-pub fn both_hands() -> bool {
+pub fn both_hands(item: &str) -> bool {
     lock(&ANIM).as_ref().is_some_and(|a| {
-        matches!(
-            a.item.as_str(),
-            "grappling_hook" | "chain_grappling_hook" | "musket" | "snow_launcher"
-        )
+        a.item == item
+            && matches!(
+                a.item.as_str(),
+                "grappling_hook" | "chain_grappling_hook" | "musket" | "snow_launcher"
+            )
     })
 }
 fn loading(gun: Gun, mut ticks: f32) -> Option<(Stage, f32)> {
@@ -179,8 +191,8 @@ pub fn in_hands(partial: f32) -> Option<InHands> {
                 time,
                 load: l.load as f32,
                 crank,
-                follows: if l.holds { 0.8 } else { 0. },
-                winds: if l.out { 1. } else { 0. },
+                follows: feel::mix(a.last_follow, a.follow, partial),
+                winds: feel::mix(a.last_winding, a.winding, partial),
                 lift: l.vel[1] as f32,
                 ..Default::default()
             },
@@ -195,6 +207,13 @@ pub fn in_hands(partial: f32) -> Option<InHands> {
         .shot
         .filter(|(g, _)| *g == gun)
         .map(|(_, n)| n as f32 + partial);
+    let mut m = gun_moment(gun, ticks);
+    m.taken = taken;
+    m.time = time;
+    m.aim = feel::mix(a.last_aim, a.aim, partial);
+    Some(InHands::Gun(gun, m))
+}
+pub(super) fn gun_moment(gun: Gun, ticks: Option<f32>) -> feel::Moment {
     let load = ticks.and_then(|t| loading(gun, t - 2.));
     let lowered = ticks.map_or(0., |t| {
         feel::ease(t, 1., 5.)
@@ -205,19 +224,14 @@ pub fn in_hands(partial: f32) -> Option<InHands> {
                     crate::server::delay(gun) as f32,
                 ))
     });
-    Some(InHands::Gun(
-        gun,
-        feel::Moment {
-            time,
-            taken,
-            load,
-            lowered,
-            ready: load.is_none(),
-            aim: a.aim,
-            shot: ticks.filter(|t| *t < 14.).map(|t| t * 0.05),
-            ..Default::default()
-        },
-    ))
+    feel::Moment {
+        load,
+        lowered,
+        ready: ticks.is_none_or(|t| t >= crate::server::delay(gun) as f32),
+
+        shot: ticks.filter(|t| *t < 14.).map(|t| t * 0.05),
+        ..Default::default()
+    }
 }
 pub fn lamps() -> u32 {
     lock(&ANIM)

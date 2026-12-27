@@ -1,3 +1,4 @@
 node_modules/
 /mod/assets/
 /mod/data/
+/mod/src/arm_pose.rs

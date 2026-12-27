@@ -218,7 +218,7 @@ const fn sights(gun: Gun) -> f32 {
 const HIP: Pose = Pose::new([0.27, -0.27, -0.50], [2.5, 5.0, 0.0]);
 const RUN: Pose = Pose::new([0.20, -0.40, -0.52], [18.0, 50.0, -16.0]);
 /// The musket stands on its butt, so to say, with the muzzle before the eyes.
-const LOADING: Pose = Pose::new([0.17, -0.55, -0.78], [56.0, 17.0, -10.0]);
+const LOADING: Pose = Pose::new([0.285, -0.505, -0.56], [26.0, 44.0, -5.0]);
 
 fn shouldered(gun: Gun) -> Pose {
     let near = if matches!(gun, Gun::Musket) {
@@ -235,7 +235,7 @@ fn recoil(gun: Gun, t: f32, aim: f32) -> Pose {
     let back = jolt(t, 0.014, 0.11);
     let up = jolt(t, 0.03, 0.15);
     Pose::new(
-        [0.012 * back * hard, 0.035 * up * hard, 0.17 * back * hard],
+        [0.012 * back * hard, 0.035 * up * hard, 0.075 * back * hard],
         [
             (13.0 * up - 3.0 * wobble(t - 0.18, 14.0, 0.12)) * hard,
             -2.5 * wobble(t, 18.0, 0.12) * hard,
@@ -284,9 +284,9 @@ pub fn hold(gun: Gun, m: &Moment) -> Hold {
 }
 
 fn musket(m: &Moment) -> Hold {
-    const FORE: Spot = [8.0, 7.6, -5.0];
-    const BELT: Spot = [2.0, 0.0, 4.0];
-    const MOUTH: Spot = [7.4, 11.6, -17.5];
+    const FORE: Spot = [6.9, 6.5, -2.0];
+    const BELT: Spot = [-6.0, -2.0, 5.0];
+    const MOUTH: Spot = [4.1, 10.4, -17.5];
     let down = ease(m.lowered, 0.0, 1.0);
     let mut hold = Hold {
         gun: carried(Gun::Musket, m).mix(LOADING, down),
@@ -298,45 +298,34 @@ fn musket(m: &Moment) -> Hold {
     match m.load {
         Some((Stage::Powder, p)) => {
             // a horn from the belt, tipped over the muzzle
-            let there = ease(p, 0.08, 0.42);
-            let back = ease(p, 0.86, 1.0);
-            hold.left = mix3(mix3(FORE, BELT, ease(p, 0.0, 0.18)), MOUTH, there);
+            let there = ease(p, 0.16, 0.5);
+            let back = ease(p, 0.74, 1.0);
+            let pour = [0.15, 10.75, -17.4];
+            hold.left = mix3(mix3(FORE, BELT, ease(p, 0.0, 0.18)), pour, there);
             hold.left = mix3(hold.left, BELT, back);
-            hold.horn = (p > 0.14).then_some(ease(p, 0.38, 0.55) * (1.0 - back) * 118.0);
+            hold.horn = (p > 0.14).then_some(ease(p, 0.42, 0.59) * (1.0 - back) * 39.0);
             hold.gun.turn[2] += 5.0 * there * (1.0 - back);
         }
         Some((Stage::Ball, p)) => {
-            hold.left = mix3(BELT, MOUTH, ease(p, 0.1, 0.55));
+            hold.left = mix3(BELT, MOUTH, ease(p, 0.02, 0.59));
             // the thumb pushes it in
-            hold.left[2] += 1.6 * jolt(p - 0.68, 0.05, 0.1);
-            hold.shot_in_hand = p < 0.74;
+            hold.left[2] += 1.6 * jolt(p - 0.71, 0.05, 0.1);
+            hold.shot_in_hand = p < 0.83;
         }
         Some((Stage::Ram, p)) => {
-            // out of its pipe, twice down the barrel, and home again
-            const OUT: f32 = -20.0;
-            let z = [
-                (0.10, 0.26, 0.0, OUT),
-                (0.34, 0.46, OUT, -3.0),
-                (0.48, 0.56, -3.0, -11.0),
-                (0.57, 0.64, -11.0, -2.0),
-                (0.68, 0.80, -2.0, OUT),
-                (0.86, 1.0, OUT, 0.0),
-            ];
-            let mut slide = 0.0;
-            for (from, to, a, b) in z {
-                if p >= from {
-                    slide = mix(a, b, ease(p, from, to));
-                }
-            }
-            let over = ease(p, 0.26, 0.33) * (1.0 - ease(p, 0.80, 0.86));
-            hold.slide = [0.0, 3.0 * over, slide];
-            let end = [8.0, 8.0 + 3.0 * over, -14.0 + slide];
-            hold.left = mix3(MOUTH, end, ease(p, 0.0, 0.1));
-            // each blow goes through the gun
-            hold.gun.at[1] -= 0.028 * (jolt(p - 0.45, 0.012, 0.03) + jolt(p - 0.63, 0.012, 0.03));
+            // Slide the hand down the shaft while drawing the rod so
+            // the wrist stays within reach even with the rod fully out.
+            let outside = ease(p, 0.07, 0.31) * (1. - ease(p, 0.73, 1.));
+            let press = ease(p, 0.36, 0.52) * (1. - ease(p, 0.54, 0.68));
+            let over = ease(p, 0.30, 0.36) * (1. - ease(p, 0.68, 0.74));
+            let slide = -20.8 * outside + 17.5 * press;
+            hold.slide = [0., 3. * over, slide];
+            let end = [5.55, 8. + 3. * over, -14.5 + slide * 0.52];
+            hold.left = mix3(MOUTH, end, ease(p, 0., 0.12));
+            hold.gun.at[1] -= 0.024 * jolt(p - 0.49, 0.018, 0.05);
         }
         Some((Stage::Cock, p)) => {
-            hold.left = mix3([8.0, 8.0, -14.0], FORE, ease(p, 0.0, 0.5));
+            hold.left = mix3([5.55, 8.0, -14.5], FORE, ease(p, 0.0, 0.5));
             let pull = ease(p, 0.35, 0.8);
             hold.hammer = COCKED * pull + 6.0 * jolt(p - 0.8, 0.03, 0.06);
             // the thumb is on the hammer
@@ -364,7 +353,7 @@ fn snow_launcher(m: &Moment) -> Hold {
     let mut hold = Hold {
         gun: carried(Gun::SnowLauncher, m),
         right: [8.0, 4.6, 12.6],
-        left: [8.0, 5.8, -3.0],
+        left: [6.7, 4.0, -3.0],
         ..Hold::default()
     };
     if let Some((Stage::Pump, p)) = m.load {

@@ -1,3 +1,4 @@
+mod arm_pose;
 use mod_api::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 mod client;
@@ -52,8 +53,15 @@ impl Hooks for Gadgets {
     }
     fn register_item_models(&self, _: &RegistrationContext, e: &mut RegisterItemModelsEvent<'_>) {
         e.models.push("toysandgadgets:folded".into());
+        e.models.push("toysandgadgets:held".into());
     }
     fn item_model_update(&self, h: &dyn ClientHost, e: &mut ItemModelUpdateEvent<'_>) {
+        if e.kind == "toysandgadgets:held" {
+            if !wear::replacing(h, e) {
+                e.models.push("tool".into());
+            }
+            return;
+        }
         if e.kind != "toysandgadgets:folded" {
             return;
         }
@@ -134,6 +142,7 @@ impl Hooks for Gadgets {
     ) {
         hook::reset();
         gear::reset();
+        hands::reset();
         client::reset()
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {

@@ -112,7 +112,9 @@ for (const item of items) {
         fallback:
           id === 'glider'
             ? { type: ns + ':folded', models: { folded: itemModel('glider_model') } }
-            : itemModel(id + '_model'),
+            : id === 'hand_sonar'
+              ? itemModel(id + '_model')
+              : { type: ns + ':held', models: { tool: itemModel(id + '_model') } },
       },
     });
   }

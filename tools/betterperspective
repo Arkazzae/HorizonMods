@@ -7,6 +7,7 @@ case ${1:-pack} in
   *) echo "usage: tools/betterperspective [test|pack]" >&2; exit 2 ;;
 esac
 cp shared/client_config.rs mods/betterperspective/mod/src/
+cp shared/arm_pose.rs mods/betterperspective/mod/src/
 cd mods/betterperspective
 node design/build.mjs
 cd mod

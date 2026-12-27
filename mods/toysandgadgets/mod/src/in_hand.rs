@@ -13,12 +13,6 @@ pub const Z: Spot = [0.0, 0.0, 1.0];
 pub const WHITE: u32 = 0xffff_ffff;
 /// The field of view the hands are drawn with, in degrees.
 pub const HAND_FOV: f64 = 70.0;
-/// Arms are drawn at this share of their size: what they hold is small and near.
-const ARM: f32 = 0.62;
-/// Where the elbows are, in the hands' view space.
-pub const RIGHT_ELBOW: Spot = [0.62, -0.78, -0.05];
-pub const LEFT_ELBOW: Spot = [-0.42, -0.86, -0.22];
-
 /// The arms of the player's model: right and left, by whether they are slim.
 static ARMS: Mutex<Option<(bool, [ModelPart; 2])>> = Mutex::new(None);
 
@@ -112,52 +106,84 @@ impl Pen<'_> {
     }
 }
 
-/// An arm of the player from its elbow to where its hand holds on.
+// A reload can put the wrist more than a block from the camera. Continue
+// just the last texel of the sleeve toward the shoulder so its cap is out
+// of view, preserving the original skin and proportions around the hand.
+fn extend_sleeve(part: &mut ModelPart) {
+    let mut pieces = Vec::new();
+    for face in &mut part.polygons {
+        let top = face
+            .vertices
+            .iter()
+            .map(|v| v.pos[1])
+            .fold(f32::INFINITY, f32::min);
+        if top > 0. {
+            continue;
+        }
+        let old = face.vertices;
+        let mut extension = face.clone();
+        let mut side = false;
+        for (i, v) in face.vertices.iter_mut().enumerate() {
+            if v.pos[1] != top {
+                continue;
+            }
+            if let Some(below) = [old[(i + 1) % 4], old[(i + 3) % 4]]
+                .into_iter()
+                .find(|other| other.pos[1] > top + 1.)
+            {
+                side = true;
+                let j = if old[(i + 1) % 4].pos[1] > top + 1. {
+                    (i + 1) % 4
+                } else {
+                    (i + 3) % 4
+                };
+                let f = 1. / (below.pos[1] - top);
+                v.pos[1] += 1.;
+                v.u += (below.u - v.u) * f;
+                v.v += (below.v - v.v) * f;
+                extension.vertices[j] = *v;
+                extension.vertices[i].pos[1] -= 48.;
+            } else {
+                v.pos[1] -= 48.;
+            }
+        }
+        if side {
+            pieces.push(extension);
+        }
+    }
+    part.polygons.extend(pieces);
+    for (_, child) in part.children_mut() {
+        extend_sleeve(child)
+    }
+}
+
 pub fn arm(
     host: &dyn ClientHost,
     draw: &mut dyn BlockEntityDrawContext,
-    right: bool,
+    side: f32,
     hand: Spot,
-    elbow: Spot,
+    wall: Option<(Spot, Spot, f32)>,
 ) {
     let Some((skin, slim)) = host.local_player_arm_skin() else {
         return;
     };
     let mut arms = lock(&ARMS);
     if arms.as_ref().is_none_or(|(kept, _)| *kept != slim) {
-        let layer = if slim {
-            "minecraft:player_slim#main"
-        } else {
-            "minecraft:player#main"
-        };
-        let baked = host.bake_layer(layer).and_then(|body| {
-            let part = |name: &str| {
-                let mut part = body.get_child(name)?.clone();
-                part.set_pos(0.0, 0.0, 0.0);
-                part.set_rotation(0.0, 0.0, 0.0);
-                Some(part)
-            };
-            Some([part("right_arm")?, part("left_arm")?])
+        *arms = crate::arm_pose::arms(host, slim).map(|mut pair| {
+            for arm in &mut pair {
+                extend_sleeve(arm)
+            }
+            (slim, pair)
         });
-        *arms = baked.map(|baked| (slim, baked));
     }
     let Some((_, both)) = arms.as_ref() else {
         return;
     };
-    let way: Spot = std::array::from_fn(|i| hand[i] - elbow[i]);
-    let long = way.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-4);
-    let [x, y, z] = way.map(|v| v / long);
-    draw.push();
-    draw.translate(hand);
-    // the arm hangs down +y in its own frame, with the fingers at 10
-    draw.rotate_about(Z, (-x).atan2(y).to_degrees(), [0.0; 3]);
-    draw.rotate_about(X, z.clamp(-1.0, 1.0).asin().to_degrees(), [0.0; 3]);
-    draw.rotate_about(Y, if right { -20.0 } else { 20.0 }, [0.0; 3]);
-    draw.scale([ARM; 3]);
-    let middle = if slim { 0.5 } else { 1.0 } * if right { 1.0 } else { -1.0 };
-    draw.translate([middle / 16.0, -9.0 / 16.0, 0.0]);
-    let _ = draw.model_part(&both[usize::from(!right)], skin, 0xff_ffff);
-    draw.pop();
+    let mut wrist = crate::arm_pose::Wrist::new(hand, side);
+    if let Some((center, normal, radius)) = wall {
+        wrist.outside(center, normal, radius, slim);
+    }
+    wrist.draw(draw, skin, &both[usize::from(side < 0.)], slim, side);
 }
 
 /// The axes of the view in the world: right, up and back.
@@ -179,4 +205,29 @@ pub fn in_world(host: &dyn ClientHost, [x, y, z]: Spot) -> Option<Point> {
     Some(std::array::from_fn(|i| {
         camera.position[i] + right[i] * x + up[i] * y + back[i] * z
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sleeve_continues_up_the_arm_without_moving_the_hand() {
+        use mod_api::{ModelPolygon, ModelVertex, PartPose};
+        let side = ModelPolygon::new(
+            [[0., -2., 0.], [4., -2., 0.], [4., 10., 0.], [0., 10., 0.]]
+                .map(|p| ModelVertex::new(p, p[0] / 64., p[1] / 64.)),
+            Z,
+        );
+        let original = side.vertices;
+        let mut part = ModelPart::new(vec![side], vec![], PartPose::default());
+        extend_sleeve(&mut part);
+        assert_eq!(part.polygons.len(), 2);
+        let [front, back] = [&part.polygons[0].vertices, &part.polygons[1].vertices];
+        for i in [0, 1] {
+            assert_eq!(front[3 - i].pos, original[3 - i].pos);
+            assert_eq!(front[3 - i].v, original[3 - i].v);
+            assert_eq!(front[i].pos, back[3 - i].pos);
+            assert!(back[i].pos[1] < -45.);
+        }
+    }
 }
