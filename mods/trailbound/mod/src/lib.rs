@@ -2,6 +2,7 @@
 mod bag;
 mod beds;
 mod chalk;
+mod crystal;
 mod editor;
 mod packs;
 mod signals;
@@ -81,6 +82,7 @@ enum Deed {
     Pack,
     RollUp(Pos),
     Signal(Hand),
+    Crystal(Hand, Option<Pos>),
     Mark(Hand, Pos, Pos),
     Save(chalk::Page),
 }
@@ -135,6 +137,7 @@ impl Hooks for Trailbound {
         packs::register(r);
         signals::register(r);
         chalk::register(r);
+        crystal::register(r);
         for setting in editor::settings() {
             let _ = r.register_setting(setting);
         }
@@ -220,6 +223,7 @@ impl Hooks for Trailbound {
                 Deed::HeldPack(hand) => packs::held(h, p, hand),
                 Deed::GroundPack(pos) => packs::ground::access(h, p, pos),
                 Deed::RollUp(pos) => beds::roll_up(h, l, p, pos),
+                Deed::Crystal(hand, pos) => crystal::activate(h, l, p, hand, pos),
                 Deed::Signal(hand) => signals::fire(h, l, p, hand),
                 Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),
                 Deed::Save(page) => chalk::save(h, l, p, page),
@@ -231,6 +235,7 @@ impl Hooks for Trailbound {
         }
         beds::tick(h, l, &players);
 
+        crystal::tick(h, l, &players);
         signals::tick(h, l);
     }
     fn chunk_load(&self, _: &mut dyn ServerHost, e: &mut ChunkLoadEvent<'_>) {
@@ -260,8 +265,9 @@ impl Hooks for Trailbound {
             packs::refresh(h, p)
         }
     }
-    fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+    fn player_logged_out(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         lock(&ACTIONS).retain(|(who, _)| *who != e.player);
+        crystal::cancel(h, e.player);
         chalk::left(e.player);
         packs::ground::leave(e.player);
     }
@@ -276,6 +282,7 @@ impl Hooks for Trailbound {
         beds::closed();
         packs::ground::closed();
         chalk::closed();
+        crystal::closed();
         signals::closed();
     }
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {

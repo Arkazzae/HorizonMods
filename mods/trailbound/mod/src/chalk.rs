@@ -388,10 +388,7 @@ fn target(
     }
     let block = l.block(h, pos)?.id(h).to_string();
     let mut face = NORMALS.iter().position(|n| *n == normal)?;
-    let kind = if block.starts_with("trailbound:trail_sign_")
-        || block == "trailbound:mine_sign"
-        || block == "trailbound:mine_sign_left"
-    {
+    let kind = if crate::crystal::sign(&block) {
         let facing = l.block_property(h, pos, "facing")?;
         face = 2 + ["south", "west", "north", "east"]
             .iter()

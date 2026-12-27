@@ -90,6 +90,9 @@ def content():
             save(DATA, 'loot_table/blocks/'+name, {'type': MC+'block', 'pools': [] if name in PACKS else [pool]})
         else:
             info = {'template': MC+'feather', 'max_stack_size': 1 if name in PACKS or name.endswith('_chalk') else 16}
+        if name == 'return_crystal':
+            info['max_stack_size'] = 1
+            info['components'] = {MC+'enchantable': {'value': 15}}
         if tip:
             info.setdefault('components', {})[MC+'lore'] = [
                 {'translate': 'tip.trailbound.'+tip, 'color': 'gray', 'italic': False}]
@@ -98,7 +101,7 @@ def content():
             item = model('block/'+name)
         else:
             item = model('item/'+name)
-            if name not in PACKS:
+            if name not in PACKS and name != 'return_crystal':
                 item = {'type': MC+'select', 'property': MC+'display_context',
                         'cases': [{'when':'gui','model':item}],
                         'fallback': model('item/'+name+('_rolled' if name in BEDS else '_model'))}
@@ -121,6 +124,16 @@ def content():
     add('trail_pole', 'stick stick stick yellow_dye', 'trail_pole', 4)
     add('milestone', 'stone stone black_dye', 'milestone', tip='stone')
     add('binnacle', 'compass spruce_planks gold_ingot', 'binnacle')
+    add('return_crystal', 'amethyst_shard amethyst_shard ender_pearl gold_ingot', tip='crystal')
+    save(DATA, 'enchantment/bond', {
+        'description': {'translate': 'enchantment.trailbound.bond'},
+        'supported_items': [T+'return_crystal'],
+        'primary_items': [T+'return_crystal'],
+        'weight': 5, 'max_level': 1,
+        'min_cost': {'base': 10, 'per_level_above_first': 0},
+        'max_cost': {'base': 50, 'per_level_above_first': 0},
+        'anvil_cost': 4, 'slots': ['hand'], 'effects': {},
+    })
     for color in SIGNALS:
         dye = 'yellow' if color == 'golden' else color
         add(color+'_flare', 'stick gunpowder glowstone_dust '+dye+'_dye', count=2)
@@ -131,14 +144,19 @@ def content():
 
 
 def verify(entries):
-    assert len(entries) == 45
+    assert len(entries) == 46
     assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
     assert all('lantern' not in key for key in entries)
+    bond = json.loads((DATA/'enchantment/bond.json').read_text())
+    assert bond['supported_items'] == [T+'return_crystal'] and bond['max_level'] == 1
+    table = json.loads((DATA.parent/'minecraft/tags/enchantment/in_enchanting_table.json').read_text())
+    assert any(v.get('id') == T+'bond' for v in table['values'])
     languages = []
     for loc in ('en_us','pl_pl'):
         lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))
         languages.append(set(lang))
-        for tip in ('chalk','sleep','stone','pack'):
+        assert bond['description']['translate'] in lang
+        for tip in ('chalk','sleep','stone','pack','crystal'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint'):
             assert 'gui.trailbound.'+key in lang

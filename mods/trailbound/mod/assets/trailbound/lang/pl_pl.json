@@ -86,5 +86,20 @@
   "setting.trailbound.stroke": "Ślad kredy",
   "setting.trailbound.soft": "Miękkie brzegi",
   "setting.trailbound.smooth": "Gładki",
-  "setting.trailbound.grain": "Ziarnisty"
+  "setting.trailbound.grain": "Ziarnisty",
+  "item.trailbound.return_crystal": "Kryształ Powrotu",
+  "enchantment.trailbound.bond": "Więź",
+  "tip.trailbound.crystal": "PPM na drogowskazie, aby powiązać",
+  "tip.trailbound.bound": "PPM, aby wrócić po 3 sekundach",
+  "message.trailbound.linked": "Cel zapisany • %s • %s",
+  "message.trailbound.unbound": "Najpierw użyj kryształu na drogowskazie Trailbound",
+  "message.trailbound.charge": "Powrót za %s…",
+  "message.trailbound.interrupted": "Powrót przerwany",
+  "message.trailbound.no_pearl": "Więź wymaga jednej perły Endu",
+  "message.trailbound.dimension": "Drogowskaz jest w innym wymiarze",
+  "message.trailbound.sign_gone": "Powiązany drogowskaz zniknął",
+  "message.trailbound.obstructed": "Brak bezpiecznego miejsca przy drogowskazie",
+  "message.trailbound.unavailable": "Nie można teraz dotrzeć do drogowskazu",
+  "message.trailbound.loading": "Szukanie drogowskazu…",
+  "message.trailbound.returned": "Powrót • %s"
 }

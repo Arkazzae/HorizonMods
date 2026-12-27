@@ -86,5 +86,20 @@
   "setting.trailbound.stroke": "Chalk stroke",
   "setting.trailbound.soft": "Soft edges",
   "setting.trailbound.smooth": "Smooth",
-  "setting.trailbound.grain": "Grainy"
+  "setting.trailbound.grain": "Grainy",
+  "item.trailbound.return_crystal": "Return Crystal",
+  "enchantment.trailbound.bond": "Bond",
+  "tip.trailbound.crystal": "Use on a signpost to bind",
+  "tip.trailbound.bound": "Use to return in 3 seconds",
+  "message.trailbound.linked": "Bound to %s • %s",
+  "message.trailbound.unbound": "Use the crystal on a Trailbound signpost first",
+  "message.trailbound.charge": "Returning in %s…",
+  "message.trailbound.interrupted": "Return interrupted",
+  "message.trailbound.no_pearl": "Bond needs one Ender Pearl",
+  "message.trailbound.dimension": "The signpost is in another dimension",
+  "message.trailbound.sign_gone": "The bound signpost is gone",
+  "message.trailbound.obstructed": "No safe place beside the signpost",
+  "message.trailbound.unavailable": "Cannot reach the signpost right now",
+  "message.trailbound.loading": "Locating the signpost…",
+  "message.trailbound.returned": "Returned to %s"
 }
