@@ -104,6 +104,51 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
     return vec4<f32>(0.0);
 }
 
+// The shadow map handles the actual silhouettes. For the colour of
+// the sunlight, keep the filter premultiplied by the open area.
+fn sky_texel(at: vec3<i32>) -> vec4<f32> {
+    let block = block_at(at);
+    if occupancy(block) == 255u { return vec4<f32>(0.0); }
+    if stained(block.material) { return vec4<f32>(GLASS_TINT[block.material - M_STAINED], 1.0); }
+    return vec4<f32>(1.0);
+}
+
+// A cell sees a patch of the window. Project it one slice at a time
+// along the dominant axis so its overlap with a frame changes continuously.
+fn sky_filter(start: vec3<i32>, id: u32) -> vec4<f32> {
+    let dir = frame.light_direction;
+    let major = max(abs(dir.x), max(abs(dir.y), abs(dir.z)));
+    let axis = select(select(2u, 1u, abs(dir.y) == major), 0u, abs(dir.x) == major);
+    // A rounded reciprocal can make the leading step 0.99999994.
+    // floor() would then move the entire footprint back one slice.
+    var stride = dir / major;
+    stride[axis] = sign(dir[axis]);
+    let u = (axis + 1u) % 3u;
+    let v = (axis + 2u) % 3u;
+    var right = vec3<i32>(0);
+    var up = vec3<i32>(0);
+    right[u] = 1;
+    up[v] = 1;
+    var ray = vec4<f32>(1.0);
+    if stained(id) { ray = vec4<f32>(sqrt(GLASS_TINT[id - M_STAINED]), 1.0); }
+    for (var i = 1.0; i < 15.0 * major + 0.5; i += 1.0) {
+        let delta = stride * i;
+        let at = start + vec3<i32>(floor(delta));
+        let f = fract(delta);
+        var layer = sky_texel(at);
+        if f[u] > 0.0 { layer = mix(layer, sky_texel(at + right), f[u]); }
+        if f[v] > 0.0 {
+            var next = sky_texel(at + up);
+            if f[u] > 0.0 { next = mix(next, sky_texel(at + right + up), f[u]); }
+            layer = mix(layer, next, f[v]);
+        }
+        let thickness = saturate(15.0 * major + 0.5 - i);
+        ray *= mix(vec4<f32>(1.0), layer, thickness);
+        if ray.a < 0.001 { return vec4<f32>(0.0); }
+    }
+    return ray;
+}
+
 // The block grid gives material IDs, without texture pixels. Approximate
 // diffuse reflectance in linear RGB and use a neutral colour for stone.
 fn wall_reflectance(id: u32) -> vec3<f32> {
@@ -316,9 +361,9 @@ fn compute(input: ComputeInput) {
         if mask != 255u && colored_lamps > 0.0 && atomicLoad(&local_sources[GLASS_FLAG]) != 0u {
             var visible = 0.0;
             if frame.light_direction.y > 0.0 {
-                let ray = transmission(start, frame.light_direction * 15.0, first);
+                let ray = sky_filter(start, first.material);
                 visible = ray.a;
-                sky = (1.0 - ray.rgb) * visible;
+                sky = max(visible - ray.rgb, vec3<f32>(0.0));
             }
             let loss = glass_scatter(start, old, mask, first.material, sky, access, visible);
             scatter = vec4<f32>(loss, visible);
@@ -326,7 +371,7 @@ fn compute(input: ComputeInput) {
     }
     textureStore(local_light, texel + vec2<i32>(0, 1200), scatter);
     textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
-    textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, 0.0));
+    textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, f32(mask != 255u)));
     textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 400), closest);
     textureStore(local_light, texel, light);

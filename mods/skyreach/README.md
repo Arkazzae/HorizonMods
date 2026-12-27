@@ -987,6 +987,32 @@ fill 4 171 3 4 175 3 minecraft:white_concrete
 Run `python3 mods/skyreach/shaders/tools/check_apertures.py /path/to/shots`
 on both sets of captures.
 
+#### Glass at contact edges
+
+When sampling daylight at a surface, Skyreach excludes solid cells from
+the colour average. For a moving sun it projects a cell onto each layer
+along the main direction of the beam. The tint changes with the area
+covered by each pane and the surrounding frame.
+
+Use the three pillars from the preceding test at noon. Set the camera
+to `0.5 172.8 -1 0 19 --fov 70` and save `base.png`.
+
+1. Change only the camera X coordinate. Use 0.30, 0.12, 0.04, -0.04,
+   -0.12, -0.30, 0.04 and 0.50 in order. Save `step0.png` through
+   `step7.png` after 0.25 seconds at each position. Wait another second
+   and save `return.png`.
+2. Run `time set T` for T from 6000 to 7800 in steps of 50. Wait
+   0.27 seconds at each time and save `t6000.png` through `t7800.png`.
+3. Return to noon and run `fill -1 177 0 1 177 5 minecraft:glass`
+   for `clear.png`. Restore the red stained glass.
+4. Run `fill -1 171 2 1 171 2 minecraft:white_concrete` for `ledge.png`.
+   Replace the ledge with air for `restore.png`. Wait two seconds
+   after each change of blocks.
+
+Run `python3 mods/skyreach/shaders/tools/check_glass_motion.py /path/to/shots`
+on both sets. The check tracks colour at the foot of the pillar across
+a lighting grid boundary and measures seven patches as the sun moves.
+
 ### Daylight in a tunnel
 
 The local grid looks up to eight blocks above each cell to estimate

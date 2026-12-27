@@ -55,7 +55,8 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 // The first plane stores visible light. The second stores the sum of its
 // directions and the weight that solid blocks intercepted. The other
 // planes hold the nearest emitter, reflected lamp light, absorbed lamp
-// RGB, direct sky absorption and the diffuse cast from stained glass.
+// RGB with open-cell weight in alpha, direct sky absorption and
+// the diffuse cast from stained glass.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
@@ -225,27 +226,21 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
 // without them a guess from the side the lamp must be on.
 const LAMP_REST: f32 = 0.34;
 
-fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>) -> vec3<f32> {
+fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>, probe: vec4<f32>, absorbed: vec3<f32>) -> vec3<f32> {
     var bounce = vec3<f32>(0.0);
     var glass = vec3<f32>(1.0);
     var power_in_range = level > 0.0 || block_light_color(position).a > 0.0;
-    if lamp_relief {
-        let probe = local_probe(position, face);
-        if probe.w > 0.0 {
-            if !power_in_range {
-                power_in_range = local_sample(probe.xyz, 0.0).a > 0.0;
-            }
-            if colored_lamps > 0.0 {
-                let absorbed = local_sample(probe.xyz, 800.0).rgb;
-                if any(absorbed > vec3<f32>(0.0)) {
-                    let energy = local_sample(probe.xyz, 0.0).rgb;
-                    glass -= probe.w * colored_lamps * saturate(absorbed / max(energy, vec3<f32>(0.002)));
-                }
-            }
-            let illumination = local_sample(probe.xyz, 600.0).rgb;
-            let power = max(illumination.r, max(illumination.g, illumination.b));
-            bounce = mix(FLAME * power, illumination, colored_lamps) * probe.w * climate[C_SURFACE].w;
+    if lamp_relief && probe.w > 0.0 {
+        if !power_in_range {
+            power_in_range = local_sample(probe.xyz, 0.0).a > 0.0;
         }
+        if any(absorbed > vec3<f32>(0.0)) {
+            let energy = local_sample(probe.xyz, 0.0).rgb;
+            glass -= probe.w * colored_lamps * saturate(absorbed / max(energy, vec3<f32>(0.002)));
+        }
+        let illumination = local_sample(probe.xyz, 600.0).rgb;
+        let power = max(illumination.r, max(illumination.g, illumination.b));
+        bounce = mix(FLAME * power, illumination, colored_lamps) * probe.w * climate[C_SURFACE].w;
     }
     // A cached lamp can outlive the emitting block. The colour volume
     // provides a coarse range check even beyond the vanilla light diamond.
@@ -365,11 +360,15 @@ fn lit_surface(position: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlus
 // The same for a face with a relief: light falls on `normal`, shadows on the flat `face`.
 fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>, sun_offset: f32) -> Lit {
     let shade = vibe_shade(normal);
-    let lamps = lamps_on(position, face, normal, levels.x, soft, shade, screen) * mix(occlusion, 1.0, 0.35);
+    let cell = local_probe(position, face);
+    var absorption = vec4<f32>(0.0);
+    if cell.w > 0.0 && colored_lamps > 0.0 && (lamp_relief || levels.y > 0.0) {
+        absorption = local_sample(cell.xyz, 800.0);
+    }
+    let lamps = lamps_on(position, face, normal, levels.x, soft, shade, screen, cell, absorption.rgb) * mix(occlusion, 1.0, 0.35);
     // Daylight drowns lamps in the street, not in a room or under a deep roof.
     let boost = (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
     var total = lamps * (1.0 + 0.9 * boost);
-    let cell = local_probe(position, face);
     var sky = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     var scattered = vec3<f32>(0.0);
     var beam = vec3<f32>(1.0);
@@ -377,11 +376,14 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
         sky = mix(sky, local_sample(cell.xyz, 1000.0), cell.w);
         if colored_lamps > 0.0 {
             let glass = local_sample(cell.xyz, 1200.0);
-            scattered = glass.rgb * (cell.w * colored_lamps);
+            // Solid neighbours have no light sample. Counting their
+            // zero absorption as clear light draws a pale rim at a wall.
+            let open = max(absorption.a, 0.001);
+            scattered = glass.rgb * (cell.w * colored_lamps / open);
             // Blocked rays carry no colour. Normalise by the open
             // fraction to keep a white rim out of the penumbra.
             let loss = sky.rgb * colored_lamps / max(glass.a, 0.001);
-            beam -= mix(scattered, loss, 0.27 * smoothstep(0.0, 0.6, glass.a));
+            beam -= mix(scattered, loss, 0.27 * smoothstep(0.0, 0.6, glass.a / open));
         }
     }
     // Light scattered from the floor can reach a corner that sees
