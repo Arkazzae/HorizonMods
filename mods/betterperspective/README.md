@@ -4,6 +4,10 @@ Client-side free look, movement and food animations for Horizon. The
 mod runs on its own. Install [Food & Festivities](../christmasfestivities)
 on the host and clients to add the holiday meals.
 
+![Third-person view of a player drinking hot cocoa by the fireplace](../../docs/betterperspective.webp)
+
+*Captured in Horizon with [Skyreach](../skyreach) and [Furniture & Decor](../christmasdecor).*
+
 ## Controls
 
 - Press **F5** for third person. Rotate the camera with the mouse. Move
@@ -29,6 +33,10 @@ bites. Drinks tilt and empty, bowls use both hands and the free hand
 picks food off a plate. Timing follows the active item's use duration.
 In third person the local player's head, arms and elbows follow the
 meal. The held model stays whole in third person.
+
+| First person | Third person |
+| --- | --- |
+| ![Both hands holding a bowl of borscht in the kitchen](../../docs/betterperspective-borscht.webp) | ![A player lifting a dumpling from a plate to their mouth](../../docs/betterperspective-pierogi.webp) |
 
 The mod recognizes 43 vanilla items and 24 from Food & Festivities.
 Cake stays a placed block. Drinkable potions share a blue bottle in

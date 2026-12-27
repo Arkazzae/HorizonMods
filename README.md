@@ -119,6 +119,15 @@ Grow pineapples, sunflowers and date palms for your next batch.
 
 *Captured in Horizon with [Skyreach](mods/skyreach) and [Furniture & Decor](mods/christmasdecor).*
 
+## [Better Perspective](mods/betterperspective)
+
+Orbit your character with the mouse while you walk, eat or drink.
+Hold **Left Alt** and scroll to zoom in for a closer look.
+
+![Third-person view of a player drinking hot cocoa by the fireplace](docs/betterperspective.webp)
+
+*Captured in Horizon with [Skyreach](mods/skyreach), [Food & Festivities](mods/christmasfestivities) and [Furniture & Decor](mods/christmasdecor).*
+
 ## [He Knocks Twice](mods/heknockstwice)
 
 Sometimes you hear two knocks. Sometimes you look up and he’s already smiling.
