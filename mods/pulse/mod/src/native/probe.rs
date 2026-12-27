@@ -48,6 +48,10 @@ fn probe(game: &mut Game<'_>) -> Result<bool> {
             }
             force
         });
+        // In 0342a42, draw_frame clears this counter after landing the previous
+        // frame. Block uploads may already have waited before render() starts.
+        // Read the accumulated duration without waiting or touching last_wait.
+        let wait = (profile && renderer.queue.threaded()).then(|| renderer.queue.take_waited());
         let result = horizon_client::spans::time("renderer", || renderer.render(frame));
         if start {
             renderer.set_pass_timing(false);
@@ -55,7 +59,7 @@ fn probe(game: &mut Game<'_>) -> Result<bool> {
         if matches!(result, Ok(true))
             && !frame.title
             && !frame.gui_only
-            && pulse::integration::due(pack)
+            && let Some(sample) = pulse::integration::sample(pack, wait)
         {
             let pass = if profile {
                 pulse::integration::slowest(renderer.shader_pass_times())
@@ -63,7 +67,6 @@ fn probe(game: &mut Game<'_>) -> Result<bool> {
                 None
             };
             pulse::integration::record(pulse::integration::Reading {
-                pack,
                 weatherfront: frame.pack.mod_params[7][3] == 64010.0,
                 refined,
                 island,
@@ -71,6 +74,7 @@ fn probe(game: &mut Game<'_>) -> Result<bool> {
                 lod,
                 uploading: renderer.lod_pending.is_some(),
                 pass,
+                ..sample
             });
         }
         if force && let Some(cull) = &mut renderer.cull {
