@@ -48,6 +48,7 @@ fn add(total: &mut Protection, provider: &str, item: &str) {
         ("wardrobe:hat", "captain_hat") => (4, 9),
         ("wardrobe:hat", "mechanic_hat") => (6, 7),
         ("wardrobe:hat", "mage_hat") => (8, 9),
+        ("wardrobe:hat", "fisher_hat") => (4, 12),
         (
             "wardrobe:scarf",
             "striped_scarf" | "green_striped_scarf" | "navy_striped_scarf" | "cream_striped_scarf",
@@ -59,6 +60,7 @@ fn add(total: &mut Protection, provider: &str, item: &str) {
         ("wardrobe:scarf", "captain_scarf") => (2, 1),
         ("wardrobe:scarf", "mechanic_scarf") => (9, 3),
         ("wardrobe:scarf", "mage_scarf") => (12, 4),
+        ("wardrobe:scarf", "fisher_scarf") => (8, 2),
         ("wardrobe:sweater", "reindeer_sweater") => (30, 9),
         (
             "wardrobe:sweater",
@@ -71,12 +73,14 @@ fn add(total: &mut Protection, provider: &str, item: &str) {
         ("wardrobe:sweater", "captain_sweater") => (6, 8),
         ("wardrobe:sweater", "mechanic_sweater") => (12, 19),
         ("wardrobe:sweater", "mage_sweater") => (18, 12),
+        ("wardrobe:sweater", "fisher_sweater") => (11, 22),
         ("wardrobe:pants", "ranger_pants") => (10, 12),
         ("wardrobe:pants", "miner_pants") => (9, 10),
         ("wardrobe:pants", "gardener_pants") => (5, 6),
         ("wardrobe:pants", "captain_pants") => (6, 9),
         ("wardrobe:pants", "mechanic_pants") => (8, 12),
         ("wardrobe:pants", "mage_pants") => (9, 8),
+        ("wardrobe:pants", "fisher_pants") => (8, 14),
         ("wardrobe:pants", "polar_pants") => (17, 10),
         ("wardrobe:pants", "santa_pants") => (16, 7),
         ("wardrobe:pants", "elf_pants") => (12, 6),
@@ -89,6 +93,7 @@ fn add(total: &mut Protection, provider: &str, item: &str) {
         ("wardrobe:boots", "captain_boots") => (2, 10),
         ("wardrobe:boots", "mechanic_boots") => (5, 12),
         ("wardrobe:boots", "mage_boots") => (5, 8),
+        ("wardrobe:boots", "fisher_boots") => (4, 20),
         ("wardrobe:boots", "polar_boots") => (12, 14),
         ("wardrobe:boots", "santa_boots") => (10, 13),
         ("wardrobe:boots", "elf_boots") => (7, 9),
@@ -104,6 +109,7 @@ fn add(total: &mut Protection, provider: &str, item: &str) {
         ("wardrobe:mittens", "captain_mittens") => (3, 2),
         ("wardrobe:mittens", "mechanic_mittens") => (4, 5),
         ("wardrobe:mittens", "mage_mittens") => (5, 3),
+        ("wardrobe:mittens", "fisher_mittens") => (5, 5),
 
         _ => return,
     };
@@ -121,12 +127,27 @@ mod tests {
             ("wardrobe:boots", "minecraft:leather_boots"),
             ("wardrobe:boots", "wardrobe:polar_pants"),
             ("wardrobe:ornament", "wardrobe:light_garland"),
+            ("wardrobe:ornament", "wardrobe:fisher_ornament"),
+            ("wardrobe:boots", "wardrobe:fisher_pants"),
             ("trailbound:worn_pack", "wardrobe:polar_boots"),
             ("wardrobe:hat", "wardrobe:reindeer_antlers"),
         ] {
             add(&mut p, slot, id);
         }
         assert_eq!(p, Protection::default());
+    }
+
+    #[test]
+    fn fishing_outfit_reaches_rain_cap_and_only_boots_slow_wading() {
+        let mut p = Protection::default();
+        for provider in SLOTS {
+            let slot = provider.strip_prefix("wardrobe:").unwrap();
+            add(&mut p, provider, &format!("wardrobe:fisher_{slot}"));
+        }
+        let mut expected = Protection::default();
+        expected.layer(36, 40, false);
+        expected.layer(4, 20, true);
+        assert_eq!(p, expected);
     }
 
     #[test]

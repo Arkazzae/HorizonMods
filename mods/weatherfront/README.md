@@ -20,7 +20,9 @@ With [Wardrobe](../wardrobe), equipped clothing reduces heat loss by
 up to 65% and blocks up to 60% of rain and snow before drying is applied.
 Only boots slow soaking in shallow water. Diving still takes four seconds
 to soak you. Clothes never restore lost heat or remove existing wetness.
-Weatherfront runs independently when Wardrobe is absent.
+The full fishing outfit blocks 60% of precipitation and cuts heat loss by
+40%. Its deck boots slow soaking while wading by 20%. The tackle belt is
+cosmetic. Weatherfront runs independently when Wardrobe is absent.
 
 Get under a roof to stay out of the wind and stop getting wetter. A roof
 alone can still be cold. Move close to a lit campfire or furnace to dry out
@@ -94,6 +96,7 @@ From the repository root, run
 ```sh
 tools/weatherfront test
 tools/weatherfront pack
+cargo +1.99.1 test --locked --manifest-path mods/weatherfront/mod/Cargo.toml
 ```
 
 Put `dist/weatherfront.hmod` in the [test instance](../../README.md#install)
