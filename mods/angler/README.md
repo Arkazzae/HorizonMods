@@ -5,6 +5,10 @@ Zawiera minigrę z MerryChristmasCraft, 24 gatunki ryb, 11 nowych wędek
 i model 3D podstawowej wędki. Działa bez MerryChristmasCraft i bez osobnej
 paczki tekstur. Interfejs obsługuje polski i angielski.
 
+![Gracz łowi ryby z pomostu obok stołu wędkarskiego. Na wodzie widać spławik.](../../docs/angler.webp)
+
+*Zrzut z gry o świcie z włączonymi shaderami [Skyreach](../skyreach).*
+
 ## Instalacja
 
 Skopiuj `dist/angler.hmod` do folderu `horizon-native-mods` instancji.

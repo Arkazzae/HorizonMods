@@ -81,6 +81,15 @@ Bring a chest along or take a passenger.
 
 ![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
 
+## [Angler](mods/angler)
+
+Upgrade your rod at the fishing workbench and fill your album with 24 fish
+species from the Overworld, the Nether and the End.
+
+![Fishing from a lantern-lit dock beside the Angler workbench at sunrise](docs/angler.webp)
+
+*Captured at sunrise in Horizon with [Skyreach](mods/skyreach).*
+
 ## [Trailbound](mods/trailbound)
 
 Mark cave walls, floors, ceilings and wooden signposts with chalk. Right-click
