@@ -11,6 +11,7 @@
 | [Sightline](mods/sightline) | Client | [`tools/sightline pack`](mods/sightline#build-and-test) |
 | [Snowbound](mods/snowbound) | Host and players | [`tools/snowbound pack`](mods/snowbound#build-and-test) |
 | [Angler](mods/angler) | Host and players | [`tools/angler pack`](mods/angler#budowanie-moda) |
+| [Christmas Friends & Foes](mods/christmasfriends) | Host and players | [`tools/christmasfriends pack`](mods/christmasfriends#build-and-test) |
 | [Trailbound](mods/trailbound) | Host and players | [`tools/trailbound pack`](mods/trailbound#build-and-test) |
 | [Lifeline](mods/lifeline) | Host and players | [`tools/lifeline pack`](mods/lifeline#build-and-test) |
 | [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
@@ -62,7 +63,8 @@ Works with or without Skyreach.
 
 ## [Wardrobe](mods/wardrobe)
 
-Combine 84 pieces of clothing in seven slots over your armor.
+Combine 91 pieces of clothing in seven slots over your armor.
+The fishing outfit includes a tackle belt that hides its float while you hold a rod.
 [Weatherfront](mods/weatherfront) lets the clothes slow cooling and soaking.
 [Trailbound](mods/trailbound) keeps its separate backpack slot.
 
@@ -91,10 +93,21 @@ Bring a chest along or take a passenger.
 
 ![Huskies and a reindeer harnessed to sleds](docs/snowbound.png)
 
+## [Christmas Friends & Foes](mods/christmasfriends)
+
+Meet 20 creatures across all three vanilla dimensions. Feed penguins raw
+cod, trade fruit for stolen goods and watch for venomous centipedes overhead.
+[Angler](mods/angler) adds four more fish you can feed to penguins and seals.
+
+![Penguins and a seal following a player holding cod](docs/christmasfriends.png)
+
+[Watch the creatures in motion](docs/christmasfriends-motion.mp4)
+
 ## [Angler](mods/angler)
 
-Upgrade your rod at the fishing workbench and fill your album with 24 fish
-species from the Overworld, the Nether and the End.
+Upgrade your rod at the fishing workbench and fill your album with 33 fish
+species from the Overworld, the Nether and the End. The third page covers
+four vanilla fish and five new species you can encounter underwater.
 
 ![Fishing from a lantern-lit dock beside the Angler workbench at sunrise](docs/angler.webp)
 
@@ -136,6 +149,8 @@ standalone model collection and interactive offline gallery.
 
 Make pierogi at the kitchen table, bake gingerbread and simmer borscht.
 Grow pineapples, sunflowers and date palms for your next batch.
+Serve fish with vegetables or cook fish soup using cod, salmon or select
+catches from [Angler](mods/angler).
 
 ![A pot of borscht simmering beside the bread oven, kitchen table and griddle](docs/christmasfestivities.webp)
 
