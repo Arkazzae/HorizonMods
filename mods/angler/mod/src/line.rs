@@ -67,11 +67,16 @@ fn guide(swing: f32, amount: f32, side: f32) -> [f32; 3] {
     ]
 }
 
+/// The last guide of a rod in the hand, before the hand is moved to the line.
+pub fn tip(swing: f32, side: f32) -> [f32; 3] {
+    guide(swing, (swing.sqrt() * std::f32::consts::PI).sin(), side)
+}
+
 // Match the arm smoothing used by the local player. The line itself
 // follows the camera immediately, so undo sway only with the line out.
 #[derive(Clone, Copy, Default)]
 pub struct HandView(Option<[[f32; 2]; 2]>);
-fn delta(a: f32, b: f32) -> f32 {
+pub fn delta(a: f32, b: f32) -> f32 {
     (a - b + 180.).rem_euclid(360.) - 180.
 }
 impl HandView {

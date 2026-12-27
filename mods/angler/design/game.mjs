@@ -179,7 +179,6 @@ function rodModel(o, id, index) {
     display: rodDisplay(guide, cord),
     elements,
   });
-  const bare = model('item/' + id + '_hand');
   const { palette, boxes: pieces } = bobber(index);
   const texture = 'item/' + id + '/float';
   png(
@@ -187,38 +186,21 @@ function rodModel(o, id, index) {
     Array.from({ length: 256 }, (_, i) => '#' + palette[Math.floor(i / 16) % palette.length]),
   );
   const hanging = [];
-  const attach = [8 + 15.97 * Math.SQRT1_2, 8 + 15.97 * Math.SQRT1_2, 6.65];
   function add(a, b, slot) {
     const element = box(a, b, 'float');
     for (const f of Object.values(element.faces)) f.uv = [1, slot, 2, slot + 1];
-    element.rotation = { origin: attach, axis: 'z', angle: 14 };
     hanging.push(element);
   }
-  add([attach[0] - 0.09, attach[1] - 5.1, attach[2] - 0.09], [attach[0] + 0.09, attach[1], attach[2] + 0.09], 5);
-  const place = (v) => v.map((x, j) => attach[j] + x * 0.84 - (j === 1 ? 7.6 : 0));
+  add([7.91, 10.9, 7.91], [8.09, 16, 8.09], 5);
+  const place = (v) => v.map((x, j) => [8, 8.4, 8][j] + x * 0.84);
   for (const [a, b, slot] of pieces) add(place(a), place(b), slot);
-  // The left rod is mirrored across its diagonal shaft. Reflect the loose
-  // line and hook across that diagonal too, so both hang vertically.
-  const reflect = ([x, y, z]) => [y, x, z];
-  const left = hanging.map((el) => ({
-    ...el,
-    from: reflect(el.from),
-    to: reflect(el.to),
-    rotation: { ...el.rotation, angle: -el.rotation.angle },
-  }));
-  const cases = ['right', 'left'].map((side, i) => {
-    const path = 'item/' + id + '_idle_' + side;
-    json(assets + 'models/' + path, {
-      textures: { ...tex, float: 'angler:' + texture, particle: '#rod_wood' },
-      display: rodDisplay(guide, cord),
-      elements: [...elements, ...(i ? left : hanging)],
-    });
-    return {
-      when: 'firstperson_' + side + 'hand',
-      model: { type: 'minecraft:condition', property: 'angler:line_out', on_true: bare, on_false: model(path) },
-    };
-  });
-  return { type: 'minecraft:select', property: 'minecraft:display_context', cases, fallback: bare };
+  hang(index, { float: 'angler:' + texture }, hanging);
+  return model('item/' + id + '_hand');
+}
+// The mod hangs these from the rod tip in first person and lets them swing.
+// Each hangs from the middle of the top of its block.
+function hang(index, textures, elements) {
+  json(assets + 'models/gear/float_' + index, { textures: { ...textures, particle: Object.values(textures)[0] }, elements });
 }
 const rods = lists.flatMap((g) => g[1]);
 const ids = [
@@ -639,11 +621,30 @@ for (const [i, name] of ['basic', 'cast'].entries())
     ...starterForms[i],
     display: rodDisplay(starterForms[1].elements.at(-1), starterForms[1].elements.at(-4)),
   });
+{
+  // The starter's own line, bobber and hook, moved to hang from its last guide.
+  const [idle, cast] = starterForms;
+  const loose = structuredClone(idle.elements.slice(cast.elements.length));
+  const cord = loose[0];
+  const [x, , z] = cord.from.map((v, i) => (v + cord.to[i]) / 2);
+  const top = 15.53;
+  cord.to[1] = top;
+  for (const { from, to } of loose)
+    for (const v of [from, to]) {
+      v[0] += 8 - x;
+      v[1] += 16 - top;
+      v[2] += 8 - z;
+    }
+  hang(6, { willow: 'angler:item/willow' }, loose);
+}
 json('assets/minecraft/items/fishing_rod', {
   model: {
     type: 'minecraft:select',
     property: 'minecraft:display_context',
-    cases: [{ when: 'gui', model: model('item/fishing_rod') }],
+    cases: [
+      { when: 'gui', model: model('item/fishing_rod') },
+      { when: ['firstperson_righthand', 'firstperson_lefthand'], model: model('item/cast') },
+    ],
     fallback: {
       type: 'minecraft:condition',
       property: 'minecraft:fishing_rod/cast',
