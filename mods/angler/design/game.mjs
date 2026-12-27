@@ -1,5 +1,6 @@
 import { fishDrawings } from '../../../shared/fish-art.mjs';
 import { artPalette } from '../../../shared/food-palette.mjs';
+import { drawing } from './wild-tools.mjs';
 import { fishSolid } from './sections.mjs';
 import { bobber } from './bobber.mjs';
 import { heldItem } from './held.mjs';
@@ -55,7 +56,7 @@ function item(id, en, pl, icon, definition = {}, held = null) {
   label((block ? 'block' : 'item') + '.angler.' + id, en, pl);
   if (!block) json(data + 'horizon/item/' + id, { template: 'minecraft:feather', ...definition });
   items.push('angler:' + id);
-  png('item/' + id, itemArt[icon]);
+  png('item/' + id, Array.isArray(icon) ? icon : itemArt[icon]);
   json(assets + 'models/item/' + id, {
     parent: 'minecraft:item/generated',
     textures: { layer0: 'angler:item/' + id },
@@ -504,6 +505,22 @@ function fishModel(ns,id,geometry) {
     cases:[{when:'gui',model:gui}], fallback:body({},id,geometry)
   }});
 }
+for (const [id, en, pl, definition, radius] of [
+  ['shark_tooth', 'Shark Tooth', 'Ząb rekina', {}, 3],
+  ['diver_pickaxe', "Diver's Pickaxe", 'Kilof nurka', {
+    template: 'minecraft:iron_pickaxe',
+    components: { 'minecraft:repairable': { items: 'angler:shark_tooth' } },
+  }, 2],
+  ['glowing_lure', 'Glowing Lure', 'Świetlny wabik', {}, 3],
+  ['glow_fish_bucket', 'Bucket of Glowing Fish', 'Wiadro ze świecącą rybką', {
+    max_stack_size: 1,
+  }, 5],
+]) {
+  const {rows, palette, icon} = drawing(id);
+  item(id, en, pl, icon, definition, body({}, id, fishSolid(rows, palette, radius)));
+}
+craft('diver_pickaxe', 'iron_pickaxe angler:shark_tooth*2 prismarine_shard');
+
 const animals=read(wildlife+'items.json');
 for (const id of ['greenland_shark', 'wolffish', 'anglerfish', 'glow_fish', 'blind_fish']) {
   items.push('angler:' + id, 'angler:' + id + '_spawn_egg');

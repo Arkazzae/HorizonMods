@@ -12,7 +12,7 @@ const rods = tab.items.filter((id) => id.endsWith('_rod')).concat('minecraft:fis
 
 test('each registered item or block has a localized name, icon and creative slot', () => {
   const keys = all(data + 'horizon/item').concat(all(data + 'horizon/block'));
-  assert.equal(keys.length, 52);
+  assert.equal(keys.length, 56);
   assert.deepEqual([...tab.items].sort(), keys.map((id) => 'angler:' + id).sort());
   const en = read(assets + 'lang/en_us');
   const pl = read(assets + 'lang/pl_pl');
@@ -39,7 +39,7 @@ test('both enchantments support the complete rod family and exclude each other',
     assert.deepEqual(definition.exclusive_set, ['angler:' + b]);
   }
   const recipes = all(data + 'recipe');
-  assert.equal(recipes.length, 18);
+  assert.equal(recipes.length, 19);
   for (const id of recipes) {
     const recipe = read(data + 'recipe/' + id);
     assert.ok(recipe.ingredients.length > 0 && recipe.ingredients.length <= 9);
@@ -77,7 +77,7 @@ test('held models have geometry and all referenced textures exist', () => {
     verify(node.fallback);
   }
   const bodies = all(assets + 'models/item').filter((id) => id.endsWith('_body'));
-  assert.equal(bodies.length, 39);
+  assert.equal(bodies.length, 43);
   for (const id of bodies) {
     const png = readFileSync(path(assets + 'textures/item/' + id + '.png'));
     assert.equal(png.readUInt32BE(16), 64);
@@ -146,4 +146,14 @@ test('each rod has a loose bobber that hangs from the middle of its block', () =
   // In first person every rod is drawn without the bobber of its model.
   const { cases } = read('assets/minecraft/items/fishing_rod').model;
   assert.equal(cases[1].model.model, 'angler:item/cast');
+});
+
+test('a diver pick keeps iron tool properties and two teeth pay for one upgrade', () => {
+  const pick = read(data + 'horizon/item/diver_pickaxe');
+  assert.equal(pick.template, 'minecraft:iron_pickaxe');
+  assert.equal(pick.components['minecraft:repairable'].items, 'angler:shark_tooth');
+  assert.deepEqual(read(data + 'recipe/diver_pickaxe').ingredients, [
+    'minecraft:iron_pickaxe', 'angler:shark_tooth', 'angler:shark_tooth', 'minecraft:prismarine_shard',
+  ]);
+  assert.equal(read(data + 'horizon/item/glow_fish_bucket').max_stack_size, 1);
 });

@@ -137,6 +137,7 @@ impl Hooks for Angler {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         server::register(r);
         plaque::register(r);
+        shoal::encounters::register(r);
         let mut payloads = r.payload_handlers();
         let mut view = payloads.registrar("2");
         let up = view.play_to_server_typed::<Packet>(
@@ -165,8 +166,32 @@ impl Hooks for Angler {
         }
         server::item(host, e)
     }
-    fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
+    fn right_click_block(&self, mut host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
+        if let HostSide::Server(h) = host.reborrow()
+            && shoal::encounters::release(h, e.click).is_some()
+        {
+            *e.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
         server::block(host, e)
+    }
+    fn entity_interact(
+        &self,
+        host: HostSide<'_>,
+        event: &mut EntityInteractEvent<'_>,
+    ) -> Option<InteractionResult> {
+        if let HostSide::Server(h) = host {
+            return shoal::encounters::interact(h, event);
+        }
+        None
+    }
+    fn player_break_speed(&self, host: HostSide<'_>, event: &mut PlayerBreakSpeedEvent) -> Flow {
+        let h: &dyn Host = match host {
+            HostSide::Client(h) => h,
+            HostSide::Server(h) => h,
+        };
+        shoal::encounters::mine(h, event);
+        Flow::Continue
     }
     fn player_fish(&self, host: &mut dyn ServerHost, e: &mut PlayerFishEvent<'_>) -> Flow {
         server::hook(host, e)

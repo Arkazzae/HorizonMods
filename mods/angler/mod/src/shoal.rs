@@ -3,6 +3,8 @@ use crate::{habitat, mob_models, models, rng::Rng};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
 
+pub mod encounters;
+
 type Point = [f64; 3];
 #[derive(Clone, Copy, Debug)]
 pub struct Kind {
@@ -30,6 +32,7 @@ impl Kind {
 #[derive(Clone, Copy, Default)]
 struct Brain {
     home: Option<Point>,
+    activity: encounters::Activity,
     destination: Point,
     turn: i64,
     cooldown: i64,
@@ -104,19 +107,19 @@ impl Brain {
             mob.set_no_ai(h, true);
             // Horizon freezes fluid movement on a NoAI mob unless navigation ticks stay on.
             mob.set_navigation_ticks(h, true);
-            let skins = k.model().skins;
-            let skin = skins[match e.uuid(h).unwrap_or_default() % 6 {
-                0 => 1,
-                1 => 2,
-                _ => 0,
-            }];
+            let skin = k.model().skins[encounters::variant(h, e, k)];
             let _ = mob_models::look(h, e, |look| look.skin = skin.to_owned());
             self.home = Some(pos);
+            self.activity = encounters::Activity::load(h, e, k, now);
         }
         e.set_no_gravity(h, wet);
         if !wet {
             self.bite = None;
             return None;
+        }
+        if self.special(h, l, now, e, k, pos) {
+            self.bite = None;
+            return Some(());
         }
         let reach = 1.25 + k.width * 0.5;
         if let Some((id, due)) = self.bite {

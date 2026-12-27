@@ -9,8 +9,7 @@ pub static ANGLERFISH: Model = Model {
     glow_atlas: Some([1, 1]),
     skins: &["default", "cherry", "blue"],
     quads: 112,
-    options: &[
-    ],
+    options: &[Choice { name: "lure", on: true, bones: &[4] }],
     clips: &[
         Clip { name: "idle", seconds: 3.0, looped: true },
         Clip { name: "hide", seconds: 4.0, looped: true },

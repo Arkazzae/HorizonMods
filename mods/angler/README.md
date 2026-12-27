@@ -29,6 +29,14 @@ Angler samodzielnie dodaje pięć gatunków pływających w świecie. Obok 24 pi
 
 Warunki łowienia zależą od miejsca zarzucenia spławika. Z wędki dostajesz ten sam przedmiot co po pokonaniu moba, ale tylko połów uzupełnia album. Zapisane albumy i rekordy z 24 lub 29 wpisami zachowują kolejność. Zrób kopię świata przed aktualizacją. Stare moby, jaja i przedmioty ryb z identyfikatorami `christmasfriends:` nie są automatycznie konwertowane.
 
+## Spotkania w wodzie
+
+- Rzuć do wody surową rybę w zasięgu 12 bloków od rekina. Po jej połknięciu masz 5 sekund na odpłynięcie. Rekin ma 25% szans na zgubienie zęba i je najwyżej raz na minutę. Połącz dwa zęby, żelazny kilof i odłamek pryzmarynu, aby wykonać **kilof nurka**. Pod wodą zachowuje tempo kopania z lądu. Naprawisz go zębem w kowadle.
+- Nakarm zębacza surowym dorszem przy pomoście. Przez dobę w grze ignoruje graczy i atakuje utopce w promieniu 8 bloków od miejsca karmienia.
+- Wrzuć ślepą rybkę do wody. Najbliższa żabnica w promieniu 12 bloków podpłynie po nią, jeśli ma do niej wolną drogę. Podaj żabnicy świecące jagody lub rzuć je do wody. Masz 5 sekund na odcięcie **świetlnego wabika** nożycami. Wabik odrasta po 5 minutach.
+- Zamontuj wabik na łódce lub tratwie prawym przyciskiem myszy. Nocą przyciąga pływające ryby Anglera z odległości do 12 bloków. Aby go odzyskać, przytrzymaj Shift i kliknij łódkę nożycami.
+- Złap świecącą rybkę wiadrem wody. Po zmroku kliknij wiadrem bok bloku graniczący z wodą. Rybka popłynie w stronę najbliższego wraku w załadowanych chunkach w promieniu 64 bloków i zostawi świetlny ślad. Możesz ją ponownie złapać. Najlepiej wypuścić ją na otwartym morzu, ponieważ nie omija rozległych przeszkód.
+
 ## Opcjonalne połączenia
 
 - [Friends & Foes](../christmasfriends) pozwala karmić pingwiny i foki srebrnym śledziem, sielawą, ślepą i świecącą rybką.
