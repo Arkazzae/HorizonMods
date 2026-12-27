@@ -91,6 +91,9 @@ test('opened presents keep their paper and lid and cannot drop a fresh present',
     assert.ok(!toggles.includes(id));
     const block=json(data+'/horizon/block/'+id);
     assert.equal(block.default_state.alternate,'false');
+    assert.equal(block.default_state.wild,'false');
+    assert.equal(block.state_properties.wild.type,'boolean');
+    assert.equal(json(data+'/loot_table/treasure').pools[0].rolls,1);
     const empty=json(assets+'/models/block/'+alt);
     assert.deepEqual(empty.textures,json(assets+'/models/block/'+id).textures);
     assert.deepEqual(block.shapes,block.collision_shapes);

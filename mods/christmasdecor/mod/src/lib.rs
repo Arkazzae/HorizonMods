@@ -1,6 +1,7 @@
 mod footprint;
 mod furniture;
 mod hearth;
+mod presents;
 mod hooks;
 mod interactive;
 mod lights;
@@ -85,6 +86,7 @@ impl Hooks for ChristmasDecor {
     }
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
         footprint::loaded(host, event);
+        presents::generate(host,event);
     }
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
         furniture::load(host);

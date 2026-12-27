@@ -62,6 +62,11 @@ for(const {id,parts,starts} of strands){
   }
 }
 write(data+'/horizon/menu/single.json',{slots:1});
+write(data+'/loot_table/treasure.json',{
+  type:'minecraft:gift',
+  pools:[{rolls:1,entries:['iron_ingot','gold_ingot','emerald','amethyst_shard','quartz','golden_carrot','experience_bottle','name_tag','golden_apple']
+    .map(name=>({type:'minecraft:item',name:'minecraft:'+name}))}],
+});
 write(data+'/loot_table/present.json',{
   type:'minecraft:gift',
   pools:[{rolls:1,entries:['cookie','pumpkin_pie','sweet_berries','honey_bottle','golden_carrot','snowball','emerald']
@@ -119,6 +124,9 @@ for(const item of catalog){
     block.default_state={alternate:'false'};
   }
   if(gift){
+    // Only the terrain pass sets this. Breaking and placing uses the safe default.
+    block.state_properties.wild={type:'boolean'};
+    block.default_state.wild='false';
     const open=facingShapes(model(alt).elements.map(e=>[...e.from,...e.to]));
     const values={};
     for(const dir of directions){

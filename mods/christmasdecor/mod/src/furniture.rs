@@ -55,9 +55,9 @@ pub fn register(r: &mut dyn Registrar) {
             r.block_part(block, Stocking);
         }
     }
-    for colour in ["cranberry", "fir", "frost", "vanilla", "plum", "ginger"] {
+    for colour in crate::presents::PAPERS {
         let block = r.block_key(&format!("christmasdecor:gift_{colour}"));
-        r.block_part(block, Gift);
+        r.block_part(block, Gift(colour));
     }
 }
 
@@ -181,7 +181,7 @@ impl BlockPart for Stocking {
     }
 }
 
-struct Gift;
+struct Gift(&'static str);
 #[mod_api::horizon_part]
 impl BlockPart for Gift {
     fn use_without_item(
@@ -206,10 +206,15 @@ impl BlockPart for Gift {
             return None;
         }
         let [x, y, z] = click.pos.map(|v| v as f64 + 0.5);
+        let wild = event.state.with(&host.block_states(), "wild", "true").ok() == Some(event.state);
         let loot = level
             .roll_loot(
                 host,
-                "christmasdecor:present",
+                if wild {
+                    "christmasdecor:treasure"
+                } else {
+                    "christmasdecor:present"
+                },
                 [x, y, z],
                 None,
                 Some(player.entity()),
@@ -226,6 +231,9 @@ impl BlockPart for Gift {
         ) != Ok(true)
         {
             return None;
+        }
+        if wild && crate::presents::awaken(host, level, click.pos, self.0) {
+            return Some(InteractionResult::SuccessServer);
         }
         for stack in loot {
             let _ = level.spawn_item(host, x, y + 0.4, z, stack, 10);

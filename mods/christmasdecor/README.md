@@ -34,6 +34,19 @@ with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
 | Wreath | Add or remove a bow. |
 | Brass, silver and copper bells | Ring the bell at its own pitch. |
 
+### Finding presents
+
+Explore newly generated Overworld chunks to find occasional wrapped treasure in
+villages and roofed caves. Open it with an empty hand to collect one item, such
+as an emerald, name tag or golden apple. Existing chests stay intact. If you
+break the box and place it again, it becomes an ordinary present.
+
+With [Christmas Friends & Foes](../christmasfriends), about one in eight natural
+presents grows legs and attacks. Defeat it for the treasure. Peaceful difficulty,
+disabled mob spawning and player-placed gifts all bypass the ambush.
+
+### Using decorations
+
 Right-click the first support with a strand, then walk to the second
 support and right-click again with the same design. A preview follows
 your aim. The two hooks snap to face centers and need an empty cell
