@@ -3,6 +3,7 @@ https://github.com/horizon-rust/horizon/tree/0342a42bd8279d6d5ba4b06ef6f3271b797
 
 src/native/unload.rs batches eviction of block data.
 src/native/relight.rs schedules light changes by section and column.
+src/native/packed.rs decodes dense light updates into Horizon's row palettes.
 src/native/hi_z.rs refines the compute depth tests from gfx/cull.rs,
 gfx/cull.wgsl, gfx/gpu_culling.wgsl and gfx/gpu_occlusion.wgsl.
 src/visibility.rs adapts the face connectivity calculation from mesher.rs.

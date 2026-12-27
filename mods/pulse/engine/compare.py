@@ -55,6 +55,8 @@ fn optimized(game: &mut Tables, removed: &[Key]) {
     shutil.copyfile(mod / 'src/columns.rs', tmp / 'columns.rs')
     shutil.copyfile(mod / 'src/rendering.rs', tmp / 'rendering.rs')
     shutil.copyfile(root / 'packets.rs', tmp / 'packets.rs')
+    (tmp / 'packets').mkdir()
+    shutil.copyfile(mod / 'src/native/packed.rs', tmp / 'packets/pulse_packed.rs')
     dirty = extract(render / 'world.rs', '#[derive(Clone, Debug, Default)]\npub struct DirtySections', '/// The most writes')
     original = extract(render / 'streaming.rs', 'pub fn light_updated(', '/// Give back meshes')
     pulse = extract(mod / 'src/native/relight.rs', '    let height = game.world.layout()', '    game.ask_updated_light_emission')

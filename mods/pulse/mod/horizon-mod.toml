@@ -24,6 +24,12 @@ file = "crates/horizon-client/src/game/world/world_update.rs"
 name = "pulse_worker"
 source = "src/native/worker.rs"
 
+[[native.module]]
+id = "packed"
+file = "crates/horizon-client/src/game/network/remote_chunks.rs"
+name = "pulse_packed"
+source = "src/native/packed.rs"
+
 [[native.mixin]]
 id = "uniform_light"
 target = "horizon_client::game::remote_chunks::uniform_nibble_layer"

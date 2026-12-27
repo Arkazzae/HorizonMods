@@ -1,5 +1,6 @@
 use std::hint::black_box;
 use std::time::Instant;
+extern crate self as pulse;
 
 mod fast_hash;
 use crate as horizon_client;
@@ -128,7 +129,7 @@ mod rendering;
 mod visibility;
 
 mod far {
-    use crate::{self as horizon_client, self as pulse, black_box, fast_hash::FxHashSet, measure};
+    use crate::{self as horizon_client, black_box, fast_hash::FxHashSet, measure};
 
     struct Lod(bool);
     impl Lod {

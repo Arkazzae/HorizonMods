@@ -18,15 +18,15 @@ Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup 
 
 ### Repeated light packets
 
-A separate run on the same setup measured packet decoding before marking sections. The fixture shares an initially dark column between two owners. It sends full 2,048-byte light layers and changes the last block-light byte in the selected sections. The dense test omits sky data in alternating sections. The comparison includes copying the layer list, the shared section references on mutation and the SDK's light decoder. It excludes network parsing, block palettes and world bookkeeping.
+A separate run on the same setup measured packet decoding before marking sections. The fixture shares an initially dark column between two owners. It sends full 2,048-byte light layers and changes the last block-light byte in the selected sections. The dense test omits sky data in alternating sections. The comparison includes copying the layer list, copying shared section references on mutation and decoding the packet. It excludes network parsing, block palettes and world bookkeeping.
 
 | Sections changed out of 215 | Horizon | With Pulse |
 | ---: | ---: | ---: |
-| 0 | 30.07 µs | 14.43 µs |
-| 1 | 30.36 µs | 15.99 µs |
-| 215 | 114.89 µs | 117.44 µs |
+| 0 | 29.93 µs | 14.51 µs |
+| 1 | 30.51 µs | 16.06 µs |
+| 215 | 114.44 µs | 71.93 µs |
 
-Unchanged updates keep the original shared chunk. When every section changed, checking the first nine sections added about 2% in this run. The benchmark also checks all four light storage variants, both sky modes and the list of changed sections across 80 cases.
+Unchanged updates keep the original shared chunk. For dense updates Pulse builds the engine's light palettes directly from the packed sky and block channels. This avoids merging the two into a 4,096-byte buffer and splitting them again. The benchmark checks the light values and the exact list of changed sections across 112 packets, including mixed storage, missing channels and dimensions without sky light. It also checks that invalid layer lengths leave the original sections intact before fallback.
 
 ## Read the HUD
 
@@ -79,7 +79,7 @@ Pulse works independently of Horizon's built-in `/pregen` switch. Use one genera
 Pulse leaves graphics, simulation distance and render distance unchanged. Settings in **Options → Mods → Config → Pulse** control the HUD, four standard optimizations, the GPU profiler and three experimental options. The profiler and the experiments default to off. The retired adaptive settings and `/pulse view` have no effect. Skyreach's independent distant terrain settings still apply.
 
 - **GPU occlusion checks on camera motion** give Horizon's occlusion system another chance to find hidden terrain after a turn of 45° horizontally or 35° vertically, a 12-block climb or drop, or 24 blocks of horizontal travel. This happens at most once per 12 frames when the previous hidden share was below 10%. The original rendering path still decides whether the device, scene and draw count qualify. The flag is restored after the draw, including on an error. A probe costs GPU time in an open scene.
-- **Incremental light remeshing** compares incoming light with the column after pending local light edits have run. It skips unchanged sections and leaves a fully repeated packet out of the decoder. Up to eight changed sections use exact two-block mesh borders, even in a tall packet. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. The ninth change ends the comparison early. Dense packets, unexpected channel lengths, custom section geometry and custom tint callbacks use conservative remesh masks. Turning this setting off restores the stock layer comparison.
+- **Incremental light remeshing** compares incoming light with the column after pending local light edits have run. It skips unchanged sections and leaves a fully repeated packet out of the decoder. Up to eight changed sections use exact two-block mesh borders, even in a tall packet. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. The ninth change switches to [packed decoding](#repeated-light-packets). Unexpected channel lengths fall back to Horizon's decoder. Dense packets, custom section geometry and custom tint callbacks use conservative remesh masks. Turning this setting off restores the stock layer decoder.
 - **Vertical upload priority** predicts up to eight ticks ahead in worlds over 32 sections tall. During a climb or fall of 0.5–5 blocks per tick the priority center of a queued batch moves at most one section. The upload byte budget, update count, pending meshes and view radius stay intact. Small immediate batches bypass the queue.
 
 ### Shaders and distant terrain

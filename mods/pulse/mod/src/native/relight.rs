@@ -1,5 +1,5 @@
 // Adapted from Horizon 0342a42, game/network/remote_chunks.rs and
-// streaming.rs, LGPL-3.0-or-later. Use the same light decoder and notifications.
+// streaming.rs, LGPL-3.0-or-later. Keep the engine's change notifications.
 fn relight(game: &mut Game<'_>, p: &play::LightUpdate) {
     let Some(format) = game.remote.as_ref().map(|r| r.chunk_format.clone()) else {
         return;
@@ -28,6 +28,7 @@ fn relight(game: &mut Game<'_>, p: &play::LightUpdate) {
     // Read after draining the backlog, which can change the old light.
     let mut footprint = [0u32; 256];
     let mut precise = false;
+    let mut dense = false;
     if pulse::rendering::INCREMENTAL.load(std::sync::atomic::Ordering::Relaxed)
         && let Some(chunk) = game.world.chunks.get(&key)
     {
@@ -49,17 +50,18 @@ fn relight(game: &mut Game<'_>, p: &play::LightUpdate) {
             return;
         }
         layers.truncate(end);
+        dense = !complete;
         // Custom callbacks can read beyond the two-block halo.
         precise = complete
             && !horizon_client::mesher::has_section_geometry()
             && !horizon_client::mesher::has_custom_block_tint_sources();
     }
     let Some(changed) = game.world.chunks.mutate_chunk(key, |chunk| {
-        horizon_client::light::update_light_layers(
-            Arc::make_mut(chunk),
-            &layers,
-            format.has_skylight,
-        )
+        let chunk = Arc::make_mut(chunk);
+        if dense && let Some(changed) = pulse_packed::apply(chunk, &layers, format.has_skylight) {
+            return changed;
+        }
+        horizon_client::light::update_light_layers(chunk, &layers, format.has_skylight)
     }) else {
         return;
     };
