@@ -51,7 +51,9 @@ cold_damage = true
 - **Local weather effects** adds morning mist, snow squalls and dust in dry
   biomes. The game decides when it rains or snows. Each client simulates a
   moving 64 × 64 grid, ten cells high, with 64 blocks per cell on each axis.
-  Skyreach reads this map for clouds and precipitation.
+  Skyreach reads this map for clouds and precipitation. On entry or after a
+  teleport outside the grid, the first 14 shader updates cover the five rows
+  around the player. The full map still takes 179 updates.
 - **Dynamic snow cover** adds visual detail to stairs, bottom slabs, fences,
   walls, gates and plants. It requires local weather effects. When physical
   snow is off, it also draws snow on the ground.
