@@ -115,6 +115,20 @@ fn nearby_lamp(position: vec3<f32>) -> LocalLamp {
     return LocalLamp(lamp.xyz + (local_corner() - frame.camera_position), reach, horizon_decode(local_tint(id)));
 }
 
+// Share a random shift across four pixels. Each axis samples all four
+// quarters of the flame, without repeating a diagonal across the screen.
+fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
+    let tile = pixel >> vec2<u32>(1u);
+    let shift = hash33(vec3<f32>(vec2<f32>(tile), 0.5));
+    // Cycle the four samples between neighbours, moving the set a
+    // little each frame. Odd strides keep the rotation continuous.
+    let x = (pixel.x ^ frame.frame_index) & 1u;
+    let y = (pixel.y ^ (frame.frame_index >> 1u)) & 1u;
+    let rank = vec3<u32>(2u * x + y, 2u * y + x, 2u * (x ^ y) + x);
+    let turn = f32(frame.frame_index % 1024u) * vec3<f32>(47.0, 29.0, 17.0) / 1024.0;
+    return fract(shift + vec3<f32>(rank) * 0.25 + turn);
+}
+
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
     if lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return NO_RAYS; }
@@ -122,7 +136,6 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return NO_RAYS; }
 
-    let grain = moving_noise(screen * frame.resolution);
     // Trace small groups in full, including a 3 by 3 panel. Larger groups
     // use a bounded set of the brightest lights.
     let budget = select(9u, 12u, lamp_shadows > 1u);
@@ -176,7 +189,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     }
     if strongest <= 0.0 { return NO_RAYS; }
 
-    let dice = vec3<f32>(grain, fract(grain * 7.13 + 0.31), fract(grain * 3.71 + 0.67));
+    let dice = flame_sample(vec2<u32>(screen * frame.resolution));
     let start = position + select(face * 0.02, vec3<f32>(0.0), soft > 0.6);
     var hue = vec4<f32>(0.0);
     var whole = 0.0;
@@ -185,6 +198,16 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var radial = 0.0;
     var peak = 0.0;
     var spare = budget - count;
+    // The cloud pass tracks frames since a camera cut. Spend one spare
+    // ray in partial shadows for two frames, while history fills in.
+    // Leave room for all four taps on close lights. The local light
+    // volume covers at least 16 blocks around the camera.
+    var partial = false;
+    if temporal && climate[C_CLOUD_HISTORY].w <= 2.0 && away < 15.0 && count > 0u && 4u * count <= budget {
+        let cell = local_texel(vec3<i32>(start + (frame.camera_position - local_corner())));
+        partial = min(textureLoad(local_light, cell, 0).a,
+            textureLoad(local_light, cell + vec2<i32>(0, 200), 0).a) > 0.001;
+    }
     var found = false;
     for (var k = 0u; k < count; k += 1u) {
         let one = best[k];
@@ -196,7 +219,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // Spend unused rays on the extent of a nearby flame. Sample
         // different heights so the base of a torch casts a penumbra.
         let close = away < 18.0 && distance(origin, one.center) < 4.0;
-        let extra = select(0u, min(3u, spare), close);
+        let extra = min(spare, select(u32(partial), 3u, close));
         spare -= extra;
         let taps = 1u + extra;
         var hits = 0.0;

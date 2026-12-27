@@ -20,6 +20,20 @@ def capture(folder, count):
     return frame
 
 
+def diagonal_repeat(shot):
+    # The old sampling pattern nearly repeated one pixel left and five
+    # down. Remove the broad light gradient before comparing those pixels.
+    blurred = shot.filter(ImageFilter.GaussianBlur(2))
+    noise = ImageChops.subtract(shot, blurred, offset=128)
+    w, h = noise.size
+    a = noise.crop((1, 0, w, h - 5))
+    b = noise.crop((0, 5, w - 1, h))
+    power = ImageStat.Stat(a).var[0] + ImageStat.Stat(b).var[0]
+    if power < 0.1:
+        return 0.0
+    return 1 - ImageStat.Stat(ImageChops.difference(a, b)).rms[0] ** 2 / power
+
+
 def check_turns(folder):
     frame = capture(folder, 56)
 
@@ -38,6 +52,24 @@ def check_turns(folder):
         print(f"Frame {start} grain {grain(first):.2f}, peak {peak:.2f}, settled {grain(settled):.2f}")
         if peak > 6 or grain(first) > grain(settled) + 2:
             raise SystemExit("Check speckles through the trapdoors on the first frames")
+        repeat = max(abs(diagonal_repeat(shot)) for shot in (first, settled))
+        print(f"Diagonal repeat {repeat:.3f}")
+        if repeat > 0.25:
+            raise SystemExit("Check repeating diagonals in the lamp shadow")
+        # Measure changes over several pixels as well as sharp speckles.
+        # Ignore uniform exposure changes between frames.
+        blur = ImageFilter.GaussianBlur(1.5)
+        previous = first.filter(blur)
+        for index in (start + 1, start + 2):
+            current = floor(index).filter(blur)
+            change = ImageStat.Stat(ImageChops.subtract(current, previous, offset=128))
+            flicker = change.stddev[0]
+            print(f"Frame {index} patch flicker {flicker:.2f}")
+            if flicker > 2.0:
+                raise SystemExit("Check flicker in the lamp shadow")
+            if abs(change.mean[0] - 128) > 2.0:
+                raise SystemExit("Lamp brightness jumped while the first samples accumulated")
+            previous = current
         # Both views show white concrete. The ceiling has less falloff
         # towards the left edge, even as the exposure changes.
         def falloff(index):

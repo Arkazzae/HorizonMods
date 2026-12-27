@@ -977,8 +977,11 @@ fill -2 170 -4 -2 170 0 black_concrete
 
 Run `python3 mods/skyreach/shaders/tools/check_lamp_history.py /path/to/turns`
 for both recordings of the white floor. Add `--edge /path/to/planks` for
-the run with ray tracing. The test checks isolated bright pixels on the
-floor after each turn and the contrast across the concrete border.
+the run with ray tracing. Check the floor for diagonal bands both on the
+first frame and nine frames later. The test compares fine detail one
+pixel left and five down, where the old pattern repeated. It also checks
+for flicker across larger patches during the first three frames, isolated
+bright pixels and lost contrast at the concrete border.
 
 ### Stained glass
 
