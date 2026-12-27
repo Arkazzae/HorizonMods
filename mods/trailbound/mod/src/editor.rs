@@ -238,6 +238,7 @@ pub fn tick(h: &mut dyn ClientHost) {
         && h.mod_screen() != Some(MOD_ID)
         && h.mod_screen_open(MOD_ID)
     {
+        crate::grain::prepare_editor(h);
         let mut board = Board::new(p, Options::read(h));
         if let Some(player) = h.local_player() {
             board.inks = chalk::carried_inks(h, player, board.ink);
@@ -411,7 +412,11 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) {
     surface(d, b.layout.pad, b.page.kind >= 3);
     let alpha = chalk::opacity(host);
     b.page.runs(|u, v, n, c| {
-        d.fill(
+        crate::grain::preview(
+            d,
+            u,
+            v,
+            n,
             [
                 x + u as f32 * unit,
                 y + v as f32 * unit,

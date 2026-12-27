@@ -28,8 +28,10 @@ the chalk icon or name, then pick a stick. You can draw with several colors
 before saving. Each color appears once, even if you have several sticks.
 A regular right-click in the world replaces the drawing with a preset.
 
-Chalk picks up the color of the surface underneath. Ordinary chalk dims
-at night and in caves. Glow chalk stays bright in the dark.
+Chalk leaves a grainy stroke that lets the surface show through. The
+editor previews the same grain. From a distance the grain fades so thin
+lines stay legible. Ordinary chalk dims at night and in caves. Glow chalk
+stays bright in the dark.
 
 In **Options → Mods → Trailbound → Config**, adjust **Chalk opacity**
 from 50% to 100% (default 85%). You can also set the stroke width

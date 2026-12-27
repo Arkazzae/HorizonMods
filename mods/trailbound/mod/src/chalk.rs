@@ -25,7 +25,7 @@ pub fn opacity(h: &dyn ClientHost) -> u8 {
     (h.setting_f64("opacity").unwrap_or(DEFAULT_OPACITY) * 255. / 100.).round() as u8
 }
 
-// WorldQuad uses unlit ARGB. Shade ordinary pigments and the sign backing
+// The pipeline uses unlit ARGB. Shade ordinary pigments and the sign backing
 // with local light, leaving glow ink legible even underground.
 fn shade(argb: u32, light: u8) -> u32 {
     let [a, r, g, b] = argb.to_be_bytes();
@@ -622,10 +622,10 @@ fn light_cell(site: &Surface) -> Pos {
         std::array::from_fn(|i| site.pos[i] + n[i])
     }
 }
-fn geometry(m: &Mark, alpha: u8, light: u8) -> Vec<WorldQuad> {
+fn geometry(m: &Mark, alpha: u8, light: u8) -> Vec<PipelineQuad> {
     let mut quads = vec![];
     let (w, h) = m.page.size();
-    let mut rect = |x: usize, y: usize, width: usize, height: usize, col| {
+    let mut rect = |x: usize, y: usize, width: usize, height: usize, col, uv| {
         let pt = |xx, yy| point(&m.site, xx as f64 / w as f64, yy as f64 / h as f64);
         let [a, b, c, d] = [
             pt(x, y),
@@ -633,7 +633,7 @@ fn geometry(m: &Mark, alpha: u8, light: u8) -> Vec<WorldQuad> {
             pt(x + width, y + height),
             pt(x + width, y),
         ];
-        quads.push(WorldQuad::new([a, b, c, d], col, WorldDepth::Tested));
+        quads.push(PipelineQuad::new([a, b, c, d], uv, col));
     };
     // Replace the sign's printed motif with wood before applying freehand strokes.
     if m.site.kind >= 3 {
@@ -644,18 +644,27 @@ fn geometry(m: &Mark, alpha: u8, light: u8) -> Vec<WorldQuad> {
                 w,
                 5,
                 shade([0xff805333, 0xff734527, 0xff633f26][i % 3], light),
+                [[-1., -1.]; 4],
             );
         }
     }
-    m.page
-        .runs(|x, y, len, c| rect(x, y, len, 1, pigment(c, alpha, light)));
+    m.page.runs(|x, y, len, c| {
+        rect(
+            x,
+            y,
+            len,
+            1,
+            pigment(c, alpha, light),
+            crate::grain::uv(x, y, len, 1),
+        )
+    });
     quads
 }
 struct Visible {
     alpha: u8,
     light: u8,
     mark: Mark,
-    quads: Vec<WorldQuad>,
+    quads: Vec<PipelineQuad>,
 }
 static VISIBLE: Mutex<Vec<Visible>> = Mutex::new(Vec::new());
 pub fn reset() {
@@ -705,6 +714,8 @@ pub fn client(h: &dyn ClientHost) {
 }
 pub fn draw(h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
     let Some(cam) = h.camera() else { return };
+    let pipeline = crate::grain::pipeline(h);
+    let mut plain = Vec::new();
     for v in lock(&VISIBLE).iter() {
         let s = &v.mark.site;
         let pos = point(s, 0.5, 0.5);
@@ -712,8 +723,24 @@ pub fn draw(h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
         let dot: f64 = (0..3)
             .map(|i| (cam.position[i] - pos[i]) * NORMALS[s.face as usize][i] as f64)
             .sum();
-        if dot > 0. && e.draw.quads(&v.quads).is_err() {
-            break;
+        if dot <= 0. {
+            continue;
+        }
+        if let Some(pipeline) = pipeline {
+            if e.draw.pipeline_quads(pipeline, &v.quads).is_err() {
+                break;
+            }
+        } else {
+            // Keep marks readable when a resource pack or GPU rejects the shader.
+            plain.clear();
+            plain.extend(
+                v.quads
+                    .iter()
+                    .map(|q| WorldQuad::new(q.corners, q.color, WorldDepth::Tested)),
+            );
+            if e.draw.quads(&plain).is_err() {
+                break;
+            }
         }
     }
 }
@@ -771,7 +798,12 @@ mod tests {
         m.page.stamp(2, 0);
         m.site.kind = 3;
         let quads = geometry(&m, 204, 9);
-        assert!(quads[..6].iter().all(|q| q.color >> 24 == 255));
+        assert!(
+            quads[..6]
+                .iter()
+                .all(|q| q.color >> 24 == 255 && q.uv[0][0] < 0.)
+        );
+        assert!(quads[6..].iter().all(|q| q.uv[0][0] >= 0.));
         assert!(quads[6..].iter().all(|q| q.color >> 24 == 204));
         assert_eq!(light_cell(&m.site), m.site.pos);
     }
