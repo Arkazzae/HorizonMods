@@ -41,9 +41,6 @@ fn terrace(tiles: &Patch, x: f32, z: f32, width: f32) -> Option<Vertex> {
     let own = tiles[1][1];
     let edge_x = x == 0. || x == 1.;
     let edge_z = z == 0. || z == 1.;
-    if own == POST || (edge_x && edge_z) {
-        return None;
-    }
     let corner = |i: usize, j: usize| {
         let h = tiles[j][i]
             .max(tiles[j][i + 1])
@@ -54,7 +51,22 @@ fn terrace(tiles: &Patch, x: f32, z: f32, width: f32) -> Option<Vertex> {
     let [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)];
     let lo = a.min(b).min(c).min(d);
     let hi = a.max(b).max(c).max(d);
-    if hi == 0. || hi == lo {
+    // A snow layer above a solid riser is higher than this whole cell.
+    // Even a notch surrounded on three sides belongs to the same bank.
+    // Its four corners can all be high while the centre block is low.
+    if hi > 1. && (own > 0 || hi < 2.) {
+        let u = smooth(x);
+        let v = smooth(z);
+        let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;
+        let y = mix(mix(a, b, u), mix(c, d, u), v);
+        let dx = mix(a - b, c - d, v) * 6. * x * (1. - x);
+        let dz = mix(a - c, b - d, u) * 6. * z * (1. - z);
+        if own == POST {
+            return Some(around_post(x, y, z, [dx, dz]));
+        }
+        return Some(point(x, y, z, [dx, dz]));
+    }
+    if own == POST || hi == 0. || hi == lo || (edge_x && edge_z) {
         return None;
     }
     let run = own == SNOW
@@ -203,18 +215,7 @@ fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
     }
     let mut y = base + (surface - base) * rim;
     if own == POST {
-        // Keep the centre clear while the drift wraps a lantern or post.
-        let dx = x - 0.5;
-        let dz = z - 0.5;
-        let r = (dx * dx + dz * dz).sqrt();
-        let t = ((r - 0.28) / 0.22).clamp(0., 1.);
-        let mask = smooth(t);
-        let gradient = 6. * t * (1. - t) * y / (0.22 * r.max(0.001));
-        slope = [
-            slope[0] * mask - dx * gradient,
-            slope[1] * mask - dz * gradient,
-        ];
-        y *= mask;
+        return around_post(x, y, z, slope);
     } else if own != 0 && lip < 1. {
         let scale = if own == SNOW { 1. } else { base };
         let rate = scale * 0.5 / width * (1. - smooth((surface - base) * 8.));
@@ -249,6 +250,21 @@ fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
     }
     let y = y.min(surface.max(1.));
     point(x, y, z, slope)
+}
+
+fn around_post(x: f32, y: f32, z: f32, slope: [f32; 2]) -> Vertex {
+    // Keep the centre clear while the drift wraps a lantern or post.
+    let dx = x - 0.5;
+    let dz = z - 0.5;
+    let r = (dx * dx + dz * dz).sqrt();
+    let t = ((r - 0.28) / 0.22).clamp(0., 1.);
+    let mask = smooth(t);
+    let gradient = 6. * t * (1. - t) * y / (0.22 * r.max(0.001));
+    let slope = [
+        slope[0] * mask - dx * gradient,
+        slope[1] * mask - dz * gradient,
+    ];
+    point(x, y * mask, z, slope)
 }
 
 fn point(x: f32, y: f32, z: f32, slope: [f32; 2]) -> Vertex {
@@ -325,7 +341,12 @@ pub fn banks(tiles: Patch, pos: [i32; 2], mut emit: impl FnMut([Vertex; 4])) {
             2 => grid[n][n - k],
             _ => grid[n - k][0],
         };
-        let wall = |v: [f32; 3], h| ([v[0], h, v[2]], [v[if i == 1 { 0 } else { 2 }], 1. - h]);
+        let wall = |v: [f32; 3], h| {
+            (
+                [v[0], h, v[2]],
+                [v[if i == 1 { 0 } else { 2 }], (1f32 - h).max(0.)],
+            )
+        };
         for k in 0..n {
             let (p, _) = edge(k);
             let (q, _) = edge(k + 1);
@@ -541,6 +562,48 @@ mod tests {
                 }
             }
         });
+    }
+
+    #[test]
+    fn thin_snow_on_dirt_hides_the_whole_riser() {
+        for layers in 1..=8 {
+            let tiles = [[8 + layers; 3], [1; 3], [1; 3]];
+            let height = |z| vertex(&tiles, [15, -1], 0.5, z).0[1];
+            assert_eq!(height(0.), 1. + layers as f32 / 8.);
+            assert_eq!(height(1.), 0.125);
+            for k in 0..N {
+                assert!(height(k as f32 / N as f32) > height((k + 1) as f32 / N as f32));
+            }
+        }
+        let notch = [[9; 3], [9, 1, 9], [1; 3]];
+        banks(notch, [0, 0], |face| {
+            assert!(face.iter().all(|(p, _)| p[1] == 1.125));
+        });
+    }
+
+    #[test]
+    fn snowy_grass_notch_joins_the_next_chunk_without_a_crease() {
+        let left = [[1, 9, 9], [1; 3], [1; 3]];
+        let right = [[9, 9, 1], [1; 3], [1; 3]];
+        for k in 0..=N {
+            let z = k as f32 / N as f32;
+            let (p, a) = vertex(&left, [-1, 0], 1., z);
+            let (q, b) = vertex(&right, [0, 0], 0., z);
+            assert_eq!((p[1], a), (q[1], b));
+        }
+    }
+
+    #[test]
+    fn tuft_at_a_snowy_ledge_keeps_the_shared_edge() {
+        let grass = [[9; 3], [1, POST, 1], [1; 3]];
+        let snow = [[9; 3], [1, 1, POST], [1; 3]];
+        for k in 0..=N {
+            let z = k as f32 / N as f32;
+            let (p, a) = vertex(&grass, [0, 0], 0., z);
+            let (q, b) = vertex(&snow, [-1, 0], 1., z);
+            assert_eq!((p[1], a), (q[1], b));
+        }
+        assert_eq!(vertex(&grass, [0, 0], 0.5, 0.5).0[1], 0.);
     }
 
     #[test]

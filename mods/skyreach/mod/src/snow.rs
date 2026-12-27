@@ -156,7 +156,17 @@ impl States {
                         self.height(neighbour)
                     };
                 }
-                self.tile(at(x, 0, z), || at(x, -1, z))
+                let state = at(x, 0, z);
+                let tile = self.tile(state, || at(x, -1, z));
+                // A snowy hillside is usually a thin layer on top of a
+                // solid block. Measure the snow above the riser as well.
+                if tile == -1 && self.soil.get(&state) == Some(&0) {
+                    let cap = self.height(at(x, 1, z));
+                    if cap > 0 && at(0, 1, 0) == self.air {
+                        return 8 + cap;
+                    }
+                }
+                tile
             })
         });
         if !drifts::needs_bank(&heights) {
@@ -271,7 +281,12 @@ impl SectionGeometry for Banks {
                     let support = below;
                     let base = states.tile(state, || support);
                     below = state;
-                    if y < oy && !matches!(base, 0 | SNOW) {
+                    // A layer or a tuft below a snowy ledge can rise
+                    // into the next section by up to one block.
+                    if y < oy
+                        && !matches!(base, 0 | SNOW)
+                        && !(y == oy - 1 && matches!(base, POST | 1..=7))
+                    {
                         continue;
                     }
                     let upper = state == states.air;

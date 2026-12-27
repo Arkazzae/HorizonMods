@@ -130,6 +130,13 @@ Put one, three, five and seven layers in adjacent rows and
 look along the steps with a lantern at one end. Check for holes at corners
 and lighting seams across the banks.
 
+On unmodified terrain at time 3510, look from
+`-184.635 69.30 -225.417 -54.45 30.15`. Thin snow on grass should cover
+the dirt between ledges and wrap around grass tufts. Look from
+`-181 68.65 -229 -19 10` to check for gaps along the slope at eye level.
+These banks change the surface mesh only. The original blocks still
+determine where players can walk.
+
 Check the side profile across the section boundary at Y 176. Run these
 commands in order, waiting for the terrain to update after each one.
 
