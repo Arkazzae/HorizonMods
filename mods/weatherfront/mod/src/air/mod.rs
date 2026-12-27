@@ -65,6 +65,14 @@ impl Air {
             return;
         }
         let half = SIDE as i32 / 2;
+        // Skyreach's filtered 4x4 taps can reach two rows either side of the
+        // player. Start at the first whole row so x wrapping is covered too.
+        // Ordinary travel must not restart the scan and starve distant cells.
+        if self.center.is_none_or(|[x, z]| {
+            !(x - half..x + half).contains(&center[0]) || !(z - half..z + half).contains(&center[1])
+        }) {
+            self.first = column(0, center[1] - 2);
+        }
         for z in center[1] - half..center[1] + half {
             for x in center[0] - half..center[0] + half {
                 if self.center.is_some_and(|[a, b]| {
@@ -225,6 +233,34 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn first_upload_covers_the_local_spline_across_both_wraps() {
+        let mut air = Air::default();
+        for [x, z] in [[-1, 0], [64, -65], [32, -33]] {
+            air.move_to([x, z], 1.);
+            let mut rows = [[-1.; 4]; 8];
+            let mut seen = [false; AREA];
+            for _ in 0..14 {
+                air.send(&mut rows);
+                let first = rows[0][0] as usize - 1;
+                for i in 1..24 {
+                    let slot = (first + i - 1) % AREA;
+                    assert_eq!(rows[i / 4][i % 4] as u32, air.map[slot]);
+                    seen[slot] = true;
+                }
+            }
+            assert_eq!(rows[6..], [[-1.; 4]; 2]);
+            for dz in -2..=2 {
+                for dx in -2..=2 {
+                    assert!(seen[column(x + dx, z + dz)]);
+                }
+            }
+            let next = air.first;
+            air.move_to([x + 1, z - 1], 0.);
+            assert_eq!(air.first, next);
+        }
+    }
+
     #[test]
     fn solver_feeds_every_cell_and_stays_finite() {
         let mut air = Air::default();
