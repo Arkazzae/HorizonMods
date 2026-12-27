@@ -276,6 +276,33 @@ yaw 0 before frame 60. Pass the export directory to the same script
 with `--frames`. The distant horizon should be bright as soon as the
 wall disappears, even while the camera is still in shade.
 
+### Clouds behind a partial roof
+
+Use the same settings, teleport to `0 172 -5` and set
+`horizon-ctl camera pose 0.5 174 -5 0 -20 --fov 70`. This puts the camera
+below the clear weather cloud layer but above the bottom of storm clouds.
+Build a second room and collect screenshots and timings as above.
+
+```mcfunction
+fill -7 170 -7 7 177 9 white_concrete
+fill -6 171 -6 6 176 7 air
+fill -7 178 -7 7 179 9 air
+```
+
+| Scene | Change |
+| --- | --- |
+| high | Leave the roof intact |
+| gate | Set `-2 177 1` through `2 177 5` to red stained glass and the layer immediately above to `oak_fence_gate[facing=north,open=false]` |
+| split | Remove the gates, restore the concrete and cut two openings with `fill -5 175 8 -4 176 9 air` and `fill 4 175 8 5 176 9 air` |
+
+Turn to yaw 180 for a second and return. Capture `split-fast.png` after
+120 ms and `split-return.png` a second later. Run
+`fill -7 170 -7 7 179 9 air` and measure the `exposed` view. Pass this
+series to `check_cloud_view.py --high /path/to/second-room` with RT on
+and off. Both openings should show sky immediately. With a steady camera,
+only the regions around openings need fresh clouds every frame. Moving
+the camera or entering the cloud layer restores full updates.
+
 ### Spray regression
 
 In a disposable test world on seed 24, use a pool with its top water blocks

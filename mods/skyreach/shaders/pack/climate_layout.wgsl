@@ -38,8 +38,9 @@ const C_WATER_LOSS: u32 = 30u; // what a block of water takes away from light, f
 const C_BOUNCE: u32 = 31u;      // light that sunlit snow throws back up, density of the air where it doesn't snow
 const C_EASED: u32 = 32u;      // initialized, underground blend, ground height, local sky access
 const C_DIMENSION_FOG: u32 = 33u; // last atmospheric fog in a custom dimension, zero density resets the blend
-const C_CLOUD_HISTORY: u32 = 34u; // consecutive covered frames
+const C_CLOUD_HISTORY: u32 = 34u; // stable frames and visible tiles, low and high halves
 const C_HORIZON: u32 = 35u;    // outside air seen through a window
+const C_CLOUD_TILES: u32 = 36u;   // last two visibility masks, two halves each
 const C_FLASH: u32 = 44u;      // lightning: the middle of its light in the world, how bright it is now (0 most of the time)
 const C_BOLT: u32 = 45u;       // world y of what it strikes (0: it stays among the clouds), seed, how much of a bolt it shows, brightness of the light a frame ago
 const C_SHADE: u32 = 46u;      // underground: the cast of what is dark, eased; free
@@ -49,3 +50,14 @@ const C_DAMP: u32 = 49u;       // running water next to the camera: world y of i
 const C_CELLS: u32 = 64u;       // the weather the client simulated: 64 x 64 cells, four in a row, packed as they came plus one (0 is "nothing yet")
 const C_LAMPS: u32 = 1088u;     // the lamps nearest to the camera, two rows each, nearest first: place in the world, light level 0-1 (0 ends the list) | colour, how much of it is there: a lamp far away or just found is less
 const LAMPS: u32 = 24u;
+
+// Only mapped weather can hang 24 blocks below the base.
+fn cloud_floor() -> f32 {
+    return climate[C_CLOUDS].x - mix(6.0, HANGS, climate[C_CLOUD_FROM].w);
+}
+
+// One bit per tile, rows running from top to bottom.
+fn sky_tile(uv: vec2<f32>) -> u32 {
+    let tile = min(vec2<u32>(uv * vec2<f32>(8.0, 4.0)), vec2<u32>(7u, 3u));
+    return 1u << (tile.y * 8u + tile.x);
+}

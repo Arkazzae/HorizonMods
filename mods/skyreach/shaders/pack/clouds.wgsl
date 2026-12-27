@@ -158,7 +158,7 @@ fn clouds(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dithe
     let layer = climate[C_CLOUDS];
     if layer.z <= 0.0 { return seen; }
     let up = select(direction.y, 1e-4, abs(direction.y) < 1e-4);
-    let a = (layer.x - mix(6.0, 24.0, climate[C_CLOUD_FROM].w) - origin.y) / up;
+    let a = (cloud_floor() - origin.y) / up;
     let b = (layer.x + layer.y - origin.y) / up;
     let near = max(min(a, b), 0.0);
     let far = min(max(a, b), min(reach, CLOUD_REACH));

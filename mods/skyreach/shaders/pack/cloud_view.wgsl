@@ -22,7 +22,10 @@ fn compute(input: ComputeInput) {
     // Cycle whole workgroups so the expensive march stays coherent. The
     // five-frame rotation visits every phase of the 64-frame jitter.
     const interval = 5u;
-    let covered = climate[C_CLOUD_HISTORY].x >= 8.0;
+    let history = climate[C_CLOUD_HISTORY];
+    let visible = u32(history.y) | (u32(history.z) << 16u);
+    let center = vec2<f32>(texel / 8u * 8u + 4u) / vec2<f32>(size);
+    let covered = history.x >= 8.0 && (visible & sky_tile(center)) == 0u;
     if covered && (texel.x / 8u + 2u * (texel.y / 8u) + frame.frame_index) % interval != 0u {
         textureStore(cloud_view, vec2<i32>(texel), textureLoad(cloud_view_previous, vec2<i32>(texel), 0));
         return;

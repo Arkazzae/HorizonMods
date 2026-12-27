@@ -49,6 +49,32 @@ def check_reveal(folder):
             raise SystemExit(f"Missing or unstable sky in {first}")
 
 
+def check_high_room(folder):
+    # The camera is above the lowest possible storm cloud but below
+    # fair-weather clouds. A roof should still save work here.
+    high = measure(folder, "high")
+    gate = measure(folder, "gate")
+    split = measure(folder, "split")
+    if high <= 0 or high > 0.75 * gate:
+        raise SystemExit("Full cloud updates continued behind a solid roof")
+    if split <= high:
+        raise SystemExit("Both side openings were treated as a solid wall")
+
+    exposed = measure(folder, "exposed")
+    if min(gate, split) >= exposed * 0.9:
+        raise SystemExit("Small openings still cost as much as the entire sky")
+
+    # The two bright gaps are on opposite sides of the screen.
+    for box in ((616, 602, 664, 651), (1064, 602, 1112, 651)):
+        def blue(name):
+            return ImageStat.Stat(patch(folder / f"{name}.png", box, "RGB")).mean[2]
+
+        values = [blue(name) for name in ("split", "split-fast", "split-return")]
+        print(f"Window at {box[0]}, blue", *map(round, values))
+        if min(values) < 150 or max(values) - min(values) > 30:
+            raise SystemExit("Missing or unstable sky through a side opening")
+
+
 def check_horizon(folder):
     frames = sorted(folder.glob("frame_*.png"))
     if len(frames) != 76:
@@ -78,13 +104,16 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", type=Path, help="timings and screenshots at each opening")
     parser.add_argument("--reveal", type=Path, help="paired early and settled views")
+    parser.add_argument("--high", type=Path, help="timings and openings in the high room")
     parser.add_argument("--frames", type=Path, help="60 FPS horizon export")
     args = parser.parse_args()
-    if not (args.folder or args.reveal or args.frames):
-        parser.error("Provide timings, --reveal or --frames")
+    if not (args.folder or args.reveal or args.frames or args.high):
+        parser.error("Provide timings, --reveal, --high or --frames")
     if args.folder:
         check(args.folder)
     if args.reveal:
         check_reveal(args.reveal)
+    if args.high:
+        check_high_room(args.high)
     if args.frames:
         check_horizon(args.frames)

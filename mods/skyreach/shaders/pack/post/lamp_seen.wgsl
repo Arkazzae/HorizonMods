@@ -39,6 +39,12 @@ fn measure_drop(uv: vec2<f32>) {
     atomicMax(&lamp_seen[cell + FALL_AREA], ((65535u - height) << 16u) | light);
 }
 
+fn mark_sky(uv: vec2<f32>) {
+    if climate[C_CLOUD_HISTORY].x > 0.0 {
+        atomicOr(&lamp_seen[SKY_IN_VIEW], sky_tile(uv));
+    }
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let uv0 = (vec2<f32>(input.cell.xy) + 0.5) / vec2<f32>(input.size.xy);
@@ -53,18 +59,18 @@ fn compute(input: ComputeInput) {
     // A window can show the sky even when the camera receives no skylight.
     // Reuse the moving screen samples and err on the side of keeping clouds.
     if !surface.present || translucent_surface_at(texel).present {
-        if frame.eye_light.y < 0.6 { atomicStore(&lamp_seen[SKY_IN_VIEW], 1u); }
+        mark_sky(uv);
         return;
     }
     let center = (vec2<f32>(texel) + 0.5) / frame.resolution;
     let depth = depth_at(center);
     if depth <= 0.0 {
-        atomicStore(&lamp_seen[SKY_IN_VIEW], 1u);
+        mark_sky(uv);
         return;
     }
     let position = view_position(center - frame.jitter * vec2<f32>(0.5, -0.5), depth);
-    if frame.eye_light.y < 0.6 && dot(position, position) > 24.0 * 24.0 {
-        atomicStore(&lamp_seen[SKY_IN_VIEW], 1u);
+    if dot(position, position) > 24.0 * 24.0 {
+        mark_sky(uv);
     }
     // Half a block towards the camera would leave the glowing block; a hair into it stays inside.
     let inside = position * 1.0005 + frame.camera_position;
