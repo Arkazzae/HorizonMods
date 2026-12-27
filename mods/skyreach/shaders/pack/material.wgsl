@@ -1,8 +1,6 @@
 // Terrain: warm lamps against cold ambient light, soft snow, ice, crystals, plants, string lights and syrup. Water is in
 // water.wgsl.
 
-override snow_sparkle: bool = true;
-
 fn world(position: vec3<f32>) -> vec3<f32> {
     return position + frame.camera_position;
 }
@@ -16,38 +14,6 @@ fn glow_mask(input: MaterialInput, floor_level: f32) -> f32 {
     let c = input.albedo.rgb;
     let brightness = 0.5 * (luma(c) + max(c.r, max(c.g, c.b)));
     return smoothstep(floor_level, floor_level + 0.22, brightness);
-}
-
-// Glints of single crystals: every sixteenth of a block has its own tilt and flashes when it mirrors the light at you.
-fn glints(position: vec3<f32>, normal: vec3<f32>, light_from: vec3<f32>) -> f32 {
-    let distance = length(position);
-    if !snow_sparkle || distance > 26.0 { return 0.0; }
-    let cell = floor((world(position) - normal * 0.01) * 16.0);
-    let tilt = hash33(cell) * 2.0 - 1.0;
-    let mirror = normalize(normal + tilt * 0.85);
-    let halfway = normalize(light_from - position / max(distance, 1e-3));
-    // Up close a sixteenth of a block is a big square, and a crystal should stay a point.
-    let inside = abs(fract((world(position) - normal * 0.01) * 16.0) - 0.5) * (1.0 - abs(normal));
-    let point = step(max(inside.x, max(inside.y, inside.z)), clamp(distance * 0.035, 0.09, 0.5));
-    return point * smoothstep(0.993, 0.9995, dot(mirror, halfway)) * (1.0 - smoothstep(14.0, 26.0, distance));
-}
-
-// Wind lays snow in long low ridges. Tilts the top of the snow by them, a sixteenth of a block at a time; `w` is how high
-// the place lies between 0 and 1.
-fn drifted(position: vec3<f32>) -> vec4<f32> {
-    let near = smoothstep(56.0, 16.0, length(position));
-    if near <= 0.0 { return vec4<f32>(0.0, 1.0, 0.0, 0.5); }
-    let p = (floor(world(position).xz * 16.0) + 0.5) / 16.0;
-    // Along and across the usual wind.
-    let at = vec2<f32>(dot(p, vec2<f32>(0.943, 0.333)) / 46.0, dot(p, vec2<f32>(-0.333, 0.943)) / 17.0);
-    let e = 0.012;
-    let here = textureSampleLevel(noise, noise_sampler, at, 0.0).rg;
-    let along = textureSampleLevel(noise, noise_sampler, at + vec2<f32>(e, 0.0), 0.0).rg;
-    let across = textureSampleLevel(noise, noise_sampler, at + vec2<f32>(0.0, e), 0.0).rg;
-    let mixed = vec2<f32>(0.6, 0.4);
-    let slope = vec2<f32>(dot(along - here, mixed), dot(across - here, mixed)) * near * vec2<f32>(2.2, 4.0);
-    let tilt = vec2<f32>(slope.x * 0.943 - slope.y * 0.333, slope.x * 0.333 + slope.y * 0.943);
-    return vec4<f32>(normalize(vec3<f32>(-tilt.x, 1.0, -tilt.y)), mix(0.5, dot(here, mixed), near));
 }
 
 // The share of `lit` that keeps a shining surface under the top of the film curve: a soft shoulder on how many times
@@ -191,18 +157,6 @@ fn material(input: MaterialInput) -> Surface {
     let occlusion = max(tint.r, max(tint.g, tint.b));
     var albedo = input.albedo.rgb * tint / max(occlusion, 1e-3);
 
-    var soft = 0.0;
-    if id == M_SNOW { soft = 0.45; }
-    if id == M_PLANT || id == M_LEAVES || id == M_GLOW_PLANT { soft = 0.7; }
-    var leaning = normal;
-    var ridge = 0.5;
-    if id == M_SNOW && normal.y > 0.99 {
-        let drift = drifted(input.position);
-        leaning = drift.xyz;
-        ridge = drift.w;
-    }
-    let light = lit_relief(input.position, normal, leaning, input.light, occlusion, soft, input.screen, 0.0);
-    var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
     let distance = length(input.position);
     let view = -input.position / max(distance, 1e-3);
     var alpha = input.albedo.a;
@@ -214,7 +168,45 @@ fn material(input: MaterialInput) -> Surface {
         ice = ice_sheet(input, view, normal, ice_sky);
         albedo = ice.color;
         alpha = select(1.0, mix(0.84, 1.0, ice.alpha), input.translucent);
-    } else if id == M_ICE {
+    }
+
+    // Snowy grass shares its sprite with dirt. On ice, follow the drift mask down to the cracks.
+    let cover = select(ice.snow, smoothstep(0.45, 0.75, luma(input.albedo.rgb)), id == M_SNOW);
+    var soft = 0.45 * cover;
+    if id == M_PLANT || id == M_LEAVES || id == M_GLOW_PLANT { soft = 0.7; }
+    var leaning = normal;
+    var ridge = 0.5;
+    var levels = input.light;
+    let bank = id == M_SNOW && snow_bank(input.shaded_tint.rgb);
+    if id == M_SNOW && (normal.y > 0.99 || bank) {
+        let drift = drifted(input.position);
+        leaning = drift.xyz;
+        ridge = drift.w;
+        if bank {
+            let red = round(pow(input.shaded_tint.r, 1.0 / 2.2) * 255.0);
+            levels.x = saturate(levels.x + clamp(red - 224.0, 0.0, 15.0) / 240.0);
+            leaning = normalize(bank_normal(input) + drift.xyz - vec3<f32>(0.0, 1.0, 0.0));
+            albedo = vec3<f32>(0.90, 0.94, 0.98);
+            if input.translucent {
+                let p = world(input.position);
+                let fringe = snow_noise(p.xz * 0.64).g;
+                let depth = fract(p.y + snow_drop(input.shaded_tint.g) + 0.001);
+                alpha = smoothstep(0.0, 0.05 + 0.09 * fringe, depth);
+            }
+        }
+    }
+    if cover > 0.0 && snow_relief > 0.0 {
+        let powder = snow_surface(input, select(normal, leaning, bank), view, distance, cover);
+        if id == M_SNOW {
+            let hollow = min(0.52, 1.0 - saturate(leaning.y));
+            albedo *= mix(vec3<f32>(1.0), vec3<f32>(0.79, 0.89, 1.0) - hollow * vec3<f32>(0.45, 0.37, 0.23), cover * min(snow_relief, 1.0));
+        }
+        leaning = normalize(leaning + powder.tilt);
+        albedo *= powder.tint;
+    }
+    let light = lit_relief(input.position, select(normal, leaning, bank), leaning, levels, occlusion, soft, input.screen, 0.0);
+    var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
+    if id == M_ICE && !sheet {
         if normal.y < -0.5 {
             albedo = mix(vec3<f32>(0.12, 0.32, 0.40), floe_below(input), ice_sky);
         } else {
@@ -266,14 +258,13 @@ fn material(input: MaterialInput) -> Surface {
         color += lamp_glare(input.position, polished, view, input.light.x, mix(0.30, 0.13, still)) * wet;
     }
 
-    if id == M_SNOW {
-        // Snowy grass has dirt on the same texture, so only white texels sparkle.
-        let white = smoothstep(0.45, 0.75, luma(input.albedo.rgb));
-        let bright = (climate[C_LIGHT].rgb * smoothstep(0.3, 0.9, input.light.y) * 0.10 + light.direct * 0.8) * white;
-        color += white * glints(input.position, normal, climate[C_LIGHT_FROM].xyz) * (bright * 2.4 + climate[C_SKY_LIGHT].rgb * input.light.y * 0.7);
-        if input.light.x > 0.3 {
+    if cover > 0.0 && snow_sparkle {
+        let crystal_face = select(normal, vec3<f32>(0.0, 1.0, 0.0), bank);
+        let bright = (climate[C_LIGHT].rgb * smoothstep(0.3, 0.9, input.light.y) * 0.10 + light.direct * 0.8) * cover;
+        color += cover * glints(input.position, crystal_face, climate[C_LIGHT_FROM].xyz) * (bright * 2.4 + climate[C_SKY_LIGHT].rgb * input.light.y * 0.7);
+        if levels.x > 0.3 {
             // Lamps close by make the snow glitter too, from above.
-            color += glints(input.position, normal, normalize(vec3<f32>(0.3, 1.0, 0.2))) * lamp_light(input.position, input.light.x) * 0.5 * white;
+            color += glints(input.position, crystal_face, normalize(vec3<f32>(0.3, 1.0, 0.2))) * lamp_light(input.position, levels.x) * 0.5 * cover;
         }
     }
 
@@ -356,7 +347,7 @@ fn material(input: MaterialInput) -> Surface {
     // For the passes that come after: what glows is a lamp for lamp_seen.wgsl, and what shines mirrors the picture in
     // compose.wgsl.
     // A zero emission nibble leaves the high bits free for block light.
-    var shining = round(saturate(input.light.x) * 255.0) * 16.0;
+    var shining = round(saturate(levels.x) * 255.0) * 16.0;
     if input.emission > 0.0 && max(glow.r, max(glow.g, glow.b)) >= 0.02 {
         shining = lamp_data(input, albedo);
     }
@@ -367,7 +358,7 @@ fn material(input: MaterialInput) -> Surface {
     if input.fluid == 2u && abs(input.normal.y) < 0.35 {
         set_surface(input.normal, 0.063, shining);
     } else {
-        set_surface(slanted, smooth_as, shining);
+        set_surface(select(slanted, leaning, bank), smooth_as, shining);
     }
 
     return Surface(vec4<f32>(fogged_lamp(color, glow, input.position), alpha));

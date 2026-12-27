@@ -17,6 +17,14 @@ It leaves world generation, game rules and server saves alone.
   explicit Ray Tracing setting selects the ray-traced variant on startup.
   The pack needs a GPU with independent blending. If Horizon refuses the
   pack, you can still use the LOD controls.
+- **Snow fluff** in Lighting and water adjusts the soft shading and grain
+  on snow, powder snow and the snowy parts of ice. **Snow sparkle** controls
+  individual crystals. The native mod builds rounded banks along layer
+  changes and full snow blocks, even when the shader pack is off. They
+  taper onto neighbouring full top faces. The pack fades the thin edge
+  into terrain and lowers it onto flat paths and slabs. Irregular shapes
+  such as stairs can still have exposed edges. Collision, targeting and
+  the actual layer count stay vanilla.
 - Custom dimensions use their own fog, ambient light and sky type.
   An open Overworld sky supports clouds and the day cycle. End skies
   give diffuse light without solar shadows. A roofed world keeps its
@@ -82,6 +90,45 @@ View a lava stream from the front and from above. The folds should move
 downhill and continue into the pool. Check both faces of an outside
 corner, then watch the crust turn on the level surface. Place magma blocks
 and a campfire nearby to check that neither takes on the flowing pattern.
+
+### Snow banks
+
+Use a disposable Overworld on seed 24 with the native mod, the default pack
+settings and a hidden HUD. Set clear weather, freeze time and use spectator
+mode. Stand at (0.5, 172, -5.5) and let the chunks load. These commands
+replace blocks in the test area.
+
+```mcfunction
+time set 9950
+fill -23 169 -19 23 171 24 minecraft:snow_block
+fill -16 172 -14 16 178 19 minecraft:air
+```
+
+Capture 1728 × 972 screenshots with a vertical field of view of 70. Save
+`top.png` at camera pose `0.5 176 -4.5 0 90` and `shift.png` at
+`1 176 -4.5 0 90`. The detail should follow the ground during the move.
+
+```mcfunction
+time set 10000
+fill -14 171 -14 14 171 19 minecraft:grass_block
+fill -1 172 0 0 172 0 minecraft:snow_block
+```
+
+Set the camera to `0 175 -4 0 32`. Save `pair.png`, run
+`setblock 0 172 0 minecraft:air`, wait two seconds and save `single.png`.
+The original pair crosses a section boundary. The remaining block should
+have a rounded skirt fading into grass on the newly exposed side.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_snow.py /path/to/screenshots
+```
+
+Repeat with RT on and off. Check the same edge on planks, stone, a top
+slab and glass. Look at a path and a bottom slab from the side to check
+that the snow meets the lower surface without a gap.
+Put one, three, five and seven layers in adjacent rows and
+look along the steps with a lantern at one end. Check for holes at corners
+and lighting seams across the banks.
 
 ### Dimension changes
 

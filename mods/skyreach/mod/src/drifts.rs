@@ -1,0 +1,326 @@
+// Heights are eighths of a block. 0 is a non-snow floor, -1 an
+// obstruction or a drop and SNOW the top of a full snow block.
+pub const SNOW: i8 = -2;
+// An upright fitting with at least a quarter block of clearance on each side.
+pub const POST: i8 = -3;
+pub type Patch = [[i8; 3]; 3];
+pub type Vertex = ([f32; 3], [f32; 2]);
+const N: usize = 8;
+pub const MAX_FACES: u32 = (N * N) as u32;
+
+pub fn needs_bank(tiles: &Patch) -> bool {
+    let own = tiles[1][1];
+    tiles
+        .iter()
+        .flatten()
+        .any(|&h| h > own.max(0) || (h != own && (own > 0 || own == SNOW && h == -1)))
+}
+
+fn smooth(t: f32) -> f32 {
+    let v = t.clamp(0., 1.);
+    v * v * (3. - 2. * v)
+}
+
+fn vertex(tiles: &Patch, [wx, wz]: [i32; 2], x: f32, z: f32) -> Vertex {
+    let own = tiles[1][1];
+    let base = f32::from(own.max(0)) / 8.;
+    // Keep the wind phase identical on the two sides of a section seam.
+    let phase = |block: i32, t: f32| {
+        ((block.rem_euclid(4096) as f32 + t) % 4096.) * std::f32::consts::TAU / 4096.
+    };
+    let u = phase(wx, x);
+    let v = phase(wz, z);
+    let wind = (u * 517. + v * 221.).sin() * (v * 763. - u * 359.).cos();
+    let width = 0.88 + 0.11 * wind;
+    let mut surface = base;
+    let mut slope = [0., 0.];
+    let mut rim = 1f32;
+    let mut lip = 1f32;
+    let mut outward = [0., 0.];
+    for (j, row) in tiles.iter().enumerate() {
+        for (i, &height) in row.iter().enumerate() {
+            if height == own {
+                continue;
+            }
+            let dx = [x, 0., x - 1.][i];
+            let dz = [z, 0., z - 1.][j];
+            let d = (dx * dx + dz * dz).sqrt();
+            if height == -1 || (own > 0 && height.max(0) < own) {
+                if height == -1 {
+                    rim = rim.min(smooth(d / 0.29));
+                }
+                if d < lip {
+                    lip = d;
+                    outward = if d > 0. {
+                        [-dx / d, -dz / d]
+                    } else {
+                        [i as f32 - 1., j as f32 - 1.]
+                    };
+                }
+                continue;
+            }
+            // Distance to the footprint rounds a convex corner in both axes.
+            // Absolute heights keep the same envelope on either side of a step.
+            let step = f32::from(height.max(0)) / 8.;
+            let t = d / width;
+            // Hermite profile with a sloping upper end. The crown on the
+            // block above continues this tangent across the join.
+            if t >= 1. {
+                continue;
+            }
+            let h = step * (1. - t).powi(2) * (1. + 1.5 * t);
+            if h > surface {
+                surface = h;
+                let rate = step * (1. - t) * (0.5 + 4.5 * t) / width;
+                let direction = if d > 0. {
+                    [dx / d, dz / d]
+                } else {
+                    [1. - i as f32, 1. - j as f32]
+                };
+                slope = direction.map(|k| k * rate);
+            }
+        }
+    }
+    let mut y = base + (surface - base) * rim;
+    if own == POST {
+        // Keep the centre clear while the drift wraps a lantern or post.
+        let dx = x - 0.5;
+        let dz = z - 0.5;
+        let r = (dx * dx + dz * dz).sqrt();
+        let t = ((r - 0.28) / 0.22).clamp(0., 1.);
+        let mask = smooth(t);
+        let gradient = 6. * t * (1. - t) * y / (0.22 * r.max(0.001));
+        slope = [
+            slope[0] * mask - dx * gradient,
+            slope[1] * mask - dz * gradient,
+        ];
+        y *= mask;
+    } else if own != 0 && lip < 1. {
+        let scale = if own == SNOW { 1. } else { base };
+        let rate = scale * 0.5 / width * (1. - smooth((surface - base) * 8.));
+        let tilt = rate * (1. - lip) * (1. - 3. * lip);
+        for i in 0..2 {
+            slope[i] += tilt * outward[i];
+        }
+        y += rate * lip * (1. - lip).powi(2);
+    }
+    // A vertex at a four-way junction belongs to four meshes. Pick its
+    // tangent from the same four cells even when two crests have equal height.
+    if (x == 0. || x == 1.) && (z == 0. || z == 1.) {
+        let i = x as usize;
+        let j = z as usize;
+        let high = |h: i8| {
+            if own == SNOW && lip == 0. && surface == 0. {
+                if h == SNOW { 1. } else { 0. }
+            } else {
+                f32::from(h.max(0)) / 8.
+            }
+        };
+        let [a, b, c, d] = [
+            tiles[j][i],
+            tiles[j][i + 1],
+            tiles[j + 1][i],
+            tiles[j + 1][i + 1],
+        ]
+        .map(high);
+        let k = 0.25 / width;
+        slope = [(a + c - b - d) * k, (a + b - c - d) * k];
+    }
+    let y = y.min(1.);
+    // The snow shader works in world space, leaving both sprite UVs
+    // available for the horizontal components of a smooth unit normal.
+    let scale = 0.5 / (1. + slope[0] * slope[0] + slope[1] * slope[1]).sqrt();
+    ([x, y, z], slope.map(|n| 0.5 + n * scale))
+}
+
+// Reserve the fine grid for high banks. A dusting needs only four
+// quads. Constrain shared edges to the coarser of the two profiles.
+fn resolution(height: i8) -> usize {
+    match height {
+        ..=1 => 2,
+        2..=4 => 4,
+        _ => N,
+    }
+}
+
+pub fn banks(tiles: Patch, pos: [i32; 2], mut emit: impl FnMut([Vertex; 4])) {
+    let base = f32::from(tiles[1][1].max(0)) / 8.;
+    let density = |i: usize, j: usize| {
+        let mut high = 0;
+        for (z, row) in tiles.iter().enumerate() {
+            for (x, &h) in row.iter().enumerate() {
+                if x.abs_diff(i) <= 1 && z.abs_diff(j) <= 1 {
+                    high = high.max(if h == SNOW { 4 } else { h });
+                }
+            }
+        }
+        resolution(high)
+    };
+    let n = density(1, 1);
+    let mut grid = [[([0.; 3], [0.; 2]); N + 1]; N + 1];
+    for (z, row) in grid.iter_mut().enumerate().take(n + 1) {
+        for (x, v) in row.iter_mut().enumerate().take(n + 1) {
+            *v = vertex(&tiles, pos, x as f32 / n as f32, z as f32 / n as f32);
+        }
+    }
+    for (a, b) in [(0, 1), (2, 1), (1, 0), (1, 2)] {
+        let step = n / density(a, b);
+        if step <= 1 {
+            continue;
+        }
+        let point = |t| {
+            (
+                if a == 1 { t } else { a * n / 2 },
+                if b == 1 { t } else { b * n / 2 },
+            )
+        };
+        for k in 1..n {
+            if k % step == 0 {
+                continue;
+            }
+            let (x, z) = point(k);
+            let (x0, z0) = point(k - k % step);
+            let (x1, z1) = point(k - k % step + step);
+            let (p, u) = grid[z0][x0];
+            let (q, v) = grid[z1][x1];
+            let t = (k % step) as f32 / step as f32;
+            grid[z][x].0[1] = p[1] + (q[1] - p[1]) * t;
+            grid[z][x].1 = std::array::from_fn(|i| u[i] + (v[i] - u[i]) * t);
+        }
+    }
+    for z in 0..n {
+        for x in 0..n {
+            let mut face = [
+                grid[z][x],
+                grid[z + 1][x],
+                grid[z + 1][x + 1],
+                grid[z][x + 1],
+            ];
+            // Both triangles must include a raised corner to avoid z-fighting.
+            if let Some(first) = face.iter().position(|(p, _)| p[1] > base + 0.0005) {
+                face.rotate_left(first);
+                emit(face);
+            }
+        }
+    }
+}
+
+// SectionQuad stores light in whole levels. Keep the fractional
+// part in the low nibble of the red tint for the material shader.
+pub fn lamplight(samples: &[[f32; 3]; 3], x: f32, z: f32) -> (u8, u8) {
+    let pick = |p: f32| ((p + 0.5) as usize, (p + 0.5).fract());
+    let (i, u) = pick(x);
+    let (j, v) = pick(z);
+    let row = |r: usize| samples[r][i] * (1. - u) + samples[r][i + 1] * u;
+    let level = (row(j) * (1. - v) + row(j + 1) * v).clamp(0., 15.);
+    let fixed = (level * 16.).round() as u8;
+    (fixed >> 4, fixed & 15)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snow_wraps_the_foot_of_a_lantern() {
+        let tiles = [[8; 3], [0, POST, 0], [0; 3]];
+        assert_eq!(vertex(&tiles, [0, 0], 0.5, 0.).0[1], 1.);
+        assert_eq!(vertex(&tiles, [0, 0], 0.5, 0.5).0[1], 0.);
+    }
+
+    #[test]
+    fn neighbouring_banks_agree_on_lamplight() {
+        let a = [[14., 13., 12.]; 3];
+        let b = [[13., 12., 11.]; 3];
+        assert_eq!(lamplight(&a, 1., 0.5), (12, 8));
+        assert_eq!(lamplight(&a, 1., 0.5), lamplight(&b, 0., 0.5));
+    }
+
+    #[test]
+    fn thin_cover_uses_fewer_faces_and_joins_a_finer_grid() {
+        let coarse = [[1; 3], [0; 3], [0; 3]];
+        let fine = [[8, 1, 1], [0; 3], [0; 3]];
+        let mut count = 0;
+        let mut seam = [0f32; 3];
+        banks(coarse, [0, 0], |face| {
+            count += 1;
+            for ([x, y, z], _) in face {
+                if x == 0. {
+                    seam[(z * 2.) as usize] = y;
+                }
+            }
+        });
+        assert_eq!(count, 4);
+        assert!(seam[0] > seam[1] && seam[1] > seam[2]);
+        banks(fine, [-1, 0], |face| {
+            for ([x, y, z], _) in face {
+                if x == 1. {
+                    let i = if z < 0.5 { 0 } else { 1 };
+                    let t = z * 2. - i as f32;
+                    assert!((y - (seam[i] * (1. - t) + seam[i + 1] * t)).abs() < 1e-6);
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn full_step_reaches_the_crown_and_rounds_both_corners() {
+        let bank = [[8; 3], [SNOW; 3], [SNOW; 3]];
+        let top = [[SNOW; 3], [SNOW; 3], [-1; 3]];
+        let (p, n) = vertex(&bank, [0, 0], 0.5, 0.);
+        let (q, m) = vertex(&top, [0, -1], 0.5, 1.);
+        assert_eq!(p[1], 1. + q[1]);
+        assert_eq!(n, m);
+        assert!(vertex(&top, [0, -1], 0.5, 0.75).0[1] > 0.05);
+        assert!(!needs_bank(&[[1; 3]; 3]));
+        assert!(needs_bank(&top));
+    }
+
+    #[test]
+    fn level_full_blocks_need_no_extra_faces() {
+        banks([[0; 3]; 3], [0, 0], |_| panic!("unexpected quad"));
+    }
+
+    #[test]
+    fn all_layer_steps_reach_the_upper_surface() {
+        for low in 0..8 {
+            for high in low + 1..=8 {
+                let mut peak = 0f32;
+                banks([[high; 3], [low; 3], [low; 3]], [-16, 15], |face| {
+                    let [(a, _), (b, _), (c, _), _] = face;
+                    assert!((b[2] - a[2]) * (c[0] - a[0]) > (b[0] - a[0]) * (c[2] - a[2]));
+                    assert!(a[1] > low as f32 / 8.);
+                    for ([x, y, z], [u, v]) in face {
+                        assert!([x, y, z, u, v].into_iter().all(|n| (0.0..=1.).contains(&n)));
+                        assert!(y >= low as f32 / 8.);
+                        peak = peak.max(y);
+                    }
+                });
+                assert!(peak >= high as f32 / 8. && peak <= (high as f32 / 8. + 0.14).min(1.));
+            }
+        }
+    }
+
+    #[test]
+    fn changing_ledge_height_matches_across_section_boundary() {
+        let left = [[4, 4, 3], [2; 3], [2; 3]];
+        let right = [[4, 3, 3], [2; 3], [2; 3]];
+        for k in 0..=N {
+            let z = k as f32 / N as f32;
+            let (a, na) = vertex(&left, [15, 0], 1., z);
+            let (b, nb) = vertex(&right, [16, 0], 0., z);
+            assert_eq!((a[1], na), (b[1], nb));
+        }
+    }
+
+    #[test]
+    fn powder_wraps_a_diagonal_corner_but_stops_at_bare_ground() {
+        let mut tiles = [[2; 3]; 3];
+        tiles[0][0] = 4;
+        let y = |p: &Patch, x, z| vertex(p, [0, 0], x, z).0[1];
+        assert!(y(&tiles, 0., 0.) >= 0.5);
+        assert!(y(&tiles, 0.25, 0.25) > y(&tiles, 0.75, 0.75));
+        tiles[1][0] = -1;
+        assert_eq!(y(&tiles, 0., 0.25), 0.25);
+    }
+}

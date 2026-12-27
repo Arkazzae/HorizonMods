@@ -4,6 +4,13 @@
 override waving: bool = true;
 
 fn vertex(input: VertexInput) -> vec3<f32> {
+    // Section meshes cannot place a vertex below their lowest plane.
+    // Lower the thin fringe here, also when the path spans two sections.
+    if input.material == M_SNOW && snow_bank(input.shaded_tint.rgb) {
+        let y = fract(input.position.y + frame.camera_position.y + 0.001);
+        let fall = snow_drop(input.shaded_tint.g) * (1.0 - smoothstep(0.002, 0.12, y));
+        return input.position - vec3<f32>(0.0, fall, 0.0);
+    }
     if !waving { return input.position; }
     let p = input.position + frame.camera_position;
     if input.fluid == 2u {

@@ -1,7 +1,9 @@
 mod client_config;
+mod drifts;
 mod lod;
 mod pack;
 mod shape;
+mod snow;
 
 pub use shape::{Silhouette, shape_word};
 
@@ -49,7 +51,16 @@ impl Hooks for Skyreach {
         client_config::sync(host, event.mod_id, settings(), Some(event.key));
     }
 
+    fn add_section_geometry(
+        &self,
+        _: &RegistrationContext,
+        event: &mut mod_api::AddSectionGeometryEvent<'_>,
+    ) {
+        event.renderers.register(std::sync::Arc::new(snow::Banks));
+    }
+
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        snow::setup(host);
         let read = |name: &str| {
             let id = Identifier::parse(&format!("skyreach:{name}")).ok()?;
             host.resource(PackType::ClientResources, &id)

@@ -31,6 +31,16 @@ const M_GREEN_WALL: u32 = 30u;
 const M_WHITE_WALL: u32 = 31u;
 const M_WOOD: u32 = 32u;
 
+// A bank has a blue tint. Its green byte carries the drop to the
+// supporting surface in sixteenths of a block (see snow.rs).
+fn snow_bank(tint: vec3<f32>) -> bool {
+    return tint.b > 0.99 && tint.r < 0.93 && tint.g > 0.88;
+}
+
+fn snow_drop(green: f32) -> f32 {
+    return clamp(250.0 - round(pow(green, 1.0 / 2.2) * 255.0), 0.0, 8.0) / 16.0;
+}
+
 // The number whose look a surface has. Moss blocks are plain ground, they only must not be taken for leaves.
 fn looks_like(material: u32) -> u32 {
     switch material {

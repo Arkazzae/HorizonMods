@@ -1,0 +1,84 @@
+override snow_sparkle: bool = true;
+override snow_relief: f32 = 1.0;
+
+// Glints of single crystals: every sixteenth of a block has its own tilt and flashes when it mirrors the light at you.
+fn glints(position: vec3<f32>, normal: vec3<f32>, light_from: vec3<f32>) -> f32 {
+    let distance = length(position);
+    if !snow_sparkle || distance > 26.0 { return 0.0; }
+    let cell = floor((world(position) - normal * 0.01) * 16.0);
+    let tilt = hash33(cell) * 2.0 - 1.0;
+    let mirror = normalize(normal + tilt * 0.85);
+    let halfway = normalize(light_from - position / max(distance, 1e-3));
+    // Up close a sixteenth of a block is a big square, and a crystal should stay a point.
+    let inside = abs(fract((world(position) - normal * 0.01) * 16.0) - 0.5) * (1.0 - abs(normal));
+    let radius = clamp(distance * 0.035, 0.10, 0.48);
+    let point = (1.0 - smoothstep(0.25 * radius, radius, length(inside))) * select(1.0, 0.25, reduced_flashing);
+    return point * smoothstep(0.993, 0.9995, dot(mirror, halfway)) * (1.0 - smoothstep(14.0, 26.0, distance));
+}
+
+// Wind lays snow in long low ridges. Tilts the top of the snow by them; `w` is how high
+// the place lies between 0 and 1.
+fn drifted(position: vec3<f32>) -> vec4<f32> {
+    let near = 1.0 - smoothstep(16.0, 56.0, length(position));
+    if near <= 0.0 { return vec4<f32>(0.0, 1.0, 0.0, 0.5); }
+    let p = world(position).xz;
+    // Along and across the usual wind.
+    let at = vec2<f32>(dot(p, vec2<f32>(0.943, 0.333)) / 46.0, dot(p, vec2<f32>(-0.333, 0.943)) / 17.0);
+    let e = 0.012;
+    let here = textureSampleLevel(noise, noise_sampler, at, 0.0).rg;
+    let along = textureSampleLevel(noise, noise_sampler, at + vec2<f32>(e, 0.0), 0.0).rg;
+    let across = textureSampleLevel(noise, noise_sampler, at + vec2<f32>(0.0, e), 0.0).rg;
+    let mixed = vec2<f32>(0.6, 0.4);
+    let slope = vec2<f32>(dot(along - here, mixed), dot(across - here, mixed)) * near * vec2<f32>(2.2, 4.0);
+    let tilt = vec2<f32>(slope.x * 0.943 - slope.y * 0.333, slope.x * 0.333 + slope.y * 0.943);
+    return vec4<f32>(normalize(vec3<f32>(-tilt.x, 1.0, -tilt.y)), mix(0.5, dot(here, mixed), near));
+}
+
+// Section quads use a pale blue tint (e0..ef f2..fa ff) and carry the
+// horizontal components of the bank normal in their sprite UVs.
+fn bank_normal(input: MaterialInput) -> vec3<f32> {
+    let n = 2.0 * input.uv - 1.0;
+    return normalize(vec3<f32>(n.x, sqrt(max(1.0 - dot(n,n), 0.001)), n.y));
+}
+
+struct SnowSurface {
+    tilt: vec3<f32>,
+    tint: vec3<f32>,
+}
+
+fn snow_noise(uv: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(noise, noise_sampler, uv, 0.0);
+}
+
+// Round off the crests, leaving deeper, cooler pockets between clumps.
+fn snow_loft(uv: vec2<f32>) -> f32 {
+    let n = snow_noise(uv).rg;
+    let hollow = 1.0 - dot(n, vec2<f32>(0.62, 0.38));
+    return 1.0 - hollow * hollow;
+}
+
+fn snow_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distance: f32, cover: f32) -> SnowSurface {
+    let facing = saturate(dot(normal, view));
+    let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y) * max(facing, 0.08));
+    let near = (1.0 - smoothstep(18.0, 46.0, distance)) * (1.0 - smoothstep(0.025, 0.13, pixel));
+    if near <= 0.0 { return SnowSurface(vec3<f32>(0.0), vec3<f32>(1.0)); }
+
+    // Project in world space so the nap continues across neighbouring blocks and thin layers.
+    let p = world(input.position);
+    let side = abs(normal.x) > 0.5;
+    let flat = abs(normal.y) > 0.01;
+    let plane = select(select(p.xy, p.zy, side), p.xz, flat);
+    let loose = (input.tags & 8u) != 0u;
+    let strength = select(0.44, 1.0, flat) * near * cover * snow_relief * select(1.0, 1.32, loose);
+    let uv = plane / vec2<f32>(12.5, 9.5) + snow_noise(plane / 14.0).rg * 0.065;
+    let dx = vec2<f32>(0.006, 0.0);
+    let dy = vec2<f32>(0.0, 0.008);
+    let slope = vec2<f32>(snow_loft(uv + dx) - snow_loft(uv - dx), snow_loft(uv + dy) - snow_loft(uv - dy));
+    let tilt = select(select(vec3<f32>(slope, 0.0), vec3<f32>(0.0, slope.yx), side), vec3<f32>(slope.x, 0.0, slope.y), flat);
+
+    let grain = snow_noise(plane * 0.42).a - 0.5;
+    let pocket = 1.0 - smoothstep(0.08, 0.95, snow_loft(uv));
+    let frost = grain * 0.13 * (1.0 - smoothstep(0.002, 0.012, pixel)) + 0.08 * (1.0 - facing);
+    let tint = vec3<f32>(1.0) + strength * (vec3<f32>(frost) - pocket * vec3<f32>(0.31, 0.23, 0.13));
+    return SnowSurface(-tilt * strength * 0.65, tint);
+}

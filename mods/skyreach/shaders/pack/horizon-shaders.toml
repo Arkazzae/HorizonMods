@@ -123,7 +123,7 @@ writes = ["local_sources", "local_light"]
 [material]
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "ice.wgsl", "damp.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl"]
 reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen"]
 
 [vertex]
@@ -438,7 +438,7 @@ id = "lighting"
 name = "Lighting and water"
 description = "Shadows, lamps, snow, water. / Cienie, lampy, śnieg, woda."
 columns = 2
-items = ["shadows", "entity_shadows", "shadow_resolution", "shadow_distance", "shadow_softness", "nooks", "colored_lamps", "lamp_relief", "lamp_halos", "snow_sparkle", "waving", "water_quality", "wave_height", "water_foam", "water_mirror"]
+items = ["shadows", "entity_shadows", "shadow_resolution", "shadow_distance", "shadow_softness", "nooks", "colored_lamps", "lamp_relief", "lamp_halos", "snow_relief", "snow_sparkle", "waving", "water_quality", "wave_height", "water_foam", "water_mirror"]
 
 [[pages]]
 id = "sky"
@@ -531,6 +531,16 @@ type = "float"
 default = 1.0
 min = 0.0
 max = 2.0
+step = 0.1
+
+[[options]]
+id = "snow_relief"
+name = "Snow fluff"
+description = "Soft clumps and fine grains on snow and frosted ice. / Puszyste kępki i drobinki na śniegu i zaśnieżonym lodzie."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
 step = 0.1
 
 [[options]]
@@ -772,6 +782,10 @@ sprites = ["block/soul_torch", "block/soul_lantern"]
 [[tags]]
 id = "red_flame"
 sprites = ["block/redstone_torch"]
+
+[[tags]]
+id = "powder"
+sprites = ["block/powder_snow"]
 
 [[materials]]
 id = 22
