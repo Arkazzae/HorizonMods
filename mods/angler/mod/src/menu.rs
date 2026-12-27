@@ -1,0 +1,379 @@
+use crate::{
+    catalog::{FISH, POLES, STAGES},
+    client::{icon, name, tr},
+    gear,
+    rules::{Album, PARTS, legal},
+    wire::*,
+};
+use mod_api::*;
+pub enum Action {
+    Close,
+    Fit(Writer),
+}
+#[derive(Default)]
+struct Slot {
+    id: String,
+    n: u8,
+    parts: [u8; 3],
+}
+pub struct Menu {
+    kind: u8,
+    stage: usize,
+    inv: Vec<Slot>,
+    selected: usize,
+    parts: [u8; 3],
+    pub status: &'static str,
+    album: Album,
+    records: Vec<(String, u16)>,
+    page: usize,
+}
+fn corner([w, h]: [f32; 2], bench: bool) -> [f32; 2] {
+    [
+        (w * 0.5).floor() - if bench { 88. } else { 125. },
+        (h * 0.5).floor() - 100.,
+    ]
+}
+fn slot(i: usize) -> [f32; 2] {
+    [
+        8. + (i % 9) as f32 * 18.,
+        if i < 9 {
+            176.
+        } else {
+            118. + (i / 9 - 1) as f32 * 18.
+        },
+    ]
+}
+fn inside([x, y]: [f32; 2], a: f32, b: f32, w: f32, h: f32) -> bool {
+    x >= a && x < a + w && y >= b && y < b + h
+}
+impl Menu {
+    pub fn read(kind: u8, r: &mut Reader) -> Option<Self> {
+        let mut m = Self {
+            kind,
+            stage: 0,
+            inv: (0..36).map(|_| Slot::default()).collect(),
+            selected: 0,
+            parts: [0; 3],
+            status: "choose",
+            album: Album::default(),
+            records: Vec::new(),
+            page: 0,
+        };
+        if kind == BENCH {
+            m.stage = r.u8()? as usize;
+            STAGES.get(m.stage)?;
+            if r.u8()? != 0 {
+                m.status = "saved"
+            }
+            let held = r.u8()? as usize;
+            while !r.0.is_empty() {
+                let i = r.u8()? as usize;
+                *m.inv.get_mut(i)? = Slot {
+                    id: r.text()?,
+                    n: r.u8()?,
+                    parts: r.three()?,
+                }
+            }
+            m.selected = std::iter::once(held)
+                .chain(0..36)
+                .find(|&i| m.inv.get(i).is_some_and(|s| gear::rod(&s.id).is_some()))
+                .unwrap_or(0);
+            m.parts = m.inv[m.selected].parts;
+        } else {
+            m.album = r.album()?;
+            m.stage = m.album.stage();
+            for _ in &FISH {
+                m.records.push((r.text()?, r.u16()?))
+            }
+        }
+        Some(m)
+    }
+    fn change(&mut self, part: usize, add: bool) {
+        let Some(pole) = gear::rod(&self.inv[self.selected].id) else {
+            return;
+        };
+        let mut next = self.parts;
+        next[part] = if add {
+            next[part].saturating_add(1)
+        } else {
+            next[part].saturating_sub(1)
+        };
+        if legal(self.stage, pole, next) {
+            self.parts = next;
+            self.status = if next == self.inv[self.selected].parts {
+                "choose"
+            } else {
+                "apply"
+            }
+        } else {
+            self.status = if self.stage == 0 { "locked" } else { "invalid" }
+        }
+    }
+    pub fn click(&mut self, size: [f32; 2], mouse: [f32; 2]) -> Option<Action> {
+        let [x, y] = corner(size, self.kind == BENCH);
+        let at = [mouse[0] - x, mouse[1] - y];
+        if self.kind != BENCH {
+            if inside(at, 225., 4., 22., 17.) {
+                return Some(Action::Close);
+            }
+            if inside(at, 5., 4., 215., 17.) {
+                self.kind = if self.kind == BOARD { BOOK } else { BOARD }
+            }
+            if inside(at, 8., 169., 234., 26.) {
+                self.page = 1 - self.page
+            }
+            return None;
+        }
+        if inside(at, 154., 4., 15., 14.) {
+            return Some(Action::Close);
+        }
+        if inside(at, 136., 4., 15., 14.) {
+            self.status = ["gate1", "gate2", "gate3", "gate4", "unlocked"][self.stage]
+        }
+        for (i, s) in self.inv.iter().enumerate() {
+            let [u, v] = slot(i);
+            if !inside(at, u - 1., v - 1., 18., 18.) {
+                continue;
+            }
+            if gear::rod(&s.id).is_some() {
+                self.selected = i;
+                self.parts = s.parts;
+                self.status = "choose"
+            } else if let Some(part) = PARTS.iter().position(|&id| s.id == id) {
+                self.change(part, true)
+            }
+            return None;
+        }
+        for i in 0..3 {
+            if inside(at, 48. + 22. * i as f32, 70., 18., 18.) {
+                self.change(i, false);
+                return None;
+            }
+        }
+        let rod = &self.inv[self.selected];
+        if inside(at, 141., 66., 26., 26.) && self.parts != rod.parts {
+            let pole = gear::rod(&rod.id)?;
+            let mut w = Writer(vec![FIT, self.selected as u8, pole as u8]);
+            w.0.extend(rod.parts);
+            w.0.extend(self.parts);
+            return Some(Action::Fit(w));
+        }
+        None
+    }
+    pub fn draw(&self, h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
+        let size = d.size();
+        let [x, y] = corner(size, self.kind == BENCH);
+        let at = [mouse[0] - x, mouse[1] - y];
+        d.fill([0., 0., size[0], size[1]], 0x88000000);
+        let ink = 0xff363637;
+        if self.kind != BENCH {
+            let board = self.kind == BOARD;
+            d.fill([x, y, 250., 200.], 0xff382118);
+            d.fill(
+                [x + 3., y + 3., 244., 194.],
+                if board { 0xff946336 } else { 0xffebcc8d },
+            );
+            d.fill([x + 4., y + 4., 242., 18.], 0xff5d351e);
+            d.text(
+                &format!(
+                    "{}  /  {}",
+                    name(
+                        h,
+                        if board {
+                            "angler:board"
+                        } else {
+                            "angler:album"
+                        }
+                    ),
+                    name(
+                        h,
+                        if board {
+                            "angler:album"
+                        } else {
+                            "angler:board"
+                        }
+                    )
+                ),
+                [x + 9., y + 9.],
+                0xffffeebb,
+                true,
+            );
+            d.text("X", [x + 233., y + 9.], 0xffffffff, true);
+            for i in 0..12 {
+                let k = self.page * 12 + i;
+                let left = x + 7. + (i % 2) as f32 * 119.;
+                let top = y + 25. + (i / 2) as f32 * 24.;
+                let species = &FISH[k];
+                let (count, best) = self.album.entries[k];
+                let (who, mm) = &self.records[k];
+                let known = if board { *mm > 0 } else { count > 0 };
+                d.fill(
+                    [left, top, 116., 22.],
+                    if board { 0xffdba463 } else { 0xfff8e2ae },
+                );
+                if known {
+                    icon(h, d, species.id, [left + 2., top + 3.], 16.);
+                } else {
+                    d.text("?", [left + 7., top + 7.], ink, false)
+                }
+                let title = if known {
+                    name(h, species.id)
+                } else {
+                    tr(h, "missing")
+                };
+                let scale = (92. / d.text_width(&title).max(1.)).min(1.0);
+                d.text_scaled(&title, [left + 20., top + 2.], ink, false, scale);
+                let details = if !known {
+                    tr(h, &format!("spot{k}"))
+                } else if board {
+                    format!("{} · {:.1} cm", who, *mm as f32 / 10.)
+                } else {
+                    format!("{count} × · {:.1} cm", best as f32 / 10.)
+                };
+                let scale = (92. / d.text_width(&details).max(1.)).min(1.);
+                d.text_scaled(&details, [left + 20., top + 12.], 0xff754322, false, scale);
+            }
+            let [a, b, c] = self.album.counts();
+            let text = format!(
+                "{} · {a}/15 · {b}/5 · {c}/4",
+                tr(h, &format!("stage{}", self.stage))
+            );
+            d.fill([x + 6., y + 172., 238., 21.], 0xff624228);
+            d.text(&text, [x + 10., y + 178.], 0xfffff2cc, false);
+            d.text(
+                &format!("< {} / 2 >", self.page + 1),
+                [x + 191., y + 178.],
+                0xffffffff,
+                false,
+            );
+            return;
+        }
+        let rod = &self.inv[self.selected];
+        let pole = gear::rod(&rod.id);
+        let scene = pole.map_or(0, |i| POLES[i].scene.min(2));
+        d.sprite(
+            &format!("angler:bench_{scene}"),
+            [0., 0., 176., 200.],
+            [x, y, 176., 200.],
+            None,
+        );
+        d.text(&name(h, "angler:bench"), [x + 8., y + 8.], ink, false);
+        icon(h, d, "angler:album", [x + 137., y + 5.], 12.);
+        let (_, cap, max) = STAGES[self.stage];
+        if pole.is_some() {
+            for (u, v) in [(11., 71.), (146., 71.), (79., 24.)] {
+                icon(
+                    h,
+                    d,
+                    &rod.id,
+                    [x + u, y + v],
+                    if v == 24. { 26. } else { 16. },
+                )
+            }
+            let title = name(h, &rod.id);
+            let scale = (118. / d.text_width(&title).max(1.)).min(1.);
+            d.text_scaled(&title, [x + 10., y + 52.], 0xffffedb9, true, scale);
+        }
+        let sum = self.parts.iter().sum::<u8>();
+        d.text(
+            &format!("{sum} / {cap}"),
+            [x + 138., y + 52.],
+            0xffa4ffd7,
+            true,
+        );
+        let mut tip = None;
+        for (i, id) in PARTS.iter().enumerate() {
+            let a = 49. + 22. * i as f32;
+            icon(h, d, id, [x + a, y + 71.], 16.);
+            if self.parts[i] == 0 {
+                d.fill([x + a, y + 71., 16., 16.], 0xb58b8b8b)
+            }
+            for j in 0..3 {
+                d.fill(
+                    [x + a + 1. + 5. * j as f32, y + 89., 4., 2.],
+                    if j < self.parts[i] {
+                        0xff378944
+                    } else if j < max {
+                        0xff848484
+                    } else {
+                        0xffb1b1b1
+                    },
+                )
+            }
+            if inside(at, a, 71., 16., 16.) {
+                tip = Some(format!("{} · {} / {max}", name(h, id), self.parts[i]))
+            }
+        }
+        if self.parts != rod.parts {
+            d.fill([x + 115., y + 78., 16., 2.], 0xff418a3a)
+        }
+        let status = tr(h, self.status);
+        let scale = (156. / d.text_width(&status).max(1.)).min(1.);
+        d.text_scaled(&status, [x + 9., y + 94.], ink, false, scale);
+        d.text(&tr(h, "inventory"), [x + 8., y + 105.], ink, false);
+        for (i, s) in self.inv.iter().enumerate() {
+            if s.n == 0 {
+                continue;
+            }
+            let [u, v] = slot(i);
+            if i == self.selected && pole.is_some() {
+                d.fill([x + u, y + v, 16., 16.], 0xffb2c19d)
+            }
+            icon(h, d, &s.id, [x + u, y + v], 16.);
+            if s.n > 1 {
+                let label = s.n.to_string();
+                let w = d.text_width(&label);
+                d.text(&label, [x + u + 17. - w, y + v + 9.], 0xffffffff, true)
+            }
+            if inside(at, u, v, 16., 16.) {
+                tip = Some(name(h, &s.id));
+                d.fill([x + u, y + v, 16., 16.], 0x55ffffff)
+            }
+        }
+        if let Some(t) = tip {
+            let w = d.text_width(&t);
+            let tx = (mouse[0] + 8.).min(size[0] - w - 10.);
+            let ty = mouse[1] - 17.;
+            d.fill([tx - 3., ty - 3., w + 6., 15.], 0xf4191029);
+            d.text(&t, [tx, ty], 0xffffffff, true)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bench_only_submits_a_valid_change_on_confirmation() {
+        let mut packet = Writer(vec![1, 0, 3, 3]);
+        packet.text("minecraft:fishing_rod");
+        packet.0.extend([1, 0, 0, 0, 4]);
+        packet.text(PARTS[0]);
+        packet.0.extend([3, 0, 0, 0]);
+        let mut menu = Menu::read(BENCH, &mut Reader(&packet.0)).unwrap();
+        let size = [176., 200.];
+        assert!(menu.click(size, slot(4)).is_none());
+        assert_eq!(menu.parts, [1, 0, 0]);
+        assert!(menu.click(size, slot(4)).is_none());
+        assert_eq!(menu.parts, [1, 0, 0]);
+        let Some(Action::Fit(w)) = menu.click(size, [150., 74.]) else {
+            panic!()
+        };
+        assert_eq!(w.0, [FIT, 3, 6, 0, 0, 0, 1, 0, 0]);
+        menu.click(size, [50., 71.]);
+        assert_eq!(menu.parts, [0; 3]);
+        assert!(menu.click(size, [150., 74.]).is_none());
+    }
+
+    #[test]
+    fn invalid_bench_snapshots_are_rejected() {
+        for data in [
+            &[5, 0, 0][..],
+            &[0, 0, 0, 36, 0, 1, 0, 0, 0],
+            &[0, 0, 0, 1, 5, 0],
+        ] {
+            assert!(Menu::read(BENCH, &mut Reader(data)).is_none());
+        }
+    }
+}

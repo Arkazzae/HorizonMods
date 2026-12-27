@@ -1,0 +1,629 @@
+use crate::{
+    Packet, TO_CLIENT,
+    catalog::POLES,
+    gear, records,
+    reel::{ReelChunk, Replay},
+    rng::Rng,
+    rules::{self, BAITS, Prize, Rig},
+    wire::*,
+};
+use mod_api::*;
+use std::collections::HashMap;
+use std::sync::{
+    LazyLock, Mutex, OnceLock,
+    atomic::{AtomicU32, Ordering},
+};
+static SERIAL: AtomicU32 = AtomicU32::new(1);
+
+static PEERS: LazyLock<Mutex<HashMap<u128, Peer>>> = LazyLock::new(Default::default);
+static SPLASH: OnceLock<[ParticleKey; 4]> = OnceLock::new();
+pub fn register(r: &mut dyn Registrar) {
+    let _ = SPLASH.set(
+        ["splash", "flame", "portal", "splash"].map(|k| r.particle_key(&format!("minecraft:{k}"))),
+    );
+    for pole in &POLES {
+        if pole.id.starts_with("angler:") {
+            let k = r.item_key(pole.id);
+            r.item_part(k, gear::RodItem)
+        }
+    }
+}
+#[derive(Default)]
+struct Peer {
+    request: Option<Request>,
+    cast: Option<Cast>,
+    bench: Option<(LevelRef, [i32; 3])>,
+    fit: Option<(u8, u8, [u8; 3], [u8; 3])>,
+}
+enum Request {
+    Cast,
+    Book,
+    Block([i32; 3]),
+}
+struct Cast {
+    pole: usize,
+    level: LevelRef,
+    hook: Option<EntityRef>,
+    pos: [f64; 3],
+    age: u16,
+    serial: u32,
+    phase: Phase,
+}
+enum Phase {
+    Flight,
+    Waiting {
+        delay: u16,
+        window: u16,
+        prize: Prize,
+    },
+    Bite {
+        left: u16,
+        prize: Prize,
+    },
+    Fight {
+        replay: Replay,
+        prize: Prize,
+    },
+}
+pub fn close() {
+    PEERS.lock().unwrap().clear();
+    records::reset()
+}
+pub fn left(uuid: u128) {
+    PEERS.lock().unwrap().remove(&uuid);
+}
+fn request(uuid: u128, action: Request) {
+    // A single click can report both block and held item use.
+    let mut peers = PEERS.lock().unwrap();
+    let peer = peers.entry(uuid).or_default();
+    if !matches!(peer.request, Some(Request::Block(_))) {
+        peer.request = Some(action)
+    }
+}
+pub fn block(side: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
+    let HostSide::Server(host) = side else {
+        return Flow::Continue;
+    };
+    let Some(p) = host.player(e.click.player) else {
+        return Flow::Continue;
+    };
+    if e.click.hand != Hand::Main || p.is_secondary_use_active(host) == Some(true) {
+        return Flow::Continue;
+    }
+    if let Some(level) = p.entity().level(host)
+        && station(host, level, e.click.pos).is_some()
+    {
+        request(p.uuid(), Request::Block(e.click.pos));
+        *e.cancellation_result = InteractionResult::Success;
+        return Flow::Cancel;
+    }
+    Flow::Continue
+}
+fn station(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<u8> {
+    let key = level.block(host, pos)?;
+    if host.block_key("angler:bench") == Some(key) {
+        Some(BENCH)
+    } else if host.block_key("angler:board") == Some(key) {
+        Some(BOARD)
+    } else {
+        None
+    }
+}
+pub fn item(side: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
+    let HostSide::Server(host) = side else {
+        return Flow::Continue;
+    };
+    let id = e.click.stack.item().id(host).to_string();
+    if id == "angler:album" {
+        request(e.click.player, Request::Book);
+        *e.cancellation_result = InteractionResult::Success;
+        return Flow::Cancel;
+    }
+    if e.click.hand == Hand::Main && gear::rod(&id).is_some() {
+        let mut peers = PEERS.lock().unwrap();
+        let peer = peers.entry(e.click.player).or_default();
+        if matches!(peer.request, Some(Request::Block(_))) {
+            *e.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+        if let Some(c) = &peer.cast
+            && matches!(c.phase, Phase::Fight { .. } | Phase::Bite { .. })
+        {
+            return Flow::Cancel;
+        }
+        peer.request = Some(Request::Cast);
+        if peer.cast.as_ref().is_some_and(|c| c.hook.is_none()) {
+            *e.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+    }
+    Flow::Continue
+}
+pub fn hook(_: &mut dyn ServerHost, e: &mut PlayerFishEvent<'_>) -> Flow {
+    if e.state == 0 {
+        return Flow::Continue;
+    }
+    let mut peers = PEERS.lock().unwrap();
+    let Some(peer) = peers.get_mut(&e.player) else {
+        return Flow::Continue;
+    };
+    let Some(cast) = &peer.cast else {
+        return Flow::Continue;
+    };
+    if e.state == 1 || matches!(cast.phase, Phase::Bite { .. } | Phase::Fight { .. }) {
+        return Flow::Cancel;
+    }
+    if e.state == 4 {
+        peer.request = None
+    }
+    if e.state == 2 {
+        return Flow::Cancel;
+    }
+    Flow::Continue
+}
+pub fn receive(p: PlayerRef, bytes: &[u8]) -> Option<()> {
+    let mut r = Reader(bytes);
+    let tag = r.u8()?;
+    let mut peers = PEERS.lock().unwrap();
+    let peer = peers.get_mut(&p.uuid())?;
+    if tag == CLOSE {
+        peer.bench = None;
+        peer.fit = None;
+        return Some(());
+    }
+    if tag == FIT && peer.bench.is_some() {
+        peer.fit = Some((r.u8()?, r.u8()?, r.three()?, r.three()?));
+        return Some(());
+    }
+    let c = peer.cast.as_mut()?;
+    if r.u32()? != c.serial {
+        return None;
+    }
+    match (&mut c.phase, tag) {
+        (Phase::Bite { .. }, STRIKE) => {
+            let Phase::Bite { prize, .. } = std::mem::replace(&mut c.phase, Phase::Flight) else {
+                unreachable!()
+            };
+            c.phase = Phase::Fight {
+                replay: Replay::new(prize.setup),
+                prize,
+            }
+        }
+        (Phase::Fight { replay, .. }, CHUNK) => replay.receive(&ReelChunk {
+            from: r.u32()?,
+            count: r.u8()?,
+            held: r.u64()?,
+        }),
+        _ => return None,
+    }
+    Some(())
+}
+fn send(host: &mut dyn ServerHost, p: PlayerRef, w: Writer) {
+    if let Some(token) = TO_CLIENT.get() {
+        let _ = token.send(host, p, &Packet { data: w.0 });
+    }
+}
+fn say(host: &mut dyn ServerHost, p: PlayerRef, key: &str) {
+    let _ = p.tell(host, Text::translate(format!("gui.angler.{key}"), vec![]));
+}
+fn stage(host: &mut dyn ServerHost, p: PlayerRef) -> usize {
+    if p.is_creative(host) == Some(true) {
+        4
+    } else {
+        records::album(host, p).stage()
+    }
+}
+fn near(host: &dyn Host, p: PlayerRef, pos: [i32; 3]) -> bool {
+    p.entity()
+        .position(host)
+        .is_some_and(|at| distance(at, pos.map(|x| f64::from(x) + 0.5)) < 36.)
+}
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a.into_iter().zip(b).map(|(x, y)| (x - y).powi(2)).sum()
+}
+
+pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
+    if PEERS.lock().unwrap().is_empty() {
+        return;
+    }
+    for p in host.players().server_players() {
+        if p.entity().level(host) != Some(level) {
+            continue;
+        }
+        let Some(mut peer) = PEERS.lock().unwrap().remove(&p.uuid()) else {
+            continue;
+        };
+        if p.is_spectator(host) == Some(true) || p.entity().is_alive(host) != Some(true) {
+            if let Some(c) = peer.cast {
+                c.stop(host, p, STOP)
+            }
+            continue;
+        }
+        if let Some(action) = peer.request.take() {
+            match action {
+                Request::Book => {
+                    let w = records::screen(host, p, BOOK);
+                    send(host, p, w)
+                }
+                Request::Block(pos) => {
+                    if near(host, p, pos) {
+                        match station(host, level, pos) {
+                            Some(BOARD) => {
+                                let w = records::screen(host, p, BOARD);
+                                send(host, p, w)
+                            }
+                            Some(BENCH) => {
+                                peer.bench = Some((level, pos));
+                                let stage = stage(host, p);
+                                let w = gear::menu(host, p, stage, false);
+                                send(host, p, w)
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Request::Cast => {
+                    if let Some(c) = peer.cast.take() {
+                        c.stop(host, p, STOP)
+                    } else {
+                        peer.cast =
+                            Cast::start(host, p, level, SERIAL.fetch_add(1, Ordering::Relaxed))
+                    }
+                }
+            }
+        }
+        if let Some((world, pos)) = peer.bench {
+            if level != world || !near(host, p, pos) || station(host, level, pos) != Some(BENCH) {
+                peer.bench = None;
+                peer.fit = None
+            } else if let Some((slot, pole, old, next)) = peer.fit.take() {
+                let stage = stage(host, p);
+                if gear::fit(host, p, stage, slot, pole, old, next).is_some() {
+                    let w = gear::menu(host, p, stage, true);
+                    send(host, p, w)
+                } else {
+                    send(host, p, Writer(vec![REJECT]))
+                }
+            }
+        }
+        if let Some(mut c) = peer.cast.take() {
+            if let Some(result) = c.step(host, p, level) {
+                c.stop(host, p, result)
+            } else {
+                peer.cast = Some(c)
+            }
+        }
+        if peer.cast.is_some() || peer.bench.is_some() {
+            PEERS.lock().unwrap().insert(p.uuid(), peer);
+        }
+    }
+}
+
+fn held(host: &dyn ServerHost, p: PlayerRef) -> Option<(usize, ItemStack)> {
+    let s = LivingRef::new(p.entity()).equipment(host, EquipmentSlot::MainHand)?;
+    Some((gear::rod(&s.item().id(host).to_string())?, s))
+}
+fn find_hook(host: &dyn ServerHost, p: PlayerRef, level: LevelRef) -> Option<EntityRef> {
+    let at = p.entity().position(host)?;
+    level
+        .entities_in(host, at.map(|n| n - 32.), at.map(|n| n + 32.))?
+        .into_iter()
+        .find(|e| host.fishing_hook(*e).and_then(|h| h.player_owner(host)) == Some(p.entity()))
+}
+impl Cast {
+    fn start(
+        host: &mut dyn ServerHost,
+        p: PlayerRef,
+        level: LevelRef,
+        serial: u32,
+    ) -> Option<Self> {
+        let (pole, _) = held(host, p)?;
+        let plan = &POLES[pole];
+        let scene = plan.scene;
+        let valid = match level.dimension().id(host)?.as_str() {
+            "minecraft:overworld" => scene == 0,
+            "minecraft:the_nether" => scene == 1,
+            "minecraft:the_end" => scene >= 2,
+            _ => false,
+        };
+        let hook = find_hook(host, p, level);
+        let locked = stage(host, p) < plan.stage as usize;
+        if !valid || locked {
+            if let Some(h) = hook {
+                h.discard(host);
+            }
+            say(host, p, if locked { "locked" } else { "wrong" });
+            return None;
+        }
+        let pos = p.entity().eye_position(host)?;
+        Some(Self {
+            pole,
+            level,
+            hook,
+            pos,
+            age: 0,
+            serial,
+            phase: Phase::Flight,
+        })
+    }
+    fn stop(self, host: &mut dyn ServerHost, p: PlayerRef, status: u8) {
+        if let Some(h) = self.hook {
+            h.discard(host);
+        }
+        if status != WIN {
+            send(host, p, Writer(vec![status]))
+        }
+    }
+    fn spray(&self, host: &mut dyn ServerHost, count: i32) {
+        let scene = POLES[self.pole].scene as usize;
+        if let Some(keys) = SPLASH.get() {
+            self.level.send_particles(
+                host,
+                &ParticleOptions::simple(keys[scene]),
+                None,
+                self.pos,
+                [0.12, 0., 0.12],
+                0.07,
+                count,
+            );
+        }
+    }
+    fn flight(&mut self, host: &mut dyn ServerHost, p: PlayerRef, scene: u8) -> Result<bool, ()> {
+        let announce = self.age == 1 || self.hook.is_none();
+        if self.hook.is_none() && self.age <= 3 {
+            self.hook = find_hook(host, p, self.level)
+        }
+        if let Some(h) = self.hook {
+            if announce {
+                let mut packet = Writer(vec![LAUNCH, self.pole as u8]);
+                packet.u32(h.id());
+                send(host, p, packet);
+            }
+            if host
+                .fishing_hook(h)
+                .is_some_and(|r| r.hooked_in(host).is_some())
+            {
+                return Ok(false);
+            }
+            self.pos = h.position(host).ok_or(())?;
+        } else {
+            if self.age > 4 {
+                return Err(());
+            }
+            return Ok(false);
+        }
+        let at = self.pos.map(|x| x.floor() as i32);
+        let [x, y, z] = at;
+        if scene == 2 {
+            if self.age < 6 || self.pos[1] > p.entity().position(host).ok_or(())?[1] - 1. {
+                return Ok(false);
+            }
+            // Only an open column down to the build floor counts as void.
+            let (min, _) = self.level.height(host).ok_or(())?;
+            let air = host.block_key("minecraft:air").ok_or(())?;
+            if y < min || (min..=y).any(|h| self.level.block(host, [x, h, z]) != Some(air)) {
+                return Err(());
+            }
+            return Ok(true);
+        }
+        if let Some(f) = self.level.fluid_state(host, at).filter(|f| !f.is_empty()) {
+            let ids = if scene == 1 {
+                ["minecraft:lava", "minecraft:flowing_lava"]
+            } else {
+                ["minecraft:water", "minecraft:flowing_water"]
+            };
+            if !ids.iter().any(|id| host.fluid_key(id) == Some(f.fluid)) {
+                return Err(());
+            }
+            self.pos[1] = y as f64 + 0.9;
+            return Ok(true);
+        }
+
+        Ok(false)
+    }
+    fn splash(
+        &mut self,
+        host: &mut dyn ServerHost,
+        p: PlayerRef,
+        stack: &ItemStack,
+    ) -> Option<Phase> {
+        let scene = POLES[self.pole].scene;
+        let biome = self
+            .level
+            .biome_at(host, self.pos.map(|n| n.floor() as i32))?;
+        let spot = rules::habitat(scene, &biome);
+        let mut levels = gear::levels(stack);
+        if !rules::legal(stage(host, p), self.pole, levels) {
+            levels = [0; 3]
+        }
+        let mut bait = None;
+        if let Some(off) = LivingRef::new(p.entity()).equipment(host, EquipmentSlot::OffHand) {
+            let id = off.item().id(host).to_string();
+            if let Some(i) = BAITS[scene.min(2) as usize].iter().position(|&b| b == id)
+                && (p.is_creative(host) == Some(true)
+                    || p.set_inventory_slot(host, 40, off.shrink(1)).is_ok())
+            {
+                bait = Some(i as u8)
+            }
+        }
+        let rig = Rig {
+            pole: self.pole,
+            levels,
+            spot,
+            bait,
+            magic: gear::magic(stack),
+        };
+        let mut rng = Rng::at(
+            p.uuid() as u64,
+            self.serial as i32,
+            self.level.game_time(host)? as i32,
+            spot as i32,
+        );
+        let prize = rig.draw(&records::album(host, p), &mut rng);
+        let delay = rig.wait(&mut rng);
+        let window = rig.strike() + (p.latency(host).unwrap_or(0).clamp(0, 1000) / 50) as u16;
+        self.spray(host, 6);
+        let mut w = Writer(vec![WAIT, scene]);
+        for coord in self.pos {
+            w.u64(coord.to_bits());
+        }
+        send(host, p, w);
+        Some(Phase::Waiting {
+            delay,
+            window,
+            prize,
+        })
+    }
+    fn step(&mut self, host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef) -> Option<u8> {
+        self.age += 1;
+        let Some((index, stack)) = held(host, p) else {
+            return Some(STOP);
+        };
+        if index != self.pole
+            || self.level != level
+            || self.age > 2200
+            || p.entity()
+                .position(host)
+                .is_none_or(|a| distance(a, self.pos) > 1024.)
+        {
+            return Some(STOP);
+        }
+        let scene = POLES[index].scene;
+        if let Some(h) = self.hook
+            && h.is_alive(host) != Some(true)
+        {
+            return Some(STOP);
+        }
+        if self.hook.is_none() && scene > 0 && self.age.is_multiple_of(6) {
+            self.spray(host, 2)
+        }
+        self.phase = match std::mem::replace(&mut self.phase, Phase::Flight) {
+            Phase::Flight => {
+                if self.age > 100 {
+                    return Some(STOP);
+                }
+                match self.flight(host, p, scene) {
+                    Err(()) => {
+                        say(host, p, "wrong");
+                        return Some(STOP);
+                    }
+                    Ok(false) => Phase::Flight,
+                    Ok(true) => {
+                        if (scene == 1 || scene == 2)
+                            && let Some(h) = self.hook.take()
+                        {
+                            h.discard(host);
+                        }
+                        let Some(phase) = self.splash(host, p, &stack) else {
+                            return Some(STOP);
+                        };
+                        phase
+                    }
+                }
+            }
+            Phase::Waiting {
+                delay,
+                window,
+                prize,
+            } => {
+                if delay == 16 {
+                    self.spray(host, 5);
+                    send(host, p, Writer(vec![NIBBLE]));
+                }
+                if delay > 1 {
+                    Phase::Waiting {
+                        delay: delay - 1,
+                        window,
+                        prize,
+                    }
+                } else {
+                    self.spray(host, 18);
+                    let mut w = Writer(vec![BITE, scene]);
+                    w.u32(self.serial);
+                    w.setup(prize.setup);
+                    send(host, p, w);
+                    Phase::Bite {
+                        left: window,
+                        prize,
+                    }
+                }
+            }
+            Phase::Bite { left, prize } => {
+                if left == 0 {
+                    return Some(LOST);
+                } else {
+                    Phase::Bite {
+                        left: left - 1,
+                        prize,
+                    }
+                }
+            }
+            Phase::Fight { mut replay, prize } => {
+                if let Some(end) = replay.tick() {
+                    use crate::fight::FightEnd;
+                    if p.is_creative(host) != Some(true) {
+                        LivingRef::new(p.entity()).hurt_and_break(host, EquipmentSlot::MainHand, 1);
+                    }
+                    if end == FightEnd::Landed {
+                        award(host, p, level, prize, replay.fight.clean());
+                        return Some(WIN);
+                    }
+                    return Some(if end == FightEnd::Snapped { SNAP } else { LOST });
+                }
+                Phase::Fight { replay, prize }
+            }
+        };
+        None
+    }
+}
+fn award(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, prize: Prize, quality: f64) {
+    let Some(mut stack) = gear::stack(host, prize.id, 1) else {
+        return;
+    };
+    if prize.id == "minecraft:enchanted_book" {
+        let keys = [
+            "minecraft:lure",
+            "minecraft:luck_of_the_sea",
+            "minecraft:unbreaking",
+            "minecraft:mending",
+            "angler:collector",
+            "angler:trophy",
+        ];
+        let key = keys[prize.setup.seed as usize % keys.len()];
+        let levels = [(key.into(), Tag::Int(1))].into_iter().collect();
+        let _ = stack.apply_components(
+            &[(
+                "minecraft:stored_enchantments".into(),
+                Tag::Compound(levels),
+            )]
+            .into_iter()
+            .collect(),
+        );
+    }
+    gear::give(host, p, stack);
+    let (new, record) = prize
+        .fish
+        .map_or((false, false), |i| records::caught(host, p, i, prize.mm));
+    if let Some([x, y, z]) = p.entity().position(host) {
+        level.award_experience(host, x, y, z, 1 + (quality * 6.) as u32);
+    }
+    let mut w = Writer(vec![WIN]);
+    w.text(prize.id);
+    w.u16(prize.mm);
+    w.u8(new as u8);
+    w.u8(record as u8);
+    send(host, p, w)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn using_album_on_board_prioritizes_the_board() {
+        let player = u128::MAX;
+        request(player, Request::Block([1, 2, 3]));
+        request(player, Request::Book);
+        let peer = PEERS.lock().unwrap().remove(&player).unwrap();
+        assert!(matches!(peer.request, Some(Request::Block([1, 2, 3]))));
+    }
+}

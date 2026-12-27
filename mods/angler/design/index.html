@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pl">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Angler • Atlas połowów • HorizonMods</title>
+  <link rel="stylesheet" href="style.css" />
+  <body>
+    <header>
+      <div id="brand"><canvas id="logo" width="82" height="22" aria-label="Angler"></canvas></div>
+      <nav id="worlds" aria-label="Wymiar"></nav>
+      <div id="shortcuts">
+        <button id="bench" title="Stół wędkarski"><img alt="" />Warsztat</button>
+        <button id="hud" title="Tekstury minigry"><img alt="" />Minigra</button>
+        <button id="album" title="Album"><img alt="" />Album</button
+        ><button id="records" title="Rekordy"><img alt="" />Rekordy</button>
+      </div>
+    </header>
+    <main>
+      <div id="board">
+        <section id="scene">
+          <canvas id="world" aria-hidden="true"></canvas
+          ><canvas id="art" tabindex="0" aria-label="Obracany model 3D"></canvas>
+          <div class="bar">
+            <select id="biome" aria-label="Filtruj ryby według biomu"></select>
+            <div class="control" id="stageTools"></div>
+          </div>
+          <div id="form" class="control" hidden>
+            <button id="asFish">Bryła 3D</button><button id="asItem">Przedmiot</button>
+          </div>
+          <div id="hint" aria-hidden="true"></div>
+        </section>
+        <aside>
+          <div class="tags"><span id="rarity"></span><span id="code"></span></div>
+          <div class="title">
+            <h1 id="name" aria-live="polite"></h1>
+            <img id="sprite" hidden alt="" />
+          </div>
+          <p id="desc"></p>
+          <button id="skin" hidden>Tekstury 16 × 16</button>
+          <dl id="details"></dl>
+          <div class="cta">
+            <button class="action" id="download">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M9 1h2v9h3V8h2v3h-2v2h-2v2H8v-2H6v-2H4V8h2v2h3zM2 14h2v3h12v-3h2v5H2z" /></svg
+              >Pobierz model GLB</button
+            ><button id="related"></button>
+          </div>
+        </aside>
+      </div>
+      <section class="gallery">
+        <div class="flex">
+          <div id="categories"></div>
+          <div class="arrows">
+            <button class="all" id="sheet"></button><button id="prev" aria-label="Poprzedni model"></button
+            ><button id="next" aria-label="Następny model"></button>
+          </div>
+        </div>
+        <div id="list"></div>
+      </section>
+      <footer>
+        <span>Angler &nbsp; / &nbsp; HorizonMods &nbsp; / &nbsp; Makieta 3D</span
+        ><span>24 gatunki &nbsp; • &nbsp; 12 wędek &nbsp; • &nbsp; 3 wymiary</span>
+      </footer>
+    </main>
+    <dialog id="dlg" aria-labelledby="modalTitle">
+      <div class="flex">
+        <h2 id="modalTitle"></h2>
+        <button id="close" aria-label="Zamknij"></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <dialog id="gameGui" aria-label="Stół wędkarski">
+      <canvas id="inventoryScreen" width="176" height="200"></canvas>
+      <div id="inventorySlots"></div>
+      <div id="itemTip" hidden></div>
+      <span id="inventoryNotice" aria-live="polite"></span>
+    </dialog>
+    <script src="catalog.js"></script>
+    <script src="mcc.js"></script>
+    <script src="native.js"></script>
+    <script src="models.js"></script>
+    <script src="fish.js"></script>
+    <script src="landscape.js"></script>
+    <script src="extras.js"></script>
+    <script src="item-art.js"></script>
+    <script src="starter.js"></script>
+    <script src="bench.js"></script>
+    <script src="progression.js"></script>
+    <script src="ui.js"></script>
+    <script src="png.js"></script>
+    <script src="export.js"></script>
+
+    <script src="hud.js"></script>
+    <script src="textures.js"></script>
+    <script src="workshop.js"></script>
+    <script src="gui.js"></script>
+    <script src="inventory.js"></script>
+    <script src="animation.js"></script>
+  </body>
+</html>

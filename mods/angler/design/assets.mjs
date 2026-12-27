@@ -1,0 +1,57 @@
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+
+// Evaluate the same classic scripts used by file:// without a DOM.
+const files = [
+  'catalog.js',
+  'mcc.js',
+  'native.js',
+  'models.js',
+  'fish.js',
+  'extras.js',
+  'item-art.js',
+  'bench.js',
+  'starter.js',
+  'progression.js',
+  'png.js',
+  'hud.js',
+  'gui.js',
+  'export.js',
+];
+const sources = await Promise.all(files.map((name) => readFile(new URL(name, import.meta.url), 'utf8')));
+export const {
+  parts,
+  fish,
+  gear,
+  waters,
+  lists,
+  rodFor,
+  model,
+  glb,
+  pixels,
+  itemArt,
+  materialTiles,
+  encodeTiles,
+  encodePng,
+  fishingHud,
+  fishingScenes,
+  benchPanel,
+  slotPos,
+  stages,
+  albumStage,
+  upgrades,
+  planFor,
+  buildCost,
+  rodStats,
+  catchTable,
+  validBuild,
+  treasureTable,
+  starterRod,
+  starterForms,
+  benchBlock,
+} = runInNewContext(
+  sources.join('\n') +
+    '\n;({parts,fish,gear,waters,lists,rodFor,model,glb,pixels,itemArt,materialTiles,encodeTiles,encodePng,fishingHud,fishingScenes,benchPanel,slotPos,stages,albumStage,upgrades,planFor,buildCost,rodStats,catchTable,validBuild,treasureTable,starterRod,starterForms,benchBlock})',
+  { TextEncoder },
+);
+export const models = [...new Set(lists.flat(2)), starterRod.cast, ...fish.flat().map((o) => o.item)];

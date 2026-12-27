@@ -1,0 +1,586 @@
+import { bobber } from './bobber.mjs';
+import { heldItem } from './held.mjs';
+// The playable mod and the gallery share one set of species, material tiles and rod plans.
+import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  parts,
+  gear,
+  fish,
+  waters,
+  lists,
+  itemArt,
+  materialTiles,
+  planFor,
+  starterRod,
+  starterForms,
+  benchBlock,
+  benchPanel,
+  fishingHud,
+  encodePng,
+  encodeTiles,
+  stages,
+} from './assets.mjs';
+process.chdir(fileURLToPath(new URL('../mod/', import.meta.url)));
+const data = 'data/angler/',
+  assets = 'assets/angler/';
+for (const dir of [data, assets]) rmSync(dir, { recursive: true, force: true });
+function write(path, bytes) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, bytes);
+}
+const json = (path, v) => write(path + '.json', JSON.stringify(v, null, 2) + '\n');
+const png = (path, tile) => write(assets + 'textures/' + path + '.png', encodeTiles([tile]));
+const names = [{}, {}],
+  items = [];
+function label(key, en, pl) {
+  names[0][key] = en;
+  names[1][key] = pl;
+}
+const model = (id) => ({ type: 'minecraft:model', model: 'angler:' + id });
+function body(o, id) {
+  const body = heldItem(o, id);
+  write(assets + 'textures/item/' + id + '_body.png', encodePng(body.samples, 64, 64));
+  json(assets + 'models/item/' + id + '_body', body.json);
+  return model('item/' + id + '_body');
+}
+function item(id, en, pl, icon, definition = {}, held = null) {
+  const block = definition === null;
+  label((block ? 'block' : 'item') + '.angler.' + id, en, pl);
+  if (!block) json(data + 'horizon/item/' + id, { template: 'minecraft:feather', ...definition });
+  items.push('angler:' + id);
+  png('item/' + id, itemArt[icon]);
+  json(assets + 'models/item/' + id, {
+    parent: 'minecraft:item/generated',
+    textures: { layer0: 'angler:item/' + id },
+  });
+  const gui = model('item/' + id);
+  json(assets + 'items/' + id, {
+    model: held
+      ? {
+          type: 'minecraft:select',
+          property: 'minecraft:display_context',
+          cases: [{ when: 'gui', model: gui }],
+          fallback: held,
+        }
+      : gui,
+  });
+}
+function craft(id, spec, count = 1) {
+  const ingredients = spec.split(' ').flatMap((raw) => {
+    const [key, n] = raw.split('*');
+    return Array(Number(n ?? 1)).fill((key.includes(':') ? '' : 'minecraft:') + key);
+  });
+  if (ingredients.length > 9) throw Error(id);
+  json(data + 'recipe/' + id, {
+    type: 'minecraft:crafting_shapeless',
+    category: 'misc',
+    ingredients,
+    result: { id: 'angler:' + id, count },
+  });
+}
+const tileSet = (o, dir) => {
+  const tex = {};
+  for (const [k, t] of Object.entries(materialTiles(o))) {
+    png(dir + k, t);
+    tex[k] = 'angler:' + dir + k;
+  }
+  return tex;
+};
+const faces = ['east', 'west', 'up', 'down', 'south', 'north'];
+function boxes(name, dy = 0, rod = false) {
+  return parts[name].map(([a, b, uv]) => {
+    const pose = ([x, y, z]) => (rod ? [x, (y + dy) * 0.8 - 4, z] : [x, y + dy, z]);
+    const box = { from: pose(a), to: pose(b), faces: {} };
+    if (rod) box.rotation = { origin: [8, 8, 8], axis: 'z', angle: -45 };
+    uv.forEach((v, i) => {
+      if (v) box.faces[faces[i]] = { texture: '#' + v[0], uv: v.slice(1, 5), rotation: v[5] || 0 };
+    });
+    return box;
+  });
+}
+function box(from, to, tex) {
+  return {
+    from,
+    to,
+    faces: Object.fromEntries(faces.map((d) => [d, { texture: '#' + tex, uv: [0, 0, 16, 16] }])),
+  };
+}
+// Put the last line guide at the same hand-space point for every rod.
+// The client moves this point onto the game's line at the current aspect and FOV.
+function rodDisplay(guide) {
+  const { origin, angle } = guide.rotation;
+  const [x, y, z] = guide.from.map((v, i) => (v + guide.to[i]) / 2 - origin[i]);
+  const tilt = (angle * Math.PI) / 180;
+  const dx = origin[0] + x * Math.cos(tilt) - y * Math.sin(tilt) - 8;
+  const dy = origin[1] + x * Math.sin(tilt) + y * Math.cos(tilt) - 8;
+  const rotation = [0, 76, -14];
+  const [, yaw, roll] = rotation.map((d) => (d * Math.PI) / 180);
+  const size = 0.51;
+  const across = dx * Math.cos(roll) - dy * Math.sin(roll);
+  const out = origin[2] + z - 8;
+  const offset = [
+    across * Math.cos(yaw) + out * Math.sin(yaw),
+    dy * Math.cos(roll) + dx * Math.sin(roll),
+    out * Math.cos(yaw) - across * Math.sin(yaw),
+  ];
+  const hand = {
+    rotation,
+    translation: offset.map((v, i) => [0, 7, -7][i] - size * v),
+    scale: [size, size, size],
+  };
+  // Minecraft reverses the yaw and roll of the left display, but does not
+  // reflect the mesh. Mirror across the starter's flat side or the diagonal
+  // shaft of a 3D rod to keep its reel toward the player.
+  const left = {
+    ...hand,
+    rotation: out === 0 ? [0, rotation[1] - 180, -rotation[2]] : [0, rotation[1], rotation[2] - 90],
+  };
+  return { ...starterForms[0].display, firstperson_righthand: hand, firstperson_lefthand: left };
+}
+function rodModel(o, id, index) {
+  const tex = tileSet(o, 'item/' + id + '/');
+  const elements = ['butt', 'reel', 'spool', 'crank'].flatMap((n) => boxes('rod_' + n, 0, true));
+  ['thick_eye', 'thick', 'thin_eye', 'thin', 'thin_eye', 'thin', 'thin_eye', 'tip'].forEach((n, i) =>
+    elements.push(...boxes('rod_' + n, 11 + i * 3, true)),
+  );
+  const cord = box([7.91, 1.1, 9.26], [8.09, 24.05, 9.44], 'iron');
+  const guide = box([7.62, 23.72, 8.48], [8.38, 24.22, 9.55], 'steel');
+  cord.rotation = { origin: [8, 8, 8], axis: 'z', angle: -45 };
+  guide.rotation = cord.rotation;
+  elements.push(cord, guide);
+  // Face the reel and guides inwards, toward the line, in the main hand.
+  for (const { from, to, faces } of elements) {
+    for (const i of [0, 2]) [from[i], to[i]] = [16 - to[i], 16 - from[i]];
+    for (const [a, b] of [
+      ['west', 'east'],
+      ['north', 'south'],
+    ]) {
+      [faces[a], faces[b]] = [faces[b], faces[a]];
+    }
+  }
+  json(assets + 'models/item/' + id + '_hand', {
+    textures: { ...tex, particle: '#rod_wood' },
+    display: rodDisplay(guide),
+    elements,
+  });
+  const bare = model('item/' + id + '_hand');
+  const { palette, boxes: pieces } = bobber(index);
+  const texture = 'item/' + id + '/float';
+  png(
+    texture,
+    Array.from({ length: 256 }, (_, i) => '#' + palette[Math.floor(i / 16) % palette.length]),
+  );
+  const hanging = [];
+  const attach = [8 + 15.97 * Math.SQRT1_2, 8 + 15.97 * Math.SQRT1_2, 6.65];
+  function add(a, b, slot) {
+    const element = box(a, b, 'float');
+    for (const f of Object.values(element.faces)) f.uv = [1, slot, 2, slot + 1];
+    element.rotation = { origin: attach, axis: 'z', angle: 14 };
+    hanging.push(element);
+  }
+  add([attach[0] - 0.09, attach[1] - 5.1, attach[2] - 0.09], [attach[0] + 0.09, attach[1], attach[2] + 0.09], 5);
+  const place = (v) => v.map((x, j) => attach[j] + x * 0.84 - (j === 1 ? 7.6 : 0));
+  for (const [a, b, slot] of pieces) add(place(a), place(b), slot);
+  // The left rod is mirrored across its diagonal shaft. Reflect the loose
+  // line and hook across that diagonal too, so both hang vertically.
+  const reflect = ([x, y, z]) => [y, x, z];
+  const left = hanging.map((el) => ({
+    ...el,
+    from: reflect(el.from),
+    to: reflect(el.to),
+    rotation: { ...el.rotation, angle: -el.rotation.angle },
+  }));
+  const cases = ['right', 'left'].map((side, i) => {
+    const path = 'item/' + id + '_idle_' + side;
+    json(assets + 'models/' + path, {
+      textures: { ...tex, float: 'angler:' + texture, particle: '#rod_wood' },
+      display: rodDisplay(guide),
+      elements: [...elements, ...(i ? left : hanging)],
+    });
+    return {
+      when: 'firstperson_' + side + 'hand',
+      model: { type: 'minecraft:condition', property: 'angler:line_out', on_true: bare, on_false: model(path) },
+    };
+  });
+  return { type: 'minecraft:select', property: 'minecraft:display_context', cases, fallback: bare };
+}
+const rods = lists.flatMap((g) => g[1]);
+const ids = [
+  'bamboo_rod',
+  'reinforced_rod',
+  'cork_rod',
+  'gilded_rod',
+  'abyssal_rod',
+  'ice_rod',
+  'fishing_rod',
+  'crimson_rod',
+  'warped_rod',
+  'netherite_rod',
+  'void_rod',
+  'pearl_rod',
+];
+const english = [
+  'Bamboo',
+  'Reinforced',
+  'Cork',
+  'Gilded',
+  'Abyssal',
+  'Ice',
+  'Basic',
+  'Crimson',
+  'Warped',
+  'Netherite',
+  'Void',
+  'Pearl',
+];
+const recipes = [
+  'bamboo*3 string*2',
+  'copper_ingot*2 iron_ingot',
+  'leather iron_ingot',
+  'gold_ingot*2 lapis_lazuli*3',
+  'prismarine_shard*4 iron_ingot*2',
+  'packed_ice*2 iron_ingot*2',
+  '',
+  'crimson_stem*2 gold_ingot basalt*2',
+  'warped_stem*2 gold_ingot basalt*2',
+  'netherite_scrap basalt*2 gold_ingot',
+  'purpur_block*2 ender_pearl*2 end_rod',
+  'end_stone*2 ender_pearl quartz*4',
+];
+let code =
+  '// Generated by design/game.mjs\nuse super::rules::{Species,Pole};\nuse super::fish::Style;\npub const POLES: [Pole;12] = [\n';
+for (const [i, o] of rods.entries()) {
+  const id = ids[i],
+    plan = planFor(o),
+    b = plan.bonus;
+  const scope = b.where?.reduce((m, v) => m | (1 << v), 0) ?? 65535;
+  const pct = (k) => Math.round((b[k] ?? 0) * 100);
+  code +=
+    'Pole{id:"' +
+    (i === 6 ? 'minecraft:' : 'angler:') +
+    id +
+    '",stage:' +
+    plan.stage +
+    ',scene:' +
+    ([0, 1, 2][plan.d] + (i === 11 ? 1 : 0)) +
+    ',scope:' +
+    scope +
+    ',bonus:[' +
+    ['line', 'hook', 'reel'].map(pct) +
+    '],wait:' +
+    pct('wait') +
+    ',strike:' +
+    Math.round((b.strike ?? 0) * 20) +
+    '},\n';
+  if (o === starterRod) continue;
+  item(
+    id,
+    english[i] + ' Fishing Rod',
+    i === 2 ? 'Wędka korkowa' : 'Wędka ' + o.name.toLowerCase().replace(/^wędka /, ''),
+    o.id,
+    {
+      template: 'minecraft:fishing_rod',
+      max_stack_size: 1,
+      components: {
+        'minecraft:max_damage': [72, 160, 128, 96, 220, 192, 64, 256, 256, 512, 384, 320][i],
+        'minecraft:damage': 0,
+        'minecraft:enchantable': { value: 12 },
+      },
+    },
+    rodModel(o, id, i),
+  );
+  craft(id, (i === 0 ? '' : 'fishing_rod ') + recipes[i]);
+}
+code += '];\npub const FISH: [Species;24] = [\n';
+const album = gear[0];
+json(assets + 'models/item/album_hand', {
+  textures: { ...tileSet(album, 'item/album/'), particle: '#paper' },
+  elements: boxes('fish_album_model'),
+  display: {
+    firstperson_righthand: { rotation: [20, 15, 0], translation: [0, 3, 0], scale: [0.65, 0.65, 0.65] },
+  },
+});
+item('album', 'Fishing Album', album.name, 'album', { max_stack_size: 1 }, model('item/album_hand'));
+craft('album', 'book string');
+item('bait', 'Worm Tin', 'Przynęta rybaka', 'bait', {}, body(lists[0][3][0], 'bait'));
+craft('bait', 'wheat rotten_flesh', 6);
+for (const [i, id] of ['line', 'hook', 'reel'].entries()) {
+  item(id, ['Braided Line', 'Barbed Hook', 'Brass Reel'][i], gear[3 + i].name, id, {}, body(gear[3 + i], id));
+  craft(id, ['string*3 copper_ingot', 'iron_ingot*2', 'copper_ingot*3 iron_ingot'][i]);
+}
+const style = [
+  'Jerky',
+  'Shamming',
+  'Jerky',
+  'Jerky',
+  'Diving',
+  'Shamming',
+  'Diving',
+  'Jerky',
+  'Diving',
+  'Jerky',
+  'Shamming',
+  'Jerky',
+  'Shamming',
+  'Diving',
+  'Jerky',
+  'Diving',
+  'Jerky',
+  'Jerky',
+  'DeadWeight',
+  'Diving',
+  'Shamming',
+  'Diving',
+  'Shamming',
+  'Shamming',
+];
+for (const [i, f] of fish.flat().entries()) {
+  const dim = fish.findIndex((a) => a.includes(f)),
+    [lo, hi = lo] = f.len.split('–').map(Number);
+  const habitats = f.locations.reduce((m, v) => m | (1 << v), 0);
+  if (!lo || !hi) throw Error(f.id);
+  code +=
+    'Species{id:"angler:' +
+    f.id +
+    '",dim:' +
+    dim +
+    ',habitats:' +
+    habitats +
+    ',weight:' +
+    [48, 24, 8, 1][f.r] +
+    ',bait:' +
+    f.b +
+    ',mm:(' +
+    lo * 10 +
+    ',' +
+    hi * 10 +
+    '),style:Style::' +
+    style[i] +
+    '},\n';
+  const en = f.id
+    .split('_')
+    .map((s) => s[0].toUpperCase() + s.slice(1))
+    .join(' ');
+  item(
+    f.id,
+    en,
+    f.name,
+    f.id,
+    {
+      rarity: ['common', 'uncommon', 'rare', 'epic'][f.r],
+      components: {
+        'minecraft:consumable': { consume_seconds: 1.6 },
+        'minecraft:food': { nutrition: 2 + f.r, saturation: 2, can_always_eat: false },
+      },
+    },
+    body(f, f.id),
+  );
+}
+code +=
+  '];\npub const STAGES: [([u8;3],u8,u8);5] = [' +
+  stages.map((s) => '([' + s.requires + '],' + s.cap + ',' + s.max + ')') +
+  '];\n';
+code += 'pub const FLOATS: [&[crate::bobber::Piece];12]=[\n';
+for (const index of rods.keys()) {
+  const { palette, boxes } = bobber(index);
+  const vector = (arr) => '[' + arr.map((n) => n.toFixed(3)).join(',') + ']';
+  code +=
+    '&[' +
+    boxes.map(([a, b, slot]) => '(' + vector(a) + ',' + vector(b) + ',0xff' + palette[slot] + ')').join(',') +
+    '],\n';
+}
+code += '];\n';
+write('src/catalog.rs', code);
+function block(id, en, pl, definition, shapes) {
+  item(id, en, pl, id, null, model('block/' + id));
+  json(data + 'horizon/block/' + id, {
+    template: 'minecraft:white_glazed_terracotta',
+    properties: {
+      hardness: 1.5,
+      explosion_resistance: 2,
+      sounds: 'minecraft:spruce_planks',
+      occludes: false,
+      requires_tool: false,
+      push_reaction: 'POPPED',
+    },
+    shapes: { default: shapes },
+    collision_shapes: { default: shapes },
+  });
+  json(assets + 'blockstates/' + id, {
+    variants: Object.fromEntries(
+      ['south', 'west', 'north', 'east'].map((d, i) => [
+        'facing=' + d,
+        { model: 'angler:block/' + id, y: i * 90 },
+      ]),
+    ),
+  });
+  json(assets + 'models/block/' + id, definition);
+  json(data + 'loot_table/blocks/' + id, {
+    type: 'minecraft:block',
+    pools: [
+      {
+        rolls: 1,
+        entries: [{ type: 'minecraft:item', name: 'angler:' + id }],
+        conditions: [{ condition: 'minecraft:survives_explosion' }],
+      },
+    ],
+  });
+}
+tileSet(gear[6], 'block/');
+block('bench', 'Fishing Workbench', gear[6].name, benchBlock, [[0, 0, 0, 1, 1, 1]]);
+craft('bench', 'spruce_planks*4 copper_ingot*2 iron_ingot');
+const board = [box([-16, 0, 1], [32, 32, 2], 'board_dark_oak')];
+for (const x of [-16, 29]) board.push(box([x, 0, 2], [x + 3, 32, 5], 'board_spruce'));
+for (const y of [0, 29]) board.push(box([-13, y, 2], [29, y + 3, 5], 'board_spruce'));
+for (const y of [4, 12.5, 21]) {
+  board.push(box([-11, y, 2], [27, y + 7, 4], 'board_oak'));
+  for (const x of [-10, 25]) board.push(box([x, y + 3, 4], [x + 1, y + 4, 5], 'board_iron'));
+}
+block(
+  'board',
+  'Fishing Records',
+  gear[2].name,
+  {
+    textures: { ...tileSet(gear[2], 'block/'), particle: '#board_spruce' },
+    elements: board,
+    display: {
+      firstperson_righthand: { scale: [0.3, 0.3, 0.3] },
+      thirdperson_righthand: { scale: [0.3, 0.3, 0.3] },
+    },
+  },
+  [[0, 0, 0.06, 1, 1, 0.32]],
+);
+craft('board', 'spruce_planks*4 oak_sign*3 iron_ingot');
+for (let i = 0; i < 4; i++) {
+  const { border, background } = fishingHud(i);
+  write(
+    assets + 'textures/gui/sprites/fight_' + i + '.png',
+    encodePng(
+      background.map((c, j) => border[j] || c),
+      300,
+      94,
+    ),
+  );
+  const o = lists.flatMap((g) => g[2])[i];
+  png('gui/sprites/float_' + i, itemArt[o.id]);
+  if (i < 3) write(assets + 'textures/gui/sprites/bench_' + i + '.png', encodePng(benchPanel(i), 176, 200));
+}
+label('itemGroup.angler.tackle', 'Angler', 'Angler');
+json(data + 'horizon/creative_tab/tackle', { title: 'itemGroup.angler.tackle', icon: 'angler:cork_rod', items });
+for (const [k, en, pl] of [
+  ['bite', 'Strike now!', 'Zatnij teraz!'],
+  ['wait', 'Wait for the bite', 'Czekaj na branie'],
+  ['reel', 'Hold Use to reel in', 'Przytrzymaj PPM, aby zwijać'],
+  ['release', 'Release!', 'Puść!'],
+  ['lost', 'It got away', 'Ryba uciekła'],
+  ['snap', 'The line snapped', 'Żyłka pękła'],
+  ['locked', 'Discover more species in your album', 'Odkryj więcej gatunków w albumie'],
+  ['wrong', 'This rod needs a different fishing spot', 'Ta wędka wymaga innego łowiska'],
+  ['saved', 'Rig fitted', 'Zamontowano części'],
+  ['invalid', 'Check the parts and capacity', 'Sprawdź części i limit'],
+  ['choose', 'Select a rod or a part', 'Wybierz wędkę lub część'],
+  ['apply', 'Click the result to fit', 'Kliknij wynik, aby zamontować'],
+  ['inventory', 'Inventory', 'Ekwipunek'],
+  ['book', 'Angling manual', 'Poradnik wędkarski'],
+  ['stage0', 'First cast', 'Pierwszy rzut'],
+  ['stage1', 'Workshop', 'Warsztat'],
+  ['stage2', 'Nether', 'Nether'],
+  ['stage3', 'End water', 'Woda Endu'],
+  ['stage4', 'Void', 'Pustka'],
+  ['new', 'New species!', 'Nowy gatunek!'],
+  ['record', 'World record!', 'Rekord świata!'],
+  ['hint', 'Bait goes in the off hand', 'Przynęta do drugiej ręki'],
+  ['missing', 'Undiscovered', 'Nieodkryty'],
+  ['catch', 'Caught', 'Złowiono'],
+  ['mount', 'Fit a rod at the bench', 'Wybierz wędkę przy stole'],
+])
+  label('gui.angler.' + k, en, pl);
+const rodIds = ids.map((id, i) => (i === 6 ? 'minecraft:' : 'angler:') + id);
+for (const [id, en, pl, other] of [
+  ['collector', 'Collector', 'Wyławianie', 'trophy'],
+  ['trophy', 'Trophy Hunter', 'Trofeista', 'collector'],
+]) {
+  const key = 'enchantment.angler.' + id;
+  label(key, en, pl);
+  json(data + 'enchantment/' + id, {
+    description: { translate: key },
+    supported_items: rodIds,
+    exclusive_set: ['angler:' + other],
+    weight: 2,
+    max_level: 1,
+    min_cost: { base: 15, per_level_above_first: 0 },
+    max_cost: { base: 45, per_level_above_first: 0 },
+    anvil_cost: 4,
+    slots: ['mainhand'],
+    effects: {},
+  });
+}
+
+label('gui.angler.unlocked', 'All fishing grounds unlocked', 'Wszystkie łowiska dostępne');
+
+const hints = ['3 Overworld species', '7 Overworld species', '3 Nether species', 'Koi and eel in End water'];
+for (const [i, en] of hints.entries())
+  label(
+    'gui.angler.gate' + (i + 1),
+    en,
+    ['3 gatunki z Overworldu', '7 gatunków z Overworldu', '3 gatunki z Netheru', 'Koi i węgorz w wodzie Endu'][i],
+  );
+const habitats = [
+  'River',
+  'Taiga',
+  'Frozen River',
+  'Frozen Ocean',
+  'Swamp',
+  'Lush Caves',
+  'Deep Dark',
+  'Mangrove Swamp',
+  'Warm Ocean',
+  'Cherry Grove',
+  'Ocean',
+  'Deep Ocean',
+  'Nether Wastes',
+  'Basalt Deltas',
+  'Soul Sand Valley',
+  'Crimson Forest',
+  'Warped Forest',
+  'Main Island',
+  'End Highlands',
+  'Small End Islands',
+  'End Barrens',
+  'End Midlands',
+];
+for (const [i, o] of fish.flat().entries()) {
+  const dim = fish.findIndex((a) => a.includes(o)),
+    j = o.id === 'void_koi' ? 1 : o.locations[0];
+  label('gui.angler.spot' + i, habitats[[0, 12, 17][dim] + j], waters[dim][j]);
+}
+const willow = materialTiles(starterRod).willow;
+png('item/willow', willow);
+png('item/fishing_rod', itemArt.fishing_rod);
+json(assets + 'models/item/fishing_rod', {
+  parent: 'minecraft:item/generated',
+  textures: { layer0: 'angler:item/fishing_rod' },
+});
+for (const [i, name] of ['basic', 'cast'].entries())
+  json(assets + 'models/item/' + name, {
+    ...starterForms[i],
+    display: rodDisplay(starterForms[1].elements.at(-1)),
+  });
+json('assets/minecraft/items/fishing_rod', {
+  model: {
+    type: 'minecraft:select',
+    property: 'minecraft:display_context',
+    cases: [{ when: 'gui', model: model('item/fishing_rod') }],
+    fallback: {
+      type: 'minecraft:condition',
+      property: 'minecraft:fishing_rod/cast',
+      on_true: model('item/cast'),
+      on_false: model('item/basic'),
+    },
+  },
+});
+
+for (const [i, lang] of ['en_us', 'pl_pl'].entries()) json(assets + 'lang/' + lang, names[i]);
+console.log(items.length + ' Angler items and blocks');

@@ -1,0 +1,148 @@
+use mod_api::*;
+use std::sync::OnceLock;
+
+#[rustfmt::skip]
+mod catalog;
+mod bobber;
+mod client;
+mod fight;
+mod fish;
+mod gear;
+mod line;
+mod menu;
+mod records;
+mod reel;
+mod rng;
+mod rules;
+mod server;
+mod tuning;
+mod wire;
+
+#[derive(PayloadCodec)]
+struct Packet {
+    data: Vec<u8>,
+}
+static TO_CLIENT: OnceLock<ToClient<Packet>> = OnceLock::new();
+static TO_SERVER: OnceLock<ToServer<Packet>> = OnceLock::new();
+
+#[derive(Default)]
+struct Angler;
+#[mod_api::horizon_mod]
+impl Hooks for Angler {
+    fn player_tick_pre(&self, side: HostSide<'_>, e: &mut PlayerTickPreEvent) {
+        if let HostSide::Client(h) = side
+            && h.local_player() == Some(e.player)
+            && let Some(rotation) = e.player.entity().rotation(h)
+        {
+            client::track_view(rotation);
+        }
+    }
+    fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
+        client::hand(h, e);
+        Flow::Continue
+    }
+    fn render_non_living_pre(
+        &self,
+        _: &dyn ClientHost,
+        e: &mut RenderNonLivingPreEvent<'_>,
+    ) -> Flow {
+        if e.kind == "minecraft:fishing_bobber" {
+            return client::hook(e);
+        }
+        Flow::Continue
+    }
+    fn item_model_property(&self, h: &dyn ClientHost, e: &mut ItemModelPropertyEvent<'_>) {
+        if e.property == "angler:line_out" {
+            e.value = client::line_out(h, e.stack)
+        }
+    }
+    fn render_level_stage(&self, h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
+        client::float(h, e)
+    }
+    fn item_tooltip(&self, h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
+        client::tooltip(h, e)
+    }
+    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+        server::register(r);
+        let mut payloads = r.payload_handlers();
+        let mut view = payloads.registrar("1");
+        let up = view.play_to_server_typed::<Packet>(
+            PayloadId("angler:input".into()),
+            |packet: Packet, ctx: &mut dyn IPayloadContext| {
+                let player = ctx.player().map_err(|e| format!("{e:?}"))?;
+                server::receive(player, &packet.data);
+                Ok(())
+            },
+        );
+        let down = view.play_to_client_typed::<Packet>(
+            PayloadId("angler:catch".into()),
+            |packet: Packet, _| {
+                client::receive(&packet.data);
+                Ok(())
+            },
+        );
+        let _ = TO_CLIENT.set(down);
+        let _ = TO_SERVER.set(up);
+    }
+    fn right_click_item(&self, host: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
+        server::item(host, e)
+    }
+    fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
+        server::block(host, e)
+    }
+    fn player_fish(&self, host: &mut dyn ServerHost, e: &mut PlayerFishEvent<'_>) -> Flow {
+        server::hook(host, e)
+    }
+    fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+        server::left(e.player)
+    }
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        server::close()
+    }
+    fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
+        if let HostSide::Server(host) = side {
+            server::tick(host, e.level)
+        }
+    }
+    fn interaction_key_mapping_triggered(
+        &self,
+        host: &mut dyn ClientHost,
+        e: &mut InteractionKeyMappingTriggeredEvent,
+    ) -> Flow {
+        client::input(host, e)
+    }
+    fn render_frame_pre(&self, host: &mut dyn ClientHost, e: &mut RenderFramePreEvent) {
+        client::frame(host, e.elapsed.as_secs_f32().min(0.25))
+    }
+    fn register_gui_layers(&self, _: &RegistrationContext, e: &mut RegisterGuiLayersEvent<'_>) {
+        e.layers.push(GuiLayer {
+            id: "angler:fishing".into(),
+            placement: GuiLayerPlacement::AboveAll,
+        })
+    }
+    fn gui_layer_draw(&self, host: &dyn ClientHost, e: &mut GuiLayerDrawEvent<'_>) {
+        if e.layer == "angler:fishing" {
+            client::draw(host, e.draw)
+        }
+    }
+    fn screen_render_post(&self, host: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
+        client::screen(host, e.draw, e.screen.mouse)
+    }
+    fn screen_mouse_button_pressed_pre(
+        &self,
+        host: &dyn ClientHost,
+        e: &mut ScreenMouseButtonPressedPreEvent<'_>,
+    ) -> Flow {
+        client::click(host, e.screen.mouse)
+    }
+    fn screen_closing(&self, _: &dyn ClientHost, _: &mut ScreenClosingEvent<'_>) {
+        client::closed()
+    }
+    fn client_player_logging_out(
+        &self,
+        _: &mut dyn ClientHost,
+        _: &mut ClientPlayerLoggingOutEvent,
+    ) {
+        client::reset()
+    }
+}

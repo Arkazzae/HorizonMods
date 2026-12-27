@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+cd mods/angler
+case ${1:-pack} in
+  models) node design/pack.mjs --zip; exit ;;
+  pack|test|run) ;;
+  *) echo "usage: tools/angler [pack|test|models|run [game arguments...]]" >&2; exit 2 ;;
+esac
+node design/game.mjs
+if [[ ${1:-pack} == run ]]; then
+  shift
+  cd mod
+  exec cargo +1.99.1 horizon-mod run -- "$@"
+fi
+node --test design/*.test.mjs
+cd mod
+cargo +1.99.1 horizon-mod build
+file=target/horizon-mod/angler.hmod
+cargo +1.99.1 horizon-mod check "$file"
+cargo +1.99.1 test --lib --locked
+if [[ ${1:-pack} == pack ]]; then
+  mkdir -p "$repo/dist"
+  cp "$file" "$repo/dist/"
+fi
