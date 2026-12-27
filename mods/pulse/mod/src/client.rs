@@ -63,7 +63,10 @@ impl Client {
         ] {
             flag.store(host.setting_bool(setting).unwrap_or(false), Relaxed);
         }
-        let hud = host.setting_bool("hud").unwrap_or(true);
+        // Stop collecting HUD-only data while F1 or the debug overlay hides it.
+        let hud = host.setting_bool("hud").unwrap_or(true)
+            && host.hud_mode() == HudMode::AllVisible
+            && !host.debug_overlay_visible();
         if hud != self.enabled.load(Relaxed) {
             self.clear();
             self.enabled.store(hud, Relaxed);

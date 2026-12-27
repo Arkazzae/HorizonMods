@@ -1,5 +1,5 @@
 //! Optional interaction with the two native shader packs and Horizon's LOD stream.
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
@@ -101,6 +101,7 @@ pub struct Reading {
     pub waiting: usize,
     pub uploading: bool,
     pub pass: Option<(String, f32)>,
+    pub submit_p95: Option<f32>,
 }
 impl Reading {
     pub fn lines(&self, out: &mut Vec<(String, u32)>) {
@@ -113,6 +114,9 @@ impl Reading {
             out.push((format!("{}{weather}", pack.label()), 0xffa7ceff));
             if let Some((name, ms)) = &self.pass {
                 out.push((format!("GPU   {name}   {ms:.2} ms"), 0xffa7ceff));
+            }
+            if let Some(ms) = self.submit_p95 {
+                out.push((format!("Submit p95   {ms:.2} ms"), 0xffa7ceff));
             }
         }
         if self.refined {
@@ -142,22 +146,58 @@ pub fn slowest(passes: Vec<(String, f32)>) -> Option<(String, f32)> {
 }
 
 static LAST: Mutex<Option<(Instant, Reading)>> = Mutex::new(None);
-thread_local! {
-    static SAMPLE: Cell<Option<(Instant,Option<Pack>)>> = const { Cell::new(None) };
+
+#[derive(Default)]
+struct Window {
+    start: Option<Instant>,
+    pack: Option<Pack>,
+    waits: Vec<u64>,
 }
 
-pub fn due(pack: Option<Pack>) -> bool {
+impl Window {
+    fn sample(
+        &mut self,
+        now: Instant,
+        pack: Option<Pack>,
+        wait: Option<Duration>,
+    ) -> Option<Reading> {
+        if pack != self.pack || wait.is_none() {
+            self.waits.clear();
+        }
+        if let Some(wait) = wait
+            && self.waits.len() < 2048
+        {
+            self.waits.push(wait.as_nanos() as u64);
+        }
+        if self.pack == pack
+            && self
+                .start
+                .is_some_and(|start| now.duration_since(start) < Duration::from_secs(1))
+        {
+            return None;
+        }
+        let submit_p95 = (self.pack == pack && self.start.is_some() && !self.waits.is_empty())
+            .then(|| crate::metrics::p95_ms(&mut self.waits));
+        self.waits.clear();
+        self.start = Some(now);
+        self.pack = pack;
+        Some(Reading {
+            pack,
+            submit_p95,
+            ..Reading::default()
+        })
+    }
+}
+
+thread_local! {
+    static SAMPLE: RefCell<Window> = RefCell::default();
+}
+
+pub fn sample(pack: Option<Pack>, wait: Option<Duration>) -> Option<Reading> {
     if !HUD.load(Relaxed) {
-        return false;
+        return None;
     }
-    if SAMPLE
-        .get()
-        .is_some_and(|(t, old)| old == pack && t.elapsed() < Duration::from_secs(1))
-    {
-        return false;
-    }
-    SAMPLE.set(Some((Instant::now(), pack)));
-    true
+    SAMPLE.with_borrow_mut(|w| w.sample(Instant::now(), pack, wait))
 }
 
 pub fn record(reading: Reading) {
@@ -173,7 +213,7 @@ pub fn append(out: &mut Vec<(String, u32)>) {
 }
 
 pub fn reset() {
-    SAMPLE.set(None);
+    SAMPLE.replace(Window::default());
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
@@ -270,6 +310,55 @@ mod tests {
             observe_columns(inputs.into_iter(), |key| observed.push(key));
             assert_eq!(first_visits(observed), first_visits(expected));
         }
+    }
+
+    #[test]
+    fn submit_percentile_counts_zero_waits_and_resets_with_the_pack() {
+        let start = Instant::now();
+        let mut window = Window::default();
+        let sky = Some(Pack::Skyreach);
+        let other = Some(Pack::Christmas);
+        let stall = Some(Duration::from_millis(6));
+        let idle = Some(Duration::ZERO);
+        let at = |i| start + Duration::from_millis(i);
+        assert!(
+            window
+                .sample(start, sky, stall)
+                .unwrap()
+                .submit_p95
+                .is_none()
+        );
+        for i in 1..20 {
+            assert!(window.sample(at(i * 50), sky, idle).is_none());
+        }
+        let quiet = window.sample(at(1000), sky, stall).unwrap();
+        assert_eq!(quiet.submit_p95, Some(0.0));
+        window.sample(at(1100), sky, stall);
+        let busy = window.sample(at(2000), sky, stall).unwrap();
+        assert_eq!(busy.submit_p95, Some(6.0));
+        let mut lines = vec![];
+        busy.lines(&mut lines);
+        assert_eq!(lines[1].0, "Submit p95   6.00 ms");
+        window.sample(at(2100), sky, stall);
+        assert!(
+            window
+                .sample(at(2200), other, idle)
+                .unwrap()
+                .submit_p95
+                .is_none()
+        );
+        assert_eq!(
+            window.sample(at(3200), other, idle).unwrap().submit_p95,
+            Some(0.0)
+        );
+        window.sample(at(3300), other, stall);
+        assert!(
+            window
+                .sample(at(4200), other, None)
+                .unwrap()
+                .submit_p95
+                .is_none()
+        );
     }
 
     #[test]
