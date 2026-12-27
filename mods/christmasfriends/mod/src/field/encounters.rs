@@ -109,6 +109,22 @@ fn wear(h: World, p: PlayerRef, hand: Hand) {
     }
 }
 
+const JELLY_COLOR: &str = "christmasfriends:jellyfish_variant";
+pub fn jelly_color(uuid: u128, tags: &[String]) -> usize {
+    tags.iter()
+        .find_map(|tag| {
+            tag.strip_prefix("cff_jelly_")?
+                .parse::<usize>()
+                .ok()
+                .filter(|v| *v < 3)
+        })
+        .unwrap_or(match uuid % 6 {
+            0 => 1,
+            1 => 2,
+            _ => 0,
+        })
+}
+
 pub fn release(
     h: World,
     l: LevelRef,
@@ -134,7 +150,19 @@ pub fn release(
     }
     let mut place = center(at);
     place[1] -= 0.4;
-    let data = Compound::from([("PersistenceRequired".into(), Tag::Byte(1))]);
+    let mut data = Compound::from([("PersistenceRequired".into(), Tag::Byte(1))]);
+    if let Some(Tag::Compound(meta)) = c
+        .stack?
+        .components()
+        .and_then(|v| v.as_nbt().get(&"minecraft:custom_data".into()))
+        && let Some(Tag::Byte(color @ 0..=2)) = meta.get(&JELLY_COLOR.into())
+    {
+        let tag = format!("cff_jelly_{color}");
+        data.insert(
+            "Tags".into(),
+            Tag::List(vec![Tag::String(tag.as_str().into())]),
+        );
+    }
     let dim = l.dimension().id(h)?.to_string();
     let Some(jelly) = h.summon(&dim, "christmasfriends:jellyfish", place, data) else {
         if replace {
@@ -178,10 +206,23 @@ pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<Interaction
     let tags = e.tags(h)?;
     match (k.name(), s.item().id(h).to_string().as_str()) {
         ("jellyfish", "minecraft:water_bucket") => {
-            let out = stack(h, BUCKET)?;
-            if hand.set_hand_item(h, event.hand, Some(out)) == Ok(true) {
-                e.discard(h);
+            let mut out = stack(h, BUCKET)?;
+            let color = jelly_color(e.uuid(h)?, &tags);
+            let meta = Compound::from([(JELLY_COLOR.into(), Tag::Byte(color as i8))]);
+            out.apply_components(&Compound::from([(
+                "minecraft:custom_data".into(),
+                Tag::Compound(meta),
+            )]))
+            .ok()?;
+            if !hand.set_hand_item(h, event.hand, Some(out)).ok()? {
+                return None;
             }
+            if !e.discard(h) {
+                let _ = hand.set_hand_item(h, event.hand, Some(s));
+                return None;
+            }
+            p.entity()
+                .play_sound(h, "minecraft:item.bucket.fill_fish", 1., 1.);
         }
         ("narwhal", "minecraft:salmon") if e.is_in_water(h)? && !e.is_vehicle(h)? => {
             if !p.entity().start_riding(h, e, false) {
@@ -361,4 +402,16 @@ pub fn step(
         _ => {}
     }
     false
+}
+
+#[test]
+fn bucket_color_survives_a_new_uuid_and_rejects_bad_tags() {
+    for color in 0..3 {
+        for uuid in 0..6 {
+            assert_eq!(jelly_color(uuid, &[format!("cff_jelly_{color}")]), color);
+        }
+    }
+    assert_eq!(jelly_color(0, &["cff_jelly_3".into()]), 1);
+    assert_eq!(jelly_color(1, &["cff_jelly_-1".into()]), 2);
+    assert_eq!(jelly_color(2, &[]), 0);
 }

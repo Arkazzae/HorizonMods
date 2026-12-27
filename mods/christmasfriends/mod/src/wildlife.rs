@@ -398,6 +398,9 @@ impl Brain {
             let variants = crate::models::MODELS.iter().find(|m| m.id == name)?.skins;
             let dimension = l.dimension().id(h).map(|id| id.to_string());
             let skin = match (dimension.as_deref(), name) {
+                (_, "jellyfish") => {
+                    variants[crate::field::jelly_color(uuid, &e.tags(h).unwrap_or_default())]
+                }
                 (_, "biting_present") => {
                     let tags = e.tags(h).unwrap_or_default();
                     variants
