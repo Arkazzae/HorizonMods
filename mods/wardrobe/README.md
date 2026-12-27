@@ -1,0 +1,68 @@
+# Wardrobe
+
+Wear a feathered hat, a scarf or a whole winter outfit over your skin and
+armor. Mix 84 pieces across seven slots. Every recipe uses vanilla materials.
+Wardrobe runs on its own on the **host and all players**.
+
+![A player in a Santa hat, scarf, sweater, trousers, boots, mittens and a bell belt](../../docs/wardrobe.png)
+
+## Getting dressed
+
+- Use a garment in your hand to put it on. In Survival, the previous piece
+  comes back to your hand.
+- In the Survival inventory, drag an item to its slot or Shift-click it.
+  In Creative, open the player inventory tab and click a slot with an item
+  from the Wardrobe tab. Click with an empty cursor to take it off.
+- The seven slots hold headwear, neckwear, tops, trousers, boots, gloves and
+  an ornament. Each slot stores one item. Equipped clothes persist through
+  death and rejoining a world.
+- Armor stays equipped and keeps its usual protection. Clothing adds no
+  armor points, movement bonuses or flight. A miner's lamp casts no light.
+
+![Iron armor, seven clothes slots and the separate Trailbound pack slot](../../docs/wardrobe-inventory.png)
+
+## Other mods
+
+[Trailbound](../trailbound) owns the backpack slot. With Trailbound loaded,
+the top moves to the right of the crafting grid. A worn pack hides the Life
+Ring or End Wings without removing the ornament.
+
+[Weatherfront](../weatherfront) reads only worn pieces. With its Wardrobe
+integration, insulation reduces heat loss by up to 65% and clothing blocks
+up to 60% of incoming rain and snow. Boots also slow soaking when wading.
+Diving still soaks you in four seconds. Ornaments are always cosmetic.
+Wardrobe has no temperature or wetness simulation of its own.
+
+## Build and test
+
+Use Rust 1.99.1 and Horizon nightly-2026-12-25-0342a42 for Minecraft 26.4.1.
+With the Horizon mod CLI on PATH, run from the repository root:
+
+```sh
+tools/wardrobe test
+tools/wardrobe pack
+tools/weatherfront test
+tools/weatherfront pack
+```
+
+The first two commands use Python 3 to compile the catalog and geometry,
+build and check the package and run the Rust tests. Pack copies the package
+to `dist/wardrobe.hmod`. The two Weatherfront commands are optional.
+Install the selected packages in `horizon-native-mods` and rebuild native
+mods in the launcher.
+
+For a quick check, craft mittens from two red wool and one leather. Put
+on iron boots and try `/give @s wardrobe:gardener_boots` with
+`/give @s wardrobe:polar_pants`. Changing either piece should leave the
+other and the iron boots in place. Rejoin to check persistence.
+
+## Art and recipes
+
+Edit `design/garments.csv` for names and ingredients. The geometry in
+`design/patterns.json` uses skin pixels with the feet at Y=0, front along
++Z and left arm on +X. Each box lists opposite corners, inflation, then
+the atlas windows for front, back, sides, top and bottom as [x, y, w, h].
+The atlas is `mod/assets/wardrobe/textures/entity/cloth.png`.
+The original winter clothing comes from
+[Arkazzae/merrychristmascraft](https://github.com/Arkazzae/merrychristmascraft)
+under the same MIT license. No Christmas mod or custom crafting station is required.
