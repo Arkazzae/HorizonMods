@@ -41,45 +41,8 @@ fn cross(out: &mut [f32], [a, b, c, d]: [&Row; 4], speed: &Row) {
 /// Moves `what` for one step. `wind` holds the speeds through the lower x, bottom and lower z faces of each cube;
 /// nothing passes the ground and the lid.
 pub fn carry(what: &mut Field, [x, up, z]: [&Field; 3], flux: &mut Field) {
-    let mut change = [0.0; AREA * LEVELS];
-    // East and west: a row with its two neighbours on each side.
-    for level in 0..LEVELS {
-        for line in 0..SIDE {
-            let (q, speed) = (row(what, level, line), row(x, level, line));
-            let mut wide = [0.0; SIDE + 4];
-            wide[2..SIDE + 2].copy_from_slice(q);
-            wide[..2].copy_from_slice(&q[SIDE - 2..]);
-            wide[SIDE + 2..].copy_from_slice(&q[..2]);
-            let mut through = [0.0; SIDE + 1];
-            for i in 0..SIDE {
-                through[i] = crossing(wide[i], wide[i + 1], wide[i + 2], wide[i + 3], speed[i]);
-            }
-            through[SIDE] = through[0];
-            let change = &mut change[at(level, line, 0)..][..SIDE];
-            for i in 0..SIDE {
-                change[i] = through[i] - through[i + 1];
-            }
-        }
-    }
-    // North and south.
-    for level in 0..LEVELS {
-        for line in 0..SIDE {
-            let q = [SIDE - 2, SIDE - 1, 0, 1].map(|away| row(what, level, (line + away) % SIDE));
-            cross(
-                &mut flux[at(level, line, 0)..][..SIDE],
-                q,
-                row(z, level, line),
-            );
-        }
-        for line in 0..SIDE {
-            let (near, far) = (row(flux, level, line), row(flux, level, (line + 1) % SIDE));
-            let change = &mut change[at(level, line, 0)..][..SIDE];
-            for i in 0..SIDE {
-                change[i] += near[i] - far[i];
-            }
-        }
-    }
-    // Up and down.
+    // Capture vertical flow before changing any level. The ground and lid
+    // are both closed, so they share the zero plane at index zero.
     flux[..AREA].fill(0.0);
     for level in 1..LEVELS {
         let levels = [
@@ -97,13 +60,35 @@ pub fn carry(what: &mut Field, [x, up, z]: [&Field; 3], flux: &mut Field) {
             );
         }
     }
-    for i in 0..AREA * LEVELS {
-        let above = if i + AREA < flux.len() {
-            flux[i + AREA]
-        } else {
-            0.0
-        };
-        what[i] += change[i] + flux[i] - above;
+
+    // Only the north-south faces still need neighbouring rows. Save one
+    // plane of those, then finish each row while its east-west flow is hot.
+    let mut north = [[0.0; SIDE]; SIDE];
+    for level in 0..LEVELS {
+        for (line, face) in north.iter_mut().enumerate() {
+            let q = [SIDE - 2, SIDE - 1, 0, 1].map(|away| row(what, level, (line + away) % SIDE));
+            cross(face, q, row(z, level, line));
+        }
+        for line in 0..SIDE {
+            let (q, speed) = (row(what, level, line), row(x, level, line));
+            let mut wide = [0.0; SIDE + 4];
+            wide[2..SIDE + 2].copy_from_slice(q);
+            wide[..2].copy_from_slice(&q[SIDE - 2..]);
+            wide[SIDE + 2..].copy_from_slice(&q[..2]);
+            let mut through = [0.0; SIDE + 1];
+            for i in 0..SIDE {
+                through[i] = crossing(wide[i], wide[i + 1], wide[i + 2], wide[i + 3], speed[i]);
+            }
+            through[SIDE] = through[0];
+            let (near, far) = (&north[line], &north[(line + 1) % SIDE]);
+            let below = row(flux, level, line);
+            let above = row(flux, (level + 1) % LEVELS, line);
+            let out = &mut what[at(level, line, 0)..][..SIDE];
+            for i in 0..SIDE {
+                let change = (through[i] - through[i + 1]) + (near[i] - far[i]);
+                out[i] += change + below[i] - above[i];
+            }
+        }
     }
 }
 
@@ -133,5 +118,66 @@ pub fn between(out: &mut [Field; 3], wind: [&Field; 3], axis: usize) {
 fn mean(out: &mut [f32], a: &Row, b: &Row) {
     for i in 0..SIDE {
         out[i] = 0.5 * (a[i] + b[i]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn in_place_transport_matches_faces_of_the_unchanged_field() {
+        let field = |seed: usize| {
+            (0..AREA * LEVELS)
+                .map(|i| ((i * seed + i / SIDE * 7 + i / AREA * 3) % 293) as f32 / 1024.0 - 0.14)
+                .collect::<Field>()
+        };
+        let original = field(13);
+        let (x, up, z) = (field(11), field(31), field(47));
+        let mut result = original.clone();
+        let mut flux = vec![f32::NAN; AREA * LEVELS];
+        carry(&mut result, [&x, &up, &z], &mut flux);
+
+        for l in 0..LEVELS {
+            for j in 0..SIDE {
+                for i in 0..SIDE {
+                    let face = |speed: f32, sample: [usize; 4]| {
+                        let [a, b, c, d] = sample.map(|index| original[index]);
+                        crossing(a, b, c, d, speed)
+                    };
+                    let east = |k| {
+                        face(
+                            x[at(l, j, k)],
+                            [SIDE - 2, SIDE - 1, 0, 1].map(|d| at(l, j, (k + d) % SIDE)),
+                        )
+                    };
+                    let north = |k| {
+                        face(
+                            z[at(l, k, i)],
+                            [SIDE - 2, SIDE - 1, 0, 1].map(|d| at(l, (k + d) % SIDE, i)),
+                        )
+                    };
+                    let vertical = |k: usize| {
+                        if k == 0 || k == LEVELS {
+                            return 0.0;
+                        }
+                        face(
+                            up[at(k, j, i)],
+                            [k.saturating_sub(2), k - 1, k, (k + 1).min(LEVELS - 1)]
+                                .map(|y| at(y, j, i)),
+                        )
+                    };
+                    let dx = east(i) - east((i + 1) % SIDE);
+                    let dz = north(j) - north((j + 1) % SIDE);
+                    let index = at(l, j, i);
+                    let expected = original[index] + (dx + dz + vertical(l) - vertical(l + 1));
+                    assert_eq!(
+                        result[index].to_bits(),
+                        expected.to_bits(),
+                        "cell {i} {l} {j}"
+                    );
+                }
+            }
+        }
     }
 }
