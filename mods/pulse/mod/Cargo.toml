@@ -6,6 +6,8 @@ publish = false
 
 [dependencies]
 toml_edit = "=0.25.22"
-memory-stats = "=1.2.0"
+# 1.2 pulls windows-sys 0.52 into the pinned Horizon graph and prevents
+# the launcher from building Pulse alongside Voxtrail.
+memory-stats = "=1.1.0"
 # Fetched by any `cargo horizon-mod` command, never committed.
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
