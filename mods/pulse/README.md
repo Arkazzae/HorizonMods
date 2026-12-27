@@ -17,6 +17,24 @@ The chart records the [previous Pulse build](https://github.com/Arkazzae/Horizon
 
 Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup took 3,176.7 ns on Horizon and 3,194.6 ns with Pulse (0.99×). Both paths include the cost of copying the tables. The section test ends before mesh construction. The [benchmark](#build-and-test) runs without rendering or ticking a world, so in-game FPS, TPS and chunk generation rates remain unmeasured.
 
+### Preparing a frame in tall worlds
+
+This run used the same Apple M5, macOS 27.0, Rust and Horizon revisions as the chart. The times measure CPU work in isolation. The shader rows simulate the active pack name and replay geometry data without executing WGSL. The coverage test builds the set of full-detail columns passed to Horizon's planner. MerryChristmasCraft handles its island coverage separately.
+
+| Work per batch | Horizon | With Pulse | Speedup |
+| --- | ---: | ---: | ---: |
+| Reorder 215 queued sections | 616.2 ns | 246.7 ns | 2.50× |
+| Reorder 3,440 queued sections | 11,436.8 ns | 4,302.4 ns | 2.66× |
+| Reorder 13,760 queued sections | 55,640.9 ns | 16,746.1 ns | 3.32× |
+| Prepare 512 entity runs for Skyreach | 16,977.7 ns | 5,645.8 ns | 3.01× |
+| Prepare 512 entity runs for Scarry Christmas | 16,962.4 ns | 5,745.4 ns | 2.95× |
+| Build LOD coverage at a radius of 32 chunks | 36,030.8 ns | 16,926.0 ns | 2.13× |
+| Build LOD coverage at a radius of 64 chunks | 134,693.3 ns | 68,122.9 ns | 1.98× |
+| Collect 4,096 edits cycling through 32 columns | 6,534.0 ns | 1,833.8 ns | 3.56× |
+| Collect 4,096 scattered edits | 8,849.5 ns | 8,617.2 ns | 1.03× |
+
+The checks compared 1,040 pairs of entity tables, 180 upload queues, 64 LOD coverage sets and 70 edit batches. A separate 430-step climb and descent through all 215 sections kept upload order identical at the same priority center, including mesh replacements and an unload. These checks cover data sent to the renderer. Frame rate and pixel output still need an in-game comparison.
+
 ### Repeated light packets
 
 The packet test ends before marking sections. The fixture shares an initially dark column between two owners. It sends full 2,048-byte light layers and changes the last block-light byte in the selected sections. The dense test omits sky data in alternating sections. The comparison includes copying the layer list, copying shared section references on mutation and decoding the packet. It excludes network parsing, block palettes and world bookkeeping.
