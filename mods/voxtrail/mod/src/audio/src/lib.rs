@@ -9,6 +9,7 @@ pub mod dsp;
 mod hiss;
 pub mod jitter;
 pub mod line;
+pub mod mimic;
 pub mod packet;
 pub mod reach;
 pub mod recent;

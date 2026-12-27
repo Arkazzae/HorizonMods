@@ -87,5 +87,7 @@
   "hud.voxtrail.voice.trouble.none": "No microphone found",
   "hud.voxtrail.voice.volume": "Voices",
   "hud.voxtrail.voice.walls": "Walls Muffle",
-  "hud.voxtrail.voice.walls.tip": "How much walls take away from what is behind them. Turned off, you hear through them as if they were not there."
+  "hud.voxtrail.voice.walls.tip": "How much walls take away from what is behind them. Turned off, you hear through them as if they were not there.",
+  "setting.voxtrail.postman_echo": "Let the Postman mimic my voice",
+  "setting.voxtrail.postman_echo.tip": "Only you hear the distorted echo of your own voice chat. Up to 1.6 s of speech stays in memory for up to a minute. Requires He Knocks Twice."
 }

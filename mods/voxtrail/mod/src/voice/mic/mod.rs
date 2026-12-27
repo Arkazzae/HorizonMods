@@ -300,6 +300,9 @@ impl Voice {
         encoder.use_dtx = !audible;
         if let Ok(length) = encoder.encode(frame, FRAME, &mut packet) {
             link::speak(Outgoing { effort, last, opus: packet[..length].to_vec() });
+            if audible {
+                super::mimic::hear(frame);
+            }
             self.talking = (!last).then_some(effort);
         }
     }

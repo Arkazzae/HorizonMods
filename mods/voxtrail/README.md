@@ -61,6 +61,16 @@ World acoustics work in single player. Music, interface sounds and ambient
 beds keep their original mix. For a quick comparison, mine a block outdoors
 and repeat inside a stone tunnel, then adjust **World Reverb**.
 
+## Optional He Knocks Twice integration
+
+**Let the Postman mimic my voice** is off by default in Voxtrail's mod settings.
+With both mods installed and another player connected, enable it and speak in proximity chat.
+Use `/hkt mimic` within a minute to test the effect. Only you hear the lowered, delayed echo.
+The latest 1.6 seconds of your own outgoing speech are kept in memory for up to a minute.
+The echo never reads incoming voice audio, opens the microphone, saves a recording or sends extra voice packets.
+Muting, deafening, leaving the Overworld or disabling the setting clears the phrase.
+Microphone tests do not supply speech.
+
 ## Build and test
 
 Use Rust 1.99.1 and the Horizon mod CLI at the revision in

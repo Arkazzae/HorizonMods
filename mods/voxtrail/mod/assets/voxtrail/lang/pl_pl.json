@@ -87,5 +87,7 @@
   "hud.voxtrail.voice.trouble.none": "Nie znaleziono mikrofonu",
   "hud.voxtrail.voice.volume": "Głosy",
   "hud.voxtrail.voice.walls": "Tłumienie ścian",
-  "hud.voxtrail.voice.walls.tip": "Ile ściany zabierają temu, co jest za nimi. Po wyłączeniu słychać tak, jakby ich nie było."
+  "hud.voxtrail.voice.walls.tip": "Ile ściany zabierają temu, co jest za nimi. Po wyłączeniu słychać tak, jakby ich nie było.",
+  "setting.voxtrail.postman_echo": "Listonosz naśladuje mój głos",
+  "setting.voxtrail.postman_echo.tip": "Tylko Ty usłyszysz zniekształcone echo własnego głosu z czatu. Do 1,6 s wypowiedzi w pamięci przez maks. minutę. Wymaga He Knocks Twice."
 }

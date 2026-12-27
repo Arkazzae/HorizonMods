@@ -18,6 +18,7 @@ pub mod hud;
 pub mod keys;
 pub mod link;
 pub mod mic;
+mod mimic;
 pub mod room;
 pub mod server;
 pub mod settings;
@@ -28,6 +29,10 @@ pub mod window;
 use mod_api::{ClientHost, PlayerRef, Registrar};
 
 pub fn register(registrar: &mut dyn Registrar) {
+    let _ = registrar.register_setting(
+        mod_api::SettingSpec::toggle("postman_echo", "setting.voxtrail.postman_echo", false)
+            .tooltip("setting.voxtrail.postman_echo.tip"),
+    );
     keys::register(registrar);
     link::register(registrar);
 }
@@ -37,6 +42,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     keys::client_tick(host);
     mic::client_tick(host);
     speaker::client_tick(host);
+    mimic::tick(host);
     window::client_tick(host);
     // The rest must not bring back there what `client_left` has closed.
     if host.local_player().is_none() {
@@ -49,6 +55,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
 
 /// The player left the world: the microphone closes, the threads end.
 pub fn client_left() {
+    mimic::clear();
     window::closing();
     mic::closed();
     link::closed();
