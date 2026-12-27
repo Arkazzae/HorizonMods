@@ -53,6 +53,14 @@ fn optimized(game: &mut Tables, removed: &[Key]) {
     (tmp / 'dirty.rs').write_text(dirty + original + '''
 fn combined(world: &mut World, x: i32, z: i32, changed: &[usize]) {
 ''' + pulse + '}')
+    # Exercise both real LOD edit paths against identical pending sets.
+    edits = (game / 'world/far_terrain_edits.rs').read_text()
+    edits = edits[edits.index('impl Game'):].replace("Game<'_>", "Game")
+    edits += (mod / 'src/native/lod_edits.rs').read_text().replace("Game<'_>", "Game")
+    (tmp / 'edits.rs').write_text(edits)
+    (tmp / 'distance.rs').write_text(extract(render / 'streaming.rs',
+                                             'pub fn in_view_distance(', '/// How long a view'))
+    shutil.copyfile(mod / 'src/integration.rs', tmp / 'integration.rs')
     shutil.copyfile(root / 'compare.rs', tmp / 'main.rs')
     subprocess.run(['rustc', '+1.99.1', '--edition=2024', '-O', 'main.rs'], cwd=tmp, check=True)
     subprocess.run([tmp / 'main'], cwd=tmp, check=True)

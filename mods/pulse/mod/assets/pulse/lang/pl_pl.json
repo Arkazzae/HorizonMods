@@ -1,4 +1,6 @@
 {
+  "setting.pulse.shader_lod": "Wspólny budżet wysyłania terenu i LOD",
+  "setting.pulse.shader_profile": "Pomiar GPU shaderów Skyreach i Scarry Christmas",
   "setting.pulse.gpu_probe": "Test zasłonięcia na GPU przy ruchu kamery",
   "setting.pulse.incremental": "Częściowa przebudowa po zmianach światła",
   "setting.pulse.vertical": "Priorytet sekcji w kierunku lotu",

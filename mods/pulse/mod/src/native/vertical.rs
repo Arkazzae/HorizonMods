@@ -1,7 +1,5 @@
 // Adapted from Horizon 0342a42, game/world_update.rs, LGPL-3.0-or-later.
 fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_client::chunk::Chunk>]) {
-    let (far_distance, far_reduced) =
-        horizon_client::spans::time("far_terrain_choice", || game.far_terrain_choice());
     // Terrain still on its way from the server (single player's integrated one
     // too): the view's outermost columns not all in, or its events not all handled.
     let radius = match &game.remote {
@@ -21,15 +19,19 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
     let arriving = view_arriving || game.remote_backlog_delays_frame();
     // Whether a smaller view has settled in this call.
     let mut settled = false;
-    // Which far tiles a zoom magnifies (`lod::ZoomAim`), read before
-    // `game.renderer.as_mut()` below borrows game mutably for the rest of
-    // this function. Cheap: trigonometry on one angle, or None when the
-    // view is not zoomed.
-    let lod_aim = game
-        .player
-        .as_ref()
-        .map(|p| [p.position.x, p.position.y, p.position.z])
-        .and_then(|camera| game.lod_aim(camera));
+    // MerryChristmasCraft temporarily holds the island LOD while it calls
+    // this function. Its own planner reads the final distance and zoom
+    // afterwards. Do not query both mods twice, or query a headless server.
+    let far = if game.renderer.is_some() && game.lod.is_some() {
+        game.player.as_ref().map(|p| {
+            let camera = [p.position.x, p.position.y, p.position.z];
+            let choice =
+                horizon_client::spans::time("far_terrain_choice", || game.far_terrain_choice());
+            (camera, choice, game.lod_aim(camera))
+        })
+    } else {
+        None
+    };
     if let Some(renderer) = game.renderer.as_mut() {
         let g = &game.settings.horizon;
         let budgeted = g.chunk_updates > 0 || g.upload_budget_kib > 0;
@@ -79,7 +81,16 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
             // frame's share (`UploadPace::budget`: a quarter of the recent frame
             // time, more with a backlog, at most 2 ms; at least one goes): a burst
             // of finished meshes spreads over frames, nearest first.
-            let auto = (!budgeted).then(|| game.upload_pace.budget(pending.len(), arriving));
+            let auto = (!budgeted).then(|| {
+                pulse::integration::near_budget(
+                    game.upload_pace.budget(pending.len(), arriving),
+                    pulse::integration::Pack::active(renderer.native_pack_name()),
+                    renderer.lod_pending.is_some(),
+                    arriving,
+                    pending.len(),
+                    renderer.last_encode,
+                )
+            });
             let started = Instant::now();
             let upload_span = horizon_client::spans::guard("upload_queue");
             while !pending.is_empty() {
@@ -139,7 +150,9 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
             game.pending_uploads.shrink_to_fit();
             settled = true;
         }
-        if let (Some(lod), Some(player)) = (&mut game.lod, &game.player) {
+        if let (Some(lod), Some((camera, (far_distance, far_reduced), lod_aim))) =
+            (&mut game.lod, far)
+        {
             let lod_distance = far_distance.min(horizon_client::lod::MAX_CHUNKS);
             lod.set_near_loading(game.streaming.terrain_loading());
             lod.set_reduced_detail(far_reduced);
@@ -168,7 +181,6 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
             let detail = game.remote.as_ref().map_or(game.streaming.radius, |r| {
                 game.streaming.radius.min(r.sent_radius())
             });
-            let camera = [player.position.x, player.position.y, player.position.z];
             let meshes = horizon_client::spans::time("lod_update", || {
                 lod.update(camera, detail, lod_distance, covered, lod_aim)
             });

@@ -1,6 +1,7 @@
 mod client;
 mod client_config;
 pub mod columns;
+pub mod integration;
 mod metrics;
 mod pregen;
 pub mod rendering;

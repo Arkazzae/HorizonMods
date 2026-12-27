@@ -10,6 +10,8 @@ pub const LAYER: &str = "pulse:metrics";
 pub fn settings() -> Vec<SettingSpec> {
     vec![
         SettingSpec::toggle("hud", "setting.pulse.hud", true),
+        SettingSpec::toggle("shader_lod", "setting.pulse.shader_lod", true),
+        SettingSpec::toggle("shader_profile", "setting.pulse.shader_profile", false),
         SettingSpec::toggle("gpu_probe", "setting.pulse.gpu_probe", true),
         SettingSpec::toggle("incremental", "setting.pulse.incremental", true),
         SettingSpec::toggle("vertical", "setting.pulse.vertical", true),
@@ -40,6 +42,7 @@ impl Client {
 
     pub fn configure(&self, host: &dyn ClientHost) {
         for (setting, flag) in [
+            ("shader_lod", &crate::integration::SHADER_LOD),
             ("gpu_probe", &crate::rendering::GPU),
             ("incremental", &crate::rendering::INCREMENTAL),
             ("vertical", &crate::rendering::VERTICAL),
@@ -51,9 +54,17 @@ impl Client {
             self.clear();
             self.enabled.store(hud, Relaxed);
         }
+        crate::integration::HUD.store(hud, Relaxed);
+        crate::integration::GPU_TIMES.store(
+            hud && host.setting_bool("shader_profile").unwrap_or(false),
+            Relaxed,
+        );
     }
 
     pub fn clear(&self) {
+        crate::integration::HUD.store(false, Relaxed);
+        crate::integration::GPU_TIMES.store(false, Relaxed);
+        crate::integration::reset();
         self.enabled.store(false, Relaxed);
         *lock(&self.frames) = Frames::default();
     }
@@ -97,6 +108,7 @@ impl Client {
             format!("RSS  {}   FX  {}", metrics::rss(), host.particle_count()),
             0xffd0dbe7,
         ));
+        crate::integration::append(&mut f.lines);
         if let Some((at, s)) = *lock(&LAST)
             && at.elapsed().as_secs() < 4
         {

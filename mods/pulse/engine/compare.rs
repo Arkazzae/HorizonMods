@@ -111,7 +111,92 @@ fn tall_columns() {
     println!("Verified {cases} remesh cases with pre-existing marks");
 }
 
+mod streaming {
+    include!("distance.rs");
+}
+#[allow(dead_code)]
+mod integration;
+
+mod far {
+    use crate::{self as horizon_client, self as pulse, black_box, fast_hash::FxHashSet, measure};
+
+    struct Lod(bool);
+    impl Lod {
+        fn summarizes_arrivals(&self) -> bool {
+            self.0
+        }
+    }
+    struct Stream {
+        center: (i32, i32),
+        radius: i32,
+    }
+    struct World {
+        light_edits: Vec<((i32, i32, i32), u32, u32)>,
+    }
+    pub(super) struct Game {
+        lod: Option<Lod>,
+        streaming: Stream,
+        world: World,
+        lod_observe: FxHashSet<(i32, i32)>,
+    }
+    include!("edits.rs");
+
+    pub(super) fn check() {
+        let mut cases = 0;
+        for every in [false, true] {
+            for run in [1, 8, 64, 4096] {
+                for count in [0, 1, 16, 215, 4096] {
+                    let mut game = Game {
+                        lod: Some(Lod(every)),
+                        streaming: Stream {
+                            center: (-2, 4),
+                            radius: 12,
+                        },
+                        world: World {
+                            light_edits: (0..count)
+                                .map(|i| {
+                                    let column = i / run;
+                                    (
+                                        (
+                                            (column % 73 - 36) * 16 + i % 16,
+                                            (i % 3440) - 2032,
+                                            (column % 59 - 27) * 16,
+                                        ),
+                                        0,
+                                        1,
+                                    )
+                                })
+                                .collect(),
+                        },
+                        lod_observe: FxHashSet::default(),
+                    };
+                    game.lod_observe.insert((-42, 4));
+                    game.observe_light_edits();
+                    let expected = std::mem::take(&mut game.lod_observe);
+                    game.lod_observe.insert((-42, 4));
+                    lod_edits(&mut game);
+                    assert_eq!(game.lod_observe, expected);
+                    cases += 1;
+                    if every && count == 4096 {
+                        measure(&format!("LOD 4096, run {run}"), 500, |optimized| {
+                            game.lod_observe.clear();
+                            if optimized {
+                                lod_edits(black_box(&mut game))
+                            } else {
+                                black_box(&mut game).observe_light_edits()
+                            }
+                            black_box(&game.lod_observe);
+                        });
+                    }
+                }
+            }
+        }
+        println!("Verified {cases} LOD edit batches with and without near-column filtering");
+    }
+}
+
 fn main() {
+    far::check();
     let mut seed = 0x5D71B33Du32;
     let mut rand = || {
         seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);

@@ -1,4 +1,6 @@
 {
+  "setting.pulse.shader_lod": "Coordinate terrain and LOD uploads",
+  "setting.pulse.shader_profile": "GPU timing for Skyreach and Scarry Christmas",
   "setting.pulse.gpu_probe": "GPU occlusion checks on camera motion",
   "setting.pulse.incremental": "Incremental light remeshing",
   "setting.pulse.vertical": "Vertical upload priority",

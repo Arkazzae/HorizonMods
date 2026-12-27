@@ -1,6 +1,6 @@
 id = "pulse"
 name = "Pulse"
-version = "0.3.0"
+version = "0.4.0"
 description = "Client and server optimizations, profiling and chunk pregeneration."
 authors = ["Arkazzae"]
 api = "0.2"
@@ -69,3 +69,11 @@ bindings = [
   { name = "uploads", ty = "Uploads", value = "uploads" },
   { name = "unloaded", ty = "&[Arc<horizon_client::chunk::Chunk>]", value = "unloaded" },
 ]
+
+[[native.mixin]]
+id = "lod_edits"
+target = "horizon_client::game::far_terrain_edits::Game::observe_light_edits"
+kind = "OVERWRITE"
+fingerprint = "c3e07cace6c3feb82152d81a635752c053c2c0cfd4a1d520d932468fb5a7200a"
+helper = "src/native/lod_edits.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
