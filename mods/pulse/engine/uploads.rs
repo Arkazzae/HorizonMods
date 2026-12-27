@@ -57,7 +57,48 @@ fn batch(n: usize) -> Uploads {
         .collect()
 }
 
+// Replay a flight through the full MCC height. Both paths use the
+// existing Pulse look-ahead so only the queue implementation differs.
+fn round_trip() {
+    let (mut original, mut pulse_queue) = (PendingUploads::new(), PendingUploads::new());
+    let mut chunks = ChunkMap(1, [true; 256]);
+    let mut disposed = [Vec::new(), Vec::new()];
+    let path = (0..215)
+        .map(|h| (h, 2.))
+        .chain((0..215).rev().map(|h| (h, -2.)));
+    for (frame, (height, speed)) in path.enumerate() {
+        let y = -2032 + height * 16 + 8;
+        let priority = pulse::rendering::priority_y(215, f64::from(y + 2032), speed, height);
+        let origin = ((0, -8), priority);
+        let incoming = match frame {
+            0 => batch(3440),
+            120 | 320 => batch(12),
+            215 => {
+                chunks.0 += 1;
+                chunks.1[136] = false;
+                Vec::new()
+            }
+            _ => Vec::new(),
+        };
+        let [before, after] = &mut disposed;
+        before.clear();
+        after.clear();
+        original.push_batch_for_chunks(incoming.clone(), &chunks, origin, before);
+        reprioritize(&mut pulse_queue, origin, chunks.0, incoming.len());
+        pulse_queue.push_batch_for_chunks(incoming, &chunks, origin, after);
+        assert_eq!(before, after);
+        assert_eq!(
+            stock(&mut original, 4, 0),
+            pulse(&mut pulse_queue, 4, 0),
+            "Y={y}"
+        );
+    }
+    assert_eq!(stock(&mut original, 0, 0), pulse(&mut pulse_queue, 0, 0));
+    println!("Verified a 430-step vertical round trip with arrivals and a column unload");
+}
+
 pub(super) fn check() {
+    round_trip();
     let mut cases = 0;
     for n in [0, 1, 63, 64, 215, 3440] {
         let mut meshes = batch(n);
