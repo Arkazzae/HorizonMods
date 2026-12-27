@@ -18,6 +18,7 @@ struct Ui {
     anchor: [f64; 3],
     hook: Option<(u32, usize)>,
     rendered: Option<[f64; 3]>,
+    tip: Option<[f64; 3]>,
     swing: f32,
     cast: u32,
     fight: Option<Fight>,
@@ -72,6 +73,7 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
             ui.scene = crate::catalog::POLES.get(pole)?.scene;
             ui.hook = Some((r.u32()?, pole));
             ui.rendered = None;
+            ui.tip = None;
         }
         WAIT => {
             ui.scene = r.u8()?;
@@ -453,6 +455,13 @@ pub fn hook(e: &mut RenderNonLivingPreEvent<'_>) -> Flow {
     Flow::Continue
 }
 
+pub fn rod_tip(h: &dyn ClientHost, e: &RenderPlayerPostEvent<'_>) {
+    let mut ui = UI.lock().unwrap();
+    if ui.hook.is_some() {
+        ui.tip = crate::line::third_person(h, e);
+    }
+}
+
 pub fn float(h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
     if e.stage != RenderLevelStage::AfterLevel {
         return;
@@ -461,6 +470,7 @@ pub fn float(h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
     let Some((_, pole)) = ui.hook else { return };
     let stage = ui.stage;
     let swing = ui.swing;
+    let tip = ui.tip.take();
     let rendered = ui.rendered.take();
     let at = if stage != LAUNCH && matches!(ui.scene, 1 | 2) {
         ui.anchor
@@ -470,5 +480,10 @@ pub fn float(h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         return;
     };
     drop(ui);
-    crate::bobber::draw(h, e, pole, at, stage, swing)
+    let start = if h.camera_type().is_first_person() {
+        crate::line::first_person(h, e.view.camera, swing)
+    } else {
+        tip
+    };
+    crate::bobber::draw(e, pole, at, stage, start)
 }

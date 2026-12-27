@@ -1,4 +1,4 @@
-//! Keep the last guide on the same ray as the line drawn by FishingHookRenderer.
+//! Attach the line to the last guide in the active camera view.
 use crate::gear;
 use mod_api::*;
 
@@ -138,21 +138,49 @@ pub fn hand(
     }
 }
 
-// Use the camera's interpolated
-// axes so looking up or down doesn't change the point of attachment.
-pub fn start(h: &dyn ClientHost, camera: [f64; 3], swing: f32) -> Option<[f64; 3]> {
+// The held item follows the animated arm, while the head can turn independently.
+pub fn third_person(h: &dyn ClientHost, e: &RenderPlayerPostEvent<'_>) -> Option<[f64; 3]> {
     let side = side(h);
-    if !h.camera_type().is_first_person() {
-        let player = h.local_player()?.entity();
-        let eye = player.eye_position(h)?;
-        let [yaw, _] = player.rotation(h)?;
-        let (s, c) = (yaw as f64).to_radians().sin_cos();
-        return Some([
-            eye[0] - 0.35 * side as f64 * c - 0.8 * s,
-            eye[1] - 0.45,
-            eye[2] - 0.35 * side as f64 * s + 0.8 * c,
-        ]);
+    let part = if side > 0. {
+        HumanoidPart::RightArm
+    } else {
+        HumanoidPart::LeftArm
+    };
+    let arm = e.parts?.get(part)?.pose;
+    let player = h.local_player()?.entity();
+    let from = player.previous_position(h)?;
+    let to = player.position(h)?;
+    let mut feet =
+        std::array::from_fn(|i| from[i] + (to[i] - from[i]) * f64::from(e.player.partial));
+    if player.is_crouching(h) == Some(true) {
+        feet[1] -= 0.125;
     }
+    Some(arm_tip(feet, e.player.body_yaw, arm, side))
+}
+
+fn arm_tip(feet: [f64; 3], yaw: f32, arm: PartPose, side: f32) -> [f64; 3] {
+    // ItemInHandLayer rotates the item by -90 degrees around X and 180
+    // around Y, with a grip offset of (side, 2, -10) model pixels.
+    let [across, up, depth] = crate::catalog::THIRD_PERSON_TIP;
+    let x = -side * (1. + across) * arm.x_scale;
+    let y = (10. - depth) * arm.y_scale;
+    let z = (-2. - up) * arm.z_scale;
+    let (s, c) = arm.x_rot.sin_cos();
+    let (y, z) = (y * c - z * s, z * c + y * s);
+    let (s, c) = arm.y_rot.sin_cos();
+    let (x, z) = (x * c + z * s, z * c - x * s);
+    let (s, c) = arm.z_rot.sin_cos();
+    let (x, y) = (arm.x + x * c - y * s, arm.y + y * c + x * s);
+    let z = arm.z + z;
+    let (s, c) = yaw.to_radians().sin_cos();
+    // PlayerRenderer scales the 24-pixel player model to 15/16 size.
+    let offset = [x * c + z * s, 24. - y, x * s - z * c];
+    std::array::from_fn(|i| feet[i] + f64::from(offset[i]) * (0.9375 / 16.))
+}
+
+// Use the interpolated camera axes when looking up or down.
+pub fn first_person(h: &dyn ClientHost, camera: [f64; 3], swing: f32) -> Option<[f64; 3]> {
+    let side = side(h);
     let cam = h.camera()?;
     let [x, y] = swing_ray(
         origin(h, side)?,
@@ -176,6 +204,26 @@ pub fn curve(start: [f64; 3], end: [f64; 3], t: f64) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn third_person_tip_turns_with_the_body_and_arm_in_both_hands() {
+        let feet = [15., 65., -81.];
+        let unit = 0.9375 / 16.;
+        for side in [-1., 1.] {
+            let mut arm = PartPose::offset(-5. * side, 2., 0.);
+            let south = arm_tip(feet, 0., arm, side);
+            let west = arm_tip(feet, 90., arm, side);
+            let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-6);
+            close(south[0], feet[0] - f64::from(side) * 7.08 * unit);
+            close(south[1], feet[1] + 14.1 * unit);
+            close(south[2], feet[2] + 20.75 * unit);
+            close(west[0] - feet[0], feet[2] - south[2]);
+            close(west[2] - feet[2], south[0] - feet[0]);
+            arm.x_rot = -std::f32::consts::FRAC_PI_2;
+            let raised = arm_tip(feet, 0., arm, side);
+            close(raised[1], feet[1] + 42.75 * unit);
+            close(raised[2], feet[2] + 7.9 * unit);
+        }
+    }
     #[test]
     fn swing_returns_the_eye_to_the_line_in_both_hands() {
         for side in [-1., 1.] {

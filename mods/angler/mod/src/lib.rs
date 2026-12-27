@@ -41,6 +41,11 @@ impl Hooks for Angler {
         client::hand(h, e);
         Flow::Continue
     }
+    fn render_player_post(&self, h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
+        if e.who.local && !h.camera_type().is_first_person() {
+            client::rod_tip(h, e);
+        }
+    }
     fn render_non_living_pre(
         &self,
         _: &dyn ClientHost,

@@ -78,16 +78,12 @@ fn mesh(pole: usize, at: [f64; 3], camera: [f64; 3], flash: bool) -> Vec<WorldQu
 }
 
 pub fn draw(
-    h: &dyn ClientHost,
     e: &mut RenderLevelStageEvent<'_>,
     pole: usize,
     mut at: [f64; 3],
     stage: u8,
-    swing: f32,
+    start: Option<[f64; 3]>,
 ) {
-    let Some(start) = line::start(h, e.view.camera, swing) else {
-        return;
-    };
     let scene = POLES[pole].scene;
     let tick = e.view.game_time as f64 + f64::from(e.view.partial_tick);
     let bite = stage == BITE;
@@ -105,18 +101,20 @@ pub fn draw(
             0.025 * (tick * 0.16).sin()
         };
     }
-    let lines = std::array::from_fn::<_, 18, _>(|i| {
-        let end = [at[0], at[1] + 3. * 0.0875, at[2]];
-        let pos = |n: usize| line::curve(start, end, n as f64 / 18.);
-        WorldLine::new(
-            pos(i),
-            pos(i + 1),
-            if scene == 2 { 0xff655478 } else { 0xff16131a },
-            1.8,
-            WorldDepth::Tested,
-        )
-    });
-    let _ = e.draw.lines(&lines);
+    if let Some(start) = start {
+        let lines = std::array::from_fn::<_, 18, _>(|i| {
+            let end = [at[0], at[1] + 3. * 0.0875, at[2]];
+            let pos = |n: usize| line::curve(start, end, n as f64 / 18.);
+            WorldLine::new(
+                pos(i),
+                pos(i + 1),
+                if scene == 2 { 0xff655478 } else { 0xff16131a },
+                1.8,
+                WorldDepth::Tested,
+            )
+        });
+        let _ = e.draw.lines(&lines);
+    }
     let _ = e.draw.quads(&mesh(
         pole,
         at,

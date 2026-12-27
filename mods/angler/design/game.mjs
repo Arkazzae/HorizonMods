@@ -107,37 +107,46 @@ function box(from, to, tex) {
     faces: Object.fromEntries(faces.map((d) => [d, { texture: '#' + tex, uv: [0, 0, 16, 16] }])),
   };
 }
-// Put the last line guide at the same hand-space point for every rod.
-// The client moves this point onto the game's line at the current aspect and FOV.
-function rodDisplay(guide) {
+// Display-space pixels before ItemInHandLayer applies the player's arm pose.
+const thirdPersonTip = [1.08, 18.75, 2.1];
+function rodDisplay(guide, cord) {
   const { origin, angle } = guide.rotation;
-  const [x, y, z] = guide.from.map((v, i) => (v + guide.to[i]) / 2 - origin[i]);
   const tilt = (angle * Math.PI) / 180;
-  const dx = origin[0] + x * Math.cos(tilt) - y * Math.sin(tilt) - 8;
-  const dy = origin[1] + x * Math.sin(tilt) + y * Math.cos(tilt) - 8;
-  const rotation = [0, 76, -14];
-  const [, yaw, roll] = rotation.map((d) => (d * Math.PI) / 180);
-  const size = 0.51;
-  const across = dx * Math.cos(roll) - dy * Math.sin(roll);
-  const out = origin[2] + z - 8;
-  const offset = [
-    across * Math.cos(yaw) + out * Math.sin(yaw),
-    dy * Math.cos(roll) + dx * Math.sin(roll),
-    out * Math.cos(yaw) - across * Math.sin(yaw),
-  ];
-  const hand = {
-    rotation,
-    translation: offset.map((v, i) => [0, 7, -7][i] - size * v),
-    scale: [size, size, size],
+  function hands(rotation, size, target, line = guide) {
+    // In third person, meet the cord where it passes through the last guide.
+    const [x, y, out] = [line, guide, line].map((el, i) => (el.from[i] + el.to[i]) / 2 - origin[i]);
+    const dx = origin[0] + x * Math.cos(tilt) - y * Math.sin(tilt) - 8;
+    const dy = origin[1] + x * Math.sin(tilt) + y * Math.cos(tilt) - 8;
+    const [, yaw, roll] = rotation.map((d) => (d * Math.PI) / 180);
+    const across = dx * Math.cos(roll) - dy * Math.sin(roll);
+    const offset = [
+      across * Math.cos(yaw) + out * Math.sin(yaw),
+      dy * Math.cos(roll) + dx * Math.sin(roll),
+      out * Math.cos(yaw) - across * Math.sin(yaw),
+    ];
+    const right = {
+      rotation,
+      translation: offset.map((v, i) => target[i] - size * v),
+      scale: [size, size, size],
+    };
+    // Minecraft reverses the yaw and roll of the left display, but does not
+    // reflect the mesh. Mirror across the starter's flat side or the diagonal
+    // shaft of a 3D rod to keep its reel toward the player.
+    const left = {
+      ...right,
+      rotation: out === 0 ? [0, rotation[1] - 180, -rotation[2]] : [0, rotation[1], rotation[2] - 90],
+    };
+    return [right, left];
+  }
+  const [firstperson_righthand, firstperson_lefthand] = hands([0, 76, -14], 0.51, [0, 7, -7]);
+  const [thirdperson_righthand, thirdperson_lefthand] = hands([0, -90, 40], 0.8, thirdPersonTip, cord);
+  return {
+    ...starterForms[0].display,
+    firstperson_righthand,
+    firstperson_lefthand,
+    thirdperson_righthand,
+    thirdperson_lefthand,
   };
-  // Minecraft reverses the yaw and roll of the left display, but does not
-  // reflect the mesh. Mirror across the starter's flat side or the diagonal
-  // shaft of a 3D rod to keep its reel toward the player.
-  const left = {
-    ...hand,
-    rotation: out === 0 ? [0, rotation[1] - 180, -rotation[2]] : [0, rotation[1], rotation[2] - 90],
-  };
-  return { ...starterForms[0].display, firstperson_righthand: hand, firstperson_lefthand: left };
 }
 function rodModel(o, id, index) {
   const tex = tileSet(o, 'item/' + id + '/');
@@ -162,7 +171,7 @@ function rodModel(o, id, index) {
   }
   json(assets + 'models/item/' + id + '_hand', {
     textures: { ...tex, particle: '#rod_wood' },
-    display: rodDisplay(guide),
+    display: rodDisplay(guide, cord),
     elements,
   });
   const bare = model('item/' + id + '_hand');
@@ -196,7 +205,7 @@ function rodModel(o, id, index) {
     const path = 'item/' + id + '_idle_' + side;
     json(assets + 'models/' + path, {
       textures: { ...tex, float: 'angler:' + texture, particle: '#rod_wood' },
-      display: rodDisplay(guide),
+      display: rodDisplay(guide, cord),
       elements: [...elements, ...(i ? left : hanging)],
     });
     return {
@@ -293,7 +302,8 @@ for (const [i, o] of rods.entries()) {
   );
   craft(id, (i === 0 ? '' : 'fishing_rod ') + recipes[i]);
 }
-code += '];\npub const FISH: [Species;24] = [\n';
+code += '];\npub const THIRD_PERSON_TIP: [f32;3] = ' + JSON.stringify(thirdPersonTip) + ';\n';
+code += 'pub const FISH: [Species;24] = [\n';
 const album = gear[0];
 json(assets + 'models/item/album_hand', {
   textures: { ...tileSet(album, 'item/album/'), particle: '#paper' },
@@ -566,7 +576,7 @@ json(assets + 'models/item/fishing_rod', {
 for (const [i, name] of ['basic', 'cast'].entries())
   json(assets + 'models/item/' + name, {
     ...starterForms[i],
-    display: rodDisplay(starterForms[1].elements.at(-1)),
+    display: rodDisplay(starterForms[1].elements.at(-1), starterForms[1].elements.at(-4)),
   });
 json('assets/minecraft/items/fishing_rod', {
   model: {

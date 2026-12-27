@@ -88,19 +88,24 @@ test('all twelve rods put the last guide on one hand-space anchor in either hand
     const { elements, display } = read(assets + 'models/item/' + id);
     const guide = elements.at(-1);
     const { origin, angle } = guide.rotation;
-    for (const side of [1, -1]) {
-      const { rotation, translation, scale } =
-        display[side === 1 ? 'firstperson_righthand' : 'firstperson_lefthand'];
-      let [x, y, z] = guide.from.map((v, i) => (v + guide.to[i]) / 2 - origin[i]);
-      [x, y] = turn(x, y, angle);
-      [x, y, z] = [x, y, z].map((v, i) => (v + origin[i] - 8) * scale[i]);
-      [x, y] = turn(x, y, rotation[2] * side);
-      [z, x] = turn(z, x, rotation[1] * side);
-      const actual = [x + side * translation[0], y + translation[1], z + translation[2]];
-      assert.ok(
-        actual.every((v, i) => Math.abs(v - [0, 7, -7][i]) < 1e-5),
-        id + ' ' + actual,
-      );
+    const cord = elements.at(id === 'cast' ? -4 : -2);
+    for (const [view, line, target] of [
+      ['firstperson', guide, [0, 7, -7]],
+      ['thirdperson', cord, [1.08, 18.75, 2.1]],
+    ]) {
+      for (const side of [1, -1]) {
+        const { rotation, translation, scale } = display[view + (side === 1 ? '_righthand' : '_lefthand')];
+        let [x, y, z] = [line, guide, line].map((el, i) => (el.from[i] + el.to[i]) / 2 - origin[i]);
+        [x, y] = turn(x, y, angle);
+        [x, y, z] = [x, y, z].map((v, i) => (v + origin[i] - 8) * scale[i]);
+        [x, y] = turn(x, y, rotation[2] * side);
+        [z, x] = turn(z, x, rotation[1] * side);
+        const actual = [x + side * translation[0], y + translation[1], z + translation[2]];
+        assert.ok(
+          actual.every((v, i) => Math.abs(v - target[i] * (i === 0 ? side : 1)) < 1e-5),
+          id + ' ' + view + ' ' + actual,
+        );
+      }
     }
   }
 });
