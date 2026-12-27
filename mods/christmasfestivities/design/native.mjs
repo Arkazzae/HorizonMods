@@ -6,7 +6,6 @@ import {book,names} from './crafting.mjs';
 import {blocks,tiles,palmLayout,servedPot,liquids} from './blocks.mjs';
 import {cropStages} from './crops.mjs';
 import {craftIcons} from './craft-icons.mjs';
-import {futureFish} from './recipes.mjs';
 import {shapes} from './food/shapes.mjs';
 import {swatch} from './food/swatches.mjs';
 import {glassPane,vanillaModels} from './food/export-vanilla.mjs';
@@ -25,12 +24,12 @@ const lang={en_us:{},pl_pl:{}};
 function text(id,en,pl){lang.en_us[id]=en;lang.pl_pl[id]=pl;}
 const tab=[];
 const item=id=>catalog.find(i=>i.id===id);
-const foods=catalog.filter(i=>!i.vanilla&&!futureFish.includes(i.id));
+const foods=catalog.filter(i=>!i.vanilla);
 const gear=['table','oven','hotplate','stove','wooden_plate'];
 const crops=['pineapple','sunflower_seeds'];
 const extras=['mint','giant_sunflower','barrel_cactus','palm_sapling','trunk','leaves','cluster'];
 const custom=new Set([...foods.map(i=>i.id),...gear,...extras]);
-const full=id=>custom.has(id)?key(id):'minecraft:'+id;
+const full=id=>id.includes(':')?id:custom.has(id)?key(id):'minecraft:'+id;
 const label={
   table:'Kitchen Table',oven:'Bread Oven',stove:'Copper Pot Stove',hotplate:'Griddle',wooden_plate:'Wooden Plate',
   mint:'Mint',giant_sunflower:'Giant Sunflower',barrel_cactus:'Barrel Cactus',palm_sapling:'Date Palm Sapling',
@@ -56,6 +55,7 @@ const nutrition={
   hot_cocoa:['Hot Cocoa',3,3.6],dried_fruit_compote:['Dried Fruit Compote',4,4.8],
   sulfur_tea:['Sulfur Tea',0,0,'fire_resistance',180],syrup_bottle:['Syrup Bottle',5,1.2],
   pierogi:['Pierogi',10,12],syrup_pancakes:['Syrup Pancakes',8,9.6,'speed',40],
+  carp_feast:['Fish Platter',11,13.2],burbot_soup:['Fish Chowder',9,10.8],
   borscht:['Borscht',8,9.6],dates:['Dates',3,2.4],pineapple:['Pineapple',4,2.4],
   sunflower_seeds:['Sunflower Seeds',1,.6],cactus_juice:['Cactus Juice',2,.8,'fire_resistance',30],
   cream_candy_drop:['Cream Candy',2,.4],mint_candy_drop:['Mint Candy',2,.4],
@@ -212,8 +212,20 @@ for(const r of book.filter(r=>r.group==='kitchen'&&r.station==='crafting_table')
 const quote=JSON.stringify;
 const list=ids=>'&['+ids.map(id=>quote(full(id))).join(',')+']';
 const stations=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
+const optionalFish={
+  baked_fish:['wolffish','silver_herring','vendace','burbot','christmas_carp','rainbow_trout','ice_pike','polar_grayling','iced_crucian'],
+  carp_feast:['christmas_carp','rainbow_trout','iced_crucian'],
+  burbot_soup:['burbot','wolffish','silver_herring'],
+};
 const recipes=stations.map(r=>{
-  const slots=r.slots.map(slot=>list(slot?[slot].flat():[]));
+  // Only actual stacks qualify. The menu skips alternatives absent from the registry.
+  const slots=r.slots.map(slot=>{
+    const choices=slot?[slot].flat():[];
+    if(choices.includes('cod')){
+      for(const id of optionalFish[r.id]??[])choices.push('angler:'+id);
+    }
+    return list(choices);
+  });
   return 'Recipe{station:'+quote(r.station)+',slots:['+slots+'],output:'+quote(full(r.id))+',count:'+r.count+',returns:'+list(r.returns)+'}';
 });
 write('src/generated.rs','use super::Recipe;\npub const RECIPES: &[Recipe] = &[\n'+recipes.join(',\n')+'\n];\n'+
@@ -224,6 +236,7 @@ function held(food,defaults){
   if(id==='gingerbread_cookie')return [combined('cookie_0','cookie_smile')];
   if(id==='gingerbread_piece')return [combined('leg_0','leg_foot')];
   if(id==='syrup_pancakes')return [combined('plate','pancake_0','butter')];
+  if(id==='carp_feast')return [combined('platter','carp_0')];
   if(id==='pierogi'){
     const dumplings=[[-3,-4,2],[3,-4,2],[0,-4,-3]].flatMap(([x,y,z])=>
       shapes.pierog.map(([a,b,c,A,B,C,m])=>[a*.75+x+2,b+y,c*.8+z+1,A*.75+x+2,B+y,C*.8+z+1,m]));
@@ -240,6 +253,10 @@ for(const food of foods){
   mesh.parent='minecraft:block/block';
   mesh.display={firstperson_righthand:{rotation:[12,20,-8],translation:[1,3,1],scale:[.64,.64,.64]},
     thirdperson_righthand:{rotation:[30,5,0],translation:[0,3,1],scale:[.55,.55,.55]}};
+  if(id==='carp_feast'||id==='burbot_soup'){
+    const hand={rotation:[24,18,-6],translation:[-1.6,5.5,0],scale:[.48,.48,.48]};
+    mesh.display.firstperson_righthand=mesh.display.firstperson_lefthand=hand;
+  }
   json(a+'models/item/'+id+'_held',mesh);
   for(const name of Object.keys(mesh.textures))if(name!=='particle')textures.add(name);
 }

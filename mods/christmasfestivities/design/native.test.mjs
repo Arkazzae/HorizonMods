@@ -5,7 +5,6 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {book} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
-import {futureFish} from './recipes.mjs';
 import {blocks,liquids} from './blocks.mjs';
 
 execFileSync(process.execPath,[fileURLToPath(new URL('native.mjs',import.meta.url))]);
@@ -44,8 +43,8 @@ test('native foods have translated names, edible components, icons and held mode
     for(const lang of langs)assert.ok(lang['item.'+ns+'.'+id],id);
     assert.ok(json(assets+'items/'+id).model);
   }
-  const foods=catalog.filter(i=>!i.vanilla&&!futureFish.includes(i.id));
-  assert.equal(foods.length,24);
+  const foods=catalog.filter(i=>!i.vanilla);
+  assert.equal(foods.length,26);
   for(const {id,kind} of foods){
     const crop=['pineapple','sunflower_seeds'].includes(id);
     const def=json(data+'horizon/'+(crop?'block/':'item/')+id);
@@ -74,7 +73,7 @@ test('all generated models resolve their local textures',()=>{
 test('survival crafting and station menus cover the kitchen book',()=>{
   const rust=readFileSync(root+'src/generated.rs','utf8');
   const stations=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
-  assert.equal(stations.length,20);
+  assert.equal(stations.length,22);
   for(const {station,id,count} of stations){
     assert.ok(json(data+'horizon/menu/'+station));
     const owner=id==='bread'?'minecraft':ns;
@@ -87,5 +86,23 @@ test('survival crafting and station menus cover the kitchen book',()=>{
     const {variants}=json(assets+'blockstates/'+id);
     assert.equal(Object.keys(variants).length,4);
     for(const {model:path} of Object.values(variants))assert.ok(model(local(path)).elements.length);
+  }
+});
+
+test('the oven accepts Angler catches after the two standalone options',()=>{
+  const oven=readFileSync(root+'src/generated.rs','utf8').split('\n').find(row=>row.includes('baked_fish'));
+  assert.ok(oven.includes('"minecraft:cod","minecraft:salmon","angler:wolffish"'));
+  assert.ok(oven.includes('"angler:burbot"'));
+  assert.doesNotMatch(oven,/pufferfish|precooked|blind_fish|christmasfriends:/);
+});
+
+test('fish dishes have standalone recipes and give their containers back',()=>{
+  const generated=readFileSync(root+'src/generated.rs','utf8').split('\n');
+  for(const [id,fish,remainder] of [['carp_feast','christmas_carp','christmasfestivities:wooden_plate'],['burbot_soup','burbot','minecraft:bowl']]){
+    const recipe=generated.find(row=>row.includes('output:"christmasfestivities:'+id+'"'));
+    assert.ok(recipe.includes('"minecraft:cod","minecraft:salmon","angler:'+fish+'"'));
+    if(id==='burbot_soup')assert.ok(recipe.includes('returns:&["minecraft:bucket"]'));
+    const data=JSON.parse(readFileSync(root+'data/christmasfestivities/horizon/item/'+id+'.json'));
+    assert.equal(data.components['minecraft:use_remainder'].id,remainder);
   }
 });

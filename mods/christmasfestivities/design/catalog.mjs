@@ -43,11 +43,10 @@ const entries=[
   ['syrup_bottle','Butelka syropu','bottle','syrup_glass'],
   ['pierogi','Pierogi','plate','pierog'],
   ['syrup_pancakes','Naleśniki z syropem','plate','pancake'],
-  ['carp_feast','Karp','plate','carp'],
+  ['carp_feast','Ryba z warzywami','plate','carp'],
   ['borscht','Barszcz','bowl','bowl_borscht'],
-  ['burbot_soup','Zupa z miętusa','bowl','bowl_soup'],
+  ['burbot_soup','Zupa rybna','bowl','bowl_soup'],
   ['dates','Daktyle','snack','dates'],
-  ['blind_fish','Ślepa rybka','snack','caveFish'],
 ];
 export const catalog=[
   ...entries.map(([id,name,style,part])=>({id,name,style,part,
@@ -81,7 +80,7 @@ byyycbb.......
 ];
 
 for(const item of catalog){
-  item.section=['dates','blind_fish','apple','bread'].includes(item.id)?3:
+  item.section=['dates','apple','bread'].includes(item.id)?3:
     {snack:0,toss:0,mug:1,bottle:1,plate:2,bowl:2}[item.style];
   if(item.style==='plate'){
     item.rows=[...plated[item.id],...rim];

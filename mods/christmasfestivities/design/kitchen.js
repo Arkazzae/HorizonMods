@@ -139,7 +139,7 @@ export function kitchen(renderer,taste){
       const t=T.MathUtils.clamp((now-start)/(baking?4200:2600),0,1);
       progress=t;
       if(baking){
-        const label=t<.19?'Wsuwanie blachy…':t<.45?(recipe.id==='baked_fish'?'Pieczenie…':'Ciasto rośnie…'):t<.74?'Rumienienie…':'Gotowe!';
+        const label=t<.19?'Wsuwanie blachy…':t<.45?(['baked_fish','carp_feast'].includes(recipe.id)?'Pieczenie…':'Ciasto rośnie…'):t<.74?'Rumienienie…':'Gotowe!';
         if(prepare.textContent!==label)prepare.textContent=label;
       }
       model.move(t,recipe.id);

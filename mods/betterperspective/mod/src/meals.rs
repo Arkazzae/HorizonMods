@@ -412,7 +412,7 @@ mod tests {
                 .iter()
                 .filter(|m| m.id.starts_with("christmasfestivities:"))
                 .count(),
-            24
+            26
         );
         for m in MEALS {
             assert!(m.frames[0][0] >= 0 || m.frames[0][1] >= 0);

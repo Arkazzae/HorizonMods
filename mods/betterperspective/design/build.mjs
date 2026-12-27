@@ -2,7 +2,6 @@ import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {pose,duration,useStart,ease,clamp} from './motion.mjs';
 import {catalog} from '../../christmasfestivities/design/catalog.mjs';
-import {futureFish} from '../../christmasfestivities/design/recipes.mjs';
 import {mealPose,pickup} from '../../christmasfestivities/design/meals.mjs';
 import {offset,mouth,mix} from '../../christmasfestivities/design/snacks.mjs';
 import {shapes} from '../../christmasfestivities/design/food/shapes.mjs';
@@ -15,7 +14,8 @@ const ns='betterperspective',assets=root+'assets/'+ns+'/';
 const models=[],textures=new Set(),meals=[];
 const third=root+'assets/minecraft/items/';
 mkdirSync(third,{recursive:true});
-const foods=catalog.filter(i=>i.style!=='cake'&&!futureFish.includes(i.id));
+const foods=catalog.filter(i=>i.style!=='cake');
+foods.push({id:'blind_fish',owner:'angler',part:'caveFish',style:'snack',kind:'eat',seconds:1.6});
 for(const dir of ['models','textures']){
   const path=assets+dir+(dir==='models'?'/meal/':'/block/meal/');
   rmSync(path,{recursive:true,force:true});
@@ -51,14 +51,14 @@ function parts(item){
     return (p,m)=>[stages[m.bitten],m.bitten?null:face[Number(m.fright&&k==='cookie')]];
   }
   if(style==='plate'){
-    const pierog=k==='pierog';
+    const pierog=k==='pierog',carp=k==='carp';
     const portions=[[8,7.2,8.6],[5,4.5,10],[11,4.5,10]];
     const meshes=[0,1,2,3].map(i=>{
       const food=pierog?portions.slice(i).flatMap(pt=>placed(shapes.pierog,pt,.86)):
-        i<3?[...shapes['pancake_'+i],...shapes.butter]:[];
-      return make(i,[...shapes.plate,...food]);
+        carp?shapes['carp_'+i]:i<3?[...shapes['pancake_'+i],...shapes.butter]:[];
+      return make(i,[...(carp?shapes.platter:shapes.plate),...food]);
     });
-    const piece=make('piece',placed(pierog?shapes.pierog:shapes.pancake_piece,middle,pierog?.86:1));
+    const piece=make('piece',carp?[[6.5,7,6.6,9.5,9,9.4,'fish_flesh']]:placed(pierog?shapes.pierog:shapes.pancake_piece,middle,pierog?.86:1));
     return (p,m,lips)=>{
       const pick=pickup(k,p.charge,p.lift,lips);
       if(p.lift>.02)m.other=pick.hand;
@@ -121,6 +121,11 @@ const quantize=(values,scale)=>values.map(v=>{
 function thirdPerson(item){
   if(!item.vanilla||item.id==='potion')return;
   const {id,style}=item;
+  // Angler owns the display models. Meal frames below are still animated here.
+  if(['cod','cooked_cod','salmon','cooked_salmon','tropical_fish','pufferfish'].includes(id)){
+    rmSync(third+id+'.json',{force:true});
+    return;
+  }
   const blocks=itemStates(item)[0];
   const dish=style==='bowl'||style==='bucket';
   const transform={rotation:[dish?62:42,0,0],translation:[0,dish?2:2.5,1],scale:Array(3).fill(dish?.49:.45)};
@@ -151,7 +156,7 @@ for(const item of foods){
       ...quantize(by,100),...quantize(scale,1000),...quantize(capBy,100)];
     frames.push('['+frame+']');
   }
-  const owner=item.vanilla?'minecraft':'christmasfestivities';
+  const owner=item.owner??(item.vanilla?'minecraft':'christmasfestivities');
   meals.push('Meal { id:"'+owner+':'+item.id+'",style:Style::'+item.style[0].toUpperCase()+item.style.slice(1)+
     ',frames:&[\n'+frames.join(',\n')+'\n] }');
 }

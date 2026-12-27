@@ -38,7 +38,7 @@ meal. The held model stays whole in third person.
 | --- | --- |
 | ![Both hands holding a bowl of borscht in the kitchen](../../docs/betterperspective-borscht.webp) | ![A player lifting a dumpling from a plate to their mouth](../../docs/betterperspective-pierogi.webp) |
 
-The mod recognizes 43 vanilla items and 24 from Food & Festivities.
+The mod recognizes 43 vanilla items, 26 from Food & Festivities and the blind fish from Angler. Angler owns the held models of vanilla fish.
 Cake stays a placed block. Drinkable potions share a blue bottle in
 first person and keep the game's tint in third person. Other vanilla
 food and drink models use a third-person display override. Inventory

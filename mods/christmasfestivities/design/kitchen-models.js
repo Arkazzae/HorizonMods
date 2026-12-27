@@ -191,6 +191,7 @@ function oven(g){
   const foods={
     gingerbread_cookie:serving(tray,['cookie_0','cookie_smile'],0,.3,0,.68,true),
     poppy_seed_roll:serving(tray,['roll_0'],0,.3,0,.68,true),
+    carp_feast:serving(tray,['carp_0'],0,.3,0,.49),
     baked_fish:serving(tray,['fish_0'],0,.3,0,.38,true),
     bread:serving(tray,['loaf_0'],0,.3,0,.49),
     honeyberry_bun:serving(tray,['bun_0'],0,.3,0,.49),
@@ -208,7 +209,7 @@ function oven(g){
     const inside=phase(t,0,.19)-phase(t,.74,.98);
     const rise=phase(t,.19,.59);
     tray.position.z=11-8*inside;
-    const fish=id==='baked_fish';
+    const fish=id==='baked_fish'||id==='carp_feast';
     for(const [key,dish] of Object.entries(foods)){
       dish.visible=id===key;
       if(!dish.visible)continue;
@@ -239,6 +240,7 @@ function stove(g){
   const syrup=serving(g,['syrup_glass','syrup_cork'],-11,0,10,.75);
   block(syrup,0,4,0,6,6,6,'gear_syrup');
   const dishes={
+    burbot_soup:serving(g,['bowl_soup','bowl_soup_top'],-11,0,10,.67),
     borscht:serving(g,['bowl_borscht','bowl_borscht_top'],-11,0,10,.67),
     hot_cocoa:serving(g,['mug_body','mug_cocoa'],-11,0,10,.8),
     dried_fruit_compote:serving(g,['mug_compote','mug_compote_top'],-11,0,10,.8),

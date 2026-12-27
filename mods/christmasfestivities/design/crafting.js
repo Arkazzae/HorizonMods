@@ -130,9 +130,9 @@ export function crafting(taste,showStation){
         }else amounts.append(names[id]);
       }
     }
-    $('#description').textContent=world?(r.method==='future'?'Mod rybny':'Pozyskiwanie w świecie'):r.source;
+    $('#description').textContent=world?'Pozyskiwanie w świecie':r.source;
     $('#benchIcon').src=assets.images[r.station??r.id];
-    $('#benchName').textContent=names[r.station]??(r.method==='future'?'Planowane':'Pozyskiwanie');
+    $('#benchName').textContent=names[r.station]??'Pozyskiwanie';
     $('#stationPlan').hidden=world||r.station==='crafting_table';
     $('#stationPlan').onclick=()=>follow(find(r.station));
     const showModel={table:'pierogi',stove:'borscht',hotplate:'syrup_pancakes',oven:'gingerbread_cookie'}[r.id];

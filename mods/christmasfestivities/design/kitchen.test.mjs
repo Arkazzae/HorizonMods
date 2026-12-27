@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {catalog,vanillaStart} from './catalog.mjs';
-import {stations,gathering,futureFish,stationFor} from './recipes.mjs';
+import {stations,gathering,stationFor} from './recipes.mjs';
 import {blocks,tiles,palmLayout} from './blocks.mjs';
 import {shapes} from './food/shapes.mjs';
 
@@ -19,7 +19,7 @@ async function loadModels(){
 
 test('each kitchen result leads to one existing food animation',()=>{
   const results=stations.flatMap(s=>s.recipes);
-  const ids=[...results.map(r=>r.id),...Object.keys(gathering),...futureFish];
+  const ids=[...results.map(r=>r.id),...Object.keys(gathering)];
   assert.deepEqual(ids.sort(),catalog.filter(item=>item.section<vanillaStart).map(item=>item.id).sort());
   for(const recipe of results){
     assert.equal(catalog.filter(item=>item.id===recipe.id).length,1);

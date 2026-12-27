@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {book,names,createInventory,ingredients,heat} from './crafting.mjs';
 import {craftIcons} from './craft-icons.mjs';
 import {catalog} from './catalog.mjs';
-import {futureFish,stations} from './recipes.mjs';
+import {stations} from './recipes.mjs';
 
 const recipe=id=>book.find(r=>r.id===id);
 test('each food has a source or a recipe and each kitchen station can be built',()=>{
@@ -11,7 +11,7 @@ test('each food has a source or a recipe and each kitchen station can be built',
   for(const id of ['table','oven','hotplate','stove','wooden_plate']){
     assert.equal(recipe(id).station,'crafting_table');
   }
-  assert.deepEqual(book.filter(r=>r.method==='future').map(r=>r.id).sort(),[...futureFish].sort());
+  assert.ok(!book.some(r=>r.id==='blind_fish'));
   assert.deepEqual(book.filter(r=>r.id==='bread').map(r=>r.station),['oven','crafting_table']);
   for(const {recipes} of stations){
     for(const {id,ingredients} of recipes){

@@ -51,9 +51,11 @@ export const stations=[
     recipe('honeyberry_bun',{wheat:2,berries:1,honey:1},'Napełnij bułkę jagodami i posmaruj miodem przed pieczeniem.'),
     recipe('bread',{wheat:3},'Uformuj bochenek. Nadal możesz zrobić chleb na zwykłym stole rzemieślniczym.'),
     recipe('poppy_seed_roll',{wheat:2,poppy:1,sugar:1},'Zawiń słodkie nadzienie makowe w ciasto i upiecz roladę.'),
+    recipe('carp_feast',{fish:1,potato:1,carrot:1,plate:1},'Piecz rybę z warzywami i podaj na drewnianym półmisku. Z Anglerem możesz użyć karpia lub pstrąga.'),
     recipe('baked_fish',{fish:1},'Piecz rybę na blasze, aż skórka się zrumieni.'),
   ]},
   {id:'stove',name:'Kuchenka z garnkiem',size:'1 × 1',action:'Ugotuj',recipes:[
+    recipe('burbot_soup',{fish:1,carrot:1,milk:1,bowl:1},'Zagotuj rybę z marchewką i mlekiem. Z Anglerem możesz użyć miętusa albo zębacza.'),
     recipe('borscht',{beet:3,carrot:1,bowl:1},'Ugotuj wywar z warzyw i nabierz porcję do miski.'),
     recipe('hot_cocoa',{cocoa:1,milk:1,sugar:1},'Podgrzej mleko, wmieszaj kakao i dosłódź.'),
     recipe('dried_fruit_compote',{apple:1,fruit:1,water:1},'Gotuj owoce w wodzie. Słodkie jagody zastępują daktyle.'),
@@ -75,5 +77,4 @@ export const stations=[
   ]},
 ];
 export const gathering={apple:pantry.apple[1],everlasting_candy:'Znajdź w skrzyni w fabryce cukierków. Po zjedzeniu wraca do ręki. Kolejne użycie po 20 s.'};
-export const futureFish=['carp_feast','burbot_soup','blind_fish'];
 export const stationFor=id=>stations.find(s=>s.recipes.some(r=>r.id===id));

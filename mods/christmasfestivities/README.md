@@ -1,6 +1,6 @@
 # Minecraft Christmas Food & Festivities
 
-The native Horizon mod adds 24 foods and drinks, four kitchen stations,
+The native Horizon mod adds 26 foods and drinks, four kitchen stations,
 wooden plates, crops and a date palm. Install it on the host and each
 player's client. Open **Christmas Food & Festivities** in the creative
 inventory or craft the equipment in survival.
@@ -8,6 +8,17 @@ inventory or craft the equipment in survival.
 ![A pot of borscht simmering beside the bread oven, kitchen table and griddle](../../docs/christmasfestivities.webp)
 
 *Captured in Horizon with [Skyreach](../skyreach) and [Furniture & Decor](../christmasdecor).*
+
+## Optional Angler ingredients
+
+Baked fish always takes raw cod or salmon. With [Angler](../angler) the same oven slot also accepts wolffish, silver herring, vendace, burbot, Christmas carp, rainbow trout, ice pike, polar grayling and iced crucian. The oven takes one fish. Vanilla fish are used first. Hover over the ingredient to see available choices.
+
+### Two meals with fish
+
+* Bake **Fish Platter** with a fish, a baked potato, a carrot and a wooden plate. Angler also supplies Christmas carp, rainbow trout and iced crucian.
+* Make **Fish Chowder** in the pot with a fish, a carrot, a milk bucket and a bowl. Angler also supplies burbot, wolffish and silver herring.
+
+Both recipes accept raw cod or salmon. Cooking returns the bucket. Eating returns the plate or bowl.
 
 ## Cooking in the game
 
@@ -42,8 +53,7 @@ with room for an eight-block tree. Break a cluster for dates.
 Everlasting candy is available in creative. Recipes finish immediately.
 The game uses standard eating and drinking motions with 3D items.
 Install [Better Perspective](../betterperspective) for the free camera,
-food animations and 3D vanilla food. The stirring animation and three
-future fishing dishes are exclusive to the preview.
+food animations and 3D vanilla food. Angler provides the held fish models. The stirring animation is exclusive to the preview.
 
 ## Build and test
 
@@ -65,7 +75,7 @@ are regenerated on each build.
 ## Offline preview
 
 Compare the basic motion with [Better Perspective](../betterperspective)
-in a single offline HTML file. The two menus cover 71 distinct items.
+in a single offline HTML file. The two menus cover 70 distinct items.
 Apple and bread appear in both menus.
 
 - Snacks take three bites. The gingerbread man changes expression before
@@ -77,8 +87,7 @@ Apple and bread appear in both menus.
   with the other. Both soups use a two-handed grip. The bowl pivots
   against the mouth as the liquid level drops.
 - In **Pozostałe**, the apple turns between bites, bread breaks off at
-  the end of the loaf, dates disappear one at a time and the small fish
-  gets shorter. The basic view uses flat item sprites. Add
+  the end of the loaf and dates disappear one at a time. The basic view uses flat item sprites. Add
   `#apple` or `#bread` to the file URL to open that comparison directly.
 
 The browser uses the original part dimensions, material swatches and
@@ -115,8 +124,7 @@ opens the matching eating or drinking animation.
 Choose **Składniki i przepis** on the food page to open the corresponding
 recipe. Expand an ingredient to see its source or jump to its own recipe.
 The kitchen has 20 recipes, including bread, syrup and pancakes.
-Ordinary baked fish accepts either raw cod or salmon. The three species
-reserved for the fishing mod have animation previews only.
+The preview uses raw cod or salmon for all three fish dishes. The game also accepts the optional Angler ingredients listed above.
 
 The desert palm has six upright logs, cutout leaves and four harvestable
 clusters. Sweet berries can replace dates in the compote. Apples and dates have gathering instructions instead of recipes.
@@ -151,9 +159,8 @@ stage occupies one block. The stage order is in `design/crops.mjs`.
 ## Recipe book
 
 Open **Receptury**, append `#crafting` to the URL or open the active
-station from **Kuchnia**. The book has 61 playable recipes across
-**Kuchnia**, **Sprzęt** and **Vanilla**. **Zbiory** covers 28 sources
-and the three entries reserved for the fishing mod. Search by Polish
+station from **Kuchnia**. The book has 63 playable recipes across
+**Kuchnia**, **Sprzęt** and **Vanilla**. **Zbiory** covers 28 sources. Search by Polish
 name, ingredient or output ID. Both ways to make bread are included.
 
 - Click a filled slot to remove an ingredient. Click a suggested slot or

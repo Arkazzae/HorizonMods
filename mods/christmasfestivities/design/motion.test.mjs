@@ -9,7 +9,7 @@ import {pose,orbit} from '../../betterperspective/design/motion.mjs';
 import {readFileSync} from 'node:fs';
 
 test('holiday and everyday foods share the same actions',()=>{
-  assert.equal(new Set(catalog.map(i=>i.id)).size,71);
+  assert.equal(new Set(catalog.map(i=>i.id)).size,70);
   for(const entry of catalog){
     if(entry.rows){
       assert.ok(entry.rows.length<=16);
@@ -26,7 +26,7 @@ test('holiday and everyday foods share the same actions',()=>{
   assert.equal(catalog.find(i=>i.id==='apple').kind,catalog[0].kind);
 });
 test('all holiday and vanilla foods use articulated models in the enhanced view',()=>{
-  assert.equal(catalog.filter(i=>i.style==='snack').length,44);
+  assert.equal(catalog.filter(i=>i.style==='snack').length,43);
   for(const item of catalog){
     assert.ok(['eat','drink'].includes(item.kind));
     for(const enhanced of [false,true])for(let i=0;i<=100;i++){

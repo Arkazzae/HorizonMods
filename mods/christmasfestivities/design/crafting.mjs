@@ -1,5 +1,5 @@
 import {catalog} from './catalog.mjs';
-import {stations,futureFish,gathering,stationFor} from './recipes.mjs';
+import {stations,gathering,stationFor} from './recipes.mjs';
 
 export const groups={kitchen:'Kuchnia',gear:'Sprzęt',vanilla:'Vanilla',world:'Zbiory'};
 export const names={
@@ -99,10 +99,8 @@ smelt('vanilla','baked_potato','potato');
 smelt('vanilla','dried_kelp','kelp');
 for(const food of catalog){
   if(book.some(r=>r.id===food.id))continue;
-  const future=futureFish.includes(food.id);
-  const source=future?'Gatunek z planowanego moda rybnego. Dostępny jest podgląd animacji.':
-    stationFor(food.id)?.recipes.find(r=>r.id===food.id)?.source??gathering[food.id]??food.source;
-  book.push({group:'world',id:food.id,source,method:future?'future':'gather',slots:[]});
+  const source=stationFor(food.id)?.recipes.find(r=>r.id===food.id)?.source??gathering[food.id]??food.source;
+  book.push({group:'world',id:food.id,source,method:'gather',slots:[]});
 }
 
 export const variants=slot=>Array.isArray(slot)?slot:[slot];

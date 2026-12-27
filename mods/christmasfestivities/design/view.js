@@ -2,7 +2,7 @@ import * as T from 'three';
 import {catalog,sections,vanillaStart} from './catalog.mjs';
 import {pose,orbit,clamp,duration} from '../../betterperspective/design/motion.mjs';
 import {assets,maps,texture} from './geometry.js';
-import {stationFor,gathering,futureFish} from './recipes.mjs';
+import {stationFor,gathering} from './recipes.mjs';
 import {crafting} from './crafting.js';
 import {kitchen} from './kitchen.js';
 import {room} from './room.js';
@@ -82,8 +82,7 @@ async function start(){
     const station=!vanilla&&stationFor(item.id);
     $('#recipeJump').hidden=!station;
     $('#recipeJump').textContent=station?(station.outdoor?'Zobacz zbiór':'Składniki i przepis')+' →':'';
-    $('#obtain span').textContent=vanilla?item.source:gathering[item.id]??(futureFish.includes(item.id)?
-      'Gatunek z planowanego moda rybnego. Tutaj dostępna jest animacja.':'');
+    $('#obtain span').textContent=vanilla?item.source:gathering[item.id]??'';
     $('#action').textContent={eat:'Jedzenie',drink:'Picie'}[item.kind];
     if(playing)time=0;
     dirty=true;

@@ -173,7 +173,7 @@ const hotplate=[
   cube(0,11,0,16,1,16,'iron',{up:['range',0,0]}),
 ];
 export const liquids={borscht:'beetroot',hot_cocoa:'cocoa',dried_fruit_compote:'compote',
-  syrup_bottle:'syrup',gummies:'jam',sulfur_tea:'sulfur'};
+  syrup_bottle:'syrup',gummies:'jam',sulfur_tea:'sulfur',burbot_soup:'broth'};
 const stove=[
   ...hotplate,
   cube(3,12,3,10,1,10,'copper'),
