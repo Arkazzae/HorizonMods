@@ -6,6 +6,8 @@ mod mind;
 mod night;
 mod perch;
 mod route;
+mod sack;
+mod sack_spider;
 mod walk;
 use mind::{Mind, Phase, distance};
 pub use night::{rest, wake};
@@ -26,6 +28,7 @@ struct Hunt {
     postman: bool,
     inside: bool,
     gate: Option<gate::Watch>,
+    snare: Option<sack::Snare>,
     rush: Option<i64>,
     entry: Option<door::Entry>,
     visitor: bool,
@@ -223,7 +226,11 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
                 } else {
                     view
                 },
-                phase,
+                if action == "sack" && !manual {
+                    Phase::Ambush
+                } else {
+                    phase
+                },
                 manual && !inside && action != "bridge",
                 side,
             )
@@ -259,7 +266,9 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
     let _ = mob_models::play(
         host,
         e,
-        if action == "gate" {
+        if !postman {
+            "sack_fold"
+        } else if action == "gate" {
             "post_gate"
         } else if entry.is_some() {
             "walk"
@@ -286,6 +295,7 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool
         who: p.uuid(),
         postman,
         inside,
+        snare: (!postman).then(|| sack::Snare::new(seed, yaw)),
         gate: (action == "gate").then(|| gate::Watch::new(yaw)),
         rush: (action == "rush").then_some(now),
         visitor: entry.is_some(),
@@ -355,6 +365,9 @@ fn advance(
             e.set_velocity(host, [-0.14 * sin, 0., 0.14 * cos]);
         }
 
+        if !h.postman && step == 19 {
+            e.play_sound(host, "minecraft:item.bundle.insert", 1.4, 0.5);
+        }
         if step == wait {
             carry.base = at;
             let center = [at[0] - 2.4 * sin, at[2] + 2.4 * cos];
@@ -459,6 +472,36 @@ fn advance(
                 quiet,
                 mind.phase == Phase::Chase,
             ));
+    if let Some(snare) = &mut h.snare {
+        use sack::Action;
+        let sight = sack::Sight {
+            visible,
+            quiet,
+            watching,
+            distance: d,
+        };
+        match snare.watch(age, sight) {
+            Action::Leave => return false,
+            action @ (Action::Wait | Action::Rise) => {
+                if action == Action::Rise {
+                    let _ = mob_models::play(host, e, "sack_rise");
+                    e.play_sound(host, "minecraft:item.bundle.remove_one", 1.4, 0.52);
+                }
+                if visible {
+                    mind.last = target;
+                    mind.seen = now;
+                    if age % 3 == 0 || action == Action::Rise {
+                        snare.gaze(host, e, yaw);
+                    }
+                }
+                if age == 13 {
+                    e.play_sound(host, "minecraft:block.tripwire.click_on", 0.72, 0.55);
+                }
+                return true;
+            }
+            _ => {}
+        }
+    }
     let noise = if !visible && mind.dangerous && d <= 15. {
         let [vx, _, vz] = player.velocity(host).unwrap_or_default();
         let range = mind::hearing(
@@ -550,6 +593,14 @@ fn advance(
             mind.corner = exit;
         }
     }
+    if let Some(snare) = &mut h.snare
+        && snare.walking()
+        && snare
+            .spider
+            .tick(host, e, l, now, at, mind, &mut h.walk, visible)
+    {
+        return true;
+    }
     if matches!(phase, Observe | Visit | Ambush) {
         if !h.claws.tick(host, l, e, now, Some(mind.last), false)
             && let Some(m) = host.mob(e)
@@ -606,12 +657,35 @@ fn advance(
         }
         return true;
     }
-    if mind.strike
-        && dist < 1.85
+    let can_strike = mind.strike
+        && dist < if h.postman { 1.85 } else { 2.15 }
         && (target[1] - at[1]).abs() < 1.55
         && clear
-        && p.is_creative(host) == Some(false)
-    {
+        && p.is_creative(host) == Some(false);
+    let strike = if let Some(snare) = &mut h.snare {
+        use sack::Action;
+        let angle = (yaw - e.body_yaw(host).unwrap_or(yaw) + 180.).rem_euclid(360.) - 180.;
+        match snare.bite(now, can_strike, angle.abs() < 65.) {
+            Action::Reach => {
+                h.walk.pause(host, e, at);
+                face(host, e, yaw);
+                let _ = mob_models::play(host, e, "sack_reach");
+                e.play_sound(host, "minecraft:block.sculk_sensor.clicking", 0.9, 0.6);
+                return true;
+            }
+            Action::Miss => {
+                let _ = mob_models::play(host, e, "sack_miss");
+                e.play_sound(host, "minecraft:item.bundle.insert", 1.3, 0.55);
+                return true;
+            }
+            Action::Wait => return true,
+            Action::Catch => true,
+            _ => false,
+        }
+    } else {
+        can_strike
+    };
+    if strike {
         if let Some(m) = host.mob(e) {
             m.stop(host);
         }
@@ -622,6 +696,8 @@ fn advance(
         if player.start_riding(host, e, true) {
             if h.postman {
                 let _ = mob_models::look(host, e, |l| l.wears = Some(vec!["sack".into()]));
+            } else {
+                e.play_sound(host, "minecraft:entity.fox.eat", 1.0, 0.5);
             }
             let _ = mob_models::play(host, e, "attack");
             crate::dread::moment(host, p, Some(e.id()), now);
@@ -632,7 +708,7 @@ fn advance(
                 home: target,
             });
         }
-    } else if dist < 0.92 && clear {
+    } else if dist < (if h.postman { 0.92 } else { 1.65 }) && clear {
         h.walk.pause(host, e, at);
         if mob_models::playing(host, e) != "listen" {
             let _ = mob_models::play(host, e, "listen");
@@ -642,8 +718,9 @@ fn advance(
         if h.postman && h.rush.is_none() && h.bridge.step(host, e, now, at, eye, visible) {
             return true;
         }
-        if mob_models::playing(host, e) != "chase" {
-            let _ = mob_models::play(host, e, "chase");
+        let gait = if h.postman { "chase" } else { "walk" };
+        if mob_models::playing(host, e) != gait {
+            let _ = mob_models::play(host, e, gait);
         }
     }
     true

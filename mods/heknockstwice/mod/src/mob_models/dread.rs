@@ -154,16 +154,23 @@ fn read(host: &mut dyn ClientHost) -> Option<Cue> {
             next.cover = if actor.skin == "postman" {
                 (time / 9.).min(1.)
             } else {
-                -(time / 24.).min(1.)
+                -(0.53 + time * 0.47 / 19.).min(1.)
             };
         }
         let window = matches!(actor.clip.as_str(), "post_window" | "post_hang");
         // Only respond once the player looks straight at the window.
         if !carrying
             && !window
+            && !(actor.skin == "sack" && actor.clip == "walk")
             && !matches!(
                 actor.clip.as_str(),
                 "chase"
+                    | "sack_reach"
+                    | "sack_rise"
+                    | "sack_lift"
+                    | "sack_lower"
+                    | "sack_brace"
+                    | "sack_tuck"
                     | "bridge"
                     | "attack"
                     | "post_glass"

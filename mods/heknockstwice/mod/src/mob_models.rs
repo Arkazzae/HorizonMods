@@ -22,6 +22,10 @@ mod crossing;
 pub(crate) mod dread;
 mod forms;
 mod possessed;
+mod spider;
+pub(crate) const LIFT_TICKS: i64 = 44;
+pub(crate) const LOWER_TICKS: i64 = 20;
+pub(crate) const BRACE_TICKS: i64 = 10;
 pub(crate) const BRIDGE_TICKS: i64 = 36;
 pub(crate) mod tracks;
 pub use crossing::Crossing;
@@ -47,6 +51,8 @@ pub struct Look {
     pub since: i64,
     /// Head angles in degrees relative to the stationary shoulders.
     pub gaze: [i16; 2],
+    /// Keep the Sack supported across the reach, bite and swallow clips.
+    pub braced: bool,
     /// The final walk through the seam, shared by every observer.
     pub into_tear: Option<Crossing>,
     /// The mob stays at this second of the clip: a statue, a frozen elf.
@@ -101,7 +107,11 @@ impl Look {
                 ),
             );
         }
-        for (key, on) in [("revealed", self.revealed), ("ready", self.ready)] {
+        for (key, on) in [
+            ("revealed", self.revealed),
+            ("ready", self.ready),
+            ("braced", self.braced),
+        ] {
             if on {
                 data.insert(key.into(), Tag::Long(1));
             }
@@ -117,6 +127,7 @@ impl Look {
         };
         Self {
             clip: text(data.get(&"clip".into())),
+            braced: nbt::long(data, "braced").is_ok(),
             gaze: ["look_yaw", "look_pitch"].map(|k| nbt::long(data, k).unwrap_or(0) as i16),
             into_tear: Crossing::read(data),
             since: nbt::long(data, "since").unwrap_or(0),
@@ -175,6 +186,11 @@ pub fn play(host: &mut dyn ServerHost, mob: EntityRef, clip: &str) -> Result<(),
             look.since = now;
             look.gaze = [0; 2];
         }
+        match clip {
+            "sack_brace" => look.braced = true,
+            "sack_tuck" | "sack_lower" | "sack_fold" => look.braced = false,
+            _ => {}
+        }
         look.clip = clip.into();
         look.still = None;
     })
@@ -184,6 +200,7 @@ pub fn play(host: &mut dyn ServerHost, mob: EntityRef, clip: &str) -> Result<(),
 pub fn stop(host: &mut dyn ServerHost, mob: EntityRef) -> Result<(), AttachmentError> {
     look(host, mob, |look| {
         look.clip.clear();
+        look.braced = false;
         look.gaze = [0; 2];
         look.still = None;
     })
@@ -473,7 +490,7 @@ impl EntityRenderer for MobRenderer {
             }
         }
         if !dead
-            && crossing.is_none()
+            && (crossing.is_none() || model.id == "krampus_sack")
             && let Some(l) = look
         {
             possessed::apply(
@@ -486,6 +503,17 @@ impl EntityRenderer for MobRenderer {
                 entity.id,
             );
         }
+        let legs = look
+            .filter(|_| model.id == "krampus_sack" && !dead)
+            .and_then(|l| {
+                spider::build(
+                    model,
+                    &mut poses,
+                    l,
+                    (ticks - l.since as f64) as f32,
+                    act.walked * model.pace,
+                )
+            });
         let directed =
             model.id == "krampus_postman" && look.is_some_and(|l| l.clip.starts_with("post_"));
         let mut yaw = if directed {
@@ -578,7 +606,16 @@ impl EntityRenderer for MobRenderer {
             .filter(|f| f.gap < 2.0)
             .map(|f| f.plane(size * model.scale));
         let seconds = (ticks / f64::from(TICKS_PER_SECOND)) as f32;
-        let drawn = puppet.draw(draw, &poses, &shown, skin, tint, seconds, plane);
+        let mut drawn = puppet.draw(draw, &poses, &shown, skin, tint, seconds, plane);
+        if let Some(mut legs) = legs {
+            if let Some(plane) = plane {
+                plane.cut(&mut legs);
+            }
+            let sprite = format!("{MOD_ID}:{}", model.texture(skin, false));
+            if !draw.model_part(&legs, &sprite, tint) {
+                drawn = Err(format!("no picture {sprite}"));
+            }
+        }
         draw.pop();
         drawn
     }
@@ -678,7 +715,11 @@ impl Act {
             changed: ticks,
             drawn: ticks,
             feet: None,
-            walked: (mob % 97) as f32,
+            walked: if model.id == "krampus_sack" {
+                0.
+            } else {
+                (mob % 97) as f32
+            },
             model: model.id,
             yaw: None,
             at: None,

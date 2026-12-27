@@ -62,9 +62,10 @@ impl Walk {
     ) {
         use Phase::*;
         let Some(m) = host.mob(e) else { return };
-        let running = mind.phase == Chase;
+        let running = self.postman && mind.phase == Chase;
         let cruise = match mind.phase {
-            Chase if !self.postman => 1.50,
+            // Searching for a lost target should never speed the Sack up.
+            _ if !self.postman => 0.70,
             Chase => 1.35,
             Hide | Feint => 1.24,
             Retreat => 1.03,

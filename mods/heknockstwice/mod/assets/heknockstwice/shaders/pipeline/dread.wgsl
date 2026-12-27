@@ -89,12 +89,23 @@ fn pipeline_fragment(input: PipelineInput) -> vec4<f32> {
         ink = mix(ink,jute,mask);
         alpha = mix(alpha,.98,mask);
     }
-    // The Sack swallows from all sides instead.
+    // Two ragged edges meet vertically like the split in the Sack's face.
     if maw > .001 {
-        let angle = atan2(p.y,p.x);
-        let mouth = length(p) + .1*lint(angle*22.)-1.54+maw*1.61;
-        ink = mix(ink,coal+rust*.42*exp(-48.*abs(mouth)),smoothstep(-.18,0.,mouth));
-        alpha=max(alpha,smoothstep(-.14,.015,mouth));
+        let v = p.y + .08 * sin(t*2.7);
+        let x = p.x + .042 * sin(v*4.+t) + .022*(lint(v*13.)-.5);
+        let fibre = lint(v*104.+17.*sign(x));
+        let gap = max(0.,1.01-maw);
+        let seam = abs(x) + .26*v*v + .052*pow(fibre,3.) - 1.53*gap*gap;
+        let weave = input.pixel*.071+vec2(sign(x)*maw*21.,.95*t);
+        let bands = cos(weave*6.28318);
+        let yarn = .45+.17*bands.x+.17*bands.y+.24*dust;
+        let contour = exp(-24.*abs(seam));
+        let thread = smoothstep(.83,.95,lint(18.*v+sign(x)*11.))*exp(-14.*abs(seam-.035));
+        let fabric = coal + vec3(.14,.046,.017)*yarn*(.09+.87*contour+.6*thread);
+        let closed = smoothstep(.80,1.,maw);
+        let shade = smoothstep(.25,.55,maw);
+        ink = mix(ink, mix(fabric,coal,closed),shade);
+        alpha = max(alpha, max(closed,shade*(.68+.32*smoothstep(-.018,.011,seam))));
     }
     let lid = dread[2].x;
     if lid > 0.0 {

@@ -37,6 +37,16 @@ In roughly one hunt out of four, the Postman can fold backwards and run on his h
 
 A chase lasts at most 21 seconds. Break sight and sneak away in darkness. He checks the last place he saw you, and sprinting or mining can give him another clue. If he loses the trail, he searches nearby and leaves. Only a clear view lets him grab you.
 
+## The Sack
+
+A folded Sack props itself up on its claws. Watch the little Santa head hanging from the cord. It turns first, with a quiet click. Hands inside the seam pull the fabric apart before the larger eye opens.
+
+Crouch and give it at least three blocks of space to slip past. It leaves after twelve seconds if undisturbed. Standing nearby, stepping too close or looking away after watching can wake it. Once upright, the Sack walks toward you at about 1.2 blocks per second on flat snow. Its shoulders shift with each step while the eye stays almost still. It keeps the same slow pace when searching. Use cover to break sight.
+
+In open terrain, watch its back after the first few steps. Eight jointed legs unfold, plant their tips and lift the Sack about a block and a half. It keeps walking with its hooves hanging loose. This can happen once per encounter. A low ceiling or missing ground around the Sack prevents the lift. At close range the legs bend and stay spread through the grab and swallow. They retract as the Sack turns toward the tear. Navigation and the damage hitbox stay at ground level.
+
+When the Sack spreads its arms, you have nine ticks to step beyond its reach or break sight. A missed bite leaves it still for fifteen ticks. If it catches you, the seam closes around your view and you enter your own first room. The seven-minute clock starts there.
+
 ## Seven minutes to get home
 
 The clock runs across all three rooms and the valley. Entering the valley early gives you more time to cross in silence.
@@ -72,7 +82,7 @@ With Voxtrail on the host and clients, enable **Let the Postman mimic my voice**
 
 ## Horror effects
 
-Each player can choose **Full**, **Reduced** (weaker effects and no camera shake) or **Off**. Two brief distortions follow the knocks. When the Postman catches you, you see through a slit in the fabric. The Sack closes your view to a pinhole. A shadow pulses around the edges during the last minute of the escape.
+Each player can choose **Full**, **Reduced** (weaker effects and no camera shake) or **Off**. Two brief distortions follow the knocks. When the Postman catches you, you see through a slit in the fabric. The Sack closes a vertical seam across your view. A shadow pulses around the edges during the last minute of the escape.
 
 ## Build and test
 
@@ -110,7 +120,7 @@ Use a disposable world with operator permissions. Natural encounters start at ni
 | `/hkt smile`, `/hkt shade` | Turn toward the peripheral grin. In an open field, look away from the distant silhouette and back twice. |
 | `/hkt peek`, `/hkt reflection`, `/hkt ceiling` | Check the edge of a tree, a pane of glass or a low ceiling. These apparitions are visible only to you. |
 | `/hkt passenger` | With a second player in sight, look at the space just over their shoulder. |
-| `/hkt sack` | The Sack approaches on foot and swallows a Survival player. |
+| `/hkt sack` | Face six blocks of clear ground. Crouch to watch the folded Sack, then stand and look away. Use Survival to test a dodge or capture. |
 | `/hkt stop` | End your current encounter or apparition. |
 | `/hkt inside` | Enter the first room and start the clock. |
 | `/hkt valley` | Visit the valley under the eclipse. |

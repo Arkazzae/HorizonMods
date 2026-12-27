@@ -1,6 +1,7 @@
 //! The Postman keeps eye contact even when its spine turns the wrong way.
 mod bridge;
 mod face;
+mod sack;
 use super::{Model, Pose};
 use std::f32::consts::PI;
 
@@ -40,6 +41,9 @@ pub(super) fn apply(
     distance: f32,
     actor: u32,
 ) {
+    if model.id == "krampus_sack" {
+        return sack::pose(model, poses, clip, t, gaze, distance);
+    }
     if model.id != "krampus_postman" {
         return;
     }
@@ -353,6 +357,67 @@ mod tests {
             }
         }
         (depth, bottom)
+    }
+
+    #[test]
+    fn planted_sack_hooves_do_not_slide() {
+        let model = Model::find("krampus_sack").unwrap();
+        let mut p: Vec<_> = (0..model.bones.len())
+            .map(|i| Pose::rest(model, i))
+            .collect();
+        let mut previous = [None::<f64>; 2];
+        for i in 0..192 {
+            let distance = i as f32 / 64.;
+            apply(model, &mut p, "walk", i as f32, [0; 2], distance, 0);
+            let mut contact = false;
+            for (j, name) in ["foot_left", "foot_right"].into_iter().enumerate() {
+                let (z, y) = claw_bounds(model, &p, name);
+                assert!(y > -0.005);
+                if y < 0.001 {
+                    contact = true;
+                    let world_z = z + f64::from(distance) * 16.;
+                    if let Some(last) = previous[j] {
+                        assert!((world_z - last).abs() < 0.01, "{name} slid at {distance}");
+                    }
+                    previous[j] = Some(world_z);
+                } else {
+                    previous[j] = None;
+                }
+            }
+            assert!(contact, "both hooves lifted at {distance}");
+        }
+    }
+
+    #[test]
+    fn sack_grip_and_beard_stay_above_the_floor() {
+        let model = Model::find("krampus_sack").unwrap();
+        let mut p: Vec<_> = (0..model.bones.len())
+            .map(|i| Pose::rest(model, i))
+            .collect();
+        for clip in ["sack_fold", "sack_rise"] {
+            for i in 0..=48 {
+                let t = i as f32 * 0.5;
+                for yaw in [-65, 0, 65] {
+                    apply(model, &mut p, clip, t, [yaw, 0], 0., 0);
+                    for name in [
+                        "foot_left",
+                        "talon_left",
+                        "talon_right",
+                        "doll_beard2_3",
+                        "doll_beard3_3",
+                        "doll_beard4_3",
+                        "head",
+                        "lip_right",
+                    ] {
+                        let y = claw_bounds(model, &p, name).1;
+                        assert!(y > -0.02, "{clip} {t} {yaw} {name} y={y}");
+                        if name.starts_with("talon") && (clip == "sack_fold" || t < 10.) {
+                            assert!(y < 0.25, "{clip} {t} {name} y={y}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]
