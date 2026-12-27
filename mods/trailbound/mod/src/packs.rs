@@ -2,6 +2,7 @@
 use crate::{MOD_ID, lock, ours, say, sound};
 use mod_api::*;
 use std::sync::{Arc, Mutex};
+pub(crate) mod ground;
 mod model;
 mod shapes;
 
@@ -93,27 +94,62 @@ static WORN: AttachmentType<StackList<ItemResource>> = AttachmentType {
 };
 
 const BACK: &str = "trailbound:worn_pack";
-/// The holder behind a key of the provider: the entity's id.
-fn holder_of(host: &dyn ServerHost, key: u64) -> Option<Holder> {
-    let id = u32::try_from(key).ok()?;
-    let player = host
-        .players()
-        .server_players()
-        .into_iter()
-        .find(|p| p.entity().id() == id);
-    player.map(|p| Holder::Player(p.uuid()))
+const GROUND: &str = "trailbound:placed_pack";
+const HELD: &str = "trailbound:held_pack";
+struct Back;
+impl InventorySlot for Back {
+    fn place(&self, _: &mut dyn ServerHost, player: PlayerRef) -> Option<ModPlace> {
+        Some(ModPlace::new(BACK, player.entity().id().into()))
+    }
+    fn may_place(&self, host: &dyn Host, _: PlayerRef, stack: &ItemStack) -> bool {
+        holds_only_its_own(host, stack)
+    }
 }
 
 fn slot(holder: Holder) -> AttachedItems {
     AttachedItems::single(&WORN, holder, 1, |_| true)
 }
 
-struct Back;
+// Resolve each click again, including changes to the selected hotbar slot.
+enum Storage {
+    Worn,
+    Ground,
+    Held,
+}
+enum Target {
+    Attached(Holder),
+    InHand(ItemPlace),
+}
+impl Storage {
+    fn target(&self, host: &dyn ServerHost, key: u64) -> Option<Target> {
+        let player = host
+            .players()
+            .server_players()
+            .into_iter()
+            .find(|p| u64::from(p.entity().id()) == key & 0xffff_ffff)?;
+        Some(match self {
+            Self::Worn => Target::Attached(Holder::Player(player.uuid())),
+            Self::Ground => Target::Attached(ground::holder(host, player)?),
+            Self::Held => {
+                let slot = (key >> 32) as i32;
+                if slot != -106 && player.selected_slot(host)? != slot as usize {
+                    return None;
+                }
+                Target::InHand(ItemPlace::PlayerSlot {
+                    player: player.uuid(),
+                    slot,
+                })
+            }
+        })
+    }
+}
 
-impl PlaceProvider for Back {
+impl PlaceProvider for Storage {
     fn stack(&self, host: &mut dyn ServerHost, key: u64) -> Option<ItemStack> {
-        let slot = slot(holder_of(host, key)?);
-        slot.resource(host, 0)?.to_stack(1)
+        match self.target(host, key)? {
+            Target::Attached(holder) => slot(holder).resource(host, 0)?.to_stack(1),
+            Target::InHand(at) => at.stack(host),
+        }
     }
 
     fn insert(
@@ -124,18 +160,24 @@ impl PlaceProvider for Back {
         what: &ItemResource,
         amount: u32,
     ) -> u32 {
-        let Some(holder) = holder_of(host, key) else {
-            return 0;
-        };
-        // Every change inside a pack comes back here as the whole pack. The window's own rules can't stop a click on
-        // the server: the game asks them there without saying whose window it is.
+        // Enforce restrictions on the entire replacement stack for every menu.
         if !what
             .to_stack(1)
             .is_some_and(|pack| holds_only_its_own(host, &pack))
         {
             return 0;
         }
-        slot(holder).insert(host, tx, 0, what, amount)
+        match self.target(host, key) {
+            Some(Target::Attached(holder)) => {
+                let moved = slot(holder).insert(host, tx, 0, what, amount);
+                if moved > 0 && matches!(self, Self::Ground) {
+                    ground::changed(key);
+                }
+                moved
+            }
+            Some(Target::InHand(at)) => at.insert(host, tx, what, amount),
+            None => 0,
+        }
     }
 
     fn extract(
@@ -146,10 +188,11 @@ impl PlaceProvider for Back {
         what: &ItemResource,
         amount: u32,
     ) -> u32 {
-        let Some(holder) = holder_of(host, key) else {
-            return 0;
-        };
-        slot(holder).extract(host, tx, 0, what, amount)
+        match self.target(host, key) {
+            Some(Target::Attached(holder)) => slot(holder).extract(host, tx, 0, what, amount),
+            Some(Target::InHand(at)) => at.extract(host, tx, what, amount),
+            None => 0,
+        }
     }
 }
 
@@ -169,6 +212,37 @@ struct Holds;
 
 #[mod_api::horizon_part]
 impl ItemPart for Holds {
+    fn use_on(&self, side: HostSide, e: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
+        let (host, server): (&dyn Host, bool) = match side {
+            HostSide::Client(h) => (h, false),
+            HostSide::Server(h) => (h, true),
+        };
+        let player = host.entity(e.player_entity_id as u32)?;
+        if player.is_shift_key_down(host) == Some(true) {
+            if e.face != [0, 1, 0]
+                || player.level(host)?.block_face_sturdy(
+                    host,
+                    e.pos,
+                    BlockFace::Up,
+                    SupportType::Full,
+                ) != Some(true)
+            {
+                return Some(InteractionResult::Fail);
+            }
+            return None;
+        }
+        if server {
+            crate::queue(e.player, crate::Deed::HeldPack(e.hand));
+        }
+        Some(InteractionResult::Success)
+    }
+
+    fn on_block_placed_by(&self, host: &mut dyn ServerHost, e: &mut OnBlockPlacedByEvent<'_>) {
+        if !set_worn(host, Holder::BlockEntity(e.pos), Some(e.stack.clone())) {
+            eprintln!("{MOD_ID}: failed to attach placed pack at {:?}", e.pos);
+        }
+    }
+
     fn can_fit_inside_container_items(
         &self,
         _: &dyn LoopContext,
@@ -184,7 +258,24 @@ pub fn register(registrar: &mut dyn Registrar) {
         registrar.item_container(&item, move |_: &dyn Host| Some(pack.slots()));
         registrar.item_part(item, Holds);
     }
-    registrar.place_provider(BACK, Arc::new(Back));
+    let kind = registrar
+        .block_entity_type("backpack")
+        .blocks(&Pack::ALL.map(Pack::id))
+        .build();
+    registrar
+        .block_entity_part(&kind, ground::Placed)
+        .expect("pack block entity");
+    registrar.place_provider(BACK, Arc::new(Storage::Worn));
+    registrar.place_provider(GROUND, Arc::new(Storage::Ground));
+    registrar.place_provider(HELD, Arc::new(Storage::Held));
+    registrar
+        .inventory_slot(
+            BACK,
+            InventorySlotDefinition::new(Arc::new(Back))
+                .with_position([77, 44])
+                .with_empty_sprite("trailbound:slot/backpack"),
+        )
+        .expect("pack inventory slot");
 }
 fn tagged(host: &dyn Host, stack: &ItemStack, tag: &str) -> bool {
     let key = Identifier::parse(tag)
@@ -323,7 +414,40 @@ pub fn access(host: &mut dyn ServerHost, player: PlayerRef) {
         });
         return;
     }
-    let entity = player.entity().id();
+    open_at(host, player, pack, BACK, player.entity().id().into());
+}
+
+pub fn held(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand) {
+    let Some(pack) = LivingRef::new(player.entity())
+        .hand_item(host, hand)
+        .and_then(|s| ours(host, &s))
+        .and_then(|id| Pack::from_id(&id))
+    else {
+        return;
+    };
+    let slot = if hand == Hand::Main {
+        let Some(slot) = player.selected_slot(host) else {
+            return;
+        };
+        slot as i32
+    } else {
+        -106
+    };
+    open_at(
+        host,
+        player,
+        pack,
+        HELD,
+        (slot as u64) << 32 | u64::from(player.entity().id()),
+    );
+}
+fn open_at(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    pack: Pack,
+    provider: &'static str,
+    key: u64,
+) -> Option<i32> {
     let opened = host.open_menu(
         player.uuid(),
         pack.rows(),
@@ -331,25 +455,39 @@ pub fn access(host: &mut dyn ServerHost, player: PlayerRef) {
         Vec::new(),
         MenuReplace::CloseFirst,
     );
-    let Ok(Some(window)) = opened else { return };
-
-    let places = (0..pack.slots() as usize)
-        .map(|slot| MenuSlotPlace::ModItem {
-            provider: BACK,
-            key: entity.into(),
-            slot,
-        })
-        .collect();
-    if let Err(why) = player.back_mod_menu_slots(host, window, places) {
-        eprintln!("{MOD_ID}: a pack doesn't open: {why:?}");
-        host.close_menu(player.uuid());
-        return;
+    let window = opened.ok()??;
+    if !bind(host, player, window, pack, provider, key) {
+        return None;
     }
     match pack {
         Pack::Miner => say(host, player, "miner", Vec::new()),
         Pack::Stove => say(host, player, "stove", Vec::new()),
         _ => {}
     }
+    Some(window)
+}
+
+fn bind(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    window: i32,
+    pack: Pack,
+    provider: &'static str,
+    key: u64,
+) -> bool {
+    let places = (0..pack.slots() as usize)
+        .map(|slot| MenuSlotPlace::ModItem {
+            provider,
+            key,
+            slot,
+        })
+        .collect();
+    if let Err(why) = player.back_mod_menu_slots(host, window, places) {
+        eprintln!("{MOD_ID}: a pack doesn't open: {why:?}");
+        host.close_menu(player.uuid());
+        return false;
+    }
+    true
 }
 
 // Sync only the style. Inventory contents remain private on the server.
@@ -376,7 +514,7 @@ pub fn refresh(host: &mut dyn ServerHost, p: PlayerRef) {
         let _ = LOOK.set(host, h, n);
     }
 }
-static DISPLAY: Mutex<Vec<(u32, Pack)>> = Mutex::new(Vec::new());
+static DISPLAY: Mutex<Vec<(u32, Pack, bool)>> = Mutex::new(Vec::new());
 pub fn client(host: &dyn ClientHost) {
     let mut next = Vec::new();
     if let Ok(rows) = host.query(&LOOK) {
@@ -385,7 +523,10 @@ pub fn client(host: &dyn ClientHost) {
                 && let Some(n) = row.value.checked_sub(1)
                 && let Some(pack) = Pack::ALL.get(n as usize)
             {
-                next.push((p.entity().id(), *pack));
+                let armored = LivingRef::new(p.entity())
+                    .equipment(host, EquipmentSlot::Chest)
+                    .is_some();
+                next.push((p.entity().id(), *pack, armored));
             }
         }
     }
@@ -410,7 +551,11 @@ impl EntityRenderLayer for Straps {
         {
             return Ok(());
         }
-        let Some((_, pack)) = lock(&DISPLAY).iter().copied().find(|(id, _)| *id == e.id) else {
+        let Some((_, pack, armored)) = lock(&DISPLAY)
+            .iter()
+            .copied()
+            .find(|(id, _, _)| *id == e.id)
+        else {
             return Ok(());
         };
         let Some(pose) = parts
@@ -427,7 +572,11 @@ impl EntityRenderLayer for Straps {
         d.rotate_about([1., 0., 0.], pose.x_rot.to_degrees(), [0.; 3]);
         d.translate([0., 13. / 16., 6. / 16.]);
         d.rotate_about([0., 0., 1.], 180., [0.; 3]);
-        let drawn = d.model_part(model::model(pack), "trailbound:entity/packs", 0xffffff);
+        let drawn = d.model_part(
+            model::model(pack, armored, pose.x_rot > 0.25),
+            "trailbound:entity/packs",
+            0xffffff,
+        );
         d.pop();
         if !drawn {
             return Err("Missing Trailbound pack texture".into());

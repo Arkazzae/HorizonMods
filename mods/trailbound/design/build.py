@@ -1,5 +1,6 @@
 """Generate Horizon content from the model collection and vanilla ingredients."""
 import json
+from packs import placed
 from pathlib import Path
 from shutil import rmtree
 
@@ -76,7 +77,7 @@ def content():
         save(DATA, 'recipe/'+name, {'type': MC+'crafting_shapeless', 'category': 'equipment',
              'ingredients': ingredients, 'result': {'id': T+name, 'count': count}})
         if block:
-            info = json.loads((ROOT / 'design/blocks' / (block+'.json')).read_text())
+            info = placed(name) if name in PACKS else json.loads((ROOT / 'design/blocks' / (block+'.json')).read_text())
             save(ASSETS, 'blockstates/'+name, {'variants': variants(name)})
             pool = {'rolls': 1, 'entries': [{'type': MC+'item', 'name': T+name}]}
             if name in BEDS:
@@ -85,14 +86,15 @@ def content():
                     state['place'] = '0'
                 pool['condition'] = {'type': MC+'match_block', 'blocks': T+name, 'state': state}
                 info['components'] = {MC+'max_stack_size': 1}
-            save(DATA, 'loot_table/blocks/'+name, {'type': MC+'block', 'pools': [pool]})
+            # The block entity releases the original stack, including its contents.
+            save(DATA, 'loot_table/blocks/'+name, {'type': MC+'block', 'pools': [] if name in PACKS else [pool]})
         else:
             info = {'template': MC+'feather', 'max_stack_size': 1 if name in PACKS or name.endswith('_chalk') else 16}
         if tip:
             info.setdefault('components', {})[MC+'lore'] = [
                 {'translate': 'tip.trailbound.'+tip, 'color': 'gray', 'italic': False}]
         save(DATA, 'horizon/'+('block/' if block else 'item/')+name, info)
-        if block and name not in BEDS:
+        if block and name not in BEDS and name not in PACKS:
             item = model('block/'+name)
         else:
             item = model('item/'+name)
@@ -103,7 +105,7 @@ def content():
         save(ASSETS, 'items/'+name, {'model': item})
 
     for name, material in PACKS.items():
-        add(name, 'leather leather leather string string chest '+material, tip='pack')
+        add(name, 'leather leather leather string string chest '+material, name, tip='pack')
     for name, material in BEDS.items():
         add(name, 'white_wool white_wool string string '+material +
             (' white_wool white_wool yellow_wool yellow_wool' if name=='crew_quilt' else ''), name, tip='sleep')

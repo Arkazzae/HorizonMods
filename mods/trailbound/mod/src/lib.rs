@@ -76,6 +76,8 @@ fn obstructed(host: &dyn ServerHost, event: &EntityPlaceEvent) -> bool {
 
 enum Deed {
     Equip(Hand),
+    HeldPack(Hand),
+    GroundPack(Pos),
     Pack,
     RollUp(Pos),
     Signal(Hand),
@@ -179,7 +181,18 @@ impl Hooks for Trailbound {
             && packs::Pack::from_id(&id).is_some()
         {
             if server {
-                queue(e.click.player, Deed::Equip(e.click.hand))
+                let equip = h
+                    .entity(e.click.player_entity_id as u32)
+                    .and_then(|p| p.is_shift_key_down(h))
+                    == Some(true);
+                queue(
+                    e.click.player,
+                    if equip {
+                        Deed::Equip(e.click.hand)
+                    } else {
+                        Deed::HeldPack(e.click.hand)
+                    },
+                )
             }
             *e.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
@@ -202,19 +215,19 @@ impl Hooks for Trailbound {
                 continue;
             }
             match action {
-                Deed::Pack => {
-                    packs::access(h, p);
-                    packs::refresh(h, p)
-                }
-                Deed::Equip(hand) => {
-                    packs::put_on(h, l, p, hand);
-                    packs::refresh(h, p)
-                }
+                Deed::Pack => packs::access(h, p),
+                Deed::Equip(hand) => packs::put_on(h, l, p, hand),
+                Deed::HeldPack(hand) => packs::held(h, p, hand),
+                Deed::GroundPack(pos) => packs::ground::access(h, p, pos),
                 Deed::RollUp(pos) => beds::roll_up(h, l, p, pos),
                 Deed::Signal(hand) => signals::fire(h, l, p, hand),
                 Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),
                 Deed::Save(page) => chalk::save(h, l, p, page),
             }
+        }
+        for &player in &players {
+            packs::refresh(h, player);
+            packs::ground::tick(h, player);
         }
         beds::tick(h, l, &players);
 
@@ -250,6 +263,7 @@ impl Hooks for Trailbound {
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         lock(&ACTIONS).retain(|(who, _)| *who != e.player);
         chalk::left(e.player);
+        packs::ground::leave(e.player);
     }
     fn level_save(&self, h: &mut dyn ServerHost, _: &mut LevelSaveEvent<'_>) {
         beds::save(h)
@@ -260,6 +274,7 @@ impl Hooks for Trailbound {
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         lock(&ACTIONS).clear();
         beds::closed();
+        packs::ground::closed();
         chalk::closed();
         signals::closed();
     }
