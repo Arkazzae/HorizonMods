@@ -22,6 +22,7 @@ struct Ui {
     swing: f32,
     cast: u32,
     fight: Option<Fight>,
+    look: crate::panel::Look,
     reel: Reel,
     elapsed: f32,
     card: Option<(String, u16, bool, bool)>,
@@ -94,6 +95,7 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
             ui.scene = r.u8()?;
             ui.cast = r.u32()?;
             ui.fight = Some(Fight::new(r.setup()?));
+            ui.look = crate::panel::Look::new();
             ui.sound = Some("minecraft:entity.fishing_bobber.splash");
         }
         WIN => {
@@ -198,6 +200,7 @@ pub fn frame(host: &mut dyn ClientHost, dt: f32) {
     if ui.stage == STRIKE
         && let Some(f) = &mut ui.fight
     {
+        ui.look.step(f, dt);
         ui.elapsed += dt * 60.;
         while ui.elapsed >= 1. && f.end.is_none() {
             ui.elapsed -= 1.;
@@ -292,83 +295,22 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext) {
         }
         STRIKE => {
             if let Some(f) = &ui.fight {
-                let x = mid - 150.;
-                let y = height - 137.;
-                d.sprite(
-                    &format!("angler:fight_{}", ui.scene),
-                    [0., 0., 300., 94.],
-                    [x, y, 300., 94.],
-                    None,
-                );
-                for i in 0..20 {
-                    let t = (i as f64 + 0.4) * 0.055;
-                    let col = if t < 0.18 {
-                        0xff439ff1
-                    } else if t < 0.74 {
-                        0xff4dd87b
-                    } else if t < 0.88 {
-                        0xfffbbd36
-                    } else {
-                        0xfffe5153
-                    };
-                    let left = x + 12. + (i as f32 * 14.2).round();
-                    d.fill([left, y + 8., 6., 8.], 0xff15111b);
-                    d.fill(
-                        [left + 1., y + 9., 4., 6.],
-                        if t <= f.tension { col } else { 0xff484451 },
-                    );
-                }
+                // Whole pixels, or the lights would miss their places on the frame.
+                let y = (height - 137.).floor();
+                crate::panel::draw(d, ui.scene, f, &ui.look, [mid - 150., y]);
                 let danger = f.tension > 0.74
                     || matches!(
                         f.phase,
                         Phase::Warning | Phase::Dive | Phase::Jerk | Phase::BreakAway | Phase::Snag
                     ) && f.tension > 0.24;
-                let fx = 34. + (f.distance as f32 * 196.).round();
-                let fy = 43. + (12. * f.pull as f32 + (f.time as f32 * 4.).sin() * 3.).round();
-                for i in 0..32 {
-                    let q = i as f32 / 32.;
-                    d.fill(
-                        [
-                            x + 20. + ((fx - 20.) * q).round(),
-                            y + 16. + ((fy - 16.) * q + q * (1. - q) * 20.).round(),
-                            ((fx - 20.) / 32.).ceil().max(1.),
-                            2.,
-                        ],
-                        0xfffff1cb,
-                    )
-                }
-                if f.setup.glints && f.distance < 0.4 {
-                    d.text("+", [x + fx + 8., y + fy - 18.], 0xffffe580, true)
-                }
-                let unit = 1. + f.setup.class as u8 as f32 * 0.33;
-                for (i, n) in [2, 4, 5, 6, 7, 7, 7, 6, 5, 4, 3, 2, 4, 6, 8]
-                    .into_iter()
-                    .enumerate()
-                {
-                    let a = (n as f32 * unit).round();
-                    d.fill(
-                        [
-                            x + fx + (i as f32 * unit * 1.6).floor(),
-                            y + fy - a,
-                            (unit * 1.6).ceil(),
-                            a * 2.,
-                        ],
-                        0xff090e1f,
-                    )
-                }
-                d.fill(
-                    [x + fx + 4., y + fy - 2., 2., 2.],
-                    if danger { 0xffff6448 } else { 0xffeefbee },
-                );
-                let progress = (1. - f.distance as f32).clamp(0., 1.);
-                d.fill([x + 9., y + 84., 282., 3.], 0xcc161720);
-                d.fill([x + 9., y + 84., 282. * progress, 3.], 0xff8ef3bf);
-                centered(
-                    d,
-                    &tr(h, if danger { "release" } else { "reel" }),
-                    y + 72.,
-                    if danger { 0xffffa083 } else { 0xffffffff },
-                );
+                let (key, colour) = if f.slip > 0.25 {
+                    ("slack", 0xff9fc4e8)
+                } else if danger {
+                    ("release", 0xffffa083)
+                } else {
+                    ("reel", 0xffffffff)
+                };
+                centered(d, &tr(h, key), y - 10., colour);
             }
         }
         WIN => {

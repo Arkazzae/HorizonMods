@@ -22,6 +22,7 @@ import {
   boardBoxes,
   benchPanel,
   fishingHud,
+  fishingLamps,
   encodePng,
   encodeTiles,
   stages,
@@ -490,18 +491,21 @@ block(
 craft('board', 'spruce_planks*4 oak_sign*3 iron_ingot');
 for (let i = 0; i < 4; i++) {
   const { border, background } = fishingHud(i);
-  write(
-    assets + 'textures/gui/sprites/fight_' + i + '.png',
-    encodePng(
-      background.map((c, j) => border[j] || c),
-      300,
-      94,
-    ),
-  );
+  write(assets + 'textures/gui/sprites/fight_' + i + '.png', encodePng(background, 300, 94));
+  write(assets + 'textures/gui/sprites/fight_frame_' + i + '.png', encodePng(border, 300, 94));
   const o = lists.flatMap((g) => g[2])[i];
   png('gui/sprites/float_' + i, itemArt[o.id]);
   if (i < 3) write(assets + 'textures/gui/sprites/bench_' + i + '.png', encodePng(benchPanel(i), 176, 200));
 }
+// One row with all bulbs.
+write(
+  assets + 'textures/gui/sprites/fight_lamps.png',
+  encodePng(
+    Array.from({ length: 48 * 7 }, (_, i) => fishingLamps[Math.floor((i % 48) / 6)][Math.floor(i / 48) * 6 + (i % 6)]),
+    48,
+    7,
+  ),
+);
 label('itemGroup.angler.tackle', 'Angler', 'Angler');
 // Keep animated wildlife source outside the generated asset tree.
 const wildlife = '../design/wildlife/';
@@ -539,6 +543,7 @@ for (const [k, en, pl] of [
   ['wait', 'Wait for the bite', 'Czekaj na branie'],
   ['reel', 'Hold Use to reel in', 'Przytrzymaj PPM, aby zwijać'],
   ['release', 'Release!', 'Puść!'],
+  ['slack', 'Too slack! Reel in', 'Za luźno! Zwijaj'],
   ['lost', 'It got away', 'Ryba uciekła'],
   ['snap', 'The line snapped', 'Żyłka pękła'],
   ['locked', 'Discover more species in your album', 'Odkryj więcej gatunków w albumie'],
