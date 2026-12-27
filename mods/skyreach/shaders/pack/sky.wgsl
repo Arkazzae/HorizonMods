@@ -59,6 +59,30 @@ fn moon(direction: vec3<f32>) -> vec3<f32> {
     return color * disc;
 }
 
+fn cloud_sample(uv: vec2<f32>) -> vec4<f32> {
+    let edge = 0.5 / vec2<f32>(textureDimensions(cloud_view));
+    return textureSampleLevel(cloud_view, noise_sampler, clamp(uv, edge, 1.0 - edge), 0.0);
+}
+
+// Filter the half-size cloud buffer only while its history fills.
+fn sky_clouds(uv: vec2<f32>) -> vec4<f32> {
+    let count = climate[C_CLOUD_HISTORY].w;
+    if count >= 5.0 { return cloud_sample(uv); }
+    // Convolve bilinear sampling with a three-tap kernel per axis.
+    // Pair adjacent taps so four filtered reads cover all sixteen texels.
+    let size = vec2<f32>(textureDimensions(cloud_view));
+    let at = uv * size - 0.5;
+    let f = fract(at);
+    let radius = (5.0 - count) / 12.0;
+    let weight = mix(f, vec2<f32>(0.5), 2.0 * radius);
+    let centre = floor(at) + 0.5;
+    let lo = (centre - radius * (1.0 - f) / (1.0 - weight)) / size;
+    let hi = (centre + 1.0 + radius * f / weight) / size;
+    let top = mix(cloud_sample(lo), cloud_sample(vec2<f32>(hi.x, lo.y)), weight.x);
+    let bottom = mix(cloud_sample(vec2<f32>(lo.x, hi.y)), cloud_sample(hi), weight.x);
+    return mix(top, bottom, weight.y);
+}
+
 fn sky(input: SkyInput) -> vec4<f32> {
     // Clear-depth pixels in unloaded chunks must meet the same water as the far terrain.
     if frame.eye_in == 1u { return vec4<f32>(climate[C_FOG].rgb, 1.0); }
@@ -82,7 +106,7 @@ fn sky(input: SkyInput) -> vec4<f32> {
         let clip = frame.projection * frame.view * vec4<f32>(d, 0.0);
         if cloud_quality > 0u && clip.w > 0.0 {
             let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
-            let low = textureSampleLevel(cloud_view, noise_sampler, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
+            let low = sky_clouds(uv);
             color = color * low.a + low.rgb;
         }
     }

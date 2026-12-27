@@ -276,6 +276,13 @@ yaw 0 before frame 60. Pass the export directory to the same script
 with `--frames`. The distant horizon should be bright as soon as the
 wall disappears, even while the camera is still in shade.
 
+The same export also checks the clouds after the turn. Use a sky with
+visible cloud shapes inside the window. The test compares fine grain
+against broader cloud contrast in frame 40 and frames 60 through 75.
+The sky pass reads the cloud buffer four times per pixel for the first
+four frames after a camera cut. The sampling area shrinks as new frames
+arrive. The window frame and terrain stay outside that filter.
+
 ### Clouds behind a partial roof
 
 Use the same settings, teleport to `0 172 -5` and set

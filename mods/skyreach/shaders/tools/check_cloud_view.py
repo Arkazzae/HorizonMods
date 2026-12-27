@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from statistics import median
 
-from PIL import ImageChops, ImageStat
+from PIL import ImageChops, ImageFilter, ImageStat
 
 from check_lamps import patch
 
@@ -75,6 +75,33 @@ def check_high_room(folder):
             raise SystemExit("Missing or unstable sky through a side opening")
 
 
+def check_turn(frames):
+    # Compare fine grain with the larger cloud shapes in the same window.
+    # Absolute contrast varies with the cloud cover between runs.
+    def contrast(index):
+        sky = patch(frames[index], (624, 284, 1099, 532))
+
+        def residual(radius):
+            blurred = sky.filter(ImageFilter.GaussianBlur(radius))
+            return ImageStat.Stat(ImageChops.difference(sky, blurred)).mean[0]
+
+        return residual(1), residual(9)
+
+    fine, broad = contrast(40)
+    if broad < 2:
+        raise SystemExit("Use a view with visible cloud shapes to measure grain")
+    limit = 1.4 * fine / broad + 0.015
+    peak = 0
+    for i in range(60, 76):
+        noise, detail = contrast(i)
+        if detail < 0.65 * broad:
+            raise SystemExit(f"Cloud shapes faded after turning on frame {i}")
+        peak = max(peak, noise / detail)
+    print(f"Cloud grain relative to contrast, settled {fine / broad:.3f}, peak after turn {peak:.3f}")
+    if peak > limit:
+        raise SystemExit("Cloud grain spiked after turning back")
+
+
 def check_horizon(folder):
     frames = sorted(folder.glob("frame_*.png"))
     if len(frames) != 76:
@@ -98,6 +125,7 @@ def check_horizon(folder):
         print(f"Frames {start}–{end}, horizon blue minimum {low:.1f}, settled {reference:.1f}")
         if reference < 165 or low < reference - 20:
             raise SystemExit("Room fog darkened the outdoor horizon")
+    check_turn(frames)
 
 
 if __name__ == "__main__":

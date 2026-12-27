@@ -62,7 +62,9 @@ fn compute(input: ComputeInput) {
             let shift = length(frame.camera_motion) / now.distance * frame.projection[1].y * f32(size.y) * 0.5;
             let elapsed = frame.delta_time * select(1.0, f32(interval), covered);
             let fresh = mix(clamp(1.0 - exp2(-elapsed / 0.11), 0.045, 0.20), 0.60, saturate(shift / 2.5));
-            seen = mix(old, seen, fresh);
+            // Average the first few samples equally after a turn so
+            // the first frame cannot dominate the next dozen.
+            seen = mix(old, seen, max(fresh, 1.0 / history.w));
         }
     }
     textureStore(cloud_view, vec2<i32>(texel), seen);

@@ -43,7 +43,13 @@ fn cloud_history() {
         && frame.camera_position.y < cloud_floor()
         && frame.eye_light.y < 0.95 && frame.delta_time > 0.0 && frame.delta_time <= 0.025;
     let frames = select(0.0, min(8.0, climate[C_CLOUD_HISTORY].x + 1.0), stable);
-    climate[C_CLOUD_HISTORY] = vec4<f32>(frames, f32(padded & 65535u), f32(padded >> 16u), 0.0);
+    // A turn that puts the view centre outside the old frame leaves
+    // most of the new sky with a single noisy sample.
+    let forward = frame.view_inverse * vec4<f32>(0.0, 0.0, -1.0, 0.0);
+    let last = frame.previous_view_projection * forward;
+    let cut = frame.reset_reasons != 0u || any(abs(last.xy) > vec2<f32>(last.w));
+    let samples = select(min(32.0, climate[C_CLOUD_HISTORY].w + 1.0), 1.0, cut);
+    climate[C_CLOUD_HISTORY] = vec4<f32>(frames, f32(padded & 65535u), f32(padded >> 16u), samples);
 }
 
 fn compute(input: ComputeInput) {
