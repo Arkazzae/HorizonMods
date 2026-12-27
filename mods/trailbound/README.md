@@ -28,13 +28,14 @@ the chalk icon or name, then pick a stick. You can draw with several colors
 before saving. Each color appears once, even if you have several sticks.
 A regular right-click in the world replaces the drawing with a preset.
 
-Chalk leaves a grainy stroke that lets the surface show through. The
-editor previews the same grain. From a distance the grain fades so thin
-lines stay legible. Ordinary chalk dims at night and in caves. Glow chalk
+Chalk fades at the outside edges of a drawing. Touching colors meet
+without a gap. Ordinary chalk dims at night and in caves. Glow chalk
 stays bright in the dark.
 
-In **Options → Mods → Trailbound → Config**, adjust **Chalk opacity**
-from 50% to 100% (default 85%). You can also set the stroke width
+In **Options → Mods → Trailbound → Config**, choose **Soft edges** (the
+default), **Smooth** or **Grainy** under **Chalk stroke**. The editor
+previews your choice. Adjust **Chalk opacity** from 50% to 100%
+(default 85%). You can also set the stroke width
 (1–3 pixels), resize the preview, show a grid or hide the mouse hints.
 These settings affect your view of new and existing drawings. Other players
 can choose their own settings.
@@ -63,16 +64,35 @@ strokes with a different color. If someone else saves first, reopen the
 drawing to work on their latest version. Marks stay in the world after
 players leave and the host restarts.
 
-![A returning player sees a friend holding green chalk beside the pine trees, mountains and hand-drawn arrow at a mine entrance](../../docs/trailbound-multiplayer.png)
+![A returning player sees a friend wearing a rescue backpack beside the pine trees, mountains and hand-drawn arrow at a mine entrance](../../docs/trailbound-multiplayer.png)
+
+## Backpacks
+
+![The seven backpacks placed on a wooden platform beneath chalk arrows](../../docs/trailbound-packs.png)
+
+Packs hold 9, 18 or 27 stacks. The miner's frame takes stone and
+minerals. The stove pack takes food and fuel. Packs cannot go inside
+each other.
+
+| Control | Action |
+| --- | --- |
+| Right-click while holding a pack | Open it in your hand |
+| Drag a pack into the slot to the right of your character | Wear it alongside your chestplate in Survival |
+| Sneak and right-click in the air with a pack | Put it on without opening the inventory |
+| **K** | Open the pack on your back |
+| Sneak and press **K** with an empty main hand | Take the pack off |
+| Sneak and right-click the top of a solid block with a pack | Set it down |
+| Right-click a placed pack with an empty hand | Open it and share its contents with other players |
+| Break a placed pack | Pick it up with its contents intact |
+
+Change **Open or remove backpack** in Controls to rebind **K**.
+
+![The backpack slot above the offhand slot in the Survival inventory](../../docs/trailbound-inventory.png)
 
 ## Camp and signals
 
 ![Two sleeping bags set out by a campfire with a trail pole, chest and crafting table](../../docs/trailbound-camp.png)
 
-- Use a backpack in your hand to wear it. Press **K** to open it. Sneak
-  and press **K** with an empty main hand to take it off. Rebind the key
-  in Controls. Packs hold 9, 18 or 27 stacks. The miner's frame takes
-  stone and minerals, and the stove pack accepts food and fuel.
 - Place either sleeping bag like a bed. The quilt takes a four-by-two
   space for four players. Sneak and use an empty hand to roll it up.
   Your earlier spawn point is restored when the sleeping bag is gone.
@@ -100,10 +120,12 @@ top, bottom and sides of one block. With two clients connected, draw with
 two colors in one edit. Check the other client after saving, after rejoining
 and after restarting the host with the same world. Break the block and
 check that its marks disappear.
-Check a full pack after removing and equipping it again, and roll up a quilt
-after everyone gets out of bed.
+In Survival, put supplies in a held pack, set it down and open it on two
+clients. Check that transfers appear on both screens. Restart the world,
+break the pack and check the item counts after equipping it through the
+inventory slot. Roll up a quilt after everyone gets out of bed.
 
-The screenshots were captured in Creative mode with the native development
+The screenshots were captured in Creative and Survival with the native development
 client on Horizon `0342a42` for Minecraft 26.4.1. The multiplayer screenshot
 shows the second client after reconnecting to a LAN world.
 

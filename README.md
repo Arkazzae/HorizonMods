@@ -31,8 +31,8 @@ by hand, close the game first. Choice numbers start at zero and colors use
 quoted hex values such as `"#f4efe2"`.
 
 Trailbound saves your chalk preferences in Horizon. Open **Options → Mods →
-Trailbound → Config** to change opacity, stroke width, preview size, grid
-and hints.
+Trailbound → Config** to change opacity, stroke style and width, preview size,
+grid and hints.
 
 Skyreach shader controls stay in **Video Settings → Shaders**. The host sets
 the [voice port](mods/voxtrail#voice-port) separately in `config/voxtrail/voice-server.toml`.
@@ -84,7 +84,8 @@ Bring a chest along or take a passenger.
 Mark cave walls, floors, ceilings and wooden signposts with chalk. Right-click
 to cycle symbols or sneak and right-click to [draw with friends](mods/trailbound#drawing-together).
 Switch between chalk colors from your inventory as you draw.
-Carry a backpack, roll out a sleeping bag and signal friends with a flare.
+Open a backpack in your hand, wear it or set it down to share supplies.
+Roll out a sleeping bag and signal friends with a flare.
 
 ![A hiker wearing a caver's backpack follows a hand-drawn mountain sign beside a campfire](docs/trailbound.png)
 
