@@ -5,6 +5,13 @@ use mod_api::*;
 
 const SAVED: &str = "trailbound:waypoints";
 
+#[derive(Clone, PayloadCodec)]
+pub enum SignChange {
+    Select,
+    Remove,
+    Rename(String),
+}
+
 #[derive(PayloadCodec)]
 pub struct Book {
     pub signs: Vec<Waypoint>,
@@ -33,7 +40,7 @@ impl Book {
         book
     }
 
-    pub fn save(&mut self, sign: Waypoint) {
+    pub fn save(&mut self, mut sign: Waypoint) -> &Waypoint {
         let index = self
             .signs
             .iter()
@@ -42,26 +49,34 @@ impl Book {
         if index == self.signs.len() {
             self.signs.push(sign);
         } else {
+            // Touching an existing sign selects it without erasing its local name.
+            if sign.label.is_none() && self.signs[index].block == sign.block {
+                sign.label = self.signs[index].label.take();
+            }
             self.signs[index] = sign;
         }
         self.selected = Some(index as i32);
+        &self.signs[index]
     }
 
     // Only operate on a matching entry read from the server's own stack.
-    pub fn change(&mut self, sign: &Waypoint, remove: bool) -> bool {
+    pub fn change(&mut self, sign: &Waypoint, change: SignChange) -> bool {
         let Some(index) = self.signs.iter().position(|saved| saved == sign) else {
             return false;
         };
-        if remove {
-            self.signs.remove(index);
-            self.selected = self
-                .selected
-                .filter(|i| *i != index as i32)
-                .map(|i| if i > index as i32 { i - 1 } else { i });
-        } else if sign.dimension == self.dimension {
-            self.selected = Some(index as i32);
-        } else {
-            return false;
+        match change {
+            SignChange::Rename(name) => self.signs[index].label = Waypoint::clean_label(&name),
+            SignChange::Select if sign.dimension == self.dimension => {
+                self.selected = Some(index as i32)
+            }
+            SignChange::Select => return false,
+            SignChange::Remove => {
+                self.signs.remove(index);
+                self.selected = self
+                    .selected
+                    .filter(|i| *i != index as i32)
+                    .map(|i| if i > index as i32 { i - 1 } else { i });
+            }
         }
         true
     }
@@ -125,12 +140,51 @@ mod tests {
         book.save(mine(-60));
         book.save(mine(-60));
         assert_eq!(book.signs.len(), 2);
-        assert!(book.change(&mine(12), false));
+        assert!(book.change(&mine(12), SignChange::Select));
         let saved = book.encode(old);
         assert_eq!(saved.get(&"unrelated".into()), Some(&Tag::Int(7)));
         let copy = Book::from_data(Some(&saved), mine(12).dimension);
         assert_eq!(copy.signs, book.signs);
         assert_eq!(copy.active(), Some(&mine(12)));
+    }
+
+    #[test]
+    fn names_stay_with_each_mine_across_relink_and_reload() {
+        let mut book = Book::from_data(None, mine(0).dimension);
+        for x in 1..=3 {
+            book.save(mine(x));
+        }
+        for (x, name) in [(1, "Żelazna Dolina"), (2, "Stary Szyb"), (3, "Złoty Wąwóz")] {
+            assert!(book.change(&mine(x), SignChange::Rename(name.into())));
+        }
+        assert_eq!(book.active().unwrap().label.as_deref(), Some("Złoty Wąwóz"));
+        assert_eq!(book.save(mine(1)).label.as_deref(), Some("Żelazna Dolina"));
+        let data = book.encode(Compound::default());
+        let copy = Book::from_data(Some(&data), mine(0).dimension);
+        assert_eq!(copy.signs.len(), 3);
+        assert_eq!(copy.signs, book.signs);
+        assert_eq!(copy.active(), Some(&copy.signs[0]));
+        assert_eq!(copy.signs[1].label.as_deref(), Some("Stary Szyb"));
+    }
+
+    #[test]
+    fn stale_edits_are_rejected_and_blank_names_restore_the_default() {
+        let mut book = Book::from_data(None, mine(0).dimension);
+        book.save(mine(1));
+        assert!(book.change(&mine(1), SignChange::Rename("  Szyb A  ".into())));
+        assert!(!book.change(&mine(1), SignChange::Rename("Szyb B".into())));
+        let current = book.active().unwrap().clone();
+        assert_eq!(current.label.as_deref(), Some("Szyb A"));
+        assert!(book.change(&current, SignChange::Rename("  ".into())));
+        assert_eq!(book.active(), Some(&mine(1)));
+        assert_eq!(book.signs[0].encode(), mine(1).encode());
+    }
+
+    #[test]
+    fn names_follow_the_text_field_limit_without_splitting_unicode() {
+        assert_eq!(Waypoint::clean_label("\n§\t  "), None);
+        let prefix = "ł".repeat(Waypoint::NAME_LIMIT - 1);
+        assert_eq!(Waypoint::clean_label(&format!("{prefix}🪨")), Some(prefix));
     }
 
     #[test]
@@ -140,13 +194,13 @@ mod tests {
         nether.dimension = "minecraft:the_nether".into();
         book.save(nether.clone());
         book.save(mine(3));
-        assert!(!book.change(&nether, false));
+        assert!(!book.change(&nether, SignChange::Select));
         let mut replaced = mine(3);
         replaced.block = "trailbound:mine_sign_left".into();
         book.save(replaced.clone());
         assert_eq!(book.signs.len(), 2);
-        assert!(!book.change(&mine(3), true));
-        assert!(!book.change(&mine(899), false));
+        assert!(!book.change(&mine(3), SignChange::Remove));
+        assert!(!book.change(&mine(899), SignChange::Select));
         assert_eq!(book.active(), Some(&replaced));
     }
 
@@ -156,9 +210,9 @@ mod tests {
         for x in 0..4 {
             book.save(mine(x));
         }
-        assert!(book.change(&mine(1), true));
+        assert!(book.change(&mine(1), SignChange::Remove));
         assert_eq!(book.active(), Some(&mine(3)));
-        assert!(book.change(&mine(3), true));
+        assert!(book.change(&mine(3), SignChange::Remove));
         let saved = book.encode(Compound::default());
         let copy = Book::from_data(Some(&saved), mine(0).dimension);
         assert_eq!(copy.signs, vec![mine(0), mine(2)]);

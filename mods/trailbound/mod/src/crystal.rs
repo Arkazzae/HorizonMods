@@ -2,7 +2,7 @@
 mod book;
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
 use crate::{meeting, panel};
-pub use book::Book;
+pub use book::{Book, SignChange};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
 
@@ -48,6 +48,7 @@ pub fn sign(id: &str) -> bool {
 
 #[derive(Clone, Debug, PartialEq, Eq, PayloadCodec)]
 pub struct Waypoint {
+    pub label: Option<String>,
     pub dimension: String,
     pub block: String,
     x: i32,
@@ -58,6 +59,7 @@ pub struct Waypoint {
 impl Waypoint {
     fn new(dimension: String, block: String, [x, y, z]: Pos) -> Self {
         Self {
+            label: None,
             dimension,
             block,
             x,
@@ -68,9 +70,17 @@ impl Waypoint {
     pub fn pos(&self) -> Pos {
         [self.x, self.y, self.z]
     }
+    pub const NAME_LIMIT: usize = 32;
+    fn clean_label(raw: &str) -> Option<String> {
+        use mod_api::client::widgets::{filter_text, utf16_prefix};
+        let clean = filter_text(raw, false);
+        let short = utf16_prefix(clean.trim(), Self::NAME_LIMIT);
+        let name = short.trim();
+        (!name.is_empty()).then(|| name.to_owned())
+    }
     fn encode(&self) -> Tag {
         let [x, y, z] = self.pos();
-        Tag::Compound(Compound::from([
+        let mut data = Compound::from([
             (
                 "dimension".into(),
                 Tag::String(self.dimension.as_str().into()),
@@ -79,7 +89,11 @@ impl Waypoint {
             ("x".into(), Tag::Int(x)),
             ("y".into(), Tag::Int(y)),
             ("z".into(), Tag::Int(z)),
-        ]))
+        ]);
+        if let Some(name) = &self.label {
+            data.insert("label".into(), Tag::String(name.as_str().into()));
+        }
+        Tag::Compound(data)
     }
     fn decode(tag: &Tag) -> Option<Self> {
         let Tag::Compound(data) = tag else {
@@ -98,9 +112,14 @@ impl Waypoint {
         if !sign(&block) || pos.iter().any(|v| v.unsigned_abs() >= 30_000_000) {
             return None;
         }
-        Some(Self::new(text("dimension")?, block, pos))
+        let mut sign = Self::new(text("dimension")?, block, pos);
+        sign.label = text("label").as_deref().and_then(Self::clean_label);
+        Some(sign)
     }
     fn name(&self) -> Text {
+        if let Some(label) = &self.label {
+            return Text::literal(label);
+        }
         Text::translate(format!("block.{}", self.block.replace(':', ".")), vec![])
     }
     fn coordinates(&self) -> Text {
@@ -242,13 +261,14 @@ pub fn activate(
         }
         let target = Waypoint::new(h.dimension().into(), id, pos);
         let mut book = Book::read(h, &item);
-        book.save(target.clone());
+        let saved = book.save(target);
+        let feedback = vec![saved.name(), saved.coordinates()];
         cancel(h, p.uuid());
         if book.write(h, &mut item).is_some()
             && living.set_hand_item(h, hand, Some(item)) == Ok(true)
         {
             sound(h, l, center, "minecraft:block.amethyst_block.chime");
-            say(h, p, "linked", vec![target.name(), target.coordinates()]);
+            say(h, p, "linked", feedback);
         } else {
             say(h, p, "unavailable", vec![]);
         }
@@ -591,6 +611,7 @@ mod tests {
             "trailbound:mine_sign_left",
         ] {
             let at = Waypoint {
+                label: None,
                 dimension: "minecraft:overworld".into(),
                 x: -326,
                 y: -43,
@@ -603,6 +624,7 @@ mod tests {
     #[test]
     fn malformed_waypoints_cannot_start_a_return() {
         let mut at = Waypoint {
+            label: None,
             dimension: "minecraft:overworld".into(),
             x: i32::MIN,
             y: 90,

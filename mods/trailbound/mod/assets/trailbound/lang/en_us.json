@@ -152,5 +152,8 @@
   "gui.trailbound.return_save": "Right-click a signpost to save it.",
   "gui.trailbound.sign_remove": "Delete",
   "gui.trailbound.sign_cancel": "Cancel",
-  "gui.trailbound.sign_dimension": "Other dimension"
+  "gui.trailbound.sign_dimension": "Other dimension",
+  "gui.trailbound.rename_title": "Rename sign",
+  "gui.trailbound.rename_hint": "Leave blank to restore the default name.",
+  "gui.trailbound.rename_save": "Save"
 }

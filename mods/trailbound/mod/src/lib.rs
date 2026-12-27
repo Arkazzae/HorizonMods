@@ -344,12 +344,24 @@ impl Hooks for Trailbound {
             editor::draw(h, e.draw, e.screen.mouse)
         }
     }
+    fn screen_char_typed_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenCharTypedPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() == Some(MOD_ID) && panel::rename::character(h, e.c) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
     fn screen_key_pressed_pre(
         &self,
         h: &dyn ClientHost,
         e: &mut ScreenKeyPressedPreEvent<'_>,
     ) -> Flow {
-        if h.mod_screen() == Some(MOD_ID) && (panel::key(e.key) || editor::key(e.key, e.modifiers))
+        if h.mod_screen() == Some(MOD_ID)
+            && (panel::key(h, e.key, e.modifiers) || editor::key(e.key, e.modifiers))
         {
             Flow::Cancel
         } else {
@@ -364,7 +376,7 @@ impl Hooks for Trailbound {
         if h.mod_screen() != Some(MOD_ID) {
             return Flow::Continue;
         }
-        if !panel::press(e.screen.mouse, e.button) {
+        if !panel::press(h, e.screen.mouse, e.button, e.modifiers) {
             editor::press(e.screen.mouse, e.button);
         }
         Flow::Cancel
@@ -388,7 +400,9 @@ impl Hooks for Trailbound {
         if h.mod_screen() != Some(MOD_ID) {
             return Flow::Continue;
         }
-        editor::drag(e.screen.mouse);
+        if !panel::rename::drag(h, e.screen.mouse, e.button) {
+            editor::drag(e.screen.mouse);
+        }
         Flow::Cancel
     }
     fn screen_mouse_button_released_pre(
@@ -399,7 +413,9 @@ impl Hooks for Trailbound {
         if h.mod_screen() != Some(MOD_ID) {
             return Flow::Continue;
         }
-        editor::release(e.screen.mouse);
+        if !panel::rename::release(e.button) {
+            editor::release(e.screen.mouse);
+        }
         Flow::Cancel
     }
     fn screen_closing(&self, _: &dyn ClientHost, _: &mut ScreenClosingEvent<'_>) {

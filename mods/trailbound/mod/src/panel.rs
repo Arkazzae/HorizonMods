@@ -1,8 +1,9 @@
 //! Shared crystal screen. Each edit is checked against the server-side held item.
+pub mod rename;
 mod signs;
 use crate::{Deed, MOD_ID, crystal, lock, ours, queue};
 use crate::{
-    crystal::{Book, Waypoint},
+    crystal::{Book, SignChange, Waypoint},
     meeting::{self, Action, decide},
 };
 use mod_api::*;
@@ -58,7 +59,7 @@ pub enum Decision {
     Sign {
         slot: u8,
         sign: Waypoint,
-        remove: bool,
+        change: SignChange,
     },
     Visit {
         action: Action,
@@ -121,7 +122,7 @@ pub fn register(r: &mut dyn Registrar) {
 
 pub fn apply(h: &mut dyn ServerHost, p: PlayerRef, decision: Decision) {
     match decision {
-        Decision::Sign { slot, sign, remove } => change_sign(h, p, slot, sign, remove),
+        Decision::Sign { slot, sign, change } => change_sign(h, p, slot, sign, change),
         Decision::Visit { action, player } => decide(h, p, action, player.uuid()),
         Decision::Targets { slot, pick } => destinations(h, p, slot, pick),
     }
@@ -221,12 +222,12 @@ fn send_book(h: &mut dyn ServerHost, p: PlayerRef, open: Option<u8>, book: Book)
         );
     }
 }
-fn change_sign(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, sign: Waypoint, remove: bool) {
+fn change_sign(h: &mut dyn ServerHost, p: PlayerRef, slot: u8, sign: Waypoint, change: SignChange) {
     let Some((hand, mut stack)) = held(h, p, slot, crystal::CRYSTAL) else {
         return;
     };
     let mut book = Book::read(h, &stack);
-    if book.change(&sign, remove) {
+    if book.change(&sign, change) {
         if book.write(h, &mut stack).is_none()
             || LivingRef::new(p.entity()).set_hand_item(h, hand, Some(stack)) != Ok(true)
         {
@@ -247,6 +248,7 @@ enum Tab {
 }
 #[derive(Clone)]
 enum Click {
+    Rename(usize),
     Confirm(Option<usize>),
     Tab(Tab),
     Close,
@@ -255,6 +257,7 @@ enum Click {
     Decide(Decision),
 }
 struct Panel {
+    rename: Option<rename::Rename>,
     book: Option<Book>,
     confirm: Option<usize>,
     slot: u8,
@@ -274,6 +277,7 @@ impl Panel {
             slot,
             book,
             confirm: None,
+            rename: None,
             tab: Tab::Visitors,
             targets: None,
             last_check: None,
@@ -345,6 +349,11 @@ pub fn tick(h: &mut dyn ClientHost) {
     }
     let click = lock(&PANEL).as_mut().and_then(Panel::next_action);
     match click {
+        Some(Click::Rename(index)) => {
+            if let Some(panel) = lock(&PANEL).as_mut() {
+                panel.begin_rename(h, index);
+            }
+        }
         Some(Click::Close) => h.mod_screen_close(MOD_ID),
         Some(Click::Decide(choice)) => {
             if let Some(up) = UP.get() {
@@ -358,11 +367,14 @@ pub fn tick(h: &mut dyn ClientHost) {
 fn inside([x, y, w, h]: Rect, [u, v]: Point) -> bool {
     x <= u && u < x + w && y <= v && v < y + h
 }
-pub fn press(mouse: Point, button: i32) -> bool {
+pub fn press(h: &dyn ClientHost, mouse: Point, button: i32, modifiers: u32) -> bool {
     let mut state = lock(&PANEL);
     let Some(panel) = state.as_mut() else {
         return false;
     };
+    if panel.input(|w| w.mouse_pressed(h, mouse, button, modifiers)) {
+        return true;
+    }
     if button == 0
         && let Some((_, click)) = panel.buttons.iter().find(|(r, _)| inside(*r, mouse))
     {
@@ -370,11 +382,19 @@ pub fn press(mouse: Point, button: i32) -> bool {
     }
     true
 }
-pub fn key(key: &str) -> bool {
+pub fn key(h: &dyn ClientHost, key: &str, modifiers: u32) -> bool {
     let mut state = lock(&PANEL);
     let Some(panel) = state.as_mut() else {
         return false;
     };
+    if panel.rename.is_some() {
+        if key == "key.keyboard.escape" {
+            panel.rename = None;
+        } else {
+            panel.input(|w| w.key_pressed(h, key, modifiers));
+        }
+        return true;
+    }
     panel.click(match key {
         "key.keyboard.escape" if panel.confirm.is_some() => Click::Confirm(None),
         "key.keyboard.tab" if panel.book.is_none() => Click::Tab(if panel.tab == Tab::Visitors {
@@ -394,7 +414,7 @@ pub fn scroll(amount: f64) -> bool {
     let Some(panel) = state.as_mut() else {
         return false;
     };
-    if amount != 0. {
+    if panel.rename.is_none() && amount != 0. {
         panel.click(if amount > 0. {
             Click::Prev
         } else {
@@ -468,6 +488,10 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
     let Some(p) = state.as_mut() else {
         return false;
     };
+    if let Some(form) = &mut p.rename {
+        form.draw(h, d, mouse);
+        return true;
+    }
     let elapsed = p.received.elapsed().as_secs();
     p.rows
         .retain(|row| row.seconds.is_none_or(|s| u64::from(s) > elapsed));
@@ -559,8 +583,9 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
             p.buttons.push((r, click));
         }
     };
+    let mut tooltip = None;
     if let Some(book) = &p.book {
-        signs::Signs {
+        tooltip = signs::Signs {
             book,
             slot: p.slot,
             confirm: p.confirm,
@@ -695,6 +720,9 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
         Click::Close,
         true,
     );
+    if let Some(lines) = tooltip {
+        let _ = d.gui_tooltip(&lines, mouse);
+    }
     true
 }
 

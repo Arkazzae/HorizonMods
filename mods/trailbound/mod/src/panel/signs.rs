@@ -1,6 +1,6 @@
 use super::*;
 
-fn icon(block: &str) -> &str {
+pub(super) fn icon(block: &str) -> &str {
     match block.strip_prefix("trailbound:trail_sign_") {
         Some("mine") => "minecraft:iron_pickaxe",
         Some("village") => "minecraft:bell",
@@ -15,6 +15,15 @@ fn icon(block: &str) -> &str {
         Some("cave") => "minecraft:torch",
         _ => block,
     }
+}
+
+pub(super) fn default_name(h: &dyn ClientHost, sign: &Waypoint) -> String {
+    let key = format!("block.{}", sign.block.replace(':', "."));
+    let title = h.translate(&key).unwrap_or_else(|| sign.block.clone());
+    title
+        .split_once(" • ")
+        .map_or(title.as_str(), |(_, name)| name)
+        .to_owned()
 }
 
 pub(super) struct Signs<'a> {
@@ -33,7 +42,8 @@ impl Signs<'_> {
         [x, top]: Point,
         count: usize,
         button: &mut impl FnMut(&mut dyn DrawContext, Rect, Text, Click, bool),
-    ) {
+    ) -> Option<Vec<Text>> {
+        let mut tooltip = None;
         let start = self.page * count;
         let text = |key| Text::translate(format!("gui.trailbound.{key}"), vec![]);
         for (n, sign) in self.book.signs.iter().skip(start).take(count).enumerate() {
@@ -58,14 +68,11 @@ impl Signs<'_> {
             {
                 d.item(key, [x + 14., y + 7.], 18.);
             }
-            let key = format!("block.{}", sign.block.replace(':', "."));
-            let title = h.translate(&key).unwrap_or_else(|| sign.block.clone());
-            let name = title
-                .split_once(" • ")
-                .map_or(title.as_str(), |(_, name)| name);
+            let title = default_name(h, sign);
+            let name = sign.label.as_deref().unwrap_or(&title);
             let [a, b, c] = sign.pos();
             let coords = format!("{a}, {b}, {c}");
-            let max = if confirm { 116. } else { 126. };
+            let max = if confirm { 116. } else { 103. };
             let caption = if !same {
                 label(h, "sign_dimension")
             } else {
@@ -83,22 +90,23 @@ impl Signs<'_> {
             d.text(&short_name, [x + 38., y + 6.], 0xffffffff, true);
             d.text(&short_caption, [x + 38., y + 18.], color, true);
             if inside([x + 8., y, max + 30., ROW - 1.], self.mouse)
-                && (!same || short_name != name || short_caption != caption)
+                && (!same || sign.label.is_some() || short_name != name || short_caption != caption)
             {
-                let _ = d.gui_tooltip(
-                    &[
-                        Text::literal(title),
-                        Text::literal(coords),
-                        Text::literal(&sign.dimension),
-                    ],
-                    self.mouse,
-                );
+                let mut lines = vec![Text::literal(name)];
+                if sign.label.is_some() {
+                    lines.push(Text::literal(title));
+                }
+                lines.push(Text::literal(coords));
+                if !same {
+                    lines.push(Text::literal(&sign.dimension));
+                }
+                tooltip = Some(lines);
             }
-            let change = |remove| {
+            let change = |change| {
                 Click::Decide(Decision::Sign {
                     slot: self.slot,
                     sign: sign.clone(),
-                    remove,
+                    change,
                 })
             };
             if confirm {
@@ -106,7 +114,7 @@ impl Signs<'_> {
                     d,
                     [x + 158., y + 6., 44., 20.],
                     text("sign_remove"),
-                    change(true),
+                    change(SignChange::Remove),
                     true,
                 );
                 button(
@@ -117,6 +125,16 @@ impl Signs<'_> {
                     true,
                 );
             } else {
+                let edit = [x + 146., y + 6., 20., 20.];
+                button(d, edit, Text::literal(""), Click::Rename(index), true);
+                if let Ok(id) = Identifier::parse("minecraft:feather")
+                    && let Some(feather) = h.item_key(&id)
+                {
+                    d.item(feather, [x + 149., y + 9.], 14.);
+                }
+                if inside(edit, self.mouse) {
+                    tooltip = Some(vec![text("rename_title")]);
+                }
                 let key = if active {
                     "target_selected"
                 } else {
@@ -126,7 +144,7 @@ impl Signs<'_> {
                     d,
                     [x + 168., y + 6., 64., 20.],
                     text(key),
-                    change(false),
+                    change(SignChange::Select),
                     same && !active,
                 );
                 button(
@@ -138,5 +156,6 @@ impl Signs<'_> {
                 );
             }
         }
+        tooltip
     }
 }

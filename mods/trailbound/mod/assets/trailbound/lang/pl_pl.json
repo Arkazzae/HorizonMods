@@ -152,5 +152,8 @@
   "gui.trailbound.return_save": "Użyj PPM na drogowskazie, aby go zapisać.",
   "gui.trailbound.sign_remove": "Usuń",
   "gui.trailbound.sign_cancel": "Anuluj",
-  "gui.trailbound.sign_dimension": "Inny wymiar"
+  "gui.trailbound.sign_dimension": "Inny wymiar",
+  "gui.trailbound.rename_title": "Zmień nazwę",
+  "gui.trailbound.rename_hint": "Puste pole przywraca domyślną nazwę.",
+  "gui.trailbound.rename_save": "Zapisz"
 }

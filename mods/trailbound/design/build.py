@@ -168,7 +168,8 @@ def verify(entries):
                     'visits_tab', 'targets_tab', 'targets_hint', 'targets_empty', 'targets_wait',
                     'target_current', 'target_selected', 'target_available', 'target_select',
                     'return_title', 'return_hint', 'return_empty', 'return_save',
-                    'sign_remove', 'sign_cancel', 'sign_dimension'):
+                    'sign_remove', 'sign_cancel', 'sign_dimension',
+                    'rename_title', 'rename_hint', 'rename_save'):
             assert 'gui.trailbound.'+key in lang
         for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'stroke', 'soft', 'smooth', 'grain', 'grid', 'hints'):
             assert 'setting.trailbound.'+key in lang
