@@ -28,5 +28,6 @@
   "gui.angler.fishing.wolffish": "Zimny ocean",
   "gui.angler.fishing.anglerfish": "Głęboki ocean",
   "gui.angler.fishing.glow_fish": "Letni ocean nocą",
-  "gui.angler.fishing.blind_fish": "Ciemna jaskinia z wodą"
+  "gui.angler.fishing.blind_fish": "Ciemna jaskinia z wodą",
+  "subtitles.angler.item.album.open": "Otwiera się album ryb"
 }

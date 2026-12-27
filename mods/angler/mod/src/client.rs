@@ -57,7 +57,11 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
     match tag {
         BOOK | BOARD | BENCH => {
             let menu = Menu::read(tag, &mut r)?;
-            ui.open = ui.menu.is_none();
+            if tag != BOOK {
+                crate::album::cancel()
+            }
+            // Holding the key asks again while the album is still opening.
+            ui.open |= ui.menu.is_none();
             ui.menu = Some(menu);
             return Some(());
         }
@@ -156,7 +160,8 @@ pub fn frame(host: &mut dyn ClientHost, dt: f32) {
     }
     let mut guard = UI.lock().unwrap();
     let ui = &mut *guard;
-    let open = std::mem::take(&mut ui.open);
+    let open = ui.open && !crate::album::opening();
+    ui.open &= !open;
     let action = ui.action.take();
     let sound = ui.sound.take();
     let mut out = Vec::new();
@@ -214,6 +219,7 @@ pub fn frame(host: &mut dyn ClientHost, dt: f32) {
     }
     if open && host.mod_screen() != Some("angler") {
         host.mod_screen_open("angler");
+        crate::album::shown();
     }
     match action {
         Some(Action::Close) => host.mod_screen_close("angler"),
