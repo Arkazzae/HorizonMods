@@ -63,7 +63,12 @@ impl Signs<'_> {
             if active {
                 d.fill([x + 8., y, 2., ROW - 1.], 0xff75d8bb);
             }
-            if let Ok(id) = Identifier::parse(icon(&sign.block))
+            let badge = [x + 12., y + 5., 22., 22.];
+            if !confirm {
+                button(d, badge, Text::literal(""), Click::Icon(index), true);
+            }
+            let item = sign.icon.as_deref().unwrap_or_else(|| icon(&sign.block));
+            if let Ok(id) = Identifier::parse(item)
                 && let Some(key) = h.item_key(&id)
             {
                 d.item(key, [x + 14., y + 7.], 18.);
@@ -132,7 +137,7 @@ impl Signs<'_> {
                 {
                     d.item(feather, [x + 149., y + 9.], 14.);
                 }
-                if inside(edit, self.mouse) {
+                if inside(edit, self.mouse) || inside(badge, self.mouse) {
                     tooltip = Some(vec![text("rename_title")]);
                 }
                 let key = if active {

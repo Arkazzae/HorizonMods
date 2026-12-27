@@ -49,6 +49,7 @@ pub fn sign(id: &str) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq, PayloadCodec)]
 pub struct Waypoint {
     pub label: Option<String>,
+    pub icon: Option<String>,
     pub dimension: String,
     pub block: String,
     x: i32,
@@ -60,6 +61,7 @@ impl Waypoint {
     fn new(dimension: String, block: String, [x, y, z]: Pos) -> Self {
         Self {
             label: None,
+            icon: None,
             dimension,
             block,
             x,
@@ -71,6 +73,22 @@ impl Waypoint {
         [self.x, self.y, self.z]
     }
     pub const NAME_LIMIT: usize = 32;
+    // Store item IDs, so reordering the picker never changes an existing crystal.
+    pub const ICONS: [&'static str; 10] = [
+        "minecraft:diamond",
+        "minecraft:iron_ingot",
+        "minecraft:gold_ingot",
+        "minecraft:emerald",
+        "minecraft:copper_ingot",
+        "minecraft:coal",
+        "minecraft:redstone",
+        "minecraft:lapis_lazuli",
+        "minecraft:amethyst_shard",
+        "minecraft:quartz",
+    ];
+    fn valid_icon(id: &str) -> bool {
+        Self::ICONS.contains(&id)
+    }
     fn clean_label(raw: &str) -> Option<String> {
         use mod_api::client::widgets::{filter_text, utf16_prefix};
         let clean = filter_text(raw, false);
@@ -93,6 +111,9 @@ impl Waypoint {
         if let Some(name) = &self.label {
             data.insert("label".into(), Tag::String(name.as_str().into()));
         }
+        if let Some(icon) = &self.icon {
+            data.insert("icon".into(), Tag::String(icon.as_str().into()));
+        }
         Tag::Compound(data)
     }
     fn decode(tag: &Tag) -> Option<Self> {
@@ -114,6 +135,7 @@ impl Waypoint {
         }
         let mut sign = Self::new(text("dimension")?, block, pos);
         sign.label = text("label").as_deref().and_then(Self::clean_label);
+        sign.icon = text("icon").filter(|id| Self::valid_icon(id));
         Some(sign)
     }
     fn name(&self) -> Text {
@@ -612,6 +634,7 @@ mod tests {
         ] {
             let at = Waypoint {
                 label: None,
+                icon: None,
                 dimension: "minecraft:overworld".into(),
                 x: -326,
                 y: -43,
@@ -625,6 +648,7 @@ mod tests {
     fn malformed_waypoints_cannot_start_a_return() {
         let mut at = Waypoint {
             label: None,
+            icon: None,
             dimension: "minecraft:overworld".into(),
             x: i32::MIN,
             y: 90,

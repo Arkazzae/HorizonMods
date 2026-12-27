@@ -249,6 +249,7 @@ enum Tab {
 #[derive(Clone)]
 enum Click {
     Rename(usize),
+    Icon(usize),
     Confirm(Option<usize>),
     Tab(Tab),
     Close,
@@ -349,7 +350,7 @@ pub fn tick(h: &mut dyn ClientHost) {
     }
     let click = lock(&PANEL).as_mut().and_then(Panel::next_action);
     match click {
-        Some(Click::Rename(index)) => {
+        Some(Click::Rename(index) | Click::Icon(index)) => {
             if let Some(panel) = lock(&PANEL).as_mut() {
                 panel.begin_rename(h, index);
             }
@@ -372,7 +373,7 @@ pub fn press(h: &dyn ClientHost, mouse: Point, button: i32, modifiers: u32) -> b
     let Some(panel) = state.as_mut() else {
         return false;
     };
-    if panel.input(|w| w.mouse_pressed(h, mouse, button, modifiers)) {
+    if panel.input(h, |w| w.mouse_pressed(h, mouse, button, modifiers)) {
         return true;
     }
     if button == 0
@@ -391,7 +392,7 @@ pub fn key(h: &dyn ClientHost, key: &str, modifiers: u32) -> bool {
         if key == "key.keyboard.escape" {
             panel.rename = None;
         } else {
-            panel.input(|w| w.key_pressed(h, key, modifiers));
+            panel.input(h, |w| w.key_pressed(h, key, modifiers));
         }
         return true;
     }
@@ -578,7 +579,13 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
         if hover {
             d.request_cursor(CursorShape::PointingHand);
         }
-        let _ = d.widget_button(r, &text, enabled, hover);
+        if matches!(click, Click::Icon(_)) {
+            if hover {
+                d.fill(r, 0x40ffffff);
+            }
+        } else {
+            let _ = d.widget_button(r, &text, enabled, hover);
+        }
         if enabled {
             p.buttons.push((r, click));
         }

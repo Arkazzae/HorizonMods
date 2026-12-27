@@ -9,7 +9,7 @@ const SAVED: &str = "trailbound:waypoints";
 pub enum SignChange {
     Select,
     Remove,
-    Rename(String),
+    Edit { name: String, icon: Option<String> },
 }
 
 #[derive(PayloadCodec)]
@@ -49,11 +49,13 @@ impl Book {
         if index == self.signs.len() {
             self.signs.push(sign);
         } else {
-            // Touching an existing sign selects it without erasing its local name.
-            if sign.label.is_none() && self.signs[index].block == sign.block {
-                sign.label = self.signs[index].label.take();
+            // Touching an existing sign selects it without erasing its customization.
+            let old = &mut self.signs[index];
+            if old.block == sign.block {
+                sign.label = sign.label.or_else(|| old.label.take());
+                sign.icon = sign.icon.or_else(|| old.icon.take());
             }
-            self.signs[index] = sign;
+            *old = sign;
         }
         self.selected = Some(index as i32);
         &self.signs[index]
@@ -65,7 +67,13 @@ impl Book {
             return false;
         };
         match change {
-            SignChange::Rename(name) => self.signs[index].label = Waypoint::clean_label(&name),
+            SignChange::Edit { name, icon } => {
+                if icon.as_deref().is_some_and(|id| !Waypoint::valid_icon(id)) {
+                    return false;
+                }
+                self.signs[index].label = Waypoint::clean_label(&name);
+                self.signs[index].icon = icon;
+            }
             SignChange::Select if sign.dimension == self.dimension => {
                 self.selected = Some(index as i32)
             }
@@ -129,6 +137,13 @@ mod tests {
         )
     }
 
+    fn edit(name: &str, icon: Option<&str>) -> SignChange {
+        SignChange::Edit {
+            name: name.into(),
+            icon: icon.map(str::to_owned),
+        }
+    }
+
     #[test]
     fn legacy_destination_survives_saving_and_switching() {
         let old = Compound::from([
@@ -155,7 +170,7 @@ mod tests {
             book.save(mine(x));
         }
         for (x, name) in [(1, "Żelazna Dolina"), (2, "Stary Szyb"), (3, "Złoty Wąwóz")] {
-            assert!(book.change(&mine(x), SignChange::Rename(name.into())));
+            assert!(book.change(&mine(x), edit(name, None)));
         }
         assert_eq!(book.active().unwrap().label.as_deref(), Some("Złoty Wąwóz"));
         assert_eq!(book.save(mine(1)).label.as_deref(), Some("Żelazna Dolina"));
@@ -168,14 +183,57 @@ mod tests {
     }
 
     #[test]
+    fn icons_survive_relink_and_reload_and_reset_independently_of_names() {
+        let mut book = Book::from_data(None, mine(0).dimension);
+        for (x, item) in Waypoint::ICONS.into_iter().enumerate() {
+            let sign = mine(x as i32);
+            book.save(sign.clone());
+            assert!(book.change(&sign, edit("Mine", Some(item))));
+        }
+        assert_eq!(
+            book.save(mine(0)).icon.as_deref(),
+            Some("minecraft:diamond")
+        );
+        let data = book.encode(Compound::default());
+        let mut copy = Book::from_data(Some(&data), mine(0).dimension);
+        assert_eq!(copy.signs, book.signs);
+        assert_eq!(copy.active(), book.active());
+        let current = copy.signs[0].clone();
+        assert!(copy.change(&current, edit("Mine", None)));
+        assert_eq!(copy.signs[0].label.as_deref(), Some("Mine"));
+        assert!(copy.signs[0].icon.is_none());
+        assert!(!copy.change(&current, edit("Stale", Some("minecraft:gold_ingot"))));
+        let other = copy.signs[1].clone();
+        assert!(copy.change(&other, edit("", other.icon.as_deref())));
+        assert!(copy.signs[1].label.is_none());
+        assert_eq!(copy.signs[1].icon, other.icon);
+        assert_eq!(copy.selected, Some(0));
+    }
+
+    #[test]
+    fn unknown_icons_fail_edits_but_do_not_break_saved_destinations() {
+        let mut book = Book::from_data(None, mine(0).dimension);
+        book.save(mine(1));
+        assert!(!book.change(&mine(1), edit("Changed", Some("minecraft:air"))));
+        assert_eq!(book.active(), Some(&mine(1)));
+        let mut old = mine(1);
+        old.icon = Some("unknown:missing".into());
+        assert_eq!(Waypoint::decode(&old.encode()), Some(mine(1)));
+        assert!(book.change(&mine(1), edit("Old", Some("minecraft:gold_ingot"))));
+        let mut other = mine(1);
+        other.block = "trailbound:trail_sign_house".into();
+        assert_eq!(book.save(other.clone()), &other);
+    }
+
+    #[test]
     fn stale_edits_are_rejected_and_blank_names_restore_the_default() {
         let mut book = Book::from_data(None, mine(0).dimension);
         book.save(mine(1));
-        assert!(book.change(&mine(1), SignChange::Rename("  Szyb A  ".into())));
-        assert!(!book.change(&mine(1), SignChange::Rename("Szyb B".into())));
+        assert!(book.change(&mine(1), edit("  Szyb A  ", None)));
+        assert!(!book.change(&mine(1), edit("Szyb B", None)));
         let current = book.active().unwrap().clone();
         assert_eq!(current.label.as_deref(), Some("Szyb A"));
-        assert!(book.change(&current, SignChange::Rename("  ".into())));
+        assert!(book.change(&current, edit("  ", None)));
         assert_eq!(book.active(), Some(&mine(1)));
         assert_eq!(book.signs[0].encode(), mine(1).encode());
     }

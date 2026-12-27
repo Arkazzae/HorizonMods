@@ -413,7 +413,7 @@ impl Hooks for Trailbound {
         if h.mod_screen() != Some(MOD_ID) {
             return Flow::Continue;
         }
-        if !panel::rename::release(e.button) {
+        if !panel::rename::release(h, e.button) {
             editor::release(e.screen.mouse);
         }
         Flow::Cancel
