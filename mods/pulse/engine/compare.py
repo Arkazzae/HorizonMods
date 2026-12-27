@@ -55,6 +55,25 @@ fn optimized(game: &mut Tables, removed: &[Key]) {
         "}\nimpl Game {\n" + extract(native, '    fn lit_run(', '    /// The entity vertices') + "}\n" +
         (mod / 'src/native/shader_runs.rs').read_text().replace("Game<'_>", "Game"))
     shutil.copyfile(root / 'entities.rs', tmp / 'entities.rs')
+    # Keep the SDK heap, index and slot code intact. The harness supplies
+    # a grid of resident columns and mesh buffers without a graphics device.
+    queue = extract(render / 'streaming.rs', 'fn section_distance_sq(', '/// The chunks `wanted`')
+    worker = (mod / 'src/native/worker.rs').read_text()
+    queue += worker[worker.index('pub fn reprioritize('):]
+    for name, path in [('stock', game / 'world/world_update.rs'), ('pulse', mod / 'src/native/vertical.rs')]:
+        body = extract(path, 'while !pending.is_empty() {', 'drop(upload_span);')
+        queue += f"""
+fn {name}(pending: &mut PendingUploads, limit: usize, budget: u64) -> Uploads {{
+    let mut spent = Vec::new();
+    let (mut count, mut bytes) = (0, 0u64);
+    let auto: Option<std::time::Duration> = None;
+    let started = std::time::Instant::now();
+    {body.replace('renderer.upload(key, &mesh);', '')}
+    spent
+}}
+"""
+    (tmp / 'queue.rs').write_text(queue)
+    shutil.copyfile(root / 'uploads.rs', tmp / 'uploads.rs')
     # Use the pinned SIMD paths and packed light variants for packet replay.
     shutil.copyfile(render / 'chunk/light_rows.rs', tmp / 'light_rows.rs')
     (tmp / 'packet_sdk.rs').write_text(

@@ -78,7 +78,16 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
                     cam_y,
                 )
             });
-            pending.push_batch_for_chunks(uploads, chunks, (centre, origin), &mut spent);
+            let origin = (centre, origin);
+            if game.world.layout().sections() > 32 {
+                crate::game::world_update::pulse_worker::reprioritize(
+                    pending,
+                    origin,
+                    chunks.membership_revision(),
+                    uploads.len(),
+                );
+            }
+            pending.push_batch_for_chunks(uploads, chunks, origin, &mut spent);
             let (limit, budget) = if budgeted {
                 (
                     g.chunk_updates as usize,
@@ -110,14 +119,22 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
                 {
                     break;
                 }
-                let Some((_, mesh)) = pending.peek_nearest() else {
+                // Only a byte limit requires inspecting a mesh before removal.
+                let size = if budget == 0 {
+                    0
+                } else {
+                    let Some((_, mesh)) = pending.peek_nearest() else {
+                        break;
+                    };
+                    let size = horizon_client::streaming::upload_mesh_bytes(mesh);
+                    if bytes > 0 && bytes + size > budget {
+                        break;
+                    }
+                    size
+                };
+                let Some((key, mesh)) = pending.pop_nearest() else {
                     break;
                 };
-                let size = horizon_client::streaming::upload_mesh_bytes(mesh);
-                if budget > 0 && bytes > 0 && bytes + size > budget {
-                    break;
-                }
-                let (key, mesh) = pending.pop_nearest().expect("checked above");
                 renderer.upload(key, &mesh);
                 // A deferred section uploads nothing: not a chunk update.
                 count += usize::from(!mesh.deferred);

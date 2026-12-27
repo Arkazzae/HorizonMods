@@ -183,3 +183,34 @@ pub fn masks(stream: &Streaming) {
         registration.notify();
     }
 }
+
+// A ChunkMap's membership revisions are process-wide. The same revision
+// means all live keys checked by push_batch_for_chunks are still resident.
+// Every live key owns a heap entry, so equal lengths rule out tombstones.
+pub fn reprioritize(
+    pending: &mut horizon_client::streaming::PendingUploads,
+    origin: ((i32, i32), i32),
+    revision: u64,
+    incoming: usize,
+) {
+    if pending.origin == Some(origin)
+        || pending.len() < 64
+        || pending.chunks_revision != revision
+        || pending.heap.len() != pending.len()
+        || incoming > pending.len() / 8
+        || !pulse::rendering::VERTICAL.load(Ordering::Relaxed)
+    {
+        return;
+    }
+    // Leave peak-capacity reclamation to the stock rebuild.
+    let cap = pending.heap.capacity();
+    if cap > 4096 && cap > (pending.len() + incoming).saturating_mul(4) {
+        return;
+    }
+    let mut keys = std::mem::take(&mut pending.heap).into_vec();
+    for std::cmp::Reverse((distance, key)) in &mut keys {
+        *distance = pulse::rendering::distance_sq(origin, *key);
+    }
+    pending.heap = keys.into();
+    pending.origin = Some(origin);
+}

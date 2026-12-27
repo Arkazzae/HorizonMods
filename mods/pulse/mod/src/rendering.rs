@@ -6,6 +6,17 @@ pub static GPU: AtomicBool = AtomicBool::new(true);
 pub static VERTICAL: AtomicBool = AtomicBool::new(true);
 pub static INCREMENTAL: AtomicBool = AtomicBool::new(true);
 
+/// Same metric as Horizon's section_distance_sq, including extreme coordinates.
+/// A delta of 65536 on any axis already saturates the final u32.
+#[inline]
+pub fn distance_sq(((x, z), y): ((i32, i32), i32), key: (i32, i32, i32)) -> u32 {
+    let (dx, dy, dz) = (x.abs_diff(key.0), y.abs_diff(key.1), z.abs_diff(key.2));
+    if (dx | dy | dz) >= 65536 {
+        return u32::MAX;
+    }
+    (dx * dx).saturating_add(dy * dy).saturating_add(dz * dz)
+}
+
 #[derive(Default, Clone, Copy)]
 struct Probe {
     anchor: Option<([f64; 3], [f32; 2])>,
@@ -187,6 +198,23 @@ pub const ALL: u32 = (1 << 27) - 1;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn upload_distance_saturates_instead_of_wrapping_extreme_keys() {
+        for x in [i32::MIN, -65536, -4, 0, 1, 65535, i32::MAX] {
+            for y in [-65535, -1, 0, 215, 65536] {
+                for z in [i32::MIN, -32768, 0, 32767, i32::MAX] {
+                    let expected = (i128::from(x) - 1).pow(2)
+                        + (i128::from(y) - 4).pow(2)
+                        + (i128::from(z) + 1).pow(2);
+                    assert_eq!(
+                        distance_sq(((1, -1), 4), (x, y, z)),
+                        expected.min(u32::MAX.into()) as u32
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn repeated_tall_packet_with_one_change_keeps_its_exact_neighbors() {
         let sky = [0xff; 2048];

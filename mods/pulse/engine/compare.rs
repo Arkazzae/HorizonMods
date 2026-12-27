@@ -112,7 +112,11 @@ fn tall_columns() {
     println!("Verified {cases} remesh cases with pre-existing marks");
 }
 
+#[allow(dead_code)]
+mod uploads;
+use uploads::{chunk_map, mesher};
 mod streaming {
+    pub use crate::uploads::{PendingUploads, upload_mesh_bytes};
     include!("distance.rs");
 }
 #[allow(dead_code)]
@@ -209,6 +213,7 @@ mod far {
 mod entities;
 
 fn main() {
+    uploads::check();
     entities::check();
     far::check();
     let mut seed = 0x5D71B33Du32;
