@@ -94,9 +94,9 @@ any order. You can reuse the Meeting Crystal without enchanting it.
 
 1. Sneak and right-click a nearby player. Stay close and keep the crystal
    in hand while they answer.
-2. They have one minute to open chat and click **Accept** or **Decline**.
-   Accepting lets you visit them again. To visit each other, each player
-   needs a crystal and permission from the other.
+2. They have one minute to click **Accept** or **Decline** in chat or in
+   the permissions screen. Accepting lets you visit them again. To travel
+   both ways, each player needs a crystal and permission from the other.
 3. Right-click and keep the linked crystal in hand for three seconds.
    You arrive beside your friend at their current location. Both players
    must be online in the same dimension with space to land safely.
@@ -107,11 +107,19 @@ Creative travel is free.
 
 ![A player receives a Meeting Crystal request with Accept and Decline buttons in LAN chat](../../docs/trailbound-meeting.png)
 
-Type `/meeting` to see who can visit you. Click **Revoke** or use
-`/meeting revoke <name>`. You can also answer requests with
-`/meeting accept <name>` and `/meeting deny <name>`. The link and permission
-survive reconnects and world restarts. Handing someone your crystal gives
-them the destination, but only players with permission can use it.
+### Teleport permissions
+
+Hold any Meeting Crystal, aim into the air and **sneak + right-click**.
+New requests appear at the top with a countdown. Click **Accept** or
+**Decline** to answer. Click **Revoke** beside an allowed visitor to stop
+future visits, even while they are offline. Use the mouse wheel or arrow
+buttons to change pages. Press **Esc** or **Done** to close the screen.
+
+![The teleport permissions screen with a pending request and an allowed visitor on a LAN server](../../docs/trailbound-permissions.png)
+
+The crystal remembers its destination. Your permissions belong to you and
+apply to all Meeting Crystals. Both survive reconnects and world restarts.
+Giving someone your crystal only lets them travel if they have permission.
 
 ## Backpacks
 
@@ -177,14 +185,16 @@ and reconnect. Check the tooltip, use the crystal and count the remaining
 pearls. Repeat after restarting the host. Disconnect during the countdown
 to check that the return is cancelled and costs nothing.
 
-Link a Meeting Crystal on two Survival clients. Restart the host, then
+Open permissions on one Survival client and send a request from another.
+Accept the request in the open screen. Restart the host, then
 move the destination player during the countdown. Check the arrival spot
-and the two-pearl cost. Repeat and revoke access during the countdown.
+and the two-pearl cost. Repeat and click **Revoke** during the countdown.
 Check that the visitor stays put and keeps both pearls.
 
 The screenshots were captured in Creative and Survival with the native development
 client on Horizon `0342a42` for Minecraft 26.4.1. The multiplayer screenshots
-show a reconnected client and a Meeting Crystal request in a LAN world.
+show a reconnected client, a Meeting Crystal request and the permissions
+screen in a LAN world.
 
 The models, stencils and equipment logic were adapted from the author's
 MerryChristmasCraft project.
