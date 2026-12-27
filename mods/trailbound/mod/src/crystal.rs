@@ -1,4 +1,5 @@
-//! A waypoint belongs to the item. Only the short return countdown lives on the server.
+//! Shared travel, safe landing and payment for both kinds of crystal.
+use crate::meeting;
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
@@ -16,6 +17,8 @@ pub fn register(r: &mut dyn Registrar) {
     let _ = CONTROLLER.set(r.register_ticket_controller("return_crystal", false));
     let _ = PARTICLE.set(r.particle_key("minecraft:portal"));
     let item = r.item_key("trailbound:return_crystal");
+    r.item_part(item, Crystal);
+    let item = r.item_key("trailbound:meeting_crystal");
     r.item_part(item, Crystal);
 }
 
@@ -93,14 +96,30 @@ impl Waypoint {
         Text::literal(format!("{x}, {y}, {z}"))
     }
     fn write(&self, h: &dyn Host, stack: &mut ItemStack) -> Option<()> {
-        let mut data = custom(stack).cloned().unwrap_or_default();
-        data.insert(WAYPOINT.into(), self.encode());
-        // Preserve the item's enchantments, anvil name and unrelated custom data.
-        let lore = [
-            self.name(),
-            self.coordinates(),
-            Text::translate("tip.trailbound.bound", vec![]),
-        ]
+        write_link(
+            h,
+            stack,
+            WAYPOINT,
+            self.encode(),
+            [
+                self.name(),
+                self.coordinates(),
+                Text::translate("tip.trailbound.bound", vec![]),
+            ],
+        )
+    }
+}
+// Only replace the link and lore. Preserve anvil names and enchantments.
+pub fn write_link(
+    h: &dyn Host,
+    stack: &mut ItemStack,
+    key: &str,
+    value: Tag,
+    lines: impl IntoIterator<Item = Text>,
+) -> Option<()> {
+    let mut data = custom(stack).cloned().unwrap_or_default();
+    data.insert(key.into(), value);
+    let lore = lines
         .into_iter()
         .zip(["aqua", "gray", "gray"])
         .map(|(mut line, color)| {
@@ -110,13 +129,12 @@ impl Waypoint {
         })
         .collect::<Result<Vec<_>, _>>()
         .ok()?;
-        stack
-            .apply_components(&Compound::from([
-                (CUSTOM.into(), Tag::Compound(data)),
-                ("minecraft:lore".into(), Tag::List(lore)),
-            ]))
-            .ok()
-    }
+    stack
+        .apply_components(&Compound::from([
+            (CUSTOM.into(), Tag::Compound(data)),
+            ("minecraft:lore".into(), Tag::List(lore)),
+        ]))
+        .ok()
 }
 fn custom(stack: &ItemStack) -> Option<&Compound> {
     match stack.components()?.as_nbt().get(&CUSTOM.into())? {
@@ -130,10 +148,39 @@ fn bonded(stack: &ItemStack) -> bool {
         .iter()
         .any(|(id, n)| id == BOND && *n > 0)
 }
-fn pearl(h: &dyn Host, p: PlayerRef) -> Option<(u32, ItemStack)> {
-    p.inventory_slots(h)?.into_iter().find(|(slot, stack)| {
-        (*slot < 36 || *slot == 40) && stack.item().id(h) == "minecraft:ender_pearl"
-    })
+fn pearls(h: &dyn Host, p: PlayerRef, count: u32) -> Option<Vec<(u32, Option<ItemStack>)>> {
+    let mut left = count;
+    let mut writes = Vec::new();
+    for (slot, stack) in p.inventory_slots(h)? {
+        if (slot < 36 || slot == 40) && stack.item().id(h) == "minecraft:ender_pearl" {
+            let take = left.min(stack.count());
+            writes.push((slot, stack.shrink(take)));
+            left -= take;
+            if left == 0 {
+                return Some(writes);
+            }
+        }
+    }
+    None
+}
+
+enum Destination {
+    Sign(Waypoint),
+    Player(u128),
+}
+impl Destination {
+    fn cost(&self, item: &ItemStack) -> u32 {
+        match self {
+            Self::Player(_) => 2,
+            Self::Sign(_) => u32::from(bonded(item)),
+        }
+    }
+    fn missing(&self) -> &'static str {
+        match self {
+            Self::Player(_) => "meeting_pearl",
+            Self::Sign(_) => "no_pearl",
+        }
+    }
 }
 pub fn activate(
     h: &mut dyn ServerHost,
@@ -144,12 +191,29 @@ pub fn activate(
 ) {
     let entity = p.entity();
     let living = LivingRef::new(entity);
-    let Some(mut item) = living
-        .hand_item(h, hand)
-        .filter(|s| ours(h, s).as_deref() == Some(CRYSTAL))
-    else {
+    let Some(mut item) = living.hand_item(h, hand) else {
         return;
     };
+    let id = ours(h, &item);
+    if id.as_deref() == Some(meeting::ITEM) {
+        if entity.is_shift_key_down(h) == Some(true) {
+            meeting::request(h, l, p, hand, item);
+            return;
+        }
+        let Some(to) = custom(&item).and_then(meeting::read) else {
+            say(h, p, "meeting_unbound", vec![]);
+            return;
+        };
+        if let Err(why) = meeting::partner(h, p, to) {
+            say(h, p, why, vec![]);
+            return;
+        }
+        start(h, l, p, hand, item, Destination::Player(to));
+        return;
+    }
+    if id.as_deref() != Some(CRYSTAL) {
+        return;
+    }
     if let Some(pos) = clicked
         && let Some(id) = l
             .block(h, pos)
@@ -180,9 +244,6 @@ pub fn activate(
         }
         return;
     }
-    if lock(&PENDING).iter().any(|r| r.player == p.uuid()) {
-        return;
-    }
     let Some(target) = custom(&item)
         .and_then(|d| d.get(&WAYPOINT.into()))
         .and_then(Waypoint::decode)
@@ -194,16 +255,30 @@ pub fn activate(
         say(h, p, "dimension", vec![]);
         return;
     }
-    if bonded(&item) && p.has_infinite_materials(h) != Some(true) && pearl(h, p).is_none() {
-        say(h, p, "no_pearl", vec![]);
+    start(h, l, p, hand, item, Destination::Sign(target))
+}
+fn start(
+    h: &mut dyn ServerHost,
+    l: LevelRef,
+    p: PlayerRef,
+    hand: Hand,
+    item: ItemStack,
+    target: Destination,
+) {
+    if lock(&PENDING).iter().any(|r| r.player == p.uuid()) {
+        return;
+    }
+    let cost = target.cost(&item);
+    if cost > 0 && p.has_infinite_materials(h) != Some(true) && pearls(h, p, cost).is_none() {
+        say(h, p, target.missing(), vec![]);
         return;
     }
     let Some(start) = l.game_time(h) else { return };
-    let [x, _, z] = target.pos;
-    // Load only a visited chunk. Do not generate terrain or permanently force a chunk.
-    let ticket = if l.is_loaded(h, target.pos) {
-        None
-    } else {
+    // A player's position is resolved at arrival. Only distant signs need tickets.
+    let ticket = if let Destination::Sign(at) = &target
+        && !l.is_loaded(h, at.pos)
+    {
+        let [x, _, z] = at.pos;
         let Some(ticket) = CONTROLLER
             .get()
             .and_then(|c| l.request_chunk(h, [x >> 4, z >> 4], *c, false))
@@ -212,6 +287,8 @@ pub fn activate(
             return;
         };
         Some(ticket)
+    } else {
+        None
     };
     lock(&PENDING).push(Return {
         player: p.uuid(),
@@ -229,7 +306,7 @@ struct Return {
     level: LevelRef,
     hand: Hand,
     item: ItemStack,
-    target: Waypoint,
+    target: Destination,
     start: i64,
     ticket: Option<ChunkRequestTicket>,
 }
@@ -264,7 +341,11 @@ impl Return {
                 say(
                     h,
                     p,
-                    "charge",
+                    if matches!(self.target, Destination::Player(_)) {
+                        "meeting_charge"
+                    } else {
+                        "charge"
+                    },
                     vec![Text::literal(((CHARGE - age) / 20).to_string())],
                 );
                 sound(h, l, here, "minecraft:block.amethyst_block.hit");
@@ -274,38 +355,62 @@ impl Return {
             }
             return Ok(false);
         }
-        let target = &self.target;
-        if !l.is_loaded(h, target.pos) {
-            if age < CHARGE + 100
-                && self.ticket.and_then(|t| t.state(h)) == Some(ChunkTicketState::Pending)
-            {
-                if age == CHARGE {
-                    say(h, p, "loading", vec![]);
-                }
-                return Ok(false);
+        let (pos, partner) = match &self.target {
+            Destination::Player(to) => {
+                let other = meeting::partner(h, p, *to)?;
+                let position = other.entity().position(h).ok_or("meeting_offline")?;
+                (position.map(|c| c.floor() as i32), Some(other))
             }
-            return Err("unavailable");
-        }
-        if l.block(h, target.pos)
-            .is_none_or(|key| key.id(h) != target.block.as_str())
-        {
-            return Err("sign_gone");
-        }
-        let dest = landing(h, l, target.pos).ok_or("obstructed")?;
+            Destination::Sign(target) => {
+                if !l.is_loaded(h, target.pos) {
+                    if age < CHARGE + 100
+                        && self.ticket.and_then(|t| t.state(h)) == Some(ChunkTicketState::Pending)
+                    {
+                        if age == CHARGE {
+                            say(h, p, "loading", vec![]);
+                        }
+                        return Ok(false);
+                    }
+                    return Err("unavailable");
+                }
+                if l.block(h, target.pos)
+                    .is_none_or(|key| key.id(h) != target.block.as_str())
+                {
+                    return Err("sign_gone");
+                }
+                (target.pos, None)
+            }
+        };
+        let dest = landing(h, l, pos, partner, p).ok_or(if partner.is_some() {
+            "meeting_blocked"
+        } else {
+            "obstructed"
+        })?;
         let free = p.has_infinite_materials(h) == Some(true);
+        let rotation = if let Some(other) = partner {
+            face(
+                dest,
+                other.entity().eye_position(h).ok_or("meeting_offline")?,
+            )
+        } else {
+            face(dest, pos.map(|n| f64::from(n) + 0.5))
+        };
         // Roll the debit back if the game refuses the move.
         h.transaction(|h, _| {
             if !free {
-                if bonded(&self.item) {
-                    let (slot, pearls) = pearl(h, p).ok_or("no_pearl")?;
-                    p.set_inventory_slot(h, slot, pearls.shrink(1))
-                        .map_err(|_| "interrupted")?;
+                let cost = self.target.cost(&self.item);
+                if cost > 0 {
+                    let writes = pearls(h, p, cost).ok_or(self.target.missing())?;
+                    for (slot, remaining) in writes {
+                        p.set_inventory_slot(h, slot, remaining)
+                            .map_err(|_| "interrupted")?;
+                    }
                 } else if living.set_hand_item(h, self.hand, None) != Ok(true) {
                     return Err("interrupted");
                 }
             }
             entity
-                .teleport_to(h, dest, Some(face_sign(dest, target.pos)))
+                .teleport_to(h, dest, Some(rotation))
                 .then_some(())
                 .ok_or("unavailable")
         })?;
@@ -313,7 +418,14 @@ impl Return {
         sound(h, l, here, "minecraft:entity.enderman.teleport");
         sound(h, l, dest, "minecraft:entity.enderman.teleport");
         sparkle(h, l, dest, 36);
-        say(h, p, "returned", vec![target.name()]);
+        if let Some(other) = partner {
+            let theirs = Text::literal(other.name(h).unwrap_or_default());
+            let mine = Text::literal(p.name(h).unwrap_or_default());
+            say(h, p, "meeting_arrival", vec![theirs]);
+            say(h, other, "meeting_visitor", vec![mine]);
+        } else if let Destination::Sign(at) = &self.target {
+            say(h, p, "returned", vec![at.name()]);
+        }
         Ok(true)
     }
 }
@@ -333,8 +445,7 @@ fn sparkle(h: &mut dyn ServerHost, l: LevelRef, [x, y, z]: [f64; 3], n: i32) {
 }
 
 // Players often start a return looking at the sky. Face the marker on arrival.
-fn face_sign([x, y, z]: [f64; 3], pos: Pos) -> [f32; 2] {
-    let [sx, sy, sz] = pos.map(|n| f64::from(n) + 0.5);
+fn face([x, y, z]: [f64; 3], [sx, sy, sz]: [f64; 3]) -> [f32; 2] {
     let (dx, dz) = (sx - x, sz - z);
     [
         (-dx).atan2(dz).to_degrees() as f32,
@@ -342,7 +453,7 @@ fn face_sign([x, y, z]: [f64; 3], pos: Pos) -> [f32; 2] {
     ]
 }
 
-fn places([x, y, z]: Pos) -> impl Iterator<Item = Pos> {
+fn places([x, y, z]: Pos, radius: i32) -> impl Iterator<Item = Pos> {
     [0, 1, -1].into_iter().flat_map(move |dy| {
         [
             [0, 1],
@@ -355,11 +466,26 @@ fn places([x, y, z]: Pos) -> impl Iterator<Item = Pos> {
             [-1, -1],
         ]
         .into_iter()
-        .map(move |[dx, dz]| [x + dx, y + dy, z + dz])
+        .map(move |[dx, dz]| [x + radius * dx, y + dy, z + radius * dz])
     })
 }
 
-fn landing(h: &dyn Host, l: LevelRef, pos: Pos) -> Option<[f64; 3]> {
+fn candidates(pos: Pos, visiting: bool) -> impl Iterator<Item = Pos> {
+    // Leave room to see the other player. Tight spaces still get a close search.
+    visiting
+        .then_some(2)
+        .into_iter()
+        .chain([1])
+        .flat_map(move |r| places(pos, r))
+}
+
+fn landing(
+    h: &dyn Host,
+    l: LevelRef,
+    pos: Pos,
+    partner: Option<PlayerRef>,
+    visitor: PlayerRef,
+) -> Option<[f64; 3]> {
     let [min_x, min_z, max_x, max_z] = l.world_border(h)?;
     let air = |at| {
         l.block(h, at).is_some_and(|key| {
@@ -369,7 +495,7 @@ fn landing(h: &dyn Host, l: LevelRef, pos: Pos) -> Option<[f64; 3]> {
             )
         })
     };
-    for [x, y, z] in places(pos) {
+    for [x, y, z] in candidates(pos, partner.is_some()) {
         let floor = [x, y - 1, z];
         if f64::from(x) < min_x
             || f64::from(z) < min_z
@@ -387,7 +513,25 @@ fn landing(h: &dyn Host, l: LevelRef, pos: Pos) -> Option<[f64; 3]> {
         {
             continue;
         }
-        return Some([f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]);
+        let dest = [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5];
+        if let Some(other) = partner {
+            let [x, y, z] = dest;
+            let ray = l.clip(
+                h,
+                [x, y + 1.62, z],
+                other.entity().eye_position(h)?,
+                ClipBlock::Collider,
+                ClipFluid::None,
+            )?;
+            if !ray.miss
+                || l.entities_in(h, [x - 0.3, y, z - 0.3], [x + 0.3, y + 1.8, z + 0.3])?
+                    .into_iter()
+                    .any(|e| e != visitor.entity() && LivingRef::new(e).player(h).is_some())
+            {
+                continue;
+            }
+        }
+        return Some(dest);
     }
     None
 }
@@ -458,11 +602,22 @@ mod tests {
         assert!(Waypoint::decode(&Tag::Compound(Compound::default())).is_none());
     }
     #[test]
+    fn visits_prefer_a_clear_view_and_can_use_tight_spaces() {
+        let options: Vec<_> = candidates([0, 79, -32], true).collect();
+        assert_eq!(options[0], [0, 79, -30]);
+        assert_eq!(options[24], [0, 79, -31]);
+        assert_eq!(
+            options[24..],
+            candidates([0, 79, -32], false).collect::<Vec<_>>()
+        );
+        assert_eq!(face([0.5, 79., -29.5], [0.5, 80.62, -31.5])[1], 0.);
+    }
+    #[test]
     fn search_checks_neighbours_first_and_never_uses_the_sign_cell() {
-        let candidates: Vec<_> = places([-1, 90, -32]).collect();
+        let candidates: Vec<_> = places([-1, 90, -32], 1).collect();
         assert_eq!(candidates.len(), 24);
         assert!(candidates[..8].iter().all(|p| p[1] == 90));
         assert!(candidates.iter().all(|[x, _, z]| *x != -1 || *z != -32));
-        assert_eq!(face_sign([-1.5, 90., -31.5], [-1, 90, -32])[0], -90.);
+        assert_eq!(face([-1.5, 90., -31.5], [-0.5, 90.5, -31.5])[0], -90.);
     }
 }

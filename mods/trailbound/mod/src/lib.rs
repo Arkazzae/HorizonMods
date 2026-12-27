@@ -4,6 +4,7 @@ mod beds;
 mod chalk;
 mod crystal;
 mod editor;
+mod meeting;
 mod packs;
 mod signals;
 mod stroke;
@@ -159,6 +160,12 @@ impl Hooks for Trailbound {
             });
         let _ = PACK.set(up);
     }
+    fn register_commands(&self, _: &mut dyn ServerHost, e: &mut RegisterCommandsEvent<'_>) {
+        meeting::commands(e)
+    }
+    fn run_mod_command(&self, h: &mut dyn ServerHost, e: &mut RunModCommandEvent<'_>) -> Flow {
+        meeting::command(h, e.command)
+    }
     fn right_click_block(&self, host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let (host, server): (&dyn Host, bool) = match host {
             HostSide::Client(h) => (h, false),
@@ -267,6 +274,7 @@ impl Hooks for Trailbound {
     }
     fn player_logged_out(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         lock(&ACTIONS).retain(|(who, _)| *who != e.player);
+        meeting::left(e.player);
         crystal::cancel(h, e.player);
         chalk::left(e.player);
         packs::ground::leave(e.player);
@@ -282,6 +290,7 @@ impl Hooks for Trailbound {
         beds::closed();
         packs::ground::closed();
         chalk::closed();
+        meeting::closed();
         crystal::closed();
         signals::closed();
     }

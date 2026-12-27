@@ -89,9 +89,8 @@ def content():
             # The block entity releases the original stack, including its contents.
             save(DATA, 'loot_table/blocks/'+name, {'type': MC+'block', 'pools': [] if name in PACKS else [pool]})
         else:
-            info = {'template': MC+'feather', 'max_stack_size': 1 if name in PACKS or name.endswith('_chalk') else 16}
+            info = {'template': MC+'feather', 'max_stack_size': 1 if name.endswith(('_chalk', '_crystal')) else 16}
         if name == 'return_crystal':
-            info['max_stack_size'] = 1
             info['components'] = {MC+'enchantable': {'value': 15}}
         if tip:
             info.setdefault('components', {})[MC+'lore'] = [
@@ -101,7 +100,7 @@ def content():
             item = model('block/'+name)
         else:
             item = model('item/'+name)
-            if name not in PACKS and name != 'return_crystal':
+            if name not in PACKS and not name.endswith('_crystal'):
                 item = {'type': MC+'select', 'property': MC+'display_context',
                         'cases': [{'when':'gui','model':item}],
                         'fallback': model('item/'+name+('_rolled' if name in BEDS else '_model'))}
@@ -125,6 +124,8 @@ def content():
     add('milestone', 'stone stone black_dye', 'milestone', tip='stone')
     add('binnacle', 'compass spruce_planks gold_ingot', 'binnacle')
     add('return_crystal', 'amethyst_shard amethyst_shard ender_pearl gold_ingot', tip='crystal')
+    add('meeting_crystal', 'amethyst_shard amethyst_shard ender_pearl ender_pearl prismarine_crystals',
+        tip='meeting')
     save(DATA, 'enchantment/bond', {
         'description': {'translate': 'enchantment.trailbound.bond'},
         'supported_items': [T+'return_crystal'],
@@ -144,7 +145,7 @@ def content():
 
 
 def verify(entries):
-    assert len(entries) == 46
+    assert len(entries) == 47
     assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
     assert all('lantern' not in key for key in entries)
     bond = json.loads((DATA/'enchantment/bond.json').read_text())
@@ -156,7 +157,7 @@ def verify(entries):
         lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))
         languages.append(set(lang))
         assert bond['description']['translate'] in lang
-        for tip in ('chalk','sleep','stone','pack','crystal'):
+        for tip in ('chalk','sleep','stone','pack','crystal','meeting'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint'):
             assert 'gui.trailbound.'+key in lang
