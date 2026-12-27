@@ -10,6 +10,7 @@ fn skyreach() -> Files {
     [
         "common.wgsl",
         "vertex.wgsl",
+        "weather_map.wgsl",
         "light.wgsl",
         "lamp_rays.wgsl",
         "sky_dome.wgsl",
@@ -24,17 +25,17 @@ fn skyreach() -> Files {
 }
 
 fn run(files: &mut Files) -> usize {
-    shaders::prepare("skyreach", "0.1.0", files)
+    shaders::prepare("skyreach", "0.1.0", files, Some([8, 8, 1]))
 }
 
 #[test]
 fn rejects_other_packs_revisions_and_changed_shared_code() {
     let mut files = skyreach();
     let original = files.clone();
-    assert_eq!(shaders::prepare("custom", "0.1.0", &mut files), 0);
-    assert_eq!(shaders::prepare("skyreach", "0.1.1", &mut files), 0);
+    assert_eq!(shaders::prepare("custom", "0.1.0", &mut files, None), 0);
+    assert_eq!(shaders::prepare("skyreach", "0.1.1", &mut files, None), 0);
     assert_eq!(
-        shaders::prepare("merry_christmas_craft", "0.1.0", &mut files),
+        shaders::prepare("merry_christmas_craft", "0.1.0", &mut files, None),
         0
     );
     assert!(files == original);
@@ -45,6 +46,7 @@ fn rejects_other_packs_revisions_and_changed_shared_code() {
 #[test]
 fn preserve_local_edits_and_both_sides_of_an_incomplete_metal_pair() {
     let mut files = skyreach();
+    files.get_mut("weather_map.wgsl").unwrap().push(b' ');
     files.remove("lamp_rays.wgsl");
     files.remove("sky_dome.wgsl");
     files.get_mut("post/mist.wgsl").unwrap().push(b' ');
@@ -52,6 +54,7 @@ fn preserve_local_edits_and_both_sides_of_an_incomplete_metal_pair() {
     assert_eq!(run(&mut files), 3);
     for name in [
         "light.wgsl",
+        "weather_map.wgsl",
         "cloud_shade.wgsl",
         "post/mist.wgsl",
         "horizon-shaders.toml",
@@ -66,7 +69,7 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
     let original = files.clone();
     assert_eq!(
         run(&mut files),
-        if cfg!(target_os = "macos") { 7 } else { 5 }
+        if cfg!(target_os = "macos") { 8 } else { 6 }
     );
     assert_eq!(run(&mut files), 0);
     assert!(files["horizon-shaders.toml"] == original["horizon-shaders.toml"]);
@@ -133,5 +136,31 @@ fn keep_skyreach_fluid_motion_spray_and_daylight_shading() {
         let (_, tail) = before.split_once(start).unwrap();
         let (body, _) = tail.split_once(end).unwrap();
         assert!(after.contains(&format!("{start}{body}{end}")), "{name}");
+    }
+}
+
+#[test]
+fn weather_tile_covers_all_spline_taps_across_wraps() {
+    let mut files = skyreach();
+    let original = files["weather_map.wgsl"].clone();
+    for size in [None, Some([16, 4, 1]), Some([8, 8, 2])] {
+        shaders::prepare("skyreach", "0.1.0", &mut files, size);
+        assert_eq!(files["weather_map.wgsl"], original);
+    }
+    assert_eq!(run(&mut files), 1);
+    let text = std::str::from_utf8(&files["weather_map.wgsl"]).unwrap();
+    assert!(text.find("workgroupBarrier();").unwrap() < text.find("if !input.in_bounds").unwrap());
+    assert!(text.contains("pulse_cells[delta.x + 7 * delta.y] * x[o.x] * y[o.y]"));
+    let low = |i: i32| (((i as f32 + 0.5) / 192.0) * 64.0 - 0.5).floor() as i32;
+    for texel in 0..192 {
+        let anchor = low(texel / 8 * 8);
+        for tap in 0..4 {
+            let slot = low(texel) - anchor + tap;
+            assert!((0..7).contains(&slot));
+            assert_eq!(
+                (anchor + slot - 1).rem_euclid(64),
+                (low(texel) + tap - 1).rem_euclid(64)
+            );
+        }
     }
 }
