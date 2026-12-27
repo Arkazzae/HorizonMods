@@ -161,9 +161,9 @@ fn wall_reflectance(id: u32) -> vec3<f32> {
     return vec3<f32>(0.45);
 }
 
-fn previous_bounce(pos: vec3<i32>) -> vec3<f32> {
+fn previous_bounce(pos: vec3<i32>, row: i32) -> vec3<f32> {
     if any(pos < vec3<i32>(0)) || any(pos >= vec3<i32>(40)) { return vec3<f32>(0.0); }
-    return textureLoad(local_light_previous, local_texel(pos) + vec2<i32>(0, 600), 0).rgb;
+    return textureLoad(local_light_previous, local_texel(pos) + vec2<i32>(0, row), 0).rgb;
 }
 
 fn open_boundary(mask: u32, axis: u32, signum: i32) -> f32 {
@@ -194,7 +194,7 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
     let weight = max(light.a, 0.0001);
     let power = lamp_falloff(0.84 * sqrt(min(light.a, 1.0)), 0.0);
     let incident = horizon_decode(light.rgb / weight) * power * transmitted;
-    let scattered = previous_bounce(old);
+    let scattered = previous_bounce(old, 600);
     var result = vec3<f32>(0.0);
     for (var axis = 0u; axis < 3u; axis++) {
         for (var signum = -1; signum <= 1; signum += 2) {
@@ -207,7 +207,7 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
                 result += (1.0 - area) * (incident * (0.25 + 0.75 * cosine) + scattered) * wall_reflectance(block.material & 255u);
             }
             if area > 0.0 {
-                var incoming = previous_bounce(old + step);
+                var incoming = previous_bounce(old + step, 600);
                 if stained(block.material) {
                     incoming *= mix(vec3<f32>(1.0), GLASS_TINT[block.material - M_STAINED], colored_lamps);
                 }
@@ -252,9 +252,20 @@ fn sky_access(start: vec3<i32>, old: vec3<i32>, mask: u32) -> f32 {
     return max(smoothstep(3.0, 9.0, f32(roof)), spread);
 }
 
+struct Daylight {
+    loss: vec3<f32>,
+    bounce: vec3<f32>,
+}
+
 // A beam carries the dye of the cells it crosses. A diffuse cast
 // also depends on how much of the room each window lights.
-fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec3<f32>, access: f32, visible: f32) -> vec3<f32> {
+fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec3<f32>, access: f32, visible: f32) -> Daylight {
+    // Limit the reflected colour to the filtered part of the footprint.
+    // A clear ray beside a thin strip of glass must not light the room twice.
+    let filtered = max(beam.r, max(beam.g, beam.b));
+    let incident = filtered - beam;
+    var bounce = vec3<f32>(0.0);
+    let previous = previous_bounce(old, 1400);
     var seed = beam;
     let pane = stained(id);
     var strongest = 0.0;
@@ -267,10 +278,20 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
             var step = vec3<i32>(0);
             step[axis] = side;
             let at = old + step;
-            if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(40)) { continue; }
             let neighbour = block_at(start + step);
             let area = open_face(mask, occupancy(neighbour), axis, side);
-            if area <= 0.0 { continue; }
+            if area < 1.0 {
+                // A beam deposits light only where it hits a surface.
+                let cosine = saturate(-f32(side) * frame.light_direction[axis]);
+                let albedo = wall_reflectance(neighbour.material & 255u);
+                bounce += (incident * cosine + previous) * albedo * (1.0 - area);
+            }
+            if area <= 0.0 || any(at < vec3<i32>(0)) || any(at >= vec3<i32>(40)) { continue; }
+            var reflected = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1400), 0).rgb;
+            if stained(neighbour.material) {
+                reflected *= GLASS_TINT[neighbour.material - M_STAINED];
+            }
+            bounce += reflected * (0.96 * area);
             // A side window has glass or a frame along its width.
             // A free-standing post next to a skylight only filters
             // rays that actually hit it.
@@ -300,7 +321,8 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
     // Fade a grazing ray into the surrounding colour as the sun moves.
     let unlit = spread * mix(0.94, 0.62, visible * access);
     let lit = mix(seed, spread, 0.67 * smoothstep(0.0, 0.1, strongest));
-    return mix(unlit, lit, smoothstep(0.0, 0.25, max(seed.r, max(seed.g, seed.b))));
+    let loss = mix(unlit, lit, smoothstep(0.0, 0.25, max(seed.r, max(seed.g, seed.b))));
+    return Daylight(loss, bounce / 6.0);
 }
 
 fn compute(input: ComputeInput) {
@@ -354,6 +376,7 @@ fn compute(input: ComputeInput) {
     }
     // Shadow maps already decide visibility. Only tint unobstructed rays.
     var sky = vec3<f32>(0.0);
+    var reflected = vec3<f32>(0.0);
     var scatter = vec4<f32>(0.0);
     var access = 1.0;
     if frame.has_skylight != 0u && frame.has_ceiling == 0u {
@@ -365,10 +388,12 @@ fn compute(input: ComputeInput) {
                 visible = ray.a;
                 sky = max(visible - ray.rgb, vec3<f32>(0.0));
             }
-            let loss = glass_scatter(start, old, mask, first.material, sky, access, visible);
-            scatter = vec4<f32>(loss, visible);
+            let daylight = glass_scatter(start, old, mask, first.material, sky, access, visible);
+            scatter = vec4<f32>(daylight.loss, visible);
+            reflected = daylight.bounce;
         }
     }
+    textureStore(local_light, texel + vec2<i32>(0, 1400), vec4<f32>(reflected, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 1200), scatter);
     textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
     textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, f32(mask != 255u)));

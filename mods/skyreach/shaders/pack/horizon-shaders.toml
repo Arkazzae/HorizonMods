@@ -104,7 +104,7 @@ keep = "world"
 [[resource]]
 name = "local_light"
 format = "rgba16float"
-size = [320, 1400]
+size = [320, 1600]
 keep = "world"
 
 [[before_world]]

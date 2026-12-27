@@ -45,6 +45,14 @@ def check(folder):
         if green - blue < g - b + 7:
             raise SystemExit(f"Side window missed {x},{y}")
 
+    # The dim side of this wall crosses the last sky-lit vertex.
+    # A sudden change in ambient occlusion exposes the triangle diagonal.
+    strip = [patch(side, x, 470, 4, 4) for x in range(450, 546, 4)]
+    seam = max(change(a, b) for a, b in zip(strip, strip[1:]))
+    print(f"Largest channel step along the shaded wall {seam:.1f}/255")
+    if seam > 2.5:
+        raise SystemExit("Sharp seam where side lighting fades out")
+
     neutral, wall, joined = (patch(load(name), 808, 352) for name in ("neutral", "wall", "joined"))
     if change(neutral, wall) > 6 or joined[0] - joined[1] < 20:
         raise SystemExit("The partition must stop the tint until it is removed")

@@ -946,6 +946,36 @@ room should pick up red only after the partition disappears.
 Run `python3 mods/skyreach/shaders/tools/check_glass_room.py /path/to/shots`
 with ray tracing on and off.
 
+#### Reflected daylight
+
+Sunlight through coloured glass picks up the colour of the surface it
+hits. A pale floor casts more light back onto nearby walls than a dark
+floor. The shader estimates reflectance by material and spreads light
+one cell per frame through open faces. Custom textures keep the
+reflectance of the original block.
+
+Use the white room at noon, clear weather and camera pose
+`0.5 174 -5 0 0 --fov 70`. Wait two seconds after each change.
+
+```mcfunction
+fill -7 170 -7 7 177 9 minecraft:white_concrete
+fill -6 171 -6 6 176 7 minecraft:air
+fill -2 177 1 2 177 5 minecraft:red_stained_glass
+```
+
+Save `white.png`. Run each command below in order and save
+`black.png`, `white_return.png` and `sealed.png` respectively.
+
+```mcfunction
+fill -6 170 -6 6 170 7 minecraft:black_concrete
+fill -6 170 -6 6 170 7 minecraft:white_concrete
+fill -2 177 1 2 177 5 minecraft:white_concrete
+```
+
+Run `python3 mods/skyreach/shaders/tools/check_glass_bounce.py /path/to/shots`
+with ray tracing on and off. The check measures the same four patches
+of the back wall in all four shots.
+
 #### Narrow windows and moving sunlight
 
 The shader keeps the direct beam and diffuse cast separate. More open

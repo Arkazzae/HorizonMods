@@ -56,7 +56,7 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 // directions and the weight that solid blocks intercepted. The other
 // planes hold the nearest emitter, reflected lamp light, absorbed lamp
 // RGB with open-cell weight in alpha, direct sky absorption and
-// the diffuse cast from stained glass.
+// the diffuse cast and reflected light from stained glass.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
@@ -371,7 +371,9 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     var total = lamps * (1.0 + 0.9 * boost);
     var sky = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     var scattered = vec3<f32>(0.0);
+    var bounce = vec3<f32>(0.0);
     var beam = vec3<f32>(1.0);
+    var power = 0.0;
     if cell.w > 0.0 && levels.y > 0.0 {
         sky = mix(sky, local_sample(cell.xyz, 1000.0), cell.w);
         if colored_lamps > 0.0 {
@@ -379,7 +381,17 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
             // Solid neighbours have no light sample. Counting their
             // zero absorption as clear light draws a pale rim at a wall.
             let open = max(absorption.a, 0.001);
-            scattered = glass.rgb * (cell.w * colored_lamps / open);
+            let weight = cell.w * colored_lamps / open;
+            scattered = glass.rgb * weight;
+            power = max(scattered.r, max(scattered.g, scattered.b));
+            if power > 0.0 {
+                sky.a = mix(sky.a, saturate(sky.a / open), smoothstep(0.0, 0.3, power));
+                // Keep a sunlit surface from receiving its own reflection.
+                let visible = saturate(glass.a / open);
+                let facing = saturate(dot(face, frame.light_direction));
+                let receive = mix(1.0, 0.32 * (1.0 - visible), facing);
+                bounce = local_sample(cell.xyz, 1400.0).rgb * (weight * receive);
+            }
             // Blocked rays carry no colour. Normalise by the open
             // fraction to keep a white rim out of the penumbra.
             let loss = sky.rgb * colored_lamps / max(glass.a, 0.001);
@@ -388,7 +400,10 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     }
     // Light scattered from the floor can reach a corner that sees
     // little of the sky. Keep some contact shade at the join.
-    let contact = mix(occlusion, 1.0, 0.26 * (1.0 - sky.a) * levels.y);
+    // At the last skylight vertex, fade the fill before the probe switches off.
+    let daylight = smoothstep(0.0, 0.4, levels.y);
+    let fill = mix(0.26 * (1.0 - sky.a) * levels.y, 0.82, daylight * smoothstep(0.0, 0.65, power));
+    let contact = mix(occlusion, 1.0, fill);
     total += climate[C_AMBIENT].rgb * contact * shade;
     // Under the open sky the side towards the sun is warmer than the other one, and lit snow throws some light back up.
     let side = dot(normal.xz, climate[C_SUN].xz);
@@ -398,10 +413,13 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     above *= diffuse;
     let reflected = mix(0.12, 1.0, openness);
     above += climate[C_BOUNCE].rgb * (0.5 - 0.5 * normal.y) * levels.y * reflected;
-    let power = max(scattered.r, max(scattered.g, scattered.b));
     above *= 1.0 - scattered * 0.94;
-    above += climate[C_BOUNCE].rgb * (power - scattered) * 0.31;
+    above += climate[C_BOUNCE].rgb * (power - scattered) * mix(0.18, 0.31, saturate(normal.y));
     total += above * pow(levels.y, 1.4) * contact * shade;
+
+    // Reflected sunlight arrives from the room and already accounts for
+    // blocked faces. Fade it out when the last opening closes.
+    total += climate[C_LIGHT].rgb * bounce * 1.5 * daylight;
 
     var direct = vec3<f32>(0.0);
     var reach = 0.0;
