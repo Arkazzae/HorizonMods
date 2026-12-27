@@ -1,7 +1,7 @@
 # Trailbound
 
 Leave directions at a fork, draw on the ceiling of a cave and set up camp
-with a temporary respawn point. Trailbound adds 46 craftable items for
+with a temporary respawn point. Trailbound adds 47 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
 ![A hiker wearing a caver's backpack follows a hand-drawn mountain sign beside a campfire](../../docs/trailbound.png)
@@ -87,6 +87,32 @@ restarts. Each crystal can remember a different sign.
 
 ![A player arrives at a hand-drawn mountain sign with an enchanted Return Crystal](../../docs/trailbound-crystal.png)
 
+## Meeting Crystal
+
+Combine 2 Amethyst Shards, 2 Ender Pearls and 1 × Prismarine Crystals in
+any order. You can reuse the Meeting Crystal without enchanting it.
+
+1. Sneak and right-click a nearby player. Stay close and keep the crystal
+   in hand while they answer.
+2. They have one minute to open chat and click **Accept** or **Decline**.
+   Accepting lets you visit them again. To visit each other, each player
+   needs a crystal and permission from the other.
+3. Right-click and keep the linked crystal in hand for three seconds.
+   You arrive beside your friend at their current location. Both players
+   must be online in the same dimension with space to land safely.
+
+Each successful visit costs two Ender Pearls in Survival. Switch items to
+cancel for free. Your friend can also revoke access during the countdown.
+Creative travel is free.
+
+![A player receives a Meeting Crystal request with Accept and Decline buttons in LAN chat](../../docs/trailbound-meeting.png)
+
+Type `/meeting` to see who can visit you. Click **Revoke** or use
+`/meeting revoke <name>`. You can also answer requests with
+`/meeting accept <name>` and `/meeting deny <name>`. The link and permission
+survive reconnects and world restarts. Handing someone your crystal gives
+them the destination, but only players with permission can use it.
+
 ## Backpacks
 
 ![The seven backpacks placed on a wooden platform beneath chalk arrows](../../docs/trailbound-packs.png)
@@ -151,9 +177,14 @@ and reconnect. Check the tooltip, use the crystal and count the remaining
 pearls. Repeat after restarting the host. Disconnect during the countdown
 to check that the return is cancelled and costs nothing.
 
+Link a Meeting Crystal on two Survival clients. Restart the host, then
+move the destination player during the countdown. Check the arrival spot
+and the two-pearl cost. Repeat and revoke access during the countdown.
+Check that the visitor stays put and keeps both pearls.
+
 The screenshots were captured in Creative and Survival with the native development
-client on Horizon `0342a42` for Minecraft 26.4.1. The multiplayer screenshot
-shows the second client after reconnecting to a LAN world.
+client on Horizon `0342a42` for Minecraft 26.4.1. The multiplayer screenshots
+show a reconnected client and a Meeting Crystal request in a LAN world.
 
 The models, stencils and equipment logic were adapted from the author's
 MerryChristmasCraft project.
