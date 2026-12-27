@@ -159,7 +159,7 @@ mod far {
     pub(super) fn check() {
         let mut cases = 0;
         for every in [false, true] {
-            for run in [1, 8, 64, 4096] {
+            for run in [1, 8, 64, 4096, -4, -16, -32] {
                 for count in [0, 1, 16, 215, 4096] {
                     let mut game = Game {
                         lod: Some(Lod(every)),
@@ -170,7 +170,12 @@ mod far {
                         world: World {
                             light_edits: (0..count)
                                 .map(|i| {
-                                    let column = i / run;
+                                    let column = if run > 0 { i / run } else { i % -run };
+                                    if run < 0 {
+                                        let x = column % 4 - 15;
+                                        let z = column / 4 - 2;
+                                        return ((x * 16, i / -run - 2032, z * 16), 0, 1);
+                                    }
                                     (
                                         (
                                             (column % 73 - 36) * 16 + i % 16,
@@ -193,7 +198,12 @@ mod far {
                     assert_eq!(game.lod_observe, expected);
                     cases += 1;
                     if every && count == 4096 {
-                        measure(&format!("LOD 4096, run {run}"), 500, |optimized| {
+                        let label = if run > 0 {
+                            format!("LOD 4096, run {run}")
+                        } else {
+                            format!("LOD 4096, cycle {}", -run)
+                        };
+                        measure(&label, 500, |optimized| {
                             game.lod_observe.clear();
                             if optimized {
                                 lod_edits(black_box(&mut game))
@@ -210,9 +220,11 @@ mod far {
     }
 }
 
+mod coverage;
 mod entities;
 
 fn main() {
+    coverage::check();
     uploads::check();
     entities::check();
     far::check();

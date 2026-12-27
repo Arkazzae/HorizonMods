@@ -57,13 +57,40 @@ pub fn near_budget(
     }
 }
 
-// Multiple edits in a column produce the same LOD summary. The engine's
-// destination set still handles any duplicates across non-adjacent runs.
-pub fn columns(input: impl Iterator<Item = (i32, i32)>) -> impl Iterator<Item = (i32, i32)> {
-    let mut previous = None;
-    input
-        .map(|(x, z)| (x >> 4, z >> 4))
-        .filter(move |&key| previous.replace(key) != Some(key))
+// Consecutive runs need just the last key. Use a larger filter only
+// when the batch starts by alternating between nearby columns.
+pub fn observe_columns(
+    edits: impl ExactSizeIterator<Item = (i32, i32)> + Clone,
+    mut observe: impl FnMut((i32, i32)),
+) {
+    let columns = edits.map(|(x, z)| (x >> 4, z >> 4));
+    let local = columns.len() >= 64 && {
+        let mut sample = columns.clone();
+        let first = sample.next().unwrap();
+        sample.clone().next() != Some(first)
+            && sample
+                .take(15)
+                .all(|(x, z)| first.0.abs_diff(x) < 8 && first.1.abs_diff(z) < 8)
+    };
+    if local {
+        // Each entry includes both full coordinates. A collision can only
+        // cause an extra lookup in Horizon's set. The sentinel is outside
+        // the range of a block coordinate shifted by four.
+        let mut recent = [(i32::MIN, 0); 64];
+        for key in columns {
+            let slot = (key.0 as usize & 7) | ((key.1 as usize & 7) << 3);
+            if std::mem::replace(&mut recent[slot], key) != key {
+                observe(key);
+            }
+        }
+    } else {
+        let mut previous = None;
+        for key in columns {
+            if previous.replace(key) != Some(key) {
+                observe(key);
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -200,11 +227,27 @@ mod tests {
     fn deduplicated_light_runs_cover_all_columns_at_negative_coordinates() {
         let mut edits = vec![(-1, 15); 4096];
         edits.extend([(-16, 0), (-17, 0), (-16, 16), (-1, 15)]);
-        assert_eq!(
-            columns(edits.into_iter()).collect::<Vec<_>>(),
-            [(-1, 0), (-2, 0), (-1, 1), (-1, 0)]
-        );
-        assert_eq!(columns(std::iter::empty()).count(), 0);
+        let mut got = vec![];
+        observe_columns(edits.into_iter(), |key| got.push(key));
+        assert_eq!(got, [(-1, 0), (-2, 0), (-1, 1), (-1, 0)]);
+        observe_columns(std::iter::empty(), |_| panic!("empty input"));
+    }
+    #[test]
+    fn interleaved_floors_and_cache_collisions_keep_all_columns() {
+        let mut edits: Vec<_> = (0..215)
+            .flat_map(|_| (0..64).map(|i| (16 * (i % 8 - 4), 16 * (i / 8 - 4))))
+            .collect();
+        let collisions = [
+            (128, 128),
+            (0, 0),
+            (i32::MIN, i32::MIN),
+            (i32::MAX, i32::MAX),
+        ];
+        edits.extend(collisions);
+        let mut got = vec![];
+        observe_columns(edits.into_iter(), |key| got.push(key));
+        assert_eq!(got.len(), 64 + collisions.len());
+        assert_eq!(&got[64..], &collisions.map(|(x, z)| (x >> 4, z >> 4)));
     }
     #[test]
     fn gpu_results_and_weather_are_scoped_to_the_current_pack() {

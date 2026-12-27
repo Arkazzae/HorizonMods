@@ -7,10 +7,14 @@ src/native/packed.rs decodes dense light updates into Horizon's row palettes.
 src/native/hi_z.rs refines the compute depth tests from gfx/cull.rs,
 gfx/cull.wgsl, gfx/gpu_culling.wgsl and gfx/gpu_occlusion.wgsl.
 src/visibility.rs adapts the face connectivity calculation from mesher.rs.
-src/native/worker.rs adapts the deferred job path in streaming/mesh_job.rs.
+src/native/worker.rs adapts the deferred job path in streaming/mesh_job.rs
+and updates the priorities of queued sections from streaming.rs.
+src/native/shader_runs.rs adapts entity material tracking from
+game/modding/native_shaders.rs and gfx/native_entity.rs.
 src/native/probe.rs checks occlusion and samples shader and LOD metrics.
-src/native/lod_edits.rs combines consecutive LOD light edits.
-src/native/vertical.rs prioritizes uploads during vertical motion.
+src/native/lod_edits.rs combines repeated LOD light edits.
+src/native/vertical.rs prioritizes uploads during vertical motion
+and sizes the set of full-detail columns for far terrain.
 src/native/rods.rs bounds the scan to sections in vertical range.
 See those source files in this archive for the modifications (2026-12-27).
 

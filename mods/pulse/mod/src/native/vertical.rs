@@ -194,12 +194,22 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
             let covered = (game.lod_covered_at != Some(at)).then(|| {
                 game.lod_covered_at = Some(at);
                 horizon_client::spans::time("lod_covered_set", || {
-                    renderer
-                        .lod_detail_columns()
-                        .filter(|&(x, z)| {
-                            horizon_client::streaming::in_view_distance(at.1, at.2, x, z)
-                        })
-                        .collect()
+                    // Reserve for the preceding handoff, bounded by the current
+                    // view and available columns. Never reuse its membership.
+                    let width = (at.2.max(0) as usize).saturating_mul(2).saturating_add(1);
+                    let estimate = lod
+                        .full
+                        .len()
+                        .min(renderer.detail_columns.len())
+                        .min(width.saturating_mul(width));
+                    let mut full = horizon_client::fast_hash::FxHashSet::with_capacity_and_hasher(
+                        estimate,
+                        Default::default(),
+                    );
+                    full.extend(renderer.lod_detail_columns().filter(|&(x, z)| {
+                        horizon_client::streaming::in_view_distance(at.1, at.2, x, z)
+                    }));
+                    full
                 })
             });
             // Far terrain's finest tiles stand where full-detail terrain

@@ -6,7 +6,7 @@ Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and
 
 ## CPU microbenchmarks
 
-The chart compares four operations on an Apple M5 running macOS 27.0, using Rust 1.99.1 with `-O` and Horizon `0342a42`. Each bar pair uses its own Horizon baseline. Times are medians of 16 timed runs after one warm-up, with the running order alternating. The chart rounds times to hundredths of a microsecond. The ratios use the original timings.
+The chart records the [previous Pulse build](https://github.com/Arkazzae/HorizonMods/tree/3a014c9d3f7e8fc2981ddd406db256a3b9563d65/mods/pulse). It compares four operations on an Apple M5 running macOS 27.0, using Rust 1.99.1 with `-O` and Horizon `0342a42`. Each bar pair uses its own Horizon baseline. Times are medians of 16 timed runs after one warm-up, with the running order alternating. The chart rounds times to hundredths of a microsecond. The ratios use the original timings.
 
 | Operation | Batch | Horizon | With Pulse | Speedup |
 | --- | --- | ---: | ---: | ---: |
@@ -93,7 +93,8 @@ These features run on the stock Horizon build. Pulse checks the running pack's m
 - **GPU timing for Skyreach and Scarry Christmas** asks Horizon to time shader passes while the Pulse HUD is enabled. It keeps Horizon's sampling interval and any existing F3 or capture timing. After the first samples, the GPU line shows the pass with the highest median time, in milliseconds. The line stays hidden if timestamp queries are unavailable or the pack has no readings. Timing adds overhead, so turn it off after a diagnosis.
 - **Skyreach + Weatherfront** appears when the active Skyreach shader receives Weatherfront's versioned weather data. Pulse reads the marker without writing to the shader parameters. The packs keep control of fog, shadows, light grids and weather.
 - **LOD** shows the active tile count. **cache** counts ready entries and **Q** counts near sections queued for upload. An arrow means a far-tile upload is pending. On the MerryChristmasCraft island the label is **MCC LOD**. Pulse samples after the island's planner has put the LOD back. It skips distance and zoom queries while that planner holds the LOD, so the island can select its own altitude band. Other shader packs keep Horizon's normal queue budget.
-- For local light edits Pulse streams column keys into the existing LOD set without a temporary vector, collapsing consecutive edits in the same column. It preserves the near-view filter, including for a source that requests every arrival.
+- When Horizon hands off between full-detail columns and far tiles, Pulse reserves space using the last full-detail count, capped by the current view and resident columns. It still checks each section mask and the current radius. MerryChristmasCraft keeps its separate island planner and altitude bands.
+- For local light edits Pulse combines consecutive changes to one column. When a large edit alternates between neighboring columns on multiple floors, it remembers up to 64 exact column coordinates for that batch. Collisions go to the original destination set. This works with either LOD planner, including sources that request every arrival.
 
 ### Shared and server optimizations
 
@@ -152,7 +153,12 @@ HORIZON_GPU_TESTS_REQUIRE_ADAPTER=1 cargo +1.99.1 test --locked -p horizon-clien
   pulse_ hiz_ order_column_sections row_masks_match submit_mesh_candidates visibility_tests pending_uploads
 ```
 
-The benchmark works in a temporary directory, reads the pinned Rust source and applies only the visibility patch to a copy. It compares the mod and engine visibility masks against stock, plus light values, LOD edit sets, remaining entries and piston order. The queue test uses Horizon's heap, slab and index with a synthetic column grid and mesh buffers. It compares all uploads, replacements and leftovers under count and byte limits. The timed queue rows move the origin through 64 heights with fixed membership and no arrivals. The entity test replays both vertex streams through the pinned run merger and checks all material IDs, including cut-backs and empty models. Each timed batch submits 512 runs with a simulated active pack name. LOD rows use 4,096 edits, with each run touching one column. Timings are medians after one warm-up, alternating order. The unload test includes cloning the tables on both sides. Synthetic functions are measured in isolation. No frames, shaders or server ticks run during these tests.
+The benchmark uses a temporary copy of the pinned SDK source for the visibility patch. Timings are medians after one warm-up, alternating order. No frames, shaders or server ticks run during these tests.
+
+- The upload test uses Horizon's heap, slab and index with a synthetic column grid and mesh buffers. It compares all uploads, replacements and leftovers under count and byte limits. The timed rows move the origin through 64 heights with fixed membership and no arrivals.
+- The entity test replays both vertex streams through the pinned run merger and checks all material IDs, including cut-backs and empty models. Each timed batch submits 512 runs with a simulated active pack name.
+- The LOD coverage test moves the view by a chunk over a grid of full 215-section columns. Separate checks cover partial columns, teleports and shrinking views. The LOD edit rows use 4,096 edits. A run stays in one column for the given number of edits. A cycle visits that many columns in turn.
+- The remaining tests compare visibility masks, light values, remesh lists, block data and piston order. The unload test includes cloning the tables on both sides.
 
 For an in-game check, use a disposable save. Compare the same seed, position, camera path, time, weather, resolution and hardware with Pulse disabled and enabled. Keep Skyreach settings fixed. Visit the surface, a vertical shaft, the lowest and highest sections and a cave. Toggle lights across section boundaries, check chunk reloads with hoppers and pistons, and compare screenshots, frame p95, TPS and tick p95. Run a small pregen, pause, verify that the count stays put, resume, save and reopen the world. Check the engine patch separately.
 

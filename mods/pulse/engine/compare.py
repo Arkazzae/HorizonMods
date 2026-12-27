@@ -92,6 +92,16 @@ fn {name}(pending: &mut PendingUploads, limit: usize, budget: u64) -> Uploads {{
     (tmp / 'dirty.rs').write_text(dirty + original + '''
 fn combined(world: &mut World, x: i32, z: i32, changed: &[usize]) {
 ''' + pulse + '}')
+    # Replay full-detail coverage on complete and partial columns.
+    store = render / 'gfx/section_store.rs'
+    code = "impl Renderer {\n" + extract(store, 'fn complete_column(', '    /// Changes whenever `lod_detail_columns`') + "}\n"
+    for name, path in [('stock', game / 'world/world_update.rs'), ('pulse', mod / 'src/native/vertical.rs')]:
+        start = '"lod_covered_set", || {'
+        body = extract(path, start, "// Far terrain's finest tiles")[len(start):].rsplit('})', 2)[0]
+        arg = '_lod' if name == 'stock' else 'lod'
+        code += f"fn {name}(renderer: &Renderer, {arg}: &Coverage, at: View) -> FxHashSet<Key> {{{body}}}\n"
+    (tmp / 'covered.rs').write_text(code)
+    shutil.copyfile(root / 'coverage.rs', tmp / 'coverage.rs')
     # Exercise both real LOD edit paths against identical pending sets.
     edits = (game / 'world/far_terrain_edits.rs').read_text()
     edits = edits[edits.index('impl Game'):].replace("Game<'_>", "Game")
