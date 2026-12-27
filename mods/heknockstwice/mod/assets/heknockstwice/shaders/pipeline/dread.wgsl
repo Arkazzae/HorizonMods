@@ -96,5 +96,11 @@ fn pipeline_fragment(input: PipelineInput) -> vec4<f32> {
         ink = mix(ink,coal+rust*.42*exp(-48.*abs(mouth)),smoothstep(-.18,0.,mouth));
         alpha=max(alpha,smoothstep(-.14,.015,mouth));
     }
+    let lid = dread[2].x;
+    if lid > 0.0 {
+        let cover = smoothstep(0.94,1.05,q.y + 0.13*p.x*p.x + lid*1.1);
+        ink = mix(ink,coal,cover);
+        alpha = max(alpha,cover);
+    }
     return vec4(ink + vec3(.006*dust*dust*alpha),clamp(alpha*(.96+.06*dust),0.,1.));
 }

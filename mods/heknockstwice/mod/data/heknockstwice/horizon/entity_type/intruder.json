@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:zombie",
+  "width": 0.68,
+  "height": 1.91,
+  "attributes": {
+    "minecraft:max_health": 200,
+    "minecraft:movement_speed": 0.2358,
+    "minecraft:knockback_resistance": 0.9
+  },
+  "sounds": {"ambient": "none", "hurt": "none", "death": "none", "step": "none"},
+  "shadow_radius": 0,
+  "allowed_in_peaceful": false
+}

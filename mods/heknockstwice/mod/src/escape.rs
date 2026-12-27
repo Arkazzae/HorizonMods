@@ -98,6 +98,7 @@ pub fn leave(host: &mut dyn ServerHost, p: PlayerRef) {
     p.entity().reset_fall_distance(host);
     p.entity()
         .teleport_to_level(host, &t.dimension, t.home, None);
+    crate::hunt::rest(host, p, 2);
     crate::dread::moment(host, p, None, 0);
     let _ = TICKET.set(host, Holder::Player(p.uuid()), None);
     let _ = p.action_bar(host, Text::translate("heknockstwice.back", vec![]));
@@ -137,6 +138,18 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
                 e.hurt(host, "minecraft:generic_kill", f32::MAX, None, None);
             }
             continue;
+        }
+        // The first grace period gives the player time to land and read the hint.
+        // Never start a second chase while the previous hunter is still present.
+        let elapsed = LIMIT - (end - now);
+        let interval = if left > 60 { 1100 } else { 600 };
+        if elapsed >= 400
+            && (elapsed - 400) % interval == 0
+            && !crate::hunt::busy(p)
+            && p.is_spectator(host) == Some(false)
+            && p.is_creative(host) == Some(false)
+        {
+            crate::hunt::start(host, p, "pursuit", false);
         }
         if (end - now) % 20 == 0 {
             let time = Text::literal(format!("{}:{:02}", left / 60, left % 60));

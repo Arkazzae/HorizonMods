@@ -1,3 +1,15 @@
+mod bridge;
+mod door;
+mod doubt;
+mod mind;
+mod night;
+mod perch;
+mod route;
+mod walk;
+use mind::{Mind, Phase, distance};
+pub use night::{rest, wake};
+use route::{gaze, high};
+type Point = [f64; 3];
 use crate::{
     claws::Claws,
     escape,
@@ -11,8 +23,18 @@ struct Hunt {
     id: u32,
     who: u128,
     postman: bool,
+    inside: bool,
+    entry: Option<door::Entry>,
+    visitor: bool,
     started: i64,
     claws: Claws,
+    bridge: bridge::Bridge,
+    perch: Option<perch::Perch>,
+    hang_once: bool,
+    doubt: Option<doubt::Doubt>,
+    mind: Mind,
+    walk: walk::Walk,
+    outward: [f64; 2],
     carrying: Option<Carry>,
 }
 struct Carry {
@@ -29,11 +51,32 @@ pub fn reset() {
     ARRIVALS.lock().unwrap().clear();
 }
 pub fn joined(id: u32, kind: &str) {
-    if kind == KIND {
+    if kind == KIND || kind == door::ID {
         ARRIVALS.lock().unwrap().push(id);
     }
 }
+pub fn mining(host: &dyn ServerHost, who: u128, pos: [i32; 3]) {
+    let mut list = HUNTS.lock().unwrap();
+    let Some(h) = list
+        .iter_mut()
+        .find(|h| h.who == who && h.carrying.is_none())
+    else {
+        return;
+    };
+    let Some(e) = host.entity(h.id) else { return };
+    let Some(l) = e.level(host) else { return };
+    if host.player(who).and_then(|p| p.entity().level(host)) != Some(l) {
+        return;
+    }
+    if let Some((now, at)) = l.game_time(host).zip(e.position(host)) {
+        h.mind.mining(now, at, pos.map(|v| v as f64 + 0.5));
+    }
+}
+pub fn busy(p: PlayerRef) -> bool {
+    HUNTS.lock().unwrap().iter().any(|h| h.who == p.uuid())
+}
 pub fn stop(host: &mut dyn ServerHost, p: PlayerRef) {
+    crate::visions::clear(host, p);
     let h = {
         let mut all = HUNTS.lock().unwrap();
         all.iter()
@@ -64,8 +107,11 @@ fn ground(host: &dyn ServerHost, l: LevelRef, [x, y, z]: [f64; 3]) -> Option<[f6
     None
 }
 
-fn window(host: &dyn ServerHost, l: LevelRef, [x, y, z]: [f64; 3]) -> Option<[f64; 3]> {
-    for [dx, dz] in [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]] {
+fn window(host: &dyn ServerHost, l: LevelRef, [x, y, z]: Point, view: Point) -> Option<Point> {
+    let mut directions = [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]];
+    let alignment = |[dx, dz]: [f64; 2]| dx * view[0] + dz * view[2];
+    directions.sort_by(|a, b| alignment(*b).total_cmp(&alignment(*a)));
+    for [dx, dz] in directions {
         for i in 1..=7 {
             let at = [x + dx * i as f64, y + 1.6, z + dz * i as f64].map(|v| v.floor() as i32);
             let Some(name) = l
@@ -94,50 +140,140 @@ fn window(host: &dyn ServerHost, l: LevelRef, [x, y, z]: [f64; 3]) -> Option<[f6
     None
 }
 
-pub fn start(host: &mut dyn ServerHost, p: PlayerRef, postman: bool, manual: bool, watch: bool) {
+pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool) -> bool {
     let player = p.entity();
-    let Some(l) = player.level(host) else { return };
-    if l.dimension().id(host).as_deref() != Some("minecraft:overworld") {
-        return;
-    }
-    let Some([x, y, z]) = player.position(host) else {
-        return;
+    let Some(l) = player.level(host) else {
+        return false;
     };
-    let [dx, _, dz] = player.view_vector(host).unwrap_or([0., 0., 1.]);
-    let angle = dx.atan2(dz) + if manual { 0. } else { std::f64::consts::PI };
-    let dist = if manual { 6. } else { 15. };
-    let Some(at) = postman
-        .then(|| window(host, l, [x, y, z]))
-        .flatten()
+    let inside = action == "pursuit";
+    let dimension = if inside {
+        crate::realm::DIM
+    } else {
+        "minecraft:overworld"
+    };
+    if l.dimension().id(host).as_deref() != Some(dimension) {
+        return false;
+    }
+    let Some(target @ [x, _, z]) = player.position(host) else {
+        return false;
+    };
+    let now = l.game_time(host).unwrap_or_default();
+    let view = player.view_vector(host).unwrap_or([0., 0., 1.]);
+    let side = if (now as u64 ^ (now / 1200) as u64 ^ p.uuid() as u64) & 1 == 0 {
+        1.
+    } else {
+        -1.
+    };
+    let window = matches!(action, "visit" | "watch") || action == "postman" && manual;
+    let pane = window
+        .then(|| self::window(host, l, target, view))
+        .flatten();
+    let entry = if action == "intruder" {
+        let Some(entry) = door::find(host, l, target) else {
+            return false;
+        };
+        Some(entry)
+    } else {
+        None
+    };
+    let above = if action == "perch" || (!manual && action == "ceiling") {
+        perch::find(host, l, target, view)
+    } else {
+        None
+    };
+    if action == "perch" && above.is_none() {
+        return false;
+    }
+    let phase = match action {
+        "perch" | "ceiling" if above.is_some() => Phase::Observe,
+        "doubt" => Phase::Observe,
+        "intruder" => Phase::Observe,
+        "bridge" | "pursuit" => Phase::Chase,
+        "visit" if pane.is_none() => return false,
+        "visit" => Phase::Visit,
+        "postman" | "watch" if pane.is_some() => Phase::Visit,
+        "watch" | "observe" => Phase::Observe,
+        "stalk" => Phase::Stalk,
+        "feint" => Phase::Feint,
+        "ambush" => Phase::Ambush,
+        "postman" | "sack" => Phase::Chase,
+        _ => return crate::visions::start(host, l, p, action, now, side, manual),
+    };
+    let Some(at) = entry
+        .as_ref()
+        .map(|d| d.start)
+        .or(above)
+        .or(pane)
         .or_else(|| {
-            (0..12).find_map(|i| {
-                let a = angle + i as f64 * std::f64::consts::PI / 6.;
-                ground(host, l, [x + dist * a.sin(), y, z + dist * a.cos()])
-            })
+            route::place(
+                host,
+                l,
+                target,
+                if action == "bridge" {
+                    view.map(|v| -v)
+                } else {
+                    view
+                },
+                phase,
+                manual && !inside && action != "bridge",
+                side,
+            )
         })
     else {
-        return;
+        return false;
     };
+    let postman = action != "sack";
+    let watch = matches!(phase, Phase::Observe | Phase::Ambush) || action == "watch";
     stop(host, p);
     let data = Compound::from([("NoAI".into(), Tag::Byte(1))]);
-    let Some(id) = host.summon(l.dimension_id(), KIND, at, data) else {
-        return;
+    let kind = if entry.is_some() { door::ID } else { KIND };
+    let Some(id) = host.summon(l.dimension_id(), kind, at, data) else {
+        return false;
     };
-    let Some(e) = host.entity(id) else { return };
+    let Some(e) = host.entity(id) else {
+        return false;
+    };
     if let Some(m) = host.mob(e) {
         m.set_no_ai(host, true);
         m.set_navigation_ticks(host, true);
     }
-    face(host, e, (at[0] - x).atan2(z - at[2]).to_degrees() as f32);
+    let yaw = (at[0] - x).atan2(z - at[2]).to_degrees() as f32;
+    face(host, e, yaw);
+    let outward = if (at[0] - x).abs() > (at[2] - z).abs() {
+        [(at[0] - x).signum(), 0.]
+    } else {
+        [0., (at[2] - z).signum()]
+    };
     let _ = mob_models::look(host, e, |look| {
         look.skin = if postman { "postman" } else { "sack" }.into()
     });
-    let _ = mob_models::play(host, e, "stare");
+    let _ = mob_models::play(host, e, if entry.is_some() { "walk" } else { "stare" });
+    if !manual && matches!(phase, Phase::Chase | Phase::Ambush | Phase::Feint) {
+        night::rest(host, p, 1);
+    }
+    let seed = (now as u64 ^ (u64::from(id) << 32))
+        .wrapping_mul(0x9e3779b97f4a7c15)
+        .rotate_left(17);
+    let doubt = action == "doubt"
+        || (!manual && matches!(action, "observe" | "stalk" | "ambush") && seed % 3 != 0);
+    if above.is_some() {
+        e.set_no_gravity(host, true);
+    }
     HUNTS.lock().unwrap().push(Hunt {
+        perch: above.map(|_| perch::Perch::new(now, yaw, true, seed)),
+        hang_once: postman && seed % 2 == 0,
+        doubt: doubt.then(|| doubt::Doubt::new(seed >> 8, now)),
         id,
         who: p.uuid(),
         postman,
-        started: l.game_time(host).unwrap_or(0),
+        inside,
+        visitor: entry.is_some(),
+        entry,
+        started: now,
+        bridge: bridge::Bridge::new(now as u64 ^ (u64::from(id) << 32), action == "bridge"),
+        mind: Mind::new(phase, target, now, side),
+        walk: walk::Walk::new(at, yaw, postman),
+        outward,
         claws: {
             let mut claws = Claws::default();
             claws.watch_once = watch;
@@ -145,6 +281,7 @@ pub fn start(host: &mut dyn ServerHost, p: PlayerRef, postman: bool, manual: boo
         },
         carrying: None,
     });
+    true
 }
 
 fn face(host: &mut dyn ServerHost, e: EntityRef, yaw: f32) {
@@ -226,28 +363,218 @@ fn advance(
         }
         return step < wait + 46;
     }
-    if age > 2400
-        || dist > 70.
+    if dist > 70.
         || player.level(host) != Some(l)
         || player.is_alive(host) != Some(true)
         || p.is_spectator(host) == Some(true)
     {
         return false;
     }
-    if h.postman && h.claws.tick(host, l, e, now, Some(target), age > 32) {
+    if let Some(entry) = &h.entry {
+        if let Some(keep) = entry.walk(host, l, e, at, age) {
+            return keep;
+        }
+        e.set_velocity(host, [0.; 3]);
+        face(host, e, yaw);
+        h.entry = None;
+        h.claws.watch_once = true;
+        h.mind.since = now;
+        h.mind.last = target;
+        h.mind.until = now + 95;
+    }
+    let mind = &mut h.mind;
+    let eye = player.eye_position(host).unwrap_or(high(target, 1.62));
+    let face_pos = high(
+        at,
+        if h.perch.is_some() {
+            2.02
+        } else if mind.phase == Phase::Visit {
+            2.1
+        } else {
+            2.7
+        },
+    );
+    let clear = LivingRef::new(e).has_line_of_sight(host, player) == Some(true);
+    let visual = clear || mind.phase == Phase::Visit && route::glass(host, l, face_pos, eye);
+    let watching = visual
+        && player
+            .view_vector(host)
+            .is_some_and(|v| gaze(eye, v, face_pos) > 0.88);
+    let d = distance(at, target);
+    let quiet =
+        player.is_crouching(host) == Some(true) || player.is_shift_key_down(host) == Some(true);
+    let visible = visual
+        && (!mind.dangerous
+            || mind::sight(
+                d,
+                l.brightness(
+                    host,
+                    mod_api::LightLayer::Block,
+                    eye.map(|v| v.floor() as i32),
+                )
+                .unwrap_or(0),
+                quiet,
+                mind.phase == Phase::Chase,
+            ));
+    let noise = if !visible && mind.dangerous && d <= 15. {
+        let [vx, _, vz] = player.velocity(host).unwrap_or_default();
+        let range = mind::hearing(
+            vx.hypot(vz),
+            quiet,
+            player.is_sprinting(host) == Some(true),
+            player.on_ground(host) == Some(true),
+        );
+        (d < range * if clear { 1. } else { 0.65 }).then_some(target)
+    } else {
+        None
+    };
+    if let Some(perch) = &mut h.perch {
+        match perch.tick(host, l, e, now, at, eye, watching) {
+            perch::Action::Hold => return true,
+            perch::Action::Vanish => return false,
+            perch::Action::Fall => {
+                if perch.quiet {
+                    mind.enter(Phase::Retreat, now);
+                }
+                h.claws.drop_from_roof(now);
+                h.perch = None;
+                let _ = mob_models::play(host, e, "listen");
+                return true;
+            }
+        }
+    }
+    if let Some(doubt) = &mut h.doubt {
+        if let Some(moving) = doubt.moving(now, watching, d < 4.2) {
+            if visible {
+                mind.last = target;
+                mind.seen = now;
+            }
+            if moving && distance(at, mind.last) > 3. {
+                h.walk.step(host, e, mind, at, mind.last, now);
+                let _ = mob_models::play(host, e, "walk");
+            } else {
+                h.walk.pause(host, e, at);
+                let _ = mob_models::play(host, e, "post_watch");
+                if visible && now % 3 == 0 {
+                    let delta =
+                        (e.body_yaw(host).unwrap_or(yaw) - yaw + 180.).rem_euclid(360.) - 180.;
+                    let pitch = (at[1] + 2.9 - eye[1]).atan2(dist).to_degrees() as f32;
+                    let _ = mob_models::look(host, e, |l| l.gaze = [delta as i16, pitch as i16]);
+                }
+            }
+            return true;
+        }
+        h.doubt = None;
+        h.walk.pause(host, e, at);
+        mind.enter(
+            if mind.dangerous {
+                Phase::Ambush
+            } else {
+                Phase::Hide
+            },
+            now,
+        );
+    }
+    if h.visitor {
+        if now >= mind.until {
+            return false;
+        }
+        if visible {
+            mind.last = target
+        }
+        h.claws.tick(host, l, e, now, Some(mind.last), false);
         return true;
     }
-    face(host, e, yaw);
-    if age < 32 {
+    let before = mind.phase;
+    if !mind.tick(now, at, visible.then_some(target), noise, watching) {
+        return false;
+    }
+    use Phase::*;
+    let phase = mind.phase;
+    let elapsed = now - mind.since;
+    let chasing = phase == Chase;
+    if before != phase || !matches!(phase, Chase | Visit | Observe | Ambush) {
+        h.claws.release(host, e);
+    }
+    if before != phase {
+        h.bridge.interrupt();
+        h.claws.watch_once = phase == Ambush;
+        h.walk.pause(host, e, at);
+        if phase == Circle
+            && let Some((corner, exit)) = route::facade(host, l, at, h.outward, mind.side)
+        {
+            mind.goal = Some(corner);
+            mind.corner = exit;
+        }
+    }
+    if matches!(phase, Observe | Visit | Ambush) {
+        if !h.claws.tick(host, l, e, now, Some(mind.last), false)
+            && let Some(m) = host.mob(e)
+        {
+            m.stop(host);
+        }
         return true;
     }
-    if dist < 1.85
+    if chasing && age < 32 {
+        return true;
+    }
+    if chasing && h.postman && h.claws.tick(host, l, e, now, Some(mind.last), true) {
+        h.bridge.interrupt();
+        if h.hang_once && h.claws.on_roof(now) && visible && dist > 2.6 {
+            h.hang_once = false;
+            h.claws.release(host, e);
+            let mut hold = perch::Perch::new(now, yaw, false, u64::from(h.id));
+            if let perch::Action::Hold = hold.tick(host, l, e, now, at, eye, watching) {
+                h.perch = Some(hold);
+            }
+        }
+        h.walk.pause(host, e, at);
+        return true;
+    }
+    if !chasing {
+        if phase == Search && elapsed % 40 == 0 && mind.goal.is_none_or(|p| distance(p, at) < 1.65)
+        {
+            mind.goal = None;
+            mind.side = -mind.side;
+        }
+        if phase == Stalk && elapsed >= 30 && mind.goal.is_some_and(|p| distance(p, at) < 1.25) {
+            mind.goal = None;
+        }
+        if mind.goal.is_none() && phase != Investigate && elapsed % 8 == 0 {
+            mind.goal = route::leg(host, l, at, mind.last, phase, mind.side);
+        }
+        let goal = if phase == Investigate {
+            Some(mind.last)
+        } else {
+            mind.goal
+        };
+        if let Some(to) = goal
+            && distance(at, to) > 1.15
+        {
+            h.walk.step(host, e, mind, at, to, now);
+            if mob_models::playing(host, e) != "walk" {
+                let _ = mob_models::play(host, e, "walk");
+            }
+        } else {
+            h.walk.pause(host, e, at);
+            if mob_models::playing(host, e) != "listen" {
+                let _ = mob_models::play(host, e, "listen");
+            }
+        }
+        return true;
+    }
+    if mind.strike
+        && dist < 1.85
         && (target[1] - at[1]).abs() < 1.55
-        && LivingRef::new(e).has_line_of_sight(host, player) == Some(true)
+        && clear
         && p.is_creative(host) == Some(false)
     {
         if let Some(m) = host.mob(e) {
             m.stop(host);
+        }
+        if h.inside {
+            player.hurt(host, "minecraft:mob_attack", 5., Some(e), Some(e));
+            return false;
         }
         if player.start_riding(host, e, true) {
             if h.postman {
@@ -262,9 +589,15 @@ fn advance(
                 home: target,
             });
         }
-    } else if age % 5 == 0 {
-        if let Some(m) = host.mob(e) {
-            let _ = m.move_to(host, target, 1.35);
+    } else if dist < 0.92 && clear {
+        h.walk.pause(host, e, at);
+        if mob_models::playing(host, e) != "listen" {
+            let _ = mob_models::play(host, e, "listen");
+        }
+    } else {
+        h.walk.step(host, e, mind, at, mind.last, now);
+        if h.postman && h.bridge.step(host, e, now, at, eye, visible) {
+            return true;
         }
         if mob_models::playing(host, e) != "chase" {
             let _ = mob_models::play(host, e, "chase");
@@ -273,7 +606,7 @@ fn advance(
     true
 }
 
-pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
+pub fn tick(host: &mut dyn ServerHost, l: LevelRef, inside: bool) {
     let now = l.game_time(host).unwrap_or(0);
     let pending = std::mem::take(&mut *ARRIVALS.lock().unwrap());
     // Encounters last one session. Remove stranded entities after a world reload.
@@ -284,20 +617,8 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
             e.discard(host);
         }
     }
-    let day = l.day_time(host).unwrap_or(0);
-    let night = (13500..22500).contains(&(day % 24000));
-    if night && now % 1200 == 0 {
-        for p in host.players().server_players() {
-            let roll = (p.uuid() as u64 ^ (now / 1200) as u64).wrapping_mul(0x9e3779b97f4a7c15);
-            if roll >> 61 == 0
-                && p.is_creative(host) == Some(false)
-                && p.is_spectator(host) == Some(false)
-                && p.entity().is_alive(host) == Some(true)
-                && !HUNTS.lock().unwrap().iter().any(|h| h.who == p.uuid())
-            {
-                start(host, p, roll & 3 != 0, false, false);
-            }
-        }
+    if !inside {
+        night::roll(host, l, now);
     }
     let mut list = std::mem::take(&mut *HUNTS.lock().unwrap());
     if list.is_empty() {
@@ -305,6 +626,9 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
     }
     let players = host.players().server_players();
     list.retain_mut(|h| {
+        if inside != h.inside {
+            return true;
+        }
         let Some(e) = host.entity(h.id) else {
             return false;
         };
@@ -312,7 +636,10 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef) {
             return false;
         }
         if let Some(&p) = players.iter().find(|p| p.uuid() == h.who)
-            && advance(host, l, h, e, p, now)
+            && let Some(level) = e.level(host)
+            && level == l
+            && let Some(tick) = level.game_time(host)
+            && advance(host, level, h, e, p, tick)
         {
             return true;
         }

@@ -1,4 +1,6 @@
 //! The Postman keeps eye contact even when its spine turns the wrong way.
+mod bridge;
+mod face;
 use super::{Model, Pose};
 use std::f32::consts::PI;
 
@@ -7,10 +9,45 @@ fn ease(t: f32) -> f32 {
     a * a * (3. - 2. * a)
 }
 
-pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze: [i16; 2]) {
+// Keep the toes planted under the hips while the knees fold toward the glass.
+// The coat has to fold back as the heels disappear beneath it.
+fn crouch(model: &Model, poses: &mut [Pose], root: usize, drop: f32) {
+    poses[root].at[1] = 20. - drop;
+    let leg = mcc_models::reach([0., drop - 17., 0.], [9., 8.], [0., 0., 1.], [0., -1., 0.]);
+    for names in [
+        ["thigh_left", "shin_left", "foot_left"],
+        ["thigh_right", "shin_right", "foot_right"],
+    ] {
+        for (name, turn) in names.into_iter().zip(leg) {
+            if let Some(i) = model.bone(name) {
+                poses[i].turn = turn;
+            }
+        }
+    }
+    for name in ["coat_tail_left", "coat_tail_right"] {
+        if let Some(i) = model.bone(name) {
+            poses[i].turn[0] = 1.2 * ease(drop / 10.);
+        }
+    }
+}
+
+pub(super) fn apply(
+    model: &Model,
+    poses: &mut [Pose],
+    clip: &str,
+    t: f32,
+    gaze: [i16; 2],
+    distance: f32,
+    actor: u32,
+) {
     if model.id != "krampus_postman" {
         return;
     }
+    body(model, poses, clip, t, gaze, distance);
+    face::pose(model, poses, clip, t, actor);
+}
+
+fn body(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze: [i16; 2], distance: f32) {
     let (Some(root), Some(neck), Some(chest)) =
         (model.bone("body"), model.bone("head"), model.bone("torso"))
     else {
@@ -27,29 +64,14 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
                 *pose = Pose::rest(model, bone);
             }
             let window = clip == "post_window";
+            let lean = if window { ease((135. - t) / 10.) } else { 0. };
             if window {
-                poses[root].at[1] = 9.;
-                poses[chest].turn[0] = 0.18;
-                for name in [
-                    "thigh_left",
-                    "thigh_right",
-                    "shin_left",
-                    "shin_right",
-                    "arm_left",
-                    "forearm_left",
-                    "arm_right",
-                    "forearm_right",
-                ] {
+                crouch(model, poses, root, 11. * lean);
+                poses[chest].turn[0] = 0.18 * lean;
+                for name in ["arm_left", "forearm_left", "arm_right", "forearm_right"] {
                     if let Some(i) = model.bone(name) {
-                        poses[i].turn[0] = if name.starts_with("thigh") {
-                            -1.14
-                        } else if name.starts_with("shin") {
-                            2.32
-                        } else if name.starts_with("arm") {
-                            0.41
-                        } else {
-                            -1.58
-                        };
+                        let angle = if name.starts_with("arm") { 0.41 } else { -1.58 };
+                        poses[i].turn[0] += (angle - poses[i].turn[0]) * lean.sqrt();
                     }
                 }
             }
@@ -61,22 +83,19 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
                 _ => 0.24,
             };
             let [yaw, pitch] = gaze.map(|v| f32::from(v).to_radians());
-            poses[neck].turn = [pitch - if window { 0.18 } else { 0. }, yaw, tilt];
-            let grin = ease((t - 16.) / 27.);
-            if let Some(i) = model.bone("grin") {
-                poses[i].at[2] = 3.8;
-                poses[i].size = [0.35 + 0.65 * grin, 0.07 + grin, 1.];
-                poses[i].turn[2] = -0.08 * grin;
-            }
-            if let Some(i) = model.bone("lip") {
-                poses[i].size[1] = 0.22 + 0.26 * grin;
-            }
-            if let Some(i) = model.bone("jaw") {
-                poses[i].at[1] += 1.6 * (0.78 - 0.26 * grin);
-            }
+            poses[neck].turn = [pitch - 0.18 * lean, yaw, tilt];
         }
-        "post_wall" | "post_pillar" | "post_roof" => {
-            let roof = clip == "post_roof";
+        "post_wall" | "post_pillar" | "post_roof" | "post_hang" => {
+            let hanging = clip == "post_hang";
+            let step = if hanging {
+                for (i, p) in poses.iter_mut().enumerate() {
+                    *p = Pose::rest(model, i);
+                }
+                11
+            } else {
+                step
+            };
+            let roof = hanging || clip == "post_roof";
             let narrow = clip == "post_pillar";
             // +Y in the rig follows the climb. On the ceiling +Z (the chest) faces up.
             let roll = if !roof {
@@ -104,6 +123,22 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
                 0.24 + 0.12 * twitch,
             ];
             poses[neck].at = [0., 26., if roof { 0.5 } else { 3.8 }];
+            if hanging {
+                poses[neck].at = [0., 25.7, -4.4];
+                let [yaw, pitch] = gaze.map(|v| f32::from(v).to_radians());
+                let roll = PI
+                    + if t < 25. {
+                        -0.06
+                    } else if t < 62. {
+                        0.31
+                    } else {
+                        -0.22
+                    };
+                let aim =
+                    mcc_models::relative_turn(&[[-pitch, 0., 0.], [0., -yaw, 0.]], [0., 0., roll]);
+                poses[neck].turn =
+                    mcc_models::relative_turn(&[poses[root].turn, poses[chest].turn], aim);
+            }
             for (s, arm, elbow, wrist, leg, knee, foot) in [
                 (
                     1.,
@@ -133,7 +168,9 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
                 } else {
                     20.5
                 };
-                let arm_goal = [s * (span - 7.1), reach * 10. + 2., gap - 7.7 - lift * 4.];
+                // Allow for the projection of the middle hooks beyond
+                // the wrist and ankle when planted against the wall.
+                let arm_goal = [s * (span - 7.1), reach * 10. + 2., gap - 9. - lift * 4.];
                 let arm_pose = mcc_models::reach(
                     arm_goal,
                     [14., if s > 0. { 19. } else { 9. }],
@@ -143,7 +180,7 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
                 let leg_goal = [
                     s * if narrow { 3.1 } else { 8. },
                     -5. + kick * 4.8,
-                    gap - 4. - kick_lift * 3.,
+                    gap - 5.2 - kick_lift * 3.,
                 ];
                 let leg_pose =
                     mcc_models::reach(leg_goal, [9., 8.], [s, 0.92, -0.08], [0., -0.44, 1.]);
@@ -161,9 +198,9 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
         "post_glass" => {
             let tap = |when: f32| ease((t - when + 3.) / 3.) * ease((when + 5. - t) / 5.);
             let hit = tap(14.) + tap(23.);
-            let lean = ease(t / 9.);
+            let lean = ease(t / 9.) * ease((45. - t) / 9.);
             poses[root].turn = [0.; 3];
-            poses[root].at[1] = 20. - 10.0 * lean;
+            crouch(model, poses, root, 10. * lean);
             poses[chest].turn = [0.21 * lean, 0., 0.];
             poses[neck].turn = [
                 -0.26 * lean,
@@ -174,16 +211,15 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
                 ("arm_right", -0.18 - 0.36 * hit),
                 ("forearm_right", -2.65 + 0.27 * hit),
                 ("hand_right", 0.19 * hit),
-                ("thigh_left", -0.87),
-                ("thigh_right", -0.87),
-                ("shin_left", 1.58),
-                ("shin_right", 1.58),
+                ("arm_left", 0.41),
+                ("forearm_left", -1.58),
             ] {
                 if let Some(i) = model.bone(name) {
-                    poses[i].turn[0] = angle * lean;
+                    poses[i].turn[0] += (angle - poses[i].turn[0]) * lean.sqrt();
                 }
             }
         }
+        "bridge" => bridge::run(model, poses, [root, neck, chest], t, gaze, distance),
         "chase" | "stare" => {
             // A long hold, then a short snap. The neck catches up three ticks late.
             let cycle = t.rem_euclid(197.);
@@ -203,7 +239,9 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
                 _ => 0.,
             };
             let back = twist(beat);
-            poses[root].turn[1] += PI * back;
+            // Keep the hips over the advancing foot during a chase.
+            let pivot = if clip == "chase" { chest } else { root };
+            poses[pivot].turn[1] += PI * back;
             poses[neck].turn[1] -= PI * twist(beat - 3.);
             poses[neck].turn[2] += back * (0.46 + 0.19 * twitch);
             for (name, k) in [
@@ -232,9 +270,17 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
             turn: poses[i].turn,
             size: poses[i].size[1],
         });
-        let (pin, forward, _) = mcc_models::eye_line(&chain, [0., 23., 4.9]);
+        let side = if clip == "bridge" {
+            bridge::weight(t) * 6.5
+        } else {
+            0.
+        };
+        let (pin, forward, _) = mcc_models::eye_line(&chain, [side as f64, 23., 4.9]);
         let mut pin = pin.map(|v| v as f32);
-        let drop = if matches!(clip, "post_roof" | "post_wall" | "post_pillar") {
+        let drop = if matches!(
+            clip,
+            "post_roof" | "post_wall" | "post_pillar" | "post_hang"
+        ) {
             7.
         } else {
             ((pin[1] - 0.34) / 5.).max(0.5)
@@ -259,13 +305,199 @@ pub(super) fn apply(model: &Model, poses: &mut [Pose], clip: &str, t: f32, gaze:
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn claw_bounds(model: &Model, pose: &[Pose], name: &str) -> (f64, f64) {
+        let i = model.bone(name).unwrap();
+        let bone = &model.bones[i];
+        let mut chain = Vec::new();
+        let mut parent = Some(i);
+        while let Some(j) = parent {
+            chain.push(mcc_models::Joint {
+                at: pose[j].at,
+                turn: pose[j].turn,
+                size: 1.,
+            });
+            parent = model.bones[j].parent.map(usize::from);
+        }
+        chain.reverse();
+        let mut depth = f64::NEG_INFINITY;
+        let mut bottom = f64::INFINITY;
+        for cube in bone.cubes {
+            for mask in 0..8 {
+                let corner = [0, 1, 2].map(|k| {
+                    let v = if mask & (1 << k) == 0 {
+                        cube.from[k]
+                    } else {
+                        cube.to[k]
+                    };
+                    f64::from(v - bone.pivot[k])
+                });
+                let (at, _, _) = mcc_models::eye_line(&chain, corner);
+                depth = depth.max(at[2]);
+                bottom = bottom.min(at[1]);
+            }
+        }
+        (depth, bottom)
+    }
+
+    #[test]
+    fn ceiling_smile_and_gaze_do_not_move_the_grip() {
+        let model = Model::find("krampus_postman").unwrap();
+        let mut pose: Vec<_> = (0..model.bones.len())
+            .map(|i| Pose::rest(model, i))
+            .collect();
+        apply(model, &mut pose, "post_hang", 2., [0, 10], 0., 0);
+        let first = pose.clone();
+        apply(model, &mut pose, "post_hang", 51., [60, 32], 0., 0);
+        for name in [
+            "body",
+            "torso",
+            "arm_left",
+            "forearm_right",
+            "hand_left",
+            "foot_right",
+        ] {
+            let i = model.bone(name).unwrap();
+            assert_eq!(pose[i].turn, first[i].turn);
+            assert_eq!(pose[i].at, first[i].at);
+        }
+        let grin = model.bone("grin").unwrap();
+        assert!(pose[grin].size[0] > first[grin].size[0]);
+        let chain = ["body", "torso", "head"].map(|name| {
+            let p = pose[model.bone(name).unwrap()];
+            mcc_models::Joint {
+                at: p.at,
+                turn: p.turn,
+                size: 1.,
+            }
+        });
+        let (at, forward, _) = mcc_models::eye_line(&chain, [0.; 3]);
+        assert!((at[1] / 16. - 2.02).abs() < 0.02);
+        assert!(forward[0] > 0.7 && forward[1] < -0.5 && forward[2] > 0.4);
+    }
+
+    #[test]
+    fn bridge_keeps_eye_contact_and_plants_opposite_claws() {
+        let model = Model::find("krampus_postman").unwrap();
+        for n in 0..=72 {
+            let time = n as f32 * 0.5;
+            let mut pose: Vec<_> = (0..model.bones.len())
+                .map(|i| Pose::rest(model, i))
+                .collect();
+            let distance = 0.11 * n as f32;
+            apply(model, &mut pose, "bridge", time, [26, -8], distance, 0);
+            let joints = ["body", "torso", "head"].map(|name| {
+                let p = pose[model.bone(name).unwrap()];
+                mcc_models::Joint {
+                    at: p.at,
+                    turn: p.turn,
+                    size: 1.,
+                }
+            });
+            let (_, direction, _) = mcc_models::eye_line(&joints, [0.; 3]);
+            let (pitch, yaw) = (-8f64.to_radians(), 26f64.to_radians());
+            let expected = [
+                yaw.sin() * pitch.cos(),
+                -pitch.sin(),
+                yaw.cos() * pitch.cos(),
+            ];
+            if n > 0 && n < 72 {
+                assert!(
+                    (0..3).all(|k| (expected[k] - direction[k]).abs() < 0.001),
+                    "{n} {direction:?}"
+                );
+            }
+            if bridge::weight(time) < 0.999 {
+                continue;
+            }
+            for (bone, side, lift) in [
+                ("talon1_2_left", true, 5.),
+                ("talon1_2_right", false, 5.),
+                ("foot_talon1_left", false, 3.6),
+                ("foot_talon1_right", true, 3.6),
+            ] {
+                let target = bridge::stride(distance, side).1 * lift;
+                let bottom = claw_bounds(model, &pose, bone).1;
+                assert!(
+                    (bottom - f64::from(target)).abs() < 0.45 && bottom >= 0.,
+                    "{time} {bone} {bottom} expected {target}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn claws_stay_above_the_snow_at_the_window() {
+        let model = Model::find("krampus_postman").unwrap();
+        for (clip, end) in [("post_window", 135), ("post_glass", 45)] {
+            for step in 0..=end {
+                let mut pose: Vec<_> = (0..model.bones.len())
+                    .map(|i| Pose::rest(model, i))
+                    .collect();
+                apply(model, &mut pose, clip, step as f32, [0; 2], 0., 0);
+                for name in [
+                    "foot_talon1_left",
+                    "foot_talon1_right",
+                    "talon1_2_left",
+                    "talon1_2_right",
+                ] {
+                    let bottom = claw_bounds(model, &pose, name).1;
+                    assert!(
+                        bottom >= 0. && (!name.starts_with("foot") || bottom < 0.2),
+                        "{clip} {step} {name} y={bottom}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn planted_claws_reach_the_wall_and_release_on_lift() {
+        let model = Model::find("krampus_postman").unwrap();
+        for step in 0..24 {
+            let mut pose: Vec<_> = (0..model.bones.len())
+                .map(|i| Pose::rest(model, i))
+                .collect();
+            apply(model, &mut pose, "post_wall", step as f32, [0; 2], 0., 0);
+            for (name, left, travel) in [
+                ("talon1_2_left", true, 4.),
+                ("talon1_2_right", false, 4.),
+                ("foot_talon1_left", false, 3.),
+                ("foot_talon1_right", true, 3.),
+            ] {
+                let (_, lift) = mcc_models::footfall(step, left);
+                let actual = claw_bounds(model, &pose, name).0;
+                let target = 11.2 - f64::from(lift) * travel;
+                assert!(
+                    (actual - target).abs() < 0.7,
+                    "{step} {name} depth {actual} expected {target}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn chase_twists_above_the_hips() {
+        let model = Model::find("krampus_postman").unwrap();
+        let mut pose: Vec<_> = (0..model.bones.len())
+            .map(|i| Pose::rest(model, i))
+            .collect();
+        let before = pose.clone();
+        apply(model, &mut pose, "chase", 20., [0, 0], 0., 0);
+        for name in ["body", "thigh_left", "thigh_right"] {
+            let i = model.bone(name).unwrap();
+            assert_eq!(pose[i].turn, before[i].turn);
+        }
+        let chest = model.bone("torso").unwrap();
+        assert_eq!(pose[chest].turn[1] - before[chest].turn[1], PI);
+    }
+
     #[test]
     fn only_the_face_moves_while_watching() {
         let model = Model::find("krampus_postman").unwrap();
         let mut pose = vec![Pose::rest(model, 0); model.bones.len()];
-        apply(model, &mut pose, "post_window", 5., [0, 0]);
+        apply(model, &mut pose, "post_window", 5., [0, 0], 0., 0);
         let before = pose.clone();
-        apply(model, &mut pose, "post_window", 55., [90, 8]);
+        apply(model, &mut pose, "post_window", 55., [90, 8], 0., 0);
         for name in [
             "body",
             "torso",
@@ -292,7 +524,7 @@ mod tests {
                 .collect();
             let root = model.bone("body").unwrap();
             let before = poses[root].turn;
-            apply(model, &mut poses, "post_roof", 10., [0; 2]);
+            apply(model, &mut poses, "post_roof", 10., [0; 2], 0., 0);
             if id == "krampus_sack" {
                 assert_eq!(poses[root].turn, before);
                 continue;

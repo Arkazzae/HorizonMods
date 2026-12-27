@@ -19,7 +19,6 @@ pub struct Claws {
     since: i64,
     drop_until: i64,
     knock_after: i64,
-    next_watch: i64,
     shoulders: f32,
     pub watch_once: bool,
 }
@@ -57,6 +56,12 @@ fn pane(
 }
 
 impl Claws {
+    pub fn drop_from_roof(&mut self, now: i64) {
+        self.drop_until = now + 23;
+    }
+    pub fn on_roof(&self, now: i64) -> bool {
+        self.grip == Grip::Roof && now - self.since >= 6
+    }
     pub fn release(&mut self, host: &mut dyn ServerHost, e: EntityRef) {
         if self.grip == Grip::Free {
             return;
@@ -93,18 +98,15 @@ impl Claws {
         let (dx, dz) = (a / flat, b / flat);
         let elapsed = now - self.since;
         let window = matches!(self.grip, Grip::Glass | Grip::Window);
-        let glass = (flat < 11.
+        let glass = (!hunt
+            && flat < 11.
             && dy.abs() < 2.
             && (window || now >= self.knock_after && (self.grip == Grip::Free || now % 4 == 0)))
             .then(|| pane(host, level, [x, y, z], dx, dz, flat))
             .flatten();
         let seed =
             (now as u64 ^ u64::from(e.id()).wrapping_mul(137)).wrapping_mul(0x9e3779b97f4a7c15);
-        let idle = self.grip == Grip::Free && flat > 3.2 && flat < 19. && dy.abs() < 1.75;
-        let watch = idle && now >= self.next_watch && (self.watch_once || seed % 100 < 31);
-        if idle && now >= self.next_watch {
-            self.next_watch = now + 125 + (seed % 143) as i64;
-        }
+        let watch = self.watch_once && self.grip == Grip::Free && !hunt;
         let hits = |bounds| level.has_collisions(host, bounds) == Some(true);
         let climbing = matches!(self.grip, Grip::Wall | Grip::Roof);
         let can = hunt && now >= self.drop_until && flat < 22. && dy.abs() < 32.;
@@ -118,9 +120,9 @@ impl Claws {
             Grip::Window
         } else if self.grip == Grip::Watch
             && elapsed < 94
-            && flat > 2.25
-            && flat < 22.
-            && dy.abs() < 2.1
+            && flat > if hunt { 2.25 } else { 0.5 }
+            && flat < 52.
+            && dy.abs() < 5.
         {
             Grip::Watch
         } else if self.grip != Grip::Window
@@ -159,7 +161,7 @@ impl Claws {
             Grip::Wall
         } else {
             if climbing {
-                self.drop_until = now + 23;
+                self.drop_from_roof(now);
                 e.set_velocity(
                     host,
                     [

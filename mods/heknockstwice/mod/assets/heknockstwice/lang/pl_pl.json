@@ -17,6 +17,8 @@
   "biome.heknockstwice.krampus_sack": "Wnętrze wora",
   "biome.heknockstwice.krampus_realm": "Kraina Krampusa",
   "entity.heknockstwice.krampus": "Krampus",
+  "entity.heknockstwice.intruder": "Listonosz",
+  "heknockstwice.no_place": "Brak odpowiedniego miejsca. Sprawdź otoczenie wymagane przez tę scenę.",
   "heknockstwice.time": "Do śmierci zostało %s",
   "heknockstwice.hint": "Wypatruj zadrapań. Za czarną choinką szukaj kominka.",
   "heknockstwice.back": "Udało ci się uciec.",

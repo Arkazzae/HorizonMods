@@ -21,6 +21,12 @@ fn frame_of(chain: &[Joint]) -> ([f64; 3], Turn, f64) {
     (at, frame, size)
 }
 
+/// Express a desired orientation in the local frame of an animated parent.
+pub fn relative_turn(parents: &[[f32; 3]], desired: [f32; 3]) -> [f32; 3] {
+    let frame = parents.iter().fold(turn([0.; 3]), |a, b| times(&a, &turn(b.map(f64::from))));
+    angles(&times(&transposed(&frame), &turn(desired.map(f64::from))))
+}
+
 /// Eye line and forward direction in the frame of the feet, including the animated head tilt.
 pub fn eye_line(chain: &[Joint], offset: [f64; 3]) -> ([f64; 3], [f64; 3], f64) {
     let (at, frame, size) = frame_of(chain);

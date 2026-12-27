@@ -46,6 +46,7 @@ struct Cue {
 impl Cue {
     fn visible(self) -> bool {
         self.pressure > 0.005
+            || self.watch > 0.005
             || self.cover.abs() > 0.005
             || self.danger > 0.005
             || self.knock > 0.005
@@ -142,6 +143,23 @@ fn read(host: &mut dyn ClientHost) -> Option<Cue> {
                 -(time / 24.).min(1.)
             };
         }
+        let window = matches!(actor.clip.as_str(), "post_window" | "post_hang");
+        // Only respond once the player looks straight at the window.
+        if !carrying
+            && !window
+            && !matches!(
+                actor.clip.as_str(),
+                "chase"
+                    | "bridge"
+                    | "attack"
+                    | "post_glass"
+                    | "post_wall"
+                    | "post_pillar"
+                    | "post_roof"
+            )
+        {
+            continue;
+        }
         if d >= distance {
             continue;
         }
@@ -150,13 +168,17 @@ fn read(host: &mut dyn ClientHost) -> Option<Cue> {
             ((look[0] * x + look[1] * (y + 2.) + look[2] * z) / d.max(0.01)).clamp(0., 1.) as f32;
         let near = (1. - (d as f32 - 2.) / 20.).clamp(0., 1.);
         next.side = ((x * look[2] - z * look[0]) / d.max(0.1)).clamp(-1., 1.) as f32;
-        next.pressure = near * (0.6 + 0.4 * facing);
+        next.pressure = if window {
+            0.
+        } else {
+            near * (0.6 + 0.4 * facing)
+        };
         next.watch = 0.;
         next.overhead = 0.;
         next.knock = 0.;
         match actor.clip.as_str() {
             "post_glass" => next.knock = near * impact(age),
-            "post_watch" | "post_window" => {
+            "post_window" | "post_hang" if facing > 0.96 => {
                 next.watch = near * facing * ((age as f32 - 11.) / 27.).clamp(0., 1.)
             }
             "post_wall" | "post_pillar" | "post_roof" => next.overhead = near,
@@ -196,7 +218,7 @@ pub fn register(e: &mut RegisterRenderPipelinesEvent<'_>) {
             PipelineBlend::Translucent,
             WorldDepth::ThroughWalls,
         )
-        .reads_buffer("dread", 32)
+        .reads_buffer("dread", 48)
         .optional(),
     );
 }
@@ -206,7 +228,12 @@ pub fn draw(host: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         return;
     }
     let [a, b] = *FRAME.lock().unwrap();
-    if !a.visible() && !b.visible() {
+    let blink = if host.setting_choice("dread").unwrap_or(0) == 0 {
+        crate::visions::eyelids()
+    } else {
+        0.
+    };
+    if blink == 0. && !a.visible() && !b.visible() {
         return;
     }
     let Ok(p) = host.render_assets().render_pipeline(&id()) else {
@@ -224,6 +251,10 @@ pub fn draw(host: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         gain * blend(a.danger, b.danger),
         time,
         b.side,
+        blink,
+        0.,
+        0.,
+        0.,
     ];
     let bytes = values.map(f32::to_le_bytes);
     if e.draw

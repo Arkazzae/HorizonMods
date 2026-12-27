@@ -17,6 +17,8 @@
   "biome.heknockstwice.krampus_sack": "Inside the Sack",
   "biome.heknockstwice.krampus_realm": "Krampus's Realm",
   "entity.heknockstwice.krampus": "Krampus",
+  "entity.heknockstwice.intruder": "The Postman",
+  "heknockstwice.no_place": "No suitable spot here. Check the surroundings for this encounter.",
   "heknockstwice.time": "%s until he finds you",
   "heknockstwice.hint": "Follow the scratches. Look for the fireplace beyond the black tree.",
   "heknockstwice.back": "You made it out.",

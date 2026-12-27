@@ -22,17 +22,15 @@ mod crossing;
 pub(crate) mod dread;
 mod forms;
 mod possessed;
+pub(crate) const BRIDGE_TICKS: i64 = 36;
+pub(crate) mod tracks;
 pub use crossing::Crossing;
 pub use forms::censor;
 
 const TICKS_PER_SECOND: f32 = 20.0;
-/// Blocks a second at which the game's walking speed (0 to 1) is 1.
-const FULL_SPEED: f32 = 5.0;
 /// Walking speed (0 to 1) from which a mob walks and from which it runs.
 const WALKS: f32 = 0.08;
 const RUNS: f32 = 0.85;
-/// How much slower and faster than in the prototype the legs may go.
-const PACES: (f32, f32) = (0.5, 2.5);
 /// A baby's head is bigger than the rest of it.
 const BABY_HEAD: f32 = 1.35;
 /// Tint of a mob that has just been hurt.
@@ -233,6 +231,7 @@ struct Act {
     /// When the clip changed and when the mob was last drawn, in ticks.
     changed: f64,
     drawn: f64,
+    feet: Option<[f64; 3]>,
     /// Seconds of the walking clip behind it.
     walked: f32,
     /// The model it is drawn as. A mob of many forms changes it.
@@ -283,6 +282,12 @@ pub fn load_clips(host: &dyn ClientHost) {
         };
         clip.bones
             .iter()
+            // The Postman has a separate facial performance. The source
+            // clips otherwise open his jaw on every movement cycle.
+            .filter(|(bone, _)| {
+                model.id != "krampus_postman"
+                    || !matches!(bone.as_str(), "jaw" | "lip" | "furrow" | "grin")
+            })
             .filter_map(|(bone, channels)| Some((model.bone(bone)?, channels.clone())))
             .collect()
     };
@@ -343,6 +348,10 @@ pub fn client_tick(host: &dyn ClientHost) {
 
 pub fn register(event: &mut RegisterEntityRenderersEvent<'_>) {
     let model = Model::find("krampus").unwrap();
+    event.renderers.register(
+        "heknockstwice:intruder".into(),
+        Arc::new(MobRenderer::new(model, 0.52)),
+    );
     event.renderers.register(
         "heknockstwice:krampus".into(),
         Arc::new(MobRenderer::new(model, 1.0)),
@@ -419,12 +428,10 @@ impl EntityRenderer for MobRenderer {
             .entry(entity.id)
             .insert_entry(old.unwrap_or(Act::new(model, part, entity.id, ticks)))
             .into_mut();
-        if let Some(living) = living {
-            let pace = living.walk_animation_speed * FULL_SPEED
-                / model.pace
-                / (living.age_scale * self.size);
-            act.walked += pace.clamp(PACES.0, PACES.1) * (ticks - act.drawn).clamp(0.0, 5.0) as f32
-                / TICKS_PER_SECOND;
+        if let Some(t) = draw.entity_transform() {
+            let at = t.position_at(draw.partial());
+            let scale = living.map_or(1., |l| l.age_scale) * self.size;
+            act.stride(at, ticks, model.pace * scale);
         }
         act.drawn = ticks;
         if act.now != part {
@@ -475,6 +482,8 @@ impl EntityRenderer for MobRenderer {
                 &l.clip,
                 (ticks - l.since as f64) as f32,
                 l.gaze,
+                act.walked * model.pace,
+                entity.id,
             );
         }
         let directed =
@@ -584,9 +593,20 @@ fn choose(
     now: Option<Part>,
 ) -> Part {
     let told = look.and_then(|look| {
+        let clip = if look.clip == "bridge" {
+            "chase"
+        } else {
+            look.clip.as_str()
+        };
         Some(Part {
-            clip: model.clip(&look.clip)?,
-            time: look.still.map_or(Time::Since(look.since), Time::At),
+            clip: model.clip(clip)?,
+            time: look.still.map_or_else(
+                || match clip {
+                    "walk" | "chase" => Time::Steps,
+                    _ => Time::Since(look.since),
+                },
+                Time::At,
+            ),
         })
     });
     let dead_for = living.map_or(0.0, |l| l.death_time) / TICKS_PER_SECOND;
@@ -631,7 +651,16 @@ impl Part {
         let seconds = match self.time {
             Time::At(second) => return second,
             Time::Since(tick) => ((ticks - tick as f64) / f64::from(TICKS_PER_SECOND)).max(0.0),
-            Time::Steps => f64::from(walked),
+            Time::Steps => {
+                // Both clips have different stride lengths and periods. A full
+                // Postman gait covers roughly two blocks walking, 2.6 running.
+                let pace = match (model.id, clip.name) {
+                    ("krampus_postman", "walk") => 2.0 / 1.2,
+                    ("krampus_postman", "chase") => 2.6 / 0.6,
+                    _ => model.pace,
+                };
+                f64::from(walked * model.pace / pace)
+            }
         };
         if clip.looped {
             (seconds % f64::from(clip.seconds)) as f32
@@ -648,6 +677,7 @@ impl Act {
             before: None,
             changed: ticks,
             drawn: ticks,
+            feet: None,
             walked: (mob % 97) as f32,
             model: model.id,
             yaw: None,
@@ -656,6 +686,22 @@ impl Act {
             struck: None,
             tracked_eyes: None,
         }
+    }
+
+    // Feet advance by horizontal travel, even when the server explicitly
+    // selected walk or chase. A repeated shadow pass cannot add a step.
+    fn stride(&mut self, at: [f64; 3], ticks: f64, pace: f32) {
+        if let Some(last) = self.feet
+            && ticks > self.drawn
+            && ticks - self.drawn <= 5.
+            && pace > 0.
+        {
+            let d = (at[0] - last[0]).hypot(at[2] - last[2]);
+            if d < 1.6 {
+                self.walked += d as f32 / pace;
+            }
+        }
+        self.feet = Some(at);
     }
 
     fn poses(&self, model: &Model, clips: &[Moves], ticks: f64) -> Vec<Pose> {
@@ -1009,5 +1055,34 @@ pub fn portals(host: &dyn ClientHost, event: &mut mod_api::SubmitCustomGeometryE
             })
             .collect();
         let _ = event.draw.quads(&faces);
+    }
+}
+
+#[cfg(test)]
+mod stride_tests {
+    use super::*;
+    #[test]
+    fn only_actual_travel_advances_the_feet() {
+        let model = Model::find("krampus_postman").unwrap();
+        for (name, distance, duration) in [("walk", 2., 1.2), ("chase", 2.6, 0.6)] {
+            let part = Part {
+                clip: model.clip(name).unwrap(),
+                time: Time::Steps,
+            };
+            let mut act = Act::new(model, part, 0, 0.);
+            for (tick, x) in [
+                (0., 0.),
+                (1., 0.),
+                (2., distance / 2.),
+                (2., distance / 2.),
+                (3., distance),
+                (4., 17.),
+                (5., 17.),
+            ] {
+                act.stride([x, 0., 0.], tick, model.pace);
+                act.drawn = tick;
+            }
+            assert!((part.seconds(model, 5., act.walked) - duration).abs() < 0.001);
+        }
     }
 }
