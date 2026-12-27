@@ -1,5 +1,6 @@
 // Darker at the ends of the strip, with a few clusters of two lighter pixels.
 const tones={
+  plate:['552c1a','794526','995b30','bf8246','e6b270'],
   apple_skin:['ae1c27','c3272a','d9302b','e34231','ff6540'],
   apple_shine:['e44633','ff7849','ff9e61','ffb574','ffc48a'],
   apple_flesh:['e7b85d','f5d686','ffe9a7','fff1bb','fff9d8'],
@@ -10,6 +11,11 @@ const tones={
 };
 export function swatch(mat){
   if(!Object.hasOwn(tones,mat))return null;
+  if(mat==='plate'){
+    const grain=['3333444433332233','2223333322223322','1122222122333221','1222111122222211',
+      '2222222223332222','1122233322221112','1112222211122221','0011110111111001'];
+    return Array.from({length:256},(_,i)=>'#'+tones.plate[grain[(i>>4)%8][i%16]]);
+  }
   let seed=23;
   return Array.from({length:256},(_,i)=>{
     seed=seed*16807%2147483647;

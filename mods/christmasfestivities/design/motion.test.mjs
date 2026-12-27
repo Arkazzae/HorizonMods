@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog} from './catalog.mjs';
 import {snackPose,offset,bites,mouth,crumb} from './snacks.mjs';
-import {mealPose,trip,syrup} from './meals.mjs';
+import {mealPose,pickup,syrup} from './meals.mjs';
 import {everyday} from './food/everyday.mjs';
 import {shapes} from './food/shapes.mjs';
 import {pose,orbit} from '../../betterperspective/design/motion.mjs';
@@ -103,15 +103,26 @@ test('a mug uses 32 ticks of potion motion, the cork precedes pouring',()=>{
     assert.ok(Math.abs(syrup(amount,angle).reduce((a,b)=>a+b)-30*amount)<.001);
   }
 });
-test('fork and spoon lift three servings to the lips',()=>{
-  for(const part of ['pierog','pancake','carp','bowl_borscht','bowl_soup']){
-    const plate=!part.startsWith('bowl');
+test('a free hand brings three helpings to the mouth on a wooden plate',()=>{
+  for(const part of ['pierog','pancake','carp']){
     for(let i=0;i<3;i++){
-      const at=t=>trip(plate,part,plate?.13+(i+t)*.77/3:(i+t)/3,1);
+      const lips=[2,10,19];
+      const at=t=>pickup(part,.15+(i+t)*.79/3,1,lips);
       assert.equal(at(.22).stuck,i+1);
-      assert.ok(at(.61).full&&at(.61).at[2]>17);
+      assert.ok(at(.63).full);
+      assert.deepEqual(at(.63).at.map(Math.round),lips);
       assert.ok(!at(.8).full);
     }
+  }
+  assert.ok(!shapes.fork&&!shapes.spoon);
+  assert.ok(shapes.platter.every(row=>row[6]!=='tin'));
+});
+test('both soups pivot at the lip of the bowl and use the drinking motion',()=>{
+  for(const food of catalog.filter(i=>i.style==='bowl')){
+    assert.equal(food.kind,'drink');
+    const m=mealPose(food,pose(food,.62,true));
+    assert.deepEqual(m.grip,[8,7,13.8]);
+    assert.ok(m.hand[0]>8&&m.other[0]<8&&m.turn[0]>25);
   }
 });
 test('a full orbit returns to the same point and keeps the camera in the room',()=>{

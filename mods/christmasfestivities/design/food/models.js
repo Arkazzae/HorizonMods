@@ -3,7 +3,7 @@ import {group,box,bake} from '../geometry.js';
 import {shapes} from './shapes.mjs';
 import {clamp,ease} from '../../../betterperspective/design/motion.mjs';
 import {mix} from '../snacks.mjs';
-import {rad,syrup} from '../meals.mjs';
+import {rad,syrup,pickup} from '../meals.mjs';
 
 export function part(parent,name,pivot=[0,0,0],tint){
   const node=group(parent,...pivot);
@@ -62,13 +62,13 @@ function brew(g,key,bowl){
     const colour=key==='mug_body'?0xfff8ec:key==='mug_tea'?0xfdee70:key==='bowl_soup'?[0xf5c299,0xf77a23,0xffca90,0x8cbe45,0x638d3c,0x657934][i]:col;
     return box(surface,[x,.16,z],i>=4||key==='mug_tea'?[.45,.4,.45]:[1.2,.8,1],colour);
   });
-  return ({charge,time},{turn,tool})=>{
-    const used=bowl?(tool.n+ease(tool.t,.12,.34))/3:.92*charge;
+  return ({charge,time},{turn})=>{
+    const used=bowl?ease(charge,.12,.96):.92*charge;
     surface.position.y=bowl?5.8-2.7*used:9-5*used;
     surface.visible=used<.96;
     surface.rotation.x=-rad*Math.min(turn[0],bowl?9:21);
     pieces.forEach((b,i)=>{
-      b.visible=!bowl||i>=tool.stuck;
+      b.visible=!bowl||used<(i+1)/pieces.length;
       b.position.y=.16+.12*Math.sin(time*8+i*2);
       const phase=time*1.7+i*2.1;
       b.position.x=bits[i][0]+.25*Math.sin(phase);
@@ -104,13 +104,10 @@ function bottle(g){
   };
 }
 
-function dish(g,key,bowl){
-  const liquid=bowl&&brew(g,key,true);
-  const cutlery=part(g,bowl?'spoon':'fork',bowl?[7.5,8,8]:middle);
-  cutlery.scale.setScalar(.8);
-  if(!bowl)part(g,key==='carp'?'platter':'plate');
-  const serving=bowl?box(g,[0,0,0],[2.3,.7,1.6],key==='bowl_soup'?0xff8a18:0xc42038):
-    key==='pancake'?part(g,'forkful',middle):key==='carp'?box(g,[0,0,0],[3,2,2.8],0xffcc89):null;
+function dish(g,key){
+  part(g,key==='carp'?'platter':'plate');
+  const serving=key==='pancake'?part(g,'pancake_piece',middle):
+    key==='carp'?box(g,[0,0,0],[3,2,2.8],0xffcc89):null;
   const portions=key==='pierog'?[[8,7.2,8.6,64],[5,4.5,10,24],[11,4.5,10,-32],[8.6,4.5,4.9,172]].map(([x,y,z,a])=>{
     const piece=part(g,key,middle);
     piece.scale.setScalar(.86);piece.rotation.y=a*rad;
@@ -121,20 +118,16 @@ function dish(g,key,bowl){
   const butter=key==='pancake'&&part(g,'butter',[8,8.7,8]);
   const pool=butter&&part(g,'puddle');
   const drops=butter&&Array.from({length:14},()=>box(g,[0,0,0],[1,1.7,1],0xe69725));
-  return (p,m)=>{
-    const {at,yaw,tilt,n,t,full,stuck}=m.tool;
-    cutlery.visible=!!m.other;
-    cutlery.position.set(...at);
-    cutlery.rotation.set(0,yaw*rad,tilt*rad,'YXZ');
-    if(liquid)liquid(p,m);
+  return (p,m,destination)=>{
+    const {at,n,t,full,stuck,hand}=pickup(key,p.charge,p.lift,destination.toArray());
+    m.other=p.lift>.02?hand:null;
     if(serving){
-      serving.visible=full&&!!m.other;
+      serving.visible=full;
       serving.position.set(...at);
-      if(bowl)serving.position.y+=.4;
     }
     course.forEach((mesh,i)=>mesh.visible=i===stuck);
     const carry=(piece,from,i,by)=>{
-      piece.visible=n<i||(n===i&&t<.64);
+      piece.visible=n<i||(n===i&&t<.67);
       piece.position.set(...mix(from,at.map((v,j)=>v+by[j]),i===n?ease(t,.2,.28):0));
     };
     portions.forEach(({piece,from},i)=>carry(piece,from,Math.min(2,i),i===3?[.4,1.7,-1.4]:[0,0,0]));
@@ -173,8 +166,8 @@ function handful(g,key){
 }
 export function foodModel({part:key,style}){
   const root=new T.Group(),g=group(root);
-  const move=style==='snack'?snack(g,key):style==='mug'?brew(g,key,false):
-    style==='bottle'?bottle(g):style==='toss'?handful(g,key):dish(g,key,style==='bowl');
+  const move=style==='snack'?snack(g,key):style==='mug'||style==='bowl'?brew(g,key,style==='bowl'):
+    style==='bottle'?bottle(g):style==='toss'?handful(g,key):dish(g,key);
   const hot=style==='mug'||style==='bowl'||style==='plate'||key==='fish';
   if(!hot)return {root,g,move,key};
   const vapor=group(g,8,style==='bowl'?6.4:key==='pierog'?8:10,8);
@@ -186,7 +179,7 @@ export function foodModel({part:key,style}){
   });
   return {root,g,key,move(p,m,dest){
     move(p,m,dest);
-    vapor.visible=style==='plate'?!m.tool.stuck:p.charge<.86;
+    vapor.visible=p.charge<(style==='plate'?.2:.86);
     vapor.rotation.x=-m.turn[0]*rad;
     puffs.forEach((b,i)=>{
       const w=i%3,age=(p.time*.42+(5*w+3*Math.floor(i/3))/12*3)%1;

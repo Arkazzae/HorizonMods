@@ -1,28 +1,25 @@
 import {ease,clamp} from '../../betterperspective/design/motion.mjs';
 import {mix,jolt,snackPose} from './snacks.mjs';
 export const rad=Math.PI/180;
-const stabs={
-  pierog:[[8,7.6,8.6],[5,5,10],[10.2,5,8]],
+const picks={
+  pierog:[[8,7.2,8.6],[5,4.5,10],[11,4.5,10]],
   pancake:[[5.4,6.8,11.2],[9.6,6.8,11],[9.4,6.8,6.4]],
   carp:[[5.4,5.8,9.4],[8.4,5.8,9.4],[11.6,5.4,9.2]],
 };
 
-// Each utensil pivots at the food. The hand follows the end of its handle.
-export function trip(plate,part,charge,lift){
-  const total=clamp(plate?(charge-.13)/.77:charge)*3;
-  const n=Math.min(2,Math.floor(total)),t=total-n;
-  const over=plate?[4,9.6,11.4,-18,-26]:[5.6,8.4,9.4,-14,-24];
-  const down=plate?[...stabs[part][n],-26,-42]:[7.4,4.4,8.6,-20,-40];
-  const lips=plate?[3.4,10,17.2,-56,-6]:[3.2,9.6,17.4,-54,-8];
-  const up=ease(t,.26,.6);
-  const [x,y,z,yaw,tilt]=mix(mix(mix(over,down,ease(t,0,.24)),lips,up),over,ease(t,.78,1));
-  const dx=-6.4*Math.cos(tilt*rad)-.48*Math.sin(tilt*rad);
-  const dy=-6.4*Math.sin(tilt*rad)+.48*Math.cos(tilt*rad);
-  const delta=[dx*Math.cos(yaw*rad),dy,-dx*Math.sin(yaw*rad)];
-  const tip=[x,y+2.2*Math.sin(up*Math.PI),z];
-  const hand=mix([-11,-9,15],tip.map((v,i)=>v+delta[i]),lift);
-  const at=hand.map((v,i)=>v-delta[i]);
-  return {at,hand,yaw,tilt,n,t,stuck:n+Number(t>=.2),full:t>=.2&&t<(plate?.64:.7)};
+// The supporting hand keeps the plate level. The other hand takes a
+// piece, lifts it over the rim, then follows the bite up to the mouth.
+export function pickup(part,charge,lift,lips){
+  const progress=clamp((charge-.15)/.79)*3;
+  const n=Math.min(2,Math.floor(progress)),t=progress-n;
+  const start=[-1,8,11],take=picks[part][n];
+  const up=ease(t,.22,.62);
+  const at=mix(take,lips,up);
+  at[1]+=2.3*Math.sin(up*Math.PI);
+  const resting=mix([-11,-9,16],start,lift);
+  const grip=[at[0]-3.6,at[1]-.5,at[2]+.4];
+  const hand=mix(mix(resting,grip,ease(t,0,.2)),resting,ease(t,.69,1));
+  return {at,hand,n,t,stuck:n+Number(t>=.2),full:t>=.2&&t<.67};
 }
 export function mealPose({style,part,seconds},p){
   const {lift,charge,work,time,bob}=p;
@@ -52,11 +49,16 @@ export function mealPose({style,part,seconds},p){
     turn[0]+=lift*(7*up-4*dip);
     return {grip:[8,-2.4,8.6],size:1,at,turn,toss:clamp((charge-.2)/.64)};
   }
-  const plate=style==='plate',tool=trip(plate,part,charge,lift);
-  const at=mix([.38,-.51,-.76],plate?[.12,-.47,-.66]:[.13,-.47,-.65],lift);
-  if(plate)at[1]-=.55*ease(charge,.9,1);
-  return {grip:[8.8,-2.4,9.4],size:1,at,turn:mix([6,14,0],[plate?17:15,6,0],lift),
-    tool,other:lift>.02?tool.hand:null};
+  if(style==='bowl'){
+    // Rotate around the near rim. Both hands stay attached to the sides.
+    const sip=ease(charge,.12,.95);
+    const at=mix([.32,-.29,-.58],[0,-.17,-.37],lift);
+    at[1]+=.012*bob;
+    return {grip:[8,7,13.8],size:.89,at,turn:mix([6,12,0],[10+38*sip+3*bob,0,0],lift),
+      hand:[15.7,3.8,9.5],other:lift>.02?mix([-9,-6,16],[.3,3.8,9.5],lift):null};
+  }
+  return {grip:[8.8,-1.7,9.4],size:1,at:mix([.38,-.51,-.76],[.13,-.47,-.71],lift),
+    turn:mix([6,14,0],[14,6,0],lift)};
 }
 
 // Find the liquid level that conserves the remaining volume at this tilt.

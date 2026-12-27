@@ -99,8 +99,12 @@ function held(model,p,m,third,style){
         root.position.lerp(vec(-.4,26.4,5.5).sub(point),focus);
       }
       root.position.y+=Math.min(0,m.at[1]+.5)*12;
+    }else if(style==='bowl'){
+      root.position.set(-5.4*(1-l),18+8.45*l+.18*p.bob,5.6-.95*l);
     }else if(style==='bottle'||style==='mug'){
       root.position.set(-6+3*l,15+10.5*l+.4*p.bob,4+4*l);
+    }else if(style==='plate'){
+      root.position.set(-5+2.5*l,15+4.5*l,4+5*l);
     }else root.position.set(-5+2.5*l,15+6*l,4+6*l);
   }
   root.updateMatrixWorld(true);
