@@ -232,7 +232,7 @@ impl BlockPart for Gift {
         {
             return None;
         }
-        if wild && crate::presents::awaken(host, level, click.pos, self.0) {
+        if wild && crate::presents::awaken(host, level, click.pos, self.0, player.entity()) {
             return Some(InteractionResult::SuccessServer);
         }
         for stack in loot {

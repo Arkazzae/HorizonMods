@@ -52,7 +52,8 @@ fn site(h: &dyn ServerHost, l: LevelRef, [cx, cz]: [i32; 2], n: u64) -> Option<P
     let cave = h.block_key("minecraft:cave_air")?;
     let empty = |p| matches!(l.block(h,p),Some(b) if b==air || b==cave);
     let village = n & 63 == 0;
-    for i in 0..if village { 5 } else { 2 } {
+    let attempts = if village { 5 } else { 2 };
+    for i in 0..attempts {
         let col = ((n >> 8) as usize + 53 * i) & 255;
         let x = cx * 16 + (col % 16) as i32;
         let z = cz * 16 + (col / 16) as i32;
@@ -124,7 +125,13 @@ fn trap(seed: i64, pos: Pos) -> bool {
 
 // Called only after committing the once-only opened state. If the companion
 // cannot spawn, keep the same reward path as a normal present.
-pub fn awaken(h: &mut dyn ServerHost, l: LevelRef, [x, y, z]: Pos, paper: &str) -> bool {
+pub fn awaken(
+    h: &mut dyn ServerHost,
+    l: LevelRef,
+    [x, y, z]: Pos,
+    paper: &str,
+    opener: EntityRef,
+) -> bool {
     let pos = [x, y, z];
     if !h.is_loaded("christmasfriends")
         || l.difficulty(h) == Some("peaceful")
@@ -156,7 +163,14 @@ pub fn awaken(h: &mut dyn ServerHost, l: LevelRef, [x, y, z]: Pos, paper: &str) 
     if l.set_block(h, pos, air, update) != Ok(true) {
         return false;
     }
+    let at = [x as f64 + 0.5, y as f64, z as f64 + 0.5];
+    let to = opener.position(h).unwrap_or(at);
+    let yaw = (at[0] - to[0]).atan2(to[2] - at[2]).to_degrees() as f32;
     let data = Compound::from([
+        (
+            "Rotation".into(),
+            Tag::List(vec![Tag::Float(yaw.to_bits()), Tag::Float(0)]),
+        ),
         ("NoAI".into(), Tag::Byte(1)),
         (
             "Tags".into(),
@@ -166,13 +180,8 @@ pub fn awaken(h: &mut dyn ServerHost, l: LevelRef, [x, y, z]: Pos, paper: &str) 
             ]),
         ),
     ]);
-    h.summon(
-        OVERWORLD,
-        "christmasfriends:biting_present",
-        [x as f64 + 0.5, y as f64, z as f64 + 0.5],
-        data,
-    )
-    .is_some()
+    h.summon(OVERWORLD, "christmasfriends:biting_present", at, data)
+        .is_some()
 }
 
 #[cfg(test)]
