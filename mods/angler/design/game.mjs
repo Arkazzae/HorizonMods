@@ -312,10 +312,20 @@ const album = gear[0];
 json(assets + 'models/item/album_hand', {
   textures: { ...tileSet(album, 'item/album/'), particle: '#paper' },
   elements: boxes('fish_album_model'),
+  // In first person the mod draws the album itself, with the hand on it.
   display: {
-    firstperson_righthand: { rotation: [20, 15, 0], translation: [0, 3, 0], scale: [0.65, 0.65, 0.65] },
+    thirdperson_righthand: { rotation: [72, 0, 0], translation: [-0.28, 1.45, 2.53], scale: [0.55, 0.55, 0.55] },
+    firstperson_righthand: { translation: [1, 2, -1], scale: [0.5, 0.5, 0.5] },
+    ground: { translation: [0, 2, 0], scale: [0.45, 0.45, 0.45] },
+    fixed: { rotation: [0, 180, 0], scale: [0.7, 0.7, 0.7] },
   },
 });
+// The parts of the album that move when it opens in the hand.
+for (const id of ['album_body', 'album_cover', 'album_leaf', 'album_line', 'album_bobber'])
+  json(assets + 'models/gear/' + id, {
+    textures: { ...tileSet(album, 'item/album/'), particle: '#paper' },
+    elements: boxes(id),
+  });
 item('album', 'Fishing Album', album.name, 'album', { max_stack_size: 1 }, model('item/album_hand'));
 craft('album', 'book string');
 item('bait', 'Worm Tin', 'Przynęta rybaka', 'bait', {}, body(lists[0][3][0], 'bait'));

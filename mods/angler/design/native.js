@@ -283,7 +283,7 @@ function materialTiles(o) {
   }
   if (o.shape === 'album' || o.shape === 'pages') {
     return Object.fromEntries(
-      ['fish_album', 'ribbon', 'paper', 'gold', 'ink', 'knit', 'cream', 'water', 'snow'].map((key) => [
+      ['fish_album', 'ribbon', 'paper', 'gold', 'ink', 'knit', 'cream', 'water', 'snow', 'iron'].map((key) => [
         key,
         pixels[key],
       ]),

@@ -3,6 +3,9 @@ use std::sync::OnceLock;
 
 #[rustfmt::skip]
 mod catalog;
+mod album;
+#[allow(dead_code)]
+mod arm_pose;
 mod bobber;
 mod client;
 mod fight;
@@ -59,7 +62,11 @@ impl Hooks for Angler {
         shoal::drops(h, e);
         Flow::Continue
     }
+    fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
+        album::declare(e)
+    }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        album::load(host);
         mob_models::load_clips(host)
     }
     fn client_resources_reloaded(
@@ -67,6 +74,7 @@ impl Hooks for Angler {
         host: &mut dyn ClientHost,
         _: &mut ClientResourcesReloadedEvent,
     ) {
+        album::load(host);
         mob_models::load_clips(host)
     }
     fn register_entity_renderers(
@@ -85,11 +93,14 @@ impl Hooks for Angler {
             && let Some(rotation) = e.player.entity().rotation(h)
         {
             client::track_view(rotation);
+            album::tick(h);
         }
     }
+    // Before mods that draw held food, so that the open album can put it away.
+    #[listener(priority = 100)]
     fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         client::hand(h, e);
-        Flow::Continue
+        album::render(h, e)
     }
     fn render_player_post(&self, h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         if e.who.local && !h.camera_type().is_first_person() {
@@ -141,6 +152,11 @@ impl Hooks for Angler {
         let _ = TO_SERVER.set(up);
     }
     fn right_click_item(&self, host: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
+        if let HostSide::Client(h) = &host
+            && e.click.stack.item().id(*h) == "angler:album"
+        {
+            album::used(*h, e.click.hand)
+        }
         server::item(host, e)
     }
     fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -207,6 +223,7 @@ impl Hooks for Angler {
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
         client::reset();
+        album::reset();
         plaque::reset()
     }
 }

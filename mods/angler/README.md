@@ -43,8 +43,8 @@ Warunki łowienia zależą od miejsca zarzucenia spławika. Z wędki dostajesz t
 2. Przy wykrzykniku ponownie wciśnij PPM, aby zaciąć. Przytrzymuj PPM,
    żeby zwijać. Gdy naprężenie rośnie, puść na chwilę. Zbyt luźna żyłka
    pozwoli rybie uciec, a zbyt napięta pęknie.
-3. Album uzupełnia się od pierwszego połowu. Użyj książki z albumem lub
-   kliknij postawioną tablicę. Nagłówek przełącza między własnymi połowami
+3. Album uzupełnia się od pierwszego połowu i otwiera się w dłoniach.
+   Użyj książki z albumem lub kliknij postawioną tablicę. Nagłówek przełącza między własnymi połowami
    i rekordami świata, a stopka zmienia stronę. Przy brakujących rybach
    znajdziesz podpowiedzi o łowisku. Tablicę powiesisz na pełnej ścianie bloku.
    Co 5 sekund pokazuje kolejną rekordową rybę, imię łowcy i długość połowu,
@@ -212,6 +212,8 @@ przedmiotów występuje w kilku wymiarach lub kategoriach.
 Szkic `art/vibe/angler.html` z MerryChristmasCraft dostarczył układ atlasu,
 krajobrazy i bazę renderera wokseli. Nazwy i opisy pochodzą z
 `tools/content/imported/fishing.json`, długości z `art/vibe/ryby.js`.
+Animacja otwierania albumu i jej dźwięki także pochodzą z MCC
+(`mod/src/arms/src/tools.rs` i `mod/src/glue/tools/draw.rs`).
 Cztery nowe ikony ryb w `fish.js` to pstrąg tęczowy, karp magmowy, płaszczka
 dusz i koi pustki. Wymiary panelu i rozkład lampek w `hud.js` pochodzą z
 `mod/src/glue/fishing/paint.rs` i `mod/src/fishing/src/view.rs` w MCC.

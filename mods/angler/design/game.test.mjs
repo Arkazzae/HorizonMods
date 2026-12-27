@@ -85,6 +85,19 @@ test('held models have geometry and all referenced textures exist', () => {
   }
 });
 
+test('the parts of the open album make up the closed one', () => {
+  const boxes = (id) => read(assets + 'models/' + id).elements.length;
+  for (const id of ['body', 'cover', 'leaf', 'line', 'bobber']) {
+    const { textures, elements } = read(assets + 'models/gear/album_' + id);
+    for (const { faces } of elements)
+      for (const { texture } of Object.values(faces)) assert.ok(textures[texture.slice(1)], id);
+  }
+  // The closed model also has three boxes of the hanging bobber.
+  assert.equal(boxes('item/album_hand'), boxes('gear/album_body') + boxes('gear/album_cover') + 3);
+  const { sounds } = read(assets + 'sounds')['item.album.open'];
+  for (const { name } of sounds) readFileSync(path(assets + 'sounds/' + name.slice(7) + '.ogg'));
+});
+
 test('all twelve rods put the last guide on one hand-space anchor in either hand', () => {
   function turn(x, y, degrees) {
     const radians = (degrees * Math.PI) / 180;

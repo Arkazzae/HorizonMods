@@ -50,6 +50,8 @@ for (const name of [
   'album_body',
   'album_cover',
   'album_leaf',
+  'album_line',
+  'album_bobber',
   'fish_album_model',
 ]) {
   const path = (name === 'fish_album_model' ? 'item/' : 'gear/') + name;

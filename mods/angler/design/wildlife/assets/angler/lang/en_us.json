@@ -28,5 +28,6 @@
   "gui.angler.fishing.wolffish": "Cold ocean",
   "gui.angler.fishing.anglerfish": "Deep ocean",
   "gui.angler.fishing.glow_fish": "Lukewarm ocean at night",
-  "gui.angler.fishing.blind_fish": "Dark cave water"
+  "gui.angler.fishing.blind_fish": "Dark cave water",
+  "subtitles.angler.item.album.open": "Fishing album opens"
 }
