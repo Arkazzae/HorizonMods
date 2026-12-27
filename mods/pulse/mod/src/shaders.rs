@@ -55,6 +55,8 @@ fn edit(files: &mut Files, path: &str, expected: u64, apply: fn(&str) -> Option<
     1
 }
 
+const SKYREACH_MIST: u64 = 0x8fded8ed5c2f6de0;
+
 fn specialize(
     id: &str,
     version: &str,
@@ -73,7 +75,7 @@ fn specialize(
         // Keep the vertex revision paired with its weather and snow helpers.
         ("skyreach", 0xb2fe167607caa763) => (
             0x0e11856e5298e931,
-            0x8fded8ed5c2f6de0,
+            SKYREACH_MIST,
             0x3ce7e3e59b9dde69,
             0x43655ae2bf3c436a,
         ),
@@ -112,7 +114,12 @@ fn specialize(
             }
         }
         count += edit(files, "vertex.wgsl", vertex, weather);
-        count += edit(files, "post/mist.wgsl", mist, mist_samples);
+        let fog = if mist == SKYREACH_MIST {
+            mist_steps
+        } else {
+            mist_samples
+        };
+        count += edit(files, "post/mist.wgsl", mist, fog);
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
         count += edit(files, "post/compose.wgsl", composition, compose);
         if source(files, "sky_dome.wgsl", 0xbf4ebeea94afea87).is_some() {
@@ -225,6 +232,30 @@ fn mist_samples(text: &str) -> Option<String> {
         &body,
         "                    let hoar = exp(-abs(p.y - shape.x) * 0.055) * lowland * drifting(p, wind);",
         "                    var hoar = 0.0;\n                    if lowland > 0.0 {\n                        if !dense { drift = drifting(p, wind); }\n                        hoar = exp(-abs(p.y - shape.x) * 0.055) * lowland * drift;\n                    }",
+    )
+}
+
+// The layer has a flat top and each sample is farther along the ray.
+// With no sunbeams an ascending ray cannot pick up more mist after
+// leaving it. Lamps and waterfall spray are added after the march.
+fn mist_steps(text: &str) -> Option<String> {
+    let body = mist_samples(text)?;
+    let body = once(
+        &body,
+        "    for (var i = 0u; i < steps; i += 1u) {",
+        "    let needed = sunlit || low.w > 0.0;\n    for (var i = 0u; needed && i < steps; i += 1u) {",
+    )?;
+    let body = once(
+        &body,
+        "        if sunlit {",
+        "        if !sunlit && direction.y >= 0.0 && !dense { break; }\n        if sunlit {",
+    )?;
+    // Only the direct light term vanishes in full shadow. The current
+    // step has already accumulated its local mist and advanced start.
+    once(
+        &body,
+        "                if in_sea {",
+        "                if lit == 0.0 { continue; }\n                if in_sea {",
     )
 }
 
