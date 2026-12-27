@@ -16,6 +16,7 @@
 | [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | Host and players | [`tools/christmasdecor pack`](mods/christmasdecor#build-and-test) |
 | [Minecraft Christmas Food & Festivities](mods/christmasfestivities) | Host and players | [`tools/christmasfestivities pack`](mods/christmasfestivities#build-and-test) |
 | [Better Perspective](mods/betterperspective) | Client | [`tools/betterperspective pack`](mods/betterperspective#build-and-test) |
+| [Toys & Gadgets](mods/toysandgadgets) | Host and players | [`tools/toysandgadgets pack`](mods/toysandgadgets#build-and-test) |
 | [He Knocks Twice](mods/heknockstwice) | Host and players | [`tools/heknockstwice pack`](mods/heknockstwice#build-and-test) |
 | [Pulse](mods/pulse) | Host and players | [`tools/pulse pack`](mods/pulse#build-and-test) |
 
@@ -148,6 +149,14 @@ Hold **Left Alt** and scroll to zoom in for a closer look.
 ![Third-person view of a player drinking hot cocoa by the fireplace](docs/betterperspective.webp)
 
 *Captured in Horizon with [Skyreach](mods/skyreach), [Food & Festivities](mods/christmasfestivities) and [Furniture & Decor](mods/christmasdecor).*
+
+## [Toys & Gadgets](mods/toysandgadgets)
+
+Swing from a rope or chain, glide down from a cliff, skate on ice or bounce in slime boots.
+A handheld sonar, snow launcher and musket round out the eight craftable items.
+[Better Perspective](mods/betterperspective) adds animated hands.
+
+![First-person musket with and without animated hands, shown side by side](docs/toysandgadgets.webp)
 
 ## [He Knocks Twice](mods/heknockstwice)
 

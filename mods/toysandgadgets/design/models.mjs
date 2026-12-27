@@ -1,11 +1,12 @@
 import * as T from 'three';
 import models from './assets/models.json' with { type: 'json' };
 import textures from './assets/textures.json' with { type: 'json' };
-import { box, concepts } from './concepts.mjs';
+import { pair } from './boots.mjs';
+models.ice_skates = { boxes: pair(false) };
+models.slime_boots = { boxes: pair(true) };
 export const V = T.Vector3,
   rad = Math.PI / 180;
-const materials = new Map(),
-  pixels = new Map();
+const materials = new Map();
 const loader = new T.TextureLoader();
 export async function load() {
   await Promise.all(
@@ -26,19 +27,11 @@ export async function load() {
           depthWrite: !glass,
         }),
       );
-      if (name.startsWith('item/')) {
-        const canvas = document.createElement('canvas'),
-          ctx = canvas.getContext('2d');
-        canvas.width = map.image.width;
-        canvas.height = map.image.height;
-        ctx.drawImage(map.image, 0, 0);
-        pixels.set(name, ctx.getImageData(0, 0, canvas.width, canvas.height));
-      }
     }),
   );
 }
 export function source(id) {
-  return concepts[id] ? 'Nowy model' : models[id].sprite ? 'Ikona 2D' : 'Model 3D';
+  return ['slime_boots', 'ice_skates'].includes(id) ? 'Nowy model 3D' : 'Model 3D';
 }
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
@@ -77,28 +70,10 @@ function block(parent, [a, b, r, faces]) {
   parent.add(mesh);
   return mesh;
 }
-function icon(name) {
-  const { data, width, height } = pixels.get(name),
-    boxes = [];
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      if (data[4 * (x + y * width) + 3] < 64) continue;
-      const a = 16 / width,
-        b = 16 / height;
-      boxes.push([
-        [x * a, 16 - (y + 1) * b, 7.5],
-        [(x + 1) * a, 16 - y * b, 8.5],
-        null,
-        Array(6).fill([name, [(x + 0.25) * a, (y + 0.25) * b, (x + 0.75) * a, (y + 0.75) * b], 0]),
-      ]);
-    }
-  return boxes;
-}
 export function part(parent, id) {
   const g = group(parent),
     data = models[id];
-  const boxes = concepts[id] || data.boxes || icon(data.sprite);
-  for (const b of boxes) block(g, b);
+  for (const b of data.boxes) block(g, b);
   return g;
 }
 function pivot(source, from, to, ...p) {
@@ -108,15 +83,6 @@ function pivot(source, from, to, ...p) {
     mesh.position.sub(moving.position);
   }
   return moving;
-}
-function rod(parent, tex, w) {
-  const mesh = block(parent, box(tex, -w / 2, -0.5, -w / 2, w, 1, w));
-  return (a, b) => {
-    const d = b.clone().sub(a);
-    mesh.position.lerpVectors(a, b, 0.5);
-    mesh.scale.y = d.length();
-    mesh.quaternion.setFromUnitVectors(new V(0, 1, 0), d.normalize());
-  };
 }
 export function buildModel(item) {
   const { id, motion } = item;
@@ -128,19 +94,13 @@ export function buildModel(item) {
   const bounds = new T.Box3().setFromObject(body);
   const center = bounds.getCenter(new V());
   offset.position.copy(center).negate();
-  const sprite = !!models[id]?.sprite;
   const angle = {
     hook: [21, 117, -28],
     chain: [21, 117, -28],
     snow: [20, 117, -25],
     glide: [19, -26, 19],
-    rock: [18, -57, 0],
-    march: [16, id === 'wind_up_helper' ? 151 : -28, 0],
-    sling: [15, -32, -12],
-    drive: [18, -31, 0],
-    yoyo: [16, -31, 0],
-    return: [20, -18, 18],
-  }[motion] || [sprite ? 9 : 22, sprite ? -15 : -30, 0];
+    musket: [20, 115, -24],
+  }[motion] || [19, -30, 0];
   tilt.rotation.set(...angle.map((k) => k * rad), 'ZXY');
   const tau = 2 * Math.PI;
   const ease = (x) => {
@@ -214,54 +174,45 @@ export function buildModel(item) {
       move.position.y = -6 * k;
       move.rotation.set(0.37 * k, 0, -0.3 * k + 0.18 * Math.sin(t * tau * 2) * k);
     };
-  } else if (motion === 'jack') {
-    const lid = part(offset, 'jack_in_the_box_open'),
-      spring = pivot(lid, 5, 19, 8, 10, 8);
+  } else if (motion === 'snow') {
+    const pump = pivot(body, 25, 30, 8, 9, 8);
+    const ball = part(offset, 'snow_ball');
     run = (t) => {
-      const k = window(t, 0.1, 0.33, 0.68, 0.9);
-      body.visible = k < 0.01;
-      lid.visible = !body.visible;
-      spring.scale.y = 0.01 + k * (1 + 0.12 * Math.sin(t * tau * 5));
-      move.scale.setScalar(1 - 0.47 * k);
-      move.position.y = -5.4 * k;
+      const flight = ease((t - 0.32) / 0.54);
+      ball.position.set(4.3, -2.8, -16 - 50 * flight);
+      ball.visible = t < 0.86 && flight > 0;
+      pump.position.z = 8 + 3 * window(t, 0.43, 0.58, 0.64, 0.83);
+      const kick = window(t, 0.32, 0.4, 0.4, 0.61);
+      move.rotation.x = -0.19 * kick;
+      move.position.z = kick * 1.5;
     };
-  } else if (motion === 'swap') {
-    const variants = [
-      body,
-      ...(id === 'toy_mould' ? ['_full'] : ['_2', '_3']).map((s) => part(offset, id + s)),
-    ];
+  } else if (motion === 'musket') {
+    const rod = pivot(body, 42, 45, 8, 8, 8);
+    const hammer = pivot(body, 36, 41, 10.9, 9.8, 11);
+    const flash = group(offset, 8, 11, -19);
+    part(flash, 'flash').position.set(-8, -8, -8);
+    flash.rotation.y = Math.PI;
     run = (t) => {
-      const n = t * variants.length;
-      variants.forEach((o, i) => (o.visible = i === Math.floor(n + 0.5) % variants.length));
-      move.position.y = Math.abs(Math.sin(n * Math.PI)) * 1.6;
-      move.rotation.y = Math.sin(t * tau) * 0.4;
-    };
-  } else if (motion === 'snow' || motion === 'sling') {
-    const sling = motion === 'sling',
-      ball = group(offset, 8, sling ? 13 : 10, 0);
-    block(ball, box(sling ? 'iron' : 'snow', -1, -1, -1, 2, 2, 2));
-    if (!sling) block(ball, box('snow', -1.3, -0.6, -0.6, 2.6, 1.2, 1.2));
-    const bands = sling ? [rod(offset, 'leather', 0.4), rod(offset, 'leather', 0.4)] : [];
-    run = (t) => {
-      const k = window(t, 0, 0.32, 0.32, 0.4),
-        flight = ease((t - 0.32) / 0.54);
-      const z = sling ? 8 + 7 * k : -10;
-      ball.position.z = z - 50 * flight;
-      ball.visible = t < 0.86 && (sling || flight > 0);
-      bands.forEach((link, i) => link(new V(i ? 13 : 3, 13, 7.8), new V(8, 13, z)));
-      move.rotation.x = -0.19 * window(t, 0.32, 0.42, 0.42, 0.66);
-      move.position.z = window(t, 0.32, 0.39, 0.39, 0.62) * 1.5;
+      const kick = window(t, 0.09, 0.15, 0.15, 0.31);
+      flash.visible = t > 0.09 && t < 0.18;
+      flash.scale.setScalar(0.15 + kick * 0.65);
+      hammer.rotation.x = 0.83 * window(t, 0.08, 0.115, 0.85, 0.96);
+      move.rotation.x = 0.24 * kick + 0.64 * window(t, 0.28, 0.42, 0.8, 0.96);
+      move.position.z = kick * 2;
+      rod.position.z = 8 - 8 * window(t, 0.44, 0.55, 0.72, 0.84) * (1 + 0.25 * Math.sin(t * tau * 9));
     };
   } else if (motion === 'wave') {
+    const dish = pivot(body, 18, 23, 11, 16, 8);
     const rings = [0, 1, 2].map(() => {
       const m = new T.Mesh(
         new T.RingGeometry(1, 1.028, 40),
-        new T.MeshBasicMaterial({ color: 0xe67834, side: T.DoubleSide, transparent: true }),
+        new T.MeshBasicMaterial({ color: 0x2cccaa, side: T.DoubleSide, transparent: true }),
       );
       move.add(m);
       return m;
     });
     run = (t) => {
+      dish.rotation.y = tau * ease(t);
       rings.forEach((r, i) => {
         const u = Math.max(0, Math.min(1, (t - i * 0.13) / 0.68));
         r.quaternion.copy(tilt.quaternion).invert();
@@ -270,97 +221,31 @@ export function buildModel(item) {
       });
       body.rotation.z = Math.sin(t * tau * 9) * 0.026 * Math.sin(t * Math.PI);
     };
-  } else if (motion === 'globe') {
-    const flakes = Array.from({ length: 48 }, () => block(body, box('snow', 0, 0, 0, 0.34, 0.34, 0.34)));
+  } else if (motion === 'slide') {
+    const half = body.children.length / 2;
+    const b = pivot(body, half, half * 2, 10.9, 4, 8.65),
+      a = pivot(body, 0, half, 5.1, 4, 7.35);
     run = (t) => {
-      move.rotation.z = 0.2 * Math.sin(t * tau * 5) * window(t, 0, 0.14, 0.29, 0.55);
-      flakes.forEach((f, i) => {
-        f.visible = t > 0 && t < 1;
-        f.position.set(
-          8 + 4.8 * Math.sin(i * 37 + t * 4),
-          5.9 + ((i % 7) + 0.5) * window(t, 0, 0.32, 0.33, 0.75 + (i % 5) * 0.06),
-          8 + 4.6 * Math.cos(21 * i + t * 3),
-        );
-      });
+      const stride = Math.sin(t * tau * 2) * Math.sin(t * Math.PI);
+      b.position.z = 8.65 + stride * 3;
+      a.position.z = 7.35 - stride * 3;
+      a.rotation.y = 0.23 * stride;
+      b.rotation.y = -0.23 * stride;
+      a.rotation.x = -Math.max(0, stride) * 0.35;
+      b.rotation.x = Math.min(0, stride) * 0.35;
+      move.rotation.z = 0.13 * stride;
     };
-  } else if (motion === 'yoyo') {
-    const string = rod(tilt, 'walnut', 0.21);
+  } else if (motion === 'bounce') {
     run = (t) => {
-      const k = Math.sin(t * Math.PI);
-      move.position.y = -k * 4;
-      move.rotation.z = k * tau * 2;
-      move.scale.setScalar(1 - 0.5 * k);
-      string(new V(0, 4.7 * k, 0), new V(0.01, -4 * k, 0));
-    };
-  } else {
-    const key = id === 'wind_up_helper' ? pivot(body, 30, 34, 8, 7, 13) : null;
-    const arms = motion === 'hug' ? [pivot(body, 4, 5, 13, 7, 8), pivot(body, 3, 4, 3, 7, 8)] : [];
-    const wheels =
-      motion === 'drive'
-        ? [
-            pivot(body, 19, 22, 13, 2, 12),
-            pivot(body, 16, 19, 13, 2, 4),
-            pivot(body, 13, 16, 3, 2, 12),
-            pivot(body, 10, 13, 3, 2, 4),
-          ]
-        : [];
-    run = (t) => {
-      const u = Math.sin(t * Math.PI),
-        a = t * tau,
-        b = Math.sin(a * 2) * u;
-      switch (motion) {
-        case 'rock':
-          move.rotation.x = 0.22 * b;
-          move.position.z = 2 * b;
-          break;
-        case 'swing':
-          move.rotation.x = 0.55 * b;
-          move.position.z = -center.y * Math.sin(0.55 * b);
-          move.position.y = center.y * (1 - Math.cos(0.55 * b));
-          break;
-        case 'turn':
-          move.rotation.y = ease(t) * tau;
-          break;
-        case 'key':
-          move.rotation.z = ease(t) * tau * 2;
-          break;
-        case 'hug':
-          arms.forEach((o) => (o.rotation.x = -1.52 * u));
-          move.rotation.z = 0.12 * b;
-          move.scale.setScalar(1 + 0.12 * u);
-          break;
-        case 'bounce':
-          move.position.y = 3 * Math.abs(Math.sin(a * 1.5)) * (1 - t);
-          move.scale.y = 1 - 0.12 * Math.sin(a * 3);
-          break;
-        case 'shake':
-          move.rotation.z = 0.23 * Math.sin(a * 6) * u;
-          break;
-        case 'march':
-          if (key) key.rotation.z = tau * 3 * ease(t * 2);
-          move.position.y = Math.abs(Math.sin(4 * a)) * u * 1.4;
-          move.rotation.z = 0.12 * Math.sin(4 * a) * u;
-          move.rotation.y = u * 1.1;
-          break;
-        case 'drive':
-        case 'slide':
-          move.position.x = 5 * Math.sin(a);
-          move.scale.setScalar(1 - 0.34 * u);
-          wheels.forEach((w) => (w.rotation.z = -move.position.x / 2));
-          break;
-        case 'return':
-          move.rotation.z = tau * 3 * t;
-          move.scale.setScalar(1 - 0.6 * u);
-          move.position.set(4 * Math.sin(a), 3 * u, 0);
-          break;
-        case 'shine':
-          move.scale.setScalar(1 + 0.1 * u);
-          move.rotation.y = a;
-          break;
-        default:
-          move.rotation.y = tau * ease(t);
-          move.rotation.x = 0.3 * u;
-      }
+      const jump =
+        (t < 0.62 ? 4.1 : 1.75) * Math.abs(Math.sin(Math.PI * (t < 0.62 ? t / 0.62 : (t - 0.62) / 0.38)));
+      const squash =
+        window(t, 0, 0.055, 0.055, 0.14) +
+        window(t, 0.55, 0.62, 0.62, 0.72) +
+        0.5 * window(t, 0.91, 0.965, 0.965, 1);
+      move.scale.set(1 + 0.12 * squash, 1 - 0.23 * squash, 1 + 0.12 * squash);
+      move.position.y = jump - 1.6 * squash;
+      move.rotation.z = 0.045 * jump;
     };
   }
   run(0);

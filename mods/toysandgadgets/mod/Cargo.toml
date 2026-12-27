@@ -1,0 +1,9 @@
+[package]
+name = "toysandgadgets"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Fetched by any `cargo horizon-mod` command, never committed.
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }

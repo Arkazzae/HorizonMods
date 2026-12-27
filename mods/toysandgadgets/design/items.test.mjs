@@ -2,31 +2,28 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import models from './assets/models.json' with { type: 'json' };
 import textures from './assets/textures.json' with { type: 'json' };
-import { items, extra } from './items.mjs';
-import { concepts } from './concepts.mjs';
-import { buildModel, source } from './models.mjs';
-
-test('Each catalog ID has one source and new concepts stay separate', () => {
-  assert.equal(new Set(items.map((item) => item.id)).size, 44);
-  assert.equal(items.filter((item) => item.group === 'Pomysły').length, 4);
-  assert.equal(items.filter((item) => source(item.id) === 'Ikona 2D').length, 9);
-  for (const item of items) {
-    assert.equal(!!concepts[item.id], item.group === 'Pomysły');
-    assert.equal(!!models[item.id], item.group !== 'Pomysły');
-  }
-  for (const id of extra) assert.ok(models[id].boxes.length, id);
+import { items, footwear } from './items.mjs';
+import { buildModel } from './models.mjs';
+import { boot } from './boots.mjs';
+test('Exactly eight 3D gadgets including two pairs of wearable boots', () => {
+  assert.deepEqual(
+    items.map((i) => i.id),
+    [
+      'grappling_hook',
+      'chain_grappling_hook',
+      'snow_launcher',
+      'glider',
+      'hand_sonar',
+      'ice_skates',
+      'slime_boots',
+      'musket',
+    ],
+  );
+  for (const { id } of items) assert.ok(models[id].boxes.length, id);
+  for (const id of footwear) assert.equal(models[id].boxes.length, boot(id === 'slime_boots').length * 2);
 });
-
-test('All faces and sprites have embedded PNG data', () => {
-  const blocks = {
-    ...models,
-    ...Object.fromEntries(Object.entries(concepts).map(([k, boxes]) => [k, { boxes }])),
-  };
-  for (const [id, m] of Object.entries(blocks)) {
-    if (m.sprite) {
-      assert.ok(textures[m.sprite], id);
-      continue;
-    }
+test('All faces have embedded PNG data', () => {
+  for (const [id, m] of Object.entries(models)) {
     for (const [start, end, , faces] of m.boxes) {
       assert.ok([...start, ...end].every(Number.isFinite), id);
       assert.equal(faces.length, 6);

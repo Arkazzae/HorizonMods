@@ -1,59 +1,45 @@
 # Toys & Gadgets
 
-Samodzielna plansza HTML do wyboru przedmiotów przed pracą nad modem.
-W spisie jest 40 kandydatów z MerryChristmasCraft i 4 nowe projekty.
-Z oryginału pochodzi 31 modeli bryłowych i 9 ikon. Ikony w podglądzie mają
-dodaną grubość. Animacje pokazują pomysł na ruch przedmiotu w nowym modzie.
+Eight craftable items for Horizon 26.4.1. Install the mod on both the host and the players' clients.
+The first-person models animate on their own. Installing [Better Perspective](../betterperspective)
+on a client adds hands using the player's skin and third-person arm movements.
 
-## Co już mamy
+![The musket on its own on the left and with Better Perspective on the right](../../docs/toysandgadgets.webp)
 
-| Grupa | Przedmioty |
+## Controls
+
+Use the main hand for tools. In Creative, look for the **Toys & Gadgets** tab.
+
+| Item | How to use it |
 | --- | --- |
-| Haki | Hak z liną i hak na łańcuchu |
-| Inne gadżety | Nakręcany pomocnik, śnieżkomiot, lodowa kula, lotnia, telefon z kubków, ręczny sonar, kamerton, pryzmatowa fletnia, żelkowe buty, łyżwy, grzechotka, dudnik, pas z dzwonkami |
-| Zabawki | Pluszowy miś, pajacyk z pudełka, renifer na biegunach, ołowiany żołnierzyk, klocki z literami, lalka, pozytywka, ozdobny wagonik |
-| Miniatury i zabawki do postawienia | Śnieżna kula, dziadek do orzechów, świecąca figurka, karuzela ze świecami, statek w butelce, rakieta w butelce, huśtawka, zegar z kukułką |
-| Elementy warsztatu | Kluczyk, forma odlewnicza, główki lalek, szklane oczy, puszki z farbą, zepsuta zabawka, części zabawek, koło zębate, lina z pnączaka |
+| Grappling Hook | Right-click to cast up to 24 blocks. Hold to reel at up to 10 blocks/s. |
+| Chain Grappling Hook | Cast up to 40 blocks and reel at up to 13 blocks/s. The chain stretches less. |
+| Snow Launcher | Hold right-click to fire snowballs from your inventory. A direct hit deals 3 damage. The splash slows nearby mobs for 3 seconds. |
+| Glider | Right-click in midair with at least two blocks beneath you. Look to steer, hold back to brake and sneak or right-click again to fold. |
+| Handheld Sonar | Right-click for a 10-second scan through walls within 48 blocks. It recharges in one minute. |
+| Ice Skates | Equip on your feet for 60% more speed on ice and 25% less on ordinary ground. |
+| Slime Boots | Equip to bounce on landing and prevent fall damage. |
+| Musket | Right-click to fire. Each shot uses one gunpowder and one iron nugget in Survival. Reloading takes about two seconds. |
 
-Zasięg i prędkość wyciągarki pochodzą z `mod/src/transport/src/tuning.rs`
-w MerryChristmasCraft. Pokaz HTML obejmuje wystrzał i powrót głowicy.
-Fizyka gracza, kolizje ze światem i przepisy pozostają do przeniesienia.
+With either hook, sneak to let out the line. Attack to release or jump while suspended to launch.
+Sneak with either weapon to aim. Creative players can shoot without ammunition.
 
-| Wariant | Zasięg | Zwijanie |
-| --- | ---: | ---: |
-| `grappling_hook` | 24 bloki | 10 bloków/s |
-| `chain_grappling_hook` | 40 bloków | 13 bloków/s |
+![Equipped 3D ice skates and slime boots](../../docs/toysandgadgets-boots.webp)
 
-## Pomysły
+## Build and test
 
-Jojo, proca, bumerang i nakręcane autko mają osobne modele i animacje.
-W zakładce **Pomysły** możesz je obejrzeć bez mieszania z oryginalnymi
-przedmiotami.
-
-## Podgląd
-
-Użyj Node.js 24 lub nowszego. Z katalogu repozytorium wykonaj
+Use Node.js 24 or newer and the repository's pinned Horizon toolchain. From the repository root run
 
 ```sh
-cd mods/toysandgadgets
-npm ci
-npm test
-npm run build
+npm ci --prefix mods/toysandgadgets
+tools/toysandgadgets pack
 ```
 
-Otwórz `dist/toysandgadgets.html` z głównego katalogu repozytorium
-w przeglądarce z WebGL 2. Plik działa offline. Dopisz np.
-`#chain_grappling_hook` do adresu, żeby od razu obejrzeć wybrany model.
+This tests the models and physics, checks the native package and writes
+`dist/toysandgadgets.hmod` and `dist/toysandgadgets.html`. Open the HTML directly.
+Drag to orbit, scroll to zoom, right-click or press Space to play, and use the arrow keys to switch items.
 
-- **Spis przedmiotów** pozwala wyszukać nazwę lub ID. Strzałki zmieniają przedmiot.
-- Przeciąganie obraca model. Kółko lub klawisze + i − zmieniają powiększenie.
-- PPM lub spacja uruchamia i zatrzymuje animację. **F** powiększa widok, **0** go przywraca.
-- Dźwięki haka, śnieżkomiotu i lotni pochodzą z oryginalnego projektu.
-
-## Źródła
-
-Pliki w `design/assets` zawierają bryły, tekstury i efekty dźwiękowe z MCC.
-Odwołania do waniliowych tekstur zastępują materiały z MCC. Aby odświeżyć
-dane z własnej kopii projektu, uruchom w katalogu tego modułu
-`node design/import.mjs /ścieżka/do/merrychristmascraft`. Do zwykłej
-kompilacji wystarczą pliki w repozytorium.
+The six handheld tools, their textures and sound effects come from MerryChristmasCraft.
+The wearable models and inventory pairs share the geometry in `design/boots.mjs`.
+The repository includes all inputs. To refresh the imported assets from a local checkout,
+run `node design/import.mjs /path/to/merrychristmascraft` from this module's directory.

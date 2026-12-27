@@ -1,3 +1,4 @@
+import musket from './assets/musket1.ogg';
 import * as T from 'three';
 import { items } from './items.mjs';
 import { V, buildModel, load, source } from './models.mjs';
@@ -45,20 +46,7 @@ const canvas = $('#model'),
   stage = $('#stage'),
   dialog = $('#inventory');
 const labels = ['Wszystkie', ...new Set(items.map((i) => i.group))];
-const featured = [
-  'grappling_hook',
-  'chain_grappling_hook',
-  'teddy_bear',
-  'snow_launcher',
-  'wind_up_helper',
-  'jack_in_the_box',
-  'cups_on_a_string',
-  'glider',
-];
-const shelf = [
-  ...featured.map((id) => items.find((i) => i.id === id)),
-  ...items.filter((i) => !featured.includes(i.id)),
-];
+const shelf = items;
 const filter = (k) => (k === labels[0] ? shelf : items.filter((i) => i.group === k));
 let selection = items[0],
   subset = shelf,
@@ -116,8 +104,6 @@ function frame(model, w, h, thumb = false) {
   scene.add(root);
   renderer.render(scene, camera);
   scene.remove(root);
-  if (selection.motion === 'shine' && active) canvas.style.filter = 'drop-shadow(0 0 30px #57c8f1)';
-  else canvas.style.filter = '';
 }
 function draw() {
   if (!current) return;
@@ -183,12 +169,7 @@ function select(item, write = true) {
   selection = item;
   const index = subset.indexOf(item);
   $('#position').textContent = pad(index + 1) + ' / ' + pad(subset.length);
-  $('#kind').textContent = {
-    Gadżety: 'Gadżet',
-    Zabawki: 'Zabawka',
-    Pomysły: 'Nowy pomysł',
-    Warsztat: 'Warsztat',
-  }[item.group];
+  $('#kind').textContent = item.group;
   $('#seq').textContent = 'NR ' + pad(shelf.indexOf(item) + 1);
   $('h1').textContent = item.name;
   $('h1').classList.toggle('long', item.name.length > 11);
@@ -199,7 +180,7 @@ function select(item, write = true) {
     ? stat('range', 'Zasięg', chain ? '40 bloków' : '24 bloki') +
       stat('speed', 'Zwijanie', chain ? '13 bl./s' : '10 bl./s')
     : stat('cube', 'Forma', source(item.id)) +
-      stat('pack', 'Źródło', item.group === 'Pomysły' ? 'Pomysł' : 'MCC');
+      stat('pack', 'Użycie', ['slide', 'bounce'].includes(item.motion) ? 'Załóż' : 'PPM');
   $('#play span').textContent = item.action;
   canvas.setAttribute('aria-label', item.name + ' — przeciągnij, aby obrócić model');
   $$('.tile').forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === index)));
@@ -267,7 +248,9 @@ function play() {
       ? [[0.02, flutter]]
       : motion === 'snow'
         ? [[0.32, snow]]
-        : [];
+        : motion === 'musket'
+          ? [[0.09, musket]]
+          : [];
   $('#play i').innerHTML = svg('stop');
   $('#play span').textContent = 'Zatrzymaj';
   const start = performance.now();
@@ -301,9 +284,7 @@ const query = $('#query');
 function results() {
   const q = searchKey(query.value.trim());
   const found = items.filter((i) => searchKey(i.name + ' ' + i.id + ' ' + i.group).includes(q));
-  $('#info').textContent = q
-    ? 'Znaleziono: ' + found.length
-    : '40 z MerryChristmasCraft i 4 nowe pomysły. Ikony 2D pokazujemy z dodaną grubością.';
+  $('#info').textContent = q ? 'Znaleziono: ' + found.length : '8 modeli 3D z Toys & Gadgets.';
   const panel = $('#results');
   panel.replaceChildren();
   if (!found.length) panel.textContent = 'Spróbuj innej nazwy lub ID.';

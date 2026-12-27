@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+cd mods/toysandgadgets
+case ${1:-pack} in
+  pack|test) ;;
+  *) echo "usage: tools/toysandgadgets [test|pack]" >&2; exit 2 ;;
+esac
+npm test
+npm run build
+node design/game.mjs
+cd mod
+cargo +1.99.1 horizon-mod build
+file=target/horizon-mod/toysandgadgets.hmod
+cargo +1.99.1 horizon-mod check "$file"
+cargo +1.99.1 test --lib --locked
+if [[ ${1:-pack} == pack ]]; then
+  mkdir -p "$repo/dist"
+  cp "$file" "$repo/dist/"
+fi
