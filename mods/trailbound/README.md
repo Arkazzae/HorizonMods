@@ -28,10 +28,14 @@ the chalk icon or name, then pick a stick. You can draw with several colors
 before saving. Each color appears once, even if you have several sticks.
 A regular right-click in the world replaces the drawing with a preset.
 
-Open **Options → Mods → Trailbound → Config** to set the chalk width
-(1–3 pixels), change the canvas size, show a grid or hide the mouse hints.
-These settings are saved per client. Changing the canvas size only changes
-the preview.
+Chalk picks up the color of the surface underneath. Ordinary chalk dims
+at night and in caves. Glow chalk stays bright in the dark.
+
+In **Options → Mods → Trailbound → Config**, adjust **Chalk opacity**
+from 50% to 100% (default 85%). You can also set the stroke width
+(1–3 pixels), resize the preview, show a grid or hide the mouse hints.
+These settings affect your view of new and existing drawings. Other players
+can choose their own settings.
 
 ![Six carried chalk colors above a drawing of mountains, pines and a stream on a sign](../../docs/trailbound-chalk.png)
 

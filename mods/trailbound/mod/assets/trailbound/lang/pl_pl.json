@@ -58,6 +58,7 @@
   "setting.trailbound.small": "Mały",
   "setting.trailbound.normal": "Normalny",
   "setting.trailbound.large": "Duży",
+  "setting.trailbound.opacity": "Krycie kredy (%)",
   "setting.trailbound.grid": "Siatka rysowania",
   "setting.trailbound.hints": "Podpowiedzi przy rysowaniu",
   "key.trailbound.pack": "Otwórz lub zdejmij plecak",

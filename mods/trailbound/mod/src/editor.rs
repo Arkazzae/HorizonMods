@@ -10,7 +10,7 @@ use std::sync::Mutex;
 type Rect = [f32; 4];
 type Point = [f32; 2];
 
-pub fn settings() -> [SettingSpec; 4] {
+pub fn settings() -> [SettingSpec; 5] {
     let label = |key| format!("setting.trailbound.{key}");
     [
         SettingSpec::choice(
@@ -24,6 +24,14 @@ pub fn settings() -> [SettingSpec; 4] {
             label("size"),
             ["small", "normal", "large"].map(label),
             1,
+        ),
+        SettingSpec::range(
+            "opacity",
+            label("opacity"),
+            50.,
+            100.,
+            5.,
+            chalk::DEFAULT_OPACITY,
         ),
         SettingSpec::toggle("grid", label("grid"), false),
         SettingSpec::toggle("hints", label("hints"), true),
@@ -401,6 +409,7 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) {
     d.fill([0., 0., sw, sh], 0x8308060b);
     header(host, d, &mut b, mouse);
     surface(d, b.layout.pad, b.page.kind >= 3);
+    let alpha = chalk::opacity(host);
     b.page.runs(|u, v, n, c| {
         d.fill(
             [
@@ -409,7 +418,7 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) {
                 n as f32 * unit,
                 unit,
             ],
-            COLORS[c as usize],
+            chalk::pigment(c, alpha, 15),
         )
     });
     if b.options.grid && unit >= 2. {

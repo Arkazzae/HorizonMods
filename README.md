@@ -29,6 +29,10 @@ mixer. Changes in these menus update the corresponding TOML file. To edit it
 by hand, close the game first. Choice numbers start at zero and colors use
 quoted hex values such as `"#f4efe2"`.
 
+Trailbound saves your chalk preferences in Horizon. Open **Options → Mods →
+Trailbound → Config** to change opacity, stroke width, preview size, grid
+and hints.
+
 Skyreach shader controls stay in **Video Settings → Shaders**. The host sets
 the [voice port](mods/voxtrail#voice-port) separately in `config/voxtrail/voice-server.toml`.
 

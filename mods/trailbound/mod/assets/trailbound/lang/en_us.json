@@ -58,6 +58,7 @@
   "setting.trailbound.small": "Small",
   "setting.trailbound.normal": "Normal",
   "setting.trailbound.large": "Large",
+  "setting.trailbound.opacity": "Chalk opacity (%)",
   "setting.trailbound.grid": "Drawing grid",
   "setting.trailbound.hints": "Drawing tips",
   "key.trailbound.pack": "Open or remove backpack",

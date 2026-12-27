@@ -9,7 +9,7 @@ use std::sync::{
 };
 
 pub const COLORS: [u32; 7] = [
-    0, 0xfff3f5f7, 0xffed6054, 0xffffd247, 0xff69ce6b, 0xff5caaf2, 0xff9affed,
+    0, 0xfff1e9d8, 0xffde6855, 0xfff0c25e, 0xff91b765, 0xff719fca, 0xff8ce5d2,
 ];
 pub const INKS: [&str; 6] = [
     "white_chalk",
@@ -19,6 +19,30 @@ pub const INKS: [&str; 6] = [
     "blue_chalk",
     "glow_chalk",
 ];
+const GLOW: u8 = 6;
+pub const DEFAULT_OPACITY: f64 = 85.;
+pub fn opacity(h: &dyn ClientHost) -> u8 {
+    (h.setting_f64("opacity").unwrap_or(DEFAULT_OPACITY) * 255. / 100.).round() as u8
+}
+
+// WorldQuad uses unlit ARGB. Shade ordinary pigments and the sign backing
+// with local light, leaving glow ink legible even underground.
+fn shade(argb: u32, light: u8) -> u32 {
+    let [a, r, g, b] = argb.to_be_bytes();
+    // Leave a faint trace in darkness and reach the original color at light 15.
+    let scale = 30 + 15 * u16::from(light);
+    let channel = |v: u8| ((u16::from(v) * scale + 127) / 255) as u8;
+    u32::from_be_bytes([a, channel(r), channel(g), channel(b)])
+}
+pub fn pigment(ink: u8, alpha: u8, light: u8) -> u32 {
+    let color = (COLORS[ink as usize] & 0x00ff_ffff) | (u32::from(alpha) << 24);
+    if ink == GLOW {
+        color
+    } else {
+        shade(color, light)
+    }
+}
+
 pub fn color(name: &str) -> Option<u8> {
     INKS.iter().position(|v| *v == name).map(|i| i as u8 + 1)
 }
@@ -588,7 +612,17 @@ fn point(site: &Surface, u: f64, v: f64) -> [f64; 3] {
     c[2] += n[2] * depth - n[0] * x;
     c
 }
-fn geometry(m: &Mark) -> Vec<WorldQuad> {
+// Full blocks store light outside the clicked face. Signs are non-solid
+// and receive light in their own cell, including wall-mounted arrows.
+fn light_cell(site: &Surface) -> Pos {
+    if site.kind >= 3 {
+        site.pos
+    } else {
+        let n = NORMALS[site.face as usize];
+        std::array::from_fn(|i| site.pos[i] + n[i])
+    }
+}
+fn geometry(m: &Mark, alpha: u8, light: u8) -> Vec<WorldQuad> {
     let mut quads = vec![];
     let (w, h) = m.page.size();
     let mut rect = |x: usize, y: usize, width: usize, height: usize, col| {
@@ -604,14 +638,22 @@ fn geometry(m: &Mark) -> Vec<WorldQuad> {
     // Replace the sign's printed motif with wood before applying freehand strokes.
     if m.site.kind >= 3 {
         for i in 0..6 {
-            rect(0, i * 5, w, 5, [0xff805333, 0xff734527, 0xff633f26][i % 3]);
+            rect(
+                0,
+                i * 5,
+                w,
+                5,
+                shade([0xff805333, 0xff734527, 0xff633f26][i % 3], light),
+            );
         }
     }
     m.page
-        .runs(|x, y, len, c| rect(x, y, len, 1, COLORS[c as usize]));
+        .runs(|x, y, len, c| rect(x, y, len, 1, pigment(c, alpha, light)));
     quads
 }
 struct Visible {
+    alpha: u8,
+    light: u8,
     mark: Mark,
     quads: Vec<WorldQuad>,
 }
@@ -620,7 +662,7 @@ pub fn reset() {
     lock(&VISIBLE).clear()
 }
 pub fn client(h: &dyn ClientHost) {
-    let Some(cam) = h.camera() else {
+    let (Some(cam), Some(level)) = (h.camera(), h.client_session().client_level()) else {
         reset();
         return;
     };
@@ -628,6 +670,8 @@ pub fn client(h: &dyn ClientHost) {
         reset();
         return;
     };
+    let alpha = opacity(h);
+    let darken = level.get_sky_darken(h).unwrap_or(0);
     let mut next = Vec::new();
     let mut prev = lock(&VISIBLE);
     for row in rows.iter().flatten() {
@@ -635,12 +679,20 @@ pub fn client(h: &dyn ClientHost) {
             if distance(cam.position, m.site.center()) > 48. {
                 continue;
             }
-            let old = prev.iter().position(|v| v.mark == *m);
+            let cell = light_cell(&m.site);
+            let block = level.brightness(h, LightLayer::Block, cell).unwrap_or(0);
+            let sky = level.brightness(h, LightLayer::Sky, cell).unwrap_or(0);
+            let light = block.max(sky - darken).clamp(0, 15) as u8;
+            let old = prev
+                .iter()
+                .position(|v| v.light == light && v.alpha == alpha && v.mark == *m);
             next.push(match old {
                 Some(i) => prev.swap_remove(i),
                 None => Visible {
                     mark: m.clone(),
-                    quads: geometry(m),
+                    light,
+                    alpha,
+                    quads: geometry(m, alpha, light),
                 },
             })
         }
@@ -707,6 +759,33 @@ mod tests {
         assert!(decode(&bytes[..bytes.len() - 1]).is_none());
     }
     #[test]
+    fn chalk_blends_without_dimming_glow_or_revealing_the_printed_sign() {
+        for ink in 1..=5 {
+            assert_eq!(pigment(ink, 255, 15), COLORS[ink as usize]);
+            assert_eq!(pigment(ink, 204, 8) >> 24, 204);
+            assert!(pigment(ink, 204, 4) < pigment(ink, 204, 15));
+        }
+        assert_eq!(pigment(6, 204, 0), pigment(6, 204, 15));
+        let mut m = sample(2);
+        m.page = Page::blank(3, 5);
+        m.page.stamp(2, 0);
+        m.site.kind = 3;
+        let quads = geometry(&m, 204, 9);
+        assert!(quads[..6].iter().all(|q| q.color >> 24 == 255));
+        assert!(quads[6..].iter().all(|q| q.color >> 24 == 204));
+        assert_eq!(light_cell(&m.site), m.site.pos);
+    }
+    #[test]
+    fn sample_light_outside_each_block_face() {
+        for (face, normal) in NORMALS.iter().enumerate() {
+            let site = sample(face as u8).site;
+            assert_eq!(
+                light_cell(&site),
+                std::array::from_fn(|i| site.pos[i] + normal[i])
+            );
+        }
+    }
+    #[test]
     fn wire_round_trip_and_sign_bounds() {
         let mut m = sample(2);
         m.site.kind = 3;
@@ -716,7 +795,7 @@ mod tests {
         let wire = encode_payload(&m.page, 4096).unwrap();
         assert_eq!(decode_payload::<Page>(&wire).unwrap(), m.page);
         assert!(decode_payload::<Page>(&wire[1..]).is_err());
-        assert!(geometry(&m).len() > 6);
+        assert!(geometry(&m, 204, 15).len() > 6);
         let [x, y, z] = point(&m.site, 0.5, 0.5);
         assert_eq!((x, y), (-0.625, 50.5625));
         assert!((z + 16.247).abs() < 0.00001);
