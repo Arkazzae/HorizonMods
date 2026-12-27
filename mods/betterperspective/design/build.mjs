@@ -1,6 +1,7 @@
 import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {pose,duration,useStart,ease,clamp} from './motion.mjs';
+import {catches,fillet} from './fish.mjs';
 import {catalog} from '../../christmasfestivities/design/catalog.mjs';
 import {mealPose,pickup} from '../../christmasfestivities/design/meals.mjs';
 import {offset,mouth,mix} from '../../christmasfestivities/design/snacks.mjs';
@@ -15,7 +16,7 @@ const models=[],textures=new Set(),meals=[];
 const third=root+'assets/minecraft/items/';
 mkdirSync(third,{recursive:true});
 const foods=catalog.filter(i=>i.style!=='cake');
-foods.push({id:'blind_fish',owner:'angler',part:'caveFish',style:'snack',kind:'eat',seconds:1.6});
+for(const fish of catches)foods.push({...fish,owner:'angler',part:'caveFish',style:'snack',kind:'eat',seconds:1.6});
 for(const dir of ['models','textures']){
   const path=assets+dir+(dir==='models'?'/meal/':'/block/meal/');
   rmSync(path,{recursive:true,force:true});
@@ -30,8 +31,11 @@ function model(id,boxes,display){
     textures.add(name);
   }
   if(display)mesh.display=display;
+  return save(id,mesh);
+}
+function save(id,mesh){
   writeFileSync(assets+'models/meal/'+id+'.json',JSON.stringify(mesh));
-  if(display)return ns+':meal/'+id;
+  if(mesh.display)return ns+':meal/'+id;
   return models.push(ns+':meal/'+id)-1;
 }
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
@@ -43,6 +47,13 @@ const placed=(boxes,center,scale=1)=>boxes.map(row=>[
 function parts(item){
   const {id,part:k,style}=item;
   const make=(key,boxes)=>model(id+'_'+key,boxes);
+  if(item.owner==='angler'){
+    const {png,stages}=fillet(item);
+    writeFileSync(assets+'textures/block/meal/angler_'+id+'.png',png);
+    textures.add('angler_'+id);
+    const pieces=stages.map((mesh,n)=>save('angler_'+id+'_'+n,mesh));
+    return (p,m)=>[pieces[m.bitten]];
+  }
   if(style==='snack'){
     const stages=[0,1,2].map(n=>make(n,shapes[k+'_'+n]));
     if(k==='fish')stages.push(make(3,shapes.fish_3));
@@ -161,6 +172,7 @@ for(const item of foods){
     ',frames:&[\n'+frames.join(',\n')+'\n] }');
 }
 for(const name of textures){
+  if(name.startsWith('angler_'))continue;
   const mat=name.startsWith('tone_')?'pixel_'+String.fromCharCode(Number(name.slice(5))):name;
   const pixels=mat==='pane'?null:swatch(mat);
   const bytes=mat==='pane'?glassPane():pixels?texturePng([pixels]):

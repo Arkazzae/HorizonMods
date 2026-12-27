@@ -1,6 +1,7 @@
 use mod_api::*;
 mod client_config;
 mod meals;
+mod offer;
 mod orbit;
 const ID: &str = "betterperspective";
 fn settings() -> Vec<SettingSpec> {
@@ -25,6 +26,7 @@ impl Hooks for Perspective {
     }
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
         client_config::init(host, ID, settings);
+        offer::tick();
         orbit::tick(host);
     }
     fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
@@ -36,13 +38,21 @@ impl Hooks for Perspective {
         e: &mut ClientClickInputEvent,
     ) -> Option<ClickInput> {
         let c = e.vanilla;
+        let offering = c.use_clicks > 0 && offer::interact(host);
         if c.attack_clicks > 0
             || c.attack_down
+            || offering
             || ((c.use_clicks > 0 || c.use_down) && !meals::eating(host))
         {
             orbit::aim(host)
         }
         None
+    }
+    fn right_click_item(&self, host: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
+        if let HostSide::Client(host) = host {
+            offer::item(host, e);
+        }
+        Flow::Continue
     }
     fn camera_roll(&self, host: &dyn ClientHost, e: &mut CameraRollEvent) {
         orbit::roll(host, e)
@@ -92,6 +102,7 @@ impl Hooks for Perspective {
         host: &mut dyn ClientHost,
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
+        offer::clear();
         orbit::stop(host)
     }
 }

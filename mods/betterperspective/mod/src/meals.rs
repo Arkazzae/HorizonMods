@@ -1,3 +1,4 @@
+use crate::offer::{self, Action};
 use mod_api::*;
 use std::sync::Mutex;
 
@@ -131,12 +132,65 @@ impl Meal {
         }
     }
 }
+fn gesture_hand(
+    host: &dyn ClientHost,
+    e: &mut RenderHandEvent<'_, '_>,
+    g: offer::Gesture,
+    amount: f32,
+) -> Flow {
+    let Some((skin, slim)) = host.local_player_arm_skin() else {
+        return Flow::Continue;
+    };
+    let mut cache = assets();
+    if cache.arms.as_ref().is_none_or(|(s, _)| slim != *s) {
+        cache.arms = arms(host, slim).map(|pair| (slim, pair));
+    }
+    let Some((_, arms)) = &cache.arms else {
+        return Flow::Continue;
+    };
+    let side = if right(host, g.hand) { 1. } else { -1. };
+    let at = g.action.wrist(amount, side);
+    let id = g.stack.item().id(host).to_string();
+    let (lift, size, pitch) = match g.action {
+        Action::Whistle => (0.03, 0.44, 12. - 25. * amount),
+        Action::SetDown => (0.02, 0.45, 12.),
+        Action::Offer if id == "snowbound:dog_food" => (0.04, 0.37, 8.),
+        Action::Offer if id.starts_with("angler:") => (0.065, 0.19, 7.),
+        Action::Offer => (0.065, 0.31, 7.),
+    };
+    let draw = &mut *e.draw;
+    draw.push();
+    draw.translate([at[0], at[1] + lift, at[2] - 0.055]);
+    draw.rotate_about(Y, side * (15. - 12. * amount), ZERO);
+    draw.rotate_about(X, pitch, ZERO);
+    draw.scale([size; 3]);
+    let drawn = draw.item(
+        &g.stack,
+        ItemDisplayContext::None,
+        None,
+        e.render.player_entity_id,
+    );
+    draw.pop();
+    if !drawn {
+        return Flow::Continue;
+    }
+    Wrist::new(at, side).draw(draw, skin, &arms[usize::from(side < 0.)], slim, side);
+    Flow::Cancel
+}
+
 pub fn hand(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
     if !host.setting_bool("meals").unwrap_or(true) {
         return Flow::Continue;
     }
     let h = &e.render;
     let active = host.local_item_use();
+    if active.is_none()
+        && let Some((g, amount)) = offer::frame(h.partial)
+        && g.hand == h.hand
+        && h.stack.is_none_or(|s| s.item() == g.stack.item())
+    {
+        return gesture_hand(host, e, g, amount);
+    }
     if let Some(u) = active
         && u.hand != h.hand
         && host
@@ -271,12 +325,51 @@ fn pickup(t: f32) -> Vec3f {
     [1.65 - 0.7 * close, 5.6 - 4.25 * close, 4.2 - 2.6 * close]
 }
 
+fn gesture_body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
+    let Some((g, amount)) = offer::frame(e.player.partial) else {
+        return;
+    };
+    if host
+        .local_held_stack(g.hand)
+        .is_some_and(|s| s.item() != g.stack.item())
+    {
+        return;
+    }
+    let side = if right(host, g.hand) { 1. } else { -1. };
+    let part = if side > 0. {
+        HumanoidPart::RightArm
+    } else {
+        HumanoidPart::LeftArm
+    };
+    let (Some(mut arm), Some(head)) = (e.pose.get(part), e.pose.get(HumanoidPart::Head)) else {
+        return;
+    };
+    let slim = host.local_player_arm_skin().is_some_and(|(_, slim)| slim);
+    let target = match g.action {
+        Action::Whistle => {
+            let [x, y, z] = mouth(head);
+            [x - side - arm.x, y + 0.6 - arm.y, z - 1. - arm.z]
+        }
+        Action::SetDown => [side * 1.5, 6.5, -8.],
+        Action::Offer => {
+            let (sin, cos) = head.x_rot.clamp(-0.4, 1.1).sin_cos();
+            [side * 2.7, 1. + 9. * sin, -9. * cos]
+        }
+    };
+    let [pitch, yaw, bend] = reach(target, side, slim, [5., 3.]);
+    arm.x_rot += (pitch - arm.x_rot) * amount;
+    arm.y_rot += (yaw - arm.y_rot) * amount;
+    arm.z_rot *= 1. - amount;
+    let _ = e.pose.set(part, arm);
+    let _ = e.pose.set_bend(part, 0., bend * amount);
+}
+
 pub fn body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     if !e.who.local || !host.setting_bool("meals").unwrap_or(true) {
         return;
     }
     let Some(u) = host.local_item_use() else {
-        return;
+        return gesture_body(host, e);
     };
     let Some(meal) = host
         .local_item_in_use()
@@ -424,6 +517,28 @@ mod tests {
                 );
                 assert!(f[12] > 0);
             }
+        }
+    }
+    #[test]
+    fn all_angler_catches_have_three_distinct_bite_models() {
+        let fish: Vec<_> = MEALS
+            .iter()
+            .filter(|m| m.id.starts_with("angler:"))
+            .collect();
+        assert_eq!(fish.len(), 29);
+        for m in fish {
+            let mut pieces: Vec<_> = m
+                .frames
+                .iter()
+                .filter_map(|f| usize::try_from(f[0]).ok())
+                .collect();
+            pieces.dedup();
+            assert_eq!(pieces.len(), 3);
+            for (n, i) in pieces.into_iter().enumerate() {
+                let id = m.id.strip_prefix("angler:").unwrap();
+                assert_eq!(MODELS[i], format!("betterperspective:meal/angler_{id}_{n}"));
+            }
+            assert_eq!(m.frames[60][0], -1);
         }
     }
     #[test]

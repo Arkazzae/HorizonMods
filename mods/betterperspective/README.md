@@ -38,7 +38,9 @@ meal. The held model stays whole in third person.
 | --- | --- |
 | ![Both hands holding a bowl of borscht in the kitchen](../../docs/betterperspective-borscht.webp) | ![A player lifting a dumpling from a plate to their mouth](../../docs/betterperspective-pierogi.webp) |
 
-The mod recognizes 43 vanilla items, 26 from Food & Festivities and the blind fish from Angler. Angler owns the held models of vanilla fish.
+The mod recognizes 43 vanilla items, 26 from Food & Festivities and all
+29 edible [Angler](../angler) catches. Each catch keeps its Angler shape
+and markings through three bites. Angler owns the held models of vanilla fish.
 Cake stays a placed block. Drinkable potions share a blue bottle in
 first person and keep the game's tint in third person. Other vanilla
 food and drink models use a third-person display override. Inventory
@@ -47,12 +49,23 @@ that replace the same item definitions can affect this selection.
 The animation switch controls hand and body motion. The third-person
 models remain part of the resource pack.
 
+## Feeding and equipment
+
+Use food on a compatible animal in [Christmas Friends & Foes](../christmasfriends)
+or [Snowbound](../snowbound) to extend the hand towards it. Equipping a husky
+harness or reindeer saddle uses the same motion. A whistle or echo horn lifts
+to the mouth and a sled lowers towards the ground. These gestures follow the
+local player in first and third person and share the meal animation toggle.
+They show an attempt. The server still checks ownership, distance and feeding
+cooldowns. No companion mod is required for the vanilla animations.
+
 ## Build and test
 
 Use Minecraft 26.4.1 on Horizon nightly-2026-12-25-0342a42, Rust 1.99.1,
 cargo-horizon-mod and Node.js 24 or newer. From the repository root run
 
 ```sh
+node --test mods/betterperspective/design/fish.test.mjs
 tools/betterperspective test
 tools/betterperspective pack
 ```
