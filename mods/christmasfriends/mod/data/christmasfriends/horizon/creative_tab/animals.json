@@ -1,0 +1,26 @@
+{
+  "title": "itemGroup.christmasfriends",
+  "icon": "christmasfriends:penguin_spawn_egg",
+  "items": [
+    "christmasfriends:penguin_spawn_egg",
+    "christmasfriends:wicked_snowman_spawn_egg",
+    "christmasfriends:candle_bee_spawn_egg",
+    "christmasfriends:seal_spawn_egg",
+    "christmasfriends:frostbite_spawn_egg",
+    "christmasfriends:muskox_spawn_egg",
+    "christmasfriends:ptarmigan_spawn_egg",
+    "christmasfriends:icicle_lurker_spawn_egg",
+    "christmasfriends:vine_snatcher_spawn_egg",
+    "christmasfriends:echo_bat_spawn_egg",
+    "christmasfriends:quiet_one_spawn_egg",
+    "christmasfriends:sulfur_salamander_spawn_egg",
+    "christmasfriends:narwhal_spawn_egg",
+    "christmasfriends:jellyfish_spawn_egg",
+    "christmasfriends:fennec_spawn_egg",
+    "christmasfriends:scorpion_spawn_egg",
+    "christmasfriends:capybara_spawn_egg",
+    "christmasfriends:thieving_monkey_spawn_egg",
+    "christmasfriends:feathered_raptor_spawn_egg",
+    "christmasfriends:giant_centipede_spawn_egg"
+  ]
+}

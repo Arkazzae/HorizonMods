@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 1.22,
+  "height": 1.58,
+  "attributes": {
+    "minecraft:max_health": 30,
+    "minecraft:movement_speed": 0.1801,
+    "minecraft:follow_range": 16,
+    "minecraft:knockback_resistance": 0.6,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "christmasfriends:entity.muskox.ambient",
+    "hurt": "christmasfriends:entity.muskox.hurt",
+    "death": "christmasfriends:entity.muskox.death",
+    "step": "christmasfriends:entity.muskox.step"
+  },
+  "shadow_radius": 0.7564,
+  "allowed_in_peaceful": true
+}

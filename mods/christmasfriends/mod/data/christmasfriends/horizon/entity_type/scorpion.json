@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:zombie",
+  "width": 0.95,
+  "height": 0.66,
+  "attributes": {
+    "minecraft:max_health": 24,
+    "minecraft:movement_speed": 0.1801,
+    "minecraft:follow_range": 12,
+    "minecraft:knockback_resistance": 0.4,
+    "minecraft:attack_damage": 4
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "christmasfriends:entity.scorpion.hurt",
+    "death": "christmasfriends:entity.scorpion.death",
+    "step": "minecraft:entity.spider.step"
+  },
+  "shadow_radius": 0.589,
+  "allowed_in_peaceful": false
+}

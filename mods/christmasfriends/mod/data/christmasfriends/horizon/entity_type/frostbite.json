@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:zombie",
+  "width": 0.68,
+  "height": 1.88,
+  "attributes": {
+    "minecraft:max_health": 20,
+    "minecraft:movement_speed": 0.2298,
+    "minecraft:follow_range": 16,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 3
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.stray.ambient",
+    "hurt": "minecraft:entity.stray.hurt",
+    "death": "minecraft:entity.stray.death",
+    "step": "minecraft:entity.stray.step"
+  },
+  "shadow_radius": 0.42160000000000003,
+  "allowed_in_peaceful": false
+}

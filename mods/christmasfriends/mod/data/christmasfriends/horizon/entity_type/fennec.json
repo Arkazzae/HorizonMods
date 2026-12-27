@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.51,
+  "height": 0.64,
+  "attributes": {
+    "minecraft:max_health": 10,
+    "minecraft:movement_speed": 0.2042,
+    "minecraft:follow_range": 14,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "minecraft:entity.fox.ambient",
+    "hurt": "minecraft:entity.fox.hurt",
+    "death": "minecraft:entity.fox.death",
+    "step": "minecraft:block.sand.step"
+  },
+  "shadow_radius": 0.3162,
+  "allowed_in_peaceful": true
+}
