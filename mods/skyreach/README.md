@@ -555,6 +555,7 @@ Build a pool with one dry block for a redstone torch.
 ```mcfunction
 fill -7 169 -7 7 179 11 minecraft:white_concrete
 fill -6 171 -6 6 176 4 minecraft:air
+fill 5 171 -6 5 176 4 minecraft:white_concrete
 fill -5 170 -4 4 170 3 minecraft:water
 setblock 1 170 1 minecraft:white_concrete
 setblock 1 171 1 minecraft:redstone_torch
@@ -583,6 +584,34 @@ The red light should reach the left corner and fade smoothly. A soft
 shadow under the island is expected with ray tracing. The check measures
 the red channel minus green in the corner and along two strips, so a sharp
 edge cannot hide in the average colour of the whole pool.
+
+### Steady lights and flames
+
+Use the pool camera at midnight. Reset the room and put a single light
+on the dry floor.
+
+```mcfunction
+fill -7 169 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill 5 171 -6 5 176 4 minecraft:white_concrete
+setblock 1 171 1 minecraft:sea_lantern
+```
+
+With **Light from the lamps' side** on and **Less flashing** off, wait
+three seconds and run
+`horizon-ctl export start sea_lantern --size 640x360 --fps 30 --frames 324`.
+After each export finishes, replace the light and repeat with the block
+name as the export name. Use `glowstone`, `redstone_torch`, `torch` and
+`soul_lantern`. Run
+`python3 mods/skyreach/shaders/tools/check_lamp_pulse.py /path/to/exports`.
+Repeat with ray tracing on.
+
+The first three sources should hold steady. With a torch or soul lantern,
+the left wall and floor should brighten together. Each flame has a phase
+based on its block position. Nearby flames contribute in proportion to
+the light that gets past obstacles. Outside the local grid the light
+stays steady. Regular lanterns share a material with glowstone and lit
+redstone lamps, so they also stay steady.
 
 ### Walking between two lamps
 

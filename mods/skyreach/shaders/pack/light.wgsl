@@ -54,9 +54,9 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 
 // The first plane stores visible light. The second stores the sum of its
 // directions and the weight that solid blocks intercepted. The other
-// planes hold the nearest emitter, reflected lamp light, absorbed lamp
-// RGB with open-cell weight in alpha, direct sky absorption and
-// the diffuse cast and reflected light from stained glass.
+// planes hold the nearest emitter, reflected lamp light with flame
+// variation in alpha, absorbed lamp RGB with open-cell weight in alpha,
+// direct sky absorption and the diffuse light from stained glass.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
@@ -210,14 +210,13 @@ fn lamp_pool(level: f32) -> f32 {
     return mix(low, pow(level, 0.9), climate[C_SURFACE].x) * lamp_falloff(level, climate[C_SURFACE].y);
 }
 
-// How bright flames are now.
-fn lamp_strength(position: vec3<f32>) -> f32 {
-    let flicker = 0.96 + 0.04 * sin(frame.time * 2.1 + (position.x + frame.camera_position.x) * 0.3);
-    return select(flicker, 1.0, reduced_flashing) * climate[C_SURFACE].w;
+// Keep the mean intensity of the old pulse for steady light sources.
+fn lamp_strength(flicker: f32) -> f32 {
+    return select(0.96 + 0.04 * flicker, 1.0, reduced_flashing) * climate[C_SURFACE].w;
 }
 
 fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
-    return lamp_light_of(position, level, NO_SOURCE);
+    return lamp_light_of(position, level, NO_SOURCE) * lamp_strength(0.0);
 }
 
 fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<f32> {
@@ -228,7 +227,7 @@ fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<
     // The engine colour grid crosses walls. Prefer a visible emitter whose
     // distance fits the local light level, even beside a brighter hidden one.
     let hue = mix(around.rgb, source.color, source.share);
-    return lamp_hue(hue, max(around.a, source.share)) * lamp_pool(level) * lamp_strength(position);
+    return lamp_hue(hue, max(around.a, source.share)) * lamp_pool(level);
 }
 
 // The light of the lamps on a surface: with rays the lamps it sees and a rest that comes round the corner from the walls,
@@ -238,6 +237,7 @@ const LAMP_REST: f32 = 0.34;
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>, probe: vec4<f32>, absorbed: vec3<f32>) -> vec3<f32> {
     var bounce = vec3<f32>(0.0);
     var glass = vec3<f32>(1.0);
+    var flicker = 0.0;
     var power_in_range = level > 0.0 || block_light_color(position).a > 0.0;
     if lamp_relief && probe.w > 0.0 {
         if !power_in_range {
@@ -247,7 +247,9 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
             let energy = local_sample(probe.xyz, 0.0).rgb;
             glass -= probe.w * colored_lamps * saturate(absorbed / max(energy, vec3<f32>(0.002)));
         }
-        let illumination = local_sample(probe.xyz, 600.0).rgb;
+        let reflected = local_sample(probe.xyz, 600.0);
+        let illumination = reflected.rgb;
+        flicker = reflected.a * probe.w;
         let power = max(illumination.r, max(illumination.g, illumination.b));
         bounce = mix(FLAME * power, illumination, colored_lamps) * probe.w * climate[C_SURFACE].w;
     }
@@ -277,9 +279,9 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
         let rest = indirect * LAMP_REST * mix(shade, 1.0, 0.5);
         // Where it is bright already, what the walls add hardly shows.
         let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
-        light = mix(light, (rays.direct + rest * (1.0 - 0.6 * bright)) * lamp_strength(position), traced);
+        light = mix(light, rays.direct + rest * (1.0 - 0.6 * bright), traced);
     }
-    return light * glass + bounce;
+    return light * lamp_strength(flicker) * glass + bounce;
 }
 
 // 1 in the light, 0 in the shadow. The edge is sharp where a thing touches its shadow and gets wider with the distance

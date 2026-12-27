@@ -382,6 +382,7 @@ fn compute(input: ComputeInput) {
     var direction = vec4<f32>(0.0);
     var closest = vec4<f32>(0.0);
     var strongest = 0.0;
+    var flicker = 0.0;
     let base = bin_start(pos / 8);
     var bounce = vec3<f32>(0.0);
     let first = block_at(start);
@@ -408,6 +409,12 @@ fn compute(input: ComputeInput) {
             if w > strongest {
                 closest = vec4<f32>(vec3<f32>(delta + pos) + 0.5, f32(id));
                 strongest = w;
+            }
+            // Only confirmed flames fluctuate. Each torch has one phase
+            // across all surfaces, even when the camera crosses a bin.
+            if !reduced_flashing && (id == M_TORCH || id == M_SOUL_LANTERN) {
+                let cell = local_corner() + vec3<f32>(pos + delta);
+                flicker += w * sin(frame.time * 2.1 + 6.2831853 * hash31(cell));
             }
             let color = local_tint(id);
             light += vec4<f32>(color, 1.0) * w;
@@ -441,7 +448,7 @@ fn compute(input: ComputeInput) {
     textureStore(local_light, texel + vec2<i32>(0, 1200), scatter);
     textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
     textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, f32(mask != 255u)));
-    textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, 0.0));
+    textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, flicker / max(light.a, 0.0001)));
     textureStore(local_light, texel + vec2<i32>(0, 400), closest);
     textureStore(local_light, texel, light);
     textureStore(local_light, texel + vec2<i32>(0, 200), direction);
