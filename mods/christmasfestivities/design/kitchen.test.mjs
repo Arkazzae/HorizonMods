@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {catalog} from './catalog.mjs';
-import {stations} from './recipes.mjs';
-import {blocks,tiles} from './blocks.mjs';
+import {stations,gathering,futureFish,stationFor} from './recipes.mjs';
+import {blocks,tiles,palmLayout} from './blocks.mjs';
 import {shapes} from './food/shapes.mjs';
 
 async function loadModels(){
@@ -18,13 +18,47 @@ async function loadModels(){
 
 test('each kitchen result leads to one existing food animation',()=>{
   const results=stations.flatMap(s=>s.recipes);
-  assert.equal(new Set(results.map(r=>r.id)).size,8);
+  const ids=[...results.map(r=>r.id),...Object.keys(gathering),...futureFish];
+  assert.deepEqual(ids.sort(),catalog.map(item=>item.id).sort());
   for(const recipe of results){
     assert.equal(catalog.filter(item=>item.id===recipe.id).length,1);
-    assert.ok(recipe.ingredients.length&&recipe.source);
+    assert.ok(recipe.source);
+    if(recipe.id!=='dates')assert.ok(recipe.ingredients.length);
+    for(const {name,count,how,link} of recipe.ingredients){
+      assert.ok(name&&how&&count>0);
+      if(link)assert.ok(link!==recipe.id&&stationFor(link));
+    }
   }
   assert.ok(results.some(r=>r.id==='dried_fruit_compote'));
   assert.ok(results.some(r=>r.id==='dates'));
+});
+
+test('one upright trunk supports the crown and four harvestable clusters',()=>{
+  const cells=new Map();
+  for(const [id,x,y,z] of palmLayout){
+    assert.ok(blocks[id]&&[x,y,z].every(Number.isInteger));
+    cells.set([x,y,z].join(),id);
+  }
+  assert.equal(cells.size,palmLayout.length);
+  const clusters=palmLayout.filter(([id])=>id==='cluster');
+  assert.equal(clusters.length,4);
+  for(const [,x,y,z] of clusters)assert.equal(cells.get([x,y+1,z].join()),'leaves');
+  assert.equal(palmLayout.filter(([id])=>id==='trunk').length,6);
+  for(let y=0;y<6;y++)assert.equal(cells.get([0,y,0].join()),'trunk');
+  assert.equal(cells.get('0,6,0'),'leaves');
+  assert.equal(blocks.trunk.elements.length,1);
+  assert.ok(!blocks.trunk.elements[0].rotation);
+});
+test('kitchen blocks fit a single cell without overlapping parts',()=>{
+  for(const id of ['table','oven','hotplate','stove','wooden_plate']){
+    const {elements}=blocks[id];
+    for(const [i,part] of elements.entries()){
+      assert.ok([...part.from,...part.to].every(v=>v>=0&&v<=16));
+      for(const other of elements.slice(i+1)){
+        assert.ok(part.from.some((v,j)=>v>=other.to[j]||part.to[j]<=other.from[j]),id);
+      }
+    }
+  }
 });
 
 test('each recipe animates finite geometry and resets to its initial pose',async()=>{
@@ -39,7 +73,7 @@ test('each recipe animates finite geometry and resets to its initial pose',async
         model.root.traverseVisible(obj=>{
           if(!obj.isMesh)return;
           assert.ok(obj.matrixWorld.elements.every(Number.isFinite));
-          snapshot.push([obj.id,...obj.matrixWorld.elements]);
+          snapshot.push([obj.id,obj.material.id,...obj.matrixWorld.elements]);
         });
         return snapshot;
       };

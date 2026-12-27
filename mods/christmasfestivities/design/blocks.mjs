@@ -1,3 +1,5 @@
+import {shapes} from './food/shapes.mjs';
+import {swatch} from './food/swatches.mjs';
 // Each tile is 16 pixels across. The preview and exported block models
 // use the same face UVs, measured in sixteenths of one block.
 const tiles={};
@@ -64,18 +66,24 @@ tile('coals','21191b 4c2122 7e2c19 b04017 eb5313 ff8c16 ffca37 fff4a2',[
   '0302456500204300','0433567533405400','1455676566546531','2557655567667653',
   '1756443445445631','1322221123222221','0011112111121100','0000000000000000',
 ]);
-tile('bark','3a231b 4c2b21 623621 7c492c 93562e aa703f c18b4d d29e5d',[
-  '7666676676666766','5545555455545545','3433444334434334','2232222222322222',
-  '3454443334544443','4433334444333344','3332233333223333','2222122222212222',
-  '6667676667666766','5545555454554554','2343332334433433','1222222222222212',
-  '3444434434444334','4333344433333443','3233333232333323','2221222222212222',
+tile('bark','46281e 583520 6d4429 80532f 965e35 a76d40 ba844e',[
+  '3334543223455543','3444432123444433','2333221112333322','1211001211001122',
+  '2244345432345432','2332344333444321','1233223233322112','5111112111122345',
+  '4443223455443454','3321123444332333','2210123333211122','0112211001122110',
+  '3234544333234554','2344333232333443','2233322112233322','1111210011122111',
 ]);
-tile('rib','59682c 778433 96aa3c b9c553',planks.map(row=>row.replace(/[23]/g,'1').replace(/[4567]/g,'2')));
-tile('frond','- 103b2d 15553a 1c7046 318447 559c4c 83b53d a6c947',[
-  '2334423663544332','3423344664433243','2234454665444322','3322334564332233',
-  '3432345665432343','2333444665543332','3244355665534423','2033444664443302',
-  '2334455665544332','3443344565433443','0234445665444320','2323344664433232',
-  '3344445665444433','2334355665534332','3243444664443423','2033344565433302',
+tile('rings','46281e 704328 975a34 b67b47 ce965a e4b470 f3d18e',[
+  '1011110101110110','1245554555455421','1454444444444551','1543333333334451',
+  '1543555555533450','0443544444553451','1543543334453441','1543543434453451',
+  '1543543434453451','0443543334453450','1543544444553441','1543555555533451',
+  '1544333333334451','1444444444444451','1255554555545521','0111010110111110',
+]);
+// Open gaps and darker veins keep the canopy readable from underneath.
+tile('frond','- 20442a 2b5931 346b35 47803b 5b933e 79a444',[
+  '3420233442303453','4320345421002442','2102432232331023','3233210235420034',
+  '4531132454212344','3320234320133542','0234422100344230','0343220345421302',
+  '3431132453210234','2310243321043443','3202432002343210','4323210344520033',
+  '3421034552303244','2102343231024342','0244320323343210','2433100345421032',
 ]);
 tile('sand','c9a163 d9b675 e6ca8b f3db9a',[
   '2222322222122222','2222222222222223','2222212222223222','2122222222222222',
@@ -89,6 +97,7 @@ tile('fruit','4f2417 7c2914 a53a12 ca5210 ec7717 ffaa22 ffd862',[
   '5342342534342253','4242232423231142','3231121322121132','2120010211010021',
   '5665654556645456','4554543445534345','3443432334423234','2332321223312123',
 ]);
+tiles.plate=swatch('plate');
 export {tiles};
 
 // South is the working side of a station.
@@ -102,19 +111,19 @@ function cube(x,y,z,w,h,d,material,overrides={}){
   }
   return {from:[x,y,z],to:[x+w,y+h,z+d],faces};
 }
+const wooden_plate=shapes.plate.map(([x,y,z,X,Y,Z])=>cube(x,y,z,X-x,Y-y,Z-z,'plate'));
 const table=[
   cube(0,0,0,16,2,16,'spruce'),
   cube(0,2,0,16,12,2,'spruce'),
   ...[0,14].map(x=>cube(x,2,2,2,12,13,'spruce',{[x?'east':'west']:['frame',1,2]})),
   cube(2,2,2,12,1,13,'board'),
-  cube(2,8,2,12,6,13,'frame',{south:['spruce',2,1]}),
-  cube(3,9,15,10,4,1,'spruce'),
-  cube(6,10,16,4,2,1,'iron'),
-  cube(7,10,17,2,1,1,'copper'),
+  cube(2,8,2,12,6,12,'frame',{south:['spruce',2,1]}),
+  cube(3,9,14,10,4,1,'spruce'),
+  cube(6,10,15,4,1,1,'iron',{south:['copper',4,0]}),
   cube(0,14,0,16,2,16,'board',{south:['board',0,2]}),
   cube(2,3,5,7,3,8,'runner'),
   cube(3,6,6,5,1,6,'board'),
-  cube(10,3,6,3,4,6,'spruce'),
+  cube(10,3,6,3,3,6,'spruce'),
   cube(10,6,4,3,1,10,'iron'),
   cube(10,7,4,3,1,10,'board'),
 ];
@@ -134,57 +143,52 @@ const oven=[
   ...grate(2),
   cube(3,6,13,10,1,3,'iron'),
   cube(3,7,2,10,5,1,'coals',{south:['coals',3,5]}),
-  cube(3,12,13,10,2,3,'brick',{south:['brick',3,0]}),
+  cube(3,12,13,10,2,2,'brick',{south:['brick',3,0]}),
   ...[3,12].map(x=>cube(x,11,14,1,1,2,'brick')),
   cube(0,14,0,16,2,16,'iron',{up:['range',0,0]}),
-  cube(1,13,16,14,1,1,'iron'),
-  ...[2,13].map(x=>cube(x,13,17,1,1,1,'copper')),
+  cube(3,12,15,10,2,1,'iron'),
 ];
-const stove=[
+const hotplate=[
   cube(0,0,0,16,2,16,'iron'),
   cube(0,2,0,16,9,13,'iron',{east:['range',1,3],west:['range',1,3]}),
   ...[0,13].map(x=>cube(x,2,13,3,9,3,'iron')),
   ...grate(2),
-  cube(3,6,13,10,5,3,'iron',{south:['iron',0,9]}),
-  cube(4,8,16,8,1,1,'copper'),
+  cube(3,6,13,10,5,2,'iron',{south:['iron',0,9]}),
+  cube(4,8,15,8,1,1,'copper'),
   cube(0,11,0,16,1,16,'iron',{up:['range',0,0]}),
+];
+const stove=[
+  ...hotplate,
   cube(3,12,3,10,1,10,'copper'),
   ...[2,13].flatMap(a=>[
-    cube(a,13,2,1,5,12,'copper'),cube(3,13,a,10,5,1,'copper'),
+    cube(a,12,2,1,4,12,'copper'),cube(3,12,a,10,4,1,'copper'),
   ]),
-  ...[0,14].map(x=>cube(x,16,6,2,1,4,'iron')),
+  ...[0,14].map(x=>cube(x,15,6,2,1,4,'iron')),
 ];
-const trunk=[
-  cube(2,0,2,12,3,12,'bark'),
-  cube(3,3,3,10,5,10,'bark',{south:['bark',3,3],east:['bark',3,3]}),
-  cube(2,8,2,12,2,12,'bark',{south:['bark',2,8],east:['bark',2,8]}),
-  cube(3,10,3,10,6,10,'bark',{south:['bark',3,10],east:['bark',3,10]}),
-];
-// Three sections of a frond. The center rib remains continuous while
-// individual leaflets step down on both sides.
-function frond(width,dy){
-  const parts=[];
-  for(let i=0;i<4;i++){
-    const y=6+Math.round((i-1.5)*dy/4);
-    const half=width[i];
-    parts.push(cube(8-half,y-1,4*i,half*2,4,4,'frond',{
-      up:['frond',8-half,i*4],south:['frond',8-half,i*3],east:['frond',i*3,5],
-    }));
-    parts.push(cube(7,y+3,4*i,2,1,4,'rib'));
-  }
-  return parts;
-}
-const leaf_base=frond([3,5,6,7],8);
-const leaf_middle=frond([7,8,8,7],0);
-const leaf_end=frond([7,6,5,3],-10);
+const trunk=[cube(0,0,0,16,16,16,'bark',{up:['rings',0,0],down:['rings',0,0]})];
+const leaves=[cube(0,0,0,16,16,16,'frond')];
 const cluster=[
-  cube(7,11,7,2,5,2,'bark'),
-  cube(3,6,5,4,6,5,'fruit'),
-  cube(8,7,5,4,6,5,'fruit'),
-  cube(6,5,10,4,6,3,'fruit'),
-  cube(6,1,6,4,5,4,'fruit'),
+  cube(7,12,7,2,4,2,'bark'),
+  cube(4,5,4,8,7,8,'fruit'),
+  cube(6,2,6,4,3,4,'fruit'),
 ];
-export const blocks=Object.fromEntries(Object.entries({table,oven,stove,trunk,leaf_base,leaf_middle,leaf_end,cluster}).map(([id,elements])=>{
+
+// World positions in blocks. A fruit occupies the air block directly
+// below its leaf, so harvesting it never removes part of the crown.
+export const palmLayout=[
+  ...Array.from({length:6},(_,y)=>['trunk',0,y,0]),
+  ['leaves',0,6,0],['leaves',0,7,0],
+];
+for(const [x,z] of [[0,1],[1,0],[0,-1],[-1,0]]){
+  palmLayout.push(
+    ['leaves',x,6,z],['leaves',x,7,z],
+    ['leaves',x-z,6,z+x],['leaves',2*x,6,2*z],
+    ['cluster',x-z,5,z+x],
+  );
+  if(z!==1)palmLayout.push(['leaves',3*x,6,3*z],['leaves',3*x,5,3*z],['leaves',4*x,5,4*z]);
+  if(x)palmLayout.push(['leaves',2*x,6,x],['leaves',2*x,5,x]);
+}
+export const blocks=Object.fromEntries(Object.entries({table,oven,stove,hotplate,wooden_plate,trunk,leaves,cluster}).map(([id,elements])=>{
   const textures={};
   for(const e of elements)for(const {texture} of Object.values(e.faces)){
     const name=texture.slice(1);

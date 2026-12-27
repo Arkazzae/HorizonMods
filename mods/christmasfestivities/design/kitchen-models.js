@@ -1,8 +1,7 @@
 import * as T from 'three';
 import {box,bake,group,maps} from './geometry.js';
 import {part} from './food/models.js';
-import {blocks} from './blocks.mjs';
-
+import {blocks,palmLayout} from './blocks.mjs';
 import {heat,flour} from './kitchen-fx.js';
 function block(g,x,y,z,w,h,d,m){
   const uv=typeof m==='string'&&m.startsWith('block_')?
@@ -50,6 +49,51 @@ function prepareMaterials(){
 }
 function table(g){
   place(g,'table');
+  const scenes={};
+  const add=id=>scenes[id]=group(g);
+  const pierogi=dumplings(add('pierogi'));
+  const bread=add('bread_with_dripping');
+  const slice=serving(bread,['bread_0'],0,16,0,.92,true);
+  const spreader=group(bread);
+  block(spreader,0,0,0,1,.6,6,'gear_tin');
+  block(spreader,0,0,-5,1.3,1,4,'block_spruce');
+  const spread=[];
+  slice.traverse(mesh=>{
+    if(mesh.isMesh&&[maps.gear_dripping,maps.gear_crackling].includes(mesh.material.map))spread.push(mesh);
+  });
+  const leg=add('gingerbread_piece');
+  const cookie=serving(leg,['cookie_0','cookie_smile'],0,16,0,.86,true);
+  const piece=serving(leg,['leg_0','leg_foot'],0,16,0,.8,true);
+  const berries=add('honeyberry');
+  serving(berries,['plate'],0,16,0,.84);
+  for(const [x,z] of [[-2,2],[2,2],[0,-2]])serving(berries,['berry'],x,17.7,z,.95);
+  const syrup=block(berries,0,23,0,.7,1,.7,'gear_syrup');
+  const drops=[-2,0,2].map(x=>block(berries,x,20.8,x===0?-2:2,2.4,.65,2.4,'gear_syrup'));
+  return (t,id)=>{
+    for(const [key,scene] of Object.entries(scenes))scene.visible=id===key;
+    if(id==='pierogi')return pierogi(t);
+    if(id==='bread_with_dripping'){
+      const pass=phase(t,.08,.8);
+      spreader.position.set(-5+10*pass,19+wave(t,.8,1)*2,-4*phase(t,.8,1));
+      spreader.rotation.y=-.25;
+      spread.forEach(mesh=>mesh.visible=t>.43);
+    }else if(id==='gingerbread_piece'){
+      cookie.visible=t<.44;
+      cookie.rotation.y=wave(t,.15,.44)*.14;
+      piece.visible=!cookie.visible;
+      piece.position.y=16+wave(t,.44,.91)*3;
+      piece.rotation.y=-.35*phase(t,.44,.91);
+    }else{
+      const pour=phase(t,.08,.82);
+      syrup.visible=t>.08&&t<.82;
+      syrup.position.set(-2+4*pour,23,2-4*Math.sin(Math.PI*pour));
+      syrup.scale.y=4;
+      drops.forEach((p,i)=>p.visible=t>.13+.29*i);
+    }
+  };
+}
+
+function dumplings(g){
   const knife=group(g);
   block(knife,0,1.3,0,.7,2.4,6,'gear_tin');
   block(knife,0,.4,0,.8,.7,6,0xe6e5d6);
@@ -93,6 +137,8 @@ function oven(g){
   block(tray,0,.45,5.25,4,1,.5,'block_copper');
   const foods={
     gingerbread_cookie:serving(tray,['cookie_0','cookie_smile'],0,.3,0,.68,true),
+    poppy_seed_roll:serving(tray,['roll_0'],0,.3,0,.68,true),
+    baked_fish:serving(tray,['fish_0'],0,.3,0,.38,true),
     bread:serving(tray,['loaf_0'],0,.3,0,.49),
     honeyberry_bun:serving(tray,['bun_0'],0,.3,0,.49),
   };
@@ -109,13 +155,15 @@ function oven(g){
     const inside=phase(t,0,.19)-phase(t,.74,.98);
     const rise=phase(t,.19,.59);
     tray.position.z=11-8*inside;
+    const fish=id==='baked_fish';
     for(const [key,dish] of Object.entries(foods)){
       dish.visible=id===key;
       if(!dish.visible)continue;
-      dish.scale.y=dish.userData.scale*(.34+.66*rise+.08*wave(t,.5,.75));
+      dish.scale.y=dish.userData.scale*(fish?1:.34+.66*rise);
       dish.traverse(mesh=>{
         if(!mesh.isMesh)return;
         const {baked,dough}=mesh.userData;
+        dough.map=fish?maps.gear_fish_flesh:maps.gear_dough;
         dough.color.copy(raw).lerp(gold,phase(t,.39,.69));
         mesh.material=t<.69?dough:baked;
       });
@@ -124,26 +172,42 @@ function oven(g){
 }
 
 function stove(g){
-  place(g,'stove');
-  const liquid=block(g,0,16.5,0,10,1,10,'gear_beetroot');
+  const pot=place(g,'stove');
+  const hotplate=place(g,'hotplate');
+  const pancakes=serving(hotplate,['pancake_0','butter'],0,12,0,.86);
+  const liquid=block(pot,0,14.5,0,10,1,10,'gear_beetroot');
   liquid.material=liquid.material.clone();
-  const liquids={borscht:'gear_beetroot',hot_cocoa:'gear_cocoa',dried_fruit_compote:'gear_compote'};
-  const spoon=group(g,0,17,0);
+  const liquids={borscht:'beetroot',hot_cocoa:'cocoa',dried_fruit_compote:'compote',
+    syrup_bottle:'syrup',gummies:'jam',sulfur_tea:'sulfur'};
+  const spoon=group(pot,0,15,0);
   block(spoon,0,3,0,1,10,1,'block_spruce');
   block(spoon,0,7,0,1.1,1,1.1,'block_board');
+  const sweets=group(g,-11,0,10);
+  serving(sweets,['plate'],0,0,0,.65);
+  for(const x of [-2.4,0,2.4])serving(sweets,['gummy'],x,1.3,0,.56,true);
+  const syrup=serving(g,['syrup_glass','syrup_cork'],-11,0,10,.75);
+  block(syrup,0,4,0,6,6,6,'gear_syrup');
   const dishes={
     borscht:serving(g,['bowl_borscht','bowl_borscht_top'],-11,0,10,.67),
     hot_cocoa:serving(g,['mug_body','mug_cocoa'],-11,0,10,.8),
     dried_fruit_compote:serving(g,['mug_compote','mug_compote_top'],-11,0,10,.8),
+    sulfur_tea:serving(g,['mug_tea','mug_tea_top'],-11,0,10,.8),
+    gummies:sweets,syrup_bottle:syrup,
+    syrup_pancakes:serving(g,['plate','pancake_0','butter'],-11,0,10,.66),
   };
   return (t,id)=>{
-    liquid.material.map=maps[liquids[id]];
+    pot.visible=id!=='syrup_pancakes';
+    hotplate.visible=!pot.visible;
+    pancakes.visible=t<=.78;
+    pancakes.position.y=12+7*wave(t,.19,.68);
+    pancakes.rotation.x=2*Math.PI*phase(t,.19,.68);
+    if(pot.visible)liquid.material.map=maps['gear_'+liquids[id]];
     for(const [key,dish] of Object.entries(dishes)){
       dish.visible=t>.78&&id===key;
       dish.position.y=4*(1-phase(t,.78,1));
     }
     const angle=t*Math.PI*4;
-    spoon.position.set(3*Math.cos(angle),17+wave(t,.8,1)*2,3*Math.sin(angle));
+    spoon.position.set(3*Math.cos(angle),15+wave(t,.8,1)*2,3*Math.sin(angle));
     spoon.rotation.z=-.42*Math.cos(angle);
     spoon.rotation.x=.42*Math.sin(angle);
   };
@@ -151,11 +215,24 @@ function stove(g){
 
 function palm(g){
   const beach=group(g);
+  const shaded=new T.MeshLambertMaterial({map:maps.block_sand,vertexColors:true});
   for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){
     const edge=-2-Math.round(Math.cos(i*.8));
     if(j<edge)continue;
     const level=Math.max(0,Math.min(3,Math.floor((Math.abs(i)+Math.sin(j*.7)*1.5-3)/2)));
-    block(beach,i*16,level*16-8,j*16,16,16,16,'block_sand');
+    const sand=block(beach,i*16,level*16-8,j*16,16,16,16,'block_sand');
+    const shade=Math.abs(i)+Math.abs(j);
+    if(shade<4){
+      const attribute=sand.geometry.getAttribute('position');
+      const colors=[];
+      for(let v=0;v<attribute.count;v++){
+        const distance=Math.hypot(i+attribute.getX(v)/16,j+attribute.getZ(v)/16);
+        const tone=.59+.41*phase(distance,0,2.4);
+        colors.push(tone,tone,tone);
+      }
+      sand.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      sand.material=shaded;
+    }
     if(level>1)block(beach,i*16,(level-1)*16-8,j*16,16,16,16,'block_sand');
   }
   block(beach,0,-12,0,1200,20,1200,0x327abe);
@@ -171,41 +248,19 @@ function palm(g){
     block(beach,x,h*.45,-13,2.4,1,2.4,0xaac55a);
   }
   bake(beach);
-  // Bend at block boundaries. The root and crown overlap the end grain.
-  for(const [i,x] of [-7,-7,-5,-2,2,6].entries())place(g,'trunk',x,16*i,0);
-  const crown=group(g,6,96,0);
-  block(crown,0,-1,0,15,9,15,'block_frond');
-  for(let i=0;i<8;i++){
-    const arm=group(crown,0,i%2?.15:0,0);
-    arm.rotation.y=i*Math.PI/4;
-    const high=i%2;
-    if(high){
-      const sprout=group(crown,0,1,0);
-      sprout.rotation.y=arm.rotation.y+.37;
-      place(sprout,'leaf_base',0,-2,7);
-      place(sprout,'leaf_base',0,6,23);
-    }
-    place(arm,'leaf_base',0,-6,11);
-    if(high)place(arm,'leaf_base',0,2,27);
-    place(arm,'leaf_middle',0,high?6:-2,high?43:27);
-    place(arm,'leaf_end',0,high?1:-7,high?59:43);
-    if(!high)place(arm,'leaf_end',0,-17,59);
-  }
   const fruit=[];
-  for(let i=0;i<4;i++){
-    const branch=group(crown);
-    branch.rotation.y=i*Math.PI/2+.15;
-    block(branch,0,-4,9,2,2,8,'block_rib');
-    fruit.push(place(branch,'cluster',0,-21,12));
+  for(const [id,x,y,z] of palmLayout){
+    const node=place(g,id,x*16,y*16,z*16);
+    if(id==='cluster')fruit.push(node);
   }
-  const picked=serving(g,['dates_0'],8,0,16,1.3);
+  const [f]=fruit;
+  const picked=serving(g,['dates_0'],f.position.x,0,f.position.z,1);
   return t=>{
-    const f=fruit[0];
     f.visible=t<.18;
-    f.rotation.z=.18*wave(t,0,.18);
+    f.rotation.z=.12*wave(t,0,.18);
     picked.visible=t>=.18;
-    picked.position.y=76-76*phase(t,.18,.72)+4*wave(t,.72,.96);
-    picked.position.z=12+8*phase(t,.18,.72);
+    picked.position.y=(f.position.y+1)*(1-phase(t,.18,.72))+4*wave(t,.72,.96);
+    picked.position.z=f.position.z+5*phase(t,.18,.72);
     picked.rotation.y=phase(t,.18,.72)*Math.PI*2;
   };
 }
@@ -222,7 +277,7 @@ export function workstation(scene,id){
   const move={table,oven,stove,palm}[id](root);
   const [height,distance,yaw,pitch]={
     table:[9,51,.55,.44],oven:[7,51,.49,.35],
-    stove:[10,54,.56,.45],palm:[56,242,.41,.17],
+    stove:[10,54,.56,.45],palm:[65,263,.37,.11],
   }[id];
   const fx=id==='oven'||id==='stove'?heat(root,id==='oven'):null;
   return {root,move,fx,height,distance,yaw,pitch};

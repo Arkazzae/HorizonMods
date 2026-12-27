@@ -1,27 +1,63 @@
-// One use of a station produces a serving. Dates are the only new crop.
+// Each ingredient has a source. Intermediate foods link to their own
+// station so a player can follow a recipe all the way back to gathering.
+const pantry={
+  wheat:['Pszenica','Zasiej nasiona pszenicy na polu i zbierz dojrzałe kłosy.'],
+  potato:['Pieczony ziemniak','Zbierz ziemniaki z pola i upiecz jeden w piecu.'],
+  egg:['Jajko','Zbierz jajko zniesione przez kurę.'],
+  honey:['Butelka miodu','Użyj szklanej butelki na pełnym ulu z ogniskiem pod spodem.'],
+  sugar:['Cukier','Przerób trzcinę cukrową na cukier.'],
+  berries:['Słodkie jagody','Zbierz owoce z krzewu w tajdze.'],
+  beet:['Burak','Zasiej nasiona buraka na polu i zbierz plon.'],
+  carrot:['Marchew','Zbierz marchew z pola w wiosce. Kolejną możesz zasadzić u siebie.'],
+  plate:['Drewniany talerz','Ułóż dwie drewniane półpłytki obok siebie. Po zjedzeniu porcji odzyskasz talerz.'],
+  bowl:['Miska','Ułóż trzy deski w kształcie litery V na stole rzemieślniczym.'],
+  cocoa:['Ziarna kakaowe','Zbierz dojrzałe kakao z pnia drzewa w dżungli.'],
+  milk:['Wiadro mleka','Użyj pustego wiadra na krowie. Po gotowaniu odzyskasz wiadro.'],
+  apple:['Jabłko','Zbierz jabłko z rozpadających się liści dębu lub ciemnego dębu.'],
+  fruit:['Daktyle lub słodkie jagody','Zerwij kiść z palmy albo użyj jagód z tajgi.','dates'],
+  water:['Butelka wody','Wytwórz butelki z trzech bloków szkła. Napełnij jedną wodą.'],
+  bread:['Chleb','Upiecz chleb z pszenicy lub zrób go na stole rzemieślniczym.','bread'],
+  pork:['Pieczona wieprzowina','Upiecz surowy schab w piecu. Przy krojeniu odłóż tłuszcz na smalec.'],
+  cookie:['Piernik','Upiecz piernik z miodem w piecu chlebowym.','gingerbread_cookie'],
+  syrup:['Butelka syropu','Zagotuj wodę z cukrem w garnku.','syrup_bottle'],
+  fish:['Surowy dorsz lub łosoś','Złów rybę zwykłą wędką. Wystarczą trzy patyki i dwie nici.'],
+  poppy:['Mak','Zbierz czerwony mak na równinach. W tej recepturze mod wykorzystuje nasiona kwiatu.'],
+  potion:['Mikstura odporności na ogień','W statywie alchemicznym dodaj netherową brodawkę do butelki wody, a potem magmowy krem.'],
+};
+function recipe(id,needs,source,action){
+  const ingredients=Object.entries(needs).map(([key,count])=>{
+    const [name,how,link]=pantry[key];
+    return {key,count,name,how,link};
+  });
+  return {id,ingredients,source,action};
+}
 export const stations=[
-  {id:'table',name:'Stół kuchenny',size:'1 × 1',action:'Ulep pierogi',
-    hint:'Pokrój ziemniaka, nałóż farsz i zlep brzegi ciasta.',
-    recipes:[
-      {id:'pierogi',ingredients:['2 × pszenica','1 × pieczony ziemniak','1 × jajko'],source:'Zbierz pszenicę i ziemniaki z pola. Upiecz ziemniaka w piecu i dodaj jajko od kury.'},
-    ]},
-  {id:'oven',name:'Piec chlebowy',size:'1 × 1',action:'Upiecz',
-    hint:'Wsuń blachę do pieca. Ciasto wyrośnie i zarumieni się w cieple żaru.',
-    recipes:[
-      {id:'gingerbread_cookie',ingredients:['2 × pszenica','1 × butelka miodu','1 × cukier'],source:'Zbierz miód z pełnego ula do butelki. Cukier zrób z trzciny cukrowej.'},
-      {id:'honeyberry_bun',ingredients:['2 × pszenica','1 × słodkie jagody','1 × butelka miodu'],source:'Zbierz słodkie jagody z krzewu w tajdze. Miód z ula posłuży do glazury.'},
-      {id:'bread',ingredients:['3 × pszenica'],source:'Zbierz dojrzałą pszenicę z pola. Chleb nadal możesz zrobić na zwykłym stole rzemieślniczym.'},
-    ]},
-  {id:'stove',name:'Kuchenka z garnkiem',size:'1 × 1',action:'Ugotuj',
-    hint:'Zamieszaj w garnku i nabierz porcję do naczynia.',
-    recipes:[
-      {id:'borscht',ingredients:['3 × burak','1 × marchew','1 × miska'],source:'Zbierz warzywa na farmie. Miskę zrób z trzech desek.'},
-      {id:'hot_cocoa',ingredients:['1 × ziarna kakaowe','1 × wiadro mleka','1 × cukier'],source:'Kakao rośnie na pniach w dżungli. Wydoj krowę i dodaj cukier z trzciny.'},
-      {id:'dried_fruit_compote',ingredients:['1 × jabłko','1 × daktyle lub słodkie jagody','1 × butelka wody'],source:'Zbierz jabłko z liści dębu. Do kompotu pasują też słodkie jagody, jeśli nie masz jeszcze palmy.'},
-    ]},
-  {id:'palm',name:'Palma daktylowa',size:'7 bloków wysokości',action:'Zbierz kiść',
-    hint:'Zerwij dojrzałą kiść. Kolejna wyrośnie na tym samym drzewie.',
-    recipes:[
-      {id:'dates',ingredients:['2–4 daktyle z kiści'],source:'Szukaj palm na piasku przy wodzie na pustyni. Posadź jeden daktyl w takich samych warunkach, żeby wyhodować własną palmę.'},
-    ]},
+  {id:'table',name:'Stół kuchenny',size:'1 × 1',recipes:[
+    recipe('pierogi',{wheat:2,potato:1,egg:1,plate:1},'Pokrój ziemniaka, nałóż farsz i zlep brzegi ciasta.','Ulep pierogi'),
+    recipe('bread_with_dripping',{bread:1,pork:1},'Odetnij kromkę i rozsmaruj na niej tłuszcz z pieczonej wieprzowiny.','Posmaruj chleb'),
+    recipe('gingerbread_piece',{cookie:1},'Odłam nóżkę upieczonego piernikowego ludzika.','Odłam kawałek'),
+    recipe('honeyberry',{berries:2,honey:1},'Obtocz słodkie jagody w miodzie.','Polej miodem'),
+  ]},
+  {id:'oven',name:'Piec chlebowy',size:'1 × 1',action:'Upiecz',recipes:[
+    recipe('gingerbread_cookie',{wheat:2,honey:1,sugar:1},'Wytnij ludzika z ciasta miodowego i piecz do zrumienienia.'),
+    recipe('honeyberry_bun',{wheat:2,berries:1,honey:1},'Napełnij bułkę jagodami i posmaruj miodem przed pieczeniem.'),
+    recipe('bread',{wheat:3},'Uformuj bochenek. Nadal możesz zrobić chleb na zwykłym stole rzemieślniczym.'),
+    recipe('poppy_seed_roll',{wheat:2,poppy:1,sugar:1},'Zawiń słodkie nadzienie makowe w ciasto i upiecz roladę.'),
+    recipe('baked_fish',{fish:1},'Piecz rybę na blasze, aż skórka się zrumieni.'),
+  ]},
+  {id:'stove',name:'Kuchenka z garnkiem',size:'1 × 1',action:'Ugotuj',recipes:[
+    recipe('borscht',{beet:3,carrot:1,bowl:1},'Ugotuj wywar z warzyw i nabierz porcję do miski.'),
+    recipe('hot_cocoa',{cocoa:1,milk:1,sugar:1},'Podgrzej mleko, wmieszaj kakao i dosłódź.'),
+    recipe('dried_fruit_compote',{apple:1,fruit:1,water:1},'Gotuj owoce w wodzie. Słodkie jagody zastępują daktyle.'),
+    recipe('syrup_bottle',{sugar:2,water:1},'Odparuj część wody i przelej gęsty syrop do tej samej butelki.'),
+    recipe('gummies',{berries:1,sugar:1,honey:1},'Zagotuj jagody z miodem i cukrem. Przelej do foremek i ostudź.'),
+    recipe('sulfur_tea',{potion:1,honey:1},'Wymieszaj miksturę z miodem. Za efekt odpowiada alchemia z Netheru.','Zaparz napar'),
+    recipe('syrup_pancakes',{wheat:1,egg:1,milk:1,syrup:1,plate:1},'Usmaż naleśniki na płycie i polej syropem.','Usmaż naleśniki'),
+  ]},
+  {id:'palm',name:'Palma daktylowa',size:'8 bloków wysokości',action:'Zbierz kiść',recipes:[
+    {id:'dates',ingredients:[],source:'Zerwij kiść z palmy na piasku przy wodzie na pustyni. Daje 2–4 daktyle i z czasem odrasta.'},
+  ]},
 ];
+export const gathering={apple:pantry.apple[1]};
+export const futureFish=['carp_feast','burbot_soup','blind_fish'];
+export const stationFor=id=>stations.find(s=>s.recipes.some(r=>r.id===id));

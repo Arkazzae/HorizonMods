@@ -92,7 +92,16 @@ figcaption{margin-bottom:5px}
 #size{left:16px;right:auto;pointer-events:none}
 #home:hover{background:var(--pine)}
 .recipe{display:flex;flex-direction:column;background:var(--panel);padding:clamp(16px,2vw,28px)}
-#recipes button{padding:10px 4px;display:grid;justify-items:center;gap:7px;font-size:14px}
+#recipes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#recipes button:last-child:nth-child(3n+1){grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px}
+#recipes button{padding:7px 3px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:13px}
+#needs summary{cursor:pointer}
+#needs summary:hover,#needs details[open] summary{color:var(--gold)}
+#needs details div{font-size:14px;color:var(--sub);padding:6px 0}
+#needs button,#recipeJump{padding:5px 0;color:var(--gold);background:transparent;border:0}
+#obtain{margin-top:9px;color:var(--sub);font-size:14px}
+#obtain span:empty{display:none}
+@media(min-width:851px){.display{max-height:70vh;position:sticky;top:15px}}
 #recipes img{width:44px;image-rendering:pixelated}
 .recipe h2{font-size:21px;color:var(--gold);margin:24px 0 8px}
 .recipe ul{list-style:none;padding:0;margin:0}
@@ -152,6 +161,7 @@ header{margin-bottom:10px}
 <div class="control"><input type="range" min="0" max="1000" value="0" aria-label="Moment animacji"><output></output></div>
 <button id="speed" title="Zmień tempo" aria-label="Zmień tempo odtwarzania">1×</button>
 </div>
+<div id="obtain"><button id="recipeJump"></button><span></span></div>
 <div class="tips"><p id="hint"></p><button id="reset" hidden>Przywróć kamerę</button></div>
 </section>
 <section id="cooking" hidden>

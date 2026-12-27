@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {assets} from './geometry.js';
-import {stations} from './recipes.mjs';
+import {stations,stationFor} from './recipes.mjs';
 import {workstation} from './kitchen-models.js';
 import {room} from './room.js';
 import {catalog} from './catalog.mjs';
@@ -59,14 +59,25 @@ export function kitchen(renderer,taste){
     recipe=food;
     start=null;
     prepare.disabled=false;
-    prepare.textContent=station.action+' (PPM)';
+    prepare.textContent=(food.action??station.action)+' (PPM)';
     $('#size').textContent=station.size;
     $('#taste').textContent='Zobacz '+(catalog.find(item=>item.id===food.id).kind==='drink'?'picie':'jedzenie');
-    $('#guide').textContent=station.hint+' Przeciągnij model, żeby go obrócić.';
+    $('#guide').textContent='Przeciągnij model, żeby go obrócić. PPM uruchamia animację.';
     $('#ingredients').textContent=id==='palm'?'Zbiór':'Składniki';
-    $('#needs').replaceChildren(...food.ingredients.map(name=>{
+    $('#needs').replaceChildren(...food.ingredients.map(({count,name,how,link})=>{
       const li=document.createElement('li');
-      li.textContent=name;
+      const details=document.createElement('details'),title=document.createElement('summary');
+      title.textContent=count+' × '+name;
+      const info=document.createElement('div');
+      info.textContent=how;
+      details.append(title,info);
+      if(link){
+        const jump=document.createElement('button');
+        jump.textContent='Pokaż przygotowanie →';
+        jump.onclick=()=>open(link);
+        details.append(jump);
+      }
+      li.append(details);
       return li;
     }));
     $('#source').textContent=food.source;
@@ -81,7 +92,7 @@ export function kitchen(renderer,taste){
     dirty=true;
   }
   function open(id){
-    const station=stations.find(s=>s.recipes.some(r=>r.id===id))??stations[0];
+    const station=stationFor(id)??stations[0];
     choose(station,station.recipes.find(r=>r.id===id));
   }
   $('#taste').onclick=()=>taste(recipe.id);
@@ -126,7 +137,7 @@ export function kitchen(renderer,taste){
       const t=T.MathUtils.clamp((now-start)/(baking?4200:2600),0,1);
       progress=t;
       if(baking){
-        const label=t<.19?'Wsuwanie blachy…':t<.45?'Ciasto rośnie…':t<.74?'Rumienienie…':'Gotowe!';
+        const label=t<.19?'Wsuwanie blachy…':t<.45?(recipe.id==='baked_fish'?'Pieczenie…':'Ciasto rośnie…'):t<.74?'Rumienienie…':'Gotowe!';
         if(prepare.textContent!==label)prepare.textContent=label;
       }
       model.move(t,recipe.id);

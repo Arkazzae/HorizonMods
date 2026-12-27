@@ -2,6 +2,7 @@ import * as T from 'three';
 import {catalog,sections} from './catalog.mjs';
 import {pose,orbit,clamp,duration} from '../../betterperspective/design/motion.mjs';
 import {assets,maps,texture} from './geometry.js';
+import {stationFor,gathering,futureFish} from './recipes.mjs';
 import {kitchen} from './kitchen.js';
 import {room} from './room.js';
 import {actor} from './actor.js';
@@ -67,6 +68,11 @@ async function start(){
     for(const [i,button] of [...$('.sections').children].entries())button.setAttribute('aria-pressed',i===item.section);
     $('nav').style.setProperty('--count',catalog.filter(e=>e.section===item.section).length);
     player.equip(item);
+    const station=stationFor(item.id);
+    $('#recipeJump').hidden=!station;
+    $('#recipeJump').textContent=station?(item.id==='dates'?'Zobacz zbiór':'Składniki i przepis')+' →':'';
+    $('#obtain span').textContent=gathering[item.id]??(futureFish.includes(item.id)?
+      'Gatunek z planowanego moda rybnego. Tutaj dostępna jest animacja.':'');
     $('#action').textContent={eat:'Jedzenie',drink:'Picie'}[item.kind];
     if(playing)time=0;
     dirty=true;
@@ -191,6 +197,7 @@ async function start(){
     if(value)work.open(id);
     dirty=true;
   }
+  $('#recipeJump').onclick=()=>show(true);
   $('#kitchenTab').onclick=()=>{if(!cooking)show(true)};
   $('#food').onclick=()=>show(false);
   function frame(now){

@@ -42,7 +42,7 @@ export function heat(g,oven){
       const a=(time/(oven?1.9:1.55)+i/plumes.length)%1;
       const x=2.6*Math.sin(i*17)+a*(1.9*Math.sin(time*1.6+i)+1);
       const h=oven?12:9;
-      p.position.set(x,(oven?10:17.2)+h*a,oven?9+a*1.7:Math.cos(i*6.6)*2);
+      p.position.set(x,(oven?10:15.2)+h*a,oven?9+a*1.7:Math.cos(i*6.6)*2);
       p.scale.setScalar((1.5+3.1*a)*(hot?1.16:1));
       p.material.map=frames[Math.floor(a*frames.length)];
       p.material.opacity=Math.min(a*8,1)*(1-a*.7)*(hot?.91:.72);
