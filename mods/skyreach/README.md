@@ -175,6 +175,14 @@ Repeat with RT on and off. The test compares the cloud pass at the same
 camera pose, then checks the exposed sky while the camera and lighting settle.
 Cloud cover changes even when the day clock is stopped.
 
+To check the first visible frame, seal the wall and set pitch to -10.
+Start a held 76-frame export at 640×360 and 60 FPS. Step one frame at
+a time. Before frame 18 (counting from zero), run
+`fill -3 152 7 3 158 7 air`. Before frame 42 turn to yaw 180. Return to
+yaw 0 before frame 60. Pass the export directory to the same script
+with `--frames`. The distant horizon should be bright as soon as the
+wall disappears, even while the camera is still in shade.
+
 ### Spray regression
 
 In a disposable test world on seed 24, use a pool with its top water blocks

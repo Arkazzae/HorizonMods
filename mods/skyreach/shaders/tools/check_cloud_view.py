@@ -49,11 +49,42 @@ def check_reveal(folder):
             raise SystemExit(f"Missing or unstable sky in {first}")
 
 
+def check_horizon(folder):
+    frames = sorted(folder.glob("frame_*.png"))
+    if len(frames) != 76:
+        raise SystemExit("Expected 76 frames of the window opening")
+
+    def blue(index, box):
+        return ImageStat.Stat(patch(frames[index], box, "RGB")).mean[2]
+
+    # Detect the opening on the clouds above the horizon. Chunk uploads can
+    # delay the visible change by several frames after the fill command.
+    sky = (605, 280, 1123, 535)
+    wall = blue(17, sky)
+    first = next((i for i in range(18, 38) if blue(i, sky) > wall + 30), None)
+    if first is None or blue(60, sky) < blue(59, sky) + 30:
+        raise SystemExit("Missing window opening or camera return")
+    # Stay clear of the hill in the lower left of the window.
+    horizon = (864, 624, 1107, 707)
+    for start, end in ((first, 40), (60, 75)):
+        reference = blue(end, horizon)
+        low = min(blue(i, horizon) for i in range(start, end + 1))
+        print(f"Frames {start}–{end}, horizon blue minimum {low:.1f}, settled {reference:.1f}")
+        if reference < 165 or low < reference - 20:
+            raise SystemExit("Room fog darkened the outdoor horizon")
+
+
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path, help="timings and screenshots at each opening")
+    parser.add_argument("folder", nargs="?", type=Path, help="timings and screenshots at each opening")
     parser.add_argument("--reveal", type=Path, help="paired early and settled views")
+    parser.add_argument("--frames", type=Path, help="60 FPS horizon export")
     args = parser.parse_args()
-    check(args.folder)
+    if not (args.folder or args.reveal or args.frames):
+        parser.error("Provide timings, --reveal or --frames")
+    if args.folder:
+        check(args.folder)
     if args.reveal:
         check_reveal(args.reveal)
+    if args.frames:
+        check_horizon(args.frames)

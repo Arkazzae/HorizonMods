@@ -10,7 +10,7 @@ fn sky_gradient(direction: vec3<f32>) -> vec3<f32> {
 fn calm_gradient(direction: vec3<f32>) -> vec3<f32> {
     // Bends softly at the horizon. A plain max(y, 0) leaves a visible line there.
     let y = 0.5 * (direction.y + sqrt(direction.y * direction.y + 0.0016));
-    let fog = climate[C_FOG].rgb;
+    let fog = climate[C_HORIZON].rgb;
     var color = mix(fog, climate[C_TOP].rgb, pow(min(y * 1.6, 1.0), 0.55));
 
     let flat_direction = normalize(direction.xz + vec2<f32>(1e-5, 0.0));

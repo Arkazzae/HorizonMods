@@ -4,7 +4,7 @@
 // How far billows hang below the foot of the clouds at most.
 const HANGS: f32 = 24.0;
 
-const C_FOG: u32 = 0u;         // colour at the horizon, density
+const C_FOG: u32 = 0u;         // local fog colour, density
 const C_TOP: u32 = 1u;         // colour of the sky overhead, how open the sky is (0 deep underground)
 const C_AMBIENT: u32 = 2u;     // light that reaches everywhere, exposure
 const C_SKY_LIGHT: u32 = 3u;   // light of the whole sky, saturation
@@ -39,6 +39,7 @@ const C_BOUNCE: u32 = 31u;      // light that sunlit snow throws back up, densit
 const C_EASED: u32 = 32u;      // initialized, underground blend, ground height, local sky access
 const C_DIMENSION_FOG: u32 = 33u; // last atmospheric fog in a custom dimension, zero density resets the blend
 const C_CLOUD_HISTORY: u32 = 34u; // consecutive covered frames
+const C_HORIZON: u32 = 35u;    // outside air seen through a window
 const C_FLASH: u32 = 44u;      // lightning: the middle of its light in the world, how bright it is now (0 most of the time)
 const C_BOLT: u32 = 45u;       // world y of what it strikes (0: it stays among the clouds), seed, how much of a bolt it shows, brightness of the light a frame ago
 const C_SHADE: u32 = 46u;      // underground: the cast of what is dark, eased; free

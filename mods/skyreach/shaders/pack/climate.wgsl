@@ -85,11 +85,15 @@ fn compute(input: ComputeInput) {
     ambient = mix(ambient, vec3<f32>(0.068, 0.049, 0.037), indoors * lit);
     exposure = mix(exposure, mix(1.2, 1.10, lit), indoors);
     let room = mix(vec4<f32>(0.015, 0.026, 0.045, 0.0112), vec4<f32>(0.048, 0.036, 0.025, 0.006), lit);
+    // A dark room can open onto a bright horizon in a single frame.
+    let outside = fog.rgb;
     fog = mix(fog, room, indoors);
 
     let haze = open * smoothstep(0.22, 0.78, eye_sky);
     fog.w += haze * (local.z * 0.006 + local.w * 0.012 + local.x * 0.0015);
-    fog = vec4<f32>(mix(fog.rgb, vec3<f32>(0.54, 0.34, 0.17) * (0.25 + 0.75 * h.daylight), haze * local.w), fog.w);
+    let dust = vec3<f32>(0.54, 0.34, 0.17) * (0.25 + 0.75 * h.daylight);
+    fog = vec4<f32>(mix(fog.rgb, dust, haze * local.w), fog.w);
+    let horizon = mix(outside, dust, haze * local.w);
 
     // ---- Under water ----
     let wet = select(frame.in_water, 1.0, frame.eye_in == 1u);
@@ -143,6 +147,8 @@ fn compute(input: ComputeInput) {
     climate[C_GRID] = vec4<f32>(grid_corner(frame.camera_position), 0.0);
 
     climate[C_FOG] = fog;
+    let land = frame.dimension == 0 && frame.eye_in == 0u && engine_fog_only() == 0.0;
+    climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), 0.0);
     climate[C_TOP] = vec4<f32>(top, open);
     climate[C_AMBIENT] = vec4<f32>(ambient, exposure);
     // End stone receives diffuse skylight. There is no solar disc or moving
