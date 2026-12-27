@@ -976,6 +976,46 @@ Run `python3 mods/skyreach/shaders/tools/check_glass_bounce.py /path/to/shots`
 with ray tracing on and off. The check measures the same four patches
 of the back wall in all four shots.
 
+#### Screens above a skylight
+
+A fence or trapdoor above the glass changes how much light reaches the
+walls. The shader estimates the area facing the sun from the three
+projections of each block. The shadow map draws the individual gaps.
+A raised lid can still admit light from the sides.
+
+Rebuild the room in **Reflected daylight** with its red skylight.
+Clear the two rows above the roof with
+`fill -6 178 -6 6 179 7 minecraft:air`. Keep the camera and time fixed.
+Run `fill -2 178 1 2 178 5 minecraft:<block>` for each row and save
+`<scene>.png` after the light settles.
+
+| Scene | Block |
+| --- | --- |
+| clear | `air` |
+| stone | `white_concrete` |
+| solid | `spruce_trapdoor[half=bottom,open=false]` |
+| upper | `spruce_trapdoor[half=top,open=false]` |
+| cutout | `oak_trapdoor[half=bottom,open=false]` |
+| upright | `spruce_trapdoor[facing=north,open=true]` |
+| slab | `stone_slab[type=bottom]` |
+| bars | `iron_bars` |
+| fence | `oak_fence` |
+| closed | `oak_fence_gate[facing=north,open=false]` |
+| opened | `oak_fence_gate[facing=north,open=true]` |
+| shut | `oak_fence_gate[facing=north,open=false]` |
+| again | `air` |
+
+After `closed.png`, take three more shots a third of a second apart
+as `still0.png` through `still2.png`. Step the clock from 6000 to 7800
+by 100 ticks, saving `t6000.png` through `t7800.png`. Return to noon
+before opening the gates. After `again.png`, cover the underside with
+`fill -2 176 1 2 176 5 minecraft:spruce_trapdoor[half=top,open=false]`
+and save `undertop.png`.
+
+Run `python3 mods/skyreach/shaders/tools/check_sky_screens.py /path/to/shots`
+for both ray tracing settings. This checks light on the wall and floor.
+Use the lamp test above to compare gates viewed from the front.
+
 #### Narrow windows and moving sunlight
 
 The shader keeps the direct beam and diffuse cast separate. More open

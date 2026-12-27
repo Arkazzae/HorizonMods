@@ -104,18 +104,47 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
     return vec4<f32>(0.0);
 }
 
-// The shadow map handles the actual silhouettes. For the colour of
-// the sunlight, keep the filter premultiplied by the open area.
-fn sky_texel(at: vec3<i32>) -> vec4<f32> {
+// Project a partial block onto the footprint of one sky slice.
+// A closed panel covers its whole face even when the sun is oblique.
+fn sky_open(mask: u32, slope: vec3<f32>) -> f32 {
+    if mask == 0u { return 1.0; }
+    if mask == 255u { return 0.0; }
+    if mask > 255u {
+        if (mask & 32u) != 0u {
+            let axis = (mask >> 8u) & 3u;
+            let edge = dot(slope, vec3<f32>(1.0)) - slope[axis];
+            return saturate(1.0 - slope[axis] * panel_coverage(mask) - edge * panel_depth(mask));
+        }
+        return saturate(1.0 - dot(fence_area(mask), slope));
+    }
+    let paired = vec3<u32>(mask) | (vec3<u32>(mask) >> vec3<u32>(1u, 2u, 4u));
+    let faces = countOneBits(paired & vec3<u32>(0x55u, 0x33u, 0x0fu));
+    return saturate(1.0 - 0.25 * dot(vec3<f32>(faces), slope));
+}
+
+// The window frame clips a moving beam. Rails within the opening
+// reduce its energy but leave the colour of the gaps intact.
+struct SkySample {
+    beam: vec4<f32>, // transmission premultiplied by the visible area
+    window: f32,     // area before the rails or cutouts
+}
+
+fn sky_texel(at: vec3<i32>, slope: vec3<f32>) -> SkySample {
     let block = block_at(at);
-    if occupancy(block) == 255u { return vec4<f32>(0.0); }
-    if stained(block.material) { return vec4<f32>(GLASS_TINT[block.material - M_STAINED], 1.0); }
-    return vec4<f32>(1.0);
+    if stained(block.material) {
+        return SkySample(vec4<f32>(GLASS_TINT[block.material - M_STAINED], 1.0), 1.0);
+    }
+    let mask = occupancy(block);
+    return SkySample(vec4<f32>(sky_open(mask, slope)), f32(mask != 255u));
+}
+
+fn mix_sky_samples(a: SkySample, b: SkySample, t: f32) -> SkySample {
+    return SkySample(mix(a.beam, b.beam, t), mix(a.window, b.window, t));
 }
 
 // A cell sees a patch of the window. Project it one slice at a time
 // along the dominant axis so its overlap with a frame changes continuously.
-fn sky_filter(start: vec3<i32>, id: u32) -> vec4<f32> {
+fn sky_filter(start: vec3<i32>, id: u32, mask: u32) -> SkySample {
     let dir = frame.light_direction;
     let major = max(abs(dir.x), max(abs(dir.y), abs(dir.z)));
     let axis = select(select(2u, 1u, abs(dir.y) == major), 0u, abs(dir.x) == major);
@@ -123,6 +152,7 @@ fn sky_filter(start: vec3<i32>, id: u32) -> vec4<f32> {
     // floor() would then move the entire footprint back one slice.
     var stride = dir / major;
     stride[axis] = sign(dir[axis]);
+    let slope = abs(stride);
     let u = (axis + 1u) % 3u;
     let v = (axis + 2u) % 3u;
     var right = vec3<i32>(0);
@@ -130,23 +160,29 @@ fn sky_filter(start: vec3<i32>, id: u32) -> vec4<f32> {
     right[u] = 1;
     up[v] = 1;
     var ray = vec4<f32>(1.0);
+    var window = 1.0;
     if stained(id) { ray = vec4<f32>(sqrt(GLASS_TINT[id - M_STAINED]), 1.0); }
+    // A probe in the same cell as a panel can sit behind its outer face.
+    if mask > 255u && (mask & 32u) != 0u && ((mask >> 8u) & 3u) == axis {
+        ray *= open_boundary(mask, axis, i32(stride[axis]));
+    }
     for (var i = 1.0; i < 15.0 * major + 0.5; i += 1.0) {
         let delta = stride * i;
         let at = start + vec3<i32>(floor(delta));
         let f = fract(delta);
-        var layer = sky_texel(at);
-        if f[u] > 0.0 { layer = mix(layer, sky_texel(at + right), f[u]); }
+        var layer = sky_texel(at, slope);
+        if f[u] > 0.0 { layer = mix_sky_samples(layer, sky_texel(at + right, slope), f[u]); }
         if f[v] > 0.0 {
-            var next = sky_texel(at + up);
-            if f[u] > 0.0 { next = mix(next, sky_texel(at + right + up), f[u]); }
-            layer = mix(layer, next, f[v]);
+            var next = sky_texel(at + up, slope);
+            if f[u] > 0.0 { next = mix_sky_samples(next, sky_texel(at + right + up, slope), f[u]); }
+            layer = mix_sky_samples(layer, next, f[v]);
         }
         let thickness = saturate(15.0 * major + 0.5 - i);
-        ray *= mix(vec4<f32>(1.0), layer, thickness);
-        if ray.a < 0.001 { return vec4<f32>(0.0); }
+        ray *= mix(vec4<f32>(1.0), layer.beam, thickness);
+        window *= mix(1.0, layer.window, thickness);
+        if ray.a < 0.001 { return SkySample(vec4<f32>(0.0), 0.0); }
     }
-    return ray;
+    return SkySample(ray, window);
 }
 
 // The block grid gives material IDs, without texture pixels. Approximate
@@ -224,14 +260,13 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
 // the result, so closing the last opening cuts off daylight immediately.
 fn sky_access(start: vec3<i32>, old: vec3<i32>, mask: u32) -> f32 {
     if mask == 255u { return 0.0; }
-    var roof = 9;
-    for (var y = 1; y <= 8; y++) {
-        if occupancy(block_at(start + vec3<i32>(0, y, 0))) == 255u {
-            roof = y;
-            break;
-        }
+    var vertical = 1.0;
+    if mask != 0u { vertical = open_face(mask, 0u, 1u, 1); }
+    for (var y = 1; y <= 8 && vertical > 0.0; y++) {
+        let above = occupancy(block_at(start + vec3<i32>(0, y, 0)));
+        vertical *= sky_open(above, vec3<f32>(0.0, 1.0, 0.0));
     }
-    if roof == 9 { return 1.0; }
+    if vertical == 1.0 { return 1.0; }
     var strongest = 0.0;
     var total = 0.0;
     for (var axis = 0u; axis < 3u; axis++) {
@@ -249,7 +284,7 @@ fn sky_access(start: vec3<i32>, old: vec3<i32>, mask: u32) -> f32 {
     }
     // A narrow opening should still contribute in a wide passage.
     let spread = 0.58 * strongest + 0.26 * total / 6.0;
-    return max(smoothstep(3.0, 9.0, f32(roof)), spread);
+    return max(vertical, spread);
 }
 
 struct Daylight {
@@ -259,14 +294,17 @@ struct Daylight {
 
 // A beam carries the dye of the cells it crosses. A diffuse cast
 // also depends on how much of the room each window lights.
-fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec3<f32>, access: f32, visible: f32) -> Daylight {
+fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec3<f32>, access: f32, ray: SkySample) -> Daylight {
+    let visible = ray.beam.a;
     // Limit the reflected colour to the filtered part of the footprint.
     // A clear ray beside a thin strip of glass must not light the room twice.
     let filtered = max(beam.r, max(beam.g, beam.b));
     let incident = filtered - beam;
     var bounce = vec3<f32>(0.0);
     let previous = previous_bounce(old, 1400);
-    var seed = beam;
+    // The projected area controls energy. Keep the hue of light through
+    // a cutout, fading only the smallest slivers at the edge of a shadow.
+    var seed = beam * min(8.0, ray.window / max(visible, 0.001));
     let pane = stained(id);
     var strongest = 0.0;
     var weight = 0.0;
@@ -279,7 +317,8 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
             step[axis] = side;
             let at = old + step;
             let neighbour = block_at(start + step);
-            let area = open_face(mask, occupancy(neighbour), axis, side);
+            let shape = occupancy(neighbour);
+            let area = open_face(mask, shape, axis, side);
             if area < 1.0 {
                 // A beam deposits light only where it hits a surface.
                 let cosine = saturate(-f32(side) * frame.light_direction[axis]);
@@ -299,9 +338,12 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
                 let jamb = vec3<i32>(step.z, 0, step.x);
                 let lateral = axis != 1u && access < 1.0 &&
                     (block_at(start + jamb).filled || block_at(start - jamb).filled);
-                if lateral || (axis == 1u && side > 0 && access >= 1.0) {
+                // A raised shutter can admit diffuse light from its sides
+                // even when it hides the entire solar disc.
+                let shutter = axis == 1u && side > 0 && shape > 255u;
+                if lateral || shutter || (axis == 1u && side > 0 && access >= 1.0) {
                     let outside = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1000), 0).a;
-                    let sky = smoothstep(0.90, 1.0, outside);
+                    let sky = select(smoothstep(0.90, 1.0, outside), smoothstep(0.08, 0.5, outside), shutter);
                     seed = max(seed, (1.0 - GLASS_TINT[id - M_STAINED]) * sky * area);
                 }
             }
@@ -382,14 +424,13 @@ fn compute(input: ComputeInput) {
     if frame.has_skylight != 0u && frame.has_ceiling == 0u {
         access = sky_access(start, old, mask);
         if mask != 255u && colored_lamps > 0.0 && atomicLoad(&local_sources[GLASS_FLAG]) != 0u {
-            var visible = 0.0;
+            var ray: SkySample;
             if frame.light_direction.y > 0.0 {
-                let ray = sky_filter(start, first.material);
-                visible = ray.a;
-                sky = max(visible - ray.rgb, vec3<f32>(0.0));
+                ray = sky_filter(start, first.material, mask);
+                sky = max(ray.beam.a - ray.beam.rgb, vec3<f32>(0.0));
             }
-            let daylight = glass_scatter(start, old, mask, first.material, sky, access, visible);
-            scatter = vec4<f32>(daylight.loss, visible);
+            let daylight = glass_scatter(start, old, mask, first.material, sky, access, ray);
+            scatter = vec4<f32>(daylight.loss, ray.beam.a);
             reflected = daylight.bounce;
         }
     }

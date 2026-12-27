@@ -415,7 +415,10 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     above += climate[C_BOUNCE].rgb * (0.5 - 0.5 * normal.y) * levels.y * reflected;
     above *= 1.0 - scattered * 0.94;
     above += climate[C_BOUNCE].rgb * (power - scattered) * mix(0.18, 0.31, saturate(normal.y));
-    total += above * pow(levels.y, 1.4) * contact * shade;
+    // Let weak lateral daylight reach a ceiling. Only a sealed path
+    // should lose the last of the diffuse sky term.
+    let skylight = smoothstep(0.0, 0.035, sky.a);
+    total += above * pow(levels.y, 1.4) * contact * shade * skylight;
 
     // Reflected sunlight arrives from the room and already accounts for
     // blocked faces. Fade it out when the last opening closes.
