@@ -518,6 +518,9 @@ pub fn tick(h: &mut dyn ServerHost, level: LevelRef, now: i64) {
                 pos,
                 &mut rng,
             ) {
+                if kind.name() == "feathered_raptor" {
+                    crate::family::wild_nest(h, level, points[0]);
+                }
                 for at in points {
                     let mut data = Compound::from([("NoAI".into(), Tag::Byte(1))]);
                     if kind.hangs() || kind.flies() || kind.swims() {

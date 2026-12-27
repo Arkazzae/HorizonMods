@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+node mods/christmasfriends/design/gear.mjs
 cp shared/mobs/{mob_models,nbt,surface}.rs mods/christmasfriends/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/christmasfriends/mod/src/models/
 cd mods/christmasfriends/mod

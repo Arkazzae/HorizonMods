@@ -8,8 +8,9 @@ pub static FEATHERED_RAPTOR: Model = Model {
     atlas: [4, 4],
     glow_atlas: None,
     skins: &["default", "cherry", "blue"],
-    quads: 284,
+    quads: 326,
     options: &[
+        Choice { name: "saddle", on: false, bones: &[28] },
     ],
     clips: &[
         Clip { name: "idle", seconds: 6.0, looped: true },
@@ -37,6 +38,9 @@ pub static FEATHERED_RAPTOR: Model = Model {
         Paint { tile: Some(13), game: None, glow: Glow::Never },
         Paint { tile: Some(14), game: None, glow: Glow::Never },
         Paint { tile: Some(15), game: None, glow: Glow::Never },
+        Paint { tile: None, game: Some(("block/brown_terracotta", 0xffffff)), glow: Glow::Never },
+        Paint { tile: None, game: Some(("block/dark_oak_planks", 0xffffff)), glow: Glow::Never },
+        Paint { tile: None, game: Some(("block/cut_copper", 0xffffff)), glow: Glow::Never },
     ],
     faces: &[
         Face { paint: 0, cut: Cut::Window([0.0, 0.0, 6.0, 10.0]) }, // raptor_grzbiet
@@ -60,6 +64,9 @@ pub static FEATHERED_RAPTOR: Model = Model {
         Face { paint: 14, cut: Cut::Tiled }, // raptor_sierp
         Face { paint: 15, cut: Cut::Tiled }, // raptor_ogon
         Face { paint: 4, cut: Cut::Window([0.0, 7.0, 9.0, 9.0]) }, // pioro_raptora
+        Face { paint: 16, cut: Cut::Tiled },
+        Face { paint: 17, cut: Cut::Tiled },
+        Face { paint: 18, cut: Cut::Tiled },
     ],
     bones: &[
         Bone { name: "body", parent: None, pivot: [0.0, 12.0, -1.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
@@ -171,6 +178,15 @@ pub static FEATHERED_RAPTOR: Model = Model {
         ] },
         Bone { name: "tail_fan_side_right", parent: Some(25), pivot: [0.0, 14.0, -16.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 22.0, 24.0], cubes: &[
             Cube { from: [-4.5, 14.2, -24.0], to: [4.5, 14.2, -15.0], grow: 0.0, faces: [20, 20, 65535, 65535, 65535, 65535] },
+        ] },
+        Bone { name: "saddle", parent: Some(0), pivot: [0.0, 0.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-3.4, 14.7, -5.7], to: [3.4, 15.9, 1.9], grow: 0.0, faces: [21; 6] },
+            Cube { from: [-3.3, 15.9, -5.7], to: [3.3, 17.0, -4.5], grow: 0.0, faces: [22; 6] },
+            Cube { from: [-2.8, 15.9, 0.7], to: [2.8, 16.75, 1.9], grow: 0.0, faces: [22; 6] },
+            Cube { from: [3.0, 12.4, -3.3], to: [3.39, 14.7, -1.7], grow: 0.0, faces: [22; 6] },
+            Cube { from: [-3.39, 12.4, -3.3], to: [-3.0, 14.7, -1.7], grow: 0.0, faces: [22; 6] },
+            Cube { from: [3.39, 12.7, -3.4], to: [3.7, 14.2, -1.6], grow: 0.0, faces: [23; 6] },
+            Cube { from: [-3.7, 12.7, -3.4], to: [-3.39, 14.2, -1.6], grow: 0.0, faces: [23; 6] },
         ] },
     ],
 };

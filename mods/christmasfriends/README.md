@@ -14,6 +14,33 @@ Install `dist/christmasfriends.hmod` on the host and all clients. Use the same v
 
 The single package includes all 20 species, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
 
+## Raising animals and using equipment
+
+[The animal guide](FAMILIES.md) covers the nine breeding pairs, four tameable species, food, nests, riding and animal jobs. Start with two penguins on ice and feed each one a fish. One parent incubates the chick for a minute. Near a floating boat, feeding a penguin instead puts it on the bow.
+
+The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each has a separate inventory icon and a three-dimensional held model. [Better Perspective](../betterperspective) adds optional hand and arm gestures. All interactions work with the standard camera.
+
+| Craft | Ingredients |
+| --- | --- |
+| Keeper’s whistle | Bone, copper ingot and string |
+| Muskox panniers | Chest, four leather and two string |
+| Raptor saddle | Saddle, two feathers and two copper ingots |
+| Echo horn | Goat horn, phantom membrane and amethyst shard |
+| Eight lengths of vine rope | Two vines and string |
+| Centipede boots | Leather boots, two chitin plates and a slime ball |
+| Silent wraps | Two wool, sculk and string |
+| Eight poison arrows | Eight arrows and a scorpion stinger |
+| Four frost charges | Ice and four snowballs |
+
+## Field techniques
+
+- **Ice and snow.** Throw a frost charge, or fire it from a dispenser, at exposed source water. A strip up to three blocks wide and five long freezes for 15 seconds. The ice can also melt naturally. Block a Frostbite shot with a shield to send a freezing shot along your aim. Wicked snowmen leave snow on exposed solid blocks in cold areas.
+- **Cave ambushes.** Knock an icicle lurker onto pointed dripstone with a snowball for two or three ice blocks. It retreats and can regrow its shell under a dark ceiling. Shear an extended vine snatcher to interrupt the grab and collect two vines. Place a rope on a block face and click the rope with another length to extend it downward.
+- **Sound.** Use a goat horn near echo bats underground to make them search for an opening. An echo horn works without a bat. It sounds a reply from a nearby dark opening within 24 blocks and recharges in 30 seconds. A snowball hitting a wall draws the Quiet One away. Use silent wraps while wearing boots to muffle the next 128 steps. Landing and breaking blocks still make noise.
+- **Chitin and venom.** Shear a ceiling molt left after a successful centipede ambush. Wear centipede boots and hold jump against a wall to climb up to five blocks before landing. Each block costs one durability. One plate repairs 64 durability at an anvil. Block a scorpion with your shield and use shears within three seconds to harvest its stinger. It grows back in five minutes. Poison arrows work in bows, crossbows and dispensers and apply Poison I for five seconds.
+- **Water.** Use a water bucket on a jellyfish and release it by clicking a block face beside water or empty space. Jellyfish slow nearby drowned. Feed a swimming narwhal raw salmon to ride for a minute. Look in the direction you want to swim. When your air runs low it rises and can break regular ice.
+- **Heat.** A sulfur salamander shot hitting the front of an unlit furnace provides 200 ticks of fuel. Extra hits while it burns do not stack.
+
 ## Encounters
 
 Natural encounters use loaded terrain around players, respect the mob spawning game rule and skip hostile groups on Peaceful. A suitable biome alone does not guarantee a spawn.
@@ -45,6 +72,7 @@ Feeding heals two hearts. Each animal needs a minute before feeding again.
 | Penguin or seal | Raw cod or salmon | — |
 | Capybara | Melon slice | — |
 | Fennec | Raw rabbit | — |
+| Raptor hatchling or tame adult | Raw chicken | — |
 | Thieving monkey | Apple or cocoa beans | Returns a stolen item if carrying one |
 
 A monkey may take one common item from a stack. If it is carrying an item, it trades it back for food instead of healing. It waits a minute before it can steal again, even if you leave the area and return.
@@ -70,7 +98,8 @@ Run from the root of the repository.
 ```sh
 tools/christmasfriends pack
 tools/christmasfriends test
+node --test mods/christmasfriends/design/gear.test.mjs
 tools/angler pack
 ```
 
-The first command prepares the SDK and builds the standalone package. The last command builds and tests the optional companion. No MerryChristmasCraft installation is required.
+Use Node.js 24 or newer. The first command generates the equipment assets, prepares the SDK and builds the standalone package. The last command builds and tests the optional companion. No MerryChristmasCraft installation is required.

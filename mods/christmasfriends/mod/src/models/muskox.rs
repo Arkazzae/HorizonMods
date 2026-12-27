@@ -8,8 +8,9 @@ pub static MUSKOX: Model = Model {
     atlas: [4, 4],
     glow_atlas: None,
     skins: &["default", "silver", "ink"],
-    quads: 198,
+    quads: 258,
     options: &[
+        Choice { name: "pack", on: false, bones: &[12] },
     ],
     clips: &[
         Clip { name: "idle", seconds: 6.0, looped: true },
@@ -33,6 +34,9 @@ pub static MUSKOX: Model = Model {
         Paint { tile: Some(11), game: None, glow: Glow::Never },
         Paint { tile: Some(12), game: None, glow: Glow::Never },
         Paint { tile: Some(13), game: None, glow: Glow::Never },
+        Paint { tile: None, game: Some(("block/brown_terracotta", 0xffffff)), glow: Glow::Never },
+        Paint { tile: None, game: Some(("block/dark_oak_planks", 0xffffff)), glow: Glow::Never },
+        Paint { tile: None, game: Some(("block/cut_copper", 0xffffff)), glow: Glow::Never },
     ],
     faces: &[
         Face { paint: 0, cut: Cut::Tiled }, // pizmo_siersc
@@ -52,6 +56,9 @@ pub static MUSKOX: Model = Model {
         Face { paint: 11, cut: Cut::Tiled }, // pizmo_rog
         Face { paint: 12, cut: Cut::Tiled }, // ff_milk
         Face { paint: 13, cut: Cut::Tiled }, // ff_tip
+        Face { paint: 14, cut: Cut::Tiled },
+        Face { paint: 15, cut: Cut::Tiled },
+        Face { paint: 16, cut: Cut::Tiled },
     ],
     bones: &[
         Bone { name: "body", parent: None, pivot: [0.0, 14.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
@@ -114,6 +121,18 @@ pub static MUSKOX: Model = Model {
             Cube { from: [-7.0, 14.0, 12.0], to: [-5.0, 19.0, 15.0], grow: 0.0, faces: [15, 15, 15, 15, 15, 15] },
             Cube { from: [-7.0, 14.0, 15.0], to: [-5.0, 16.0, 18.0], grow: 0.0, faces: [16, 16, 16, 16, 16, 16] },
             Cube { from: [-7.0, 16.0, 17.0], to: [-5.0, 18.0, 19.0], grow: 0.0, faces: [16, 16, 16, 16, 16, 16] },
+        ] },
+        Bone { name: "pack", parent: Some(0), pivot: [0.0, 0.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-7.6, 21.9, -9.0], to: [7.6, 23.4, -7.2], grow: 0.0, faces: [18; 6] },
+            Cube { from: [-7.6, 21.9, -4.3], to: [7.6, 23.4, -2.5], grow: 0.0, faces: [18; 6] },
+            Cube { from: [6.98, 12.0, -10.8], to: [11.3, 20.7, -1.8], grow: 0.0, faces: [17; 6] },
+            Cube { from: [-11.3, 12.0, -10.8], to: [-6.98, 20.7, -1.8], grow: 0.0, faces: [17; 6] },
+            Cube { from: [6.9, 19.1, -11.1], to: [11.7, 22.1, -1.5], grow: 0.0, faces: [18; 6] },
+            Cube { from: [-11.7, 19.1, -11.1], to: [-6.9, 22.1, -1.5], grow: 0.0, faces: [18; 6] },
+            Cube { from: [11.3, 16.5, -7.4], to: [11.65, 19.1, -5.2], grow: 0.0, faces: [18; 6] },
+            Cube { from: [-11.65, 16.5, -7.4], to: [-11.3, 19.1, -5.2], grow: 0.0, faces: [18; 6] },
+            Cube { from: [11.65, 17.1, -7.3], to: [11.97, 19.6, -5.3], grow: 0.0, faces: [19; 6] },
+            Cube { from: [-11.97, 17.1, -7.3], to: [-11.65, 19.6, -5.3], grow: 0.0, faces: [19; 6] },
         ] },
     ],
 };

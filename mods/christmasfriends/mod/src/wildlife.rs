@@ -10,6 +10,7 @@ struct Brain {
     crawl: Option<crate::crawl::Crawl>,
     patrol_at: i64,
     drop_target: Option<(u32, i64)>,
+    molt: Option<([i32; 3], u32, i64)>,
     strike: Option<Strike>,
     acting_until: i64,
     next_hit: i64,
@@ -42,7 +43,7 @@ fn contact(k: Kind, clip: &str) -> i64 {
     (model.clips[index].seconds * 10.).round() as i64
 }
 
-fn face(h: &mut dyn ServerHost, e: EntityRef, pos: Point, to: Point) {
+pub(crate) fn face(h: &mut dyn ServerHost, e: EntityRef, pos: Point, to: Point) {
     let yaw = (pos[0] - to[0]).atan2(to[2] - pos[2]).to_degrees() as f32;
     e.set_rotation(h, yaw, 0.);
     let _ = e.set_body_yaw(h, yaw);
@@ -63,10 +64,10 @@ pub fn reset() {
     MOBS.lock().unwrap().clear();
     SHOTS.lock().unwrap().clear();
 }
-fn distance(a: Point, b: Point) -> f64 {
+pub(crate) fn distance(a: Point, b: Point) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
 }
-fn animate(h: &mut dyn ServerHost, e: EntityRef, name: &str, now: i64) {
+pub(crate) fn animate(h: &mut dyn ServerHost, e: EntityRef, name: &str, now: i64) {
     let _ = mob_models::look(h, e, |look| {
         if look.clip != name || matches!(name, "attack" | "bite" | "grab" | "throw" | "call") {
             look.clip = name.to_owned();
@@ -74,10 +75,13 @@ fn animate(h: &mut dyn ServerHost, e: EntityRef, name: &str, now: i64) {
         }
     });
 }
-fn stack(h: &dyn ServerHost, id: &str) -> Option<ItemStack> {
+pub(crate) fn stack(h: &dyn ServerHost, id: &str) -> Option<ItemStack> {
     ItemStack::new(h.item_key(&Identifier::parse(id).ok()?)?, 1)
 }
-fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef) {
+fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef) -> bool {
+    if k.name() == "scorpion" && crate::field::blocked(h, attacker, victim) {
+        return false;
+    }
     let amount = if k.name() == "jellyfish" {
         1.
     } else {
@@ -91,13 +95,14 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
         Some(attacker),
     ) != Some(true)
     {
-        return;
+        return false;
     }
     let effect = match k.name() {
         "wicked_snowman" | "frostbite" | "icicle_lurker" => {
             victim.set_ticks_frozen(h, 165);
             Some("minecraft:slowness")
         }
+        "scorpion" if !crate::field::stinger(h, attacker) => None,
         "jellyfish" | "scorpion" | "giant_centipede" => Some("minecraft:poison"),
         "quiet_one" => Some("minecraft:darkness"),
         "sulfur_salamander" => {
@@ -121,9 +126,13 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
         LivingRef::new(victim)
             .add_effect(h, &ActiveEffect::new(key, duration, 0, false, true, true));
     }
+    true
 }
 pub fn impact(h: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
     let shot = SHOTS.lock().unwrap().remove(&event.projectile);
+    if crate::field::impact(h, event, shot.map(|(k, _)| k)).is_some() {
+        return;
+    }
     if let Some((kind, by)) = shot
         && let Some(source) = h.entity(by)
         && let Some(target) = event.entity.and_then(|id| h.entity(id))
@@ -131,7 +140,7 @@ pub fn impact(h: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
             .kind(h)
             .is_some_and(|k| k.id(h).to_string() == "minecraft:player")
     {
-        hurt(h, kind, source, target)
+        hurt(h, kind, source, target);
     }
 }
 fn throw(h: &mut dyn ServerHost, e: EntityRef, k: Kind, from: Point, to: Point) -> Option<()> {
@@ -158,7 +167,7 @@ fn throw(h: &mut dyn ServerHost, e: EntityRef, k: Kind, from: Point, to: Point) 
     e.play_sound(h, "minecraft:entity.snowball.throw", 0.7, 1.);
     Some(())
 }
-fn glide(
+pub(crate) fn glide(
     h: &mut dyn ServerHost,
     l: LevelRef,
     e: EntityRef,
@@ -187,7 +196,7 @@ struct Player {
     audible: bool,
     wet: bool,
 }
-fn accepts(k: Kind, item: &str) -> bool {
+pub(crate) fn accepts(k: Kind, item: &str) -> bool {
     accepts_base(k, item) || crate::compat::accepts_food(k, item)
 }
 
@@ -197,6 +206,7 @@ fn accepts_base(k: Kind, item: &str) -> bool {
         "ptarmigan" => item == "minecraft:wheat_seeds",
         "muskox" => item == "minecraft:wheat",
         "capybara" => item == "minecraft:melon_slice",
+        "feathered_raptor" => item == "minecraft:chicken",
         "fennec" => item == "minecraft:rabbit",
         "thieving_monkey" => matches!(item, "minecraft:apple" | "minecraft:cocoa_beans"),
         "candle_bee" => matches!(
@@ -233,7 +243,8 @@ pub fn feed(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Option<I
     }
     let hand = LivingRef::new(p.entity());
     let held = hand.hand_item(h, event.hand)?;
-    if !accepts(k, &held.item().id(h).to_string()) {
+    let food = held.item().id(h).to_string();
+    if !accepts(k, &food) {
         return None;
     }
     let level = e.level(h)?;
@@ -264,6 +275,9 @@ pub fn feed(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Option<I
         mob.set_persistence_required(h);
     }
     e.play_sound(h, "minecraft:entity.generic.eat", 1., 1.);
+    if crate::family::fed(h, level, e, k, p, &food, now) {
+        return Some(InteractionResult::Consume);
+    }
     let reward = match k.name() {
         "ptarmigan" => Some("minecraft:egg"),
         "muskox" => Some("minecraft:brown_wool"),
@@ -405,6 +419,13 @@ impl Brain {
             self.patrol_at = now + 35;
             self.ready = true;
         }
+        if crate::family::step(h, l, e, k, now) {
+            return Some(());
+        }
+        if crate::field::step(h, l, e, k, now, pos, &mut self.released) {
+            self.strike = None;
+            return Some(());
+        }
         let wet = e.is_in_water(h) == Some(true);
         if k.swims() {
             e.set_no_gravity(h, wet);
@@ -448,6 +469,16 @@ impl Brain {
                         let _ = mob_models::look(h, e, |look| look.crawl = Some(route));
                     }
                     return Some(());
+                }
+                if route.side == 2
+                    && let Some(p) = prey
+                {
+                    let ceiling = route.planes[2];
+                    self.molt = Some((
+                        [pos[0].floor() as i32, ceiling - 1, pos[2].floor() as i32],
+                        p.entity.id(),
+                        now + 60,
+                    ));
                 }
                 self.crawl = None;
                 self.drop_target = prey.map(|p| (p.entity.id(), now + 23));
@@ -567,7 +598,15 @@ impl Brain {
                             && distance(pos, p.pos) <= 2.45
                             && LivingRef::new(e).has_line_of_sight(h, p.entity) == Some(true)
                     }) {
-                        hurt(h, k, e, p.entity);
+                        let hit = hurt(h, k, e, p.entity);
+                        if hit
+                            && let Some((spot, target, expires)) = self.molt.take()
+                            && target == id
+                            && now <= expires
+                            && LivingRef::new(p.entity).is_blocking(h) != Some(true)
+                        {
+                            crate::field::shed(h, l, spot);
+                        }
                     }
                 }
                 Action::Wait => {
@@ -613,7 +652,12 @@ impl Brain {
         let hostile = !k.peaceful || name == "jellyfish";
         let nearest = players
             .iter()
-            .filter(|p| !hostile || p.combat && (!k.swims() || p.wet))
+            .filter(|p| {
+                !hostile
+                    || p.combat
+                        && (!k.swims() || p.wet)
+                        && (name != "quiet_one" || p.audible || distance(pos, p.pos) < 1.6)
+            })
             .map(|p| (p, distance(p.pos, pos)))
             .filter(|(_, r)| *r < 18.)
             .min_by(|a, b| a.1.total_cmp(&b.1));
@@ -638,6 +682,7 @@ impl Brain {
                 face(h, e, pos, p.pos);
                 animate(h, e, "grab", now);
                 self.begin(k, p.entity.id(), now, "grab", Hit::Grab, 2.4);
+                crate::field::grabbing(h, e, now);
                 self.next_hit = now + 45;
             } else {
                 animate(
@@ -856,7 +901,9 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         return;
     }
     let peaceful = l.difficulty(h) == Some("peaceful");
-    let listening = jobs.iter().any(|(_, (k, _))| k.name() == "giant_centipede");
+    let listening = jobs
+        .iter()
+        .any(|(_, (k, _))| matches!(k.name(), "giant_centipede" | "quiet_one"));
     let players: Vec<_> = l
         .online_players(h)
         .unwrap_or_default()
@@ -872,13 +919,16 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
                 .unwrap_or_default();
             let pos = e.position(h)?;
             let audible = listening
-                && e.previous_position(h).is_some_and(|old| {
-                    crate::burrow::footstep(
-                        e.on_ground(h) == Some(true),
-                        e.is_shift_key_down(h) != Some(false) || e.is_crouching(h) == Some(true),
-                        [pos[0] - old[0], 0., pos[2] - old[2]],
-                    )
-                });
+                && (crate::field::loud(e, now)
+                    || !crate::field::quiet(h, e)
+                        && e.previous_position(h).is_some_and(|old| {
+                            crate::burrow::footstep(
+                                e.on_ground(h) == Some(true),
+                                e.is_shift_key_down(h) != Some(false)
+                                    || e.is_crouching(h) == Some(true),
+                                [pos[0] - old[0], 0., pos[2] - old[2]],
+                            )
+                        }));
             Some(Player {
                 audible,
                 who: p,
@@ -895,7 +945,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         if e.level(h) != Some(l) || e.is_alive(h) != Some(true) {
             continue;
         }
-        if peaceful && !k.peaceful {
+        if peaceful && !k.peaceful && !crate::family::protected(h, e, k) {
             e.discard(h);
             continue;
         }

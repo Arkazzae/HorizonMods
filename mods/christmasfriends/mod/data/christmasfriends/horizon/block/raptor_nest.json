@@ -1,0 +1,6 @@
+{
+  "template":"minecraft:white_glazed_terracotta",
+  "properties":{"hardness":0.3,"explosion_resistance":0.3,"sounds":"minecraft:spruce_planks","occludes":false,"requires_tool":false,"push_reaction":"POPPED"},
+  "shapes":{"default":[[0.125,0,0.125,0.875,0.56,0.875]]},
+  "collision_shapes":{"default":[[0.125,0,0.125,0.875,0.19,0.875]]}
+}

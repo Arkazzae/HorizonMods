@@ -120,5 +120,21 @@
   "item.christmasfriends.feathered_raptor_spawn_egg": "Feathered Raptor Spawn Egg",
   "message.christmasfriends.mob_steals": "The monkey took %s. Offer an apple or cocoa beans.",
   "entity.christmasfriends.giant_centipede": "Giant Centipede",
-  "item.christmasfriends.giant_centipede_spawn_egg": "Giant Centipede Spawn Egg"
+  "item.christmasfriends.giant_centipede_spawn_egg": "Giant Centipede Spawn Egg",
+  "item.christmasfriends.keeper_whistle": "Keeper’s Whistle",
+  "item.christmasfriends.raptor_egg": "Raptor Egg",
+  "item.christmasfriends.raptor_saddle": "Raptor Saddle",
+  "item.christmasfriends.muskox_pack": "Muskox Panniers",
+  "item.christmasfriends.echo_horn": "Echo Horn",
+  "item.christmasfriends.vine_rope": "Vine Rope",
+  "item.christmasfriends.chitin_plate": "Chitin Plate",
+  "item.christmasfriends.centipede_boots": "Centipede Boots",
+  "item.christmasfriends.silent_wraps": "Silent Wraps",
+  "item.christmasfriends.scorpion_sting": "Scorpion Stinger",
+  "item.christmasfriends.poison_arrow": "Poison Arrow",
+  "item.christmasfriends.frost_charge": "Frost Charge",
+  "item.christmasfriends.jellyfish_bucket": "Bucket of Jellyfish",
+  "block.christmasfriends.raptor_nest": "Raptor Nest",
+  "block.christmasfriends.vine_rope": "Vine Rope",
+  "block.christmasfriends.centipede_molt": "Centipede Molt"
 }

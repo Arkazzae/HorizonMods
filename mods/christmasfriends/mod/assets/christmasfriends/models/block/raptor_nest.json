@@ -1,0 +1,17 @@
+{
+  "textures":{
+    "wood":"minecraft:block/spruce_planks",
+    "bedding":"minecraft:block/hay_block_top",
+    "particle":"minecraft:block/hay_block_top",
+    "shell":"minecraft:block/birch_log"
+  },
+  "elements":[
+    {"from":[2,0,2],"to":[14,2,14],"faces":{"down":{"texture":"#bedding"},"up":{"texture":"#bedding"},"north":{"texture":"#bedding"},"south":{"texture":"#bedding"},"east":{"texture":"#bedding"},"west":{"texture":"#bedding"}}},
+    {"from":[2,2,2],"to":[14,3,4],"faces":{"down":{"texture":"#wood"},"up":{"texture":"#wood"},"north":{"texture":"#wood"},"south":{"texture":"#wood"},"east":{"texture":"#wood"},"west":{"texture":"#wood"}}},
+    {"from":[2,2,12],"to":[14,3,14],"faces":{"down":{"texture":"#wood"},"up":{"texture":"#wood"},"north":{"texture":"#wood"},"south":{"texture":"#wood"},"east":{"texture":"#wood"},"west":{"texture":"#wood"}}},
+    {"from":[2,2,4],"to":[4,3,12],"faces":{"down":{"texture":"#wood"},"up":{"texture":"#wood"},"north":{"texture":"#wood"},"south":{"texture":"#wood"},"east":{"texture":"#wood"},"west":{"texture":"#wood"}}},
+    {"from":[12,2,4],"to":[14,3,12],"faces":{"down":{"texture":"#wood"},"up":{"texture":"#wood"},"north":{"texture":"#wood"},"south":{"texture":"#wood"},"east":{"texture":"#wood"},"west":{"texture":"#wood"}}},
+    {"from":[5,2,5],"to":[11,7,11],"faces":{"down":{"texture":"#shell"},"up":{"texture":"#shell"},"north":{"texture":"#shell"},"south":{"texture":"#shell"},"east":{"texture":"#shell"},"west":{"texture":"#shell"}}},
+    {"from":[6,7,6],"to":[10,9,10],"faces":{"down":{"texture":"#shell"},"up":{"texture":"#shell"},"north":{"texture":"#shell"},"south":{"texture":"#shell"},"east":{"texture":"#shell"},"west":{"texture":"#shell"}}}
+  ]
+}

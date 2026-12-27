@@ -16,5 +16,5 @@
     "step": "minecraft:entity.chicken.step"
   },
   "shadow_radius": 0.5642,
-  "allowed_in_peaceful": false
+  "allowed_in_peaceful": true
 }

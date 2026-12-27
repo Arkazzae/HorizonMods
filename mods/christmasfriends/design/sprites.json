@@ -1,0 +1,237 @@
+{
+  "whistle": {
+    "name": "Gwizdek opiekuna",
+    "rows": [
+      "..........cc",
+      ".........cWWc",
+      "........cW.cC",
+      ".......rCcCC",
+      "......rrWcC",
+      ".....wwrRC",
+      "....wwWwR",
+      "...ww.ww",
+      "..ww.ww",
+      ".ww.ww",
+      "wwwww",
+      "Wwww",
+      ".Ww"
+    ]
+  },
+  "egg": {
+    "name": "Jajo raptora",
+    "rows": [
+      "....bbb",
+      "...bggbb",
+      "..bgwggbb",
+      "..gwwgbbg",
+      ".bgwgggggb",
+      ".bggbrgggb",
+      "bggrrrggbbb",
+      "bgggrggbgGb",
+      "bgggggbbgGb",
+      "bgbrggggGGb",
+      ".brrrGgGGb",
+      ".bggGGGGGb",
+      "..bGGGGGb",
+      "...bbbbb"
+    ]
+  },
+  "saddle": {
+    "name": "Siodło raptora",
+    "rows": [
+      ".rr........rr",
+      ".rcr......rcR",
+      ".rcrrr..rrccR",
+      ".rRrccccccrRR",
+      "..RrRRrrRRrrR",
+      ".rCcRggggRCcR",
+      "rCrCggGGggRcCR",
+      "rrRCGwwwwGCrRR",
+      "RrrRggggggRrrR",
+      ".RrR.GGGG.RrR",
+      "..w........w",
+      ".WwW......WwW",
+      ".W.W......W.W",
+      ".WWW......WWW"
+    ]
+  },
+  "pack": {
+    "name": "Sakwy piżmowołu",
+    "rows": [
+      "....rrrrrr",
+      "...rcRRRRcr",
+      ".rrr......rrr",
+      "rcccrr..rrcccr",
+      "rcccrrrrrrcccr",
+      "rcccrRrrRrcccr",
+      "RrYrRrRRrRrYrR",
+      "rRYRcrRRrcRYRr",
+      "rcrccrRRrccrcr",
+      "rccccr..rccccr",
+      "rrccrr..rrccrr",
+      ".RRRR....RRRR"
+    ]
+  },
+  "horn": {
+    "name": "Róg echa",
+    "rows": [
+      ".........vPv",
+      "........vPvv",
+      ".......vPpvV",
+      "......vPpvVV",
+      ".....wwvvVV",
+      "....wWWwwV",
+      "....wwWWW",
+      "....cwWW",
+      "....ccWW",
+      "...gccW",
+      "..ggGC",
+      ".wggG",
+      "wwGG",
+      ".WW"
+    ]
+  },
+  "rope": {
+    "name": "Lina z pnączy",
+    "rows": [
+      "....cccc",
+      "...cwWWcC",
+      "..ccC..CC",
+      ".gYgg..gGg",
+      "gYggggggGGg",
+      "gGgYYYYggGg",
+      "gGYggggYgGG",
+      "gGYg..gYgGG",
+      "ggYggggYgGG",
+      ".GggYYggGGg",
+      "..GGggGG.gG",
+      "....GG...YC",
+      ".........ggg",
+      ".........g.G"
+    ]
+  },
+  "plate": {
+    "name": "Płytka chityny",
+    "rows": [
+      "......rr",
+      "....rrccrr",
+      "..rrrcccrrR",
+      ".rrccrrrRrRR",
+      ".rcrrRRRRrrR",
+      "rcrRRvvvVRrRR",
+      "rrRvvppvvVRrR",
+      "rRvpvvvVVVRrR",
+      "RrRvVVVVRRrrR",
+      ".RrrRRRRrrrR",
+      "..RrcccrrRR",
+      "...RRrrRR",
+      ".....RR"
+    ]
+  },
+  "boots": {
+    "name": "Buty skolopendry",
+    "rows": [
+      ".rrrrr..rrrrr",
+      ".rcCrR..rcCrR",
+      ".RrrRR..RrrRR",
+      ".rrrRR..rrrRR",
+      ".CrcrR..CrcrR",
+      ".RrrRR..RrrRR",
+      ".rrRRR..rrRRR",
+      "rrRvvR.rrRvvR",
+      "rRvvVR.rRvvVR",
+      "rvvvVR.rvvvVR",
+      "WWVVVR.WWVVVR",
+      ".VVVV...VVVV"
+    ]
+  },
+  "wrap": {
+    "name": "Owijki ciszy",
+    "rows": [
+      "....GGGG",
+      "..GGggggGG",
+      ".GgaaaagggG",
+      "GgaGGGGGagGG",
+      "GagG..GgggGG",
+      "GgggGGggggGa",
+      ".GgggggGGgaa",
+      "..GGGGGgggaG",
+      "....gggaGaa",
+      "...wggGggG",
+      "..wwWggGG",
+      ".wWWWWgG",
+      "..WWww",
+      "....W"
+    ]
+  },
+  "sting": {
+    "name": "Żądło skorpiona",
+    "rows": [
+      "...ppp",
+      "..pvpvv",
+      ".ppvVVvV",
+      ".pvV.vvV",
+      "..V.pvVV",
+      "...pvVV",
+      "..pvVV",
+      ".pvvV",
+      ".pvV",
+      "pvV",
+      "pV",
+      "V"
+    ]
+  },
+  "arrow": {
+    "name": "Zatruta strzała",
+    "rows": [
+      "..........gggg",
+      ".........gaggG",
+      ".........gggGG",
+      ".........gGGG",
+      "........crGG",
+      ".......crr",
+      "......crr",
+      ".....crr",
+      "....crr",
+      "w..crr",
+      "wwcrr",
+      "wWrr",
+      ".WWwww",
+      "..WWW"
+    ]
+  },
+  "ice": {
+    "name": "Ładunek mrozu",
+    "rows": [
+      "....bbbb",
+      "..bbwaaaab",
+      ".bwwaawwwab",
+      ".bwaabbbbab",
+      "bwaabWwbbbab",
+      "bwaabbWwabbb",
+      "baaabwwwabba",
+      "baabbbwaabbB",
+      ".baabbbbbaB",
+      ".bbaaaaabbB",
+      "..BbbbbbbB",
+      "....BBBB"
+    ]
+  },
+  "bucket": {
+    "name": "Wiadro z meduzą",
+    "rows": [
+      "..wwwwwwww..",
+      ".wbaaaaaabw.",
+      "WbbppPPppbbW",
+      "WbbPppppPbbW",
+      "VWWpPPPPpWWV",
+      "VwWppppppWwV",
+      ".WwvpvpvpWV.",
+      ".WwwpWpWpWV.",
+      ".WwwwWWWWVV.",
+      "..WwwWWWVV..",
+      "..VWWWWWVV..",
+      "...VVVVVV..."
+    ]
+  }
+}

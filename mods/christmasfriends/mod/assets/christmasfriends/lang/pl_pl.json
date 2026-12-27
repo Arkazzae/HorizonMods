@@ -120,5 +120,21 @@
   "item.christmasfriends.feathered_raptor_spawn_egg": "Jajo przywołujące: Pierzasty raptor",
   "message.christmasfriends.mob_steals": "Małpka zabrała %s. Daj jej jabłko lub ziarna kakaowe.",
   "entity.christmasfriends.giant_centipede": "Olbrzymia skolopendra",
-  "item.christmasfriends.giant_centipede_spawn_egg": "Jajo przyzywające olbrzymią skolopendrę"
+  "item.christmasfriends.giant_centipede_spawn_egg": "Jajo przyzywające olbrzymią skolopendrę",
+  "item.christmasfriends.keeper_whistle": "Gwizdek opiekuna",
+  "item.christmasfriends.raptor_egg": "Jajo raptora",
+  "item.christmasfriends.raptor_saddle": "Siodło raptora",
+  "item.christmasfriends.muskox_pack": "Sakwy piżmowołu",
+  "item.christmasfriends.echo_horn": "Róg echa",
+  "item.christmasfriends.vine_rope": "Lina z pnączy",
+  "item.christmasfriends.chitin_plate": "Płytka chityny",
+  "item.christmasfriends.centipede_boots": "Buty skolopendry",
+  "item.christmasfriends.silent_wraps": "Owijki ciszy",
+  "item.christmasfriends.scorpion_sting": "Żądło skorpiona",
+  "item.christmasfriends.poison_arrow": "Zatruta strzała",
+  "item.christmasfriends.frost_charge": "Ładunek mrozu",
+  "item.christmasfriends.jellyfish_bucket": "Wiadro z meduzą",
+  "block.christmasfriends.raptor_nest": "Gniazdo raptora",
+  "block.christmasfriends.vine_rope": "Lina z pnączy",
+  "block.christmasfriends.centipede_molt": "Wylinka skolopendry"
 }
