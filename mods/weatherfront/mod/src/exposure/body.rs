@@ -35,6 +35,18 @@ impl Default for Body {
 }
 
 impl Body {
+    pub fn drops(self) -> usize {
+        (self.wetness * 3.).ceil() as usize
+    }
+
+    pub fn changing(self) -> bool {
+        if self.warming {
+            self.warmth < 1.
+        } else {
+            self.warmth > 0.
+        }
+    }
+
     // Stop at three hearts except when caught outside in a blizzard.
     pub fn damage(self, c: Conditions, health: f32) -> f32 {
         if self.warmth > 0. || !c.cold || self.warming {
@@ -171,5 +183,22 @@ mod tests {
         }
         assert!((0.25..0.28).contains(&w.wetness));
         assert!(w.warmth < d.warmth);
+    }
+
+    #[test]
+    fn gauge_stops_at_the_limits_and_counts_drops() {
+        let mut b = Body::default();
+        for (wetness, count) in [(0., 0), (0.01, 1), (0.5, 2), (1., 3)] {
+            b.wetness = wetness;
+            assert_eq!(b.drops(), count);
+        }
+        b.warming = true;
+        assert!(!b.changing());
+        b.warmth = 0.5;
+        assert!(b.changing());
+        b.warming = false;
+        assert!(b.changing());
+        b.warmth = 0.;
+        assert!(!b.changing());
     }
 }

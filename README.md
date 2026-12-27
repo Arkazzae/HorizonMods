@@ -45,6 +45,10 @@ you start losing hearts. The host can switch off physical snow and cold
 damage separately in [Weatherfront settings](mods/weatherfront#settings).
 Works with or without Skyreach.
 
+![Warming up by a campfire during snowfall in a village, with two wetness drops beside the hotbar](docs/weatherfront.png)
+
+*Captured in Horizon with [Skyreach](mods/skyreach).*
+
 ## [Voxtrail](mods/voxtrail)
 
 Hear nearby players, footsteps and mining through walls and around corners.

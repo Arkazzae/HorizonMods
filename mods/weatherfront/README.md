@@ -5,16 +5,20 @@ the Overworld. Install the same build on the **host and every player**.
 A single install covers singleplayer. Joining a server without Weatherfront
 requires turning it off in the launcher. [Skyreach](../skyreach) is optional.
 
+![Weatherfront showing the warmth gauge beside the hotbar during snowfall](../../docs/weatherfront.png)
+
 ## Staying warm
 
-The upper bar beside the hotbar shows warmth. The blue bar shows wetness.
+The gauge beside the hotbar shows warmth. Arrows point right as you warm
+up and left as you cool down. One to three blue drops show how wet you are.
+The gauge turns red when you have a quarter of your warmth left.
 Wading soaks you in about 15 seconds and diving takes four. Snow alone can
-fill half the wetness bar. In a cold biome, a soaked player can lose heat
+raise wetness to 50%. In a cold biome, a soaked player can lose heat
 twice as fast as a dry one.
 
 Get under a roof to stay out of the wind and stop getting wetter. A roof
 alone can still be cold. Move close to a lit campfire or furnace to dry out
-and warm up. The flame on the gauge means you are gaining warmth.
+and warm up.
 
 At zero warmth you can lose one heart every four seconds. Ordinary cold
 stops at three hearts. **A blizzard can kill you outdoors.** Peaceful
@@ -31,6 +35,7 @@ Open **Options → Mods → Weatherfront → Config** or close the game and edit
 weather = true
 snow_cover = true
 warmth = true
+gauge = 0
 physical_snow = true
 cold_damage = true
 ```
@@ -42,8 +47,11 @@ cold_damage = true
 - **Dynamic snow cover** adds visual detail to stairs, bottom slabs, fences,
   walls, gates and plants. It requires local weather effects. When physical
   snow is off, it also draws snow on the ground.
-- **Warmth and wetness HUD** shows the two gauges independently of weather
-  effects. Hiding them leaves the host's survival rules in force.
+- **Warmth and wetness HUD** works independently of weather effects.
+  Hiding the gauge leaves the host's survival rules in force.
+- **Gauge style** selects a single bar (0), a thermometer with arrows
+  pointing up or down (1), or two bars (2). In the last style the lower
+  blue bar shows wetness.
 - **Host: physical snow** places vanilla snow layers on exposed ground.
   You can dig them up. Switching this off starts a gradual thaw.
 - **Host: cold damage** enables frost on the screen and freezing damage.

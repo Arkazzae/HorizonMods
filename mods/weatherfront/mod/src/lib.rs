@@ -70,6 +70,12 @@ fn settings() -> Vec<SettingSpec> {
             true,
         ));
     }
+    settings.push(SettingSpec::choice(
+        "gauge",
+        "setting.weatherfront.gauge",
+        ["bar", "thermometer", "bars"].map(|v| format!("setting.weatherfront.gauge.{v}")),
+        0,
+    ));
     for key in ["physical_snow", "cold_damage"] {
         let label = format!("setting.weatherfront.{key}");
         settings.push(SettingSpec::toggle(key, &label, true).tooltip(format!("{label}.tip")));

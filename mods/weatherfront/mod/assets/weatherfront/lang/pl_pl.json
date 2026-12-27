@@ -1,7 +1,11 @@
 {
   "setting.weatherfront.weather": "Lokalne efekty pogody",
   "setting.weatherfront.snow_cover": "Dynamiczna pokrywa śnieżna",
-  "setting.weatherfront.warmth": "Paski ciepła i przemoczenia",
+  "setting.weatherfront.warmth": "Wskaźnik ciepła i przemoczenia",
+  "setting.weatherfront.gauge": "Wygląd wskaźnika",
+  "setting.weatherfront.gauge.bar": "Pasek",
+  "setting.weatherfront.gauge.thermometer": "Termometr",
+  "setting.weatherfront.gauge.bars": "Dwa paski",
   "setting.weatherfront.physical_snow": "Host: fizyczny śnieg",
   "setting.weatherfront.physical_snow.tip": "W Twoich światach na odsłoniętym terenie powstają prawdziwe warstwy śniegu.",
   "setting.weatherfront.cold_damage": "Host: obrażenia od zimna",
