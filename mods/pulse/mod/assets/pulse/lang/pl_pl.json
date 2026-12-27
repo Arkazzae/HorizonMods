@@ -17,6 +17,7 @@
   "message.pulse.deadline": "Skończył się czas w tym ticku. Pulse ponowi próbę w następnym.",
   "message.pulse.refusal": "Serwer odrzucił żądanie. Pulse ponowi próbę dla tego samego chunka.",
   "message.pulse.recording": "Trwa pomiar · liczba ticków do tej pory %s",
+  "message.pulse.stopping": "Kończę pomiar po %s tickach. Pełny raport znajdziesz pod /pulse profile report.",
   "message.pulse.recorded": "Wynik pomiaru · liczba ticków %s",
   "message.pulse.system": "Etap ticka · %s",
   "message.pulse.mob": "Mob · %s",

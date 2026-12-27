@@ -5,6 +5,16 @@ use crate::{
 use mod_api::*;
 use std::time::Instant;
 
+// Horizon cannot drain the active hook's own timer. Stop on the same
+// server thread once command dispatch or shutdown has returned.
+thread_local! {
+    static STOP: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+}
+
+pub fn take_profile_stop() -> Option<u32> {
+    STOP.take()
+}
+
 #[derive(Default)]
 pub struct Server {
     job: Option<Job>,
@@ -241,7 +251,7 @@ impl Server {
             }
         }
         if let Some(id) = self.profile {
-            host.profiler_stop(id);
+            STOP.set(Some(id.id));
         }
         *self = Self::default();
     }
@@ -287,10 +297,13 @@ impl Server {
             }
             ("profile", action @ ("stop" | "report")) => {
                 let id = self.profile.ok_or("no_report")?;
-                if action == "stop" {
-                    host.profiler_stop(id);
+                let profile = host.profiler_report(id).ok_or("no_report")?;
+                let mut lines = report(&profile);
+                if action == "stop" && profile.running {
+                    STOP.set(Some(id.id));
+                    lines[0] = msg("stopping", profile.ticks.to_string());
                 }
-                return Ok(report(&host.profiler_report(id).ok_or("no_report")?));
+                return Ok(lines);
             }
             ("pregen", "start") => {
                 if self.job.is_some() {

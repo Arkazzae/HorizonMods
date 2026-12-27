@@ -17,6 +17,7 @@
   "message.pulse.deadline": "No time left in this tick. Pulse will try again next tick.",
   "message.pulse.refusal": "The server refused a chunk request. Pulse will retry the same chunk.",
   "message.pulse.recording": "Recording · %s ticks so far",
+  "message.pulse.stopping": "Stopping after %s ticks. Use /pulse profile report for final timings.",
   "message.pulse.recorded": "Recorded ticks · %s",
   "message.pulse.system": "Tick stage · %s",
   "message.pulse.mob": "Mob · %s",

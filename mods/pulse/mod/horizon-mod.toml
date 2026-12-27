@@ -115,3 +115,23 @@ target = "horizon_client::game::native_shaders::validate_pack_snapshot"
 kind = "RETURN"
 helper = "src/native/shader_snapshot.rs"
 bindings = [{ name = "value", ty = "std::result::Result<Pack, (String, bool)>", value = "$value" }]
+
+[[native.mixin]]
+id = "stop_command"
+target = "horizon_client::game::native_hooks::base::Game<'_>::native_run_mod_command"
+kind = "RETURN"
+helper = "src/native/stop_profile.rs"
+bindings = [
+  { name = "value", ty = "()", value = "$value" },
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+]
+
+[[native.mixin]]
+id = "stop_server"
+target = "horizon_client::game::native_hooks::base::Game<'_>::native_server_stopping"
+kind = "RETURN"
+helper = "src/native/stop_profile.rs"
+bindings = [
+  { name = "value", ty = "()", value = "$value" },
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+]
