@@ -601,6 +601,38 @@ The check skips the first second, compares the wall and the shadow at
 matching times, and measures the penumbra. A missing shadow fails the
 traced check even if every frame looks the same.
 
+### Redstone torches behind a fence
+
+Keep the pool camera, midnight and the hidden HUD. Set the output to
+1728×972. Start with a dry room.
+
+```mcfunction
+fill -7 169 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill -3 172 6 2 175 6 minecraft:air
+```
+
+For each scene, clear the previous torches with
+`fill -5 171 1 5 171 1 minecraft:air`. Place redstone torches at
+`(x, 171, 1)` and fill from `(-5, 171, 0)` to `(5, 171, 0)` with the
+block in the last column.
+
+| Scene | Torch x coordinates | Block |
+| --- | --- | --- |
+| pair | −2, 2 | air |
+| five | −4, −2, 0, 2, 4 | air |
+| bars | −4, −2, 0, 2, 4 | iron_bars |
+| oak | −4, −2, 0, 2, 4 | oak_fence |
+| single | 0 | oak_fence |
+
+Wait two seconds. Take two screenshots a quarter second apart, e.g.
+`oak0.png` and `oak1.png`. Run `fill -3 172 6 2 175 6 minecraft:sea_lantern`
+behind the wall and repeat for `oakP0.png` and `oakP1.png`. Replace the
+panel with air before the next scene. Run
+`python3 mods/skyreach/shaders/tools/check_torch_row.py /path/to/shots`
+on each set, with ray tracing on and off. Check for stripes where the
+lights meet and a circular edge across the shadow of the fence.
+
 ### Steady lights and flames
 
 Use the pool camera at midnight. Reset the room and put a single light
@@ -762,12 +794,13 @@ In every dimension it checks the blocks between a surface and nearby
 lanterns, torches, sea lanterns,
 glowstone and lit redstone lamps. A 40-block cube stores visible light,
 its direction and the light reflected from nearby surfaces.
-Each eight-block region tracks up to 32 sources and four redstone
-torches. A panel behind a wall can fill all 24 slots in Horizon's light
-list. Skyreach reserves a ray for the strongest visible local lamp.
-If those lamps are blocked, it can trace the nearest redstone torch
-instead. With temporal smoothing, a close flame keeps four samples
-within the same ray budget so its support still casts a soft shadow.
+Each eight-block region tracks up to 32 regular sources and eight
+redstone torches. A panel behind a wall can fill all 24 slots in
+Horizon's light list. Skyreach keeps the strongest visible local lamp
+or, when the regular lamps are blocked, the group of nearby redstone
+torches. Without ray tracing, each cell uses the torches with an open
+path to it. With ray tracing, shadows are tested per pixel. The group
+shares the existing ray budget with the other light sources.
 
 When the pack loads, the native mod divides each slab and stair into
 eight half-size cubes using the block state's outline. This also covers

@@ -426,21 +426,37 @@ fn compute(input: ComputeInput) {
         let loss = absorbed / max(light.rgb, vec3<f32>(0.0001));
         bounce = bounce_at(start, mask, old, light, direction.xyz, 1.0 - loss * colored_lamps);
     }
-    // A panel behind a wall can fill the ray list. Keep the nearest
-    // redstone torch for a visibility ray even in the shadow of its base.
-    // The block light grid already accounts for its colour and energy.
+    var torch_loss = 0.0;
+    // Copy the eight slots once per bin. A cell can refer to several
+    // flames with a bit mask instead of snapping to the nearest one.
+    let slot = input.cell.x % 8u;
+    let bin = base / BIN_SIZE;
+    if pos.y % 8 == 0 && pos.z % 8 == 0 {
+        let item = atomicLoad(&local_sources[base + BIN_LIMIT + slot]);
+        textureStore(local_light, torch_texel(bin, slot), vec4<f32>(vec3<f32>(source_cell(item)) + 0.5, 0.0));
+    }
     if strongest == 0.0 && mask != 255u {
-        var nearest = 81.0;
+        var group = 0u;
+        var open = 0u;
+        var power = 0.0;
         for (var i = 0u; i < RED_SLOTS; i++) {
             let item = atomicLoad(&local_sources[base + BIN_LIMIT + i]);
             if item == 0u { break; }
-            let cell = source_cell(item);
-            let d = vec3<f32>(cell - pos);
-            if dot(d, d) < nearest {
-                closest = vec4<f32>(vec3<f32>(cell) + 0.5, f32(M_RED_TORCH));
-                nearest = dot(d, d);
-            }
+            let d = vec3<f32>(source_cell(item) - pos);
+            if dot(d, d) >= 81.0 { continue; }
+            group |= 1u << i;
+            var through = 1.0;
+            if any(d != vec3<f32>(0.0)) { through = transmission(start, d, first).a; }
+            if through <= 0.0 { continue; }
+            open |= 1u << i;
+            let weight = 1.0 / (1.0 + dot(d, d));
+            torch_loss += weight * (1.0 - through);
+            power += weight;
         }
+        // Interpolate partial occlusion separately from the bit masks.
+        torch_loss /= max(power, 0.001);
+        // Keep blocked flames for RT so the support casts a shadow.
+        closest = vec4<f32>(f32(bin), f32(open), 0.0, -f32(group));
     }
     // Shadow maps already decide visibility. Only tint unobstructed rays.
     var sky = vec3<f32>(0.0);
@@ -460,7 +476,7 @@ fn compute(input: ComputeInput) {
             reflected = daylight.bounce;
         }
     }
-    textureStore(local_light, texel + vec2<i32>(0, 1400), vec4<f32>(reflected, 0.0));
+    textureStore(local_light, texel + vec2<i32>(0, 1400), vec4<f32>(reflected, torch_loss));
     textureStore(local_light, texel + vec2<i32>(0, 1200), scatter);
     textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
     textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, f32(mask != 255u)));

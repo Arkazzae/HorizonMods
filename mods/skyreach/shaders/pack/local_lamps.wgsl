@@ -1,11 +1,15 @@
 // Five 8-block bins per axis, centred on the camera's current bin. Each
 // list includes the lamps within reach of any block in it.
 const BIN_LIMIT: u32 = 32u;
-const RED_SLOTS: u32 = 4u;
+const RED_SLOTS: u32 = 8u;
 const BIN_SIZE: u32 = BIN_LIMIT + RED_SLOTS;
 const GLASS_FLAG: u32 = 125u * BIN_SIZE;
 fn bin_start(bin: vec3<i32>) -> u32 {
     return u32(bin.x + 5 * bin.y + 25 * bin.z) * BIN_SIZE;
+}
+
+fn torch_texel(bin: u32, slot: u32) -> vec2<i32> {
+    return vec2<i32>(i32(bin), 1600 + i32(slot));
 }
 
 fn source_cell(item: u32) -> vec3<i32> {

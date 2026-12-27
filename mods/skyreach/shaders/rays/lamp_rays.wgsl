@@ -108,20 +108,6 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
 
 struct LocalLamp { position: vec3<f32>, level: f32, color: vec3<f32> }
 
-// A wall of emitters can occupy all of Horizon's 24 slots. Reserve
-// one ray for the strongest lamp with a clear path to this cell. The
-// block grid is coarse, so the ray still checks visibility at the pixel.
-fn nearby_lamp(position: vec3<f32>) -> LocalLamp {
-    let pos = vec3<i32>(floor(position + (frame.camera_position - local_corner())));
-    if any(pos < vec3<i32>(0)) || any(pos >= vec3<i32>(40)) {
-        return LocalLamp(vec3<f32>(0.0), 0.0, vec3<f32>(0.0));
-    }
-    let lamp = textureLoad(local_light, local_texel(pos) + vec2<i32>(0, 400), 0);
-    let id = u32(lamp.w);
-    let reach = select(local_reach(id), 0.0, id == 0u);
-    return LocalLamp(lamp.xyz + (local_corner() - frame.camera_position), reach, horizon_decode(local_tint(id)));
-}
-
 // Share a random shift across four pixels. Each axis samples all four
 // quarters of the flame, without repeating a diagonal across the screen.
 fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
@@ -152,24 +138,40 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var cutoff = 0.0;
     var strongest = 0.0;
     var glow = vec4<f32>(0.0);
-    var nearby: LocalLamp;
-    // A close torch normally gets four samples across its base. Keep
-    // them when a group behind a partition would take the spare rays.
+    // A panel behind a wall can fill all 24 slots. Put the local
+    // flames first, leaving at least one ray for other lights.
+    var local = vec4<f32>(0.0);
     let close_view = temporal && away < 18.0;
     if list.y > budget || (close_view && list.y > budget - 3u) {
-        let local = nearby_lamp(position + face * 0.05);
-        if list.y > budget || local.level == local_reach(M_RED_TORCH) { nearby = local; }
+        local = local_emitters(position + face * 0.05);
     }
-    let keep_flame = nearby.level == local_reach(M_RED_TORCH);
-    let limit = budget - select(0u, 3u, keep_flame && close_view && distance(nearby.position, position) < 4.0);
-    let extra_lamp = u32(nearby.level > 0.0);
+    var group = u32(max(-local.w, 0.0));
+    let keep_flame = group != 0u;
+    let extra = countOneBits(group) + u32(local.w > 0.0 && list.y > budget);
+    var limit = budget;
     var reserved = 0u;
-    for (var i = 0u; i < min(list.y, 24u) + extra_lamp; i++) {
-        var lamp = nearby;
-        if i >= extra_lamp {
-            let candidate = ray_light(ray_light_at(list.x + i - extra_lamp));
+    for (var i = 0u; i < min(list.y, 24u) + extra; i++) {
+        var lamp: LocalLamp;
+        if i < extra {
+            if keep_flame {
+                let slot = firstTrailingBit(group);
+                group &= group - 1u;
+                lamp.position = torch_center(u32(local.x), slot);
+                lamp.level = local_reach(M_RED_TORCH);
+                lamp.color = horizon_decode(local_tint(M_RED_TORCH));
+            } else {
+                lamp.position = local.xyz + (local_corner() - frame.camera_position);
+                lamp.level = local_reach(u32(local.w));
+                lamp.color = horizon_decode(local_tint(u32(local.w)));
+            }
+        } else {
+            let candidate = ray_light(ray_light_at(list.x + i - extra));
             lamp = LocalLamp(candidate.position, candidate.level, candidate.color);
-            if extra_lamp != 0u && distance(lamp.position, nearby.position) < 0.1 { continue; }
+            if keep_flame && candidate.material == M_RED_TORCH { continue; }
+            if !keep_flame && extra != 0u {
+                let center = local.xyz + (local_corner() - frame.camera_position);
+                if distance(lamp.position, center) < 0.1 { continue; }
+            }
         }
         let way = lamp.position - position;
         let far = length(way);
@@ -191,7 +193,12 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level), there, spread);
         if dot(normal, way) <= 0.0 && soft <= 0.0 { continue; }
         if next.weight <= 0.001 { continue; }
-        if i < extra_lamp { reserved = 1u; }
+        if i < extra {
+            reserved += 1u;
+            if keep_flame && close_view {
+                limit = max(extra + 1u, limit - min(limit, 3u));
+            }
+        }
         total_weight += next.weight;
         if count < limit {
             best[count] = next;
@@ -212,6 +219,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var hue = vec4<f32>(0.0);
     var whole = 0.0;
     var sampled = 0.0;
+    var torch_light = 0.0;
     var visible = vec3<f32>(0.0);
     var radial = 0.0;
     var peak = 0.0;
@@ -238,7 +246,9 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         let offset = select(vec3<f32>(0.5), fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55)), temporal);
         // Spend unused rays on the extent of a nearby flame. Sample
         // different heights so the base of a torch casts a penumbra.
-        let close = away < 18.0 && distance(origin, one.center) < 4.0;
+        // A redstone flame still lights the floor past four blocks.
+        // Dropping to one sample there draws a ring behind a fence.
+        let close = away < 18.0 && (one.spread > 1.0 || distance(origin, one.center) < 4.0);
         // A lantern in front of another can mask part of the flame,
         // even where the light grid treats both blocks as open. Test
         // the centre line before jittering so the ray count cannot
@@ -254,9 +264,9 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
                 if t > 0.0 && t < 1.0 && dot(gap, gap) < 0.64 { overlap = true; break; }
             }
         }
-        let extra = min(spare, select(u32(partial), 3u, close || overlap));
-        spare -= extra;
-        let taps = 1u + extra;
+        let more = min(spare, select(u32(partial), 3u, close || overlap));
+        spare -= more;
+        let taps = 1u + more;
         var hits = 0.0;
         for (var j = 0u; j < taps; j += 1u) {
             let at = fract(offset + f32(j) * vec3<f32>(0.618, 1.0 / f32(taps), 0.414));
@@ -272,6 +282,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
             visible += one.color * weight * one.telling;
             hue += vec4<f32>(lamp_hue(one.color, 1.0), 1.0) * weight * one.telling;
             whole += weight;
+            if keep_flame && k < reserved { torch_light += weight; }
         }
     }
     // Two lamps are nearly twice as bright as one, so each has its shadow, but ten don't burn a white floor out.
@@ -280,7 +291,9 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // Estimate the dimmer lights from the visible fraction of the strongest.
         // Cap their contribution so a cluster behind a wall cannot amplify one torch.
         let visible_share = whole / sampled;
-        let energy = whole * min(total_weight / sampled, 1.0 + visible_share * visible_share);
+        // Every reserved flame was traced. Only extrapolate the rest.
+        let gain = min(total_weight / sampled, 1.0 + visible_share * visible_share);
+        let energy = torch_light + (whole - torch_light) * gain;
         direct = hue.rgb / hue.a * MOST * (1.0 - exp(-1.3 * energy / MOST));
     }
     // Light that no lamp in the list explains comes from lava or from something the mod draws. It has no shadow.

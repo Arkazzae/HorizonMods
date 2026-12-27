@@ -89,8 +89,8 @@ sun_path_rotation = 0.0
 
 [[resource]]
 name = "local_sources"
-# 125 bins of 32 regular lights and four redstone torches, then the glass flag.
-buffer = 18004
+# 125 bins of 32 regular lights and eight redstone torches, then the glass flag.
+buffer = 20004
 element = "atomic<u32>"
 keep = "world"
 
@@ -104,12 +104,13 @@ keep = "world"
 [[resource]]
 name = "local_light"
 format = "rgba16float"
-size = [320, 1600]
+# The last eight rows hold the redstone torches in each bin.
+size = [320, 1608]
 keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
-dispatch = [4501, 1, 1]
+dispatch = [5001, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 

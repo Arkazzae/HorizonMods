@@ -56,7 +56,8 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 // directions and the weight that solid blocks intercepted. The other
 // planes hold the nearest emitter, reflected lamp light with flame
 // variation in alpha, absorbed lamp RGB with open-cell weight in alpha,
-// direct sky absorption and the diffuse light from stained glass.
+// direct sky absorption and diffuse light from stained glass. The last
+// plane pairs reflected daylight with partial redstone torch occlusion.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
@@ -125,23 +126,63 @@ fn grid_light(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, fie
     return Source(color, pool, turned, smoothstep(0.0, 0.01, field.a));
 }
 
+fn emitter_at(texel: vec2<i32>) -> vec4<f32> {
+    return textureLoad(local_light, texel, 0);
+}
+
+// A positive w identifies one regular lamp. A negative w holds
+// the mask of nearby redstone torches, with the open subset in y.
+fn local_emitters(position: vec3<f32>) -> vec4<f32> {
+    let pos = vec3<i32>(floor(position + (frame.camera_position - local_corner())));
+    if any(pos < vec3<i32>(0)) || any(pos >= vec3<i32>(40)) { return vec4<f32>(0.0); }
+    return emitter_at(local_texel(pos) + vec2<i32>(0, 400));
+}
+
+fn torch_center(bin: u32, slot: u32) -> vec3<f32> {
+    return emitter_at(torch_texel(bin, slot)).xyz + (local_corner() - frame.camera_position);
+}
+
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
     if !lamp_relief { return NO_SOURCE; }
     let field = block_light_color(position);
     let mapped = field.a > 0.0;
     var sum = Source(vec3<f32>(0.0), 0.0, 0.0, 0.0);
     var weights = 0.0;
-    for (var i = 0u; i < LAMPS; i += 1u) {
-        let lamp = climate[C_LAMPS + i * 2u];
-        if lamp.w <= 0.0 { break; }
-        // A visible weak emitter can explain dim block light even when a
-        // bright panel behind the wall dominates the volume.
-        if mapped && lamp.w > 0.5 { continue; }
-        let way = lamp.xyz - frame.camera_position - position;
+    let local = local_emitters(position + normal * 0.05);
+    var group = select(0u, u32(local.y), local.w < 0.0);
+    let known = countOneBits(group);
+    var passing = 1.0;
+    if known > 0u {
+        // The visibility mask says which torches reach this face.
+        // Rails and bars pass only part of each beam. Keep the diffuse
+        // share even at the edge of a narrow opening.
+        let probe = local_probe(position, normal);
+        if probe.w > 0.0 {
+            let loss = local_sample(probe.xyz, 1400.0).w * probe.w;
+            passing = sqrt(1.0 - 0.8 * saturate(loss));
+        }
+    }
+    for (var i = 0u; i < LAMPS + known; i += 1u) {
+        var lamp: vec4<f32>;
+        var color: vec4<f32>;
+        var way: vec3<f32>;
+        if i < known {
+            let slot = firstTrailingBit(group);
+            group &= group - 1u;
+            way = torch_center(u32(local.x), slot) - position;
+            lamp.w = local_reach(M_RED_TORCH) / 15.0;
+            color = vec4<f32>(horizon_decode(local_tint(M_RED_TORCH)), 1.0);
+        } else {
+            lamp = climate[C_LAMPS + (i - known) * 2u];
+            if lamp.w <= 0.0 { break; }
+            if mapped && lamp.w > 0.5 { continue; }
+            color = climate[C_LAMPS + (i - known) * 2u + 1u];
+            if local.w < 0.0 && abs(lamp.w - 7.0 / 15.0) < 0.01 && color.r > 1.4 * color.g { continue; }
+            way = lamp.xyz - frame.camera_position - position;
+        }
         let far2 = dot(way, way);
         if far2 > 225.0 { continue; }
         let far = sqrt(far2);
-        let color = climate[C_LAMPS + i * 2u + 1u];
         let radial = radial_level(lamp.w, far);
         if radial <= 0.0 { continue; }
         let share = color.w * reaches(level, way, lamp.w);
@@ -149,7 +190,7 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         // Where two lamps explain the light equally well it comes from both, and the nearer one soon wins.
         let weight = share * exp(-far * 0.7) * radial;
         sum.color += color.rgb * weight;
-        sum.level += radial * weight;
+        sum.level += radial * weight * select(1.0, passing, i < known);
         sum.turned += saturate((dot(normal, way) / max(far, 0.1) + 0.4 + soft) / (1.4 + soft)) * weight;
         sum.share = max(sum.share, share);
         weights += weight;
