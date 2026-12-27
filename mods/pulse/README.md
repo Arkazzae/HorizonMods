@@ -6,25 +6,26 @@ Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and
 
 ## CPU microbenchmarks
 
-The chart compares three batches on an Apple M5 running macOS 27.0, using Rust 1.99.1 with `-O` and Horizon `0342a42`. Each bar pair uses its own Horizon baseline. Times are medians of 16 timed runs after one warm-up, with the running order alternating. The chart rounds times to hundredths of a microsecond. The ratios use the original timings.
+The chart compares four operations on an Apple M5 running macOS 27.0, using Rust 1.99.1 with `-O` and Horizon `0342a42`. Each bar pair uses its own Horizon baseline. Times are medians of 16 timed runs after one warm-up, with the running order alternating. The chart rounds times to hundredths of a microsecond. The ratios use the original timings.
 
 | Operation | Batch | Horizon | With Pulse | Speedup |
 | --- | --- | ---: | ---: | ---: |
-| Mark sections for rebuild | Light changed in all 215 sections of a column | 5,611.2 ns | 1,052.9 ns | 5.33× |
-| Collect LOD columns | 4,096 light edits, 64 consecutive edits per column | 7,259.2 ns | 1,253.1 ns | 5.79× |
-| Clean up server tables | 64 chunks unloaded, 3,072 entries across three tables | 124,366.9 ns | 5,238.1 ns | 23.74× |
+| Decode a light packet | Block light changed in all 215 sections | 116,682.3 ns | 72,265.9 ns | 1.61× |
+| Mark sections for rebuild | 215 changed sections in a column and their neighbors | 5,608.3 ns | 1,052.9 ns | 5.33× |
+| Collect LOD columns | 4,096 light edits, 64 consecutive edits per column | 7,255.9 ns | 1,261.5 ns | 5.75× |
+| Clean up server tables | 64 neighboring chunks unloaded, 3,072 entries across three tables | 123,290.2 ns | 3,863.1 ns | 31.91× |
 
-Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup took 3,189.6 ns on Horizon and 3,230.0 ns with Pulse (0.99×). Both paths include the cost of copying the tables. The section test ends before mesh construction. The [benchmark](#build-and-test) runs without rendering or ticking a world, so in-game FPS, TPS and chunk generation rates remain unmeasured.
+Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup took 3,176.7 ns on Horizon and 3,194.6 ns with Pulse (0.99×). Both paths include the cost of copying the tables. The section test ends before mesh construction. The [benchmark](#build-and-test) runs without rendering or ticking a world, so in-game FPS, TPS and chunk generation rates remain unmeasured.
 
 ### Repeated light packets
 
-A separate run on the same setup measured packet decoding before marking sections. The fixture shares an initially dark column between two owners. It sends full 2,048-byte light layers and changes the last block-light byte in the selected sections. The dense test omits sky data in alternating sections. The comparison includes copying the layer list, copying shared section references on mutation and decoding the packet. It excludes network parsing, block palettes and world bookkeeping.
+The packet test ends before marking sections. The fixture shares an initially dark column between two owners. It sends full 2,048-byte light layers and changes the last block-light byte in the selected sections. The dense test omits sky data in alternating sections. The comparison includes copying the layer list, copying shared section references on mutation and decoding the packet. It excludes network parsing, block palettes and world bookkeeping.
 
 | Sections changed out of 215 | Horizon | With Pulse |
 | ---: | ---: | ---: |
-| 0 | 29.93 µs | 14.51 µs |
-| 1 | 30.51 µs | 16.06 µs |
-| 215 | 114.44 µs | 71.93 µs |
+| 0 | 29.94 µs | 14.43 µs |
+| 1 | 31.05 µs | 16.20 µs |
+| 215 | 116.68 µs | 72.27 µs |
 
 Unchanged updates keep the original shared chunk. For dense updates Pulse builds the engine's light palettes directly from the packed sky and block channels. This avoids merging the two into a 4,096-byte buffer and splitting them again. The benchmark checks the light values and the exact list of changed sections across 112 packets, including mixed storage, missing channels and dimensions without sky light. It also checks that invalid layer lengths leave the original sections intact before fallback.
 
