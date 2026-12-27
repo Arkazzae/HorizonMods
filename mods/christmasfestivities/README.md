@@ -20,6 +20,28 @@ The browser uses the original part dimensions, material swatches and
 first-person motion curves. Third-person poses, liquid motion and particles
 are adaptations for the preview. Neither prototype installs a game mod.
 
+## Kitchen
+
+Open **Kuchnia** or append `#kitchen`, `#oven`, `#stove` or `#palm` to
+the URL to start at a particular station. Drag the model or use the
+arrow keys to rotate it. Right-click, press Enter with the model focused,
+or use the action button to preview a recipe. The button below the recipe
+opens the matching eating or drinking animation.
+
+- The knife chops filling on the kitchen table before the dumplings fold.
+- Gingerbread, a berry bun or a loaf of bread rises and browns in the oven.
+- The stove stirs and serves beet soup, cocoa or fruit compote.
+- A desert palm drops a bunch of dates. Sweet berries also work in the
+  compote so every dish has a recipe using only vanilla ingredients.
+
+The build also writes Minecraft block model JSON and 16 × 16 PNG tiles
+under `dist/christmasfestivities-models/assets/christmasfestivities/`.
+The viewer uses those same cuboids and UVs. The knife, tray, spoon,
+food and cooking effects are animated separately in the HTML.
+
+These recipes and the palm's growth conditions are design proposals.
+The preview does not simulate inventories, fuel, crop growth or fishing.
+
 ## Build the preview
 
 Use Node.js 24 or newer. From the repository root, run

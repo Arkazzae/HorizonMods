@@ -75,17 +75,73 @@ figcaption{margin-bottom:5px}
 .bar button{padding:9px 5px;font-size:13px}
 .tips{font-size:13px;flex-wrap:wrap}
 }
+
+.pages,#stations,#recipes,.links{display:flex;gap:4px}
+.pages{margin-left:auto}
+.pages button{background:transparent;color:var(--sub);border-color:transparent;font-size:17px}
+.pages button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:transparent}
+.pages button:hover{color:white}
+.foodbar{display:flex;align-items:center;margin-bottom:12px}
+.foodbar .sections{margin:0}
+#stations{margin:24px 0 12px}
+#stations button,#recipes button{flex:1}
+.workbench{display:grid;grid-template-columns:2fr minmax(365px,1fr);gap:12px}
+.display{position:relative;min-height:clamp(480px,60vh,650px)}
+#work{position:absolute;inset:0}
+#size,#home{position:absolute;top:15px;right:16px;background:#102121b0;padding:7px 12px;color:var(--light);font-size:14px;border:0}
+#size{left:16px;right:auto;pointer-events:none}
+#home:hover{background:var(--pine)}
+.recipe{display:flex;flex-direction:column;background:var(--panel);padding:clamp(16px,2vw,28px)}
+#recipes button{padding:10px 4px;display:grid;justify-items:center;gap:7px;font-size:14px}
+#recipes img{width:44px;image-rendering:pixelated}
+.recipe h2{font-size:21px;color:var(--gold);margin:24px 0 8px}
+.recipe ul{list-style:none;padding:0;margin:0}
+.recipe li{border-bottom:1px solid #ffffff1a;padding:7px 0}
+.recipe p{color:var(--sub);margin:14px 0 20px;line-height:1.55}
+.recipe .links{margin-top:auto;flex-wrap:wrap}
+.links button{color:var(--gold);font-size:14px;padding:8px 0;background:none;border:0;text-align:left}
+.links button:hover{text-decoration:underline}
+#prepare{margin-top:12px;background:var(--gold);border-color:#b78135;color:#312417;font-size:17px}
+#prepare:hover{background:#ffdf9a}
+#prepare:disabled{background:#e8c996;cursor:progress}
+#taste{margin-top:6px}
+#guide{color:var(--sub);font-size:14px;margin:12px 0}
+@media(max-width:850px){
+.workbench{grid-template-columns:1fr}
+.display{min-height:0;aspect-ratio:1.44}
+#stations{display:grid;grid-template-columns:1fr 1fr;margin:10px 0}
+#stations button{font-size:14px;padding:9px 1px}
+.recipe h2{margin-top:14px}
+.recipe{padding:14px}
+#recipes button{padding:5px}
+#recipes img{width:32px}
+#home,#size{padding:4px 7px;font-size:12px;top:7px}
+#home{right:7px}#size{left:7px}
+}
+@media(max-width:740px){
+.pages,.foodbar{width:100%}.pages button{flex:1;padding:8px;font-size:15px}
+.foodbar{flex-direction:column-reverse;gap:8px}.sections{width:100%}
+header{margin-bottom:10px}
+.display{aspect-ratio:1.16}
+}
 </style>
 <main>
 <header>
 <img id="brand" alt="">
 <h1><span>Minecraft</span>Christmas Food &amp; Festivities</h1>
+<div class="pages" role="group" aria-label="Widok">
+<button id="food" aria-pressed="true">Jedzenie</button>
+<button id="kitchenTab" aria-pressed="false">Kuchnia</button>
+</div>
+</header>
+<section id="meals">
+<div class="foodbar">
+<div class="sections" role="group" aria-label="Rodzaj jedzenia"></div>
 <div class="modes" role="group" aria-label="Perspektywa">
 <button id="first" aria-pressed="true">1. osoba</button>
 <button id="third" aria-pressed="false">3. osoba</button>
 </div>
-</header>
-<div class="sections" role="group" aria-label="Rodzaj jedzenia"></div>
+</div>
 <nav aria-label="Wybór przedmiotu"></nav>
 <div class="stage">
 <figure><figcaption>Podstawowy <small id="action"></small></figcaption><div class="frame"><canvas aria-label="Podstawowa animacja"></canvas></div></figure>
@@ -97,6 +153,26 @@ figcaption{margin-bottom:5px}
 <button id="speed" title="Zmień tempo" aria-label="Zmień tempo odtwarzania">1×</button>
 </div>
 <div class="tips"><p id="hint"></p><button id="reset" hidden>Przywróć kamerę</button></div>
+</section>
+<section id="cooking" hidden>
+<div id="stations" role="group" aria-label="Stanowisko"></div>
+<div class="workbench">
+<div class="display">
+<canvas id="work" class="orbit" tabindex="0" aria-label="Obracany model 3D" aria-describedby="guide"></canvas>
+<span id="size"></span><button id="home">Przywróć widok</button>
+</div>
+<div class="recipe">
+<div id="recipes" role="group" aria-label="Wybór przepisu"></div>
+<h2 id="ingredients"></h2>
+<ul id="needs"></ul>
+<p id="source"></p>
+<div class="links"><button id="related"></button></div>
+<button id="prepare" aria-live="polite"></button>
+<button id="taste"></button>
+</div>
+</div>
+<p id="guide"></p>
+</section>
 <p id="problem" role="alert" hidden></p>
 </main>
 <script>/* PREVIEW */</script>

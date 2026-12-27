@@ -5,6 +5,7 @@ import {playerSkins} from '../../christmasdecor/design/lib/player-skins.mjs';
 import {texturePng} from '../../christmasdecor/design/lib/png.mjs';
 import {swatch} from './food/swatches.mjs';
 import {shapes} from './food/shapes.mjs';
+import {blocks,tiles} from './blocks.mjs';
 import {catalog} from './catalog.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const base='../christmasdecor/mod/assets/christmasdecor/';
@@ -15,6 +16,16 @@ for(const mat of new Set(Object.values(shapes).flat().map(row=>row[6]))){
   const pixels=swatch(mat);
   images['gear_'+mat]=pixels?'data:image/png;base64,'+texturePng([pixels]).toString('base64'):
     png('design/food/gear_'+mat+'.png');
+}
+const pack='../../dist/christmasfestivities-models/assets/christmasfestivities/';
+for(const dir of ['models','textures'])mkdirSync(pack+dir+'/block',{recursive:true});
+for(const [id,pixels] of Object.entries(tiles)){
+  const data=texturePng([pixels]);
+  images['block_'+id]='data:image/png;base64,'+data.toString('base64');
+  writeFileSync(pack+'textures/block/'+id+'.png',data);
+}
+for(const [id,model] of Object.entries(blocks)){
+  writeFileSync(pack+'models/block/'+id+'.json',JSON.stringify(model,null,2)+'\n');
 }
 const skin=playerSkins()[0];
 images.player='data:image/png;base64,'+skin.png;

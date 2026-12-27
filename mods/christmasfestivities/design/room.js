@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {assets,box,group,bake} from './geometry.js';
 
-export function room(scene){
+export function room(scene,kitchen=false){
   const world=group(scene);
   let seed=127;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -78,13 +78,16 @@ export function room(scene){
     }
   }
   box(world,[0,-1.2,0],[162,2,162],0x381e14);
-  for(let i=0;i<32;i++)for(let j=0;j<6;j++){
+  if(kitchen){
+    for(let i=-5;i<5;i++)for(let j=-5;j<5;j++)
+      box(world,[i*16+8,-.5,j*16+8],[16,1,16],'block_floor');
+  }else for(let i=0;i<32;i++)for(let j=0;j<6;j++){
     box(world,[-80+(j+.5)*32-i%2*16,-.5,-77.5+i*5],[31.87,1,4.87],
       [0x96653e,0x99643c,0xa36c42,0x835535][Math.floor(rand()*4)]);
   }
   box(world,[0,65,0],[160,2,160],0x4f2e21);
   for(let i=0;i<4;i++)wall(i);
-  model(world,'winter_rug_square',0,0,0);
+  if(!kitchen)model(world,'winter_rug_square',0,0,0);
   bake(world);
   scene.add(new T.HemisphereLight(0xfff0d7,0xf1ad94,1.52));
   const sun=new T.DirectionalLight(0xfff3db,1.72);
@@ -95,6 +98,7 @@ export function room(scene){
     lamp.position.set(x,y,z);
     scene.add(lamp);
   }
+  if(kitchen)return;
   const shadow=new T.Mesh(new T.CircleGeometry(1,16),new T.MeshBasicMaterial({color:0x230f1b,transparent:true,opacity:.43}));
   shadow.rotation.x=-Math.PI/2;
   shadow.position.y=1.05;

@@ -5,7 +5,7 @@ import {clamp,ease} from '../../../betterperspective/design/motion.mjs';
 import {mix} from '../snacks.mjs';
 import {rad,syrup} from '../meals.mjs';
 
-function part(parent,name,pivot=[0,0,0],tint){
+export function part(parent,name,pivot=[0,0,0],tint){
   const node=group(parent,...pivot);
   for(const [x,y,z,X,Y,Z,mat] of shapes[name]){
     const size=[X-x,Y-y,Z-z];

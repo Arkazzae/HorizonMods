@@ -2,11 +2,12 @@ import * as T from 'three';
 import {catalog,sections} from './catalog.mjs';
 import {pose,orbit,clamp,duration} from '../../betterperspective/design/motion.mjs';
 import {assets,maps,texture} from './geometry.js';
+import {kitchen} from './kitchen.js';
 import {room} from './room.js';
 import {actor} from './actor.js';
 
 const $=sel=>document.querySelector(sel);
-const canvases=[...document.querySelectorAll('canvas')];
+const canvases=[...document.querySelectorAll('.stage canvas')];
 function icon(item){
   const c=document.createElement('canvas'),ctx=c.getContext('2d');
   c.width=c.height=16;
@@ -102,7 +103,7 @@ async function start(){
     dirty=true;
   };
   document.addEventListener('keydown',e=>{
-    if(e.code==='Space'&&!e.repeat&&!e.target.matches('button,input')){
+    if(!cooking&&e.code==='Space'&&!e.repeat&&!e.target.matches('button,input')){
       e.preventDefault();
       running(!playing);
     }
@@ -173,11 +174,38 @@ async function start(){
       ctx.fillRect(x-1,y-6,2,12);
     }
   }
+  let cooking=false;
+  const work=kitchen(renderer,id=>{
+    show(false);
+    select(catalog.findIndex(entry=>entry.id===id));
+    time=0;
+    running(true);
+    $('.stage').scrollIntoView({block:'nearest'});
+  });
+  function show(value,id=item.id){
+    cooking=value;
+    $('#meals').hidden=value;
+    $('#cooking').hidden=!value;
+    $('#food').setAttribute('aria-pressed',!value);
+    $('#kitchenTab').setAttribute('aria-pressed',value);
+    if(value)work.open(id);
+    dirty=true;
+  }
+  $('#kitchenTab').onclick=()=>{if(!cooking)show(true)};
+  $('#food').onclick=()=>show(false);
   function frame(now){
+    if(cooking){
+      work.draw(now);
+      last=now;
+      requestAnimationFrame(frame);
+      return;
+    }
     if(playing&&now-last<1000/60-1){requestAnimationFrame(frame);return;}
     if(playing)time=(time+Math.min(now-last,90)/1000*rate/duration(item))%1;
     last=now;
     if(playing||dirty){
+      const {width,height}=canvases[0];
+      if(renderer.domElement.width!==width||renderer.domElement.height!==height)renderer.setSize(width,height,false);
       timeline.value=Math.round(time*1000);
       $('output').textContent=(time*duration(item)).toFixed(2).replace('.',',')+' s';
       draw(canvases[0],false);
@@ -188,6 +216,9 @@ async function start(){
   }
   const requested=catalog.findIndex(entry=>entry.id===location.hash.slice(1));
   select(Math.max(0,requested));perspective(false);running(playing);
+  const target={kitchen:'pierogi',oven:'gingerbread_cookie',stove:'borscht',palm:'dates'};
+  const key=location.hash.slice(1);
+  if(Object.hasOwn(target,key))show(true,target[key]);
   requestAnimationFrame(frame);
 }
 start().catch(e=>{
