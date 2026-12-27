@@ -147,7 +147,8 @@ fn chunk(id: u32, c: ReelChunk) -> Writer {
     w
 }
 pub fn frame(host: &mut dyn ClientHost, dt: f32) {
-    if host.local_player().is_none() {
+    // Frames keep coming while the server is paused, so the fight has to wait too.
+    if host.local_player().is_none() || host.is_paused() {
         return;
     }
     let mut guard = UI.lock().unwrap();
