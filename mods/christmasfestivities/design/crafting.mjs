@@ -1,10 +1,11 @@
 import {catalog} from './catalog.mjs';
-import {stations,futureFish} from './recipes.mjs';
+import {stations,futureFish,gathering,stationFor} from './recipes.mjs';
 
 export const groups={kitchen:'Kuchnia',gear:'Sprzęt',vanilla:'Vanilla',world:'Zbiory'};
 export const names={
   ...Object.fromEntries(catalog.map(i=>[i.id,i.name])),
   ...Object.fromEntries(stations.map(s=>[s.id,s.name])),
+  giant_sunflower:'Olbrzymi słonecznik',barrel_cactus:'Kaktus beczkowaty',mint:'Mięta',
   crafting_table:'Stół rzemieślniczy',wooden_plate:'Drewniany talerz',hotplate:'Kuchenka z płytą',
   furnace:'Piec',spruce_planks:'Świerkowe deski',spruce_slab:'Świerkowa półpłytka',bricks:'Cegły',
   wheat:'Pszenica',egg:'Jajko',sugar:'Cukier',bowl:'Miska',cocoa_beans:'Ziarna kakaowe',
@@ -28,7 +29,7 @@ function add(group,id,station,slots,source,count=1,method='shaped'){
   const returns=[];
   for(const slot of slots){
     if(slot==='milk_bucket')returns.push('bucket');
-    if(slot==='honey_bottle'||slot==='fire_resistance'||(slot==='water_bottle'&&id!=='syrup_bottle'))returns.push('glass_bottle');
+    if(slot==='syrup_bottle'||slot==='honey_bottle'||slot==='fire_resistance'||(slot==='water_bottle'&&id!=='syrup_bottle'))returns.push('glass_bottle');
   }
   book.push({group,id,station,slots,source,count,method,returns});
 }
@@ -40,12 +41,13 @@ function loose(inputs){
   return grid;
 }
 for(const station of stations){
-  for(const {id,ingredients,source} of station.recipes){
-    if(station.id==='palm')continue;
+  for(const {id,ingredients,source,count=1} of station.recipes){
+    if(!ingredients.length)continue;
     const inputs=ingredients.flatMap(({key,count})=>Array(count).fill(alias[key]??key));
     const grid=loose(inputs);
     if(id==='bread')grid.splice(0,9,null,null,null,...inputs,null,null,null);
-    add('kitchen',id,id==='syrup_pancakes'?'hotplate':station.id,grid,source,1,'shapeless');
+    const work=station.outdoor?'crafting_table':id==='syrup_pancakes'?'hotplate':station.id;
+    add('kitchen',id,work,grid,source,count,'shapeless');
   }
 }
 
@@ -99,7 +101,7 @@ for(const food of catalog){
   if(book.some(r=>r.id===food.id))continue;
   const future=futureFish.includes(food.id);
   const source=future?'Gatunek z planowanego moda rybnego. Dostępny jest podgląd animacji.':
-    food.id==='dates'?stations.find(s=>s.id==='palm').recipes[0].source:food.source;
+    stationFor(food.id)?.recipes.find(r=>r.id===food.id)?.source??gathering[food.id]??food.source;
   book.push({group:'world',id:food.id,source,method:future?'future':'gather',slots:[]});
 }
 

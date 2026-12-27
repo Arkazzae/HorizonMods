@@ -1,3 +1,4 @@
+import {harvest} from './food/harvest.mjs';
 import {vanilla,vanillaGroups} from './food/vanilla.mjs';
 import {drawings,artPalette} from './food/vanilla-art.mjs';
 // Hand-drawn stand-ins for everyday foods.
@@ -24,7 +25,9 @@ const plated={
     '.gbcccccccb..b','bGggYGGggYYGgb',
   ],
 };
-export const sections=['Przekąski','Napoje','Dania','Pozostałe',...vanillaGroups];
+const categories=['Przekąski','Napoje','Dania','Pozostałe','Cukierki'];
+export const vanillaStart=categories.length;
+export const sections=[...categories,...vanillaGroups];
 const entries=[
   ['gingerbread_cookie','Piernik','snack','cookie'],
   ['gingerbread_piece','Nóżka ludzika','snack','leg'],
@@ -87,15 +90,19 @@ for(const item of catalog){
   item.seconds=item.style==='bottle'?2:item.style==='toss'||item.id==='dates'?.8:1.6;
 }
 
+for(const item of harvest){
+  catalog.push({...item,section:item.style==='candy'?4:item.style==='bottle'?1:3});
+}
+
 // Keep one entry per item, including the two previously modelled staples.
 for(const entry of vanilla){
   const current=catalog.find(item=>item.id===entry.id);
   if(current){
     current.vanilla=true;
     current.source=entry.source;
-    current.vanillaSection=4+entry.section;
+    current.vanillaSection=vanillaStart+entry.section;
     continue;
   }
-  catalog.push({...entry,section:4+entry.section,vanillaSection:4+entry.section,
+  catalog.push({...entry,section:vanillaStart+entry.section,vanillaSection:vanillaStart+entry.section,
     rows:drawings[entry.id].rows,palette:artPalette});
 }

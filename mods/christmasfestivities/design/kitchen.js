@@ -32,9 +32,10 @@ export function kitchen(renderer,taste){
   const buttons=(target,entries,choice,choose)=>{
     $(target).replaceChildren(...entries.map(entry=>{
       const button=document.createElement('button');
-      if(assets.images[entry.id]){
+      const icon={sunflower_seeds:'giant_sunflower',cactus_juice:'barrel_cactus'}[entry.id]??entry.id;
+      if(assets.images[icon]){
         const img=new Image();
-        img.src=assets.images[entry.id];
+        img.src=assets.images[icon];
         img.alt='';
         button.append(img);
       }
@@ -51,20 +52,20 @@ export function kitchen(renderer,taste){
       if(!models.has(id))models.set(id,workstation(scene,id));
       model=models.get(id);
       model.root.visible=true;
-      outdoors.visible=id==='palm';
+      outdoors.visible=!!station.outdoor;
       cabin.visible=!outdoors.visible;
       reset();
     }
-    $('#stationBook').textContent=id==='palm'?'Pokaż w książce':'Otwórz '+({table:'stół',oven:'piec',stove:'kuchenkę'})[id];
+    $('#stationBook').textContent=station.outdoor?'Pokaż w książce':'Otwórz '+({table:'stół',oven:'piec',stove:'kuchenkę'})[id];
     selected=station;
     recipe=food;
     start=null;
     prepare.disabled=false;
     prepare.textContent=(food.action??station.action)+' (PPM)';
-    $('#size').textContent=station.size;
+    $('#size').textContent=food.size??station.size;
     $('#taste').textContent='Zobacz '+(catalog.find(item=>item.id===food.id).kind==='drink'?'picie':'jedzenie');
     $('#guide').textContent='Przeciągnij model, żeby go obrócić. PPM uruchamia animację.';
-    $('#ingredients').textContent=id==='palm'?'Zbiór':'Składniki';
+    $('#ingredients').textContent=!food.ingredients.length?'Zbiór':'Składniki';
     $('#needs').replaceChildren(...food.ingredients.map(({count,name,how,link})=>{
       const li=document.createElement('li');
       const details=document.createElement('details'),title=document.createElement('summary');

@@ -1,6 +1,11 @@
+import {sweets} from './food/harvest.mjs';
 // Each ingredient has a source. Intermediate foods link to their own
 // station so a player can follow a recipe all the way back to gathering.
 const pantry={
+  mint:['Mięta','Zbierz listki dzikiej mięty przy brzegu rzeki.'],
+  giant_sunflower:['Olbrzymi słonecznik','Zbierz kwiat z dojrzałego słonecznika na równinie.'],
+  barrel_cactus:['Kaktus beczkowaty','Zbierz na pustyni niski kaktus z różowym kwiatem.'],
+  glass_bottle:['Szklana butelka','Ułóż trzy bloki szkła w kształcie litery V.'],
   wheat:['Pszenica','Zasiej nasiona pszenicy na polu i zbierz dojrzałe kłosy.'],
   potato:['Pieczony ziemniak','Zbierz ziemniaki z pola i upiecz jeden w piecu.'],
   egg:['Jajko','Zbierz jajko zniesione przez kurę.'],
@@ -37,6 +42,9 @@ export const stations=[
     recipe('bread_with_dripping',{bread:1,pork:1},'Odetnij kromkę i rozsmaruj na niej tłuszcz z pieczonej wieprzowiny.','Posmaruj chleb'),
     recipe('gingerbread_piece',{cookie:1},'Odłam nóżkę upieczonego piernikowego ludzika.','Odłam kawałek'),
     recipe('honeyberry',{berries:2,honey:1},'Obtocz słodkie jagody w miodzie.','Polej miodem'),
+    ...sweets.filter(([, , , ,ingredient])=>ingredient).map(([id,,,,ingredient])=>({
+      ...recipe(id,{sugar:1,[ingredient]:1},'Uformuj cztery landrynki z cukru i dodatku, a potem zawiń je w papierki.','Zawiń cukierki'),count:4,
+    })),
   ]},
   {id:'oven',name:'Piec chlebowy',size:'1 × 1',action:'Upiecz',recipes:[
     recipe('gingerbread_cookie',{wheat:2,honey:1,sugar:1},'Wytnij ludzika z ciasta miodowego i piecz do zrumienienia.'),
@@ -54,10 +62,18 @@ export const stations=[
     recipe('sulfur_tea',{potion:1,honey:1},'Wymieszaj miksturę z miodem. Za efekt odpowiada alchemia z Netheru.','Zaparz napar'),
     recipe('syrup_pancakes',{wheat:1,egg:1,milk:1,syrup:1,plate:1},'Usmaż naleśniki na płycie i polej syropem.','Usmaż naleśniki'),
   ]},
-  {id:'palm',name:'Palma daktylowa',size:'8 bloków wysokości',action:'Zbierz kiść',recipes:[
+  {id:'palm',outdoor:true,name:'Palma daktylowa',size:'8 bloków wysokości',action:'Zbierz kiść',recipes:[
     {id:'dates',ingredients:[],source:'Zerwij kiść z palmy na piasku przy wodzie na pustyni. Daje 2–4 daktyle i z czasem odrasta.'},
   ]},
+  {id:'garden',outdoor:true,name:'Uprawy',recipes:[
+    {id:'pineapple',name:'Ananas',size:'1 × 1',ingredients:[],action:'Zbierz ananasy',
+      source:'Zasadź ananasa na ziemi w dżungli. Dojrzała roślina daje dwa owoce. Zachowaj jeden do ponownego sadzenia.'},
+    {...recipe('sunflower_seeds',{giant_sunflower:1},'Z jednego kwiatu uzyskasz cztery pestki. Zasadź pestkę na ziemi lub zjedz ją.','Zbierz słonecznik'),
+      size:'2 bloki wysokości',count:4,name:'Słonecznik'},
+    {...recipe('cactus_juice',{barrel_cactus:1,glass_bottle:1},'Połącz kaktus z butelką na stole rzemieślniczym. Sok daje 30 s odporności na ogień.','Zbierz kaktus'),
+      size:'1 × 1',name:'Kaktus'},
+  ]},
 ];
-export const gathering={apple:pantry.apple[1]};
+export const gathering={apple:pantry.apple[1],everlasting_candy:'Znajdź w skrzyni w fabryce cukierków. Po zjedzeniu wraca do ręki. Kolejne użycie po 20 s.'};
 export const futureFish=['carp_feast','burbot_soup','blind_fish'];
 export const stationFor=id=>stations.find(s=>s.recipes.some(r=>r.id===id));

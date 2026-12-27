@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {catalog} from './catalog.mjs';
+import {catalog,vanillaStart} from './catalog.mjs';
 import {vanillaModels} from './food/export-vanilla.mjs';
+import {harvest} from './food/harvest.mjs';
 import {vanillaGroups} from './food/vanilla.mjs';
 import {shapes} from './food/shapes.mjs';
 import {mealPose} from './meals.mjs';
@@ -18,7 +19,7 @@ test('vanilla covers the 26.4.1 consumables and the placed cake',()=>{
   assert.equal(items.filter(i=>i.style==='bucket').length,1);
   assert.equal(items.filter(i=>i.style==='cake').length,1);
   for(const item of items){
-    assert.ok(item.source&&item.rows&&vanillaGroups[item.vanillaSection-4]);
+    assert.ok(item.source&&item.rows&&vanillaGroups[item.vanillaSection-vanillaStart]);
     assert.ok(!item.id.endsWith('_bucket')||item.id==='milk_bucket');
   }
   assert.equal(items.find(i=>i.id==='dried_kelp').seconds,.8);
@@ -34,9 +35,11 @@ if(process.env.HORIZON_ITEMS)test('item IDs and timing match the installed Horiz
   }
 });
 test('all vanilla states export finite cuboids, valid UVs and portable texture keys',()=>{
-  const models=vanillaModels();
-  assert.equal(Object.keys(models).length,128);
-  for(const item of items)assert.ok(models[item.id]);
+  const originals=vanillaModels(),added=vanillaModels(harvest);
+  assert.equal(Object.keys(originals).length,128);
+  assert.equal(Object.keys(added).length,16);
+  const models={...originals,...added};
+  for(const item of [...items,...harvest])assert.ok(models[item.id]);
   for(const {textures,elements} of Object.values(models)){
     assert.ok(elements.length);
     for(const {from,to,faces} of elements){
@@ -55,7 +58,7 @@ test('every vanilla model plays, finishes and resets, including all seven cake s
   delete globalThis.__ASSETS__;
   for(const key of ['block_board','block_frame'])maps[key]=new T.Texture({width:16,height:16});
   for(const row of Object.values(shapes).flat())maps['gear_'+row[6]]=new T.Texture({width:16,height:16});
-  for(const item of items){
+  for(const item of [...items,...harvest]){
     const model=foodModel(item);
     const visible=t=>{
       const p=pose(item,t,true),m=mealPose(item,p);
@@ -71,6 +74,10 @@ test('every vanilla model plays, finishes and resets, including all seven cake s
     const start=visible(0);
     assert.ok(start.length,item.id);
     for(const t of [.18,.28,.46,.59,.78,.92,1])visible(t);
+    if(item.style==='candy'){
+      assert.ok(visible(.5).length<start.length);
+      assert.equal(visible(1).length,item.id==='everlasting_candy'?start.length:0);
+    }
     assert.deepEqual(visible(0),start);
   }
   for(let i=0;i<7;i++){

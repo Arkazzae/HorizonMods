@@ -9,7 +9,7 @@ import {pose,orbit} from '../../betterperspective/design/motion.mjs';
 import {readFileSync} from 'node:fs';
 
 test('holiday and everyday foods share the same actions',()=>{
-  assert.equal(new Set(catalog.map(i=>i.id)).size,63);
+  assert.equal(new Set(catalog.map(i=>i.id)).size,71);
   for(const entry of catalog){
     if(entry.rows){
       assert.ok(entry.rows.length<=16);
@@ -26,7 +26,7 @@ test('holiday and everyday foods share the same actions',()=>{
   assert.equal(catalog.find(i=>i.id==='apple').kind,catalog[0].kind);
 });
 test('all holiday and vanilla foods use articulated models in the enhanced view',()=>{
-  assert.equal(catalog.filter(i=>i.style==='snack').length,43);
+  assert.equal(catalog.filter(i=>i.style==='snack').length,44);
   for(const item of catalog){
     assert.ok(['eat','drink'].includes(item.kind));
     for(const enhanced of [false,true])for(let i=0;i<=100;i++){
@@ -60,7 +60,7 @@ test('three bites land at the mouth and change the cookie face and shape',()=>{
   }
 });
 test('every bite leaves a connected solid with no overlapping boxes',()=>{
-  for(const item of catalog.filter(i=>i.section===3||i.vanilla&&i.style==='snack')){
+  for(const item of catalog.filter(i=>(i.section===3||i.vanilla)&&i.style==='snack')){
     let previous=Infinity;
     for(let n=0;n<3;n++){
       const rows=shapes[item.part+'_'+n];

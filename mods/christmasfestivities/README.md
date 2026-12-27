@@ -1,7 +1,7 @@
 # Minecraft Christmas Food & Festivities
 
 Compare the basic motion with [Better Perspective](../betterperspective)
-in a single offline HTML file. The two menus cover 63 distinct items.
+in a single offline HTML file. The two menus cover 71 distinct items.
 Apple and bread appear in both menus.
 
 - Snacks take three bites. The gingerbread man changes expression before
@@ -50,7 +50,7 @@ opens the matching eating or drinking animation.
 
 Choose **Składniki i przepis** on the food page to open the corresponding
 recipe. Expand an ingredient to see its source or jump to its own recipe.
-The kitchen has 16 proposed recipes, including bread, syrup and pancakes.
+The kitchen has 20 proposed recipes, including bread, syrup and pancakes.
 Ordinary baked fish accepts either raw cod or salmon. The three species
 reserved for the fishing mod have animation previews only.
 
@@ -62,11 +62,30 @@ under `dist/christmasfestivities-models/assets/christmasfestivities/`.
 The viewer uses the exported block cuboids and their UVs. The knife,
 tray, stirring spoon, food and cooking effects animate in the HTML.
 
+## Crops and candy
+
+Open **Kuchnia → Uprawy** or use `#garden`, `#sunflower` and `#cactus`.
+Right-click to preview growth and harvest. A mature pineapple yields two
+fruits. One giant sunflower makes four edible seeds. A barrel cactus and
+a glass bottle make cactus juice. These two conversions use the crafting
+table. The crop preview and crafting inventory run independently.
+
+Open **Cukierki** or use `#candies` to see the wrappers open. The four
+decorative drops from MerryChristmasCraft have edible variants here.
+Combine sugar with milk, mint, sweet berries or syrup at the kitchen
+table for four pieces. Use `#everlasting_candy` for the rare candy
+from the factory. It returns after a bite. The preview loops freely
+without enforcing the original cooldown or potion effects.
+
+The models directory includes the plant blocks, eight new food icons
+and 16 item model states. The sunflower head sits above its stem.
+The pineapple base and fruit share a single block position.
+
 ## Recipe book
 
 Open **Receptury**, append `#crafting` to the URL or open the active
-station from **Kuchnia**. The book has 55 playable recipes across
-**Kuchnia**, **Sprzęt** and **Vanilla**. **Zbiory** covers 26 sources
+station from **Kuchnia**. The book has 61 playable recipes across
+**Kuchnia**, **Sprzęt** and **Vanilla**. **Zbiory** covers 28 sources
 and the three entries reserved for the fishing mod. Search by Polish
 name, ingredient or output ID. Both ways to make bread are included.
 

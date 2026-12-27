@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {catalog,sections} from './catalog.mjs';
+import {catalog,sections,vanillaStart} from './catalog.mjs';
 import {pose,orbit,clamp,duration} from '../../betterperspective/design/motion.mjs';
 import {assets,maps,texture} from './geometry.js';
 import {stationFor,gathering,futureFish} from './recipes.mjs';
@@ -74,14 +74,14 @@ async function start(){
       button.setAttribute('aria-pressed',i===j);
     }
     for(const [i,button] of [...$('.sections').children].entries()){
-      button.hidden=vanilla!==(i>=4);
+      button.hidden=vanilla!==(i>=vanillaStart);
       button.setAttribute('aria-pressed',i===active);
     }
     $('nav').style.setProperty('--count',catalog.filter(e=>category(e)===active).length);
     player.equip(item);
     const station=!vanilla&&stationFor(item.id);
     $('#recipeJump').hidden=!station;
-    $('#recipeJump').textContent=station?(item.id==='dates'?'Zobacz zbiór':'Składniki i przepis')+' →':'';
+    $('#recipeJump').textContent=station?(station.outdoor?'Zobacz zbiór':'Składniki i przepis')+' →':'';
     $('#obtain span').textContent=vanilla?item.source:gathering[item.id]??(futureFish.includes(item.id)?
       'Gatunek z planowanego moda rybnego. Tutaj dostępna jest animacja.':'');
     $('#action').textContent={eat:'Jedzenie',drink:'Picie'}[item.kind];
@@ -194,7 +194,7 @@ async function start(){
   let cooking=false;
   function taste(id){
     show(false);
-    vanilla=catalog.find(entry=>entry.id===id).section>=4;
+    vanilla=catalog.find(entry=>entry.id===id).section>=vanillaStart;
     select(catalog.findIndex(entry=>entry.id===id));
     time=0;
     running(true);
@@ -248,10 +248,10 @@ async function start(){
     requestAnimationFrame(frame);
   }
   const hash=location.hash.slice(1);
-  const requested=catalog.findIndex(entry=>entry.id===(hash==='vanilla'?'apple':hash));
+  const requested=catalog.findIndex(entry=>entry.id===(hash==='vanilla'?'apple':hash==='candies'?'mint_candy_drop':hash));
   vanilla=!!catalog[requested]?.vanilla;
   select(Math.max(0,requested));perspective(false);running(playing);
-  const target={kitchen:'pierogi',oven:'gingerbread_cookie',stove:'borscht',palm:'dates'};
+  const target={kitchen:'pierogi',oven:'gingerbread_cookie',stove:'borscht',palm:'dates',garden:'pineapple',sunflower:'sunflower_seeds',cactus:'cactus_juice'};
   const key=location.hash.slice(1);
   if(key==='crafting'){
     show(true,'pierogi');

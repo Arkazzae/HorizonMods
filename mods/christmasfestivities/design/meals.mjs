@@ -40,6 +40,13 @@ export function mealPose({style,part,seconds},p){
     const turn=mix(mix([0,16,-3],[4,10,-2],begin),[22+74*ease(charge,.02,.6),3,0],near);
     return {grip:[12.4,3.4,8.6],size:1,at,turn,cork,other:work>.02?other:null};
   }
+  if(style==='candy'){
+    const pull=ease(charge,.08,.36);
+    const at=mix([.36,-.4,-.74],[.12,-.36,-.63],lift);
+    at[1]+=.04*Math.sin(charge*Math.PI);
+    return {grip:[11,4,9],size:.85,at,turn:[12,10,-10+pull*16],
+      other:charge<.52&&charge>.01?mix([-6,-5,13],[1-6*pull,7-3*pull,8],ease(charge,0,.1)):null};
+  }
   if(style==='toss'){
     const dip=ease(charge,.02,.15)*(1-ease(charge,.15,.23));
     const up=ease(charge,.15,.23)*(1-ease(charge,.3,.62));

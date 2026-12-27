@@ -55,3 +55,6 @@ draw('cobblestone','kkkkkkkkkkkk/kUUUkUiUUukk/kuuukuuuuukk/kkkkkkkkkkkk/kiUUkUuk
 for(const [id,tile,y] of [['bricks','brick',2],['spruce_planks','spruce',2],['spruce_slab','spruce',5],['spruce_log','bark',2],['sand','sand',2]]){
   craftIcons[id]=tiles[tile].map((c,i)=>i%16<2||i%16>=14||i<16*y||i>=16*(16-y)?null:c);
 }
+draw('giant_sunflower','....YYY../..yYyyyYy/.YybcccbYy/.YbcddccbY/YYbccdccbYY/.YybcccbYy/..yYyyyYy/....yYy/.....G/..lL.G/..gGlG.ll/....gGGg/.....G/.....g');
+draw('barrel_cactus','.....RR/....sYRs/..gGlggGgg/.gLlgLggGlg/gGlGglGgGlGg/gGlGglGgGlGg/gwlgwlGgwlGg/gGlGglGgGlGg/gGlGglGgGlGg/.glGglGgGlg/..gggggggg');
+draw('mint','......gGGll/.....gGLLlg/.....GLLlGg/.g...GlgGg/.GLlgGggg/.gLllgg/..gGllg/....gGg/.....g/.....g');

@@ -96,7 +96,7 @@ function brew(g,key,bowl){
 }
 function bottle(g,key){
   const [color,glint]=({
-    mc_honey_bottle:[0xffac12,0xffdb55],mc_potion:[0x397aea,0x78edff],
+    cactus_juice:[0x87ce35,0xd3f66f],mc_honey_bottle:[0xffac12,0xffdb55],mc_potion:[0x397aea,0x78edff],
     mc_ominous_bottle:[0x5d1d86,0xda73e8],
   })[key]??[0xda902c,0xe8a02c];
   const frame=part(g,'syrup_glass');
@@ -171,7 +171,7 @@ function dish(g,key){
   };
 }
 function handful(g,key){
-  const berry=key==='berry';
+  const berry=key==='berry'||key==='seed';
   const pieces=[[-1.7,1.4],[1.6,1.7],[-1.5,-1.7],[1.8,-1.5],[0,.1]].map(([x,z],i)=>{
     const mesh=part(g,key,middle,berry?null:[0xff5064,0x5cc862,0xffc844,0xff8a3a,0xff5064][i]);
     mesh.position.set(8+x,(i===4?berry?2.64:5.64:berry?1.2:1.8),8+z);
@@ -186,6 +186,31 @@ function handful(g,key){
     last.rotation.set(toss*520*rad,40*rad,toss*90*rad);
     const h=berry?1:1+.28*Math.abs(1-2*toss)*Number(toss>0);
     last.scale.set(.6/Math.sqrt(h),.6*h,.6/Math.sqrt(h));
+  };
+}
+function candy(g,key){
+  const drop=part(g,key,middle);
+  const ends=[-1,1].map(side=>part(g,key+'_wrap',middle));
+  const home=new T.Vector3(...middle);
+  return ({charge:t,time},m,lips)=>{
+    const unwrap=ease(t,.06,.37),lift=ease(t,.32,.78);
+    const refill=key==='everlasting_candy'?ease(t,.81,1):0;
+    for(const [i,end] of ends.entries()){
+      const sign=i?1:-1;
+      end.rotation.set(sign*unwrap*3.1,i?0:Math.PI,0,'YXZ');
+      end.position.set(8+sign*unwrap*6,8-unwrap*3,8);
+      end.scale.setScalar(1-ease(t,.28,.46)+refill);
+      end.visible=t<.46||refill>0;
+      if(refill){end.position.copy(home);end.rotation.x=0;}
+    }
+    drop.visible=t<.78||refill>0;
+    drop.position.copy(home);
+    if(!refill){
+      drop.position.lerp(lips,lift);
+      drop.position.y+=Math.sin(Math.PI*lift)*3;
+    }
+    drop.rotation.z=refill?time*3:-lift*4;
+    drop.scale.setScalar(refill||1-.62*lift);
   };
 }
 export function cakeProgress(charge){
@@ -216,7 +241,7 @@ function cake(g){
 }
 export function foodModel({part:key,style}){
   const root=new T.Group(),g=group(root);
-  const move=style==='cake'?cake(g):style==='snack'?snack(g,key):
+  const move=style==='candy'?candy(g,key):style==='cake'?cake(g):style==='snack'?snack(g,key):
     ['mug','bucket','bowl'].includes(style)?brew(g,key,style==='bowl'):
     style==='bottle'?bottle(g,key):style==='toss'?handful(g,key):dish(g,key);
   const hot=style==='mug'||style==='bowl'||style==='plate'||key==='fish'||key.startsWith('mc_cooked_')||key==='mc_baked_potato';

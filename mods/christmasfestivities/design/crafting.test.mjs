@@ -84,12 +84,13 @@ test('containers return to stock and one coal lasts eight heat cycles',()=>{
   inv.select(recipe('cake'));
   inv.craft();
   assert.equal(inv.stock.bucket,3);
+  const bottles=inv.stock.glass_bottle;
   inv.select(recipe('syrup_bottle'));
   inv.craft();
-  assert.equal(inv.stock.glass_bottle??0,0);
+  assert.equal(inv.stock.glass_bottle,bottles);
   inv.select(recipe('honeyberry'));
   inv.craft();
-  assert.equal(inv.stock.glass_bottle,1);
+  assert.equal(inv.stock.glass_bottle,bottles+1);
   inv.select(recipe('baked_potato'));
   for(let i=0;i<7;i++){
     assert.ok(inv.craft());
@@ -104,4 +105,21 @@ test('containers return to stock and one coal lasts eight heat cycles',()=>{
   inv.reset();
   assert.ok(inv.ready());
   assert.equal(inv.recent.length,0);
+});
+
+test('harvest and sweets preserve yields, bottles and the rare candy source',()=>{
+  const seeds=recipe('sunflower_seeds'),juice=recipe('cactus_juice');
+  assert.deepEqual(ingredients(seeds),['giant_sunflower']);
+  assert.equal(seeds.count,4);
+  assert.deepEqual(ingredients(juice),['barrel_cactus','glass_bottle']);
+  assert.deepEqual(juice.returns,[]);
+  for(const id of ['pineapple','everlasting_candy'])assert.equal(recipe(id).method,'gather');
+  const drops=book.filter(r=>r.id.endsWith('_candy_drop'));
+  assert.equal(drops.length,4);
+  for(const drop of drops){
+    assert.equal(drop.station,'table');
+    assert.equal(drop.count,4);
+    assert.ok(ingredients(drop).includes('sugar'));
+  }
+  assert.deepEqual(recipe('toffee_candy_drop').returns,['glass_bottle']);
 });

@@ -1,3 +1,4 @@
+import {sweets} from './food/harvest.mjs';
 import * as T from 'three';
 import {box,bake,group,maps} from './geometry.js';
 import {part} from './food/models.js';
@@ -51,6 +52,24 @@ function table(g){
   place(g,'table');
   const scenes={};
   const add=id=>scenes[id]=group(g);
+  const batches={};
+  for(const [id,,,,flavor] of sweets){
+    if(!flavor)continue;
+    const board=add(id);
+    batches[id]=[[-3,-3],[3,-3],[-3,3],[3,3]].map(([x,z])=>{
+      const sweet=group(board,x,17.35,z);
+      part(sweet,id,[8,8,8]).position.set(0,0,0);
+      const ends=[0,1].map(n=>{
+        const wrap=part(sweet,id+'_wrap',[8,8,8]);
+        wrap.position.set(0,0,0);
+        wrap.rotation.y=n*Math.PI;
+        return wrap;
+      });
+      sweet.scale.setScalar(.36);
+      sweet.rotation.y=.27;
+      return {sweet,ends};
+    });
+  }
   const pierogi=dumplings(add('pierogi'));
   const bread=add('bread_with_dripping');
   const slice=serving(bread,['bread_0'],0,16,0,.92,true);
@@ -71,6 +90,17 @@ function table(g){
   const drops=[-2,0,2].map(x=>block(berries,x,20.8,x===0?-2:2,2.4,.65,2.4,'gear_syrup'));
   return (t,id)=>{
     for(const [key,scene] of Object.entries(scenes))scene.visible=id===key;
+    if(batches[id]){
+      batches[id].forEach(({sweet,ends},i)=>{
+        const u=phase(t,.06+i*.15,.49+i*.15);
+        sweet.position.y=17.35+wave(u,0,1)*2;
+        ends.forEach((end,n)=>{
+          end.rotation.x=(n?1:-1)*u*Math.PI;
+          end.scale.setScalar(.01+.99*u);
+        });
+      });
+      return;
+    }
     if(id==='pierogi')return pierogi(t);
     if(id==='bread_with_dripping'){
       const pass=phase(t,.08,.8);
@@ -216,6 +246,71 @@ function stove(g){
   };
 }
 
+function garden(g){
+  const scenes={};
+  for(const id of ['pineapple','sunflower_seeds','cactus_juice']){
+    const desert=id==='cactus_juice',flower=id==='sunflower_seeds';
+    const node=group(g);
+    const field=group(node);
+    const scale=flower?1:1.75;
+    node.scale.setScalar(scale);
+    const floor=desert?'block_sand':'block_turf';
+    for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
+      const high=j<-4||Math.abs(i)>4?Math.floor(Math.abs(Math.cos(i*.5+j*.7))*2):0;
+      block(field,16*i,-8,16*j,16,16,16,floor);
+      if(high){
+        block(field,16*i,6,16*j,16,12,16,desert?floor:'block_soil');
+        block(field,16*i,14,16*j,16,4,16,floor);
+      }
+    }
+    for(const [x,z] of [[-30,-26],[33,-16],[48,20],[-43,7],[-34,-3],[17,-34]]){
+      if(desert){
+        for(let i=-1;i<=1;i++)block(field,x+i*2,2,z,1,4-Math.abs(i),1,'block_disk');
+      }else{
+        for(let i=-2;i<=2;i++)block(field,x+i,2,z+i%2,1,4+i%3,1,'block_lime');
+      }
+    }
+    for(const x of [-77,-15,54]){
+      box(field,[x,29+Math.sin(x)*4,-98],[40,4,24],0xf5f9ff,null,true);
+    }
+    bake(field);
+    const crop=group(node);
+    if(flower){
+      place(crop,'sunflower_stem');
+      place(crop,'giant_sunflower',0,16,0);
+    }else if(desert)place(crop,'barrel_cactus');
+    else{
+      place(crop,'pineapple_base');
+      place(crop,'pineapple_fruit');
+    }
+    const drops=Array.from({length:flower?4:desert?1:2},(_,i)=>{
+      if(desert)return place(node,'barrel_cactus');
+      if(flower)return serving(node,['seed'],0,0,0,1);
+      const fruit=group(node);
+      place(fruit,'pineapple_fruit',0,-4,0);
+      return fruit;
+    });
+    scenes[id]={node,crop,drops,h:flower?23:desert?9:10};
+  }
+  return (t,id)=>{
+    for(const [key,scene] of Object.entries(scenes))scene.node.visible=id===key;
+    const {crop,drops,h}=scenes[id];
+    crop.visible=t<.69;
+    const growth=phase(t,.16,.48);
+    crop.scale.setScalar(1-.8*(phase(t,0,.15)-growth));
+    crop.rotation.z=.055*wave(t,.48,.68);
+    drops.forEach((drop,i)=>{
+      const u=phase(t,.69,.97);
+      drop.visible=t>=.69;
+      drop.scale.setScalar(id==='cactus_juice'?.48:id==='pineapple'?.55:.87);
+      const turn=i*Math.PI*2/drops.length;
+      drop.position.set(Math.cos(turn)*4.5*u,h*(1-u)+3*Math.sin(u*Math.PI)+.65*u,
+        (5+3*Math.sin(turn))*u);
+      drop.rotation.y=turn+Math.PI*2*u;
+    });
+  };
+}
+
 function palm(g){
   const beach=group(g);
   const shaded=new T.MeshLambertMaterial({map:maps.block_sand,vertexColors:true});
@@ -271,16 +366,16 @@ function palm(g){
 export function workstation(scene,id){
   const root=group(scene);
   if(!materials.size)prepareMaterials();
-  if(id!=='palm'){
+  if(!['palm','garden'].includes(id)){
     const shadow=new T.Mesh(new T.PlaneGeometry(18,18),new T.MeshBasicMaterial({color:0x160d10,transparent:true,opacity:.43}));
     shadow.rotation.x=-Math.PI/2;
     shadow.position.set(.5,.04,.5);
     root.add(shadow);
   }
-  const move={table,oven,stove,palm}[id](root);
+  const move={table,oven,stove,palm,garden}[id](root);
   const [height,distance,yaw,pitch]={
     table:[9,51,.55,.44],oven:[7,51,.49,.35],
-    stove:[10,54,.56,.45],palm:[65,263,.37,.11],
+    stove:[10,54,.56,.45],palm:[65,263,.37,.11],garden:[15,65,.36,.19],
   }[id];
   const fx=id==='oven'||id==='stove'?heat(root,id==='oven'):null;
   return {root,move,fx,height,distance,yaw,pitch};

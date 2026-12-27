@@ -1,4 +1,4 @@
-import {writeVanilla} from './food/export-vanilla.mjs';
+import {writeVanilla,writeHarvest} from './food/export-vanilla.mjs';
 import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -21,7 +21,9 @@ for(const mat of new Set(Object.values(shapes).flat().map(row=>row[6]))){
     png('design/food/gear_'+mat+'.png');
 }
 writeVanilla('../../dist/christmasfestivities-vanilla',images);
-const pack='../../dist/christmasfestivities-models/assets/christmasfestivities/';
+const source='../../dist/christmasfestivities-models';
+writeHarvest(source,images);
+const pack=source+'/assets/christmasfestivities/';
 for(const dir of ['models','textures'])mkdirSync(pack+dir+'/block',{recursive:true});
 for(const [id,pixels] of Object.entries(tiles)){
   const data=texturePng([pixels]);

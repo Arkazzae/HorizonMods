@@ -1,3 +1,4 @@
+import {stationFor} from './recipes.mjs';
 import {book,groups,names,heat,variants,ingredients,createInventory,batchSize} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
 import {assets} from './geometry.js';
@@ -135,9 +136,10 @@ export function crafting(taste,showStation){
     $('#stationPlan').hidden=world||r.station==='crafting_table';
     $('#stationPlan').onclick=()=>follow(find(r.station));
     const showModel={table:'pierogi',stove:'borscht',hotplate:'syrup_pancakes',oven:'gingerbread_cookie'}[r.id];
-    const station=showModel??(r.group==='kitchen'||r.id==='dates'?r.id:null);
+    const outdoor=stationFor(r.id)?.outdoor;
+    const station=showModel??(r.group==='kitchen'||outdoor?r.id:null);
     $('#preview').hidden=!station&&!catalog.some(i=>i.id===r.id);
-    $('#preview').textContent=r.id==='dates'?'Zobacz zbiór →':station?'Zobacz w kuchni →':'Zobacz animację →';
+    $('#preview').textContent=outdoor?'Zobacz zbiór →':station?'Zobacz w kuchni →':'Zobacz animację →';
     $('#preview').onclick=()=>{dialog.close();if(station)showStation(station);else taste(r.id)};
     $('#assembly').hidden=world;
     $('#gather').hidden=!world;
@@ -227,7 +229,8 @@ export function crafting(taste,showStation){
       if(!dialog.open||!inv.craft())return;
       render();
       const returned=current.returns.map(key=>names[key]);
-      say('Gotowe! '+current.count+' × '+names[current.id]+(returned.length?'  ·  Zwrot '+returned.length+' × '+returned[0]:''));
+      const refund=Array.from(new Set(returned),name=>returned.filter(n=>n===name).length+' × '+name);
+      say('Gotowe! '+current.count+' × '+names[current.id]+(refund.length?'  ·  Zwrot '+refund.join(', '):''));
     }
     $('#feedback').scrollIntoView({block:'nearest'});
     if(!heat(current.station)||matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}

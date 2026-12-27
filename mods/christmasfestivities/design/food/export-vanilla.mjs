@@ -2,13 +2,20 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {texturePng,encodePng} from '../../../christmasdecor/design/lib/png.mjs';
 import {swatch} from './swatches.mjs';
 import {shapes} from './shapes.mjs';
+import {harvest} from './harvest.mjs';
 import {catalog} from '../catalog.mjs';
 
 // Keep the model states separate for import into a block model editor.
 // Keys derived from a pixel code must survive case-insensitive filesystems.
 const textureId=m=>m.startsWith('pixel_')?'tone_'+m.charCodeAt(6):m;
-const drinks={honey_bottle:'a',potion:'B',ominous_bottle:'J'};
+const drinks={cactus_juice:'l',honey_bottle:'a',potion:'B',ominous_bottle:'J'};
 function states({id,part,style}){
+  if(style==='candy'){
+    const wrap=shapes[id+'_wrap'];
+    const other=wrap.map(([x,y,z,X,Y,Z,m])=>[16-X,y,z,16-x,Y,Z,m]);
+    return [[...shapes[id],...wrap,...other],shapes[id]];
+  }
+  if(style==='toss')return [shapes[part]];
   if(style==='snack')return [0,1,2].map(n=>shapes[part+'_'+n]);
   if(style==='cake')return Array.from({length:7},(_,i)=>
     Array.from({length:7-i},(_,j)=>shapes['cake_slice_'+j]).flat());
@@ -18,9 +25,9 @@ function states({id,part,style}){
   }
   return [[...shapes[part],...shapes[part+'_top']],shapes[part]];
 }
-export function vanillaModels(){
+export function vanillaModels(items=catalog.filter(i=>i.vanilla)){
   const models={};
-  for(const item of catalog.filter(i=>i.vanilla)){
+  for(const item of items){
     states(item).forEach((boxes,n)=>{
       const textures={};
       const elements=boxes.map(([x,y,z,X,Y,Z,material])=>{
@@ -41,15 +48,21 @@ export function vanillaModels(){
   return models;
 }
 export function writeVanilla(base,images){
+  writeItems(base,images,catalog.filter(i=>i.vanilla));
+}
+export function writeHarvest(base,images){
+  writeItems(base,images,harvest);
+}
+function writeItems(base,images,items){
   const root=base+'/assets/christmasfestivities/';
   for(const folder of ['models/item','textures/item','textures/icon'])mkdirSync(root+folder,{recursive:true});
-  const models=vanillaModels();
+  const models=vanillaModels(items);
   const used=new Set();
   for(const [name,model] of Object.entries(models)){
     writeFileSync(root+'models/item/'+name+'.json',JSON.stringify(model)+'\n');
     for(const key of Object.keys(model.textures))used.add(key);
   }
-  for(const item of catalog.filter(i=>i.vanilla)){
+  for(const item of items){
     const pixels=Array(256).fill(null),top=Math.floor((16-item.rows.length)/2);
     const left=Math.floor((16-item.rows[0].length)/2);
     item.rows.forEach((row,y)=>[...row].forEach((c,x)=>{
@@ -64,7 +77,7 @@ export function writeVanilla(base,images){
   }
   for(const code of Object.values(drinks)){
     const name='pixel_'+code;
-    if(!images['gear_'+name])writeFileSync(root+'textures/item/'+textureId(name)+'.png',texturePng([swatch(name)]));
+    if(used.has(textureId(name))&&!images['gear_'+name])writeFileSync(root+'textures/item/'+textureId(name)+'.png',texturePng([swatch(name)]));
   }
   const pane=new Uint8Array(1024);
   for(let i=0;i<256;i++)pane.set([190,226,255,55],i*4);

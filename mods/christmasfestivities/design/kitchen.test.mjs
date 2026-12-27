@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {catalog} from './catalog.mjs';
+import {catalog,vanillaStart} from './catalog.mjs';
 import {stations,gathering,futureFish,stationFor} from './recipes.mjs';
 import {blocks,tiles,palmLayout} from './blocks.mjs';
 import {shapes} from './food/shapes.mjs';
@@ -19,11 +19,11 @@ async function loadModels(){
 test('each kitchen result leads to one existing food animation',()=>{
   const results=stations.flatMap(s=>s.recipes);
   const ids=[...results.map(r=>r.id),...Object.keys(gathering),...futureFish];
-  assert.deepEqual(ids.sort(),catalog.filter(item=>item.section<4).map(item=>item.id).sort());
+  assert.deepEqual(ids.sort(),catalog.filter(item=>item.section<vanillaStart).map(item=>item.id).sort());
   for(const recipe of results){
     assert.equal(catalog.filter(item=>item.id===recipe.id).length,1);
     assert.ok(recipe.source);
-    if(recipe.id!=='dates')assert.ok(recipe.ingredients.length);
+    if(!['dates','pineapple'].includes(recipe.id))assert.ok(recipe.ingredients.length);
     for(const {name,count,how,link} of recipe.ingredients){
       assert.ok(name&&how&&count>0);
       if(link)assert.ok(link!==recipe.id&&stationFor(link));
@@ -50,7 +50,7 @@ test('one upright trunk supports the crown and four harvestable clusters',()=>{
   assert.ok(!blocks.trunk.elements[0].rotation);
 });
 test('kitchen blocks fit a single cell without overlapping parts',()=>{
-  for(const id of ['table','oven','hotplate','stove','wooden_plate','table_dumpling']){
+  for(const id of ['table','oven','hotplate','stove','wooden_plate','table_dumpling','pineapple_base','pineapple_fruit','giant_sunflower','sunflower_stem','barrel_cactus']){
     const {elements}=blocks[id];
     for(const [i,part] of elements.entries()){
       assert.ok([...part.from,...part.to].every(v=>v>=0&&v<=16));

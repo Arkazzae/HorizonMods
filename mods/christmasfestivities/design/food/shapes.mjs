@@ -1,9 +1,10 @@
+import {harvestShapes} from './harvest.mjs';
 import {vanillaShapes,broths} from './vanilla-models.mjs';
 import {everyday} from './everyday.mjs';
 
 // Two corners in model pixels and the material for each original food part.
 export const shapes={
-  ...everyday,...vanillaShapes,
+  ...everyday,...vanillaShapes,...harvestShapes,
   berry:[
     [7,6,6,9,10,10,'berry'],
     [6,6,7,7,10,9,'berry'],

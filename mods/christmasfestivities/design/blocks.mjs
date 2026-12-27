@@ -1,3 +1,4 @@
+import {garden} from './garden.mjs';
 import {shapes} from './food/shapes.mjs';
 import {swatch} from './food/swatches.mjs';
 // Each tile is 16 pixels across. The preview and exported block models
@@ -202,7 +203,7 @@ for(const [x,z] of [[0,1],[1,0],[0,-1],[-1,0]]){
   if(z!==1)palmLayout.push(['leaves',3*x,6,3*z],['leaves',3*x,5,3*z],['leaves',4*x,5,4*z]);
   if(x)palmLayout.push(['leaves',2*x,6,x],['leaves',2*x,5,x]);
 }
-export const blocks=Object.fromEntries(Object.entries({table,table_dumpling,oven,stove,hotplate,wooden_plate,trunk,leaves,cluster}).map(([id,elements])=>{
+export const blocks=Object.fromEntries(Object.entries({table,table_dumpling,oven,stove,hotplate,wooden_plate,trunk,leaves,cluster,...garden(cube,tiles)}).map(([id,elements])=>{
   const textures={};
   for(const e of elements)for(const {texture} of Object.values(e.faces)){
     const name=texture.slice(1);
