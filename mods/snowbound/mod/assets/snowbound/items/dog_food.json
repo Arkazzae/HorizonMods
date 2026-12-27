@@ -1,6 +1,19 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "snowbound:item/dog_food"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "snowbound:item/dog_food"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "snowbound:item/dog_food_held"
+    }
   }
 }

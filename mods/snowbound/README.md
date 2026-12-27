@@ -6,6 +6,11 @@ Ride a sled downhill, hitch four huskies to a dog sled or take a reindeer out wi
 
 *Captured in Horizon with [Skyreach](../skyreach).*
 
+Sleds, harnesses, saddles, dog food, the whistle and reindeer fur use 3D
+models in either hand. Inventory slots keep their pixel icons. Optional
+[Better Perspective](../betterperspective) adds hand motions for offering
+food, fitting equipment, using the whistle and placing sleds.
+
 ## Raise a team
 
 Look for animals on open snow in the Overworld or use the spawn eggs in Creative. Give meals at least 20 seconds apart until you see hearts.
@@ -35,6 +40,7 @@ The animals run in formation. The visible chain links and reins sag and swing un
 Install Node.js 24 or later, Rust 1.99.1 and the Horizon mod SDK tools for the pinned nightly. From the repository root, run the following commands. The first build fetches the SDK and checks the package.
 
 ```sh
+node --test mods/snowbound/design/held.test.mjs
 tools/snowbound pack
 tools/snowbound test
 ```

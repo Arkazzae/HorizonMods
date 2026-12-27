@@ -1,6 +1,19 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "snowbound:item/dog_harness"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "snowbound:item/dog_harness"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "snowbound:item/dog_harness_held"
+    }
   }
 }

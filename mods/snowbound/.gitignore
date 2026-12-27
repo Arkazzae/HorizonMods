@@ -1,2 +1,4 @@
 /mod/assets/snowbound/textures/entity/husky*.png
 /mod/assets/snowbound/textures/entity/reindeer*.png
+/mod/assets/snowbound/textures/block/held_*.png
+/mod/assets/snowbound/models/item/*_held.json
