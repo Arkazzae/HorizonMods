@@ -33,8 +33,10 @@ It leaves world generation, game rules and server saves alone.
   pack can only infer a custom sky from skylight and ceiling flags.
 - [Weatherfront](../weatherfront) adds the optional cloud simulation,
   ground snow and local fog. Without it, Skyreach reads the game’s weather.
-- **Reflecting** and **Realistic** water use the visible height of nearby
-  waterfalls to vary the speed of the strands and the strength of the waves.
+- **Reflecting** and **Realistic** water accelerates over the lip and
+  breaks into foamy strands as it falls. If the lip is out of view, the
+  shader checks up to 32 blocks above the visible water to find it.
+  Taller drops send stronger waves across the pool.
   Turn on foam to see it ride the crests. Enable mist to see spray rise into
   the wind. Spray starts where a visible sheet meets a nearby pool. It
   fades out of view when the camera loses sight of the impact.
@@ -280,6 +282,17 @@ spray region. Also watch the clip to confirm the plume is visible.
 horizon-ctl command 'tp @s 83 150 30 43 9'
 horizon-ctl export start spray --size 1280x720 --fps 30 --frames 150
 python3 mods/skyreach/shaders/tools/check_spray.py /path/to/exports/spray
+```
+
+For the front view, place the camera at `70.5 153 23 0 -5` with a vertical
+field of view of 70. Keep the same pool, time and pack settings. Wait for
+each export to finish before checking it. The script tracks the vertical
+motion of the strands in two bands. They should move faster near the pool.
+
+```sh
+horizon-ctl camera pose 70.5 153 23 0 -5 --fov 70
+horizon-ctl export start drop --size 1280x720 --fps 30 --frames 48
+python3 mods/skyreach/shaders/tools/check_waterfall.py /path/to/exports/drop
 ```
 
 ### Lava flow regression

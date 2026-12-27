@@ -95,11 +95,12 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
         let roll = textureSampleLevel(noise, noise_sampler, at * 0.085 + lift * vec2<f32>(0.045, -0.066), 0.0).rg;
         let curl = textureSampleLevel(noise, noise_sampler, at * 0.21 + lift * vec2<f32>(-0.19, 0.13) + 0.11 * roll, 0.0).b;
         let puff = smoothstep(0.25, 0.78, dot(roll, vec2<f32>(0.50, 0.22)) + curl * 0.28);
-        let width = 0.6 + power * (2.6 + 1.45 * h);
+        let width = 0.6 + power * (1.95 + 1.85 * h);
         let edge = 1.0 - smoothstep(0.0, width, max(0.0, radius - h * 1.05 - puff * 0.45));
         let plume = (1.0 - smoothstep(0.02, 0.42 + 0.58 * puff, h))
             * edge * (1.0 - smoothstep(3.5, 4.8, radius));
-        let fog = power * plume * (0.055 + 0.52 * puff) * stride * (1.0 - smoothstep(48.0, 58.0, t));
+        let density = (0.035 + 0.38 * puff) * smoothstep(0.4, 3.2, t);
+        let fog = power * plume * density * stride * (1.0 - smoothstep(48.0, 58.0, t));
         amount += fog;
         lit += fog * fall.light;
     }

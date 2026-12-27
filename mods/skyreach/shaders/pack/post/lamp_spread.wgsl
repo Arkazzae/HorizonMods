@@ -25,16 +25,47 @@ fn pool_height(at: vec2<u32>, bottom: u32) -> u32 {
     return lowest;
 }
 
+// A clipped sheet can start at the top of the screen. Follow that
+// column back to the real lip so looking down does not restart the flow.
+fn water_source(at: vec2<u32>, measured: u32) -> u32 {
+    if block_grid.w == 0.0 { return measured; }
+    let local = vec2<f32>(at) + 0.5 - frame.camera_position.xz;
+    let xz = local - 128.0 * floor(local / 128.0 + 0.5);
+    let y = f32(measured) * 0.125 - 4096.0;
+    let cell = block_cell(vec3<f32>(xz.x, y - frame.camera_position.y - 0.0625, xz.y));
+    var head = block_at(cell);
+    if head.fluid != BLOCK_FLUID_WATER { return measured; }
+    for (var i = 1; i <= 32; i++) {
+        let next = block_at(cell + vec3<i32>(0, i, 0));
+        if next.fluid != BLOCK_FLUID_WATER {
+            let surface = floor(y - 0.0625) + f32(i - 1) + f32(head.fluid_level) / 9.0;
+            return u32(round((surface + 4096.0) * 8.0));
+        }
+        head = next;
+    }
+    return measured;
+}
+
 fn spread_drop(at: vec2<u32>) {
     let column = at.x + 128u * at.y;
     let cell = FALL_GRID + column;
-    let top = atomicLoad(&lamp_seen[cell]);
+    var top = atomicLoad(&lamp_seen[cell]);
     let history = FALL_HISTORY + column;
     let state = atomicLoad(&lamp_seen[history]);
     let remaining = state >> 24u;
     if top == 0u && remaining == 0u { return; }
     let sample = atomicLoad(&lamp_seen[cell + FALL_AREA]);
     let bottom = 65535u - (sample >> 16u);
+    if top > bottom + 3u {
+        top = water_source(at, top);
+        for (var axis = 0u; axis < 2u; axis++) {
+            let index = select(TURN_GRID, TURN_Z, axis == 1u) + column;
+            let tag = atomicLoad(&lamp_seen[index]);
+            if tag != 0u && (tag & 2u) == 0u {
+                atomicStore(&lamp_seen[index], (top << 2u) | (tag & 1u));
+            }
+        }
+    }
     var pool = 65535u;
     if top >= bottom + 16u { pool = pool_height(at, bottom); }
     let last = unpack2x16float(atomicLoad(&lamp_seen[history + FALL_AREA]));

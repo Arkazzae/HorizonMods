@@ -82,21 +82,26 @@ fn lace(at: vec2<f32>) -> f32 {
     return saturate(one * two * 1.5) * (0.55 + 0.75 * fine);
 }
 
-// Falling water: ropes that hang from the edge, tear into strands and fill with air. `side` is the place along the wall.
-// The higher the result, the whiter it is.
-fn veil(side: f32, height: f32, detail: f32) -> f32 {
-    let t = frame.time;
-    let sway = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.11, height * 0.021 + t * 0.10), 0.0).r - 0.5;
-    // Vary the phase across the sheet, not its time multiplier. Otherwise
-    // adjacent pixels drift further apart for as long as the world runs.
-    let s = side + sway * 0.52 + 0.065 * sin(height * 0.7 + t * 3.8 + 1.4 * sin(side * 1.7));
-    let ropes = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.21, height * 0.013 + t * 0.085), 0.0).r;
-    let strands = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.62 + 0.3, height * 0.034 + t * 0.235), 0.0).g;
-    let threads = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.55 + 0.7, height * 0.085 + t * 0.62), 0.0).g;
-    let drops = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 3.1, height * 0.42 + t * 3.1), 0.0).b;
-    // Broad sheets and thin places keep a wide fall from looking like a comb.
-    let sheets = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.043 + 0.4, height * 0.0045 + t * 0.03), 0.0).r - 0.5;
-    return ropes * 0.52 + strands * 0.40 + 0.06 + sheets * 0.42 + (threads - 0.5) * 0.34 * detail + (drops - 0.5) * 0.10 * detail;
+// Follow a parcel from the lip. The same interval of travel time
+// spans more blocks as gravity stretches the sheet.
+fn falling_phase(y: f32, drop: f32) -> f32 {
+    let speed = sqrt(3.2 * 3.2 + 19.62 * drop);
+    let elapsed = 2.0 * drop / (3.2 + speed);
+    return y + drop - 7.0 * elapsed + frame.time * 7.0;
+}
+
+// A coherent sheet at the top breaks into shorter, airy ribbons.
+// All octaves move down the same path, including the small bubbles.
+fn veil(side: f32, phase: f32, breakup: f32, detail: f32) -> f32 {
+    let eddy = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.076, phase * 0.042), 0.0).rg - 0.5;
+    let s = side + eddy.x * (0.35 + 0.65 * breakup);
+    let v = phase + 1.8 * eddy.y;
+    let sheet = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.12, v * 0.025), 0.0).r;
+    let ribbon = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.40, v * 0.081), 0.0).g;
+    let bubbles = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.12, v * 0.34), 0.0).rg;
+    let fine = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.8, v * 0.49), 0.0).b;
+    let torn = (bubbles.x + bubbles.y - 1.0) * 0.44 + (fine - 0.5) * 0.32 * detail;
+    return saturate(0.22 + 0.26 * sheet + 0.34 * ribbon + torn * (0.29 + 0.63 * breakup) + eddy.y * 0.16);
 }
 
 // Light on the floor under water: 1 on average, more where waves gather the sun or the light of lamps close to the water.
@@ -151,9 +156,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var turn = Turn();
     if water_quality > 1u && !under { turn = liquid_turn(p, input.normal, distance, false); }
     let impact = force * (1.0 - smoothstep(0.55, 1.65, abs(p.y - fall.foot)));
-    let plunge = max(0.0, fall.foot + fall.drop - p.y);
-    let lip = (1.0 - smoothstep(0.0, 0.9, plunge)) * force;
-    let air = mix(0.80, smoothstep(0.0, 2.4, plunge), force);
+    let plunge = turn.plunge;
+    let tracked = 1.0 - smoothstep(28.0, 36.0, distance);
+    let breakup = mix(0.5, smoothstep(0.0, 5.5, plunge), tracked);
+    let air = mix(0.38, 0.92, breakup);
     // ---- The surface ----
     // The sides of a pixel on the water: narrow across the view and long along it.
     let pixel = distance * 2.0 / (frame.projection[1][1] * frame.resolution.y);
@@ -185,26 +191,28 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let downhill = lean * rushing;
         let up = normalize(vec3<f32>(downhill.x - ripple.slope.x, max(sqrt(1.0 - min(dot(downhill, downhill), 0.8)), 0.3), downhill.y - ripple.slope.y));
         normal = up * sign(input.normal.y);
-    } else {
     }
-    if (!lying || turn.share > 0.0) {
+    if !lying || turn.share > 0.0 {
         let flow = select(p, turn.position, lying);
         let side = flow.x + flow.z;
-        // Keep the moving texture anchored to the world when the lip leaves the view.
-        let flow_y = flow.y + 0.75 * force * smoothstep(0.0, 5.0, plunge);
-        let detail = 1.0 / (1.0 + distance * 0.02);
-        white = veil(side, flow_y, detail);
-        let bump = vec2<f32>(veil(side + 0.06, flow_y, detail), veil(side, flow_y + 0.25, detail)) - white;
-        let tilt = -bump * vec2<f32>(4.0, 1.2) * detail;
-        let bend = vec3<f32>(tilt.x * abs(input.normal.z), tilt.y, tilt.x * abs(input.normal.x));
-        let wall = normalize(input.normal + bend * (1.0 - lip) + vec3<f32>(0.0, 1.6 * lip, 0.0));
-        normal = normalize(mix(select(wall, normal, lying), turn.normal, turn.share));
-        // The ropes are round: their sides turn away from the light above.
-        round_ = 1.0 + clamp(bump.x * 2.5 + bump.y * 1.5, -0.30, 0.30);
-        if !lying {
-            ripple.lost = 0.03;
-            rushing = 1.0;
+        let phase = falling_phase(flow.y, plunge);
+        let detail = 1.0 / (1.0 + distance * 0.045);
+        let strand = veil(side, phase, breakup, detail);
+        white = strand;
+        // Fade to uniform flow outside the column map without stretching
+        // the phase across the last few blocks of the tracked sheet.
+        if tracked < 1.0 && plunge > 0.0 {
+            white = mix(veil(side, falling_phase(flow.y, 0.0), breakup, detail), white, tracked);
         }
+        let bump = vec2<f32>(veil(side + 0.065, phase, breakup, detail), veil(side, phase + 0.15, breakup, detail)) - strand;
+        let tilt = -bump * vec2<f32>(3.6, 2.4) * detail;
+        let curved = normalize(mix(normal, turn.normal, turn.share));
+        let lateral = vec3<f32>(abs(curved.z), 0.0, abs(curved.x));
+        let bend = lateral * tilt.x + vec3<f32>(0.0, tilt.y, 0.0);
+        let sheet = select(1.0, turn.share, lying);
+        normal = normalize(curved + bend * sheet);
+        round_ = 1.0 + clamp(bump.x * 1.6 + bump.y, -0.22, 0.22);
+        ripple.lost = mix(ripple.lost, 0.009 + 0.041 * air, sheet);
     }
     // A wave that leans away from the eye would show its back.
     let away = dot(normal, view);
@@ -302,12 +310,17 @@ fn water(input: MaterialInput) -> vec4<f32> {
             path = min(path, 1.2);
             deep = 0.0;
         }
-        // Opaque depth omits the lake behind a waterfall. Let the translucent
-        // pass blend the intervening sheet over the already drawn water.
-        var picture = select(body, floor_seen.color, lying);
+        // A thin sheet refracts scenery behind it. The translucent pass
+        // still supplies the pool and other sheets missing from opaque depth.
+        var picture = floor_seen.color;
         if !lying {
-            let thick = smoothstep(0.25, 0.80, white);
-            alpha = mix(0.48 + 0.23 * force, 0.96, thick * (0.45 + 0.55 * air));
+            let wet = smoothstep(0.25, 0.82, white);
+            let bend = normal - input.normal;
+            let refracted = behind_at(screen_of(input.position - view * 1.15 - bend * 0.88));
+            let valid = refracted.sky || dot(refracted.position, -view) > distance + 0.03;
+            let tint = 0.68 + 0.13 * air + 0.14 * wet;
+            picture = mix(select(straight.color, refracted.color, valid), body, tint);
+            alpha = 0.68 + 0.13 * air + 0.18 * wet;
         }
         if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
         // Light came down through the water before it came back up to the eye.
@@ -348,14 +361,17 @@ fn water(input: MaterialInput) -> vec4<f32> {
             foam = max(foam, rushing * smoothstep(0.62, 0.95, streaks) * 0.6);
             if impact > 0.0 {
                 let r = length(fall.outward);
-                let edge = r + 0.85 * (threads - 0.45);
+                let current = fall.outward / max(r, 0.12);
+                let churn_at = p.xz - current * (0.22 * sin(impact_phase(r, p.xz)));
+                let eddies = lace(churn_at + vec2<f32>(0.31, 0.23) * sin(frame.time + r));
+                let edge = r + 1.15 * (eddies - 0.45);
                 let churn = 1.0 - smoothstep(0.1, 0.6 + force * 3.2, edge);
                 let pulse = impact_phase(r, p.xz);
                 let breaker = smoothstep(0.15, 0.96, sin(pulse + 1.35 * (threads - 0.4)));
                 let burst = sin(pulse * 0.59 + dot(p.xz, vec2<f32>(1.3, -0.78)) + frame.time * 2.4);
                 let flecks = smoothstep(0.24, 0.83, threads + streaks * 0.24 + 0.18 * burst);
                 let rim = (1.0 - smoothstep(2.0, 6.0, r)) * breaker * (0.095 + 0.905 * flecks);
-                foam = max(foam, impact * saturate(churn * (0.50 + threads) + 0.66 * rim * saturate(wave_height)));
+                foam = max(foam, impact * saturate(churn * (0.55 + eddies) + 0.66 * rim * saturate(wave_height)));
             }
             if foot > 0.0 {
                 // Where a fall lands the water boils: churned white at the fall, torn into rings further out.
@@ -367,8 +383,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
             }
         } else {
             // Thin water between the ropes is clear, the ropes are full of air.
-            let spray = smoothstep(0.37, 0.80, white);
-            foam = mix(0.035, 0.12 + 0.82 * spray, air);
+            let spray = smoothstep(0.21, 0.85, white);
+            foam = 0.05 + air * (0.14 + 0.78 * spray);
             if force > 0.0 && water_quality > 1u {
                 let lift = 0.5 + 0.3 * sin((p.x + p.z) * 2.7 + frame.time * 3.2) + 0.2 * (white - 0.5);
                 let froth = 1.0 - smoothstep(0.05, 0.45 + 2.4 * lift, p.y - fall.foot);
@@ -400,15 +416,28 @@ fn water(input: MaterialInput) -> vec4<f32> {
         }
     }
     if turn.share > 0.0 {
-        let bubbles = smoothstep(0.25, 0.80, white);
-        let spray = select(0.06, 0.36 + 0.54 * bubbles, water_foam);
-        let churn = select(0.015 + 0.24 * bubbles, spray, turn.landing);
-        let rim = pow(1.0 - saturate(dot(turn.normal, view)), 3.0);
-        let clear = body + light.total * vec3<f32>(0.07, 0.15, 0.18);
-        let curved = mix(clear, light.total * 0.84, saturate(churn + 0.24 * rim));
-        color = mix(color, curved, turn.share);
-        alpha = mix(alpha, 0.98, turn.share);
+        // Keep reflected light across the lip. At the foot the falling
+        // pattern dissolves into eddies advected out over the pool.
+        let rim = pow(1.0 - facing, 3.0);
+        let pale = light.total * vec3<f32>(0.80, 0.94, 1.0);
+        let bubbles = smoothstep(0.32, 0.86, white);
+        let clear = body + light.total * vec3<f32>(0.025, 0.084, 0.11);
+        let gloss = mix(clear, reflected, 0.12 + 0.57 * rim);
+        var curved = mix(gloss, pale, (0.12 + 0.44 * bubbles) * select(0.15, 1.0, water_foam));
+        if turn.landing {
+            let outward = turn.normal.xz / max(length(turn.normal.xz), 0.01);
+            let foam_at = p.xz - outward * turn.rise;
+            let roll = lace(foam_at + outward * (0.31 * sin(frame.time * 2.2 + dot(p.xz, vec2<f32>(1.31, 1.73)))));
+            let churn = smoothstep(0.17, 0.74, roll + 0.26 * bubbles);
+            curved = mix(clear, pale, select(0.12, 0.48 + 0.46 * churn, water_foam));
+        }
+        let edge = turn.share * turn.share * (3.0 - 2.0 * turn.share);
+        color = mix(color, curved, edge);
+        alpha = mix(alpha, select(0.91, 0.97, turn.landing), edge);
     }
+    // Keep adjoining strands sealed. Only thin the two free ends.
+    let fringe = turn.fringe * tracked * smoothstep(0.5, 5.0, plunge);
+    alpha *= 1.0 - fringe * (1.0 - smoothstep(0.22, 0.76, white));
     return vec4<f32>(fogged(color, input.position), alpha);
 }
 
