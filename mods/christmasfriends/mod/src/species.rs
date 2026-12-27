@@ -86,6 +86,24 @@ mod tests {
         );
     }
     #[test]
+    fn penguin_head_and_neck_overlap_during_look_and_idle() {
+        let model = crate::models::all().find(|m| m.id == "penguin").unwrap();
+        let body = model.bone("body").unwrap();
+        let head = &model.bones[model.bone("head").unwrap()];
+        assert_eq!(head.parent, Some(body as u16));
+        // Rotation cannot separate two solids containing a ball around the
+        // pivot. Reserve another half pixel on the neck for the idle bob.
+        let covers = |cube: &crate::models::Cube, margin: f32| {
+            (0..3).all(|axis| {
+                cube.from[axis] + margin <= head.pivot[axis]
+                    && head.pivot[axis] + margin <= cube.to[axis]
+            })
+        };
+        assert!(head.cubes.iter().any(|c| covers(c, 0.6)));
+        assert!(model.bones[body].cubes.iter().any(|c| covers(c, 1.1)));
+    }
+
+    #[test]
     fn underwater_animals_remain_in_friends() {
         let swimmers: Vec<_> = SPECIES
             .into_iter()
