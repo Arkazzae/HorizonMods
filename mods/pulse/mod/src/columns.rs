@@ -50,9 +50,70 @@ pub fn rod_sections(bottom: i32, center: i32) -> std::ops::Range<usize> {
     lo.max(0) as usize..hi.max(0) as usize
 }
 
+/// Exact membership for a local group of chunk columns. One bit per
+/// column leaves gaps intact, including in an irregular view boundary.
+pub struct RemovalMask {
+    x: i32,
+    z: i32,
+    rows: [u64; 64],
+}
+
+impl RemovalMask {
+    pub fn new(keys: &[(i32, i32)]) -> Option<Self> {
+        let &(mut x, mut z) = keys.first()?;
+        // Quickly reject spread-out batches before allocating or zeroing rows.
+        let &(last_x, last_z) = keys.last()?;
+        if x.abs_diff(last_x) >= 64 || z.abs_diff(last_z) >= 64 {
+            return None;
+        }
+        for &(cx, cz) in keys {
+            x = x.min(cx);
+            z = z.min(cz);
+        }
+        let mut rows = [0; 64];
+        for &(cx, cz) in keys {
+            let dx = cx.wrapping_sub(x) as u32;
+            let dz = cz.wrapping_sub(z) as u32;
+            if (dx | dz) >= 64 {
+                return None;
+            }
+            rows[dz as usize] |= 1 << dx;
+        }
+        Some(Self { x, z, rows })
+    }
+
+    #[inline]
+    pub fn contains(&self, x: i32, z: i32) -> bool {
+        let dx = x.wrapping_sub(self.x) as u32;
+        let dz = z.wrapping_sub(self.z) as u32;
+        (dx | dz) < 64 && self.rows[dz as usize] & (1 << dx) != 0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn removal_mask_preserves_holes_duplicates_and_negative_positions() {
+        let mut keys = vec![(-31, -42), (32, 21), (32, -42), (-31, -42)];
+        for n in 0..250 {
+            keys.push(((n * 17) % 64 - 31, (n * n + 21) % 64 - 42));
+        }
+        let mask = RemovalMask::new(&keys).unwrap();
+        for z in -45..=24 {
+            for x in -34..=35 {
+                assert_eq!(mask.contains(x, z), keys.contains(&(x, z)));
+            }
+        }
+        assert!(RemovalMask::new(&[]).is_none());
+        for extra in [(-32, 0), (33, 0), (0, -43), (0, 22), (i32::MIN, i32::MAX)] {
+            assert!(!mask.contains(extra.0, extra.1));
+            keys.push(extra);
+            assert!(RemovalMask::new(&keys).is_none());
+            keys.pop();
+        }
+    }
+
     #[test]
     fn radius_includes_both_edges_and_no_disjoint_section() {
         for (min, height) in [(-2032, 3440), (-64, 384), (-2032, 4064), (0, 256)] {

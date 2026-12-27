@@ -96,7 +96,7 @@ These features run on the stock Horizon build. Pulse checks the running pack's m
 
 - A light update to a tall column (over 32 sections) enumerates populated bits in the packet masks. Empty light layers still clear old light. Missing layers still leave it alone. Full light packets use a wider comparison when checking a constant layer.
 - For the conservative path, Pulse combines the changed sections and their vertical neighbors in one bit mask. It adds that mask to each of nine columns. At 215 changed sections that takes nine map updates in place of 5,787. All previously dirty sections stay dirty. The same geometry is scheduled and the engine still receives the original change list.
-- On a batch unload, the server filters comparator outputs, hoppers and moving pistons once each. Large batches use a temporary index. A single removal keeps the simple direct comparison.
+- On a batch unload, the server filters comparator outputs, hoppers and moving pistons once each. For eight or more removals and at least 32 table entries, Pulse uses a 512-byte bit mask if the coordinates fit inside 64 × 64 chunks. Each bit marks one exact column. Sparse gaps stay loaded. Wider batches use a hash set. Single removals keep the direct comparison. The benchmark checks the surviving entries and piston order in 210 batches, including duplicates and negative coordinates.
 - A lightning rod search checks only sections intersecting its inclusive vertical radius of 128 blocks, at most 17 per column. Exact distance, surface height and tie order are preserved.
 - Pregeneration tracks at most 32 pending slots separately from the 192 held tickets. Ready tickets wait the full 40 ticks and leave in order.
 

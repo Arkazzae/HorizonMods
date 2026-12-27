@@ -46,7 +46,18 @@ fn sync_tick_chunks(game: &mut Game<'_>) {
         return;
     }
     // Do not build an index for a short batch or a nearly empty world.
-    let index = (removed.len() >= 8 && entries >= 32).then(|| {
+    let indexed = removed.len() >= 8 && entries >= 32;
+    if indexed
+        && removed.len() <= 4096
+        && let Some(mask) = pulse::columns::RemovalMask::new(removed)
+    {
+        let keep = |x: i32, z: i32| !mask.contains(x >> 4, z >> 4);
+        ticks.comparator_outputs.retain(|p, _| keep(p.x, p.z));
+        game.hoppers.retain(|p, _| keep(p.0, p.2));
+        ticks.moving_pistons.retain(|(p, _)| keep(p.x, p.z));
+        return;
+    }
+    let index = indexed.then(|| {
         removed
             .iter()
             .copied()

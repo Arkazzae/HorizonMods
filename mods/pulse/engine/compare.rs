@@ -355,6 +355,7 @@ fn main() {
             black_box(black_box(f)(black_box(&layer)));
         });
     }
+    let mut cleanup_cases = 0;
     for n in [0, 1, 10, 11, 100, 1024] {
         let mut game = Tables::default();
         for i in 0..n {
@@ -369,11 +370,24 @@ fn main() {
         }
         for count in [1, 2, 7, 8, 16, 64, 128] {
             let removed: Vec<_> = (0..count).map(|i| (i % 64 - 32, i / 64 - 1)).collect();
-            let mut a = game.clone();
-            let mut b = game.clone();
-            baseline(&mut a, &removed);
-            optimized(&mut b, &removed);
-            assert_eq!(a, b);
+            // Exercise the local mask and the wide fallback with holes,
+            // duplicates, negative coordinates and outliers in the middle.
+            for keys in [
+                removed.clone(),
+                (0..count).map(|i| (i % 8 - 3, i / 8 - 1)).collect(),
+                (0..count).map(|i| (i % 5 - 8, i % 7 - 1)).collect(),
+                (0..count).map(|i| (i * 31 - 32, i * 7 - 1)).collect(),
+                (0..count)
+                    .map(|i| if i == count / 2 { (64, 0) } else { (-32, -1) })
+                    .collect(),
+            ] {
+                let mut a = game.clone();
+                let mut b = game.clone();
+                baseline(&mut a, &keys);
+                optimized(&mut b, &keys);
+                assert_eq!(a, b);
+                cleanup_cases += 1;
+            }
             if [10, 1024].contains(&n) && [1, 8, 64].contains(&count) {
                 measure(
                     &format!("unload {count}, {} rows", n * 3),
@@ -388,5 +402,5 @@ fn main() {
             }
         }
     }
-    println!("Verified 42 cleanup batches including order and negative coordinates");
+    println!("Verified {cleanup_cases} cleanup batches including order and negative coordinates");
 }
