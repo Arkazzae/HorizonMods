@@ -50,18 +50,24 @@ fn water_source(at: vec2<u32>, measured: u32) -> u32 {
     return measured;
 }
 
-// A gap in screen samples could just be an occluder. Only narrow a
-// stream when the world grid confirms that it stands on its own.
-fn single_stream(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> bool {
-    if block_grid.w == 0.0 || lip <= foot + 16u { return false; }
+// A gap in the image might be an occluder. Only shape the perimeter
+// when the block grid confirms an isolated column or a single neighbour.
+fn stream_cap(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> u32 {
+    if block_grid.w == 0.0 || lip <= foot + 16u { return 0u; }
     let xz = column_offset(at);
     let mid = f32(lip + foot) * 0.0625 - 4096.0;
     let cell = block_cell(vec3<f32>(xz.x, mid - frame.camera_position.y, xz.y));
-    if block_at(cell).fluid != fluid { return false; }
+    if block_at(cell).fluid != fluid { return 0u; }
     let x = vec3<i32>(1, 0, 0);
     let z = vec3<i32>(0, 0, 1);
-    return block_at(cell + x).fluid != fluid && block_at(cell - x).fluid != fluid
-        && block_at(cell + z).fluid != fluid && block_at(cell - z).fluid != fluid;
+    let east = block_at(cell + x).fluid == fluid;
+    let west = block_at(cell - x).fluid == fluid;
+    if east && west { return 0u; }
+    let south = block_at(cell + z).fluid == fluid;
+    let north = block_at(cell - z).fluid == fluid;
+    if (north && south) || ((east || west) && (north || south)) { return 0u; }
+    return TURN_CAP | select(0u, TURN_JOIN_X, east || west)
+        | select(0u, TURN_JOIN_Z, north || south) | select(0u, TURN_NEGATIVE, west || north);
 }
 
 fn spread_drop(at: vec2<u32>) {
@@ -82,8 +88,8 @@ fn spread_drop(at: vec2<u32>) {
         let base = atomicLoad(&lamp_seen[index + FALL_AREA]);
         let lip = select(tag >> 2u, top, (tag & 2u) == 0u && top > bottom + 3u);
         let fluid = select(BLOCK_FLUID_WATER, BLOCK_FLUID_LAVA, (tag & 2u) != 0u);
-        let single = single_stream(at, lip, 65535u - (base >> 2u), fluid);
-        atomicStore(&lamp_seen[index], (lip << 2u) | (tag & 3u) | select(0u, TURN_SINGLE, single));
+        let cap = stream_cap(at, lip, 65535u - (base >> 2u), fluid);
+        atomicStore(&lamp_seen[index], (lip << 2u) | (tag & 3u) | cap);
     }
     if top == 0u && remaining == 0u { return; }
     var pool = 65535u;

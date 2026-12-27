@@ -187,7 +187,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         normal = up * sign(input.normal.y);
     }
     if !lying || turn.share > 0.0 {
-        let flow = select(p, turn.position, lying);
+        let flow = select(p, turn.position, turn.share > 0.0);
         let side = flow.x + flow.z;
         let phase = falling_phase(flow.y, plunge);
         let detail = 1.0 / (1.0 + distance * 0.045);
@@ -314,9 +314,14 @@ fn water(input: MaterialInput) -> vec4<f32> {
             let bend = normal - input.normal;
             let refracted = behind_at(screen_of(input.position - view * 1.15 - bend * 0.88));
             let valid = refracted.sky || dot(refracted.position, -view) > distance + 0.03;
-            let tint = 0.49 + 0.25 * air + 0.19 * wet;
-            picture = mix(select(straight.color, refracted.color, valid), body, tint);
-            alpha = 0.68 + 0.13 * air + 0.18 * wet;
+            // The lip carries a thick, continuous roll of water. As it
+            // stretches, clear streaks open between the aerated strands.
+            let roll = tracked * smoothstep(0.8, 2.4, turn.height)
+                * (1.0 - smoothstep(1.6, 4.5 + wet, plunge));
+            let tint = mix(0.49 + 0.25 * air + 0.19 * wet, 0.98, roll);
+            let fresh = body + light.total * vec3<f32>(0.052, 0.103, 0.12) * roll;
+            picture = mix(select(straight.color, refracted.color, valid), fresh, tint);
+            alpha = mix(0.68 + 0.13 * air + 0.18 * wet, 0.99, roll);
         }
         if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
         // Light came down through the water before it came back up to the eye.
@@ -432,10 +437,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
         }
         let edge = turn.share * turn.share * (3.0 - 2.0 * turn.share);
         color = mix(color, curved, edge);
-        alpha = mix(alpha, select(0.91, 0.97, turn.landing), edge);
+        alpha = mix(alpha, select(0.99, 0.97, turn.landing), edge);
     }
     // Keep adjoining strands sealed. Only thin the two free ends.
-    let fringe = turn.fringe * tracked * smoothstep(0.5, 5.0, plunge);
+    let fringe = turn.fringe * (1.0 - turn.roundness) * tracked * smoothstep(0.5, 5.0, plunge);
     alpha *= 1.0 - fringe * (1.0 - smoothstep(0.22, 0.76, white));
     return vec4<f32>(fogged(color, input.position), alpha);
 }

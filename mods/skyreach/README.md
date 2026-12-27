@@ -47,11 +47,13 @@ It leaves world generation, game rules and server saves alone.
   Enable **Wind in plants and water** to see the surface rise and settle.
   Minecraft still controls how fast fluids spread and how players interact with them.
 
-The shader rounds the outline of a single falling column of water or
-lava when the nearby block grid confirms the gap on all four sides.
-The stream widens at both ends and returns to the block outline between
-22 and 36 blocks away. Wide sheets and their shadows can still have
-straight sides. The effect changes rendering only.
+The shader rounds isolated streams and the free ends of a sheet of
+water or lava. It checks which sides connect to another column before
+trimming the outline. Streams widen where they leave a ledge and where
+they hit the pool. With **Moving with sunbeams**, high waterfalls also
+throw small drops above the foam. The outline returns to the original
+mesh between 22 and 36 blocks away. Thick sheets and shadows can still
+have straight sides. The effect changes rendering only.
 
 ## Build on Linux
 
@@ -300,6 +302,24 @@ horizon-ctl export start drop --size 1280x720 --fps 30 --frames 48
 python3 mods/skyreach/shaders/tools/check_waterfall.py /path/to/exports/drop
 ```
 
+Take two 1728 × 972 screenshots of the same fall. Let the view settle
+after each camera move. Check that the current hides the stone ledge
+and the foam flows into the pool without a dark seam. Solid banks
+should still shade the water.
+
+```sh
+horizon-ctl camera pose 70.5 162 36 0 -1 --fov 70
+horizon-ctl screenshot /tmp/crest.png
+horizon-ctl camera pose 73.5 147.2 38.5 21 6 --fov 70
+horizon-ctl screenshot /tmp/pool.png
+python3 mods/skyreach/shaders/tools/check_fall_edges.py /tmp/crest.png /tmp/pool.png
+```
+
+At the second position, watch the spray rise from the pool and fall
+back into the foam. Repeat with a two-block drop to check that the
+spray disappears. Look from `81 154 38 53 0` to check the free end.
+Its outline should move while the rest of the sheet stays connected.
+
 ### Lava flow regression
 
 On the same disposable seed, set clear weather and time 3000. Use the
@@ -324,6 +344,10 @@ patterns fail the test.
 horizon-ctl export start visco --size 1280x720 --fps 30 --frames 120
 python3 mods/skyreach/shaders/tools/check_lava.py /path/to/exports/visco
 ```
+
+Look from `131 159 36 39 22`, then `125.5 158.6 35 0 14`. Follow
+the folds across the short vertical step at the lip. Turn the camera
+slowly and check that the step stays blended near both screen edges.
 
 To check a single stream, replace the wide fall with one source above a
 column of falling lava. A stack of sources spreads sideways and invalidates

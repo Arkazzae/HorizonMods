@@ -10,7 +10,11 @@ const FALL_RADIUS: i32 = 7;
 const FALL_POOL: u32 = FALL_GRID + 3u * FALL_AREA;
 const FALL_HISTORY: u32 = FALL_POOL + FALL_AREA;
 // Lip tags have 16 bits of height above two bits of face and fluid.
-const TURN_SINGLE: u32 = 1u << 18u;
+// A round cap can be isolated or join a sheet along one of the four axes.
+const TURN_CAP: u32 = 1u << 18u;
+const TURN_JOIN_X: u32 = 1u << 19u;
+const TURN_JOIN_Z: u32 = 1u << 20u;
+const TURN_NEGATIVE: u32 = 1u << 21u;
 const TURN_GRID: u32 = FALL_HISTORY + 2u * FALL_AREA;
 // Vertical faces meeting at a corner need independent flow directions.
 const TURN_Z: u32 = TURN_GRID + 2u * FALL_AREA;

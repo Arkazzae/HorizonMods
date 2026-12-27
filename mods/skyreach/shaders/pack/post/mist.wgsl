@@ -58,6 +58,40 @@ fn lamp_air(direction: vec3<f32>, far: f32, wind: vec2<f32>, dice: f32) -> vec3<
     return sum * strength * climate[C_SURFACE].w / (1.0 + 0.45 * max(sum.r, max(sum.g, sum.b)));
 }
 
+// Each patch of churn throws drops in short arcs. Test their distance
+// to the viewing ray so the spray keeps its place as the camera moves.
+fn splash(p: vec3<f32>, fall: Fall, direction: vec3<f32>, far: f32, power: f32) -> f32 {
+    let edge = p.xz - fall.outward;
+    let outward = normalize(fall.outward);
+    let tangent = vec2<f32>(-outward.y, outward.x);
+    let cell = floor(edge - 0.02 * outward);
+    let start = cell + 0.5 + 0.5 * outward;
+    var coverage = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let seed = hash33(vec3<f32>(cell, f32(i)));
+        let duration = (0.54 + 0.64 * seed.x) * power;
+        let cycle = frame.time / duration + seed.y;
+        let v = hash33(vec3<f32>(cell + seed.z, floor(cycle)));
+        let age = fract(cycle) * duration;
+        let y = 4.905 * age * (duration - age);
+        let xz = start + tangent * (seed.z - 0.5) + outward * (0.15 + age * (0.8 + v.y));
+        let drop = vec3<f32>(xz.x, fall.foot + y, xz.y) - frame.camera_position;
+        let t = dot(drop, direction);
+        if t < 0.5 || t > far { continue; }
+        // Integrate a short exposure along the projected velocity.
+        let speed = outward * (0.8 + v.y);
+        let velocity = vec3<f32>(speed.x, 4.905 * (duration - 2.0 * age), speed.y);
+        let streak = (velocity - direction * dot(direction, velocity)) * 0.012;
+        let offset = drop - t * direction;
+        let u = clamp(dot(offset, streak) / max(dot(streak, streak), 1e-6), -1.0, 1.0);
+        let d = length(offset - streak * u);
+        let radius = 0.010 + 0.022 * v.x;
+        let glint = (1.0 - smoothstep(0.18 * radius, radius, d)) * (1.0 - 0.38 * abs(u));
+        coverage = max(coverage, glint * smoothstep(0.03, 0.22, y));
+    }
+    return coverage;
+}
+
 // Intersect the view ray with the bounds of all visible impacts, clipped by
 // the nearest surface. The mist can drift over open sky without crossing walls.
 fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
@@ -76,6 +110,7 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
     let stride = max(select(0.92, 0.60, mist_quality > 1u), (stop - near) / 20.0);
     var amount = 0.0;
     var lit = 0.0;
+    var drops = 0.0;
     for (var i = 0u; i < 20u; i++) {
         let t = near + (f32(i) + grain) * stride;
         if t >= stop || amount > 2.8 { break; }
@@ -85,6 +120,14 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
         if fall.drop < 3.0 || y < -0.35 || y > 6.0 { continue; }
         let power = smoothstep(2.0, 13.0, fall.drop);
         let h = y / (1.0 + 5.0 * power);
+        // Only the straight reaches have an unambiguous launch edge.
+        // Overlap samples with max so a droplet never lights up twice.
+        if mist_quality > 1u && power > 0.4 && t < 25.0 && y < 2.2
+            && max(abs(fall.outward.x), abs(fall.outward.y)) < 2.5
+            && (fall.outward.x == 0.0) != (fall.outward.y == 0.0) {
+            let shine = splash(p, fall, direction, far, power);
+            drops = max(drops, shine * fall.light * (1.0 - smoothstep(14.0, 25.0, t)));
+        }
         let radius = length(fall.outward - wind * (0.26 * y));
         if h > 1.0 || radius > 4.8 { continue; }
 
@@ -99,14 +142,16 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
         let edge = 1.0 - smoothstep(0.0, width, max(0.0, radius - h * 1.05 - puff * 0.45));
         let plume = (1.0 - smoothstep(0.02, 0.42 + 0.58 * puff, h))
             * edge * (1.0 - smoothstep(3.5, 4.8, radius));
-        let density = (0.035 + 0.38 * puff) * smoothstep(0.4, 3.2, t);
+        // Keep the foamy impact visible through spray, especially
+        // when looking along a sheet from just above the waterline.
+        let density = (0.018 + 0.27 * puff * puff) * smoothstep(0.65, 4.2, t);
         let fog = power * plume * density * stride * (1.0 - smoothstep(48.0, 58.0, t));
         amount += fog;
         lit += fog * fall.light;
     }
-    let alpha = 1.0 - exp(-amount);
+    let alpha = 0.76 * (1.0 - exp(-amount / 0.76));
     let color = vec3<f32>(0.87, 0.96, 1.0) * lit / max(amount, 1e-5);
-    return vec4<f32>(color * alpha, alpha);
+    return vec4<f32>(color * alpha + vec3<f32>(0.75, 0.92, 1.0) * drops * 0.92, alpha);
 }
 
 fn post(input: PostInput) -> vec4<f32> {

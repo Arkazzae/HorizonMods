@@ -19,6 +19,14 @@ fn step_along(here: vec3<f32>, uv: vec2<f32>, o: vec2<f32>) -> vec3<f32> {
     return select(b, a, dot(a, a) < dot(b, b));
 }
 
+// Water records the original wall and pool faces for the flow scan.
+// Their right angle is inside a single curved sheet, not a solid corner.
+fn water_face(uv: vec2<f32>) -> bool {
+    let face = translucent_surface_at(vec2<i32>(uv * frame.resolution));
+    return face.present && face.smoothness > 0.98
+        && (abs(face.data - 0.5) < 0.02 || abs(face.data - 1.0) < 0.02);
+}
+
 fn post(input: PostInput) -> vec4<f32> {
     if input.depth <= 0.0 || climate[C_SURFACE].x <= 0.01 { return vec4<f32>(1.0); }
     // A pixel of this half-size picture lies on the corner of four, which rounds now here, now there. Take one of them.
@@ -26,6 +34,7 @@ fn post(input: PostInput) -> vec4<f32> {
     let here = place_at(at);
     let distance = length(here);
     if distance > 90.0 { return vec4<f32>(1.0); }
+    let water = distance < 62.0 && water_face(at);
     let px = 1.0 / frame.resolution;
     let normal = normalize(cross(step_along(here, at, vec2<f32>(0.0, px.y)), step_along(here, at, vec2<f32>(px.x, 0.0))));
     let reach = clamp(AROUND * 0.5 * frame.projection[1][1] / distance, 6.0 * px.y, 0.22);
@@ -38,7 +47,9 @@ fn post(input: PostInput) -> vec4<f32> {
         if any(uv <= vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0)) { continue; }
         let v = place_at(uv) - here;
         let far = dot(v, v);
-        hidden += max(dot(v, normal) - 0.015 - distance * 0.0015, 0.0) / (far + 0.06) * smoothstep(AROUND * AROUND * 3.0, AROUND * AROUND * 0.4, far);
+        let above = dot(v, normal) - 0.015 - distance * 0.0015;
+        if above <= 0.0 || (water && water_face(uv)) { continue; }
+        hidden += above / (far + 0.06) * smoothstep(AROUND * AROUND * 3.0, AROUND * AROUND * 0.4, far);
     }
     let open = saturate(1.0 - hidden / 9.0 * 1.6);
     return vec4<f32>(vec3<f32>(mix(1.0, open, smoothstep(90.0, 50.0, distance) * climate[C_SURFACE].x)), 1.0);
