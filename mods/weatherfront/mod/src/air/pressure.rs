@@ -11,6 +11,7 @@ fn cosine(step: usize) -> f32 {
 pub struct Pressure {
     /// Row `k` holds the wave `k`: a constant, cosines, sines, and the shortest one. All of length 1.
     waves: Vec<f32>,
+    transposed: Vec<f32>,
     /// `1 / (diagonal - gain below)`, the only numbers the columns need.
     gain: Field,
     field: Field,
@@ -51,8 +52,16 @@ impl Pressure {
                 gain[level * AREA + column] = below;
             }
         }
+        // Each transform reads whole rows, including the inverse pass.
+        let mut transposed = vec![0.0; AREA];
+        for i in 0..SIDE {
+            for j in 0..SIDE {
+                transposed[i * SIDE + j] = waves[j * SIDE + i];
+            }
+        }
         Self {
             waves,
+            transposed,
             gain,
             field: vec![0.0; AREA * LEVELS],
             half: vec![0.0; AREA],
@@ -92,41 +101,15 @@ impl Pressure {
     }
 
     fn change_base(&mut self, levels: std::ops::Range<usize>, into: bool) {
+        let (left, right) = if into {
+            (&self.waves, &self.transposed)
+        } else {
+            (&self.transposed, &self.waves)
+        };
         for level in levels {
             let field = &mut self.field[level * AREA..][..AREA];
-            self.half.fill(0.0);
-            for a in 0..SIDE {
-                for b in 0..SIDE {
-                    let wave = if into {
-                        self.waves[a * SIDE + b]
-                    } else {
-                        self.waves[b * SIDE + a]
-                    };
-                    add(
-                        &mut self.half[a * SIDE..][..SIDE],
-                        &field[b * SIDE..][..SIDE],
-                        wave,
-                    );
-                }
-            }
-            field.fill(0.0);
-            // The same along x: columns of `half` with rows of waves.
-            for line in 0..SIDE {
-                for b in 0..SIDE {
-                    let value = self.half[line * SIDE + b];
-                    if into {
-                        for a in 0..SIDE {
-                            field[line * SIDE + a] += value * self.waves[a * SIDE + b];
-                        }
-                    } else {
-                        add(
-                            &mut field[line * SIDE..][..SIDE],
-                            &self.waves[b * SIDE..][..SIDE],
-                            value,
-                        );
-                    }
-                }
-            }
+            multiply(left, field, &mut self.half);
+            multiply(&self.half, right, field);
         }
     }
 
@@ -162,8 +145,52 @@ impl Pressure {
     }
 }
 
-fn add(to: &mut [f32], what: &[f32], times: f32) {
-    for (to, what) in to.iter_mut().zip(what) {
-        *to += what * times;
+// Accumulate each output row in the original order along the inner axis.
+fn multiply(left: &[f32], right: &[f32], out: &mut [f32]) {
+    for (row, result) in left.chunks_exact(SIDE).zip(out.chunks_exact_mut(SIDE)) {
+        const WIDTH: usize = 32;
+        for start in (0..SIDE).step_by(WIDTH) {
+            let mut chunk = [0.; WIDTH];
+            for (&scale, source) in row.iter().zip(right.chunks_exact(SIDE)) {
+                for i in 0..WIDTH {
+                    chunk[i] += scale * source[start + i];
+                }
+            }
+            result[start..start + WIDTH].copy_from_slice(&chunk);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_axes_preserve_the_scalar_transform_order() {
+        let mut p = Pressure::new();
+        for (i, value) in p.field[..AREA].iter_mut().enumerate() {
+            *value = ((i * 109 + i / SIDE * 31) % 211) as f32 / 105.0 - 1.0;
+        }
+        for into in [true, false] {
+            let wave = |a, b| p.waves[if into { a * SIDE + b } else { b * SIDE + a }];
+            let mut half = vec![0.0; AREA];
+            let mut expected = vec![0.0; AREA];
+            for i in 0..SIDE {
+                for j in 0..SIDE {
+                    for k in 0..SIDE {
+                        half[i * SIDE + j] += wave(i, k) * p.field[k * SIDE + j];
+                    }
+                }
+            }
+            for i in 0..SIDE {
+                for j in 0..SIDE {
+                    for k in 0..SIDE {
+                        expected[i * SIDE + j] += half[i * SIDE + k] * wave(j, k);
+                    }
+                }
+            }
+            p.change_base(0..1, into);
+            assert_eq!(&p.field[..AREA], expected);
+        }
     }
 }

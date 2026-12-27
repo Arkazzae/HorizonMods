@@ -7,11 +7,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub static ENABLED: AtomicBool = AtomicBool::new(true);
 type Files = BTreeMap<String, Vec<u8>>;
 
-pub fn prepare(id: &str, version: &str, files: &mut Files) -> usize {
+pub fn prepare(
+    id: &str,
+    version: &str,
+    files: &mut Files,
+    weather_group: Option<[u32; 3]>,
+) -> usize {
     specialize(
         id,
         version,
         files,
+        weather_group,
         ENABLED.load(Ordering::Relaxed),
         cfg!(target_os = "macos"),
     )
@@ -49,7 +55,14 @@ fn edit(files: &mut Files, path: &str, expected: u64, apply: fn(&str) -> Option<
     1
 }
 
-fn specialize(id: &str, version: &str, files: &mut Files, enabled: bool, metal: bool) -> usize {
+fn specialize(
+    id: &str,
+    version: &str,
+    files: &mut Files,
+    weather_group: Option<[u32; 3]>,
+    enabled: bool,
+    metal: bool,
+) -> usize {
     if version != "0.1.0" {
         return 0;
     }
@@ -90,6 +103,9 @@ fn specialize(id: &str, version: &str, files: &mut Files, enabled: bool, metal: 
         count += 2;
     }
     if enabled {
+        if id == "skyreach" && weather_group == Some([8, 8, 1]) {
+            count += edit(files, "weather_map.wgsl", 0x93c99dd0d6d15d23, weather_map);
+        }
         count += edit(files, "vertex.wgsl", vertex, weather);
         count += edit(files, "post/mist.wgsl", mist, mist_samples);
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
@@ -117,6 +133,31 @@ fn inline_initializers(files: &mut Files, expected: u64) -> Option<()> {
     files.insert("light.wgsl".into(), light.into_bytes());
     files.insert("lamp_rays.wgsl".into(), rays.into_bytes());
     Some(())
+}
+
+// Eight texels cover at most four cell origins per axis at 3:1. Their
+// overlapping 4x4 splines need only 7x7 cells. Keep the original tap order.
+fn weather_map(text: &str) -> Option<String> {
+    let body = once(
+        text,
+        "fn compute(input: ComputeInput) {",
+        "var<workgroup> pulse_cells: array<vec4<f32>, 49>;
+fn compute(input: ComputeInput) {
+    let group = input.cell.xy / 8u * 8u;
+    let lane = (input.cell.x & 7u) + 8u * (input.cell.y & 7u);
+    let anchor = vec2<i32>(floor((vec2<f32>(group) + 0.5) / MAP * f32(CELLS) - 0.5));
+    if lane < 49u && climate[C_CLOUD_FROM].w > 0.5 {
+        let o = vec2<i32>(i32(lane % 7u), i32(lane / 7u));
+        pulse_cells[lane] = cell_at(anchor + o - 1);
+    }
+    workgroupBarrier();",
+    )?;
+    once(
+        &body,
+        "sum += cell_at(low + o - 1) *",
+        "let delta = low - anchor + o;
+            sum += pulse_cells[delta.x + 7 * delta.y] *",
+    )
 }
 
 // A static vertex, including far tiles and shadow casters, needs no weather.

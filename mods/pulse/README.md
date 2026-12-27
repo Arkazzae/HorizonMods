@@ -84,7 +84,7 @@ Unchanged updates keep the original shared chunk. For dense updates Pulse builds
 
 ## Read the HUD
 
-The first line shows local FPS and the 95th percentile of frame times over the last sample, up to 2,048 frames. The second shows local process memory (RSS) and the particle count (FX). The server sends a small summary about once a second. A stale server reading disappears after four seconds. F1 and F3 hide the panel.
+The first line shows local FPS and the 95th percentile of frame times over the last sample, up to 2,048 frames. The second shows local process memory (RSS) and the particle count (FX). On Linux and Android, `~` marks an estimate from `/proc/self/statm`. The HUD and `/pulse stats` use this counter to avoid scanning every memory mapping on the render or server thread. The server sends a small summary about once a second. A stale server reading disappears after four seconds. F1 and F3 hide the panel.
 
 - **TPS** counts ticks over elapsed time, capped at the configured rate. **MSPT** is the engine's recent average tick duration. At 20 TPS the budget is 50 ms.
 - The server's **p95** uses up to 100 completed ticks. Around 95% of the measured ticks took at most that long. A high p95 alongside a low mean suggests intermittent slow ticks.
@@ -145,6 +145,7 @@ These features run on the stock Horizon build. Pulse checks the running pack's m
 
 - **Optimize Skyreach and Scarry Christmas on GPU** is on by default. Change `shader_gpu` and reload the pack or restart the client. On Horizon's loading worker, Pulse checks the validated pack ID, version, shared code and individual file revisions before changing WGSL in memory. It leaves the installed files and manifest untouched. An unknown revision keeps its original code.
   - Terrain and far tiles check whether water or vegetation moves before calculating wind and weather. Above the highest possible cloud shadow the shader skips both shadow texture reads. Distant reflections check the end of the pack's own fade before decoding the surface.
+  - In Skyreach, each 8×8 group shares up to 49 decoded Weatherfront cells. Each pixel still takes the same 16 samples in the same order. A different workgroup size keeps the original shader.
   - Fog reuses noise at the same point along a ray. The 4×4 filter evaluates all 16 taps in the original order, skipping the ambient occlusion read for sky pixels that never use it. The sample positions, step counts, LOD coverage and render distances stay unchanged.
   - On macOS, Pulse also inlines the two known aggregate initializers in the standard packs to avoid Metal rejecting their global constructors. This compatibility fix remains active with `shader_gpu` off. It requires both original lighting files, so it leaves custom lighting and ray tracing variants alone.
 - **Faster entity lighting setup for Skyreach and Scarry Christmas** appends material IDs in draw order when the previous model ends before the new geometry. Pulse checks the CPU and GPU posed vertex streams separately. Overlapping ranges and stale marks go through Horizon's full search. The setting is on by default. Other packs use Horizon's normal path.
