@@ -120,16 +120,43 @@ def check_blend(frame):
                 raise SystemExit(f"Hard colour boundary on the {surface}")
 
 
-def wall_sample(frame, yaw):
-    # Right wall at (-4, 171.7, 8.2), viewed from (2, 173, 3).
+def wall_pixel(yaw, y, z):
+    # Project (-4, y, z) on the right wall, viewed from (2, 173, 3).
+    down, forward = 173 - y, z - 3
     angle = math.radians(yaw)
     pitch = math.radians(4)
     focal = 180 / math.tan(math.radians(35))
-    side = 6 * math.cos(angle) - 5.2 * math.sin(angle)
-    ahead = 6 * math.sin(angle) + 5.2 * math.cos(angle)
-    depth = ahead * math.cos(pitch) + 1.3 * math.sin(pitch)
+    side = 6 * math.cos(angle) - forward * math.sin(angle)
+    ahead = 6 * math.sin(angle) + forward * math.cos(angle)
+    depth = ahead * math.cos(pitch) + down * math.sin(pitch)
     x = round(320 + focal * side / depth)
-    y = round(180 + focal * (1.3 * math.cos(pitch) - ahead * math.sin(pitch)) / depth)
+    row = round(180 + focal * (down * math.cos(pitch) - ahead * math.sin(pitch)) / depth)
+    return x, row
+
+
+def check_wall_return(frames, angles):
+    # Follow the wall behind the near torches from its first full
+    # appearance. At 44 degrees the camera holds still for a second.
+    outward = {}
+    peak = 0.0
+    for frame, yaw in zip(frames, angles):
+        if not 14 <= yaw < 44:
+            continue
+        x, y = wall_pixel(yaw, 172.5, 6)
+        with Image.open(frame) as image:
+            patch = image.crop((x - 10, y - 10, x + 10, y + 10)).convert("RGB")
+            rgb = ImageStat.Stat(patch).mean
+        if yaw in outward:
+            peak = max(peak, *(abs(a - b) for a, b in zip(rgb, outward[yaw])))
+        else:
+            outward[yaw] = rgb
+    print(f"Wall near redstone torches, largest change on return: {peak:.2f}/255")
+    if peak > 8:
+        raise SystemExit("Wall changed colour as redstone torches entered the view")
+
+
+def wall_sample(frame, yaw):
+    x, y = wall_pixel(yaw, 171.7, 8.2)
     with Image.open(frame) as image:
         red = image.crop((x - 13, y - 8, x + 13, y + 8)).getchannel("R")
         smooth = red.filter(ImageFilter.GaussianBlur(1))
@@ -204,6 +231,7 @@ def main():
     if args.scene != "row":
         check_torches(frames[angles.index(sweep[-1])], args.scene)
         check_blend(frames[angles.index(0)])
+        check_wall_return(frames, angles)
         if args.rt:
             check_overlap(frames, angles)
     else:

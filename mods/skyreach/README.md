@@ -651,9 +651,15 @@ setblock -2 171 4 minecraft:redstone_torch
 setblock -3 171 4 minecraft:redstone_torch
 ```
 
-Look at the blue shadow on the right wall. Even a dim torch can use
-a ray that would have sampled the warm lantern. The shadow should
-stay smooth as the torch tips enter the frame.
+Watch the right wall as the torch tips enter the frame. With ray
+tracing on, the blue shadow should stay smooth even when a dim torch
+uses a ray that would have sampled the warm lantern.
+
+With ray tracing off, check that the wall keeps its colour on the
+return turn. A torch can match the block light at the wall even when
+brighter lamps reach it diagonally. Skyreach compares the torch with
+the light that gets past nearby obstacles. The test follows a patch at
+(-4, 172.5, 6) from 14° to 43° and compares it at each matching angle.
 
 To test **Lamp shadows** on **High**, keep both torches, add two
 more at the back and run the turn with `six --rt`. Use `six` without

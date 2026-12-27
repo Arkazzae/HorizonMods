@@ -163,8 +163,17 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
     }
     let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field), true);
     if weights <= 0.0 { return base; }
-    let take = sum.share * smoothstep(0.0, 0.08, sum.level / weights);
-    return Source(mix(base.color, sum.color / weights, take), mix(base.level, sum.level / weights, take),
+    // A weak torch can match vanilla block light while brighter lamps
+    // reach the same surface diagonally. Only count light that passed
+    // the local visibility test. A panel behind a wall must not win.
+    let probe = local_probe(position, normal);
+    var visible = 0.0;
+    if probe.w > 0.0 {
+        visible = 0.84 * probe.w * sqrt(local_sample(probe.xyz, 0.0).a);
+    }
+    let radial = sum.level / weights;
+    let take = sum.share * smoothstep(0.5 * visible, max(visible, 0.08), radial);
+    return Source(mix(base.color, sum.color / weights, take), mix(base.level, radial, take),
         mix(base.turned, sum.turned / weights, take), max(base.share, sum.share));
 }
 
