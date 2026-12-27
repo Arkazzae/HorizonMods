@@ -683,7 +683,9 @@ between a lamp and a surface.
 
 For fences, gates, bars, doors and trapdoors, Skyreach measures coverage
 on a 16 × 16 grid from each axis. It samples holes in the loaded texture
-once when the pack loads. A door or trapdoor also records which side
+once when the pack loads. A beam crossing two adjacent rails in one
+block of travel splits its attenuation between them according to the
+distance travelled in each. A door or trapdoor also records which side
 of the block it covers. Light can pass over a horizontal trapdoor and
 through the holes in an upright one. These shadows approximate the
 total open area, so individual holes have no matching spots of light.
@@ -824,6 +826,31 @@ Wait two seconds before saving each `<scene>.png`.
 Run `python3 mods/skyreach/shaders/tools/check_lamp_gates.py /path/to/shots`
 with each set of captures. Light should pass between the rails of the
 closed gates and increase when the gates open or turn sideways.
+
+### Shadows at rail joints
+
+Rebuild the slab test room with a single partition at Z 2. At midnight,
+set `horizon-ctl camera pose 0.5 176.5 -1.5 0 90 --fov 70` for a 16:9
+view of the floor. Use `fill -6 171 2 6 176 2 minecraft:<block>` for
+each row. Wait at least 1.5 seconds and save each `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| air | `air` |
+| bars | `iron_bars` |
+| fence | `oak_fence` |
+| closed | `oak_fence_gate[facing=north,open=false]` |
+| opened | `oak_fence_gate[facing=north,open=true]` |
+| shut | `oak_fence_gate[facing=north,open=false]` |
+| solid | `spruce_trapdoor[facing=north,open=true]` |
+| cutout | `oak_trapdoor[facing=north,open=true]` |
+
+Before opening the gates, save three more views of the closed gates
+at 320 ms intervals as `still0.png` through `still2.png`. Run
+`python3 mods/skyreach/shaders/tools/check_lamp_rails.py /path/to/shots`.
+Repeat with ray tracing on and pass `--rt` to the script. Only the traced
+view should show individual posts in the pool of light.
 
 ### Light through bars and panels
 

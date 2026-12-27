@@ -66,10 +66,10 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
     for (var i = 0; i < 28; i++) {
         let exit = min(1.0, min(next.x, min(next.y, next.z)));
         let mask = occupancy(block);
+        // A ray can cross two neighbouring bars or panes in one block
+        // of travel. Their combined attenuation should equal one full cell.
+        let fraction = saturate((exit - entry) * extent);
         if stained(block.material) {
-            // Grazing a corner should not count as crossing a whole pane.
-            // Two half cells of the same sheet give one full filter.
-            let fraction = saturate((exit - entry) * extent);
             tint *= pow(GLASS_TINT[block.material - M_STAINED], vec3<f32>(fraction));
         }
         if mask == 255u { return vec4<f32>(0.0); }
@@ -84,7 +84,7 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
             } else {
                 // Interpolate the three silhouettes as a lamp moves off axis.
                 let coverage = dot(fence_area(mask), abs(way)) / dot(abs(way), vec3<f32>(1.0));
-                through *= 1.0 - coverage;
+                through *= pow(saturate(1.0 - coverage), fraction);
             }
         } else if mask != 0u {
             let origin = vec3<f32>(start - at);
