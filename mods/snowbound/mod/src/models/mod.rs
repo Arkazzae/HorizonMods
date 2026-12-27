@@ -229,3 +229,32 @@ fn husky_mouth_stays_within_the_muzzle() {
     assert!(mouth.from[0] > chin.from[0] && mouth.to[0] < chin.to[0]);
     assert!(dog.bone("tongue").is_none());
 }
+
+#[test]
+fn reindeer_neck_connects_the_shoulders_to_the_skull() {
+    let deer = &reindeer::REINDEER;
+    let body = &deer.bones[deer.bone("body").unwrap()];
+    let neck = &deer.bones[deer.bone("neck").unwrap()];
+    let head = &deer.bones[deer.bone("head").unwrap()];
+    let inside = |bone: &Bone, pivot: [f32; 3]| {
+        bone.cubes.iter().any(|c| {
+            (0..3).all(|axis| {
+                c.from[axis] < pivot[axis] && pivot[axis] < c.to[axis]
+            })
+        })
+    };
+    assert!(inside(body, neck.pivot) && inside(neck, neck.pivot));
+    assert!(inside(neck, head.pivot) && inside(head, head.pivot));
+    let poll = &deer.bones[head.parent.unwrap() as usize];
+    assert_eq!(poll.pivot, head.pivot);
+    assert_eq!(poll.parent, deer.bone("neck").map(|i| i as u16));
+    assert!((neck.turn[0] + poll.turn[0]).abs() < 0.01);
+
+    // At rest the skull should reach further forward than it rises.
+    let (sin, cos) = neck.turn[0].to_radians().sin_cos();
+    let dy = head.pivot[1] - neck.pivot[1];
+    let dz = head.pivot[2] - neck.pivot[2];
+    let rise = dy * cos - dz * sin;
+    let reach = dy * sin + dz * cos;
+    assert!(reach > 2. * rise && rise > 0.);
+}

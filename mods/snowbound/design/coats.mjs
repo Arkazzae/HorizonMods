@@ -61,10 +61,14 @@ for(const [name,[d,m,l,h,a]] of Object.entries(deer)){
   const side=pixels(p,'mmlmmmlmmmmlmmmm','lmmlmmlmmmmmmlmm','lmllmllmlmmlmlll','allhlllllhllllla',
     'shllllllllmlhlha','sahlhllhllllllaa','sahllllllllhllas','ahhlllllhllllhas','hllhlhlllhhlhaas','llhaahaahaaahhss','lhasssssssaaaass');
   const sock=pixels(p,'llhl','hlmm','lmml','hmmd','dmdd','dadd','asaa','ssss');
-  const ruff=pixels(p,'allhhaa','aahlhha','sahhaas','sasshas','wssasss','swwssww','sswwwww','wwwwsww','wwswwws','wswwsws');
+  // Side UVs run from nape to throat, then down toward the shoulder.
+  const nape={...p,t:({reindeer:'916b50',reindeer_umber:'6e5140',reindeer_frost:'b29f85'})[name]};
+  const neck=pixels(nape,'mlllttha','lmllttha','lltttlha','llttttha','ltttltas','llttthas',
+    'lttthhas','lltlthas','mllthhas','mllltlha','mlltltha','mlllhhha');
+  const ruff=pixels(p,'haassss','haassws','aaswsww','asswwww','hasswsw','aasswww','haswsww','aaswsws','aasswww','haassww');
   atlas(name,6,5,[fur,cream,shades('251d1c','342a28','453732'),ink,()=>chalk,
     ...Array.from({length:14},(_,i)=>gear(i+5)),shades('86603d','ac8057','c59a6a'),
     cheek,brow,side,ruff,sock,pixels(p,'mmmm','hiia','liia'),shades('ba9569','dfc398','f1d8ae'),
-    shades(d,m,l),shades('ad987d','ccaf8d','dec7ad')]);
+    shades(d,m,l),shades('ad987d','ccaf8d','dec7ad'),neck]);
 }
 atlas('reindeer_glow',1,1,[gear(19)]);

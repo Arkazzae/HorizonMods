@@ -400,7 +400,7 @@ pub(super) fn draw_model(
             poses[i].turn[0] *= gain;
         }
         if ridden && let Some(i) = model.bone("neck") {
-            let mean = Pose::rest(model, i).turn[0] + 16.0_f32.to_radians();
+            let mean = Pose::rest(model, i).turn[0] + 18.0_f32.to_radians();
             poses[i].turn[0] = mean + (poses[i].turn[0] - mean) * 0.25;
         }
     }
