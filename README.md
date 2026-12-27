@@ -91,7 +91,7 @@ Open **Options → Mods → Sightline → Config** to make it yours.
 Raise huskies and reindeer, hitch a team and steer a sled over snow and ice.
 Bring a chest along or take a passenger.
 
-![Four harnessed huskies and a reindeer on a snowy shore](docs/snowbound.webp)
+![A reindeer facing four huskies harnessed to a sled on a snowy shore](docs/snowbound.webp)
 
 *Captured in Horizon with [Skyreach](mods/skyreach).*
 
@@ -101,7 +101,7 @@ Meet 20 creatures across all three vanilla dimensions. Feed penguins raw
 cod, trade fruit for stolen goods and watch for venomous centipedes overhead.
 [Angler](mods/angler) adds four more fish you can feed to penguins and seals.
 
-![Two penguins and a seal on the frozen ocean at dawn](docs/christmasfriends.webp)
+![Two penguins facing each other beside a seal on the sea ice](docs/christmasfriends.webp)
 
 *Captured in Horizon with [Skyreach](mods/skyreach).*
 

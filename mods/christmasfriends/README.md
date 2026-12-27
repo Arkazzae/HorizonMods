@@ -2,7 +2,7 @@
 
 Find penguins on sea ice, watch for falling icicles and dive with narwhals. This standalone mod adds 20 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-25-0342a42`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
 
-![Two penguins and a seal on the frozen ocean at dawn](../../docs/christmasfriends.webp)
+![Two penguins facing each other beside a seal on the sea ice](../../docs/christmasfriends.webp)
 
 *Captured in Horizon with [Skyreach](../skyreach).*
 

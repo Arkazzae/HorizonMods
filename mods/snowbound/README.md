@@ -2,7 +2,7 @@
 
 Ride a sled downhill, hitch four huskies to a dog sled or take a reindeer out with a saddle or sled. The host and all players need Snowbound for Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`. It runs independently of Merry Christmas Craft and uses its own entity and item IDs. Existing animals in a Merry Christmas Craft world stay with that mod.
 
-![Four harnessed huskies and a reindeer on a snowy shore](../../docs/snowbound.webp)
+![A reindeer facing four huskies harnessed to a sled on a snowy shore](../../docs/snowbound.webp)
 
 *Captured in Horizon with [Skyreach](../skyreach).*
 
