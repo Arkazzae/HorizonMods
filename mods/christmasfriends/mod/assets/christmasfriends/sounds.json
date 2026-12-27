@@ -1040,5 +1040,72 @@
       }
     ],
     "subtitle": "subtitles.christmasfriends.entity.feathered_raptor.rally"
+  },
+  "entity.biting_present.bite": {
+    "sounds": [
+      {
+        "name": "christmasfriends:entity/biting_present/bite1"
+      },
+      {
+        "name": "christmasfriends:entity/biting_present/bite2"
+      },
+      {
+        "name": "christmasfriends:entity/biting_present/bite3"
+      },
+      {
+        "name": "christmasfriends:entity/biting_present/bite4"
+      }
+    ],
+    "subtitle": "subtitles.christmasfriends.entity.biting_present.bite"
+  },
+  "entity.biting_present.death": {
+    "sounds": [
+      {
+        "name": "christmasfriends:entity/biting_present/death"
+      }
+    ],
+    "subtitle": "subtitles.christmasfriends.entity.biting_present.death"
+  },
+  "entity.biting_present.hurt": {
+    "sounds": [
+      {
+        "name": "christmasfriends:entity/biting_present/hurt1"
+      },
+      {
+        "name": "christmasfriends:entity/biting_present/hurt2"
+      },
+      {
+        "name": "christmasfriends:entity/biting_present/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.christmasfriends.entity.biting_present.hurt"
+  },
+  "entity.biting_present.run": {
+    "sounds": [
+      {
+        "attenuation_distance": 16,
+        "name": "christmasfriends:entity/biting_present/run"
+      }
+    ],
+    "subtitle": "subtitles.christmasfriends.entity.biting_present.run"
+  },
+  "entity.biting_present.unfold": {
+    "sounds": [
+      {
+        "name": "christmasfriends:entity/biting_present/unfold"
+      }
+    ],
+    "subtitle": "subtitles.christmasfriends.entity.biting_present.unfold"
+  },
+  "fishing.biting_present": {
+    "sounds": [
+      {
+        "name": "christmasfriends:fishing/biting_present1"
+      },
+      {
+        "name": "christmasfriends:fishing/biting_present2"
+      }
+    ],
+    "subtitle": "subtitles.christmasfriends.fishing.biting_present"
   }
 }

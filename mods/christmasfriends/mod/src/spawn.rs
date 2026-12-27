@@ -621,7 +621,7 @@ mod tests {
 }
 #[cfg(test)]
 #[test]
-fn roster_includes_only_encounters_with_a_vanilla_habitat() {
+fn encounters_are_limited_to_their_realm_or_gift_interaction() {
     let expected = include_str!("species.txt")
         .split_whitespace()
         .collect::<Vec<_>>();
@@ -647,10 +647,21 @@ fn roster_includes_only_encounters_with_a_vanilla_habitat() {
         "sparse_jungle",
         "dripstone_caves",
     ];
-    assert_eq!(biomes.len(), SPECIES.len());
+    assert_eq!(biomes.len() + 1, SPECIES.len());
     assert_eq!(expected.len(), SPECIES.len());
-    for ((k, name), b) in SPECIES.into_iter().zip(expected).zip(biomes) {
+    for (k, name) in SPECIES.into_iter().zip(expected) {
         assert_eq!(k.name(), name);
+    }
+    for k in SPECIES.into_iter().skip(biomes.len()) {
+        for realm in [Realm::Overworld, Realm::End, Realm::Nether] {
+            for b in biomes.into_iter().chain(["soul_sand_valley"]) {
+                let spawn = group(realm, k, &format!("minecraft:{b}"), 15000, false);
+                assert_eq!(k.name(), "biting_present");
+                assert!(spawn.is_none());
+            }
+        }
+    }
+    for (k, b) in SPECIES.into_iter().zip(biomes) {
         assert!(
             [300, 6000, 12000, 15000].into_iter().any(|t| group(
                 Realm::Overworld,

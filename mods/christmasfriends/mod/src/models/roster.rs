@@ -39,9 +39,11 @@ mod feathered_raptor;
 #[rustfmt::skip]
 mod giant_centipede;
 #[rustfmt::skip]
+mod biting_present;
+#[rustfmt::skip]
 mod vine_snatcher_ground;
 pub use vine_snatcher_ground::VINE_SNATCHER_GROUND;
-pub static MODELS: [&Model; 20] = [
+pub static MODELS: [&Model; 21] = [
     &penguin::PENGUIN,
     &wicked_snowman::WICKED_SNOWMAN,
     &candle_bee::CANDLE_BEE,
@@ -62,6 +64,7 @@ pub static MODELS: [&Model; 20] = [
     &thieving_monkey::THIEVING_MONKEY,
     &feathered_raptor::FEATHERED_RAPTOR,
     &giant_centipede::GIANT_CENTIPEDE,
+    &biting_present::BITING_PRESENT,
 ];
 
 pub fn all() -> impl Iterator<Item = &'static Model> {

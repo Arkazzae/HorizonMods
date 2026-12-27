@@ -304,7 +304,21 @@ pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
         }
         return;
     }
+    if k.name() == "biting_present"
+        && h.is_loaded("christmasdecor")
+        && let Some(e) = h.entity(event.entity)
+        && let (Some(level), Some(pos)) = (e.level(h), e.position(h))
+        && let Ok(Some(loot)) = level.roll_loot(h, "christmasdecor:treasure", pos, None, None)
+        && !loot.is_empty()
+    {
+        event.drops.extend(
+            loot.into_iter()
+                .map(|stack| ItemDrop::new(stack, pos, [0., 0.15, 0.], 10)),
+        );
+        return;
+    }
     let loot = match k.name() {
+        "biting_present" => "minecraft:emerald",
         "ptarmigan" | "feathered_raptor" => "minecraft:feather",
         "muskox" => "minecraft:leather",
         "wicked_snowman" | "frostbite" => "minecraft:snowball",
@@ -384,6 +398,17 @@ impl Brain {
             let variants = crate::models::MODELS.iter().find(|m| m.id == name)?.skins;
             let dimension = l.dimension().id(h).map(|id| id.to_string());
             let skin = match (dimension.as_deref(), name) {
+                (_, "biting_present") => {
+                    let tags = e.tags(h).unwrap_or_default();
+                    variants
+                        .iter()
+                        .copied()
+                        .find(|skin| {
+                            tags.iter()
+                                .any(|tag| tag.strip_prefix("christmasdecor.paper.") == Some(*skin))
+                        })
+                        .unwrap_or(variants[0])
+                }
                 (Some("minecraft:the_end"), "quiet_one") => "silver",
                 (Some("minecraft:the_nether"), "sulfur_salamander") => "cherry",
                 (Some("minecraft:the_nether"), "scorpion") => "walnut",
@@ -403,6 +428,24 @@ impl Brain {
                 look.skin = skin.into();
                 look.clip.clear();
             });
+            if name == "biting_present"
+                && e.tags(h)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|t| t == "christmasdecor.unwrap")
+            {
+                e.remove_tag(h, "christmasdecor.unwrap");
+                animate(h, e, "reveal", now);
+                self.acting_until = now + 20;
+                l.play_sound(
+                    h,
+                    "christmasfriends:entity.biting_present.unfold",
+                    pos,
+                    SoundSource::Hostile,
+                    1.,
+                    1.,
+                );
+            }
             if sprout {
                 self.rest_until = now + 65;
                 animate(h, e, "grow", now);
@@ -771,6 +814,16 @@ impl Brain {
                                 e.set_velocity(h, [0., vy, 0.]);
                             }
                             animate(h, e, clip, now);
+                            if name == "biting_present" {
+                                l.play_sound(
+                                    h,
+                                    "christmasfriends:entity.biting_present.bite",
+                                    pos,
+                                    SoundSource::Hostile,
+                                    1.,
+                                    1.,
+                                );
+                            }
                             self.begin(k, p.entity.id(), now, clip, Hit::Melee, reach + 0.35);
                         }
                         self.next_hit = now + 32;

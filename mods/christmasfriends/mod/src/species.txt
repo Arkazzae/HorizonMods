@@ -18,3 +18,4 @@ capybara
 thieving_monkey
 feathered_raptor
 giant_centipede
+biting_present

@@ -136,5 +136,12 @@
   "item.christmasfriends.jellyfish_bucket": "Bucket of Jellyfish",
   "block.christmasfriends.raptor_nest": "Raptor Nest",
   "block.christmasfriends.vine_rope": "Vine Rope",
-  "block.christmasfriends.centipede_molt": "Centipede Molt"
+  "block.christmasfriends.centipede_molt": "Centipede Molt",
+  "subtitles.christmasfriends.entity.biting_present.bite": "Biting Present bites",
+  "subtitles.christmasfriends.entity.biting_present.death": "Biting Present bursts",
+  "subtitles.christmasfriends.entity.biting_present.hurt": "Biting Present hurts",
+  "subtitles.christmasfriends.entity.biting_present.run": "Biting Present runs",
+  "subtitles.christmasfriends.entity.biting_present.unfold": "Biting Present grows legs",
+  "subtitles.christmasfriends.fishing.biting_present": "Present bites",
+  "entity.christmasfriends.biting_present": "Biting Present"
 }

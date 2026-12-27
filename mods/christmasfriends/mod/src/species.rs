@@ -31,7 +31,10 @@ mod tests {
     fn each_creature_has_a_complete_mesh_and_clips() {
         let mut names = std::collections::BTreeSet::new();
         for model in crate::models::all() {
-            assert_eq!(model.skins.len(), 3);
+            assert_eq!(
+                model.skins.len(),
+                if model.id == "biting_present" { 6 } else { 3 }
+            );
             assert!(names.insert(model.id));
             assert_eq!(model.mesh().len(), model.quads as usize, "{}", model.id);
             assert!(model.clip("idle").is_some());

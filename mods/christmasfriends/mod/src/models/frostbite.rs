@@ -6,9 +6,9 @@ pub static FROSTBITE: Model = Model {
     lift: 0.0,
     pace: 2.32,
     atlas: [5, 4],
-    glow_atlas: Some([3, 2]),
+    glow_atlas: Some([3, 3]),
     skins: &["default", "mint", "lilac"],
-    quads: 592,
+    quads: 808,
     options: &[
     ],
     clips: &[
@@ -32,15 +32,15 @@ pub static FROSTBITE: Model = Model {
         Paint { tile: Some(9), game: None, glow: Glow::Never },
         Paint { tile: Some(10), game: None, glow: Glow::Never },
         Paint { tile: Some(11), game: None, glow: Glow::Shine { tile: 1, level: 9 } },
-        Paint { tile: Some(12), game: None, glow: Glow::Never },
-        Paint { tile: Some(13), game: None, glow: Glow::Shine { tile: 2, level: 9 } },
-        Paint { tile: None, game: None, glow: Glow::Full(3) },
+        Paint { tile: Some(12), game: None, glow: Glow::Shine { tile: 2, level: 9 } },
+        Paint { tile: Some(13), game: None, glow: Glow::Shine { tile: 3, level: 9 } },
+        Paint { tile: None, game: None, glow: Glow::Full(4) },
         Paint { tile: Some(14), game: None, glow: Glow::Never },
         Paint { tile: Some(15), game: None, glow: Glow::Never },
         Paint { tile: Some(16), game: None, glow: Glow::Never },
-        Paint { tile: None, game: None, glow: Glow::Full(4) },
+        Paint { tile: None, game: None, glow: Glow::Full(5) },
         Paint { tile: Some(17), game: None, glow: Glow::Never },
-        Paint { tile: Some(18), game: None, glow: Glow::Shine { tile: 5, level: 6 } },
+        Paint { tile: Some(18), game: None, glow: Glow::Shine { tile: 6, level: 6 } },
     ],
     faces: &[
         Face { paint: 0, cut: Cut::Tiled }, // spodnie_szron
@@ -56,11 +56,11 @@ pub static FROSTBITE: Model = Model {
         Face { paint: 10, cut: Cut::Window([0.0, 0.0, 10.0, 10.0]) }, // lampion_gora
         Face { paint: 11, cut: Cut::Tiled }, // lampion_dno
         Face { paint: 12, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // lampion_bok
-        Face { paint: 13, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // ff_art113
+        Face { paint: 13, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // lampion_twarz
         Face { paint: 14, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // lampion_tyl
         Face { paint: 15, cut: Cut::Tiled }, // lampion_srodek
         Face { paint: 16, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // lampion_bok_zimny
-        Face { paint: 17, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // ff_art114
+        Face { paint: 17, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // lampion_twarz_zimny
         Face { paint: 18, cut: Cut::Window([0.0, 0.0, 10.0, 11.0]) }, // lampion_tyl_zimny
         Face { paint: 19, cut: Cut::Tiled }, // plomyk
         Face { paint: 20, cut: Cut::Tiled }, // skora_sina
@@ -146,6 +146,42 @@ pub static FROSTBITE: Model = Model {
             Cube { from: [-5.6, 29.4, 3.8], to: [5.6, 31.2, 5.6], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
             Cube { from: [-5.6, 29.4, -3.8], to: [-3.8, 31.2, 3.8], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
             Cube { from: [3.8, 29.4, -3.8], to: [5.6, 31.2, 3.8], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-5.55, 31.0, 4.05], to: [-4.05, 31.88, 5.55], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-5.175, 31.88, 4.425], to: [-4.425, 32.6, 5.175], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-2.35, 31.0, 4.25], to: [-0.85, 31.55, 5.75], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-1.975, 31.55, 4.625], to: [-1.225, 32.0, 5.375], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [4.05, 31.0, 3.85], to: [5.55, 32.32, 5.35], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [4.425, 32.32, 4.225], to: [5.175, 33.4, 4.975], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [4.15, 31.0, -1.15], to: [5.65, 31.66, 0.35], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [4.525, 31.66, -0.775], to: [5.275, 32.2, -0.025], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [3.85, 31.0, -5.55], to: [5.35, 31.99, -4.05], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [4.225, 31.99, -5.175], to: [4.975, 32.8, -4.425], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-1.35, 31.0, -5.65], to: [0.15, 31.715, -4.15], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-0.975, 31.715, -5.275], to: [-0.225, 32.3, -4.525], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-5.55, 31.0, -5.35], to: [-4.05, 32.43, -3.85], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-5.175, 32.43, -4.975], to: [-4.425, 33.6, -4.225], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-5.65, 31.0, -0.15], to: [-4.15, 31.77, 1.35], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-5.275, 31.77, 0.225], to: [-4.525, 32.4, 0.975], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-4.75, 18.59, 3.65], to: [-3.25, 19.8, 5.15], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-4.375, 17.6, 4.025], to: [-3.625, 18.59, 4.775], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-2.75, 17.93, 3.85], to: [-1.25, 19.8, 5.35], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-2.375, 16.4, 4.225], to: [-1.625, 17.93, 4.975], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-0.35, 18.37, 3.75], to: [1.15, 19.8, 5.25], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [0.025, 17.2, 4.125], to: [0.775, 18.37, 4.875], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [1.85, 17.6, 3.85], to: [3.35, 19.8, 5.35], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [2.225, 15.8, 4.225], to: [2.975, 17.6, 4.975], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [3.55, 18.7, 3.25], to: [5.05, 19.8, 4.75], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [3.925, 17.8, 3.625], to: [4.675, 18.7, 4.375], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-5.25, 18.37, -0.75], to: [-3.75, 19.8, 0.75], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-4.875, 17.2, -0.375], to: [-4.125, 18.37, 0.375], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [3.75, 18.15, -1.35], to: [5.25, 19.8, 0.15], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [4.125, 16.8, -0.975], to: [4.875, 18.15, -0.225], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-4.35, 18.26, -5.15], to: [-2.85, 19.8, -3.65], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-3.975, 17.0, -4.775], to: [-3.225, 18.26, -4.025], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-0.75, 18.7, -5.25], to: [0.75, 19.8, -3.75], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [-0.375, 17.8, -4.875], to: [0.375, 18.7, -4.125], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [2.65, 18.04, -5.15], to: [4.15, 19.8, -3.65], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
+            Cube { from: [3.025, 16.6, -4.775], to: [3.775, 18.04, -4.025], grow: 0.0, faces: [2, 2, 2, 2, 2, 2] },
         ] },
         Bone { name: "warm", parent: Some(12), pivot: [0.0, 25.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
             Cube { from: [-4.98, 19.62, -4.98], to: [4.98, 30.58, 4.98], grow: 0.0, faces: [10, 11, 12, 12, 13, 14] },

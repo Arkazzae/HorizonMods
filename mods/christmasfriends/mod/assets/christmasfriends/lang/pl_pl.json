@@ -136,5 +136,12 @@
   "item.christmasfriends.jellyfish_bucket": "Wiadro z meduzą",
   "block.christmasfriends.raptor_nest": "Gniazdo raptora",
   "block.christmasfriends.vine_rope": "Lina z pnączy",
-  "block.christmasfriends.centipede_molt": "Wylinka skolopendry"
+  "block.christmasfriends.centipede_molt": "Wylinka skolopendry",
+  "subtitles.christmasfriends.entity.biting_present.bite": "Prezent gryzie",
+  "subtitles.christmasfriends.entity.biting_present.death": "Prezent, który gryzie, pęka",
+  "subtitles.christmasfriends.entity.biting_present.hurt": "Prezent, który gryzie, obrywa",
+  "subtitles.christmasfriends.entity.biting_present.run": "Biegnie prezent, który gryzie",
+  "subtitles.christmasfriends.entity.biting_present.unfold": "Prezent rozkłada nogi",
+  "subtitles.christmasfriends.fishing.biting_present": "Prezent gryzie",
+  "entity.christmasfriends.biting_present": "Prezent, który gryzie"
 }

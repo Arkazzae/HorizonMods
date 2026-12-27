@@ -1,0 +1,13 @@
+{"length":0.8,"loop":true,"animations":[
+{"bone":"box","target":"rotation","keyframes":[{"timestamp":0,"target":[8,0,4],"interpolation":"linear"}]},
+{"bone":"box","target":"position","keyframes":[{"timestamp":0,"target":[0,-8.6,0],"interpolation":"linear"}]},
+{"bone":"lid","target":"rotation","keyframes":[{"timestamp":0,"target":[-30,0,0],"interpolation":"linear"},{"timestamp":0.1167,"target":[-26.03,0,0],"interpolation":"linear"},{"timestamp":0.2,"target":[-25,0,0],"interpolation":"linear"},{"timestamp":0.3,"target":[-26.46,0,0],"interpolation":"linear"},{"timestamp":0.4833,"target":[-33.04,0,0],"interpolation":"linear"},{"timestamp":0.5667,"target":[-34.83,0,0],"interpolation":"linear"},{"timestamp":0.6667,"target":[-34.33,0,0],"interpolation":"linear"},{"timestamp":0.8,"target":[-30,0,0],"interpolation":"linear"}]},
+{"bone":"tongue0","target":"rotation","keyframes":[{"timestamp":0,"target":[9,0,0],"interpolation":"linear"}]},
+{"bone":"tongue1","target":"rotation","keyframes":[{"timestamp":0,"target":[2.84,-12.94,0],"interpolation":"linear"}]},
+{"bone":"tongue2","target":"rotation","keyframes":[{"timestamp":0,"target":[0.02,-15.22,0],"interpolation":"linear"}]},
+{"bone":"tongue3","target":"rotation","keyframes":[{"timestamp":0,"target":[2.07,-4.94,0],"interpolation":"linear"}]},
+{"bone":"tongue4","target":"rotation","keyframes":[{"timestamp":0,"target":[7.87,9.4,0],"interpolation":"linear"}]},
+{"bone":"thigh0_left","target":"rotation","keyframes":[{"timestamp":0,"target":[-21.6,0,0],"interpolation":"linear"}]},
+{"bone":"thigh1_right","target":"rotation","keyframes":[{"timestamp":0,"target":[-21.6,0,0],"interpolation":"linear"}]},
+{"bone":"thigh2_left","target":"rotation","keyframes":[{"timestamp":0,"target":[-21.6,0,0],"interpolation":"linear"}]}
+]}

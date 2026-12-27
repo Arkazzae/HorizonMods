@@ -10,6 +10,8 @@ const gear=group.filter(id=>!id.endsWith('_spawn_egg'));
 test('each wildlife tool has a localized name, sprite, texture and held mesh',()=>{
   assert.equal(new Set(gear).size,13);
   assert.equal(group.length,33);
+  assert.equal(group.filter(id=>id.endsWith('_spawn_egg')).length,20);
+  assert.ok(!group.includes('christmasfriends:biting_present_spawn_egg'));
   for(const key of gear){
     const id=key.split(':')[1];
     if(id==='vine_rope')read(data+'horizon/block/'+id);

@@ -1,4 +1,4 @@
-pub static SPECIES: [Kind; 20] = [
+pub static SPECIES: [Kind; 21] = [
     Kind { id: "christmasfriends:penguin", width: 0.55, height: 1.05, damage: 0.0, peaceful: true },
     Kind { id: "christmasfriends:wicked_snowman", width: 0.92, height: 2.10, damage: 3.0, peaceful: false },
     Kind { id: "christmasfriends:candle_bee", width: 0.70, height: 0.62, damage: 0.0, peaceful: true },
@@ -19,4 +19,5 @@ pub static SPECIES: [Kind; 20] = [
     Kind { id: "christmasfriends:thieving_monkey", width: 0.57, height: 1.06, damage: 0.0, peaceful: true },
     Kind { id: "christmasfriends:feathered_raptor", width: 0.91, height: 1.46, damage: 4.0, peaceful: false },
     Kind { id: "christmasfriends:giant_centipede", width: 1.34, height: 0.97, damage: 5.0, peaceful: false },
+    Kind { id: "christmasfriends:biting_present", width: 0.98, height: 1.30, damage: 4.0, peaceful: false },
 ];

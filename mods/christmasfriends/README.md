@@ -8,11 +8,11 @@ Find penguins on sea ice, watch for falling icicles and dive with narwhals. This
 
 ## Install
 
-Install `dist/christmasfriends.hmod` on the host and all clients. Use the same version on both sides. Creative has one spawn egg for each species under **Christmas Friends & Foes**. For a quick check, run `/summon christmasfriends:penguin` on land or `/summon christmasfriends:narwhal` in water.
+Install `dist/christmasfriends.hmod` on the host and all clients. Use the same version on both sides. Creative has one spawn egg for each standalone species under **Christmas Friends & Foes**. For a quick check, run `/summon christmasfriends:penguin` on land or `/summon christmasfriends:narwhal` in water.
 
 ### Playing without companion mods
 
-The single package includes all 20 species, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
+The single package includes 20 species, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
 
 ## Raising animals and using equipment
 
@@ -85,7 +85,13 @@ Burrowing uses ordinary mob navigation and leaves terrain intact. The exposed pl
 
 When idle near a solid wall, the centipede climbs up, crosses the ceiling and walks down the far wall. Breaking its support makes it fall. Walk directly under it and it can drop to ambush you. It follows continuous full-block surfaces in a vertical plane.
 
-## Optional Angler integration
+## Optional integrations
+
+### Biting presents
+
+With [Furniture & Decor](../christmasdecor), about one in eight treasure presents wakes up when opened. Its paper matches the block you clicked. You have a second to back away as it unfolds its legs. Defeat it to collect the treasure. It has no spawn egg and never spawns as a roaming mob. Player-placed presents are safe.
+
+### Fish
 
 Install [Angler](../angler) alongside this mod to lure and feed penguins and seals with silver herring, vendace, blind fish or glowing fish. The held stack determines which additional foods are available. No bridge is needed. Angler owns all five fish species, their models, eggs, sounds, drops and the fishing album.
 
