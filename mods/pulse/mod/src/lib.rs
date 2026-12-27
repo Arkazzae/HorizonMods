@@ -6,6 +6,8 @@ mod metrics;
 mod pregen;
 pub mod rendering;
 mod server;
+pub mod terrain;
+pub mod visibility;
 
 use metrics::Sample;
 use mod_api::*;

@@ -60,6 +60,7 @@ fn combined(world: &mut World, x: i32, z: i32, changed: &[usize]) {
     (tmp / 'edits.rs').write_text(edits)
     (tmp / 'distance.rs').write_text(extract(render / 'streaming.rs',
                                              'pub fn in_view_distance(', '/// How long a view'))
+    shutil.copyfile(mod / 'src/visibility.rs', tmp / 'visibility.rs')
     shutil.copyfile(mod / 'src/integration.rs', tmp / 'integration.rs')
     shutil.copyfile(root / 'compare.rs', tmp / 'main.rs')
     subprocess.run(['rustc', '+1.99.1', '--edition=2024', '-O', 'main.rs'], cwd=tmp, check=True)

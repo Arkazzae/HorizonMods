@@ -12,6 +12,9 @@ pub fn settings() -> Vec<SettingSpec> {
         SettingSpec::toggle("hud", "setting.pulse.hud", true),
         SettingSpec::toggle("shader_lod", "setting.pulse.shader_lod", true),
         SettingSpec::toggle("shader_profile", "setting.pulse.shader_profile", false),
+        SettingSpec::toggle("hiz", "setting.pulse.hiz", false),
+        SettingSpec::toggle("worker_priority", "setting.pulse.worker_priority", false),
+        SettingSpec::toggle("visibility", "setting.pulse.visibility", false),
         SettingSpec::toggle("gpu_probe", "setting.pulse.gpu_probe", true),
         SettingSpec::toggle("incremental", "setting.pulse.incremental", true),
         SettingSpec::toggle("vertical", "setting.pulse.vertical", true),
@@ -48,6 +51,13 @@ impl Client {
             ("vertical", &crate::rendering::VERTICAL),
         ] {
             flag.store(host.setting_bool(setting).unwrap_or(true), Relaxed);
+        }
+        for (setting, flag) in [
+            ("hiz", &crate::terrain::HIZ),
+            ("worker_priority", &crate::terrain::JOBS),
+            ("visibility", &crate::terrain::VISIBILITY),
+        ] {
+            flag.store(host.setting_bool(setting).unwrap_or(false), Relaxed);
         }
         let hud = host.setting_bool("hud").unwrap_or(true);
         if hud != self.enabled.load(Relaxed) {

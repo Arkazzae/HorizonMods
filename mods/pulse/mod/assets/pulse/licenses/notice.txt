@@ -1,8 +1,12 @@
-Pulse v0.4.0 contains modified parts of Horizon (LGPL-3.0-or-later)
+Pulse v0.1.0 contains modified parts of Horizon (LGPL-3.0-or-later)
 https://github.com/horizon-rust/horizon/tree/0342a42bd8279d6d5ba4b06ef6f3271b797f5667
 
 src/native/unload.rs batches eviction of block data.
 src/native/relight.rs schedules light changes by section and column.
+src/native/hi_z.rs refines the compute depth tests from gfx/cull.rs,
+gfx/cull.wgsl, gfx/gpu_culling.wgsl and gfx/gpu_occlusion.wgsl.
+src/visibility.rs adapts the face connectivity calculation from mesher.rs.
+src/native/worker.rs adapts the deferred job path in streaming/mesh_job.rs.
 src/native/probe.rs checks occlusion and samples shader and LOD metrics.
 src/native/lod_edits.rs combines consecutive LOD light edits.
 src/native/vertical.rs prioritizes uploads during vertical motion.

@@ -1,4 +1,7 @@
 {
+  "setting.pulse.hiz": "Refined GPU Hi-Z test",
+  "setting.pulse.worker_priority": "Vertical mesh job priority",
+  "setting.pulse.visibility": "Fast deferred section visibility",
   "setting.pulse.shader_lod": "Coordinate terrain and LOD uploads",
   "setting.pulse.shader_profile": "GPU timing for Skyreach and Scarry Christmas",
   "setting.pulse.gpu_probe": "GPU occlusion checks on camera motion",

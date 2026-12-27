@@ -6,6 +6,22 @@ fn probe(game: &mut Game<'_>) -> Result<bool> {
     let waiting = game.pending_uploads.len();
     let island = game.dim.id() == "merrychristmascraft:island";
     game.render_with(|renderer, frame| {
+        let refined = crate::game::pulse_hiz::sync(
+            &renderer.device,
+            [
+                renderer
+                    .cull
+                    .as_mut()
+                    .and_then(|c| c.compute_pipeline.as_mut()),
+                renderer
+                    .gpu_culling
+                    .as_mut()
+                    .and_then(|c| c.test.as_mut())
+                    .and_then(|t| t.hiz.as_mut())
+                    .map(|h| &mut h.test),
+            ],
+            pulse::terrain::HIZ.load(std::sync::atomic::Ordering::Relaxed),
+        );
         let pack = pulse::integration::Pack::active(renderer.native_pack_name());
         let profile = pack.is_some()
             && !frame.title
@@ -49,6 +65,7 @@ fn probe(game: &mut Game<'_>) -> Result<bool> {
             pulse::integration::record(pulse::integration::Reading {
                 pack,
                 weatherfront: frame.pack.mod_params[7][3] == 64010.0,
+                refined,
                 island,
                 waiting,
                 lod,

@@ -1,5 +1,16 @@
 // Adapted from Horizon 0342a42, game/world_update.rs, LGPL-3.0-or-later.
 fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_client::chunk::Chunk>]) {
+    if game.renderer.is_some()
+        && let Some(p) = &game.player
+    {
+        crate::game::world_update::pulse_worker::lead(
+            &game.streaming,
+            game.world.layout().sections(),
+            p.position.y - f64::from(game.world.bottom_y()),
+            p.velocity.y,
+        );
+        crate::game::world_update::pulse_worker::masks(&game.streaming);
+    }
     // Terrain still on its way from the server (single player's integrated one
     // too): the view's outermost columns not all in, or its events not all handled.
     let radius = match &game.remote {

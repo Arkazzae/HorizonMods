@@ -1,0 +1,96 @@
+diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
+index 3e9d4c9f76..04dc9fc4fe 100644
+--- a/crates/horizon-client-render/src/gfx.rs
++++ b/crates/horizon-client-render/src/gfx.rs
+@@ -15060,3 +15060,6 @@ mod pack_loading_tests;
+
+ #[cfg(test)]
+ mod shader_game_time_tests;
++
++#[cfg(test)]
++mod pulse_hiz { include!(env!("PULSE_HIZ")); }
+diff --git a/crates/horizon-client-render/src/gfx/cull.rs b/crates/horizon-client-render/src/gfx/cull.rs
+index 160fe1d7fa..8106f4ccd6 100644
+--- a/crates/horizon-client-render/src/gfx/cull.rs
++++ b/crates/horizon-client-render/src/gfx/cull.rs
+@@ -2503,6 +2503,14 @@ struct Rect {
+         }
+         let mut cull = Cull::try_new(&device, wgpu::TextureFormat::Rgba8Unorm, DepthTest::Compute)
+             .unwrap_or_else(|e| panic!("Cull::new(Compute) failed on qualifying adapter: {e}"));
++        let stock = cull.compute_pipeline.as_ref().unwrap().clone();
++        let mut switch = |on| super::super::pulse_hiz::sync(&device, [cull.compute_pipeline.as_mut(),None],on);
++        assert!(switch(true));
++        assert!(switch(true));
++        assert!(!switch(false));
++        assert_eq!(cull.compute_pipeline.as_ref().unwrap(),&stock);
++        assert!(super::super::pulse_hiz::sync(&device, [cull.compute_pipeline.as_mut(),None],true));
++        assert_ne!(cull.compute_pipeline.as_ref().unwrap(),&stock);
+         cull.always = true;
+
+         // Depth-only rect writer used to populate synthetic reversed-Z depth buffers.
+@@ -2701,6 +2709,32 @@ struct Rect {
+         assert_eq!(verdicts, vec![false, true, true, true, true, false]);
+         assert_eq!(instances, vec![0, 1, 1, 1, 1, 0]);
+
++        // A wall starts at pixel 40. The coarse 16-pixel cell starts at 32,
++        // but the finer test resolves the 8-pixel boundary. Keep an overlapping
++        // box and a depth tie. The first box straddles three fine cells in X.
++        let wall = make_depth(
++            64,
++            64,
++            0.0,
++            Some(DepthRect {
++                bounds: [0.25, -1.0, 1.0, 1.0],
++                depth: 0.75,
++                pad: [0.; 3],
++            }),
++        );
++        let (_, _, counts) = run_case(
++            &mut cull,
++            &mut uploads,
++            &wall,
++            glam::Mat4::from_translation(glam::Vec3::new(0., 0., 10.)),
++            &[
++                ([0., 0., -10.], [[0.28, -0.07, 0.1], [0.77, 0.07, 0.25]]),
++                ([0., 0., -10.], [[0.22, -0.07, 0.1], [0.71, 0.07, 0.25]]),
++                ([0., 0., -10.], [[0.28, -0.07, 0.1], [0.77, 0.07, 0.75]]),
++            ],
++        );
++        assert_eq!(counts, vec![0, 1, 1]);
++
+         // Case 2: Odd 67x39 depth buffer filled to 0.875 (exact dyadic f32 so -10.0 + 0.875 + 10.0
+         // roundtrips bit-exact for the depth-tie box) with a single-pixel sky hole (0.0) at the odd
+         // bottom-right corner (66, 38). Uses a z+10 translation matrix so boxes at origin z = -10
+@@ -3153,6 +3187,14 @@ struct Rect {
+             cull.hiz.as_ref().is_some_and(|h| h.spd.is_some()),
+             "HizSpd must be active when max_storage_textures_per_shader_stage >= 5"
+         );
++        let stock = cull.compute_pipeline.as_ref().unwrap().clone();
++        let mut switch = |on| super::super::pulse_hiz::sync(&device, [cull.compute_pipeline.as_mut(),None],on);
++        assert!(switch(true));
++        assert!(switch(true));
++        assert!(!switch(false));
++        assert_eq!(cull.compute_pipeline.as_ref().unwrap(),&stock);
++        assert!(super::super::pulse_hiz::sync(&device, [cull.compute_pipeline.as_mut(),None],true));
++        assert_ne!(cull.compute_pipeline.as_ref().unwrap(),&stock);
+         cull.always = true;
+
+         let rect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+diff --git a/crates/horizon-client-render/src/gfx/gpu_culling.rs b/crates/horizon-client-render/src/gfx/gpu_culling.rs
+index baac963477..3fa8290b42 100644
+--- a/crates/horizon-client-render/src/gfx/gpu_culling.rs
++++ b/crates/horizon-client-render/src/gfx/gpu_culling.rs
+@@ -2312,6 +2312,13 @@ mod tests {
+         let mut gpu = permuted_scan(&device, Some(OcclusionTest::Hiz(hiz_layout)))
+             .expect("GpuCulling::new_hiz must succeed on qualifying adapter");
+         assert!(gpu.uses_hiz());
++        let pipeline = &mut gpu.test.as_mut().unwrap().hiz.as_mut().unwrap().test;
++        let stock = pipeline.clone();
++        assert!(super::super::pulse_hiz::sync(&device, [None,Some(pipeline)],true));
++        assert_ne!(pipeline,&stock);
++        assert!(!super::super::pulse_hiz::sync(&device,[None,Some(pipeline)],false));
++        assert_eq!(pipeline,&stock);
++        assert!(super::super::pulse_hiz::sync(&device, [None,Some(pipeline)],true));
+
+         // Populate a 64x36 reversed-Z depth buffer: clear to 0.0 (sky) and write a
+         // solid occluder wall at depth 0.001 over the right half (ndc.x in [0, 1]).

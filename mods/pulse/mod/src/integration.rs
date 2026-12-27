@@ -71,6 +71,7 @@ pub struct Reading {
     pub weatherfront: bool,
     pub lod: Option<(usize, usize)>,
     pub island: bool,
+    pub refined: bool,
     pub waiting: usize,
     pub uploading: bool,
     pub pass: Option<(String, f32)>,
@@ -87,6 +88,9 @@ impl Reading {
             if let Some((name, ms)) = &self.pass {
                 out.push((format!("GPU   {name}   {ms:.2} ms"), 0xffa7ceff));
             }
+        }
+        if self.refined {
+            out.push(("Pulse Hi-Z".to_owned(), 0xffb5ebd8));
         }
         if let Some((active, ready)) = self.lod {
             let prefix = if self.island { "MCC " } else { "" };

@@ -116,6 +116,8 @@ mod streaming {
 }
 #[allow(dead_code)]
 mod integration;
+#[allow(dead_code)]
+mod visibility;
 
 mod far {
     use crate::{self as horizon_client, self as pulse, black_box, fast_hash::FxHashSet, measure};
@@ -265,6 +267,11 @@ fn main() {
         .chain(fixtures.iter().map(|(_, s)| s))
         .enumerate()
     {
+        assert_eq!(
+            visibility::visibility_rows(s),
+            before::visibility_rows(s),
+            "mod section {i}"
+        );
         assert_eq!(
             after::visibility_rows(s),
             before::visibility_rows(s),
