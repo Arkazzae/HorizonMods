@@ -73,8 +73,19 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
         if wall {
             // The reverse side of a trimmed face can otherwise show through.
             let inside = here + vec2<i32>(round(n.xz));
-            let reverse = grid + fall_cell(inside);
-            let near = lamp_seen[reverse];
+            var reverse = grid + fall_cell(inside);
+            var near = lamp_seen[reverse];
+            // At a convex corner the back of the perpendicular face
+            // can be hidden from the screen scan until we trim the front.
+            if (near & TURN_CAP) == 0u {
+                let other = select(TURN_Z, TURN_GRID, along_z) + fall_cell(inside);
+                let corner = lamp_seen[other];
+                let both = TURN_JOIN_X | TURN_JOIN_Z;
+                if (corner & both) == both {
+                    reverse = other;
+                    near = corner;
+                }
+            }
             if near != 0u && ((near & 2u) != 0u) == lava {
                 let far = lamp_seen[reverse + FALL_AREA];
                 let high = lip_height(near);
@@ -111,28 +122,43 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             result.plunge = max(top - p.y, 0.0);
             result.height = height;
             if (lip & TURN_CAP) != 0u {
-                // Intersect the view ray with a tapering circular jet. The
-                // radius opens back into the square mesh at both contacts.
                 let at = p.xz - center;
                 let ray = normalize(frame.camera_position.xz - p.xz + vec2<f32>(0.00001));
-                let side = vec2<f32>(-ray.y, ray.x);
                 let free = smoothstep(0.0, 1.3, min(top - p.y, p.y - foot));
                 let amount = free * (1.0 - smoothstep(22.0, 35.0, distance));
                 let phase = select(falling_phase(p.y, result.plunge), p.y + frame.time * 0.48, lava);
+                let ripple = sin(phase * 2.4 + sin(phase * 1.3 + center.x + center.y));
                 let join = vec2<f32>(select(0.0, 1.0, (lip & TURN_JOIN_X) != 0u),
                                      select(0.0, 1.0, (lip & TURN_JOIN_Z) != 0u))
-                    * select(1.0, -1.0, (lip & TURN_NEGATIVE) != 0u);
-                let lateral = dot(at, side);
-                // Only trim the exposed half. Along the adjoining half,
-                // roll the normal back into the plane of the waterfall.
-                let outer = -lateral * dot(join, side);
-                let end = any(join != vec2<f32>(0.0));
-                let ripple = sin(phase * 2.4 + sin(phase * 1.3 + center.x + center.y));
-                let width = select(0.34, 0.40, lava) + ripple * select(0.085, 0.042, lava);
-                let radius = mix(0.71, width, amount);
-                result.cut = abs(lateral) > radius && (!end || outer > 0.0);
-                result.roundness = amount * select(1.0, smoothstep(-0.25, 0.16, outer), end);
-                result.radial = (side * lateral + ray * sqrt(max(0.0, radius * radius - lateral * lateral))) / radius;
+                    * vec2<f32>(select(1.0, -1.0, (lip & TURN_WEST) != 0u),
+                                select(1.0, -1.0, (lip & TURN_NORTH) != 0u));
+                if all(join != vec2<f32>(0.0)) {
+                    // A quarter circle tangent to both walls. Trace inward
+                    // from either face in the same local corner coordinates.
+                    let radius = amount * (0.65 + ripple * select(0.21, 0.11, lava));
+                    let q = -at * join + (radius - 0.5);
+                    if radius > 0.001 && all(q > vec2<f32>(0.0)) {
+                        let toward = -ray * join;
+                        let b = dot(q, toward);
+                        let d = b * b + radius * radius - dot(q, q);
+                        result.cut = b <= 0.0 || d < 0.0;
+                        let hit = q - toward * (b - sqrt(max(d, 0.0)));
+                        result.radial = -join * hit / radius;
+                        result.roundness = amount;
+                    }
+                } else {
+                    // A thin sheet ends in a half cylinder. Trim only its
+                    // exposed half so it stays joined to the next column.
+                    let side = vec2<f32>(-ray.y, ray.x);
+                    let lateral = dot(at, side);
+                    let outer = -lateral * dot(join, side);
+                    let end = any(join != vec2<f32>(0.0));
+                    let width = select(0.34, 0.40, lava) + ripple * select(0.085, 0.042, lava);
+                    let radius = mix(0.71, width, amount);
+                    result.cut = abs(lateral) > radius && (!end || outer > 0.0);
+                    result.roundness = amount * select(1.0, smoothstep(-0.25, 0.16, outer), end);
+                    result.radial = (side * lateral + ray * sqrt(max(0.0, radius * radius - lateral * lateral))) / radius;
+                }
             }
         }
         if !vertical && select(offset, -offset, landing) > 0.08 { continue; }

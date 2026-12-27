@@ -47,13 +47,13 @@ It leaves world generation, game rules and server saves alone.
   Enable **Wind in plants and water** to see the surface rise and settle.
   Minecraft still controls how fast fluids spread and how players interact with them.
 
-The shader rounds isolated streams and the free ends of a sheet of
-water or lava. It checks which sides connect to another column before
-trimming the outline. Streams widen where they leave a ledge and where
-they hit the pool. With **Moving with sunbeams**, high waterfalls also
-throw small drops above the foam. The outline returns to the original
-mesh between 22 and 36 blocks away. Thick sheets and shadows can still
-have straight sides. The effect changes rendering only.
+The shader rounds isolated streams, the ends of thin sheets and the
+exposed corners of thicker falls. Both faces of a thick corner follow
+the same curve. The shader keeps the corner square where the block grid
+detects a solid bank. Streams widen as they leave a ledge and reach the
+pool. With **Moving with sunbeams**, high waterfalls also throw small
+drops above the foam. The outline returns to the original mesh between
+22 and 36 blocks away. Shadows still follow the block mesh.
 
 ## Build on Linux
 
@@ -319,6 +319,37 @@ At the second position, watch the spray rise from the pool and fall
 back into the foam. Repeat with a two-block drop to check that the
 spray disappears. Look from `81 154 38 53 0` to check the free end.
 Its outline should move while the rest of the sheet stays connected.
+
+### Thick waterfall regression
+
+Use the pool, seed and lighting from the spray test. Replace the thin
+sheet with a five-by-three fall. The stone rim keeps the sources from
+spreading sideways. The red walls make the outline easy to measure.
+
+```mcfunction
+fill 57 146 33 83 167 55 minecraft:air
+fill 67 164 40 73 164 44 minecraft:stone
+fill 68 146 41 72 163 43 minecraft:water[level=8]
+fill 68 164 41 72 164 43 minecraft:water
+fill 45 146 57 84 170 57 minecraft:red_concrete
+fill 45 146 18 45 170 56 minecraft:red_concrete
+```
+
+Check for 15 water blocks at Y 154. Let the view settle after moving
+the camera, then take a 1728 × 972 screenshot.
+
+```sh
+horizon-ctl blocks 66 154 39 74 154 45
+horizon-ctl camera pose 78.5 154 34.5 45 0 --fov 70
+horizon-ctl screenshot /tmp/corners.png
+horizon-ctl command 'fill 67 146 41 67 164 43 minecraft:stone'
+horizon-ctl screenshot /tmp/bank.png
+python3 mods/skyreach/shaders/tools/check_fall_corners.py /tmp/corners.png /tmp/bank.png
+```
+
+The right edge should meet the stone without a red gap. The left
+edge should keep moving. Orbit the fall from yaw 18 to 88 with
+lava in the pool and column. Watch for flashes along either edge.
 
 ### Lava flow regression
 

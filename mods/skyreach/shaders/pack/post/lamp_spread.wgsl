@@ -51,7 +51,7 @@ fn water_source(at: vec2<u32>, measured: u32) -> u32 {
 }
 
 // A gap in the image might be an occluder. Only shape the perimeter
-// when the block grid confirms an isolated column or a single neighbour.
+// where the block grid confirms that the outside faces are exposed.
 fn stream_cap(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> u32 {
     if block_grid.w == 0.0 || lip <= foot + 16u { return 0u; }
     let xz = column_offset(at);
@@ -60,14 +60,21 @@ fn stream_cap(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> u32 {
     if block_at(cell).fluid != fluid { return 0u; }
     let x = vec3<i32>(1, 0, 0);
     let z = vec3<i32>(0, 0, 1);
-    let east = block_at(cell + x).fluid == fluid;
-    let west = block_at(cell - x).fluid == fluid;
-    if east && west { return 0u; }
-    let south = block_at(cell + z).fluid == fluid;
-    let north = block_at(cell - z).fluid == fluid;
-    if (north && south) || ((east || west) && (north || south)) { return 0u; }
-    return TURN_CAP | select(0u, TURN_JOIN_X, east || west)
-        | select(0u, TURN_JOIN_Z, north || south) | select(0u, TURN_NEGATIVE, west || north);
+    let east = block_at(cell + x);
+    let west = block_at(cell - x);
+    if east.fluid == fluid && west.fluid == fluid { return 0u; }
+    let south = block_at(cell + z);
+    let north = block_at(cell - z);
+    if north.fluid == fluid && south.fluid == fluid { return 0u; }
+    let join_x = east.fluid == fluid || west.fluid == fluid;
+    let join_z = south.fluid == fluid || north.fluid == fluid;
+    if join_x && join_z {
+        // Keep a tight seal against a bank, even when it hides the far side.
+        if select(east.filled, west.filled, east.fluid == fluid)
+            || select(south.filled, north.filled, south.fluid == fluid) { return 0u; }
+    }
+    return TURN_CAP | select(0u, TURN_JOIN_X, join_x) | select(0u, TURN_JOIN_Z, join_z)
+        | select(0u, TURN_WEST, west.fluid == fluid) | select(0u, TURN_NORTH, north.fluid == fluid);
 }
 
 fn spread_drop(at: vec2<u32>) {
