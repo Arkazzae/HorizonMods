@@ -456,7 +456,10 @@ fn compute(input: ComputeInput) {
         // Interpolate partial occlusion separately from the bit masks.
         torch_loss /= max(power, 0.001);
         // Keep blocked flames for RT so the support casts a shadow.
-        closest = vec4<f32>(f32(bin), f32(open), 0.0, -f32(group));
+        // The z flag allows fewer shadow samples only when several
+        // torches reach this cell without crossing a partial block.
+        let clear_group = countOneBits(group) > 1u && group == open && torch_loss == 0.0;
+        closest = vec4<f32>(f32(bin), f32(open), f32(clear_group), -f32(group));
     }
     // Shadow maps already decide visibility. Only tint unobstructed rays.
     var sky = vec3<f32>(0.0);

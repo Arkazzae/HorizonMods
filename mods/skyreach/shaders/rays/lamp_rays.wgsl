@@ -142,10 +142,13 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     // flames first, leaving at least one ray for other lights.
     var local = vec4<f32>(0.0);
     let close_view = temporal && away < 18.0;
-    if list.y > budget || (close_view && list.y > budget - 3u) {
+    if list.y > budget || (close_view && list.y > 1u) {
         local = local_emitters(position + face * 0.05);
     }
-    var group = u32(max(-local.w, 0.0));
+    let clear_group = local.w < 0.0 && local.z > 0.0;
+    // Small groups already fit. Read their sampling flag without
+    // inserting a second copy of the torches into the ray list.
+    var group = select(0u, u32(max(-local.w, 0.0)), list.y > budget - 3u);
     let keep_flame = group != 0u;
     let extra = countOneBits(group) + u32(local.w > 0.0 && list.y > budget);
     var limit = budget;
@@ -266,7 +269,10 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         }
         let more = min(spare, select(u32(partial), 3u, close || overlap));
         spare -= more;
-        let taps = 1u + more;
+        // A moving entity can still cover part of an unobstructed flame.
+        // Leave the spare-ray allocation of the other lamps unchanged.
+        let pair = clear_group && count > 1u && one.spread > 1.0;
+        let taps = 1u + select(more, min(more, 1u), pair);
         var hits = 0.0;
         for (var j = 0u; j < taps; j += 1u) {
             let at = fract(offset + f32(j) * vec3<f32>(0.618, 1.0 / f32(taps), 0.414));

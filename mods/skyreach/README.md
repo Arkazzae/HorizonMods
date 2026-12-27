@@ -633,6 +633,40 @@ panel with air before the next scene. Run
 on each set, with ray tracing on and off. Check for stripes where the
 lights meet and a circular edge across the shadow of the fence.
 
+### Moving past redstone torches
+
+With temporal smoothing enabled, nearby groups of unobstructed redstone
+torches use at most two shadow rays per flame. Single torches and groups
+behind partial blocks keep their previous sampling budget. Check that the
+floor stays lit as the camera crosses the light grid and that a mob can
+still cast a shadow.
+
+Use the same dry room at midnight with the panel off. Enable entity
+shadows. Start with the five torches from the `five` scene above.
+
+| Scene | Change from the previous scene |
+| --- | --- |
+| open | Leave the space in front of the torches empty. |
+| half | `fill -5 171 0 0 171 0 minecraft:oak_fence` |
+| crowd | Replace the fence with air and summon the pig below. |
+| entity | Keep the pig and only the centre torch at x = 0. |
+
+```mcfunction
+summon minecraft:pig 0.5 171 -0.5 {NoAI:1b,Silent:1b,Tags:["skyreach_sample"]}
+```
+
+Run the check after each change, replacing `SCENE` with the row name.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_torch_motion.py SCENE --socket /path/to/ctl.sock --rt
+```
+
+The check records 180 frames at 640×360. It compares floor brightness
+at rest and at matching positions on the return trip. With ray tracing,
+`entity` and `crowd` also compare the shadows of the pig's legs with the
+surrounding floor. Omit `--rt` when testing without ray tracing. To replay a recording,
+replace `--socket /path/to/ctl.sock` with `--export /path/to/frames`.
+
 ### Steady lights and flames
 
 Use the pool camera at midnight. Reset the room and put a single light

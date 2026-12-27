@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 
-def capture(socket, scene, angles):
+def capture(socket, scene, poses):
     def ctl(*args):
         reply = subprocess.check_output(["horizon-ctl", "--socket", str(socket), *map(str, args)], timeout=30)
         status = json.loads(reply)
@@ -19,26 +19,25 @@ def capture(socket, scene, angles):
             raise RuntimeError(status["error"])
         return status
 
-    def pose(yaw):
-        x, z = (0.5, 0.5) if scene == "row" else (2, 3)
-        ctl("camera", "pose", x, 173, z, yaw, 4, "--fov", 70)
+    def pose(view):
+        ctl("camera", "pose", *view, "--fov", 70)
 
-    pose(angles[0])
+    pose(poses[0])
     time.sleep(2)
     result = ctl("export", "start", scene, "--size", "640x360", "--fps", 30,
-                 "--frames", len(angles), "--hold")
+                 "--frames", len(poses), "--hold")
     try:
-        for index, yaw in enumerate(angles):
-            pose(yaw)
+        for index, view in enumerate(poses):
+            pose(view)
             ctl("export", "step", 1)
             deadline = time.monotonic() + 30
             while True:
                 status = ctl("export", "status")
                 if not status["active"]:
-                    if index + 1 == len(angles):
-                        return Path(result["path"])
-                    raise RuntimeError("Export stopped early")
-                if status["held"] and status["frames_submitted"] == index + 1:
+                    if index + 1 != len(poses):
+                        raise RuntimeError("Export stopped early")
+                    break
+                if status["held"] and status["frames_submitted"] == index + 1 < len(poses):
                     break
                 if time.monotonic() > deadline:
                     raise TimeoutError("Export stalled")
@@ -46,7 +45,18 @@ def capture(socket, scene, angles):
     finally:
         if ctl("export", "status")["active"]:
             ctl("export", "stop")
-    return Path(result["path"])
+    # The encoder may still be writing PNGs after the last frame was submitted.
+    folder = Path(result["path"])
+    manifest = folder / "export.json"
+    deadline = time.monotonic() + 30
+    while not manifest.exists():
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"Export did not finish in {folder}")
+        time.sleep(0.05)
+    export = json.loads(manifest.read_text())
+    if export["state"] != "finished" or export["frames_written"] != len(poses):
+        raise RuntimeError(f"Incomplete frame sequence in {folder}")
+    return folder
 
 
 def sample(path, yaw, bearings):
@@ -219,7 +229,9 @@ def main():
         start, hold, end = 51, 36, 36
     angles = ([sweep[0]] * start + sweep
               + [sweep[-1]] * hold + sweep[::-1] + [sweep[0]] * end)
-    folder = args.export or capture(args.socket, args.scene, angles)
+    x, z = (0.5, 0.5) if args.scene == "row" else (2, 3)
+    poses = [(x, 173, z, yaw, 4) for yaw in angles]
+    folder = args.export or capture(args.socket, args.scene, poses)
     frames = sorted(folder.glob("frame_*.png"))
     if len(frames) != len(angles):
         raise SystemExit(f"Expected {len(angles)} frames in {folder}")
