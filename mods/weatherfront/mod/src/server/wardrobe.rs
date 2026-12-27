@@ -1,0 +1,142 @@
+//! Optional, server-side clothing. Only read registered inventory places, never
+//! a saved attachment that may belong to a mod absent from this world.
+use crate::exposure::body::Protection;
+use mod_api::{ItemPlace, PlayerRef, ServerHost};
+
+pub(super) fn worn(host: &mut dyn ServerHost, player: PlayerRef) -> Protection {
+    let mut protection = Protection::default();
+    let key = u64::from(player.entity().id());
+    for provider in SLOTS {
+        if let Some(stack) = (ItemPlace::Mod { provider, key }).stack(host) {
+            add(
+                &mut protection,
+                provider,
+                &stack.item().id(host).to_string(),
+            );
+        }
+    }
+    protection
+}
+
+// Ornaments have no gameplay effects. Each other slot contributes at most once.
+const SLOTS: [&str; 6] = [
+    "wardrobe:hat",
+    "wardrobe:scarf",
+    "wardrobe:sweater",
+    "wardrobe:pants",
+    "wardrobe:boots",
+    "wardrobe:mittens",
+];
+
+// Percentages of heat loss and incoming precipitation blocked by this piece.
+fn add(total: &mut Protection, provider: &str, item: &str) {
+    let Some(id) = item.strip_prefix("wardrobe:") else {
+        return;
+    };
+    let (warmth, water) = match (provider, id) {
+        (
+            "wardrobe:hat",
+            "bobble_hat" | "green_bobble_hat" | "navy_bobble_hat" | "cream_bobble_hat"
+            | "santa_hat",
+        ) => (12, 5),
+        ("wardrobe:hat", "elf_hat") => (9, 5),
+        ("wardrobe:hat", "earmuffs") => (10, 5),
+        ("wardrobe:hat", "tree_hat") => (4, 5),
+        ("wardrobe:hat", "ranger_hat") => (5, 10),
+        ("wardrobe:hat", "miner_hat") => (2, 12),
+        ("wardrobe:hat", "gardener_hat") => (1, 4),
+        ("wardrobe:hat", "captain_hat") => (4, 9),
+        ("wardrobe:hat", "mechanic_hat") => (6, 7),
+        ("wardrobe:hat", "mage_hat") => (8, 9),
+        (
+            "wardrobe:scarf",
+            "striped_scarf" | "green_striped_scarf" | "navy_striped_scarf" | "cream_striped_scarf",
+        ) => (15, 3),
+        ("wardrobe:scarf", "snowman_scarf") => (18, 3),
+        ("wardrobe:scarf", "ranger_scarf") => (9, 4),
+        ("wardrobe:scarf", "miner_scarf") => (6, 3),
+        ("wardrobe:scarf", "gardener_scarf") => (5, 2),
+        ("wardrobe:scarf", "captain_scarf") => (2, 1),
+        ("wardrobe:scarf", "mechanic_scarf") => (9, 3),
+        ("wardrobe:scarf", "mage_scarf") => (12, 4),
+        ("wardrobe:sweater", "reindeer_sweater") => (30, 9),
+        (
+            "wardrobe:sweater",
+            "snowflake_sweater" | "tree_sweater" | "snowman_sweater" | "nordic_sweater"
+            | "light_up_sweater",
+        ) => (28, 9),
+        ("wardrobe:sweater", "ranger_sweater") => (18, 20),
+        ("wardrobe:sweater", "miner_sweater") => (11, 12),
+        ("wardrobe:sweater", "gardener_sweater") => (5, 5),
+        ("wardrobe:sweater", "captain_sweater") => (6, 8),
+        ("wardrobe:sweater", "mechanic_sweater") => (12, 19),
+        ("wardrobe:sweater", "mage_sweater") => (18, 12),
+        ("wardrobe:pants", "ranger_pants") => (10, 12),
+        ("wardrobe:pants", "miner_pants") => (9, 10),
+        ("wardrobe:pants", "gardener_pants") => (5, 6),
+        ("wardrobe:pants", "captain_pants") => (6, 9),
+        ("wardrobe:pants", "mechanic_pants") => (8, 12),
+        ("wardrobe:pants", "mage_pants") => (9, 8),
+        ("wardrobe:pants", "polar_pants") => (17, 10),
+        ("wardrobe:pants", "santa_pants") => (16, 7),
+        ("wardrobe:pants", "elf_pants") => (12, 6),
+        ("wardrobe:pants", "reindeer_pants") => (18, 8),
+        ("wardrobe:pants", "nordic_pants") => (15, 6),
+        ("wardrobe:pants", "lights_pants") => (13, 6),
+        ("wardrobe:boots", "ranger_boots") => (6, 12),
+        ("wardrobe:boots", "miner_boots") => (5, 13),
+        ("wardrobe:boots", "gardener_boots") => (3, 22),
+        ("wardrobe:boots", "captain_boots") => (2, 10),
+        ("wardrobe:boots", "mechanic_boots") => (5, 12),
+        ("wardrobe:boots", "mage_boots") => (5, 8),
+        ("wardrobe:boots", "polar_boots") => (12, 14),
+        ("wardrobe:boots", "santa_boots") => (10, 13),
+        ("wardrobe:boots", "elf_boots") => (7, 9),
+        ("wardrobe:boots", "reindeer_boots") => (13, 10),
+        ("wardrobe:boots", "nordic_boots") => (10, 8),
+        ("wardrobe:boots", "lights_boots") => (8, 11),
+        ("wardrobe:mittens", "mittens" | "green_mittens" | "navy_mittens" | "cream_mittens") => {
+            (8, 3)
+        }
+        ("wardrobe:mittens", "ranger_mittens") => (5, 6),
+        ("wardrobe:mittens", "miner_mittens") => (6, 5),
+        ("wardrobe:mittens", "gardener_mittens") => (2, 4),
+        ("wardrobe:mittens", "captain_mittens") => (3, 2),
+        ("wardrobe:mittens", "mechanic_mittens") => (4, 5),
+        ("wardrobe:mittens", "mage_mittens") => (5, 3),
+
+        _ => return,
+    };
+    total.layer(warmth, water, provider == "wardrobe:boots");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unrelated_items_and_wrong_slots_have_no_effect() {
+        let mut p = Protection::default();
+        for (slot, id) in [
+            ("wardrobe:boots", "minecraft:leather_boots"),
+            ("wardrobe:boots", "wardrobe:polar_pants"),
+            ("wardrobe:ornament", "wardrobe:light_garland"),
+            ("trailbound:worn_pack", "wardrobe:polar_boots"),
+            ("wardrobe:hat", "wardrobe:reindeer_antlers"),
+        ] {
+            add(&mut p, slot, id);
+        }
+        assert_eq!(p, Protection::default());
+    }
+
+    #[test]
+    fn boots_and_pants_combine_independently() {
+        let mut p = Protection::default();
+        add(&mut p, "wardrobe:pants", "wardrobe:polar_pants");
+        add(&mut p, "wardrobe:boots", "wardrobe:gardener_boots");
+        let mut expected = Protection::default();
+        expected.layer(17, 10, false);
+        expected.layer(3, 22, true);
+        assert_eq!(p, expected);
+    }
+}

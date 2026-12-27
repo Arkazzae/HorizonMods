@@ -6,6 +6,27 @@ pub enum Water {
     Submerged,
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Debug)]
+pub struct Protection {
+    insulation: u8,
+    precipitation: u8,
+    boots: u8,
+}
+
+impl Protection {
+    pub fn layer(&mut self, warmth: u8, water: u8, boots: bool) {
+        self.insulation = self.insulation.saturating_add(warmth).min(65);
+        self.precipitation = self.precipitation.saturating_add(water).min(60);
+        if boots {
+            self.boots = water.min(60);
+        }
+    }
+}
+
+fn remaining(blocked: u8) -> f32 {
+    1. - f32::from(blocked) / 100.
+}
+
 #[derive(Default, Clone, Copy)]
 pub struct Conditions {
     pub cold: bool,
@@ -15,6 +36,7 @@ pub struct Conditions {
     pub storm: f32,
     pub water: Water,
     pub heat: f32,
+    pub clothing: Protection,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -65,7 +87,7 @@ impl Body {
         let wind = if c.sheltered { 0. } else { c.storm };
         let chill = (1. + 0.4 * snow * (1. - self.wetness)) * (1. + wind);
         let cooling = if c.cold {
-            (1. + self.wetness) * chill.min(2.) / 480.
+            (1. + self.wetness) * chill.min(2.) / 480. * remaining(c.clothing.insulation)
         } else {
             0.
         };
@@ -76,12 +98,13 @@ impl Body {
 
         let delta = match c.water {
             Water::Submerged => 1. / 4.,
-            Water::Wading => 1. / 15.,
+            Water::Wading => remaining(c.clothing.boots) / 15.,
             Water::Dry => {
+                let through = remaining(c.clothing.precipitation);
                 let soak = if !c.sheltered && c.rain > 0. {
-                    c.rain / 45.
+                    c.rain / 45. * through
                 } else {
-                    (snow / 480.).min((0.5 - self.wetness).max(0.))
+                    (snow / 480. * through).min((0.5 - self.wetness).max(0.))
                 };
                 let shelter = if c.sheltered { 1. / 300. } else { 0. };
                 soak - (c.heat / 45.).max(mild).max(shelter)
@@ -200,5 +223,90 @@ mod tests {
         assert!(b.changing());
         b.warmth = 0.;
         assert!(!b.changing());
+    }
+
+    #[test]
+    fn clothing_limits_only_heat_loss_and_incoming_water() {
+        let mut clothing = Protection::default();
+        clothing.layer(60, 40, false);
+        clothing.layer(14, 22, true);
+        let mut body = Body::default();
+        let c = Conditions {
+            cold: true,
+            rain: 1.,
+            clothing,
+            ..Default::default()
+        };
+        body.step(c);
+        assert!(((1. - body.warmth) * 480. - 0.35).abs() < 0.0001);
+        assert!((body.wetness * 45. - 0.4).abs() < 0.00001);
+        let mut snow = Body::default();
+        snow.step(Conditions {
+            rain: 0.,
+            snow: 1.,
+            ..c
+        });
+        assert!((snow.wetness * 480. - 0.4).abs() < 0.00001);
+        let soaked = Body {
+            warmth: 0.25,
+            wetness: 0.8,
+            warming: false,
+        };
+        let mut clothed = soaked;
+        let mut plain = soaked;
+        let fire = Conditions {
+            heat: 1.,
+            sheltered: true,
+            ..Default::default()
+        };
+        clothed.step(Conditions { clothing, ..fire });
+        plain.step(fire);
+        assert!(clothed == plain);
+    }
+
+    #[test]
+    fn only_boots_help_while_wading_and_diving_still_soaks() {
+        let mut clothing = Protection::default();
+        clothing.layer(20, 30, false);
+        let mut body = Body::default();
+        let wade = Conditions {
+            water: Water::Wading,
+            ..Default::default()
+        };
+        body.step(Conditions { clothing, ..wade });
+        assert_eq!(body.wetness, 1. / 15.);
+        clothing.layer(3, 22, true);
+        let mut feet = Body::default();
+        feet.step(Conditions { clothing, ..wade });
+        assert!((feet.wetness * 15. - 0.78).abs() < 0.00001);
+        let mut dive = Body::default();
+        for _ in 0..4 {
+            dive.step(Conditions {
+                water: Water::Submerged,
+                clothing,
+                ..wade
+            });
+        }
+        assert_eq!(dive.wetness, 1.);
+    }
+
+    #[test]
+    fn changing_clothes_never_resets_wetness_or_creates_heat() {
+        let mut b = Body {
+            warmth: 0.5,
+            wetness: 0.75,
+            warming: false,
+        };
+        let mut clothing = Protection::default();
+        clothing.layer(65, 60, false);
+        let cold = Conditions {
+            cold: true,
+            ..Default::default()
+        };
+        b.step(Conditions { clothing, ..cold });
+        let before = b.warmth;
+        b.step(cold);
+        assert!(before < 0.5 && 0.5 - before < before - b.warmth);
+        assert_eq!(b.wetness, 0.75);
     }
 }

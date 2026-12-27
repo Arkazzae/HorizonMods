@@ -12,9 +12,15 @@ requires turning it off in the launcher. [Skyreach](../skyreach) is optional.
 The gauge beside the hotbar shows warmth. Arrows point right as you warm
 up and left as you cool down. One to three blue drops show how wet you are.
 The gauge turns red when you have a quarter of your warmth left.
-Wading soaks you in about 15 seconds and diving takes four. Snow alone can
+Without clothing, wading soaks you in about 15 seconds and diving takes four. Snow alone can
 raise wetness to 50%. In a cold biome, a soaked player can lose heat
 twice as fast as a dry one.
+
+With [Wardrobe](../wardrobe), equipped clothing reduces heat loss by
+up to 65% and blocks up to 60% of rain and snow before drying is applied.
+Only boots slow soaking in shallow water. Diving still takes four seconds
+to soak you. Clothes never restore lost heat or remove existing wetness.
+Weatherfront runs independently when Wardrobe is absent.
 
 Get under a roof to stay out of the wind and stop getting wetter. A roof
 alone can still be cold. Move close to a lit campfire or furnace to dry out

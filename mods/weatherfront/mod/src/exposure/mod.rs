@@ -3,7 +3,7 @@ pub use gauge::draw;
 pub(crate) mod body;
 
 use crate::weather::{Climate, Weather};
-use body::{Body, Conditions, Water};
+use body::{Conditions, Water};
 use mod_api::{Host, LevelRef, LightLayer, PlayerRef};
 
 pub const LAYER: &str = "weatherfront:exposure";
@@ -84,5 +84,6 @@ pub(crate) fn sample(
         storm: weather.storm,
         water,
         heat,
+        clothing: Default::default(),
     }
 }
