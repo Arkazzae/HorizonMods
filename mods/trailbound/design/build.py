@@ -140,7 +140,7 @@ def verify(entries):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint'):
             assert 'gui.trailbound.'+key in lang
-        for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'grid', 'hints'):
+        for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'stroke', 'soft', 'smooth', 'grain', 'grid', 'hints'):
             assert 'setting.trailbound.'+key in lang
         for key in entries:
             assert any(kind+'.trailbound.'+key in lang for kind in ('item','block')), key

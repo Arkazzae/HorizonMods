@@ -1,5 +1,6 @@
 //! Draw on the clicked support, without placing a block in the adjacent cell.
 //! Coordinates, dimension and revision belong to the server's edit session.
+use crate::stroke::Style;
 use crate::{Deed, MOD_ID, Pos, distance, editor, lock, ours, queue, say, sound, symbols::MASKS};
 use mod_api::*;
 use std::collections::{HashMap, HashSet};
@@ -175,20 +176,40 @@ impl Page {
             0,
         );
     }
-    pub fn runs(&self, mut visit: impl FnMut(usize, usize, usize, u8)) {
-        let w = self.size().0;
+    pub fn runs(&self, style: Style, mut visit: impl FnMut(usize, usize, usize, u8, [usize; 4])) {
+        let (w, h) = self.size();
+        // Adjacent pigments share an edge. Only bare substrate wears through.
+        let edges = |x: usize, y: usize| {
+            if style != Style::Soft {
+                return 0;
+            }
+            let i = y * w + x;
+            let p = &self.pixels;
+            u8::from(x == 0 || p[i - 1] == 0)
+                | u8::from(x + 1 == w || p[i + 1] == 0) << 1
+                | u8::from(y == 0 || p[i - w] == 0) << 2
+                | u8::from(y + 1 == h || p[i + w] == 0) << 3
+        };
         for (y, row) in self.pixels.chunks_exact(w).enumerate() {
             let mut x = 0;
             while x < w {
                 let start = x;
                 let c = row[x];
                 x += 1;
-                while x < w && row[x] == c {
+                if c == 0 {
+                    continue;
+                }
+                let mask = edges(start, y);
+                while x < w && row[x] == c && edges(x, y) == mask {
                     x += 1
                 }
-                if c != 0 {
-                    visit(start, y, x - start, c)
-                }
+                visit(
+                    start,
+                    y,
+                    x - start,
+                    c,
+                    style.source(start, y, x - start, mask),
+                );
             }
         }
     }
@@ -622,7 +643,7 @@ fn light_cell(site: &Surface) -> Pos {
         std::array::from_fn(|i| site.pos[i] + n[i])
     }
 }
-fn geometry(m: &Mark, alpha: u8, light: u8) -> Vec<PipelineQuad> {
+fn geometry(m: &Mark, alpha: u8, light: u8, style: Style) -> Vec<PipelineQuad> {
     let mut quads = vec![];
     let (w, h) = m.page.size();
     let mut rect = |x: usize, y: usize, width: usize, height: usize, col, uv| {
@@ -648,19 +669,20 @@ fn geometry(m: &Mark, alpha: u8, light: u8) -> Vec<PipelineQuad> {
             );
         }
     }
-    m.page.runs(|x, y, len, c| {
+    m.page.runs(style, |x, y, len, c, src| {
         rect(
             x,
             y,
             len,
             1,
             pigment(c, alpha, light),
-            crate::grain::uv(x, y, len, 1),
+            crate::stroke::uv(src),
         )
     });
     quads
 }
 struct Visible {
+    style: Style,
     alpha: u8,
     light: u8,
     mark: Mark,
@@ -680,6 +702,7 @@ pub fn client(h: &dyn ClientHost) {
         return;
     };
     let alpha = opacity(h);
+    let style = Style::read(h);
     let darken = level.get_sky_darken(h).unwrap_or(0);
     let mut next = Vec::new();
     let mut prev = lock(&VISIBLE);
@@ -692,16 +715,17 @@ pub fn client(h: &dyn ClientHost) {
             let block = level.brightness(h, LightLayer::Block, cell).unwrap_or(0);
             let sky = level.brightness(h, LightLayer::Sky, cell).unwrap_or(0);
             let light = block.max(sky - darken).clamp(0, 15) as u8;
-            let old = prev
-                .iter()
-                .position(|v| v.light == light && v.alpha == alpha && v.mark == *m);
+            let old = prev.iter().position(|v| {
+                v.style == style && v.light == light && v.alpha == alpha && v.mark == *m
+            });
             next.push(match old {
                 Some(i) => prev.swap_remove(i),
                 None => Visible {
                     mark: m.clone(),
                     light,
                     alpha,
-                    quads: geometry(m, alpha, light),
+                    style,
+                    quads: geometry(m, alpha, light, style),
                 },
             })
         }
@@ -714,7 +738,7 @@ pub fn client(h: &dyn ClientHost) {
 }
 pub fn draw(h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
     let Some(cam) = h.camera() else { return };
-    let pipeline = crate::grain::pipeline(h);
+    let pipeline = crate::stroke::pipeline(h);
     let mut plain = Vec::new();
     for v in lock(&VISIBLE).iter() {
         let s = &v.mark.site;
@@ -797,7 +821,7 @@ mod tests {
         m.page = Page::blank(3, 5);
         m.page.stamp(2, 0);
         m.site.kind = 3;
-        let quads = geometry(&m, 204, 9);
+        let quads = geometry(&m, 204, 9, Style::Soft);
         assert!(
             quads[..6]
                 .iter()
@@ -806,6 +830,16 @@ mod tests {
         assert!(quads[6..].iter().all(|q| q.uv[0][0] >= 0.));
         assert!(quads[6..].iter().all(|q| q.color >> 24 == 204));
         assert_eq!(light_cell(&m.site), m.site.pos);
+    }
+    #[test]
+    fn no_seams_inside_a_multicolor_line() {
+        let mut page = Page::blank(3, 1);
+        page.pixels[..6].copy_from_slice(&[1, 1, 1, 2, 2, 2]);
+        let mut spans = Vec::new();
+        page.runs(Style::Soft, |_, _, n, c, src| spans.push((n, c, src)));
+        assert_eq!(spans.len(), 4);
+        assert_eq!(spans[1], (2, 1, Style::Soft.source(1, 0, 2, 12)));
+        assert_eq!(spans[2], (2, 2, Style::Soft.source(3, 0, 2, 12)));
     }
     #[test]
     fn sample_light_outside_each_block_face() {
@@ -827,7 +861,7 @@ mod tests {
         let wire = encode_payload(&m.page, 4096).unwrap();
         assert_eq!(decode_payload::<Page>(&wire).unwrap(), m.page);
         assert!(decode_payload::<Page>(&wire[1..]).is_err());
-        assert!(geometry(&m, 204, 15).len() > 6);
+        assert!(geometry(&m, 204, 15, Style::Soft).len() > 6);
         let [x, y, z] = point(&m.site, 0.5, 0.5);
         assert_eq!((x, y), (-0.625, 50.5625));
         assert!((z + 16.247).abs() < 0.00001);

@@ -10,7 +10,7 @@ use std::sync::Mutex;
 type Rect = [f32; 4];
 type Point = [f32; 2];
 
-pub fn settings() -> [SettingSpec; 5] {
+pub fn settings() -> [SettingSpec; 6] {
     let label = |key| format!("setting.trailbound.{key}");
     [
         SettingSpec::choice(
@@ -32,6 +32,12 @@ pub fn settings() -> [SettingSpec; 5] {
             100.,
             5.,
             chalk::DEFAULT_OPACITY,
+        ),
+        SettingSpec::choice(
+            "stroke",
+            label("stroke"),
+            ["soft", "smooth", "grain"].map(label),
+            0,
         ),
         SettingSpec::toggle("grid", label("grid"), false),
         SettingSpec::toggle("hints", label("hints"), true),
@@ -238,7 +244,7 @@ pub fn tick(h: &mut dyn ClientHost) {
         && h.mod_screen() != Some(MOD_ID)
         && h.mod_screen_open(MOD_ID)
     {
-        crate::grain::prepare_editor(h);
+        crate::stroke::prepare_editor(h);
         let mut board = Board::new(p, Options::read(h));
         if let Some(player) = h.local_player() {
             board.inks = chalk::carried_inks(h, player, board.ink);
@@ -411,21 +417,20 @@ pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) {
     header(host, d, &mut b, mouse);
     surface(d, b.layout.pad, b.page.kind >= 3);
     let alpha = chalk::opacity(host);
-    b.page.runs(|u, v, n, c| {
-        crate::grain::preview(
-            d,
-            u,
-            v,
-            n,
-            [
-                x + u as f32 * unit,
-                y + v as f32 * unit,
-                n as f32 * unit,
-                unit,
-            ],
-            chalk::pigment(c, alpha, 15),
-        )
-    });
+    b.page
+        .runs(crate::stroke::Style::read(host), |u, v, n, c, src| {
+            crate::stroke::preview(
+                d,
+                src,
+                [
+                    x + u as f32 * unit,
+                    y + v as f32 * unit,
+                    n as f32 * unit,
+                    unit,
+                ],
+                chalk::pigment(c, alpha, 15),
+            )
+        });
     if b.options.grid && unit >= 2. {
         for u in 1..w {
             d.fill([x + u as f32 * unit, y, 1., ph], 0x37000000);

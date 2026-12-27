@@ -75,5 +75,9 @@
   "itemGroup.trailbound.gear": "Trailbound",
   "key.categories.trailbound": "Trailbound",
   "message.trailbound.empty": "Empty your main hand first",
-  "message.trailbound.full": "This chunk already has 64 chalk marks"
+  "message.trailbound.full": "This chunk already has 64 chalk marks",
+  "setting.trailbound.stroke": "Chalk stroke",
+  "setting.trailbound.soft": "Soft edges",
+  "setting.trailbound.smooth": "Smooth",
+  "setting.trailbound.grain": "Grainy"
 }

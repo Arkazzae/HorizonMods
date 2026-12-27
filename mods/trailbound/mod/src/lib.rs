@@ -3,9 +3,9 @@ mod bag;
 mod beds;
 mod chalk;
 mod editor;
-mod grain;
 mod packs;
 mod signals;
+mod stroke;
 mod symbols;
 
 use mod_api::*;
@@ -297,7 +297,7 @@ impl Hooks for Trailbound {
         _: &RegistrationContext,
         e: &mut RegisterRenderPipelinesEvent<'_>,
     ) {
-        grain::register(e);
+        stroke::register(e);
     }
     fn submit_custom_geometry(&self, h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
         chalk::draw(h, e)
