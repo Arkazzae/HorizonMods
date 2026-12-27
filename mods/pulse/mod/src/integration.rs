@@ -61,7 +61,7 @@ pub fn near_budget(
 // when the batch starts by alternating between nearby columns.
 pub fn observe_columns(
     edits: impl ExactSizeIterator<Item = (i32, i32)> + Clone,
-    mut observe: impl FnMut((i32, i32)),
+    observe: impl FnMut((i32, i32)),
 ) {
     let columns = edits.map(|(x, z)| (x >> 4, z >> 4));
     let local = columns.len() >= 64 && {
@@ -77,19 +77,17 @@ pub fn observe_columns(
         // cause an extra lookup in Horizon's set. The sentinel is outside
         // the range of a block coordinate shifted by four.
         let mut recent = [(i32::MIN, 0); 64];
-        for key in columns {
-            let slot = (key.0 as usize & 7) | ((key.1 as usize & 7) << 3);
-            if std::mem::replace(&mut recent[slot], key) != key {
-                observe(key);
-            }
-        }
+        columns
+            .filter(move |&key| {
+                let slot = (key.0 as usize & 7) | ((key.1 as usize & 7) << 3);
+                std::mem::replace(&mut recent[slot], key) != key
+            })
+            .for_each(observe);
     } else {
         let mut previous = None;
-        for key in columns {
-            if previous.replace(key) != Some(key) {
-                observe(key);
-            }
-        }
+        columns
+            .filter(move |&key| previous.replace(key) != Some(key))
+            .for_each(observe);
     }
 }
 
@@ -249,6 +247,31 @@ mod tests {
         assert_eq!(got.len(), 64 + collisions.len());
         assert_eq!(&got[64..], &collisions.map(|(x, z)| (x >> 4, z >> 4)));
     }
+    #[test]
+    fn clustered_filter_keeps_first_visits_across_the_batch_threshold() {
+        for len in [0, 1, 63, 64, 65, 4096] {
+            let inputs: Vec<_> = (0..len)
+                .map(|i| {
+                    if i < 16 {
+                        (i % 3 * 16, -16)
+                    } else {
+                        (i % 29 * 128 - 256, i % 23 * -16)
+                    }
+                })
+                .collect();
+            let first_visits = |keys: Vec<(i32, i32)>| {
+                let mut seen = std::collections::BTreeSet::new();
+                keys.into_iter()
+                    .filter(|&key| seen.insert(key))
+                    .collect::<Vec<_>>()
+            };
+            let expected = inputs.iter().map(|&(x, z)| (x >> 4, z >> 4)).collect();
+            let mut observed = vec![];
+            observe_columns(inputs.into_iter(), |key| observed.push(key));
+            assert_eq!(first_visits(observed), first_visits(expected));
+        }
+    }
+
     #[test]
     fn gpu_results_and_weather_are_scoped_to_the_current_pack() {
         let passes = vec![
