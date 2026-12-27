@@ -207,41 +207,55 @@ fn sky_access(start: vec3<i32>, old: vec3<i32>, mask: u32) -> f32 {
     return max(smoothstep(3.0, 9.0, f32(roof)), spread);
 }
 
-// Propagate the missing RGB through connected air. Keep the brightest
-// path for range, but average hues so two windows can light the same wall.
-fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec3<f32>, access: f32) -> vec3<f32> {
+// A beam carries the dye of the cells it crosses. A diffuse cast
+// also depends on how much of the room each window lights.
+fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec3<f32>, access: f32, visible: f32) -> vec3<f32> {
     var seed = beam;
     let pane = stained(id);
-    // Unfiltered open sky dominates any tint outside the window.
-    if !pane && access >= 1.0 && all(seed == vec3<f32>(0.0)) { return seed; }
     var strongest = 0.0;
     var weight = 0.0;
     var sum = vec3<f32>(0.0);
+    var energy = 0.0;
+    var opening = 0.0;
     for (var axis = 0u; axis < 3u; axis++) {
         for (var side = -1; side <= 1; side += 2) {
             var step = vec3<i32>(0);
             step[axis] = side;
             let at = old + step;
             if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(40)) { continue; }
-            let area = open_face(mask, occupancy(block_at(start + step)), axis, side);
+            let neighbour = block_at(start + step);
+            let area = open_face(mask, occupancy(neighbour), axis, side);
             if area <= 0.0 { continue; }
-            // A side window admits diffuse sky even with the sun overhead.
-            if pane {
-                let outside = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1000), 0).a;
-                seed = max(seed, (1.0 - GLASS_TINT[id - M_STAINED]) * outside * area);
+            // A side window has glass or a frame along its width.
+            // A free-standing post next to a skylight only filters
+            // rays that actually hit it.
+            if pane && !stained(neighbour.material) {
+                let jamb = vec3<i32>(step.z, 0, step.x);
+                let lateral = axis != 1u && access < 1.0 &&
+                    (block_at(start + jamb).filled || block_at(start - jamb).filled);
+                if lateral || (axis == 1u && side > 0 && access >= 1.0) {
+                    let outside = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1000), 0).a;
+                    let sky = smoothstep(0.90, 1.0, outside);
+                    seed = max(seed, (1.0 - GLASS_TINT[id - M_STAINED]) * sky * area);
+                }
             }
             let incoming = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1200), 0).rgb * area;
             let power = max(incoming.r, max(incoming.g, incoming.b));
             sum += incoming * power;
             weight += power * power;
             strongest = max(strongest, power);
+            energy += power;
+            opening += area;
         }
     }
-    let spread = sum * (strongest / max(weight, 0.0001));
-    if any(seed > vec3<f32>(0.0)) && strongest > 0.0 {
-        return mix(seed, spread, 0.74);
-    }
-    return max(seed, spread * 0.92);
+    // A wide window supplies several neighbours. Let one narrow ray
+    // retain its own hue without spreading at full strength in all directions.
+    let range = mix(strongest, energy / max(1.0, opening), 0.32);
+    let spread = sum * (range / max(weight, 0.0001));
+    // Fade a grazing ray into the surrounding colour as the sun moves.
+    let unlit = spread * mix(0.94, 0.62, visible * access);
+    let lit = mix(seed, spread, 0.67 * smoothstep(0.0, 0.1, strongest));
+    return mix(unlit, lit, smoothstep(0.0, 0.25, max(seed.r, max(seed.g, seed.b))));
 }
 
 fn compute(input: ComputeInput) {
@@ -306,7 +320,7 @@ fn compute(input: ComputeInput) {
                 visible = ray.a;
                 sky = (1.0 - ray.rgb) * visible;
             }
-            let loss = glass_scatter(start, old, mask, first.material, sky, access);
+            let loss = glass_scatter(start, old, mask, first.material, sky, access, visible);
             scatter = vec4<f32>(loss, visible);
         }
     }

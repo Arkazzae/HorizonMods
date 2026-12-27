@@ -381,7 +381,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
             // Blocked rays carry no colour. Normalise by the open
             // fraction to keep a white rim out of the penumbra.
             let loss = sky.rgb * colored_lamps / max(glass.a, 0.001);
-            beam -= mix(scattered, loss, 0.32 * smoothstep(0.0, 0.4, glass.a));
+            beam -= mix(scattered, loss, 0.27 * smoothstep(0.0, 0.6, glass.a));
         }
     }
     // Light scattered from the floor can reach a corner that sees

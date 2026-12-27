@@ -946,6 +946,47 @@ room should pick up red only after the partition disappears.
 Run `python3 mods/skyreach/shaders/tools/check_glass_room.py /path/to/shots`
 with ray tracing on and off.
 
+#### Narrow windows and moving sunlight
+
+The shader keeps the direct beam and diffuse cast separate. More open
+faces let in more light. Direct skylight dilutes the cast in uncovered
+areas. For side lighting, the grid looks for sky outside the pane and a
+frame or another block along its width. This is an approximation for
+free-standing glass and unusual window shapes.
+
+Use the white room above at noon with camera pose
+`0.5 174 -5 0 0 --fov 70`. Restore all walls and the solid roof, then
+clear the interior. Wait two seconds per shot. Start with a single
+`setblock 0 177 1 minecraft:red_stained_glass` for `hole.png`.
+
+1. Run `fill -3 177 -1 3 177 4 minecraft:red_stained_glass` for
+   `large.png`. Add a blue layer with
+   `fill -3 178 -1 3 178 4 minecraft:blue_stained_glass` for `stack.png`.
+   Replace the upper layer with air.
+2. Run `fill -3 177 -1 -1 177 4 minecraft:blue_stained_glass`.
+   Save `slant.png` at time 7600 and `low.png` at 8200.
+3. Return to time 6000. For X from -3 to 3, run
+   `fill X 177 -1 X 177 4 minecraft:<colour>_stained_glass`
+   with blue at even X and red at odd X. Save `floor.png` at camera
+   pose `0.5 175 -4 0 43 --fov 70`. Return to the original pose.
+4. Restore the clear skylight with `fill -3 177 -1 3 177 4 minecraft:glass`.
+   Run `fill 4 171 2 4 172 2 minecraft:red_stained_glass` for `decor.png`.
+   Replace the post with air for `again.png`.
+5. Build three pillars and save `columns.png`.
+
+```mcfunction
+fill -6 177 -5 6 177 6 minecraft:white_concrete
+fill -5 177 0 -3 177 5 minecraft:lime_stained_glass
+fill -1 177 0 1 177 5 minecraft:red_stained_glass
+fill 3 177 0 5 177 5 minecraft:blue_stained_glass
+fill -4 171 3 -4 175 3 minecraft:white_concrete
+fill 0 171 3 0 175 3 minecraft:white_concrete
+fill 4 171 3 4 175 3 minecraft:white_concrete
+```
+
+Run `python3 mods/skyreach/shaders/tools/check_apertures.py /path/to/shots`
+on both sets of captures.
+
 ### Daylight in a tunnel
 
 The local grid looks up to eight blocks above each cell to estimate
