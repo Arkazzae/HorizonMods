@@ -1,6 +1,6 @@
 # ![Friends & Foes](../../docs/banners/friendsandfoes.png)
 
-Find penguins on sea ice and dive with narwhals. This standalone mod adds 19 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
+Find penguins on sea ice and dive with narwhals. This standalone mod adds 18 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
 
 ![Two penguins facing each other beside a seal on the sea ice](../../docs/friendsandfoes.webp)
 
@@ -10,11 +10,11 @@ Find penguins on sea ice and dive with narwhals. This standalone mod adds 19 cre
 
 Install `dist/friendsandfoes.hmod` on the host and all clients. Use the same version on both sides. Creative has one spawn egg for each standalone species under **Friends & Foes**. For a quick check, run `/summon friendsandfoes:penguin` on land or `/summon friendsandfoes:narwhal` in water.
 
-For worlds made with the previous mod ID, read the [upgrade notes](../../README.md#upgrading-from-the-christmas-builds).
+Worlds made with the old `christmasfriends` mod ID do not migrate. Keep them on their original build.
 
 ### Playing without companion mods
 
-The single package includes 19 species, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
+The single package includes 18 species and the Glow Bud, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
 
 ## Raising animals and using equipment
 
@@ -37,9 +37,9 @@ The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each 
 ## Field techniques
 
 - **Ice and snow.** Throw a frost charge, or fire it from a dispenser, at exposed source water. A strip up to three blocks wide and five long freezes for 15 seconds. The ice can also melt naturally. Block a Frostbite shot with a shield to send a freezing shot along your aim. Wicked snowmen leave snow on exposed solid blocks in cold areas.
-- **Cave ambushes.** The Icicle Lurker now lives in [Deepwild](../deepwild). A vine snatcher reaches up to two blocks from its stem. It catches your head with four tendrils, pulls you towards its jaws and bites twice. Step out of reach before contact, block the catch with a shield or shear the extended vines to escape and collect two vines. Place a rope on a block face and click the rope with another length to extend it downward.
+- **Caves.** The Icicle Lurker now lives in [Deepwild](../deepwild). Place a rope on a block face and click the rope with another length to extend it downward.
 - **Sound.** Use a goat horn near echo bats underground to make them search for an opening. An echo horn works without a bat. It sounds a reply from a nearby dark opening within 24 blocks and recharges in 30 seconds. A snowball hitting a wall draws the Quiet One away. Use silent wraps while wearing boots to muffle the next 128 steps. Landing and breaking blocks still make noise.
-- **Chitin and venom.** Shear a ceiling molt left after a successful centipede ambush. Wear centipede boots and hold jump against a wall to climb up to five blocks before landing. Each block costs one durability. One plate repairs 64 durability at an anvil. Block a scorpion with your shield and use shears within three seconds to harvest its stinger. It grows back in five minutes. Poison arrows work in bows, crossbows and dispensers and apply Poison I for five seconds.
+- **Chitin and venom.** Shear a ceiling molt left after a successful centipede ambush. Wear centipede boots and hold jump against a wall to climb up to five blocks before landing. Each block costs one durability. One plate repairs 64 durability at an anvil. The boots take the same enchantments as other boots. Block a scorpion with your shield and use shears within three seconds to harvest its stinger. It grows back in five minutes. Poison arrows work in bows, crossbows and dispensers and apply Poison I for five seconds.
 - **Water.** Use a water bucket on a jellyfish and release it by clicking a block face beside water or empty space. The bucket preserves the jellyfish’s color. Jellyfish slow nearby drowned. Feed a swimming narwhal raw salmon to ride for a minute. Look in the direction you want to swim. When your air runs low it rises and can break regular ice.
 - **Heat.** A sulfur salamander shot hitting the front of an unlit furnace provides 200 ticks of fuel. Extra hits while it burns do not stack.
 
@@ -52,7 +52,7 @@ Natural encounters use loaded terrain around players, respect the mob spawning g
 | Frozen and deep frozen oceans, snowy beach | Penguins on ice by day and seals on the shore |
 | Snowy plains, snowy slopes, grove, snowy taiga and ice spikes | Muskoxen on open snow, ptarmigans near spruce, wicked snowmen at night and Frostbite beneath tall ice spikes |
 | Flower forest, meadow and cherry grove | Candle bees around beehives with a lit candle nearby |
-| Lush caves | Four-armed vine snatchers hang near vines or grow three blocks tall on moss |
+| Lush caves | [Glow Buds](#glow-bud) on moss near cave vines, one within 96 blocks every three days |
 | Dripstone caves and deep dark | Echo bats in unlit chambers, sulfur salamanders near lava below Y 0 and the Quiet One on sculk outside ancient cities |
 | Deep frozen ocean | Narwhals below ice |
 | Warm ocean | Jellyfish around coral |
@@ -71,13 +71,21 @@ Feeding heals two hearts. Each animal needs a minute before feeding again.
 | Muskox | Wheat | Brown wool |
 | Ptarmigan | Wheat seeds | Egg |
 | Candle bee | Dandelion, poppy or sunflower | Honeycomb |
-| Penguin or seal | Raw cod or salmon | — |
+| Penguin or seal | Raw cod, salmon or any raw Angler fish | — |
 | Capybara | Melon slice | — |
 | Fennec | Raw rabbit | — |
 | Raptor hatchling or tame adult | Raw chicken | — |
 | Thieving monkey | Apple or cocoa beans | Returns a stolen item if carrying one |
 
 A monkey may take one common item from a stack. If it is carrying an item, it trades it back for food instead of healing. It waits a minute before it can steal again, even if you leave the area and return.
+
+## Glow Bud
+
+![An orange flower on the moss, open, with a golden heart](../../docs/friendsandfoes-glow-bud.webp)
+
+A pointed flower bud with glow berries dangling over it. Use it with your hand and it opens. It drops glow berries and a treasure, such as amethyst, emeralds, gold or, with luck, a diamond, an echo shard or a golden apple. It shuts again after a day and from then on holds only berries. Hurt it and it wilts without its treasure.
+
+Try it with `/summon friendsandfoes:glow_bud` on moss. A sprout needs about three seconds to grow.
 
 ## Giant centipede
 
@@ -95,7 +103,7 @@ With [Furniture & Decor](../furnitureanddecor), about one in eight treasure pres
 
 ### Fish
 
-Install [Angler](../angler) alongside this mod to lure and feed penguins and seals with silver herring, vendace, blind fish or glowing fish. The held stack determines which additional foods are available. No bridge is needed. Angler owns all five fish species, their models, eggs, sounds, drops and the fishing album.
+Install [Angler](../angler) alongside this mod to lure and feed penguins and seals with any of its raw fish. The held stack determines which additional foods are available. No bridge is needed. Angler owns the fish, their models, eggs, sounds, drops and the fishing album.
 
 **Earlier development builds** registered those fish under a different namespace. Back up test worlds before upgrading. Existing fish entities, eggs and item stacks have no automatic ID conversion. Album and leaderboard indices are preserved.
 
@@ -112,6 +120,11 @@ from the entity definitions and builds the Rust roster. Each standalone
 species also gets a spawn egg. Supply its icon as
 `mod/assets/friendsandfoes/textures/item/<id>_spawn_egg.png`.
 The biting present appears only through the gift interaction.
+
+The Glow Bud has a generator of its own. Edit
+[glow_bud.mjs](design/glow_bud.mjs) and run it with Node.js to rebuild
+its model, textures and clips. [stalk.rs](mod/src/stalk.rs) lays its
+neck and vines along curves while the game runs.
 
 For new equipment, add an entry to `kit` in [gear.mjs](design/gear.mjs)
 and its artwork and Polish name in [sprites.json](design/sprites.json).

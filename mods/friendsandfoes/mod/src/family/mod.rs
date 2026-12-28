@@ -50,6 +50,11 @@ fn block_id(h: &dyn Host, l: LevelRef, at: Pos) -> String {
         .map(|id| id.id(h).to_string())
         .unwrap_or_default()
 }
+/// Goes by the game's tag, which other mods extend with their own ice.
+pub fn ice(h: &dyn Host, l: LevelRef, at: Pos) -> bool {
+    l.block(h, at)
+        .is_some_and(|b| h.block_in_tag(b, "minecraft:ice") == Some(true))
+}
 fn change(h: World, l: LevelRef, at: Pos, id: &str) -> bool {
     let Some(state) = h.block_state_id(id) else {
         return false;
@@ -151,13 +156,7 @@ fn breed(name: &str, food: &str, tamed: bool) -> bool {
 fn suitable(h: &dyn Host, l: LevelRef, name: &str, at: Pos) -> bool {
     let ground = shift(at, 0, -1, 0);
     match name {
-        "penguin" => matches!(
-            block_id(h, l, ground).as_str(),
-            "minecraft:ice"
-                | "minecraft:packed_ice"
-                | "minecraft:blue_ice"
-                | "minecraft:frosted_ice"
-        ),
+        "penguin" => ice(h, l, ground),
         "seal" => {
             block_id(h, l, at) != "minecraft:water"
                 && work::find(h, l, at, 4, -2..=0, |b| b == "minecraft:water").is_some()

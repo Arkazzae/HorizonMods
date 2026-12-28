@@ -1,47 +1,13 @@
 use super::*;
 const NEST: &str = "friendsandfoes:raptor_nest";
 const DAY: i64 = 24000;
-static INCUBATING: AttachmentType<Vec<(Pos, i64)>> = AttachmentType {
+static INCUBATING: AttachmentType<crate::places::Places> = AttachmentType {
     namespace: MOD_ID,
     name: "nests",
     default: Vec::new,
     copy_on_death: false,
     sync: false,
-    codec: Some(AttachmentCodec {
-        encode: |all| {
-            Ok(Compound::from([(
-                "eggs".into(),
-                Tag::List(
-                    all.iter()
-                        .flat_map(|&([x, y, z], t)| {
-                            [
-                                Tag::Long(x as i64),
-                                Tag::Long(y as i64),
-                                Tag::Long(z as i64),
-                                Tag::Long(t),
-                            ]
-                        })
-                        .collect(),
-                ),
-            )]))
-        },
-        decode: |data| {
-            let Some(Tag::List(vals)) = data.get(&"eggs".into()) else {
-                return Err(AttachmentError::Decode);
-            };
-            if vals.len() % 4 != 0 {
-                return Err(AttachmentError::Decode);
-            }
-            vals.chunks_exact(4)
-                .map(|row| {
-                    let [Tag::Long(x), Tag::Long(y), Tag::Long(z), Tag::Long(t)] = row else {
-                        return Err(AttachmentError::Decode);
-                    };
-                    Ok(([*x as i32, *y as i32, *z as i32], *t))
-                })
-                .collect()
-        },
-    }),
+    codec: Some(crate::places::CODEC),
 };
 pub fn wild_nest(h: World, l: LevelRef, at: Point) {
     if !work::grief(h, l) {

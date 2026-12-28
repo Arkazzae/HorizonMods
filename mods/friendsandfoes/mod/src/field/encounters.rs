@@ -3,7 +3,6 @@ const SHELL: &str = "friendsandfoes:centipede_molt";
 const BUCKET: &str = "friendsandfoes:jellyfish_bucket";
 const STING: &str = "cff_sting_";
 const CAUGHT: &str = "cff_caught_";
-const CUT: &str = "cff_cut_";
 const RIDE: &str = "cff_swim_";
 const DIRECT: &str = "cff_direct_";
 
@@ -178,10 +177,7 @@ pub fn release(
 
 pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<InteractionResult> {
     let k = Kind::from(event.kind)?;
-    if !matches!(
-        k.name(),
-        "jellyfish" | "narwhal" | "scorpion" | "vine_snatcher"
-    ) {
+    if !matches!(k.name(), "jellyfish" | "narwhal" | "scorpion") {
         return None;
     }
     let e = h.entity(event.entity as u32)?;
@@ -233,17 +229,6 @@ pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<Interaction
             write(h, e, STING, now + 6000);
             write(h, e, CAUGHT, 0);
             wear(h, p, event.hand);
-        }
-        ("vine_snatcher", "minecraft:shears")
-            if read(&tags, CUT) <= now && read(&tags, "cff_grab_") > now =>
-        {
-            give(h, e, "minecraft:vine", 2)?;
-            write(h, e, CUT, now + 200);
-            if let Some(effect) = h.effect_key("minecraft:slowness") {
-                hand.remove_effect(h, effect);
-            }
-            wear(h, p, event.hand);
-            animate(h, e, "hide", now);
         }
         _ => return None,
     }
@@ -299,7 +284,6 @@ pub fn step(
             | "narwhal"
             | "quiet_one"
             | "echo_bat"
-            | "vine_snatcher"
             | "scorpion"
     ) {
         return false;
@@ -330,7 +314,6 @@ pub fn step(
             }
         }
         "scorpion" if read(&tags, CAUGHT) > now => return true,
-        "vine_snatcher" if read(&tags, CUT) > now => return true,
         _ => {}
     }
     false

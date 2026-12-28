@@ -3,7 +3,7 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError},
 };
 
 use crate::MOD_ID;
@@ -44,8 +44,8 @@ pub struct Look {
     /// Empty: the first look of the model.
     pub skin: String,
     pub rooted: bool,
-    /// Optional target eye offset in 1/32 blocks, relative to the mob origin.
-    pub grip: Option<[i32; 3]>,
+    /// The entity it hunts. A mob with [`Limbs`] reaches for its eyes.
+    pub prey: Option<u32>,
     pub crawl: Option<crate::surface::Crawl>,
     /// Options of the model that are on. `None`: as the model comes.
     pub wears: Option<Vec<String>>,
@@ -71,8 +71,8 @@ impl Look {
             ("rooted".into(), Tag::Byte(self.rooted as i8)),
             ("skin".into(), Tag::String(self.skin.as_str().into())),
         ]);
-        if let Some(eye) = self.grip {
-            data.insert("grip".into(), Tag::IntArray(eye.to_vec()));
+        if let Some(prey) = self.prey {
+            data.insert("prey".into(), Tag::Int(prey as i32));
         }
         if let Some(route) = self.crawl {
             let mut fields = vec![route.dir as i32, route.side as i32];
@@ -118,12 +118,8 @@ impl Look {
                 }
                 _ => None,
             },
-            grip: match data.get(&"grip".into()) {
-                Some(Tag::IntArray(v))
-                    if v.len() == 3 && v.iter().all(|n| (-128..=128).contains(n)) =>
-                {
-                    Some([v[0], v[1], v[2]])
-                }
+            prey: match data.get(&"prey".into()) {
+                Some(Tag::Int(id)) => u32::try_from(*id).ok(),
                 _ => None,
             },
             rooted: matches!(data.get(&"rooted".into()), Some(Tag::Byte(1))),
@@ -153,6 +149,36 @@ pub fn look(
     }
 }
 
+/// Bones that a mod lays by itself on top of the clips, because they reach for somebody.
+/// A mob that has them turns its limbs and not its body.
+pub trait Limbs: Send {
+    fn place(&mut self, frame: &Frame<'_>, poses: &mut [Pose]);
+}
+
+/// What [`Limbs`] know about the picture that is being drawn.
+#[allow(dead_code)]
+pub struct Frame<'a> {
+    pub clip: &'a str,
+    /// Ticks since the clip began, on a clock of the mob's own, and since the last frame.
+    pub age: f32,
+    pub now: f32,
+    pub dt: f32,
+    pub rooted: bool,
+    /// The eyes of its prey in the space of the model.
+    pub prey: Option<[f32; 3]>,
+    /// The camera looks out of those eyes.
+    pub own: bool,
+}
+
+type MakeLimbs = fn(&'static Model) -> Option<Box<dyn Limbs>>;
+static LIMBS: OnceLock<MakeLimbs> = OnceLock::new();
+
+/// Says which models have limbs. Belongs to `client_setup`.
+#[allow(dead_code)]
+pub fn limbs(make: MakeLimbs) {
+    let _ = LIMBS.set(make);
+}
+
 /// Everything the client keeps between frames.
 #[derive(Default)]
 struct Stage {
@@ -160,6 +186,10 @@ struct Stage {
     clips: HashMap<&'static str, Vec<Moves>>,
     looks: HashMap<u32, Look>,
     acts: HashMap<u32, Act>,
+    /// The eyes of everybody who is hunted, a tick ago and now.
+    eyes: HashMap<u32, [[f64; 3]; 2]>,
+    /// The player whose eyes the camera is in.
+    own: Option<u32>,
 }
 
 /// What a clip does with the bones: index of the bone and its channels.
@@ -179,6 +209,9 @@ struct Act {
     walked: f32,
     /// The model it is drawn as. A mob of many forms changes it.
     model: &'static str,
+    limbs: Option<Box<dyn Limbs>>,
+    /// When it was drawn for the first time.
+    born: f64,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -245,10 +278,31 @@ pub fn client_tick(host: &dyn ClientHost) {
             }
         }
     }
+    let hunted: Vec<_> = stage.looks.values().filter_map(|look| look.prey).collect();
+    let eyes = hunted
+        .into_iter()
+        .filter_map(|id| {
+            let now = host.entity(id)?.eye_position(host)?;
+            Some((id, [stage.eyes.get(&id).map_or(now, |eye| eye[1]), now]))
+        })
+        .collect();
+    stage.eyes = eyes;
+    stage.own = host
+        .local_player()
+        .filter(|_| host.camera_type().is_first_person())
+        .map(|player| player.entity().id());
     let newest = stage.acts.values().map(|act| act.drawn).fold(0.0, f64::max);
     stage
         .acts
         .retain(|_, act| (newest - act.drawn).abs() < FORGET);
+}
+
+/// Who hunts this entity, and what the hunter does.
+#[allow(dead_code)]
+pub fn hunter(prey: u32) -> Option<(u32, Look)> {
+    let stage = stage();
+    let mut hunters = stage.looks.iter().filter(|(_, look)| look.prey == Some(prey));
+    hunters.next().map(|(id, look)| (*id, look.clone()))
 }
 
 /// Belongs to `register_entity_renderers`.
@@ -422,10 +476,38 @@ impl EntityRenderer for MobRenderer {
                 pose.turn[2] = bend * angle.sin();
             }
         }
-        let yaw = crawl.map_or(act.yaw, |r| r.yaw());
-        pose_grip(model, &mut poses, look, ticks, yaw);
-        let tilt = [act.pitch, act.bank];
+        let mut yaw = crawl.map_or(act.yaw, |r| r.yaw());
         let size = living.map_or(1.0, |l| l.scale * l.age_scale * self.size);
+        if let Some(limbs) = &mut act.limbs {
+            yaw = (entity.id.wrapping_mul(97) % 360) as f32;
+            let prey = look.and_then(|look| look.prey);
+            let place = draw.entity_transform().map(|tr| tr.position_at(entity.partial));
+            let eyes = prey.and_then(|id| stage.eyes.get(&id)).zip(place);
+            let frame = Frame {
+                clip: model.clips[part.clip].name,
+                age: match part.time {
+                    Time::Since(tick) => (ticks - tick as f64).max(0.) as f32,
+                    Time::At(second) => second * TICKS_PER_SECOND,
+                    Time::Steps => 0.,
+                },
+                // Two of them side by side don't move in step.
+                now: (ticks - act.born) as f32 + (entity.id % 97) as f32 * 13.,
+                dt,
+                rooted: look.is_some_and(|look| look.rooted),
+                prey: eyes.map(|([before, now], place)| {
+                    let to_model = 16. / (model.scale * size).max(0.01);
+                    let [x, y, z] = [0, 1, 2].map(|i| {
+                        let eye = before[i] + (now[i] - before[i]) * f64::from(entity.partial);
+                        (eye - place[i]) as f32 * to_model
+                    });
+                    let (sin, cos) = yaw.to_radians().sin_cos();
+                    [x * cos + z * sin, y, z * cos - x * sin]
+                }),
+                own: prey.is_some() && prey == stage.own,
+            };
+            limbs.place(&frame, &mut poses);
+        }
+        let tilt = [act.pitch, act.bank];
         let skin = look.and_then(|look| model.skin(&look.skin)).unwrap_or(0);
         let shown = model.shown(look.and_then(|look| look.wears.as_ref()).map_or(
             model.default_options(),
@@ -550,7 +632,7 @@ fn angle_delta(from: f32, to: f32) -> f32 {
 }
 
 impl Act {
-    fn new(model: &Model, now: Part, mob: u32, ticks: f64) -> Self {
+    fn new(model: &'static Model, now: Part, mob: u32, ticks: f64) -> Self {
         Self {
             now,
             before: Vec::new(),
@@ -561,6 +643,8 @@ impl Act {
             drawn: ticks,
             walked: (mob % 97) as f32,
             model: model.id,
+            limbs: LIMBS.get().and_then(|make| make(model)),
+            born: ticks,
         }
     }
 
@@ -854,62 +938,4 @@ fn multiply(a: u32, b: u32) -> u32 {
         .iter()
         .map(|shift| ((a >> shift & 255) * (b >> shift & 255) / 255) << shift)
         .sum()
-}
-
-// The root inverts the hanging version. Transform the synchronized eye position
-// into the plant's local space before aiming the four independent leaf tips.
-fn pose_grip(model: &Model, poses: &mut [Pose], look: Option<&Look>, ticks: f64, yaw: f32) {
-    if !matches!(model.id, "vine_snatcher" | "vine_snatcher_ground") {
-        return;
-    }
-    let Some(s) = look else { return };
-    let Some(eye) = s.grip else { return };
-    let age = (ticks - s.since as f64) as f32;
-    let mix = match s.clip.as_str() {
-        "grab" => ((age - 5.) / 10.).clamp(0., 1.),
-        "hold" => ((16. - age) / 4.).clamp(0., 1.),
-        _ => 0.,
-    };
-    if mix <= 0. {
-        return;
-    }
-    let [x, y, z] = eye.map(|n| n as f32 / 2.);
-    let (sin, cos) = yaw.to_radians().sin_cos();
-    let turn = if s.rooted { 1. } else { -1. };
-    let eye = [
-        (x * cos + z * sin) * turn,
-        (y - 24.) * turn + 24.,
-        z * cos - x * sin,
-    ];
-    for (i, (a, b)) in [
-        ("reach0", "wrap0"),
-        ("reach1", "wrap1"),
-        ("reach2", "wrap2"),
-        ("reach3", "wrap3"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let (Some(a), Some(b)) = (model.bone(a), model.bone(b)) else {
-            continue;
-        };
-        let [px, py, pz] = model.bones[a].pivot;
-        let sign = if i % 2 == 0 { 1. } else { -1. };
-        let (r, h, d) = if i < 2 {
-            (5.1, 0., 0.4)
-        } else {
-            (2.5, 1.3, 5.1)
-        };
-        let [dx, dy, dz] = [eye[0] + r * sign - px, eye[1] + h - py, eye[2] + d - pz];
-        let angles = [-dy.atan2(dx.hypot(dz)), dx.atan2(dz), 0.];
-        let length = 2. * (model.bones[b].pivot[2] - pz);
-        let extension = dy.hypot(dx.hypot(dz)) / length;
-        for (k, t) in angles.into_iter().enumerate() {
-            let angle = poses[a].turn[k];
-            let diff = t - angle;
-            poses[a].turn[k] += mix * diff.sin().atan2(diff.cos());
-            poses[b].turn[k] *= 1. - mix;
-        }
-        poses[a].size[2] += mix * (extension.clamp(0.03, 1.95) - 1.);
-    }
 }

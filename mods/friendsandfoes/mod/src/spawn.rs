@@ -91,9 +91,7 @@ fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(
         ("frostbite", "ice_spikes") if night => (1, 1),
         ("muskox", "snowy_plains" | "snowy_slopes") => (3, 5),
         ("ptarmigan", "grove" | "snowy_taiga") if day => (2, 4),
-        ("vine_snatcher", "lush_caves") => {
-            (1, 1)
-        }
+        ("glow_bud", "lush_caves") => (1, 1),
         ("echo_bat", "dripstone_caves") => (2, 4),
         ("quiet_one", "deep_dark") | ("sulfur_salamander", "dripstone_caves") => (1, 1),
         ("narwhal", "deep_frozen_ocean") => (1, 1),
@@ -113,6 +111,9 @@ impl Site<'_> {
             .block(self.h, p)
             .map(|k| k.id(self.h).to_string())
             .unwrap_or_default()
+    }
+    fn ice(&self, p: Pos) -> bool {
+        crate::family::ice(self.h, self.level, p)
     }
     fn water(&self, p: Pos) -> bool {
         self.level.block(self.h, p) == self.h.block_key("minecraft:water")
@@ -193,19 +194,14 @@ impl Site<'_> {
                 b == "minecraft:packed_ice" && self.block(shift(q, 0, 5, 0)) == b
             }),
             "ptarmigan" => near("minecraft:spruce_log"),
-            "vine_snatcher" => {
+            "glow_bud" => {
                 self.nearby(p, 4, 0..=4, |b, _| b.starts_with("minecraft:cave_vines"))
             }
             "quiet_one" if self.realm == Realm::End => near("minecraft:chorus_plant"),
             "quiet_one" => !self.structure(p, "minecraft:ancient_city"),
             "sulfur_salamander" => near("minecraft:lava"),
             "narwhal" => {
-                (1..=6).any(|i| {
-                    matches!(
-                        self.block(shift(p, 0, i, 0)).as_str(),
-                        "minecraft:ice" | "minecraft:packed_ice" | "minecraft:blue_ice"
-                    )
-                }) && self.nearby(p, 5, 1..=5, |b, q| {
+                (1..=6).any(|i| self.ice(shift(p, 0, i, 0))) && self.nearby(p, 5, 1..=5, |b, q| {
                     b == "minecraft:water" && self.sky(shift(q, 0, 1, 0))
                 })
             }
@@ -268,25 +264,15 @@ impl Site<'_> {
         }
         let fit = match k.name() {
             name if self.realm != Realm::Overworld => self.realm.terrain(name, p, &base),
-            "penguin" => {
-                let ice = if snow {
-                    self.block(shift(p, 0, -2, 0))
-                } else {
-                    base.clone()
-                };
-                matches!(
-                    ice.as_str(),
-                    "minecraft:ice" | "minecraft:packed_ice" | "minecraft:blue_ice"
-                ) && self.sky(p)
-            }
+            "penguin" => self.ice(if snow { shift(p, 0, -2, 0) } else { down }) && self.sky(p),
             "wicked_snowman" | "muskox" | "frostbite" => snow && self.sky(p),
             "ptarmigan" => base == "minecraft:snow",
             "seal" => snow || soil,
             "giant_centipede" => {
                 y < 48 && crate::burrow::soft(&base) && !self.sky(p) && self.dark(p)
             }
-            "vine_snatcher" if base == "minecraft:moss_block" => !self.sky(p),
-            "vine_snatcher" | "echo_bat" => {
+            "glow_bud" => base == "minecraft:moss_block" && !self.sky(p),
+            "echo_bat" => {
                 let roof = self.block(shift(p, 0, ceil, 0));
                 !matches!(
                     roof.as_str(),
@@ -309,7 +295,7 @@ impl Site<'_> {
                             ],
                         )
                         .is_some_and(|b| !b.is_empty())
-                    && (k.name() == "vine_snatcher" || self.dark(p))
+                    && self.dark(p)
             }
             "quiet_one" => base == "minecraft:sculk",
             "sulfur_salamander" => stone && y < 0,
@@ -326,12 +312,7 @@ impl Site<'_> {
         }
         let pos = [
             x as f64 + 0.5,
-            y as f64
-                + if k.hangs() {
-                    ceil as f64 - k.height
-                } else {
-                    0.
-                },
+            y as f64,
             z as f64 + 0.5,
         ];
         let [x, y, z] = pos;
@@ -383,7 +364,7 @@ impl Site<'_> {
                 continue;
             }
             // Avoid biome, light and structure queries high above the ground.
-            if !k.swims() && !k.hangs() && !k.flies() {
+            if !k.swims() && !k.flies() {
                 let below = self.level.block(self.h, shift(p, 0, -1, 0));
                 if below == air || below == cave || below == water {
                     continue;
@@ -521,9 +502,12 @@ pub fn tick(h: &mut dyn ServerHost, level: LevelRef, now: i64) {
                 if kind.name() == "feathered_raptor" {
                     crate::family::wild_nest(h, level, points[0]);
                 }
+                if kind.name() == "glow_bud" && !crate::wildlife::bud::grows(h, points[0], now) {
+                    break;
+                }
                 for at in points {
                     let mut data = Compound::from([("NoAI".into(), Tag::Byte(1))]);
-                    if kind.hangs() || kind.flies() || kind.swims() {
+                    if kind.flies() || kind.swims() {
                         data.insert("NoGravity".into(), Tag::Byte(1));
                     }
                     h.summon(&dimension, kind.id, at, data);
@@ -630,7 +614,7 @@ fn encounters_are_limited_to_their_realm_or_gift_interaction() {
         ("frostbite", "ice_spikes"),
         ("muskox", "snowy_plains"),
         ("ptarmigan", "grove"),
-        ("vine_snatcher", "lush_caves"),
+        ("glow_bud", "lush_caves"),
         ("echo_bat", "dripstone_caves"),
         ("quiet_one", "deep_dark"),
         ("sulfur_salamander", "dripstone_caves"),

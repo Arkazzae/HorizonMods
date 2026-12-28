@@ -17,9 +17,6 @@ impl Kind {
     pub fn swims(self) -> bool {
         matches!(self.name(), "narwhal" | "jellyfish")
     }
-    pub fn hangs(self) -> bool {
-        self.name() == "vine_snatcher"
-    }
     pub fn flies(self) -> bool {
         matches!(self.name(), "candle_bee" | "echo_bat")
     }
@@ -58,7 +55,6 @@ mod tests {
                 }
             }
         }
-        assert!(names.remove("vine_snatcher_ground"));
         assert_eq!(names.len(), SPECIES.len());
         for k in SPECIES {
             assert!(names.contains(k.name()));

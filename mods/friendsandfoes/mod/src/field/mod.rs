@@ -49,12 +49,12 @@ fn near(h: &dyn Host, l: LevelRef, at: Point, r: f64) -> Vec<EntityRef> {
     l.entities_in(h, at.map(|n| n - r), at.map(|n| n + r))
         .unwrap_or_default()
 }
-fn read(tags: &[String], key: &str) -> i64 {
+pub fn read(tags: &[String], key: &str) -> i64 {
     tags.iter()
         .find_map(|s| s.strip_prefix(key)?.parse().ok())
         .unwrap_or(0)
 }
-fn write(h: World, e: EntityRef, key: &str, n: i64) {
+pub fn write(h: World, e: EntityRef, key: &str, n: i64) {
     for s in e
         .tags(h)
         .unwrap_or_default()
@@ -67,7 +67,7 @@ fn write(h: World, e: EntityRef, key: &str, n: i64) {
         e.add_tag(h, &format!("{key}{n}"));
     }
 }
-fn take(h: World, p: PlayerRef, hand: Hand, held: &ItemStack) -> Option<()> {
+pub fn take(h: World, p: PlayerRef, hand: Hand, held: &ItemStack) -> Option<()> {
     if !p.is_creative(h)? {
         LivingRef::new(p.entity())
             .set_hand_item(h, hand, held.clone().shrink(1))
@@ -81,9 +81,6 @@ fn give(h: World, e: EntityRef, name: &str, count: u32) -> Option<()> {
     let [x, y, z] = e.position(h)?;
     e.level(h)?.spawn_item(h, x, y + 0.25, z, s, 5).ok()??;
     Some(())
-}
-pub fn grab_until(h: World, e: EntityRef, deadline: i64) {
-    write(h, e, "cff_grab_", deadline);
 }
 pub fn reset() {
     cold::reset();

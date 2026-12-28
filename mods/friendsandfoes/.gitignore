@@ -18,6 +18,7 @@
 /mod/data/friendsandfoes/horizon/item/*.json
 /mod/data/friendsandfoes/recipe/
 /mod/data/minecraft/tags/item/arrows.json
+/mod/data/minecraft/tags/item/enchantable/
 /mod/data/minecraft/tags/block/climbable.json
 /mod/data/friendsandfoes/horizon/block/vine_rope.json
 /mod/data/friendsandfoes/loot_table/blocks/vine_rope.json

@@ -5,7 +5,7 @@ seal
 frostbite
 muskox
 ptarmigan
-vine_snatcher
+glow_bud
 echo_bat
 quiet_one
 sulfur_salamander

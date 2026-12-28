@@ -93,7 +93,10 @@ for(const [key,[id,name,ingredients,count=1]] of Object.entries(kit)){
   names.pl_pl['item.'+ns+'.'+id]=art[key].name;
   group.items.push(custom(id));
   const item={template:'minecraft:feather',max_stack_size:['whistle','saddle','pack','horn','boots','bucket'].includes(key)?1:64};
-  if(key==='boots')item.components={'minecraft:equippable':{slot:'feet',equip_sound:'minecraft:item.armor.equip_leather'},'minecraft:max_damage':256,'minecraft:damage':0,'minecraft:attribute_modifiers':[{id:custom('chitin'),type:'minecraft:armor',amount:2,operation:'add_value',slot:'feet'}]};
+  if(key==='boots')item.components={'minecraft:enchantable':{value:9},'minecraft:equippable':{slot:'feet',equip_sound:'minecraft:item.armor.equip_leather'},'minecraft:max_damage':256,'minecraft:damage':0,'minecraft:attribute_modifiers':[{id:custom('chitin'),type:'minecraft:armor',amount:2,operation:'add_value',slot:'feet'}]};
+  // Not foot_armor: that would also let a smithing table use up a trim the boots cannot show.
+  if(key==='boots')for(const tag of ['foot_armor','durability','equippable'])
+    put('data/minecraft/tags/item/enchantable/'+tag+'.json',{replace:false,values:[custom(id)]});
   if(key==='arrow'){
     item.template='minecraft:arrow';
     put('data/minecraft/tags/item/arrows.json',{replace:false,values:[custom(id)]});

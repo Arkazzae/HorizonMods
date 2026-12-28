@@ -7,8 +7,12 @@ mod field;
 mod mob_models;
 mod models;
 mod nbt;
+mod places;
+mod raw_fish;
 mod rng;
+pub mod server_activity;
 mod spawn;
+mod stalk;
 mod species;
 mod surface;
 mod theft;
@@ -120,7 +124,8 @@ impl Hooks for FriendsAndFoes {
         if let HostSide::Server(h) = host {
             return family::interact(h, e)
                 .or_else(|| field::interact(h, e))
-                .or_else(|| wildlife::feed(h, e));
+                .or_else(|| wildlife::feed(h, e))
+                .or_else(|| wildlife::touch(h, e));
         }
         None
     }
@@ -131,6 +136,7 @@ impl Hooks for FriendsAndFoes {
         boots::draw(host, e);
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        stalk::setup();
         boots::load(host);
         mob_models::load_clips(host)
     }

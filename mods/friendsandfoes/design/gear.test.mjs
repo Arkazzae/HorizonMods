@@ -72,4 +72,7 @@ test('centipede boots use the feet slot and a textured worn model',()=>{
   assert.ok(worn.elements.length);
   const item=read(data+'horizon/item/centipede_boots');
   assert.equal(item.components['minecraft:equippable'].slot,'feet');
+  assert.ok(item.components['minecraft:enchantable'].value>0);
+  for(const tag of ['foot_armor','durability','equippable'])
+    assert.deepEqual(read('data/minecraft/tags/item/enchantable/'+tag).values,['friendsandfoes:centipede_boots']);
 });

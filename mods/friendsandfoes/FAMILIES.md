@@ -6,7 +6,7 @@ Feed two adults of the same species within six blocks and 30 seconds of each oth
 
 | Animal | Food for each parent | Conditions |
 | --- | --- | --- |
-| Penguin | Raw cod or salmon, or a supported Angler fish | Both on ice. One parent stays in place for one minute before the chick appears. Move boats away first. |
+| Penguin | Raw cod or salmon, or any raw Angler fish | Both on ice. One parent stays in place for one minute before the chick appears. Move boats away first. |
 | Seal | Raw salmon | Both on shore, within four blocks of water |
 | Muskox | Wheat | Only adults provide wool |
 | Ptarmigan | Wheat seeds | Only adults provide eggs |

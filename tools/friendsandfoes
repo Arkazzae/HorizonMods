@@ -9,6 +9,7 @@ case ${1:-pack} in
 esac
 cp shared/mobs/{mob_models,nbt,surface}.rs mods/friendsandfoes/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/friendsandfoes/mod/src/models/
+cp shared/{raw_fish,server_activity}.rs mods/friendsandfoes/mod/src/
 cd mods/friendsandfoes/mod
 if [[ ${1:-pack} == test ]]; then
   exec cargo +1.99.1 test --lib --locked
