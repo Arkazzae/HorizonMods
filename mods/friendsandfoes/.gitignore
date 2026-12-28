@@ -1,4 +1,3 @@
-
 # Shared mob sources copied by tools/friendsandfoes
 /mod/src/mob_models.rs
 /mod/src/nbt.rs
@@ -7,15 +6,16 @@
 /mod/src/models/pose.rs
 /mod/src/models/mod.rs
 
-# Item meshes and registrations generated from design/sprites.json
+# Generated from the species list, entity definitions and equipment catalog
+/mod/src/kinds.rs
+/mod/src/models/species_models.rs
+/mod/assets/friendsandfoes/lang/
+/mod/data/friendsandfoes/horizon/creative_tab/animals.json
 /mod/assets/friendsandfoes/items/*.json
-!/mod/assets/friendsandfoes/items/*_spawn_egg.json
 /mod/assets/friendsandfoes/models/item/*.json
-!/mod/assets/friendsandfoes/models/item/*_spawn_egg.json
 /mod/assets/friendsandfoes/textures/item/*.png
 !/mod/assets/friendsandfoes/textures/item/*_spawn_egg.png
 /mod/data/friendsandfoes/horizon/item/*.json
-!/mod/data/friendsandfoes/horizon/item/*_spawn_egg.json
 /mod/data/friendsandfoes/recipe/
 /mod/data/minecraft/tags/item/arrows.json
 /mod/data/minecraft/tags/block/climbable.json

@@ -1,4 +1,5 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {registerSpecies} from './species.mjs';
 import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {crc32,deflateSync} from 'node:zlib';
@@ -71,10 +72,18 @@ function model(key,id,rows){
   put(a+'items/'+id+'.json',{model:{type:'minecraft:select',property:'minecraft:display_context',cases:[{when:'gui',model:ref(path)}],fallback:ref(path+'_held')}});
 }
 const names={};
-for(const lang of ['en_us','pl_pl'])names[lang]=JSON.parse(readFileSync(root+a+'lang/'+lang+'.json'));
-const tab=d+'horizon/creative_tab/animals.json',group=JSON.parse(readFileSync(root+tab));
-group.items=group.items.filter(i=>i.endsWith('_spawn_egg'));
+for(const lang of ['en_us','pl_pl']){
+  names[lang]=JSON.parse(readFileSync(new URL('lang/'+lang+'.json',import.meta.url)));
+}
+const tab=d+'horizon/creative_tab/animals.json';
+const group={
+  title:'itemGroup.'+ns,
+  icon:custom('penguin_spawn_egg'),
+  items:registerSpecies(root,ns,put),
+};
+
 for(const [key,[id,name,ingredients,count=1]] of Object.entries(kit)){
+  if(group.items.includes(custom(id)))throw Error('Duplicate item '+id);
   model(key,id,art[key].rows);
   names.en_us['item.'+ns+'.'+id]=name;
   names.pl_pl['item.'+ns+'.'+id]=art[key].name;
@@ -88,12 +97,12 @@ for(const [key,[id,name,ingredients,count=1]] of Object.entries(kit)){
   if(key!=='rope')put(d+'horizon/item/'+id+'.json',item);
   if(ingredients)put(d+'recipe/'+id+'.json',{type:'minecraft:crafting_shapeless',category:'misc',ingredients:ingredients.split(' ').map(s=>s.startsWith(':')?ns+s:s.startsWith('#')?'#minecraft:'+s.slice(1):'minecraft:'+s),result:{id:custom(id),count}});
 }
-names.en_us['block.friendsandfoes.raptor_nest']='Raptor Nest';
-names.pl_pl['block.friendsandfoes.raptor_nest']='Gniazdo raptora';
-names.en_us['block.friendsandfoes.vine_rope']='Vine Rope';
-names.pl_pl['block.friendsandfoes.vine_rope']='Lina z pnączy';
-names.en_us['block.friendsandfoes.centipede_molt']='Centipede Molt';
-names.pl_pl['block.friendsandfoes.centipede_molt']='Wylinka skolopendry';
+names.en_us['block.'+ns+'.raptor_nest']='Raptor Nest';
+names.pl_pl['block.'+ns+'.raptor_nest']='Gniazdo raptora';
+names.en_us['block.'+ns+'.vine_rope']='Vine Rope';
+names.pl_pl['block.'+ns+'.vine_rope']='Lina z pnączy';
+names.en_us['block.'+ns+'.centipede_molt']='Centipede Molt';
+names.pl_pl['block.'+ns+'.centipede_molt']='Wylinka skolopendry';
 put(tab,group);
 for(const [lang,data] of Object.entries(names))put(a+'lang/'+lang+'.json',data);
 const cord='vine_rope';

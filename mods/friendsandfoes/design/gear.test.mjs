@@ -7,13 +7,28 @@ const read=path=>JSON.parse(readFileSync(new URL('../mod/'+path+'.json',import.m
 const data='data/friendsandfoes/', assets='assets/friendsandfoes/';
 const group=read(data+'horizon/creative_tab/animals').items;
 const gear=group.filter(id=>!id.endsWith('_spawn_egg'));
-test('each wildlife tool has a localized name, sprite, texture and held mesh',()=>{
+test('spawn eggs resolve to registered creatures, translated names and textures',()=>{
   assert.equal(new Set(group).size,group.length);
   const eggs=readdirSync(new URL('../mod/'+data+'horizon/item/',import.meta.url))
     .filter(file=>file.endsWith('_spawn_egg.json'))
     .map(file=>'friendsandfoes:'+file.slice(0,-5));
   assert.deepEqual(group.filter(id=>id.endsWith('_spawn_egg')).sort(),eggs.sort());
   assert.ok(!group.includes('friendsandfoes:biting_present_spawn_egg'));
+  for(const egg of eggs){
+    const id=egg.split(':')[1];
+    const entity=read(data+'horizon/item/'+id).components['minecraft:entity_data'].id;
+    read(data+'horizon/entity_type/'+entity.split(':')[1]);
+    const ref=read(assets+'items/'+id).model.model;
+    const texture=read(assets+'models/'+ref.split(':')[1]).textures.layer0;
+    readFileSync(new URL('../mod/'+assets+'textures/'+texture.split(':')[1]+'.png',import.meta.url));
+    for(const lang of ['en_us','pl_pl']){
+      const names=read(assets+'lang/'+lang);
+      assert.ok(names['item.'+egg.replace(':','.')],egg);
+      assert.ok(names['entity.'+entity.replace(':','.')],entity);
+    }
+  }
+});
+test('each wildlife tool has a localized name, sprite, texture and held mesh',()=>{
   for(const key of gear){
     const id=key.split(':')[1];
     if(id==='vine_rope')read(data+'horizon/block/'+id);

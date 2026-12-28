@@ -99,6 +99,25 @@ Install [Angler](../angler) alongside this mod to lure and feed penguins and sea
 
 **Earlier development builds** registered those fish under a different namespace. Back up test worlds before upgrading. Existing fish entities, eggs and item stacks have no automatic ID conversion. Album and leaderboard indices are preserved.
 
+## Adding a species or equipment
+
+Add a species to [the ordered list](design/species.txt). Use the same ID
+for its [entity definition](mod/data/friendsandfoes/horizon/entity_type)
+and [Rust model](mod/src/models). Supply its textures, animation clips,
+sounds and [translations](design/lang). Add natural spawn rules in
+[spawn.rs](mod/src/spawn.rs) when appropriate.
+
+[The species generator](design/species.mjs) reads dimensions and damage
+from the entity definitions and builds the Rust roster. Each standalone
+species also gets a spawn egg. Supply its icon as
+`mod/assets/friendsandfoes/textures/item/<id>_spawn_egg.png`.
+The biting present appears only through the gift interaction.
+
+For new equipment, add an entry to `kit` in [gear.mjs](design/gear.mjs)
+and its artwork and Polish name in [sprites.json](design/sprites.json).
+The build generates the Creative tab, localized item names, recipes and
+held models under `friendsandfoes:`.
+
 ## Build and test
 
 Run from the root of the repository.
@@ -106,8 +125,7 @@ Run from the root of the repository.
 ```sh
 tools/friendsandfoes pack
 tools/friendsandfoes test
-node --test mods/friendsandfoes/design/gear.test.mjs
 tools/angler pack
 ```
 
-Use Node.js 24 or newer. The first command generates the equipment assets, prepares the SDK and builds the standalone package. The last command builds and tests the optional companion. No MerryChristmasCraft installation is required.
+Use Node.js 24 or newer. The first command generates the roster and equipment, prepares the SDK and builds the standalone package. The second runs the asset and Rust tests. The last command builds and tests the optional companion. No MerryChristmasCraft installation is required.

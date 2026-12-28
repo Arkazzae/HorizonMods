@@ -622,46 +622,37 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn encounters_are_limited_to_their_realm_or_gift_interaction() {
-    let expected = include_str!("species.txt")
-        .split_whitespace()
-        .collect::<Vec<_>>();
     let biomes = [
-        "frozen_ocean",
-        "snowy_plains",
-        "flower_forest",
-        "snowy_beach",
-        "ice_spikes",
-        "snowy_plains",
-        "grove",
-        "frozen_peaks",
-        "lush_caves",
-        "dripstone_caves",
-        "deep_dark",
-        "dripstone_caves",
-        "deep_frozen_ocean",
-        "warm_ocean",
-        "desert",
-        "desert",
-        "mangrove_swamp",
-        "jungle",
-        "sparse_jungle",
-        "dripstone_caves",
+        ("penguin", "frozen_ocean"),
+        ("wicked_snowman", "snowy_plains"),
+        ("candle_bee", "flower_forest"),
+        ("seal", "snowy_beach"),
+        ("frostbite", "ice_spikes"),
+        ("muskox", "snowy_plains"),
+        ("ptarmigan", "grove"),
+        ("icicle_lurker", "frozen_peaks"),
+        ("vine_snatcher", "lush_caves"),
+        ("echo_bat", "dripstone_caves"),
+        ("quiet_one", "deep_dark"),
+        ("sulfur_salamander", "dripstone_caves"),
+        ("narwhal", "deep_frozen_ocean"),
+        ("jellyfish", "warm_ocean"),
+        ("fennec", "desert"),
+        ("scorpion", "desert"),
+        ("capybara", "mangrove_swamp"),
+        ("thieving_monkey", "jungle"),
+        ("feathered_raptor", "sparse_jungle"),
+        ("giant_centipede", "dripstone_caves"),
     ];
-    assert_eq!(biomes.len() + 1, SPECIES.len());
-    assert_eq!(expected.len(), SPECIES.len());
-    for (k, name) in SPECIES.into_iter().zip(expected) {
-        assert_eq!(k.name(), name);
-    }
-    for k in SPECIES.into_iter().skip(biomes.len()) {
-        for realm in [Realm::Overworld, Realm::End, Realm::Nether] {
-            for b in biomes.into_iter().chain(["soul_sand_valley"]) {
-                let spawn = group(realm, k, &format!("minecraft:{b}"), 15000, false);
-                assert_eq!(k.name(), "biting_present");
-                assert!(spawn.is_none());
-            }
+    let present = Kind::from("friendsandfoes:biting_present").unwrap();
+    for realm in [Realm::Overworld, Realm::End, Realm::Nether] {
+        for b in biomes.iter().map(|(_, b)| *b).chain(["soul_sand_valley"]) {
+            let spawn = group(realm, present, &format!("minecraft:{b}"), 15000, false);
+            assert!(spawn.is_none());
         }
     }
-    for (k, b) in SPECIES.into_iter().zip(biomes) {
+    for (name, b) in biomes {
+        let k = Kind::from(&format!("friendsandfoes:{name}")).unwrap();
         assert!(
             [300, 6000, 12000, 15000].into_iter().any(|t| group(
                 Realm::Overworld,
