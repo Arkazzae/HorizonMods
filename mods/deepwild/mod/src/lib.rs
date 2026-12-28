@@ -7,6 +7,7 @@ mod meals;
 mod mob_models;
 mod models;
 mod nbt;
+pub mod server_activity;
 mod surface;
 const MOD_ID: &str = ID;
 const ID: &str = "deepwild";

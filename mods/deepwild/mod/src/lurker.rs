@@ -377,7 +377,8 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
             if p.is_spectator(h)? || !e.is_alive(h)? {
                 return None;
             }
-            Some((e, e.position(h)?, !p.is_creative(h)?))
+            let prey = !p.is_creative(h)? && !crate::server_activity::fallen(h, p.uuid());
+            Some((e, e.position(h)?, prey))
         })
         .collect();
     if sample {

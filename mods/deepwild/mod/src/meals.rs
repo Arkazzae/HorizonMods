@@ -64,15 +64,9 @@ pub fn tick(h: &mut dyn ServerHost, p: PlayerRef) {
             .is_some_and(|s| s.item().id(h) == "toysandgadgets:ice_skates")
         && e.position(h).is_some_and(|[x, y, z]| {
             let at = [x, y - 0.06, z].map(|v| v.floor() as i32);
-            e.level(h).and_then(|l| l.block(h, at)).is_some_and(|b| {
-                matches!(
-                    b.id(h).to_string().as_str(),
-                    "minecraft:ice"
-                        | "minecraft:packed_ice"
-                        | "minecraft:blue_ice"
-                        | "minecraft:frosted_ice"
-                )
-            })
+            e.level(h)
+                .and_then(|l| l.block(h, at))
+                .is_some_and(|b| h.block_in_tag(b, "minecraft:ice") == Some(true))
         });
     let applied = living
         .attribute_modifiers(h, attr)
