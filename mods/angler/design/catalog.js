@@ -1,8 +1,3 @@
-const dims = ['Overworld', 'Nether', 'End'],
-  accent = ['#80ebc6', '#ffb277', '#d1b3ff'],
-  cats = ['Ryby', 'Wędki', 'Spławiki', 'Przynęty', 'Łupy', 'Wyposażenie', 'Moby'];
-const rarity = ['Pospolity', 'Niepospolity', 'Rzadki', 'Wyjątkowy'],
-  rareColor = ['#bfcbc6', '#84eaba', '#84d3ff', '#ffdb83'];
 const rods = [
   [
     ['Bambusowa', 'Bambus i nić', 'Szybkie brania', 'Małe ryby', 1],
@@ -124,7 +119,7 @@ const fish = [
       r: 1,
       b: 1,
       note: 'Ma płetwę jak żagiel i robi z tego użytek.',
-      icon: 'items/polar_grayling.png',
+      icon: 'polar_grayling',
     },
     {
       id: 'vendace',
@@ -136,7 +131,7 @@ const fish = [
       r: 0,
       b: 0,
       note: 'Pływa setkami i żadna nie wie, dokąd.',
-      icon: 'items/vendace.png',
+      icon: 'vendace',
     },
     {
       id: 'ice_pike',
@@ -148,7 +143,7 @@ const fish = [
       r: 2,
       b: 2,
       note: 'Stoi pod lodem i udaje sopel.',
-      icon: 'items/ice_pike.png',
+      icon: 'ice_pike',
     },
     {
       id: 'burbot',
@@ -160,7 +155,7 @@ const fish = [
       r: 1,
       b: 2,
       note: 'Bierze tylko zimą i tylko z dna. Lubi to.',
-      icon: 'items/burbot.png',
+      icon: 'burbot',
     },
     {
       id: 'christmas_carp',
@@ -172,7 +167,7 @@ const fish = [
       r: 2,
       b: 0,
       note: 'Wie, jaki jest dzień. Udaje, że nie żyje.',
-      icon: 'items/christmas_carp.png',
+      icon: 'christmas_carp',
     },
     {
       id: 'mossback',
@@ -184,7 +179,7 @@ const fish = [
       r: 0,
       b: 0,
       note: 'Leżał tak długo, że coś na nim wyrosło.',
-      icon: 'items/mossback.png',
+      icon: 'mossback',
     },
     {
       id: 'lanternling',
@@ -196,7 +191,7 @@ const fish = [
       r: 1,
       b: 1,
       note: 'Świeci, żeby widzieć, co go zjada.',
-      icon: 'items/lanternling.png',
+      icon: 'lanternling',
     },
     {
       id: 'vine_catfish',
@@ -208,7 +203,7 @@ const fish = [
       r: 2,
       b: 2,
       note: 'Nie wiadomo, gdzie kończą się wąsy, a zaczynają liany.',
-      icon: 'items/vine_catfish.png',
+      icon: 'vine_catfish',
     },
     {
       id: 'gummy_fish',
@@ -220,7 +215,7 @@ const fish = [
       r: 0,
       b: 1,
       note: 'Odbija się od dna i od zębów.',
-      icon: 'items/gummy_fish.png',
+      icon: 'gummy_fish',
     },
     {
       id: 'iced_crucian',
@@ -232,7 +227,7 @@ const fish = [
       r: 1,
       b: 0,
       note: 'Ktoś go udekorował i wypuścił.',
-      icon: 'items/iced_crucian.png',
+      icon: 'iced_crucian',
     },
     {
       id: 'silver_herring',
@@ -244,7 +239,7 @@ const fish = [
       r: 0,
       b: 0,
       note: 'Jest go tyle, że ocean wydaje się płytszy.',
-      icon: 'items/silver_herring.png',
+      icon: 'silver_herring',
     },
     {
       id: 'lightkeeper',
@@ -256,7 +251,7 @@ const fish = [
       r: 2,
       b: 1,
       note: 'Zapala się o zmierzchu, a tu zawsze jest zmierzch.',
-      icon: 'items/lightkeeper.png',
+      icon: 'lightkeeper',
     },
     {
       id: 'glass_ray',
@@ -268,7 +263,7 @@ const fish = [
       r: 1,
       b: 1,
       note: 'Widać przez nią wszystko, co zjadła. Nie patrz.',
-      icon: 'items/glass_ray.png',
+      icon: 'glass_ray',
     },
     {
       id: 'deep_sea_shark',
@@ -280,7 +275,7 @@ const fish = [
       r: 3,
       b: 2,
       note: 'Podpłynął sprawdzić, co tak szarpie.',
-      icon: 'items/deep_sea_shark.png',
+      icon: 'deep_sea_shark',
     },
   ],
   [
@@ -305,7 +300,7 @@ const fish = [
       r: 0,
       b: 0,
       note: 'Skacze, bo woda za gorąca. Od urodzenia.',
-      icon: 'items/scalder.png',
+      icon: 'scalder',
     },
     {
       id: 'sulfur_roach',
@@ -317,7 +312,7 @@ const fish = [
       r: 1,
       b: 1,
       note: 'Ten zapach to nie Ty. To ona.',
-      icon: 'items/sulfur_roach.png',
+      icon: 'sulfur_roach',
     },
     {
       id: 'precooked_trout',
@@ -329,7 +324,7 @@ const fish = [
       r: 2,
       b: 0,
       note: 'Wpłynął nie do tego źródła, co trzeba.',
-      icon: 'items/precooked_trout.png',
+      icon: 'precooked_trout',
     },
     {
       id: 'soul_ray',
@@ -365,7 +360,7 @@ const fish = [
       r: 1,
       b: 0,
       note: 'Im dłużej leży, tym lepszy. Jak to piernik.',
-      icon: 'items/gingerbread_eel.png',
+      icon: 'gingerbread_eel',
     },
     {
       id: 'phantom_tuna',
@@ -377,7 +372,7 @@ const fish = [
       r: 1,
       b: 0,
       note: 'Raz jest, raz go nie ma. Waży zawsze tyle samo.',
-      icon: 'items/phantom_tuna.png',
+      icon: 'phantom_tuna',
     },
     {
       id: 'the_fish_that_remembers',
@@ -389,7 +384,7 @@ const fish = [
       r: 3,
       b: 1,
       note: 'Miała już ten haczyk w pysku. Pamięta, kto go trzymał.',
-      icon: 'items/the_fish_that_remembers.png',
+      icon: 'the_fish_that_remembers',
     },
   ],
 ];
@@ -397,7 +392,7 @@ const gear = [
   {
     name: 'Album ryb',
     shape: 'album',
-    icon: 'items/fish_album.png',
+    icon: 'fish_album',
     note: 'Czerwona okładka ze złotymi narożnikami i kartą z rybą. Zakładkę zastępuje biało-czerwony spławik.',
     material: 'Papier, tkanina i złoto',
     use: 'Kolekcja gracza',
@@ -419,7 +414,7 @@ const gear = [
   {
     name: 'Mocniejsza żyłka',
     shape: 'line',
-    icon: 'items/strong_line.png',
+    icon: 'strong_line',
     note: 'Błękitna plecionka na dębowej szpulce. Luźny koniec żyłki zwisa z dolnego zwoju.',
     material: 'Nić i dąb',
     use: 'Wytrzymałość żyłki',
@@ -427,7 +422,7 @@ const gear = [
   {
     name: 'Ostrzejszy haczyk',
     shape: 'hook',
-    icon: 'items/sharp_hook.png',
+    icon: 'sharp_hook',
     note: 'Żelazny haczyk z zadziorem i czerwoną omotką pod oczkiem.',
     material: 'Żelazo',
     use: 'Pewniejsze zacięcie',
@@ -435,7 +430,7 @@ const gear = [
   {
     name: 'Lepszy kołowrotek',
     shape: 'reel',
-    icon: 'items/smooth_reel.png',
+    icon: 'smooth_reel',
     note: 'Mosiężna korbka z czerwonym uchwytem wystaje poza krawędź szpuli.',
     material: 'Mosiądz i żelazo',
     use: 'Szybsze zwijanie',
@@ -504,7 +499,7 @@ const lists = fish.map((species, d) => [
     shape,
     p,
     group,
-    icon: shape === 'bait' ? 'items/fishing_bait.png' : null,
+    icon: shape === 'bait' ? 'fishing_bait' : null,
   })),
   loot[d].map(([name, shape, p, chance, use]) => ({ name, shape, p, chance, use })),
   gear,

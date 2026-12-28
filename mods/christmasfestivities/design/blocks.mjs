@@ -1,8 +1,7 @@
 import {garden} from './garden.mjs';
 import {shapes} from './food/shapes.mjs';
 import {swatch} from './food/swatches.mjs';
-// Each tile is 16 pixels across. The preview and exported block models
-// use the same face UVs, measured in sixteenths of one block.
+// Each tile is 16 pixels across. Face UVs are measured in sixteenths of a block.
 const tiles={};
 function tile(name,palette,rows){
   const colors=palette.split(' ').map(hex=>hex==='-'?null:'#'+hex);
@@ -215,8 +214,7 @@ export const blocks=Object.fromEntries(Object.entries({table,table_dumpling,oven
   return [id,{textures,elements}];
 }));
 
-// The browser moves these parts separately. Static models use the first
-// stirring pose, rounded to the closest block model rotation.
+// Use the nearest supported block model rotation for the spoon.
 export function servedPot(dish){
   const prefix='christmasfestivities:block/';
   const textures={...blocks.stove.textures,board:prefix+'board',spruce:prefix+'spruce',liquid:prefix+liquids[dish]};

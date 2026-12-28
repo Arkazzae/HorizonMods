@@ -18,10 +18,10 @@ deefedeeffeede 98
 deddedeeddedef 88
 `;
 const colours=[
-  ['cranberry','Żurawinowe','570f1d 78151f 96212b b72a2c d93a32 ef5340 f56750'],
-  ['spruce','Świerkowe','0b2a25 153d30 1b503b 246949 328157 49a065 63ad73'],
-  ['midnight','Granatowe','111a36 19294b 223b66 2c5082 396497 4b7fb6 5a8bb5'],
-  ['cream','Kremowe','796147 987e5b b29972 cdb48c e7d1a5 f9e8c2 fff2dc']
+  ['cranberry','570f1d 78151f 96212b b72a2c d93a32 ef5340 f56750'],
+  ['spruce','0b2a25 153d30 1b503b 246949 328157 49a065 63ad73'],
+  ['midnight','111a36 19294b 223b66 2c5082 396497 4b7fb6 5a8bb5'],
+  ['cream','796147 987e5b b29972 cdb48c e7d1a5 f9e8c2 fff2dc']
 ];
 
 // Keep the same topology in both poses so every fold can slide along the rod.
@@ -65,9 +65,9 @@ function panels(box,open){
 }
 export function curtains(box,emit){
   const closed=panels(box,false), opened=panels(box,true);
-  for(const [key,colour,tones] of colours){
+  for(const [key,tones] of colours){
     const ramp=tones+' 55331e 73411c a26224 d99637 f5bf56 ffe8a6 412716 634025 895b33';
     const palette=Object.fromEntries(ramp.split(' ').map((hex,i)=>[i.toString(16),'#'+hex]));
-    emit(key,'Zasłony',weave,closed,.12,palette,'curtain_',{colour,swatch:palette[4],size:'curtain',opened});
+    emit('curtain_'+key,weave,closed,palette,{opened});
   }
 }

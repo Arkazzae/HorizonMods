@@ -8,8 +8,7 @@ case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/toysandgadgets [test|pack]" >&2; exit 2 ;;
 esac
-npm test
-npm run build
+node --test design/*.test.mjs
 node design/game.mjs
 cd mod
 cargo +1.99.1 horizon-mod build

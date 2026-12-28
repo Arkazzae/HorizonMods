@@ -1,5 +1,3 @@
-// The inventory uses a single 176 × 200 texture. Button coordinates, export
-// and preview all use native GUI pixels, independent of the window scale.
 const panelWidth = 176,
   panelHeight = 200;
 const assemblySlots = [10, 48, 70, 92, 145];

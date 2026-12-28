@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 
-// Evaluate the same classic scripts used by file:// without a DOM.
+// These model definitions share a scope and initialize in dependency order.
 const files = [
   'catalog.js',
   'mcc.js',

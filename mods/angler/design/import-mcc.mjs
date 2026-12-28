@@ -1,5 +1,5 @@
-// Optional refresh from the owner's checkout. Keep the compact source snapshot
-// in the gallery so inspecting and packaging it never requires the game tree.
+// The source snapshot stores the pixels and geometry needed for standalone builds.
+import { runInNewContext } from 'node:vm';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -32,9 +32,9 @@ function png(key, path) {
   );
 }
 const catalog = readFileSync(dest('catalog.js'), 'utf8');
-for (const [, id] of catalog.matchAll(/items\/(\w+)\.png/g)) {
-  writeFileSync(dest('items/' + id + '.png'), read('textures/item/' + id + '.png'));
-  png(id, 'item/' + id);
+const items = runInNewContext(catalog + '\n;lists.flat(2)');
+for (const { icon } of items) {
+  if (icon) png(icon, 'item/' + icon);
 }
 for (const name of [
   'rod_butt',

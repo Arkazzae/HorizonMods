@@ -7,7 +7,7 @@ cp shared/arm_pose.rs mods/angler/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/angler/mod/src/models/
 cd mods/angler
 case ${1:-pack} in
-  models) node design/pack.mjs --zip; exit ;;
+  models) node design/pack.mjs; exit ;;
   pack|test|run) ;;
   *) echo "usage: tools/angler [pack|test|models|run [game arguments...]]" >&2; exit 2 ;;
 esac

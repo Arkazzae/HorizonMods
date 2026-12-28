@@ -77,10 +77,7 @@ function paint(style){
 }
 
 export function windows(box,emit){
-  for(const [style,name] of [
-    ['frost','Szronowe szkło'],['spruce','Okno ze szronem'],['gingerbread','Piernikowe okno'],
-    ['stained','Witraż'],['holly','Ostrokrzew'],['star','Gwiazda'],
-  ]){
+  for(const style of ['frost','spruce','gingerbread','stained','holly','star']){
     const sheet=paint(style);
     for(const pane of [true,false]){
       const part=box(0,0,pane?7:0,16,16,pane?2:16,[0,0]);
@@ -89,34 +86,7 @@ export function windows(box,emit){
         part.faces.east.uv=part.faces.west.uv=[0,0,1,16];
         part.faces.up.uv=part.faces.down.uv=[0,0,16,1];
       }
-      emit(style+(pane?'_pane':''),name,sheet,[part],pane ? .13 : .36,palette,'glass_',{style,pane});
+      emit('glass_'+style+(pane?'_pane':''),sheet,[part],palette);
     }
   }
-}
-
-// A small pixel landscape for the preview only. It never enters a model or its skin.
-export function winterView(){
-  const pixels=new Uint8Array(64*64*4);
-  function rect(x,y,w,h,hex){
-    const rgba=[hex>>16,(hex>>8)&255,hex&255,255];
-    for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
-      if(i>=0&&j>=0&&i<64&&j<64)pixels.set(rgba,4*(j*64+i));
-    }
-  }
-  for(const [i,tone] of [0x142440,0x1b2f50,0x233d61,0x2d4d74,0x42618a,0x6382a2,0x839bb1,0xacc4d1].entries())rect(0,i*8,64,8,tone);
-  for(const [x,y] of [[4,15],[9,9],[17,17],[23,6],[24,27],[32,20],[37,10],[44,23],[50,15],[56,5],[59,23]])rect(x,y,1,1,0x8db6cd);
-  for(let x=0;x<64;x++){
-    const ridge=Math.floor(38+Math.sin(.19*x)*3+Math.sin(.37*x)*2);
-    rect(x,ridge,1,20,0x2b4462);
-    rect(x,47+Math.floor(Math.cos(.16*x)*2),1,20,0x829eb6);
-  }
-  for(const [x,y,h] of [[4,49,22],[12,48,13],[25,47,10],[38,47,14],[46,46,9],[56,48,24],[62,50,17]]){
-    for(let j=0;j<h;j++){
-      const r=Math.floor((j+(j%5))/4);
-      rect(x-r,y-h+j,r*2+1,1,j%5===0?0x527598:0x142f42);
-    }
-    rect(x,y,1,2,0x152939);
-  }
-  for(let x=0;x<64;x++)rect(x,54+Math.floor(Math.sin(.11*x)*3),1,14,0x57758e);
-  return pixels;
 }

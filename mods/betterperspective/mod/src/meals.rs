@@ -102,7 +102,7 @@ impl Frame {
     }
 }
 impl Meal {
-    // One track per item, sampled from the same pose curves as the browser.
+    // The generator samples one animation track per item.
     // Positions are in blocks, grip and part translations in model pixels.
     fn sample(&self, t: f32) -> Frame {
         let at = t * 60.;

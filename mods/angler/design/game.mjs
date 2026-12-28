@@ -4,7 +4,6 @@ import { drawing } from './wild-tools.mjs';
 import { fishSolid } from './sections.mjs';
 import { bobber } from './bobber.mjs';
 import { heldItem } from './held.mjs';
-// The playable mod and the gallery share one set of species, material tiles and rod plans.
 import { cpSync, readFileSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';

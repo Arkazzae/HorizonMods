@@ -95,13 +95,12 @@ function table(width,depth){
 }
 
 export function diningTables(emit){
-  for(const [key,name,w,d] of [
-    ['pedestal','Kawiarniany',1,1],
-    ['dining','Jadalny',2,1],
-    ['feast','Wigilijny',3,2],
+  for(const [key,w,d] of [
+    ['pedestal',1,1],
+    ['dining',2,1],
+    ['feast',3,2],
   ]){
     const {parts,dishes}=table(w*16,d*16);
-    const frame={center:[8,9,8],span:Math.hypot(w*16,d*16,16)};
-    emit(key,name,sheet,parts,.47,palette,'table_',{dishes,size:w+' × '+d,frame,top:d===1?16:15.5});
+    emit('table_'+key,sheet,parts,palette,{dishes});
   }
 }

@@ -1,6 +1,6 @@
 import { model } from './assets.mjs';
 
-// Bake the gallery surfaces into thin sections of a Minecraft item model.
+// Bake the mesh surfaces into thin sections of a Minecraft item model.
 // Rays are sampled from above so both wings retain their shape. Each side
 // has its own UVs. Coalesce equal depth runs and omit their shared faces.
 export function heldItem(o, id, geometry = model(o)) {

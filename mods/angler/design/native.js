@@ -184,61 +184,6 @@ function shadeHex(col, k) {
   );
 }
 
-// Depth test also handles paper-thin fins and nested winding hardware.
-function drawNative(c, faces, x, y, s, rot) {
-  const ratio = c.getTransform().a;
-  const width = c.canvas.width,
-    height = c.canvas.height;
-  const canvas = (drawNative.canvas ??= document.createElement('canvas'));
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(width, height),
-    data = new Uint32Array(image.data.buffer);
-  const depth = new Float32Array(data.length).fill(-Infinity);
-  const k = s * ratio;
-  for (const f of faces) {
-    const [u, v, z] = rot(f.xyz),
-      a = rot(f.a),
-      b = rot(f.b);
-    const det = a[0] * b[1] - a[1] * b[0];
-    if (Math.abs(det) < 1e-8) continue;
-    const X = x * ratio + u * k,
-      Y = y * ratio + v * k;
-    const dx = (Math.abs(a[0]) + Math.abs(b[0])) * 0.5 * k,
-      dy = (Math.abs(a[1]) + Math.abs(b[1])) * 0.5 * k;
-    const l = Math.max(0, Math.floor(X - dx)),
-      r = Math.min(width, Math.ceil(X + dx));
-    const top = Math.max(0, Math.floor(Y - dy)),
-      bottom = Math.min(height, Math.ceil(Y + dy));
-    const norm = rot(f.normal),
-      side = norm[2] < 0 ? -1 : 1;
-    const light = clamp(0.81 + side * (-0.32 * norm[1] - 0.12 * norm[0] + 0.19 * norm[2]), 0.47, 1.19);
-    const rgb = parseInt(shadeHex(f.col, light).slice(1), 16);
-    const pixel = 0xff000000 | ((rgb & 255) << 16) | (rgb & 65280) | (rgb >> 16);
-    for (let j = top; j < bottom; j++)
-      for (let i = l; i < r; i++) {
-        const px = i + 0.5 - X,
-          py = j + 0.5 - Y;
-        const h = (b[1] * px - b[0] * py) / (det * k),
-          t = (a[0] * py - a[1] * px) / (det * k);
-        if (Math.abs(h) > 0.500001 || Math.abs(t) > 0.500001) continue;
-        const d = z + h * a[2] + t * b[2],
-          p = j * width + i;
-        if (d >= depth[p]) {
-          depth[p] = d;
-          data[p] = pixel;
-        }
-      }
-  }
-  ctx.putImageData(image, 0, 0);
-  c.save();
-  c.resetTransform();
-  c.drawImage(canvas, 0, 0);
-  c.restore();
-}
 // Dark grain, two middle tones and a broken highlight. Preserve the grain
 // of the original materials instead of tinting every face the same colour.
 const finishes = {

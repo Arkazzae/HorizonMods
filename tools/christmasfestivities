@@ -4,10 +4,11 @@ cd "$(dirname "$0")/.."
 repo=$PWD
 cd mods/christmasfestivities
 case ${1:-pack} in
+  models) node design/build.mjs; exit ;;
   pack|test) ;;
-  *) echo "usage: tools/christmasfestivities [test|pack]" >&2; exit 2 ;;
+  *) echo "usage: tools/christmasfestivities [test|pack|models]" >&2; exit 2 ;;
 esac
-node --test design/native.test.mjs
+node --test design/*.test.mjs
 cd mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/christmasfestivities.hmod

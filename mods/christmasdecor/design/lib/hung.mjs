@@ -21,7 +21,6 @@ const star = STAR.flatMap((row, y) => [...row.matchAll(/#+/g)].map(m => box([m.i
 
 /** Whole pixels as in the game: a box is as wide as its texture. */
 export const SHAPES = {
-  hook: [box([-1, -1, -1], [1, 1, 1], 'strung_socket')],
   bulb: [box([-1, -1, -1], [1, 0, 1], 'strung_socket'), box([-1.5, -4, -1.5], [1.5, -1, 1.5], GLASS, lit), box([-.5, -5, -.5], [.5, -4, .5], GLASS, lit)],
   globe: [box([-1, -1, -1], [1, 0, 1], 'strung_socket'), box([-2, -5, -2], [2, -1, 2], 'strung_globe', { tint: true, glow: .8 })],
   drop_short: drop(5, 2), drop: drop(9, 3), drop_long: drop(13, 4),
@@ -66,19 +65,16 @@ export function strandDesigns(shapes){
     part(-2,-10,-1,2,2,2,paper,snow),part(0,-10,-1,2,2,2,cloth,0xe3342d),
     part(2,-10,-1,2,3,2,cloth,0xe3342d),part(4,-10,-1,2,3,2,paper,snow)
   ];
-  // Show the strands over a six-block span.
-  const colours = [0xe8342a,0xffbe28,0x2ebe55,0x3484f0,0xff741c];
   const tiny = ['bulb',warm,.62];
-  const ideas = [
-    ['Małe latarenki','Między straganami, co półtora bloku.',4,()=>['lantern']],
-    ['Zaśnieżone domki','Nad oknem. W każdym domku świecą trzy okienka.',5,()=>['house']],
-    ['Skarpety z lampkami','Nad kominkiem, na zmianę z małymi żarówkami.',9,i=>i%2 ? tiny : ['sock']]
+  // Each inventory model contains one block of cable and its pendants.
+  const designs = [
+    ['lantern',[['lantern']]],
+    ['house',[['house']]],
+    ['stocking',[['sock'],tiny]],
+    ['bulbs',[['bulb',0xe8342a],['bulb',0xffbe28]]],
+    ['globe',[['globe',warm]]],
+    ['star',[tiny,['star',0xffc83c],tiny]],
+    ['icicles',[['drop_short',0xddf2ff],['drop',0x9ad4ff],['drop_short',0xddf2ff]]],
   ];
-  const village = [
-    ['Kolorowe żarówki','',11,i=>['bulb',colours[i%5]]],
-    ['Ciepłe kule','',6,()=>['globe',warm]],
-    ['Papierowe gwiazdy','',15,i=>i%4===1 ? ['star',i%8===1?0xffc83c:0xeaf4ff] : tiny],
-    ['Świetlne sople','',18,i=>[['drop_short','drop','drop_short','drop_long','drop','drop_long'][i%6],i%7===1?0x9ad4ff:0xddf2ff]]
-  ];
-  return {ideas,village,part,metal};
+  return {designs,part};
 }

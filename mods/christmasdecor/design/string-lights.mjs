@@ -1,34 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { SHAPES, strandDesigns } from './lib/hung.mjs';
 import { decodePng, rgb } from './lib/png.mjs';
-import { cornersOf } from './lib/preview.mjs';
-
 const file = path => new URL(path, import.meta.url);
-const shapes = Object.fromEntries(['hook','bulb','globe','star','drop_short','drop','drop_long'].map(id => [id, SHAPES[id]]));
+const shapes = { ...SHAPES };
 const textures = {};
 for (const name of new Set([...Object.values(shapes).flat().map(b => b.texture), 'strung_iron','strung_paper'])) {
+  if (name === 'strung_satin') continue;
   const img = decodePng(readFileSync(file('materials/'+name+'.png')),name);
   textures[name] = Array.from({length:256},(_,i) => rgb(img.at(i%16,i>>4)));
 }
-const cube = ['up','down','south','north','west','east'].map(side => {
-  const [a,b,,d] = cornersOf({from:[0,0,0],to:[1,1,1]},side);
-  return [...a,...b,...d];
-});
-export const lightScript = strandDesigns.toString()+'\n'+readFileSync(file('string-lights.js'),'utf8')
-  .replace('/*DATA*/',()=>JSON.stringify({cube,shapes,textures}));
-
 // A full model for the inventory. In the world, each pendant follows its own joint.
 export const strands=[];
 export function lightModels(emit) {
-  const {ideas,village,part}=strandDesigns(shapes);
-  const names=['lantern','house','stocking','bulbs','globe','star','icicles'];
-  for(const [index,[name,,count,pick]] of [...ideas,...village].entries()){
+  const {designs,part}=strandDesigns(shapes);
+  for(const [name,pendants] of designs){
+    const id='strand_'+name;
     const points=[part(0,15,7.5,16,1,1,'strung_cable')];
     const starts=[];
-    const copies=Math.max(1,Math.round(count/6));
+    const copies=pendants.length;
     for(let i=0;i<copies;i++){
       starts.push(points.length);
-      const [style,hue,size=1]=pick(i);
+      const [style,hue,size=1]=pendants[i];
       for(const b of shapes[style]){
         const place=p=>[8*(2*i+1)/copies+p[0]*size,15+p[1]*size,8+p[2]*size];
         points.push({...b,from:place(b.from),to:place(b.to),colour:b.colour??(b.tint?hue:0xffffff)});
@@ -53,8 +45,8 @@ export function lightModels(emit) {
       const faces=Object.fromEntries(['north','south','east','west','up','down'].map(dir=>[dir,{texture:'#skin',uv:tiles.get(key)}]));
       return {from,to,faces,...(glow?{light_emission:14,shade:false}:{})};
     });
-    strands.push({id:'strand_'+names[index],parts,starts});
+    strands.push({id,parts,starts});
     colours[0]=colours[String.fromCharCode(0x100)];
-    emit(names[index],name,rows.map(row=>row.join('')).join('\n'),parts,.2,colours,'strand_');
+    emit(id,rows.map(row=>row.join('')).join('\n'),parts,colours);
   }
 }

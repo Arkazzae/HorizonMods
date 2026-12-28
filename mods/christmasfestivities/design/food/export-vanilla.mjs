@@ -73,7 +73,7 @@ function writeItems(base,images,items){
   for(const [key,data] of Object.entries(images)){
     if(!key.startsWith('gear_'))continue;
     const name=textureId(key.slice(5));
-    if(used.has(name))writeFileSync(root+'textures/item/'+name+'.png',Buffer.from(data.split(',')[1],'base64'));
+    if(used.has(name))writeFileSync(root+'textures/item/'+name+'.png',data);
   }
   for(const code of Object.values(drinks)){
     const name='pixel_'+code;

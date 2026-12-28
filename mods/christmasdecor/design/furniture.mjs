@@ -1,16 +1,13 @@
 import {pushChair,slides} from './lib/chair.mjs';
 // node design/furniture.mjs — independent block models, 16px textures.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { lightScript, lightModels } from './string-lights.mjs';
-import { ideas, rewards } from './lib/furniture-ideas.mjs';
-import { playerSkins } from './lib/player-skins.mjs';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { lightModels } from './string-lights.mjs';
 import { lounge } from './lib/lounge.mjs';
 import { rugs } from './lib/rug.mjs';
 import { gifts } from './lib/gift-models.mjs';
-import { hotChocolate } from './lib/props.mjs';
 import { adventModels } from './lib/advent-models.mjs';
 import { hearthModels, campfireModel } from './lib/hearth-models.mjs';
-import { windows, winterView } from './lib/window-models.mjs';
+import { windows } from './lib/window-models.mjs';
 import { diningTables } from './lib/table-models.mjs';
 import { bells } from './lib/bell-models.mjs';
 import { stockings } from './lib/stocking-models.mjs';
@@ -18,8 +15,7 @@ import { trees } from './lib/tree-models.mjs';
 import { curtains } from './lib/curtain-models.mjs';
 import { baubles } from './lib/bauble-models.mjs';
 import { bounds, display } from './lib/model.mjs';
-import { texturePng, encodePng } from './lib/png.mjs';
-import { cornersOf } from './lib/preview.mjs';
+import { texturePng } from './lib/png.mjs';
 
 const root = new URL('../mod/',import.meta.url);
 const assets = 'assets/christmasdecor/';
@@ -34,15 +30,6 @@ ramp('abcd','601c1b 8b2422 ab302a c54031');
 ramp('efgh','17382d 285139 396a43 508048');
 ramp('iIjJ','29272a 464246 716861 938575');
 ramp('+*xo','b87427 f3b849 fbe8bc d6b581');
-const series = [[]];
-const ornaments = {};
-const firs = [];
-const hearths = [];
-const socks = [];
-const chimes = [];
-const tables = [];
-const glazing = {};
-const advent = [];
 // Each face starts at (u,v) in its own sheet. Its dimensions follow the cuboid.
 const box = (x,y,z,w,h,d,side,top=side,ends=side,bottom=top) => {
   const faces = {};
@@ -63,110 +50,44 @@ const box = (x,y,z,w,h,d,side,top=side,ends=side,bottom=top) => {
 const pair = (a,b,make) => [a,b].flatMap(make);
 const feet = (x,z,thickness,height,uv,cap) =>
   pair(x,16-x-thickness,i=>pair(z,16-z-thickness,k=>box(i,0,k,thickness,height,thickness,uv,cap)));
-function piece(key, name, grid, elements, pitch=.39, colours=palette, prefix='spruce_', variant) {
-  const id = prefix+key;
+function piece(id, grid, elements, colours=palette, variant={}) {
   const rows = grid.trim().split('\n').map(s=>s.replaceAll(' ',''));
-  for (const row of rows) if(row.length!==16 || [...row].some(k=>!(k in colours))) throw Error(key+' '+row);
-  if (rows.length!==16) throw Error(key+' missing row');
+  for (const row of rows) if(row.length!==16 || [...row].some(k=>!(k in colours))) throw Error(id+' '+row);
+  if (rows.length!==16) throw Error(id+' missing row');
   const png = texturePng([[...rows.join('')].map(k=>colours[k])]);
-  let model = {parent:'minecraft:block/block',textures:{particle:'#skin',skin:'christmasdecor:block/'+id},
+  const model = {parent:'minecraft:block/block',textures:{particle:'#skin',skin:'christmasdecor:block/'+id},
     display:display(bounds(elements.map(e=>e.from.concat(e.to)))), elements};
   if(id==='spruce_bed'){
-    // The preview is centred between the two cells, the placed model at the foot.
+    // The bed spans two cells and is anchored at the foot.
     model.elements=structuredClone(elements);
     for(const e of model.elements){e.from[2]-=8;e.to[2]-=8;}
   }
   if(id==='spruce_floor_lamp'){
     model.elements=elements.map(e=>e.from[1]>=18?{...e,light_emission:12}:e);
   }
-  if(variant?.fire)model=campfireModel(model,variant.base,true);
-  const json = JSON.stringify(model,null,2)+'\n';
-  writeFileSync(new URL(assets+'models/block/'+id+'.json',root),json);
+  const writeModel = (suffix, value) =>
+    writeFileSync(new URL(assets+'models/block/'+id+suffix+'.json',root),JSON.stringify(value,null,2)+'\n');
+  writeModel('',variant.fire?campfireModel(model,variant.base,true):model);
   writeFileSync(new URL(assets+'textures/block/'+id+'.png',root),png);
-  const facesOf = elements=>elements.flatMap(e=>Object.entries(e.faces).map(([side,f])=>{
-    const [p,q,,r] = cornersOf(e,side);
-    return [[...p,...q,...r],e.light_emission?1:0,[0,...f.uv]];
-  }));
-  const quads=facesOf(elements);
-  if(prefix==="strand_")return;
-  if(prefix==='gift_'){
-    const empty={...model,elements:variant.opened};
-    writeFileSync(new URL(assets+'models/block/'+id+'_open.json',root),JSON.stringify(empty,null,2)+'\n');
-    const gift={empty,quads:facesOf(empty.elements)};
-    series.at(-1).push({id,name,model,png:png.toString('base64'),quads,pitch,gift});
-    return;
-  }
-  if(prefix==='glass_'){
-    const entry=glazing[variant.style]??={name,png:png.toString('base64')};
-    entry[variant.pane?'pane':'block']={id,model,quads,pitch};
-    return;
-  }
-  if(prefix==='table_'){
-    const laid={...model,elements:[...elements,...variant.dishes]};
-    writeFileSync(new URL(assets+'models/block/'+id+'_set.json',root),JSON.stringify(laid,null,2)+'\n');
-    const {size,frame,top}=variant;
-    const dining={laid,settings:facesOf(variant.dishes),size,frame,top};
-    tables.push({id,name,model,png:png.toString('base64'),quads,pitch,dining});
-    return;
-  }
-  if(prefix==='bell_'){
-    chimes.push({id,name,model,png:png.toString('base64'),quads,pitch,bell:variant});
-    return;
-  }
-  if(prefix==='stocking_'){
-    const filled={...model,elements:[...elements,variant.parcel]};
-    writeFileSync(new URL(assets+'models/block/'+id+'_filled.json',root),JSON.stringify(filled,null,2)+'\n');
-    const stocking={filled,parcel:facesOf([variant.parcel])};
-    socks.push({id,name,model,png:png.toString('base64'),quads,pitch,stocking});
-    return;
-  }
-  if(prefix==='brick_'){
-    const hearth={...variant};
-    if(hearth.fire){
-      hearth.cold=campfireModel({...model,elements,textures:{particle:'#skin',skin:model.textures.skin}},hearth.base,false);
-      hearth.coldQuads=facesOf(hearth.cold.elements);
-      writeFileSync(new URL(assets+'models/block/'+id+'_unlit.json',root),JSON.stringify(hearth.cold,null,2)+'\n');
-    }
-    hearths.push({id,name,model,png:png.toString('base64'),quads,pitch,hearth});
-    return;
-  }
-  if(id==='simple_wreath'||id==='advent_candles'){
-    const alt=id+(variant.flames?'_unlit':'_plain');
-    const alternate={id:alt,model:{...model,elements:variant.base},fixed:facesOf(variant.base).length,flames:variant.flames};
-    writeFileSync(new URL(assets+'models/block/'+alt+'.json',root),JSON.stringify(alternate.model,null,2)+'\n');
-    advent.push({id,name,model,png:png.toString('base64'),quads,pitch,alternate});
-    return;
-  }
-  if(prefix==='tree_'){
-    firs.push({id,name,model,png:png.toString('base64'),quads,pitch,tree:variant});
-    return;
-  }
-  if(variant){
-    const {size,colour,swatch}=variant;
-    const group=ornaments[size] ??= {name,model,quads,pitch,variants:[]};
-    if(variant.opened){
-      const opened={...model,elements:variant.opened};
-      writeFileSync(new URL(assets+'models/block/'+id+'_open.json',root),JSON.stringify(opened,null,2)+'\n');
-      group.opened ??= {model:opened,quads:facesOf(variant.opened)};
-    }
-    group.variants.push({id,colour,swatch,png:png.toString('base64'),skin:model.textures.skin});
-    return;
-  }
-  if (!ideas[id]) throw Error('Missing interaction for '+id);
-  let tucked;
-  if(id==='spruce_chair'){
+  if(variant.opened){
+    writeModel('_open',{...model,elements:variant.opened});
+  }else if(variant.dishes){
+    writeModel('_set',{...model,elements:[...elements,...variant.dishes]});
+  }else if(variant.parcel){
+    writeModel('_filled',{...model,elements:[...elements,variant.parcel]});
+  }else if(variant.fire){
+    writeModel('_unlit',campfireModel(model,variant.base,false));
+  }else if(id==='simple_wreath'||id==='advent_candles'){
+    writeModel(id==='advent_candles'?'_unlit':'_plain',{...model,elements:variant.base});
+  }else if(id==='spruce_chair'){
     for(const [pose,distance] of Object.entries(slides)){
-      if(!distance)continue;
-      const moved=pushChair(model,distance);
-      if(pose==='near')tucked=moved;
-      writeFileSync(new URL(assets+'models/block/'+id+'_'+pose+'.json',root),JSON.stringify(moved,null,2)+'\n');
+      if(distance)writeModel('_'+pose,pushChair(model,distance));
     }
   }
-  series.at(-1).push({id,name,model,tucked,png:png.toString('base64'),quads,pitch,idea:ideas[id]});
 }
 
 // A single wide back slat and a red wool insert flush with the seat.
-piece('chair','Krzesło',`
+piece('spruce_chair',`
 877888777887 8652
 7abbbbbbbba6 6532
 6bddccddcdb5 7542
@@ -188,10 +109,10 @@ piece('chair','Krzesło',`
   ...pair(3,8,z=>box(2,7,z,12,2,5,[0,14],[0,z-3],[z-3,14],[0,10,false,z===3])),
   ...pair(3,11,x=>box(x,9,3,2,7,2,[12,0],[4,10])),
   box(3,16,3,10,4,2,[1,10],[0,14],[12,0]),
-],.34);
+]);
 
 // Mirror the four quarters. The runner continues down the front and back.
-piece('table','Stół',`
+piece('spruce_table',`
 88788bco 88767678
 65566cdb 6j555655
 56665bco 3i233343
@@ -211,9 +132,9 @@ piece('table','Stół',`
 `,[
   ...feet(1,1,3,13,[13,3],[0,11]),
   ...pair(0,8,x=>pair(0,8,z=>box(x,13,z,8,3,8,[0,8,x>0],[0,0,x>0,z>0],[8,0,z>0],[8,0,x>0,z===0]))),
-],.51);
+]);
 
-piece('stool','Stołek',`
+piece('spruce_stool',`
 effffffffe 753643
 fhhhggghgf 754643
 fhggggghgf 754643
@@ -234,9 +155,9 @@ fggggggggf 754643
   ...feet(4,4,2,6,[10,4],[3,13]),
   ...pair(3,8,x=>box(x,6,3,5,2,10,[x-3,13],[x-3,0],[0,13],[10,0,x===8])),
   box(3,8,3,10,2,10,[0,10],[0,0]),
-],.46);
+]);
 
-piece('bench','Ławka',`
+piece('spruce_bench',`
 887776678877 7653
 6555j5665566 6543
 5656i5445555 5432
@@ -260,9 +181,9 @@ piece('bench','Ławka',`
     box(x,2,5,3,5,6,[12,8],[12,0],[0,9]),
   ]),
   box(2,3,7,12,2,2,[0,14]),
-],.39);
+]);
 
-piece('cabinet','Szafka',`
+piece('spruce_cabinet',`
 87677887766778 74
 76566556765566 64
 54455544556654 53
@@ -287,9 +208,9 @@ piece('cabinet','Szafka',`
     box(7,y+2,13,2,1,1,[14,12],[14,12],[14,12],[14,13]),
   ]),
   box(0,12,3,16,2,10,[0,0],[0,0],[0,0]),
-],.35);
+]);
 
-piece('shelf','Półka',`
+piece('spruce_shelf',`
 7887766788777678
 6555665544556656
 5566555566554455
@@ -313,10 +234,7 @@ piece('shelf','Półka',`
     box(x,3,0,3,5,2,[0,11],[1,0],[4,11]),
     box(x,7,2,3,4,4,[4,11],[0,0],[8,11]),
   ]),
-],.32);
-
-// Series 2
-series.push([]);
+]);
 
 // Keep the drawer pulls and door trim on the front only.
 function backed(part, u, v) {
@@ -335,7 +253,7 @@ ramp('UVWXYZ','112e27 143f33 1b503f 24624b 317458 438461');
 ramp('KLMNOP','9c7753 b69670 d0b592 e0cdae f0e2c7 fff5dd');
 
 // Twin drawer banks and a letter with a wax seal.
-piece('desk','Biurko',`
+piece('spruce_desk',`
 877667887767 oxxx
 655556655566 xozz
 556665544555 xzxz
@@ -359,10 +277,10 @@ piece('desk','Biurko',`
   ...pair(4,8,x=>box(x,15,4,4,1,8,[12,7,x===8],[12,0,x===8],[0,12],[0,0])),
   box(14,15,4,3,2,3,[12,10],[12,9],[12,10],[0,0]),
   box(15,17,5,1,1,1,[14,10],[15,11]),
-],.48);
+]);
 
 // One door texture, mirrored around the central seam.
-piece('wardrobe','Szafa',`
+piece('spruce_wardrobe',`
 8777763 877876675
 6555553 665665554
 6jI5443 565554555
@@ -384,10 +302,10 @@ piece('wardrobe','Szafa',`
   ...pair(1,8,x=>backed(box(x,2,5,7,16,7,[0,0,x===8],[7,0],[7,0]),7,0)),
   ...pair(6,9,x=>box(x,8,12,1,3,1,[5,7],[5,7])),
   ...pair(0,8,x=>box(x,18,4,8,2,9,[7,0],[7,0],[7,0])),
-],.28);
+]);
 
 // Stepped lid with two iron straps wrapping down the front.
-piece('trunk','Kufer',`
+piece('spruce_trunk',`
 87Jj8766 87Jj6778
 65jI5566 66jI5665
 56Ij6655 55Ij5655
@@ -411,10 +329,10 @@ piece('trunk','Kufer',`
     box(x,12,3,8,2,10,[0,0,x===8],[0,1,x===8],[2,0]),
   ]),
   box(6,7,14,4,4,1,[9,12],[9,13],[9,12]),
-],.41);
+]);
 
 // Stepped shade with a narrow cranberry border.
-piece('floor_lamp','Lampa stojąca',`
+piece('spruce_floor_lamp',`
 rttttttttttr 8754
 tooxoxxxoxot 7654
 oxxwxxxxwxxo 6543
@@ -440,10 +358,10 @@ pttrttrttrtp 5432
   ...pair(3,8,z=>box(3,22,z,10,5,5,[1,1],[1,0,false,z===8])),
   box(4,27,4,8,2,8,[2,0],[2,0]),
   box(7,29,7,2,1,2,[13,12],[13,12]),
-],.24);
+]);
 
 // A mortised frame, a separate mattress and a turned-down wool blanket.
-piece('bed','Łóżko',`
+piece('spruce_bed',`
 DFEEEFFEF NNNN 865
 EFFFFEEFF OPPO 754
 DEEFEEEFE NOPP 654
@@ -476,10 +394,9 @@ LMMMLMMMMMMLMMML
   ...[2,6,10].map(x=>box(x,10,-4,4,2,5,[9,4],[9,0,x===10],[0,10])),
   ...pair(0,8,x=>pair(4,13,z=>box(x,9,z,8,2,9,[0,7],[0,0,x===8,z===4],[0,7]))),
   box(0,9,1,16,3,3,[0,9],[0,9]),
-],.44);
+]);
 
 rugs(piece);
-series.push([]);
 gifts(box,piece);
 baubles(box,piece);
 curtains(box,piece);
@@ -491,39 +408,5 @@ diningTables(piece);
 windows(box,piece);
 lightModels(piece);
 
-const names=['Pierniczek','Gorące kakao','Żelki','Czerwony szalik w paski','Czerwone rękawiczki','Czapka z pomponem','Nauszniki'];
-const loot=rewards.map((id,i)=>({
-  name:names[i],png:readFileSync(new URL('materials/'+id+'.png',import.meta.url),'base64'),
-}));
-const materials={};
-series[1].unshift(...lounge(new URL(assets,root),materials));
-
+lounge(new URL(assets,root));
 adventModels(piece);
-const mugFaces=hotChocolate(materials);
-const skins = playerSkins();
-const cube = ['up','down','south','north','west','east'].map(side=>{
-  const [a,b,,d] = cornersOf({from:[0,0,0],to:[1,1,1]},side);
-  return [...a,...b,...d];
-});
-const page = readFileSync(new URL('furniture.html.in',import.meta.url),'utf8')
-  .replace('/*RENDER*/',()=>readFileSync(new URL('render-model.js',import.meta.url),'utf8'))
-  .replace('/*LIGHTS*/',()=>lightScript)
-  .replace('/*MOTION*/',()=>readFileSync(new URL('furniture-motion.js',import.meta.url),'utf8'))
-  .replace('/*MUG*/',()=>JSON.stringify(mugFaces))
-  .replace('/*MATERIALS*/',()=>JSON.stringify(materials))
-  .replace('/*PLAYER*/',()=>JSON.stringify({parts:skins[0].parts,skins:skins.map(({name,png})=>({name,png}))}))
-  .replace('/*CUBE*/',()=>JSON.stringify(cube))
-  .replace('/*INVENTORY*/',()=>readFileSync(new URL('furniture-inventory.js',import.meta.url),'utf8'))
-  .replace('/*LOOT*/',()=>JSON.stringify(loot))
-  .replace('/*HEARTHS*/',()=>JSON.stringify(hearths))
-  .replace('/*GLAZING*/',()=>JSON.stringify(Object.values(glazing)))
-  .replace('/*WINTER_VIEW*/',()=>encodePng(64,64,winterView()).toString('base64'))
-  .replace('/*TABLES*/',()=>JSON.stringify(tables))
-  .replace('/*BELLS*/',()=>JSON.stringify(chimes))
-  .replace('/*STOCKINGS*/',()=>JSON.stringify(socks))
-  .replace('/*ADVENT*/',()=>JSON.stringify(advent))
-  .replace('/*TREES*/',()=>JSON.stringify(firs))
-  .replace('/*ORNAMENTS*/',()=>JSON.stringify(ornaments))
-  .replace('/*ITEMS*/',()=>JSON.stringify(series));
-mkdirSync(new URL('target/',root),{recursive:true});
-writeFileSync(new URL('target/christmasdecor.html',root),page);

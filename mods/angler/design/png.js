@@ -1,4 +1,3 @@
-// A small uncompressed PNG writer shared by the browser and the offline packer.
 function encodeTiles(tiles) {
   return encodePng(tiles.flat(), 16, 16 * tiles.length);
 }

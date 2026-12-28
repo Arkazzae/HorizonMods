@@ -1,12 +1,12 @@
 // The glass follows the two diameters already used in the village.
 // A single atlas holds the front, the top, the bottom and the brass fitting.
 const colours = [
-  ['red', 'Czerwona', '5c1221 891827 b3212b d82b2c f44132 ff7551 ffa07a fff0cd'],
-  ['gold', 'Złota', '8a3816 b85a12 df7c13 f49f1e ffc137 ffda62 ffe999 fffbe1'],
-  ['green', 'Zielona', '073436 095142 0e704b 159952 2bb962 65da85 a0f1a0 efffd8'],
-  ['blue', 'Niebieska', '12265f 193989 2055b6 2c77de 4399f6 76c7ff a4e5ff efffff'],
-  ['purple', 'Fioletowa', '35154e 542174 76309b 9843c0 b65be1 d28ef2 edb7ff fff3ff'],
-  ['silver', 'Srebrna', '465571 617493 8394af a5b6cc c4d4e5 dceaf8 ecf8ff ffffff'],
+  ['red', '5c1221 891827 b3212b d82b2c f44132 ff7551 ffa07a fff0cd'],
+  ['gold', '8a3816 b85a12 df7c13 f49f1e ffc137 ffda62 ffe999 fffbe1'],
+  ['green', '073436 095142 0e704b 159952 2bb962 65da85 a0f1a0 efffd8'],
+  ['blue', '12265f 193989 2055b6 2c77de 4399f6 76c7ff a4e5ff efffff'],
+  ['purple', '35154e 542174 76309b 9843c0 b65be1 d28ef2 edb7ff fff3ff'],
+  ['silver', '465571 617493 8394af a5b6cc c4d4e5 dceaf8 ecf8ff ffffff'],
 ];
 const large = `
 1234444321 344443
@@ -74,11 +74,11 @@ export function baubles(box, emit) {
     ...[7,8.5].map(x=>box(x,14,7.75,.5,1.5,.5,[14,0])),
     box(7,15.5,7.75,2,.5,.5,[0,6]),
   ];
-  for(const [key,name,tones] of colours) {
+  for(const [key,tones] of colours) {
     const ramp=tones+' 613516 9d591c d38721 f7bc3e ffe28a';
     const palette=Object.fromEntries(ramp.split(' ').map((hex,i)=>[i.toString(16),'#'+hex]));
-    for(const [size,title,grid,parts] of [['large','Duża',large,big],['small','Mała',small,little]]) {
-      emit(size+'_'+key,title+' bombka',grid,parts,.23,palette,'bauble_',{colour:name,swatch:palette[4],size});
+    for(const [size,grid,parts] of [['large',large,big],['small',small,little]]) {
+      emit('bauble_'+size+'_'+key,grid,parts,palette);
     }
   }
 }

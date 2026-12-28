@@ -2,11 +2,6 @@
 /mod/assets/trailbound/blockstates/
 /mod/data/trailbound/
 
-# Keep local prototypes out of the mod.
-/design/preview/
-/design/preview.py
-*.html
-
 # Placed geometry comes from mod/src/packs/shapes.rs.
 /mod/assets/trailbound/models/block/*_backpack.json
 /mod/assets/trailbound/models/block/miner_pack_frame.json

@@ -25,14 +25,14 @@ const palette={
 };
 const sizes=[
   // Total height, pot, then diameter and height of each whorl.
-  ['small','Mała',16,5,3,[[11,4],[7,3],[3,2]],3],
-  ['medium','Średnia',32,8,5,[[18,7],[14,6],[10,5],[5,3]],5],
-  ['large','Duża',48,11,6,[[28,9],[23,8],[18,7],[13,6],[7,4]],7],
+  ['small',16,5,3,[[11,4],[7,3],[3,2]],3],
+  ['medium',32,8,5,[[18,7],[14,6],[10,5],[5,3]],5],
+  ['large',48,11,6,[[28,9],[23,8],[18,7],[13,6],[7,4]],7],
 ];
 const stars={3:[1,3,1],5:[3,3,5,1,1],7:[1,3,5,7,3,1,1]};
 
 export function trees(emit){
-  for(const [key,name,height,pot,rim,steps,star] of sizes){
+  for(const [key,height,pot,rim,steps,star] of sizes){
     const base=height===48?-16:0, parts=[];
     const trunk=height-star-rim-steps.reduce((n,[,h])=>n+h,0);
     const small=height===16;
@@ -90,6 +90,6 @@ export function trees(emit){
       box(8-w/2,y++,8-depth/2,w,1,depth,w===star?[8,12,12,13]:[9,11,11,12],gold,true);
     }
     if(y-base!==height||trunk<=0)throw Error('Incorrect tree height: '+key);
-    emit(key,name,atlas,parts,.18,palette,'tree_',{height,base,lights:[]});
+    emit('tree_'+key,atlas,parts,palette);
   }
 }

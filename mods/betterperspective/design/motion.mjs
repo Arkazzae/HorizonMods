@@ -24,9 +24,3 @@ export function pose(item,t,enhanced){
   const nod=enhanced?(kind==='drink'?-.064*sip:.036*lift+.029*bite):0;
   return {time,charge,work,lift,use,bob,bite,sip,nod};
 }
-
-// Orbit never feeds back into the player's yaw.
-export function orbit(yaw,pitch,distance){
-  const h=clamp(pitch,-.24,.91), r=clamp(distance,29,53);
-  return [r*Math.sin(yaw)*Math.cos(h),17+r*Math.sin(h),r*Math.cos(yaw)*Math.cos(h)];
-}

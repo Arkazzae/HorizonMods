@@ -1,7 +1,6 @@
 import {catalog} from './catalog.mjs';
 import {stations,gathering,stationFor} from './recipes.mjs';
 
-export const groups={kitchen:'Kuchnia',gear:'Sprzęt',vanilla:'Vanilla',world:'Zbiory'};
 export const names={
   ...Object.fromEntries(catalog.map(i=>[i.id,i.name])),
   ...Object.fromEntries(stations.map(s=>[s.id,s.name])),
@@ -24,7 +23,6 @@ const alias={
 export const book=[];
 const item=id=>catalog.find(i=>i.id===id);
 export const heatedStations=['oven','hotplate','stove','furnace'];
-export const heat=station=>heatedStations.includes(station);
 function add(group,id,station,slots,source,count=1,method='shaped'){
   const returns=[];
   for(const slot of slots){
@@ -51,7 +49,6 @@ for(const station of stations){
   }
 }
 
-// A representative wood, stone and flower keep the preview inventory finite.
 function pattern(id,rows,keys,source,count=1,group='gear'){
   const slots=[...rows.join('')].map(k=>k===' '?null:keys[k]);
   add(group,id,'crafting_table',slots,source,count);
@@ -103,67 +100,4 @@ for(const food of catalog){
   book.push({group:'world',id:food.id,source,method:'gather',slots:[]});
 }
 
-export const variants=slot=>Array.isArray(slot)?slot:[slot];
-export const ingredients=r=>[...new Set(r.slots.flat().filter(Boolean))];
-export const stockIds=[...new Set(book.flatMap(ingredients).concat('coal'))];
 export const batchSize=8;
-export function createInventory(){
-  const stock={},recent=[];
-  let recipe,grid,fire;
-  function reset(){
-    for(const id of Object.keys(stock))delete stock[id];
-    for(const id of stockIds)stock[id]=8;
-    recent.length=0;
-    fire=0;
-    if(recipe){grid=null;select(recipe);}
-  }
-  function select(entry){
-    if(grid)clear();
-    recipe=entry;
-    grid=Array(9).fill(null);
-    fill();
-  }
-  function put(id){
-    if(!stock[id])return false;
-    const index=recipe.slots.findIndex((s,i)=>s&&!grid[i]&&variants(s).includes(id));
-    if(index<0)return false;
-    grid[index]=id;
-    stock[id]--;
-    return true;
-  }
-  function remove(i){
-    if(!grid[i])return;
-    stock[grid[i]]++;
-    grid[i]=null;
-  }
-  function clear(){grid.forEach((_,i)=>remove(i))}
-  function fill(){
-    recipe.slots.forEach((s,i)=>{
-      if(s&&!grid[i])variants(s).some(put);
-    });
-  }
-  function ready(){
-    return recipe.slots.length>0&&recipe.slots.every((s,i)=>!s||grid[i])&&
-      (!heat(recipe.station)||fire>0||stock.coal>0);
-  }
-  function give(id,n){
-    stock[id]=(stock[id]??0)+n;
-    if(recent.includes(id))recent.splice(recent.indexOf(id),1);
-    recent.unshift(id);
-    recent.splice(9);
-  }
-  function craft(){
-    if(!ready())return false;
-    if(heat(recipe.station)){
-      if(!fire){stock.coal--;fire=batchSize;}
-      fire--;
-    }
-    grid.fill(null);
-    for(const id of recipe.returns)give(id,1);
-    give(recipe.id,recipe.count);
-    return true;
-  }
-  reset();
-  return {stock,recent,get grid(){return grid},get fire(){return fire},
-    select,clear,fill,remove,put,craft,ready,reset};
-}

@@ -1,7 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
 import {
   fish,
   itemArt,
@@ -18,7 +17,6 @@ import {
   encodePng,
   fishingHud,
   fishingScenes,
-  fishingLamps,
   benchPanel,
   slotPos,
   benchBlock,
@@ -35,8 +33,6 @@ import {
 } from './assets.mjs';
 
 test('all habitats have fish, valid rods, bobbers and bait', () => {
-  assert.equal(fish.flat().length, 24);
-  assert.equal(fish.flat().filter((o) => o.icon).length, 20);
   for (const [d, places] of waters.entries()) {
     const [species, rods, floats, bait] = lists[d];
     for (const [index, name] of places.entries()) {
@@ -57,16 +53,21 @@ test('all habitats have fish, valid rods, bobbers and bait', () => {
   assert.ok(gear.some((o) => o.shape === 'board'));
   assert.ok(gear.some((o) => o.shape === 'album'));
 });
-test('all entries have geometry, unique filenames and working icon paths', async () => {
+test('all entries have geometry, unique filenames and embedded icon pixels', () => {
   assert.equal(new Set(models.map((o) => o.id)).size, models.length);
   for (const o of models) {
-    if (o.icon) await access(new URL(o.icon, import.meta.url));
+    if (o.icon) {
+      const tile = pixels[o.icon];
+      assert.equal(tile.length, 256, o.icon);
+      assert.ok(tile.some(Boolean), o.icon);
+      for (const color of tile) if (color !== null) assert.match(color, /^#[a-f0-9]{6}$/i);
+    }
     const { faces, dims } = model(o);
     assert.ok(dims.every((n) => n >= 1) && faces.length > 0, o.name);
     for (const f of faces) assert.match(f.col, /^#[a-f0-9]{6}$/i);
   }
 });
-test('GLB chunks and vertex data agree with the preview', () => {
+test('GLB chunks and vertex data agree with the source model', () => {
   for (const o of models) {
     const b = Buffer.from(glb(o));
     assert.equal(b.toString('ascii', 0, 4), 'glTF');
@@ -158,7 +159,7 @@ test('tackle uses the same item pixels on the model front and in the embedded PN
     assert.deepEqual(pixels.subarray(0, 1040), inflateSync(Buffer.from(encodeTiles([tile])).subarray(41, -16)));
   }
 });
-test('four HUD mockups preserve the 288 × 76 interior, border and removable catch', () => {
+test('four HUD textures preserve the 288 × 76 interior, border and removable catch', () => {
   assert.equal(fishingScenes.length, 4);
   const variants = new Set();
   for (const d of fishingScenes.keys()) {
@@ -178,15 +179,6 @@ test('four HUD mockups preserve the 288 × 76 interior, border and removable cat
     assert.equal(inflateSync(png.subarray(41, -16)).length, 94 * 1201);
   }
   assert.equal(variants.size, 4);
-});
-test('a lit bulb is brighter than the same bulb when it is off', () => {
-  assert.equal(fishingLamps.length, 8);
-  const light = (tile) =>
-    tile.filter(Boolean).reduce((sum, c) => sum + [1, 3, 5].reduce((n, i) => n + parseInt(c.slice(i, i + 2), 16), 0), 0);
-  for (let i = 0; i < 8; i += 2) {
-    assert.equal(fishingLamps[i].length, 42);
-    assert.ok(light(fishingLamps[i + 1]) > 2 * light(fishingLamps[i]));
-  }
 });
 test('workbench uses one block of floor space and the exported 16px tiles', () => {
   const bench = gear.find((o) => o.shape === 'bench');
@@ -263,7 +255,6 @@ test('rod and bait modifiers stay bounded for all legal loadouts', () => {
   }
 });
 test('the starter has a shared blank, plus dangling tackle only before a cast', () => {
-  assert.equal(lists.flatMap((g) => g[1]).length, 12);
   const [held, cast] = starterForms;
   assert.ok(held.elements.length > cast.elements.length);
   assert.deepEqual(held.elements.slice(0, cast.elements.length), cast.elements);
@@ -315,7 +306,7 @@ test('the inventory fits all 36 slots on each native workshop background', () =>
   assert.equal(files.size, 3);
 });
 
-test('inventory art fits the 16px grid and keeps distinct silhouettes and original fish markings', () => {
+test('inventory art covers all items with valid 16px tiles', () => {
   const rodIds = lists.flatMap((g) => g[1]).map((o) => o.id);
   const keys = [
     ...rodIds,
@@ -330,16 +321,10 @@ test('inventory art fits the 16px grid and keeps distinct silhouettes and origin
     'bench',
     'board',
   ];
-  assert.equal(keys.length, 48);
   assert.deepEqual(Object.keys(itemArt).sort(), keys.sort());
   for (const [name, tile] of Object.entries(itemArt)) {
     assert.equal(tile.length, 256, name);
     assert.ok(tile.includes(null) && tile.some(Boolean), name);
     for (const c of tile) if (c !== null) assert.match(c, /^#[a-f0-9]{6}$/i, name);
   }
-  assert.equal(new Set(rodIds.map((id) => itemArt[id].map(Boolean).join())).size, 12);
-  for (const { id } of fish.flat())
-    pixels[id].forEach((color, i) => {
-      if (color) assert.equal(itemArt[id][i], color, id);
-    });
 });

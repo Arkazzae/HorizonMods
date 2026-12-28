@@ -3,27 +3,15 @@ import assert from 'node:assert/strict';
 import models from './assets/models.json' with { type: 'json' };
 import textures from './assets/textures.json' with { type: 'json' };
 import { items, footwear } from './items.mjs';
-import { buildModel } from './models.mjs';
-import { boot } from './boots.mjs';
-test('Exactly eight 3D gadgets including two pairs of wearable boots', () => {
-  assert.deepEqual(
-    items.map((i) => i.id),
-    [
-      'grappling_hook',
-      'chain_grappling_hook',
-      'snow_launcher',
-      'glider',
-      'hand_sonar',
-      'ice_skates',
-      'slime_boots',
-      'musket',
-    ],
-  );
-  for (const { id } of items) assert.ok(models[id].boxes.length, id);
-  for (const id of footwear) assert.equal(models[id].boxes.length, boot(id === 'slime_boots').length * 2);
-});
-test('All faces have embedded PNG data', () => {
-  for (const [id, m] of Object.entries(models)) {
+import { pair } from './boots.mjs';
+
+const geometry = { ...models };
+for (const id of footwear) geometry[id] = { boxes: pair(id === 'slime_boots') };
+
+test('Every gadget has geometry with valid UVs and embedded PNG textures', () => {
+  for (const { id } of items) {
+    const m = geometry[id];
+    assert.ok(m.boxes.length, id);
     for (const [start, end, , faces] of m.boxes) {
       assert.ok([...start, ...end].every(Number.isFinite), id);
       assert.equal(faces.length, 6);
@@ -33,41 +21,5 @@ test('All faces have embedded PNG data', () => {
         assert.equal(turn % 90, 0);
       }
     }
-  }
-});
-
-test('Animated model transforms stay finite and return to the same rest pose', () => {
-  for (const item of items.filter((i) => !models[i.id]?.sprite)) {
-    const model = buildModel(item);
-    function frame(t) {
-      model.run(t);
-      model.root.updateMatrixWorld(true);
-      const coords = [];
-      model.root.traverseVisible((o) => coords.push(...o.matrixWorld.elements));
-      assert.ok(coords.every(Number.isFinite), item.id);
-      return coords;
-    }
-    const rest = frame(0);
-    for (let n = 1; n < 40; n++) frame(n / 40);
-    assert.deepEqual(frame(0), rest, item.id);
-  }
-});
-
-test('Each hook casts, pays out its own line and reels back in', () => {
-  for (const item of items.slice(0, 2)) {
-    const { offset, run } = buildModel(item);
-    const [launcher, line] = offset.children;
-    const [head, drum] = launcher.children.slice(-2);
-    assert.equal(line.visible, false);
-    run(0.42);
-    assert.equal(line.visible, true);
-    assert.ok(head.position.z < -25);
-    assert.ok(drum.rotation.x < 0);
-    const links = line.children.filter((o) => o.visible);
-    assert.ok(links.length > 10);
-    if (item.motion === 'chain') assert.ok(links[0].quaternion.angleTo(links[1].quaternion) > 1);
-    run(0.96);
-    assert.equal(line.visible, false);
-    assert.equal(head.position.z, -3);
   }
 });

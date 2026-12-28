@@ -50,16 +50,5 @@ export function snackPose(part,{time,charge,work,lift},seconds=1.6){
   if(part==='cookie'&&!bitten)at[0]+=.004*near*Math.sin(time*71);
   const hand=mix(rest[0],at,lift);
   hand[1]-=.55*ease(charge,.84,1);
-  return {grip,size,at:hand,turn:mix(rest[1],turn,lift),bitten,since,near,fright:work>.3};
-}
-
-export function crumb(i,n,since){
-  if(since<0||since>=.5)return null;
-  const any=k=>(Math.sin((i*7+n*31)*1.618+k)*917.3)%1;
-  return {
-    at:[.035*any(5.3)+.55*any(.3)*since,
-      .012*any(6.1)+(.62+.3*any(1.7))*since-2.6*since*since,
-      (-.32+.22*any(2.9))*since],
-    size:(.66+.34*any(4.1))*(1-4*since*since),
-  };
+  return {grip,size,at:hand,turn:mix(rest[1],turn,lift),bitten,fright:work>.3};
 }

@@ -33,16 +33,7 @@ const palettes = [
   '63523d 97855c c5b684 e4dca3 fffacd b2ad79',
 ].map((p) => p.split(' ').map((x) => '#' + x));
 // Unit voxels are stored once. Internal faces are removed before projection.
-const cache = new WeakMap(),
-  shadeCache = new Map();
-function shade(c, s) {
-  const key = c + s;
-  if (shadeCache.has(key)) return shadeCache.get(key);
-  const n = parseInt(c.slice(1), 16),
-    v = 'rgb(' + [16, 8, 0].map((b) => Math.min(255, Math.round(((n >> b) & 255) * s))).join(',') + ')';
-  shadeCache.set(key, v);
-  return v;
-}
+const cache = new WeakMap();
 function model(o) {
   if (cache.has(o)) return cache.get(o);
   if (
@@ -169,56 +160,4 @@ function model(o) {
   const obj = { faces, dims: axes.map((i) => max[i] - min[i] + 1) };
   cache.set(o, obj);
   return obj;
-}
-function render(c, o, x, y, w, h, ang = 0.28, pitch = 0.2, scale = 1) {
-  const obj = model(o),
-    {
-      faces,
-      dims: [a, b, d],
-    } = obj,
-    co = Math.cos(ang),
-    si = Math.sin(ang),
-    ct = Math.cos(pitch),
-    st = Math.sin(pitch);
-  let s = scale * Math.min(w / (a + 0.15 * d), h / (b + 0.3 * d));
-  if (o.shape === 'ray' && !o.itemOf) s = scale * Math.min(w / (a + 0.15 * d), h / (d * 0.78 + b));
-  if (o.shape === 'rod') s *= 1.17;
-  if (o.shape === 'bench') s *= 1.24;
-  if (o.shape === 'board') s *= 1.14;
-  const rot = ([u, v, r]) => [u * co + r * si, -v * ct + (r * co - u * si) * st, (r * co - u * si) * ct + v * st];
-  if (faces[0].a) return drawNative(c, faces, x, y, s, rot);
-  const basis = [
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1],
-  ].map(rot);
-  let view = [];
-  for (let f of faces) {
-    if (basis[f.axis][2] * f.sign < 0.002) continue;
-    let [u, v, z] = rot(f.xyz);
-    view.push([z, u, v, f]);
-  }
-  view.sort((a, b) => a[0] - b[0]);
-  c.save();
-  c.translate(x, y);
-  const verts = basis.map((_, i) =>
-    [
-      [1, 1],
-      [-1, 1],
-      [-1, -1],
-      [1, -1],
-    ].map(([l, r]) => [0, 1].map((j) => (basis[(i + 1) % 3][j] * l + basis[(i + 2) % 3][j] * r) * 0.5)),
-  );
-  c.lineJoin = 'round';
-  c.lineWidth = Math.min(0.86, s * 0.48);
-  for (let [z, u, v, f] of view) {
-    const light = f.axis === 1 ? (f.sign === 1 ? 1.18 : 0.57) : f.axis === 0 ? 0.73 : 1;
-    c.beginPath();
-    for (let [l, r] of verts[f.axis]) c.lineTo((u + l) * s, (v + r) * s);
-    c.closePath();
-    c.fillStyle = c.strokeStyle = shade(f.col, light);
-    c.fill();
-    c.stroke();
-  }
-  c.restore();
 }

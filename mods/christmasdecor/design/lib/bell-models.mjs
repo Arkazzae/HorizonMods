@@ -20,9 +20,9 @@ ab9988899baa 9889
 `;
 
 const metals=[
-  ['brass','Mosiężny',932,'532613 864015 ae6018 d58a21 f5b932 ffdb61 fff2ab','671722 8e1c28 b3222b d33736 f55242 ff8462'],
-  ['silver','Srebrny',1180,'293349 42536b 657891 889fb5 b4cee1 e1f4ff ffffff','192853 203779 2a519e 3d70c6 5a96e3 8bbef6'],
-  ['copper','Miedziany',746,'4a211c 773525 9b452e bf603a e38654 ffaa72 ffdfac','102e2a 154435 1c6241 2b8553 50aa68 85cf86'],
+  ['brass','532613 864015 ae6018 d58a21 f5b932 ffdb61 fff2ab','671722 8e1c28 b3222b d33736 f55242 ff8462'],
+  ['silver','293349 42536b 657891 889fb5 b4cee1 e1f4ff ffffff','192853 203779 2a519e 3d70c6 5a96e3 8bbef6'],
+  ['copper','4a211c 773525 9b452e bf603a e38654 ffaa72 ffdfac','102e2a 154435 1c6241 2b8553 50aa68 85cf86'],
 ];
 
 export function bells(box,emit){
@@ -62,14 +62,13 @@ export function bells(box,emit){
       box(flip?9:5,9,12,2,2,1,[12,11,flip],[12,10]),
     );
   }
-  const strikerStart=parts.length*6;
   parts.push(
     box(7.5,2,7.5,1,8,1,[15,0]),
     box(6.5,0,6.5,3,2,3,[12,8],[12,6]),
   );
-  for(const [key,name,hz,metal,ribbon] of metals){
+  for(const [key,metal,ribbon] of metals){
     const tones=(metal+' '+ribbon).split(' ');
     const palette=Object.fromEntries([...'012345689abcd'].map((k,i)=>[k,'#'+tones[i]]));
-    emit(key,name,sheet,parts,.14,palette,'bell_',{strikerStart,hz});
+    emit('bell_'+key,sheet,parts,palette);
   }
 }

@@ -1,4 +1,4 @@
-// One texel grid shared by the worn pieces, the item pair and the 3D catalog.
+// One texel grid shared by the worn pieces and the inventory pair.
 export function box(material, x, y, z, w, h, d) {
   const faces = [
     [d, h],

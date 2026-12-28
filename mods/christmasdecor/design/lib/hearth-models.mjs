@@ -8,7 +8,6 @@ const colours={
   x:'#975421',y:'#db9030',z:'#ffce68',
   A:'#261c1c',B:'#392422',C:'#523127',D:'#70402a',E:'#955334',
   F:'#982f16',G:'#db4517',H:'#ff8127',
-  '.':null,R:'#c83512',O:'#fe6815',Y:'#ffb72a',L:'#ffe478',W:'#fff6ba',
 };
 const sheet=`
 54443340 qqmqqqpp
@@ -20,14 +19,6 @@ const sheet=`
 22203222 hgghhhhh
 00001000 gffggggf
 `;
-// The offline renderer paints each flame onto a temporary copy of the atlas.
-// The wood keeps its own UVs in the original, including when the fire is out.
-const flames=[
-  ['....O.....','....YO....','.O..YY....','.YO.OYO.O.','.YYOYL.OY.','OYLYLLYYY.','OYLWWLLYYO','ROYLLYYYOR'],
-  ['.....O....','..O.OY....','.O..YYO...','.YO.OLO.O.','.YYOYLY.YO','.OYYYLYOY.','.YLLYLLYY.','ROLWWLYYOR'],
-  ['..O.......','.OY.......','.YY..O..O.','OYO..Y..YO','.YO.YYO.YY','.YLOYYOYYO','OYLWLLYLY.','ROYLWLLYOR'],
-  ['..........','...O...O..','..YO.O.YO.','O.Y.OY..Y.','YOYYOYY.YO','OYLYLLYOY.','.YLLWLLYY.','ROLWLLYYOR'],
-];
 const fittings=['cdcczy','bccbyx','abaabx','ababaa','DEDCab','ECECab','CDDCba','BBCAaa'];
 const firewood=[
   'CDDCCBCCDD',
@@ -41,8 +32,6 @@ const firewood=[
 ];
 const atlas=sheet+firewood.map((row,i)=>row+fittings[i]).join('\n');
 const bark=[0,8,10,11],cut=[10,12,13,15],embers=[0,14,10,16],hotTop=[0,11,10,14];
-const frames=flames.map(rows=>[...rows.join('')].map(k=>colours[k]));
-
 const burnt=[0,0,7,4],cap=[0,0,7,3],wood=[8,4,16,8],endGrain=[8,5,12,8];
 const brick=[8,0,16,4], brickEnd=[11,0,16,4];
 const iron=[10,8,14,12], soot=[14,11,16,16], brass=[14,8,16,10];
@@ -134,10 +123,10 @@ function chimney(y){
 }
 
 export function hearthModels(emit){
-  for(const [key,name,fire,stack] of [
-    ['fireplace','Kominek',true,false],
-    ['chimney','Komin',false,true],
-    ['hearth','Kominek z kominem',true,true],
+  for(const [key,fire,stack] of [
+    ['fireplace',true,false],
+    ['chimney',false,true],
+    ['hearth',true,true],
   ]){
     const mantel=fire?32:0, height=mantel+(stack?16:0);
     const base=height>32?-16:0;
@@ -150,7 +139,7 @@ export function hearthModels(emit){
       from[1]+=base;
       to[1]+=base;
     }
-    emit(key,name,atlas,parts,fire ? .19 : .36,colours,'brick_', {fire,stack,base,height,frames:fire?frames:[]});
+    emit('brick_'+key,atlas,parts,colours,{fire,base});
   }
 }
 

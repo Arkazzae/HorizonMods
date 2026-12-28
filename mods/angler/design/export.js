@@ -95,11 +95,3 @@ function glb(o) {
   bytes.set(image, 28 + length + data.byteLength);
   return bytes;
 }
-function download() {
-  const o = displayed(),
-    link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([glb(o)], { type: 'model/gltf-binary' }));
-  link.download = o.id + '.glb';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-}

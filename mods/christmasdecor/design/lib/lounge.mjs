@@ -2,10 +2,6 @@
 // Split timber longer than a block so it keeps the same pixel density.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {bounds,display} from './model.mjs';
-import {cornersOf} from './preview.mjs';
-import {pixels} from './props.mjs';
-import {ideas} from './furniture-ideas.mjs';
-
 const dark='dark_oak_planks', wood='spruce_planks', post='stripped_spruce_log';
 const red='winter_red_fabric', brass='brass_trim';
 const pair=(a,b,f)=>[a,b].flatMap(f);
@@ -81,46 +77,29 @@ function cushion(colour){
   ];
 }
 
-export function lounge(dest,materials){
-  // The game resolves wood through the player's pack. Offline wood uses our swatches.
-  const planks={
-    [dark]:['#321e11','#50321e','#462b19'], [wood]:['#62432a','#855733','#765031'],
-    [post]:['#64462d','#835c37','#785131'],
-  };
-  function item(id,name,elements,pitch=.36){
-    const skin={},textures=[];
+export function lounge(dest){
+  const planks=new Set([dark,wood,post]);
+  function item(id,elements){
+    const skin={};
+    let particle;
     for(const e of elements)for(const f of Object.values(e.faces)){
       const tile=f.texture.slice(1);
       if(skin[tile])continue;
-      if(planks[tile]){
-        const ref=skin[tile]='minecraft:block/'+tile;
-        materials[ref]??=Array.from({length:256},(_,i)=>{
-          const line=tile===post?i%16:i>>4;
-          const hex=planks[tile][line%4===0?0:1+((i*13>>5)&1)];
-          return hex.slice(1).match(/../g).map(x=>parseInt(x,16));
-        });
+      if(planks.has(tile)){
+        skin[tile]='minecraft:block/'+tile;
       }else{
-        const ref=skin[tile]='christmasdecor:block/'+tile;
+        skin[tile]='christmasdecor:block/'+tile;
         const png=readFileSync(new URL('../materials/'+tile+'.png',import.meta.url));
-        materials[ref]??=pixels(tile);
-        textures.push({name:tile,png:png.toString('base64')});
+        particle??=tile;
         writeFileSync(new URL('textures/block/'+tile+'.png',dest),png);
       }
     }
-    skin.particle='#'+textures[0].name;
+    skin.particle='#'+particle;
     const model={parent:'minecraft:block/block',textures:skin,elements,display:display(bounds(elements.map(e=>e.from.concat(e.to))))};
     writeFileSync(new URL('models/block/'+id+'.json',dest),JSON.stringify(model,null,2)+'\n');
-    const quads=elements.flatMap(e=>Object.entries(e.faces).map(([side,f])=>{
-      const [a,b,,d]=cornersOf(e,side);
-      return [[...a,...b,...d],0,[skin[f.texture.slice(1)],...f.uv]];
-    }));
-    return {id,name,model,quads,pitch,textures,png:textures[0].png,idea:ideas[id]??'Usiądź na poduszce.'};
   }
-  return [
-    item('spruce_armchair','Czerwony fotel',upholstered(false)),
-    item('spruce_sofa','Czerwona kanapa',upholstered(true)),
-    item('rocking_chair','Bujany fotel',rocker()),
-    ...['red','green','navy','cream'].map((c,i)=>item(c+'_floor_cushion',
-      ['Czerwona','Zielona','Granatowa','Kremowa'][i]+' poduszka',cushion(c),.55)),
-  ];
+  item('spruce_armchair',upholstered(false));
+  item('spruce_sofa',upholstered(true));
+  item('rocking_chair',rocker());
+  for(const colour of ['red','green','navy','cream'])item(colour+'_floor_cushion',cushion(colour));
 }

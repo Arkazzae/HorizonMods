@@ -1,5 +1,4 @@
 // The two arrangements use the same fir, ribbon and brass palette.
-// Keep each atlas self-contained for the gallery's single-model downloads.
 const palette={
   0:'#0b2a25',1:'#103e2d',2:'#195238',3:'#266e42',4:'#38884b',5:'#61a653',
   a:'#621425',b:'#8e1925',c:'#b4252e',d:'#d53732',e:'#ef5038',f:'#ff8055',
@@ -93,7 +92,7 @@ function candles(){
     base.push(block(x,4,z,1,1,1,berry));
   }
   for(const [x,z] of [[4,14],[11,14],[2,4],[13,4]])base.push(block(x,3,z,1,1,1,brass));
-  const details=[],flames=[];
+  const details=[];
   // Two-pixel tapers with a pale rim, a dark wick and a tiny glowing
   // ember. The moving part of the flame is a particle, not a solid block.
   for(const [x,z,height,u] of [[5,5,8,8],[11,5,6,12],[5,11,4,10],[11,11,5,8]]){
@@ -103,19 +102,17 @@ function candles(){
       block(x-1,4,z-1,2,height,2,[u,0,u+2,height],[8,8,10,10],[14,0,16,height]),
       block(x-.375,y,z-.375,.75,.75,.75,wick),
     );
-    flames.push({x,y:y+.75,z});
     const ember=block(x-.375,y+.75,z-.375,.75,.5,.75,[13,9,14,10],[14,9,15,10]);
     details.push({...ember,light_emission:15,shade:false});
   }
-  return {base,details,flames};
+  return {base,details};
 }
 
 export function adventModels(emit){
-  for(const [prefix,key,name,parts,red,pitch] of [
-    ['advent_','candles','Świecznik adwentowy',candles(),wax,.42],
-    ['simple_','wreath','Wieniec świąteczny',wreath(),ribbon,.12],
+  for(const [id,{base,details},red] of [
+    ['advent_candles',candles(),wax],
+    ['simple_wreath',wreath(),ribbon],
   ]){
-    const {base,details,flames}=parts;
-    emit(key,name,atlas(red),[...base,...details],pitch,palette,prefix,{base,flames});
+    emit(id,atlas(red),[...base,...details],palette,{base});
   }
 }

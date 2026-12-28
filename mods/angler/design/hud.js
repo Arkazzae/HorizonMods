@@ -1,4 +1,4 @@
-// Fishing HUD mockups. Match MCC paint::panel's viewport and view::LAMPS.
+// Fishing HUD textures. Match MCC paint::panel's viewport and view::LAMPS.
 // Each layer is a native-size transparent pixel buffer, shared with the PNG exporter.
 const fishingScenes = [
   [

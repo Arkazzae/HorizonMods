@@ -160,7 +160,7 @@ function buildGear(kind, v) {
 }
 
 // One record on a one-block wall plaque. The game draws the current record.
-// The gallery shows a sample, without loading a player's save.
+// The standalone GLB export includes a sample catch.
 const boardSample = ['ice_pike', 'Nilo', '112 cm'];
 // Boxes in block pixels with the wall at z = 0, shared with the block model.
 const boardBoxes = [

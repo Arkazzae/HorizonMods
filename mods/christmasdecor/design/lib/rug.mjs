@@ -38,6 +38,6 @@ export function rugs(emit){
         elements.push({from:[a,.02,z],to:[b,1,z+d],faces});
       }
     }
-    emit('winter_rug'+suffix,'Zimowy dywan · '+wide+' × '+deep,grid,elements,.72,colours,'');
+    emit('winter_rug'+suffix,grid,elements,colours);
   }
 }

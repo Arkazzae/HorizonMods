@@ -1,8 +1,19 @@
+.DS_Store
+Thumbs.db
+node_modules/
 target/
 .horizon/
 __pycache__/
 *.pyc
 /dist/
+*.hmod
+
+# Local prototypes and generated reports
+/mods/*/design/preview/
+/mods/*/design/preview.py
+/mods/*/design/*.html
+/docs/pulse/*/report.html
+/docs/pulse/*/measurements.zip
 
 # Each Horizon archive embeds a copy of shared/client_config.rs.
 /mods/skyreach/mod/src/client_config.rs
