@@ -1,7 +1,7 @@
 //! What the hands of each player are doing: which move runs, since when, and
 //! from which pose it took over. Time is in ticks.
 use crate::body::Gait;
-use crate::clips::{self, Clip, Pose};
+use crate::clips::{self, Clip, FIELDS, Pose};
 use crate::kind::{Held, Kind};
 use crate::math::*;
 use mod_api::*;
@@ -29,6 +29,9 @@ pub fn with<T>(id: u32, f: impl FnOnce(&mut Actor) -> T) -> T {
     let mut actors = actors();
     f(actors.get_or_insert_default().entry(id).or_default())
 }
+
+/// How long a hand takes to put something away.
+const AWAY_TICKS: f64 = 2.2;
 
 /// An item held in use, like a drawn bow.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -125,24 +128,121 @@ enum Mode {
     Hold(UseAnimation),
 }
 
+/// What is left of the move before: how far the hand still is from the new
+/// one, and how fast it was going. It dies away without a jolt or a stop.
+#[derive(Clone, Copy)]
+struct Drift {
+    at: [f32; FIELDS],
+    speed: [f32; FIELDS],
+    turn: V3,
+    spin: V3,
+}
+impl Drift {
+    const NONE: Self = Self {
+        at: [0.; FIELDS],
+        speed: [0.; FIELDS],
+        turn: ZERO,
+        spin: ZERO,
+    };
+    /// The way from `aim` to `from` for a hand that moves at the given speeds.
+    fn new(from: &Pose, aim: &Pose, speed: [f32; FIELDS], spin: V3) -> Self {
+        let (a, b) = (from.flat(), aim.flat());
+        Self {
+            at: std::array::from_fn(|i| a[i] - b[i]),
+            speed,
+            turn: from.turn().then(aim.turn().back()).vector(),
+            spin,
+        }
+    }
+    /// What it adds to `aim` after `t` ticks, when it is as good as gone after `join`.
+    fn put(&self, aim: &Pose, t: f32, join: f32) -> Pose {
+        let rate = 4.7 / join.max(0.01);
+        let fade = (-rate * t).exp();
+        let left = |at: f32, speed: f32| (at + (speed + rate * at) * t) * fade;
+        let flat = aim.flat();
+        let mut p = Pose::from_flat(std::array::from_fn(|i| {
+            flat[i] + left(self.at[i], self.speed[i])
+        }));
+        let turn = std::array::from_fn(|i| left(self.turn[i], self.spin[i]));
+        p.face(Turn::from_vector(turn).then(aim.turn()));
+        p
+    }
+}
+
+/// The weight of a tool: it trails behind the hand and swings past when the hand stops.
+#[derive(Clone, Copy, Default)]
+struct Whip {
+    at: [Spring; 3],
+    turn: [Spring; 3],
+}
+impl Whip {
+    fn step(&mut self, speed: V3, spin: V3, weight: f32, ticks: f32) {
+        let stiff = 0.9 / weight.max(0.6);
+        for (springs, by, most) in [
+            (&mut self.at, times(speed, -0.10 * weight), 0.035),
+            (&mut self.turn, times(spin, -0.17 * weight), 0.17),
+        ] {
+            // The longest pull is limited, not its parts, so that it keeps its direction.
+            let by = times(by, (most / length(by).max(1e-6)).min(1.));
+            for (spring, by) in springs.iter_mut().zip(by) {
+                spring.step(by, stiff, stiff.sqrt(), ticks);
+            }
+        }
+    }
+    fn put(&self, pose: &Pose, give: f32) -> Pose {
+        let [at, turn] = [&self.at, &self.turn].map(|s| times(s.map(|s| s.at), give));
+        let mut p = *pose;
+        p.at = add(p.at, at);
+        p.face(Turn::from_vector(turn).then(pose.turn()));
+        p
+    }
+}
+
 struct Track {
     held: Arc<Held>,
     mode: Mode,
     since: f64,
     join: f32,
-    from: Pose,
+    /// A move has started that the hand has not been led over to.
+    fresh: bool,
+    drift: Drift,
+    whip: Whip,
+    /// The pose of the last frame without the whip, its time and its speed.
     last: Pose,
+    seen: f64,
+    speed: [f32; FIELDS],
+    spin: V3,
     /// The progress of the game's own swing when it was last looked at.
     swing: f32,
     /// For how many ticks the blow sticks in what it hit.
     bite: f32,
 }
-/// When a blow lands, as a part of its clip.
-const CONTACT: f32 = 0.3;
-
 impl Track {
+    fn new(now: f64, held: Arc<Held>) -> Self {
+        Self {
+            mode: Mode::Rest,
+            since: now,
+            join: 0.,
+            fresh: false,
+            drift: Drift::NONE,
+            whip: Whip::default(),
+            last: held.rest,
+            seen: now,
+            speed: [0.; FIELDS],
+            spin: ZERO,
+            held,
+            swing: 0.,
+            bite: 0.,
+        }
+    }
+    /// Puts the hand somewhere at once.
+    fn jump(&mut self, to: Pose) {
+        self.last = to;
+        (self.speed, self.spin) = ([0.; FIELDS], ZERO);
+        self.whip = Whip::default();
+    }
     fn start(&mut self, now: f64, mode: Mode, join: f32) {
-        self.from = self.last;
+        self.fresh = true;
         self.mode = mode;
         self.since = now;
         self.join = join;
@@ -159,8 +259,17 @@ impl Track {
     }
     /// The time in a clip, which nearly stands still while the blow bites.
     fn clock(&self, t: f32, ticks: f32) -> f32 {
-        let stuck = (t - CONTACT * ticks).clamp(0., self.bite);
+        let stuck = (t - clips::LANDS * ticks).clamp(0., self.bite);
         t - 0.88 * stuck
+    }
+    /// The pose that the move alone asks for after `t` ticks.
+    fn aim(&self, t: f32, rest: &Pose, using: Option<&Using>) -> Pose {
+        match self.mode {
+            Mode::Rest => *rest,
+            Mode::Move(clip, ticks) => clip.sample(clip.pace(self.clock(t, ticks) / ticks), rest),
+            Mode::Work(clip) => clip.sample(t / clip.ticks, rest),
+            Mode::Hold(_) => using.and_then(|u| u.pose(&self.held)).unwrap_or(self.last),
+        }
     }
     fn pose(&mut self, now: f64, rest: &Pose, using: Option<&Using>) -> Pose {
         let mut t = (now - self.since) as f32;
@@ -169,18 +278,38 @@ impl Track {
         {
             (self.mode, self.join, t) = (Mode::Rest, 0., 0.);
         }
-        let aim = match self.mode {
-            Mode::Rest => *rest,
-            Mode::Move(clip, ticks) => clip.sample(self.clock(t, ticks) / ticks, rest),
-            Mode::Work(clip) => clip.sample(t / clip.ticks, rest),
-            Mode::Hold(_) => using.and_then(|u| u.pose(&self.held)).unwrap_or(self.last),
-        };
-        self.last = if t < self.join {
-            self.from.mix(&aim, ease(t, 0., self.join))
-        } else {
-            aim
-        };
-        self.last
+        if std::mem::take(&mut self.fresh) {
+            let aim = self.aim(0., rest, using);
+            self.drift = Drift::new(&self.last, &aim, self.speed, self.spin);
+        }
+        let mut pose = self.aim(t, rest, using);
+        if t < 2. * self.join {
+            pose = self.drift.put(&pose, t.max(0.), self.join);
+        }
+        let ticks = (now - self.seen) as f32;
+        if ticks > 1e-3 {
+            if ticks < 3. {
+                let (is, was) = (pose.flat(), self.last.flat());
+                self.speed = std::array::from_fn(|i| (is[i] - was[i]) / ticks);
+                let turned = pose.turn().then(self.last.turn().back()).vector();
+                self.spin = times(turned, 1. / ticks);
+                let [x, y, z, ..] = self.speed;
+                let weight = self.held.kind.weight();
+                self.whip.step([x, y, z], self.spin, weight, ticks);
+            } else {
+                self.jump(pose);
+            }
+            self.seen = now;
+        }
+        self.last = pose;
+        pose
+    }
+    /// How often a stroke of work has landed.
+    fn strokes(&self, now: f64) -> i32 {
+        match self.mode {
+            Mode::Work(clip) => ((now - self.since) as f32 / clip.ticks) as i32,
+            _ => 0,
+        }
     }
 }
 
@@ -221,6 +350,12 @@ pub struct Actor {
     acted: [f64; 2],
     /// A click that came too early for the next blow.
     queued: Option<(f32, bool, bool)>,
+    /// When the blow that is under way meets its target, and how heavy it is.
+    lands: Option<(f64, f32)>,
+    /// How many strokes of work have landed.
+    strokes: i32,
+    /// How little the weight of a tool shows: 0 is all of it, 1 none.
+    pub stiff: f32,
     /// When this player last worked on a block.
     worked: f64,
     /// When fists last fought.
@@ -235,6 +370,8 @@ pub struct Actor {
     picked: f64,
     /// When the hands of the first person were last drawn.
     pub drawn: f64,
+    /// Since when each hand puts away what it holds.
+    away: [Option<f64>; 2],
     /// When each hand last used something, to the end if it takes time.
     released: [f64; 2],
 }
@@ -272,6 +409,19 @@ impl Actor {
             _ => kept && now - self.released[i] < 8.,
         }
     }
+    /// Takes an item down to the hip, where the hand draws the next one from.
+    pub fn put_away(&mut self, now: f64, hand: Hand, away: bool, pose: &Pose) -> Pose {
+        let since = &mut self.away[index(hand)];
+        if !away {
+            *since = None;
+            return *pose;
+        }
+        let t = (now - *since.get_or_insert(now)) as f32 / AWAY_TICKS as f32;
+        pose.mix(&clips::DRAW.sample(0., pose), t.clamp(0., 1.).powi(2))
+    }
+    pub fn is_away(&self, now: f64, hand: Hand) -> bool {
+        self.away[index(hand)].is_some_and(|since| now - since >= AWAY_TICKS)
+    }
     /// Tells the actor what a hand shows. A new item is drawn into the hand.
     pub fn show(&mut self, now: f64, hand: Hand, held: Arc<Held>) {
         self.seen = now;
@@ -289,21 +439,10 @@ impl Actor {
                     t.start(now, Mode::Rest, 4.);
                 } else if !goes_on {
                     t.play(now, &clips::DRAW, 1.);
-                    t.from = clips::DRAW.sample(0., &t.held.rest);
+                    t.jump(clips::DRAW.sample(0., &t.held.rest));
                 }
             }
-            None => {
-                *track = Some(Track {
-                    mode: Mode::Rest,
-                    since: now,
-                    join: 0.,
-                    from: held.rest,
-                    last: held.rest,
-                    held,
-                    swing: 0.,
-                    bite: 0.,
-                })
-            }
+            None => *track = Some(Track::new(now, held)),
         }
     }
     pub fn held(&self, hand: Hand) -> Option<&Arc<Held>> {
@@ -360,7 +499,7 @@ impl Actor {
             self.queued = Some((delay, run, fall));
             return;
         }
-        self.queued = None;
+        (self.queued, self.lands) = (None, None);
         if now - self.struck > f64::from(delay.max(8.)) + 14. {
             self.chain = 0;
         }
@@ -385,9 +524,10 @@ impl Actor {
         };
         if let Some(track) = &mut self.tracks[0]
             && now - self.struck < 1.
-            && matches!(track.mode, Mode::Move(..))
+            && let Mode::Move(_, ticks) = track.mode
         {
             track.bite = weight;
+            self.lands = Some((self.struck + f64::from(clips::LANDS * ticks), weight));
         }
     }
     /// The player is hit by something that comes along `way` in the world.
@@ -514,14 +654,36 @@ impl Actor {
         {
             self.attack(now, delay, run, fall);
         }
+        if hand == Hand::Main {
+            self.knock(now);
+        }
         let using = self.using.filter(|u| u.hand == hand);
         let Some(held) = self.held(hand).cloned() else {
             return Pose::new(ZERO, Y, Z);
         };
         let rest = self.rest(now, hand, &held);
         match &mut self.tracks[index(hand)] {
-            Some(track) => track.pose(now, &rest, using.as_ref()),
+            Some(track) => {
+                let pose = track.pose(now, &rest, using.as_ref());
+                track.whip.put(&pose, 1. - self.stiff)
+            }
             None => rest,
+        }
+    }
+    /// What blows and strokes that land do to the hand.
+    fn knock(&mut self, now: f64) {
+        let strokes = self.tracks[0].as_ref().map_or(0, |t| t.strokes(now));
+        let mut by = 0.;
+        if strokes > std::mem::replace(&mut self.strokes, strokes) {
+            by = 0.012 * self.kind(Hand::Main).weight();
+        }
+        if let Some((_, weight)) = self.lands.take_if(|(at, _)| now >= *at) {
+            by = 0.026 * weight;
+        }
+        if by > 0. {
+            self.jolt.step(now);
+            self.jolt.recoil[1].speed += 0.4 * by;
+            self.jolt.recoil[2].speed += by;
         }
     }
     /// Pitch, yaw and roll that the main hand gives the camera, in degrees.
@@ -653,12 +815,15 @@ mod tests {
     }
     /// The longest jump of the fist between two frames, ten to a tick.
     fn walk(a: &mut Actor, from: f64, to: f64) -> f32 {
-        let (mut t, mut last, mut most) = (from, a.pose(from, Hand::Main).at, 0_f32);
+        let (mut t, mut last, mut most) = (from, a.pose(from, Hand::Main), 0_f32);
         while t < to {
             t += 0.1;
-            let at = a.pose(t, Hand::Main).at;
-            most = most.max(length(sub(at, last)));
-            last = at;
+            let pose = a.pose(t, Hand::Main);
+            most = most.max(length(sub(pose.at, last.at)));
+            // The tool never turns by more than 25 degrees at once.
+            assert!(dot(pose.tip, last.tip) > 0.9, "the tool flips at {t}");
+            assert!(dot(pose.edge, last.edge) > 0.9, "the edge flips at {t}");
+            last = pose;
         }
         most
     }
@@ -676,6 +841,64 @@ mod tests {
         assert!(length(sub(a.pose(60., Hand::Main).at, rest.at)) < 1e-3);
         a.attack(80., 12.5, false, false);
         assert_eq!(a.chain, 1);
+    }
+    #[test]
+    fn a_new_move_takes_over_the_speed_of_the_hand() {
+        // A click in the middle of a stroke, wherever the hand is by then.
+        for start in [21., 22., 23.5, 25., 27.] {
+            let mut a = ready(Kind::Axe);
+            a.work(0., true);
+            let at = |a: &mut Actor, t: f64| a.pose(t, Hand::Main).at;
+            for i in 0..200 {
+                at(&mut a, start - 2. + f64::from(i) * 0.01);
+            }
+            let (p, q) = (at(&mut a, start - 0.01), at(&mut a, start));
+            a.attack(start, 20., false, false);
+            let r = at(&mut a, start + 0.01);
+            let turn = length(sub(sub(r, q), sub(q, p))) * 100.;
+            assert!(turn < 0.06, "{start}: the speed jumps by {turn}");
+        }
+    }
+    #[test]
+    fn hasty_clicks_and_changes_of_mind_stay_smooth() {
+        for kind in [Kind::Sword, Kind::Axe, Kind::Mace, Kind::Spear, Kind::Empty] {
+            for gap in [1., 2.5, 4., 5.5, 9.] {
+                let mut a = ready(kind);
+                for i in 0..12 {
+                    let t = f64::from(i) * gap;
+                    match i % 4 {
+                        3 => a.work(t, i % 8 == 3),
+                        2 => a.reach(t, Hand::Main),
+                        _ => a.attack(t, 12.5, i % 5 == 0, i % 7 == 0),
+                    }
+                    a.connect(t);
+                    assert!(walk(&mut a, t, t + gap) < 0.14, "{kind:?} every {gap}");
+                }
+            }
+        }
+    }
+    #[test]
+    fn a_heavy_tool_swings_past_and_settles() {
+        let past = |kind| {
+            let mut a = ready(kind);
+            let rest = a.pose(0., Hand::Main);
+            a.tracks[0]
+                .as_mut()
+                .unwrap()
+                .play(0., &clips::CHOP_DOWN, 1.);
+            walk(&mut a, 0., 14.);
+            let mut most = 0_f32;
+            for i in 0..80 {
+                let p = a.pose(14. + f64::from(i) * 0.1, Hand::Main);
+                most = most.max(length(sub(p.tip, rest.tip)));
+            }
+            walk(&mut a, 22., 60.);
+            let end = a.pose(60., Hand::Main);
+            assert!(length(sub(end.tip, rest.tip)) < 2e-3, "{kind:?}");
+            most
+        };
+        let (mace, sword) = (past(Kind::Mace), past(Kind::Sword));
+        assert!(mace > sword && mace < 0.3, "{mace} {sword}");
     }
     #[test]
     fn a_hidden_hand_leaves_the_camera_alone() {
@@ -822,6 +1045,16 @@ mod tests {
             felt[1] = 0.;
             assert!(dot(unit(felt, Y), way) > 0.99, "{yaw}: {felt:?}");
         }
+    }
+    #[test]
+    fn an_item_goes_where_the_next_one_comes_from() {
+        let mut a = ready(Kind::Sword);
+        let rest = a.pose(5., Hand::Main);
+        assert_eq!(a.put_away(5., Hand::Main, false, &rest), rest);
+        assert!(length(sub(a.put_away(5., Hand::Main, true, &rest).at, rest.at)) < 1e-4);
+        let gone = a.put_away(7.3, Hand::Main, true, &rest);
+        a.show(7.3, Hand::Main, example(Kind::Axe));
+        assert!(length(sub(gone.at, a.pose(7.3, Hand::Main).at)) < 0.01);
     }
     #[test]
     fn a_new_item_comes_up_from_below() {

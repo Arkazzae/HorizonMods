@@ -177,6 +177,10 @@ fn gesture_hand(
     Flow::Cancel
 }
 
+/// Whether the hand shows this item as a meal.
+pub fn known(host: &dyn ClientHost, stack: &ItemStack) -> bool {
+    host.setting_bool("meals").unwrap_or(true) && lookup(host, stack).is_some()
+}
 /// Draws a meal and the hands that hold it. `moves` is what the hand would do
 /// with any other item.
 pub fn hand(

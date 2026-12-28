@@ -168,6 +168,14 @@ impl Turn {
         let s = length([x, y, z]);
         (unit([x, y, z], Y), 2. * s.atan2(w))
     }
+    /// The turn as one vector: along its axis, as long as its angle.
+    pub fn vector(self) -> V3 {
+        let (axis, angle) = self.axis();
+        times(axis, angle)
+    }
+    pub fn from_vector(v: V3) -> Self {
+        Self::about(unit(v, Y), length(v))
+    }
     /// Angles about x, y and z, applied in that order, as a model part has them.
     pub fn angles(self) -> V3 {
         let (x, y, z) = (self.apply(X), self.apply(Y), self.apply(Z));

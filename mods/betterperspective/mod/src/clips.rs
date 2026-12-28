@@ -24,7 +24,7 @@ pub struct Pose {
     /// How far the player steps into the move, 0 to 1.
     pub lunge: f32,
 }
-const FIELDS: usize = 17;
+pub const FIELDS: usize = 17;
 
 impl Pose {
     pub const fn new(at: V3, tip: V3, edge: V3) -> Self {
@@ -59,7 +59,14 @@ impl Pose {
         self.edge = place.turn.apply(self.edge);
         self
     }
-    fn flat(&self) -> [f32; FIELDS] {
+    /// The frame of the tool.
+    pub fn turn(&self) -> Turn {
+        Turn::frame(self.tip, self.edge)
+    }
+    pub fn face(&mut self, turn: Turn) {
+        (self.tip, self.edge) = (turn.apply(X), turn.apply(Y));
+    }
+    pub fn flat(&self) -> [f32; FIELDS] {
         let Pose {
             at,
             tip,
@@ -74,7 +81,7 @@ impl Pose {
             off[2], both, kick[0], kick[1], kick[2], lunge,
         ]
     }
-    fn from_flat(v: [f32; FIELDS]) -> Self {
+    pub fn from_flat(v: [f32; FIELDS]) -> Self {
         let at = |i: usize| [v[i], v[i + 1], v[i + 2]];
         let tip = unit(at(3), Y);
         Self {
@@ -91,8 +98,7 @@ impl Pose {
     pub fn mix(&self, to: &Self, t: f32) -> Self {
         let (a, b) = (self.flat(), to.flat());
         let mut p = Self::from_flat(std::array::from_fn(|i| lerp(a[i], b[i], t)));
-        let turn = Turn::frame(self.tip, self.edge).mix(Turn::frame(to.tip, to.edge), t);
-        (p.tip, p.edge) = (turn.apply(X), turn.apply(Y));
+        p.face(self.turn().mix(to.turn(), t));
         p
     }
 }
@@ -100,14 +106,21 @@ impl Pose {
 pub struct Key {
     t: f32,
     pose: Pose,
+    /// The hand gets here at full speed and stops dead, as in a blow.
+    hard: bool,
 }
 const fn key(t: f32, at: V3, tip: V3, edge: V3) -> Key {
     Key {
         t,
         pose: Pose::new(at, tip, edge),
+        hard: false,
     }
 }
 impl Key {
+    const fn hard(mut self) -> Self {
+        self.hard = true;
+        self
+    }
     const fn off(mut self, off: V3) -> Self {
         self.pose.off = off;
         self
@@ -133,10 +146,23 @@ pub struct Clip {
     pub join: f32,
     /// Loops return to the first key, other clips to the rest pose.
     pub looped: bool,
+    /// How much time the start of the move lends from its end.
+    snap: f32,
     keys: &'static [Key],
 }
 
+/// How much of its time a move takes until it lands.
+pub const LANDS: f32 = 0.22;
+/// Brings a blow that lands at 0.30 of its clip to [`LANDS`].
+const SNAP: f32 = 0.52;
+
 impl Clip {
+    /// How far the move is after a part of its time: fast off the mark and
+    /// slow to settle.
+    pub fn pace(&self, u: f32) -> f32 {
+        let u = u.clamp(0., 1.);
+        u * (1. + self.snap) / (1. + self.snap * u)
+    }
     /// The pose at `u`, 0 to 1. A clip that isn't a loop ends at `rest`.
     pub fn sample(&self, u: f32, rest: &Pose) -> Pose {
         let n = self.keys.len();
@@ -168,6 +194,14 @@ impl Clip {
         }
         let ((t0, a), (t1, b)) = (at(i), at(i + 1));
         let ((before, p), (after, q)) = (at(i - 1), at(i + 2));
+        let hard = [i, i + 1].map(|i| {
+            let i = if self.looped {
+                i.rem_euclid(n as isize)
+            } else {
+                i
+            };
+            self.keys.get(i as usize).is_some_and(|key| key.hard)
+        });
         let span = (t1 - t0).max(1e-4);
         let f = ((u - t0) / span).clamp(0., 1.);
         let slope = |x: f32, y: f32, dt: f32| if dt > 1e-4 { (y - x) / dt * span } else { 0. };
@@ -182,8 +216,16 @@ impl Clip {
                     m.clamp(-3. * step.abs(), 3. * step.abs())
                 }
             };
-            let m0 = calm(slope(p[k], b[k], t1 - before));
-            let m1 = calm(slope(a[k], q[k], after - t0));
+            let m0 = if hard[0] {
+                0.
+            } else {
+                calm(slope(p[k], b[k], t1 - before))
+            };
+            let m1 = if hard[1] {
+                2.2 * (b[k] - a[k])
+            } else {
+                calm(slope(a[k], q[k], after - t0))
+            };
             (2. * f3 - 3. * f2 + 1.) * a[k]
                 + (f3 - 2. * f2 + f) * m0
                 + (3. * f2 - 2. * f3) * b[k]
@@ -195,16 +237,18 @@ impl Clip {
 const fn clip(ticks: f32, keys: &'static [Key]) -> Clip {
     Clip {
         ticks,
-        join: 1.6,
+        join: 2.0,
         looped: false,
+        snap: SNAP,
         keys,
     }
 }
 const fn cycle(ticks: f32, keys: &'static [Key]) -> Clip {
     Clip {
         ticks,
-        join: 2.5,
+        join: 3.0,
         looped: true,
+        snap: 0.,
         keys,
     }
 }
@@ -332,7 +376,8 @@ pub static THRUST: Clip = clip(
             [-0.45, -0.88, -0.12],
         )
         .kick([0.2, 0., -0.4])
-        .lunge(1.0),
+        .lunge(1.0)
+        .hard(),
         key(
             0.46,
             [0.3, -0.4, -1.12],
@@ -370,7 +415,8 @@ pub static LEAP_CUT: Clip = clip(
         )
         .both()
         .kick([0.9, 0., 0.1])
-        .lunge(1.0),
+        .lunge(1.0)
+        .hard(),
         key(
             0.68,
             [0.11, -0.55, -0.96],
@@ -481,7 +527,8 @@ pub static SLAM: Clip = clip(
         )
         .both()
         .kick([1.1, 0., -0.3])
-        .lunge(1.0),
+        .lunge(1.0)
+        .hard(),
         key(
             0.70,
             [0.11, -0.56, -0.97],
@@ -510,7 +557,8 @@ pub static JAB: Clip = clip(
             [0., -0.98, -0.20],
         )
         .kick([0.2, 0., -0.4])
-        .lunge(1.0),
+        .lunge(1.0)
+        .hard(),
         key(
             0.43,
             [0.33, -0.39, -1.10],
@@ -530,7 +578,8 @@ pub static PUNCH: Clip = clip(
         key(0.33, [0.16, -0.30, -1.18], [0., 1., 0.], [0., 0., -1.])
             .off([-0.50, -0.48, -0.58])
             .kick([0., 0.3, 0.7])
-            .lunge(0.7),
+            .lunge(0.7)
+            .hard(),
         key(0.48, [0.20, -0.33, -1.10], [0., 1., 0.], [0., 0., -1.])
             .off([-0.50, -0.48, -0.60])
             .lunge(0.6),
@@ -543,7 +592,8 @@ pub static CROSS: Clip = clip(
         key(0.33, [0.52, -0.47, -0.58], [0., 1., 0.], [0., 0., -1.])
             .off([-0.14, -0.30, -1.18])
             .kick([0., -0.3, -0.7])
-            .lunge(0.7),
+            .lunge(0.7)
+            .hard(),
         key(0.48, [0.52, -0.48, -0.60], [0., 1., 0.], [0., 0., -1.])
             .off([-0.18, -0.33, -1.10])
             .lunge(0.6),
@@ -577,7 +627,8 @@ pub static PICK: Clip = cycle(
             [0.02, 0.77, -0.64],
             [-0.2, -0.62, -0.76],
         )
-        .lunge(0.5),
+        .lunge(0.5)
+        .hard(),
         key(
             0.13,
             [0.44, -0.46, -1.02],
@@ -610,7 +661,8 @@ pub static FELL: Clip = cycle(
             [-0.16, 0.76, -0.63],
             [-0.62, -0.57, -0.54],
         )
-        .lunge(0.6),
+        .lunge(0.6)
+        .hard(),
         key(
             0.14,
             [0.41, -0.46, -1.01],
@@ -643,7 +695,8 @@ pub static DIG: Clip = cycle(
             [-0.1, 0.34, -0.935],
             [-0.98, -0.06, 0.08],
         )
-        .lunge(0.7),
+        .lunge(0.7)
+        .hard(),
         key(
             0.16,
             [0.44, -0.5, -1.04],
@@ -672,13 +725,15 @@ pub static PUMMEL: Clip = cycle(
     &[
         key(0.00, [0.26, -0.38, -1.08], [0., 1., 0.], [0., 0., -1.])
             .off([-0.5, -0.49, -0.74])
-            .lunge(0.4),
+            .lunge(0.4)
+            .hard(),
         key(0.16, [0.32, -0.4, -0.98], [0., 1., 0.], [0., 0., -1.])
             .off([-0.51, -0.47, -0.72])
             .lunge(0.3),
         key(0.50, [0.5, -0.49, -0.74], [0., 1., 0.], [0., 0., -1.])
             .off([-0.24, -0.38, -1.08])
-            .lunge(0.4),
+            .lunge(0.4)
+            .hard(),
         key(0.66, [0.51, -0.47, -0.72], [0., 1., 0.], [0., 0., -1.])
             .off([-0.3, -0.4, -0.98])
             .lunge(0.3),
@@ -693,7 +748,8 @@ pub static SCRATCH: Clip = cycle(
             [-0.12, 0.76, -0.64],
             [-0.96, -0.24, -0.105],
         )
-        .lunge(0.3),
+        .lunge(0.3)
+        .hard(),
         key(
             0.50,
             [0.46, -0.43, -0.86],
@@ -721,7 +777,8 @@ pub static PLACE: Clip = clip(
             [-0.12, -0.42, -0.90],
         )
         .kick([0.3, 0., 0.3])
-        .lunge(0.4),
+        .lunge(0.4)
+        .hard(),
         key(
             0.54,
             [0.28, -0.45, -1.06],
@@ -737,7 +794,8 @@ pub static TOUCH: Clip = clip(
         key(0.10, [0.52, -0.46, -0.70], [0., 1., 0.], [0., 0., -1.]),
         key(0.36, [0.20, -0.36, -1.12], [0., 1., 0.], [0., 0., -1.])
             .kick([0., 0.1, 0.2])
-            .lunge(0.3),
+            .lunge(0.3)
+            .hard(),
         key(0.54, [0.24, -0.39, -1.06], [0., 1., 0.], [0., 0., -1.]).lunge(0.2),
     ],
 );
@@ -808,7 +866,8 @@ pub static STRIKE: Clip = clip(
             [0.24, -0.44, -1.06],
             [-0.46, 0.52, -0.72],
             [-0.76, -0.65, 0.01],
-        ),
+        )
+        .hard(),
         key(
             0.54,
             [0.22, -0.47, -1.],
@@ -877,6 +936,7 @@ pub static LOOSE: Clip = Clip {
     ticks: 10.,
     join: 0.6,
     looped: false,
+    snap: 0.,
     keys: &[
         key(
             0.08,
@@ -900,6 +960,7 @@ pub static RECOIL: Clip = Clip {
     ticks: 11.,
     join: 0.7,
     looped: false,
+    snap: 0.,
     keys: &[
         key(
             0.09,
@@ -924,6 +985,7 @@ pub static DRAW: Clip = Clip {
     ticks: 9.,
     join: 0.01,
     looped: false,
+    snap: SNAP,
     keys: &[
         key(
             0.00,
@@ -945,6 +1007,7 @@ pub static INSPECT: Clip = Clip {
     ticks: 62.,
     join: 7.,
     looped: false,
+    snap: 0.,
     keys: &[
         key(
             0.12,
@@ -1060,6 +1123,24 @@ mod tests {
     fn head(p: &Pose) -> V3 {
         let [x, y, z] = add(p.at, times(p.tip, 0.5));
         [x / -z, y / -z, -z]
+    }
+    #[test]
+    fn blows_land_early_and_at_full_speed() {
+        for (name, clip) in ALL.iter().take_while(|(name, _)| *name != "pick") {
+            assert!((clip.pace(LANDS) - 0.30).abs() < 0.01, "{name}");
+            assert!((clip.pace(1.) - 1.).abs() < 1e-5, "{name}");
+        }
+        for (name, clip) in ALL {
+            for key in clip.keys.iter().filter(|key| key.hard) {
+                let speed = |u: f32| {
+                    let [p, q] = [u - 0.005, u + 0.005].map(|u| clip.sample(u, &REST).flat());
+                    let far = p.iter().zip(q).map(|(p, q)| (p - q).powi(2)).sum::<f32>();
+                    far.sqrt()
+                };
+                let (hits, before) = (speed(key.t - 0.006), speed(key.t - 0.08));
+                assert!(hits > before, "{name} slows down before it lands");
+            }
+        }
     }
     #[test]
     fn work_is_easy_on_the_eyes() {

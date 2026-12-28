@@ -165,7 +165,8 @@ impl Hooks for Perspective {
     #[listener(priority = -100)]
     fn render_hand(&self, host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         let frame = hands::frame(host, e.render);
-        if meals::hand(host, e, frame.as_ref()) == Flow::Cancel {
+        let agrees = frame.as_ref().is_none_or(|f| f.agrees(e.render.stack));
+        if agrees && meals::hand(host, e, frame.as_ref()) == Flow::Cancel {
             return Flow::Cancel;
         }
         frame.map_or(Flow::Continue, |f| hands::draw(host, e, &f))

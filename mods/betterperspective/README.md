@@ -36,8 +36,13 @@ button on a block and the sword strikes at the pace of its cooldown. Axes
 and other tools chop across and then straight down, maces slam, tridents
 and spears jab and bare fists trade punches. Pickaxes, axes and shovels
 each have their own strokes while a block breaks. The tool stays in the
-picture and the camera holds still. A blow that lands stops for a moment in
-its target. Items are drawn and put away when the slot changes.
+picture and the camera holds still. Items are drawn and put away when the
+slot changes.
+
+A sword lands about a tenth of a second after the click and heavier weapons
+a little later. A blow stops for a moment in its target and jars the hand. Moves flow into each other at the speed the
+hand already has. A tool trails behind the fist and swings past when it
+stops, a mace more than a sword.
 
 Bows, crossbows, shields, spyglasses, brushes and raised tridents have poses
 of their own. A bow springs back when the arrow leaves, a crossbow kicks and
@@ -45,15 +50,15 @@ the arm follows a thrown trident. A shield jolts when it stops a blow. A hit
 you take shoves the hands away from where it came from.
 
 Held items lag behind a turn of the view and answer steps, leaps and
-landings. A lantern hangs from the fist and swings. The arms pump in a run,
+landings. The hands stay back when you set off and swing on when you stop. A lantern hangs from the fist and swings. The arms pump in a run,
 pull in turn through the water and reach up a ladder.
 
 In third person the same moves reach the whole body. Elbows and knees bend,
 the chest turns with a blow and a foot steps into it. Riders strike from
 the saddle. Swimmers do the crawl and strike under water, and in a low
 tunnel the body drags itself along on hands and knees. Rowers hold the oars
-and follow their strokes. A hit bends the chest, and someone who stands
-still shifts their weight.
+and follow their strokes. The body leans into a start and a turn and back to
+stop. A hit bends the chest, and someone who stands still shifts their weight.
 
 Other players move the same way for you, whether or not they have the mod.
 The pose with an elytra is only for your own player. Sleeping and emotes
@@ -72,7 +77,7 @@ in `config/betterperspective/client.toml` after joining a world.
 | Camera sway | 35% | Varies roll and distance with time and speed. The center ray stays fixed. |
 | Hand animations in first person | On | Off restores the game's hands |
 | Body animations in third person | On | Off restores the game's poses |
-| Weight of held items | 100% | How far items lag behind a turn |
+| Weight of held items | 100% | How far items lag behind a turn or a blow |
 | Camera kick on blows | 60% | Half as strong in third person |
 | Food and drink animations | On | Hand and body motion of meals and gestures |
 

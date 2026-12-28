@@ -4,6 +4,7 @@ use crate::arm_pose;
 use crate::clips::{self, Pose};
 use crate::kind::{self, Held, Kind};
 use crate::math::*;
+use crate::meals;
 use mod_api::*;
 use std::f32::consts::PI;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -28,6 +29,9 @@ struct Carry {
     lag: [Spring; 2],
     hang: [Spring; 2],
     view: Option<[f32; 2]>,
+    /// The way of the body to the right and ahead, now and a moment ago.
+    pace: [f32; 2],
+    before: [f32; 2],
     fell: f32,
     grounded: bool,
 }
@@ -69,6 +73,12 @@ impl Carry {
         let pull = [0.035 * self.lag[0].at + step, -0.9 * ahead.clamp(-0.4, 0.4)];
         for (spring, pull) in self.hang.iter_mut().zip(pull) {
             spring.step(pull, 0.16, 0.13, ticks);
+        }
+        let (sin, cos) = view[0].to_radians().sin_cos();
+        let way = [-x * cos - z * sin, ahead].map(|v| v.clamp(-0.5, 0.5));
+        for (i, way) in way.into_iter().enumerate() {
+            follow(&mut self.pace[i], way, 0.75, ticks);
+            follow(&mut self.before[i], self.pace[i], 0.22, ticks);
         }
         let grounded = host.local_is_on_ground();
         let riding = e.vehicle(host).is_some();
@@ -171,13 +181,16 @@ impl Carry {
         );
         let [yaw, pitch] = [&self.lag[0], &self.lag[1]].map(|s| s.at * weight);
         at = add(at, [-0.0045 * yaw, self.lift.at + 0.0040 * pitch, 0.]);
+        // The hands stay behind when the body starts, and go on when it stops.
+        let late = [0, 1].map(|i| 0.30 * weight.min(1.) * (self.pace[i] - self.before[i]) * calm);
+        let jolt = add(jolt, [-late[0], 0., late[1]]);
         at = add(at, jolt);
         turn = add(
             turn,
             [
                 0.75 * pitch - 40. * self.lift.at + 60. * jolt[2],
                 0.75 * yaw,
-                0.55 * yaw - 50. * jolt[0],
+                0.55 * yaw - 50. * jolt[0] - 9. * self.before[0] * weight * calm,
             ],
         );
         let pivot = [side * 0.42, -0.62, -0.45];
@@ -204,6 +217,55 @@ struct Arms {
 struct State {
     carry: Carry,
     arms: Option<Arc<Arms>>,
+    /// What the main and the other hand show.
+    shown: [Option<Shown>; 2],
+}
+#[derive(Clone)]
+struct Shown {
+    stack: Option<ItemStack>,
+    held: Arc<Held>,
+    /// Drawn here and not by the game or as a meal.
+    ours: bool,
+}
+impl Shown {
+    fn new(host: &dyn ClientHost, stack: Option<ItemStack>) -> Self {
+        let held = kind::held(host, stack.as_ref());
+        let meal = stack.as_ref().is_some_and(|s| meals::known(host, s));
+        Self {
+            ours: !meal && !dummy(held.kind) && held.kind != Kind::Rod,
+            stack,
+            held,
+        }
+    }
+    fn is(&self, stack: Option<&ItemStack>) -> bool {
+        self.stack.as_ref().map(|s| s.item()) == stack.map(|s| s.item())
+    }
+}
+/// Chooses between the item that a hand is putting away and the next one.
+/// The game leaves some time for that, but none at all after a blow.
+fn swap(
+    host: &dyn ClientHost,
+    h: &HandRender<'_>,
+    now: f64,
+    actor: &mut Actor,
+    shown: &mut Option<Shown>,
+) -> (Shown, bool) {
+    let next = Shown::new(host, host.local_held_stack(h.hand));
+    let leaves = shown.as_ref().is_some_and(|old| {
+        // What the game draws can only come and go when the game says so.
+        let waits = !next.ours && !next.is(h.stack);
+        let stays = if old.ours {
+            waits || !actor.is_away(now, h.hand)
+        } else {
+            old.is(h.stack)
+        };
+        let bare = h.hand == Hand::Off && old.held.kind == Kind::Empty;
+        old.held.id != next.held.id && stays && !bare && !actor.uses_up(now, h.hand, next.held.kind)
+    });
+    match shown {
+        Some(old) if leaves => (old.clone(), true),
+        _ => (shown.insert(next).clone(), false),
+    }
 }
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 fn state() -> MutexGuard<'static, Option<State>> {
@@ -240,11 +302,15 @@ pub struct Frame {
     swing: V3,
     carry: [Place; 2],
     reach: f32,
-    /// The item has left the hand, and the game still draws it for a moment.
-    gone: bool,
+    /// What to draw, which may differ from what the game has in that hand.
+    stack: Option<ItemStack>,
 }
 
 impl Frame {
+    /// Whether the game has the same item in that hand.
+    pub fn agrees(&self, stack: Option<&ItemStack>) -> bool {
+        self.stack.as_ref().map(|s| s.item()) == stack.map(|s| s.item())
+    }
     /// How far the hand is from its rest, or how far the body alone moves it.
     pub fn shift(&self, body_only: bool) -> V3 {
         let at = if body_only {
@@ -266,7 +332,6 @@ pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
         return None;
     }
     let now = actor::now(h.partial);
-    let held = kind::held(host, h.stack);
     let using = using(host, h.partial);
     let side = if arm_pose::right(host, h.hand) {
         1.
@@ -275,12 +340,16 @@ pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
     };
     let physics = host.setting_f64("physics").unwrap_or(100.) as f32 / 100.;
     let mut state = state();
-    let carry = &mut state.get_or_insert_default().carry;
-    let stays = host.local_held_stack(h.hand).map(|s| s.item()) == h.stack.map(|s| s.item());
-    let next = (!stays).then(|| kind::held(host, host.local_held_stack(h.hand).as_ref()));
+    let State { carry, shown, .. } = state.get_or_insert_default();
     actor::with(SELF, |actor| {
+        if now - actor.drawn > 3. {
+            *shown = [None, None];
+        }
         actor.drawn = now;
+        actor.stiff = 1. - physics;
         actor.pick(now, host.local_selected_slot());
+        let shown = &mut shown[usize::from(h.hand == Hand::Off)];
+        let (Shown { stack, held, .. }, away) = swap(host, h, now, actor, shown);
         actor.show(now, h.hand, held.clone());
         actor.using(now, using);
         if actor.swung(now, h.hand, h.swing) {
@@ -295,20 +364,11 @@ pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
         let places =
             [side, -side].map(|s| carry.place(s, weight, bare[usize::from(s != side)], jolt));
         let mut pose = actor.pose(now, h.hand);
+        pose = actor.put_away(now, h.hand, away, &pose);
         let mut rest = held.rest;
         if side < 0. {
             (pose, rest) = (pose.mirrored(), rest.mirrored());
         }
-        // An item that is put away sinks before the next one is drawn.
-        if next
-            .as_ref()
-            .is_some_and(|next| !actor.uses_up(now, h.hand, next.kind))
-        {
-            pose.at[1] -= 0.8 * h.equip;
-        }
-        let gone = held.kind == Kind::Trident
-            && next.is_some_and(|next| next.kind == Kind::Empty)
-            && actor.moves(h.hand);
         Some(Frame {
             side,
             held,
@@ -318,7 +378,7 @@ pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
             swing: [carry.hang[0].at, 0., carry.hang[1].at],
             carry: places,
             reach: carry.reach(),
-            gone,
+            stack,
         })
     })
 }
@@ -477,7 +537,14 @@ pub fn draw(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, f: &Frame) -
             );
         }
     }
-    let flow = match h.stack {
+    let flow = match &f.stack {
+        None if h.stack.is_some() => {
+            if h.hand == Hand::Main && !hidden {
+                let turn = point_arm(f.side, pose.at, pose.tip, false);
+                arm(draw, &arms, f.side, pose.at, turn);
+            }
+            Flow::Cancel
+        }
         None if h.hand == Hand::Main && !hidden => {
             // The game draws the bare arm, so that sleeves of other mods stay on it.
             let part = Place::moved([f.side * -5. / 16., 2. / 16., 0.])
@@ -529,21 +596,20 @@ pub fn draw(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, f: &Frame) -
             .with(Place::moved(times(mount.grip, -1.)));
             // Only the game knows how far a bow is drawn or whether a line is out.
             let special = f.using.is_some_and(|u| u.takes_both()) || f.held.kind == Kind::Rod;
-            let drawn = f.gone
-                || !special && {
-                    let yaw = host.local_rotation().map(|[yaw, _]| yaw);
-                    let context = if f.side > 0. {
-                        ItemDisplayContext::FirstPersonRightHand
-                    } else {
-                        ItemDisplayContext::FirstPersonLeftHand
-                    };
-                    draw.push();
-                    put(draw, &to);
-                    let owner = yaw.filter(|_| f.held.id.contains("compass"));
-                    let drawn = draw.item(stack, context, owner, h.player_entity_id);
-                    draw.pop();
-                    drawn
+            let drawn = !special && {
+                let yaw = host.local_rotation().map(|[yaw, _]| yaw);
+                let context = if f.side > 0. {
+                    ItemDisplayContext::FirstPersonRightHand
+                } else {
+                    ItemDisplayContext::FirstPersonLeftHand
                 };
+                draw.push();
+                put(draw, &to);
+                let owner = yaw.filter(|_| f.held.id.contains("compass"));
+                let drawn = draw.item(stack, context, owner, h.player_entity_id);
+                draw.pop();
+                drawn
+            };
             if !hidden {
                 let turn = point_arm(f.side, pose.at, pose.tip, false);
                 arm(draw, &arms, f.side, pose.at, turn);

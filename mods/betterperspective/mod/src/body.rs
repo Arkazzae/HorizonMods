@@ -42,6 +42,10 @@ pub struct Gait {
     rowed: f32,
     /// The highest speed of the boat a short while ago.
     swift: f32,
+    /// The speed of a moment ago, and how fast the body turns.
+    paced: f32,
+    faced: Option<f32>,
+    bank: Spring,
     /// For how long it has been neither rising nor falling.
     level: f32,
     /// How far the head turns from where the game has it, to follow the camera.
@@ -476,6 +480,13 @@ impl Gait {
         } else {
             0.
         };
+        follow(&mut self.paced, m.speed, 0.2, ticks);
+        let turned = self
+            .faced
+            .replace(m.body_yaw)
+            .map_or(0., |was| delta(m.body_yaw, was));
+        let rate = (turned / ticks).clamp(-16., 16.) * m.speed;
+        self.bank.step(rate, 0.25, 0.8, ticks);
         // The game doesn't always know it of others.
         let grounded = m.grounded || self.level > 2.;
         let runs = m.sprints && m.speed > 0.6;
@@ -666,11 +677,14 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
     let wriggle = 0.13 * creep.cos() * g.crawl * g.prone;
     let turn = -0.15 * s * cos * (1. + 0.4 * run) - (0.62 * away).clamp(-0.6, 0.6) * deed;
     let turn = turn * upright - roll * g.prone;
+    // It leans into a start and a turn, and back to stop.
+    let push = 0.30 * (m.speed - g.paced) * (1. - air) * upright;
+    let bank = (0.016 * g.bank.at).clamp(-0.22, 0.22) * (1. - air) * upright;
     // A blow shoves the chest before the feet follow.
     let chest = Turn::part([
-        lean - (2.4 * felt[2]).clamp(-0.5, 0.5),
+        lean + push - (2.4 * felt[2]).clamp(-0.5, 0.5),
         turn,
-        0.03 * s * sin * upright + 0.02 * rests + wriggle + (2.0 * felt[0]).clamp(-0.4, 0.4),
+        0.03 * s * sin * upright + 0.02 * rests + wriggle - bank + (2.0 * felt[0]).clamp(-0.4, 0.4),
     ]);
     let carried = |p: V3| add(WAIST, chest.apply(sub(p, WAIST)));
 
