@@ -1,6 +1,6 @@
 # HorizonMods
 
-Eighteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
+Nineteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-25-0342a42`**.
 
@@ -12,7 +12,8 @@ Install these on the computer of each player who wants the feature.
 
 | Mod | What it adds | Build command |
 | --- | --- | --- |
-| [Better Perspective](mods/betterperspective) | Free camera, zoom and animated hands for food and tools | `tools/betterperspective pack` |
+| [Better Perspective](mods/betterperspective) | Free third-person camera, animated hands and bodies for blows, tools and meals | `tools/betterperspective pack` |
+| [Frost UI](mods/frostui) | Custom menus, movable HUD widgets, winter snow, inventory blur and an offline layout editor | `tools/frostui pack` |
 | [Sightline](mods/sightline) | Names, health and light levels under the crosshair | `tools/sightline pack` |
 | [Skyreach](mods/skyreach) | Water, lava, ice and sky shaders with weather-dependent terrain distance | `tools/skyreach pack` |
 
@@ -33,7 +34,7 @@ Use the same version on the host and every player's client.
 | --- | --- | --- |
 | [Angler](mods/angler) | Rod upgrades, a fishing minigame and a 33-species album | `tools/angler pack` |
 | [Deepwild](mods/deepwild) | Branching ice caves, crystal clusters, frost gardens and echo ice that reveals hidden cavities | `tools/deepwild pack` |
-| [Food & Festivities](mods/foodandfestivities) | Meals, kitchen stations, crops and seasonal treats | `tools/foodandfestivities pack` |
+| [Food & Festivities](mods/foodandfestivities) | Kitchen stations, crops, a food journal, appetite and extra hearts for a varied diet | `tools/foodandfestivities pack` |
 | [Friends & Foes](mods/friendsandfoes) | 20 creatures across three dimensions, breeding and animal equipment | `tools/friendsandfoes pack` |
 | [Furniture & Decor](mods/furnitureanddecor) | 79 interactive furniture and decoration blocks for Creative | `tools/furnitureanddecor pack` |
 | [He Knocks Twice](mods/heknockstwice) | Night encounters with the Postman and a seven-minute escape | `tools/heknockstwice pack` |
@@ -58,7 +59,7 @@ cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --r
 
 | Additional requirement | Where you need it |
 | --- | --- |
-| Node.js 24+ | Angler, Better Perspective, Food & Festivities, Friends & Foes, Furniture & Decor, Snowbound, Toys & Gadgets and Wardrobe |
+| Node.js 24+ | Angler, Better Perspective, Food & Festivities, Friends & Foes, Frost UI, Furniture & Decor, Snowbound, Toys & Gadgets and Wardrobe |
 | Python 3.9+ | Trailbound, Wardrobe, Furniture & Decor model archives, Angler model exports and selected Pulse tools |
 | Python 3.11+ and rsync | Skyreach. Its [shader tests](mods/skyreach#build-on-linux) also require `horizon-shader`. |
 | pkg-config and ALSA development headers | Voxtrail on Linux |
@@ -113,6 +114,8 @@ For mods that save settings to `config/<mod id>/client.toml`, close the game bef
 editing the file by hand. Choice numbers start at zero and colors use quoted hex
 values such as `"#f4efe2"`.
 
+- Open [Frost UI’s offline editor](web/index.html) locally to edit a layout. In either menu, **F9** reloads it and **F8** toggles the original screen.
+- Press **J** for the [food journal](mods/foodandfestivities#food-journal).
 - Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 - Press **H** for the [Voxtrail mixer](mods/voxtrail#controls). The host sets the [voice port](mods/voxtrail#voice-port) separately.
 - [Trailbound](mods/trailbound) stores chalk preferences in Horizon.
