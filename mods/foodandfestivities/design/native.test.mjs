@@ -83,6 +83,13 @@ test('all generated models resolve their local textures',()=>{
   }
 });
 
+test('wooden, stone and leafy blocks break faster with the right tool',()=>{
+  const tag=tool=>json(root+'data/minecraft/tags/block/mineable/'+tool).values.map(local).sort();
+  assert.deepEqual(tag('axe'),['table','trunk']);
+  assert.deepEqual(tag('pickaxe'),['hotplate','oven','stove']);
+  assert.deepEqual(tag('hoe'),['leaves']);
+});
+
 test('survival crafting and station menus cover the kitchen book',()=>{
   const rust=readFileSync(root+'src/generated.rs','utf8');
   for(const id of kitchenStations){

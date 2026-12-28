@@ -27,6 +27,8 @@ const lang={en_us:{},pl_pl:{}};
 function text(id,en,pl){lang.en_us[id]=en;lang.pl_pl[id]=pl;}
 const tab=[];
 const registered=new Set();
+// A template's tags do not carry over, so each block names the tool that breaks it.
+const mineable={axe:[],pickaxe:[],hoe:[key('leaves')]};
 const item=id=>catalog.find(i=>i.id===id);
 const foods=catalog.filter(i=>!i.vanilla);
 const gear=[...kitchenStations,'wooden_plate'];
@@ -48,6 +50,8 @@ function declare(id,definition,block=false){
   if(block)text('item.'+ns+'.'+id,en,pl);
   if(id!=='sunflower_head')tab.push(key(id));
   json(d+'horizon/'+type+'/'+id,definition);
+  const tool=block&&{spruce_planks:'axe',oak_log:'axe',stone:'pickaxe'}[definition.properties.sounds.slice(10)];
+  if(tool)mineable[tool].push(key(id));
 }
 
 // Hunger and saturation match MerryChristmasCraft. Durations are in seconds.
@@ -349,4 +353,5 @@ for(const name of textures){
     pixels?texturePng([pixels]):readFileSync('../design/food/gear_'+name+'.png');
   write(a+'textures/item/'+name+'.png',buffer);
 }
+for(const [tool,values] of Object.entries(mineable))json('data/minecraft/tags/block/mineable/'+tool,{replace:false,values});
 console.log(tab.length+' creative entries, '+(foods.length+polarFoods.length)+' foods, '+recipes.length+' station recipes');

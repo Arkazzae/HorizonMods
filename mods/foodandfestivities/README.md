@@ -3,8 +3,8 @@
 The native Horizon mod adds 34 foods and drinks, four kitchen stations,
 wooden plates, crops and a date palm. Install it on the host and each
 player's client. Open **Food & Festivities** in the creative
-inventory or craft the equipment in survival. For worlds made with the
-previous mod ID, read the [upgrade notes](../../README.md#upgrading-from-the-christmas-builds).
+inventory or craft the equipment in survival. Worlds made with the old
+`christmasfestivities` mod ID do not migrate. Keep them on their original build.
 
 ![A pot of borscht simmering beside the bread oven, kitchen table and griddle](../../docs/foodandfestivities.webp)
 
