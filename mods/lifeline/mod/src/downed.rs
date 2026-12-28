@@ -410,8 +410,9 @@ fn up(host: &mut dyn ServerHost, level: LevelRef, now: i64, player: PlayerRef, b
         lock(&SAFE).insert(entity.id(), now + i64::from(shield));
     }
     // Whatever brought them down must not do it again before they can do anything about it.
-
+    // Weatherfront looks after its own cold.
     entity.clear_fire(host);
+    entity.set_ticks_frozen(host, 0);
     if let Some(air) = entity.max_air_supply(host) {
         entity.set_air_supply(host, air);
     }

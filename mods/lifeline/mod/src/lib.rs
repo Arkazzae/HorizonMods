@@ -37,8 +37,10 @@ impl Hooks for Lifeline {
         for spec in config::settings() {
             let _ = r.register_setting(spec);
         }
+        // Trailbound's backpack has the same key and rests while a player is down.
+        // K also switches Horizon's shader pack.
         r.register_key_mapping(
-            KeyRegistration::new("give_up", "key.keyboard.k")
+            KeyRegistration::new("give_up", "key.keyboard.u")
                 .label("key.lifeline.give_up")
                 .context(KeyConflictContext::InGame),
         );

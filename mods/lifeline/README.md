@@ -11,7 +11,7 @@ Lifeline runs on its own. Install it on **the host and every player's client** f
 | Action | Default controls |
 | --- | --- |
 | Revive a player | Aim at them and hold **Use** (right-click) for 5 seconds. |
-| Give up while downed | Hold **K** for 2 seconds. You can rebind this in **Controls**. |
+| Give up while downed | Hold **U** for 2 seconds. You can rebind this in **Controls**. |
 | Browse gear | **Use** the body or exposed skeleton. |
 | Collect everything that fits | **Sneak + Use** the body or exposed skeleton. Anything left stays there. |
 | Dig up buried gear | **Use** the mound with a shovel in your main hand, then collect the gear from the exposed skeleton. |

@@ -187,7 +187,7 @@ each other.
 
 Change **Open or remove backpack** in Controls to rebind **U**.
 While [Lifeline](../lifeline) has you downed, the backpack shortcut is
-disabled so you can hold **K** to give up. It works again after revival.
+disabled so you can hold **U** to give up. It works again after revival.
 
 ![The backpack slot above the offhand slot in the Survival inventory](../../docs/trailbound-inventory.webp)
 
