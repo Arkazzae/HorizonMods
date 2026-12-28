@@ -637,6 +637,12 @@ fn award(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, prize: Prize,
     if fishes.and_then(|tag| host.tags().is_in_tag(stack.item(), tag)) == Some(true) {
         p.award_stat(host, StatType::Custom, "minecraft:fish_caught", 1);
     }
+    if let Some(fish) = prize.id.strip_prefix("minecraft:")
+        && let Ok(id) = Identifier::parse("minecraft:husbandry/fishy_business")
+    {
+        // Its criteria are named after the four vanilla fish. Any other id awards nothing.
+        p.award_advancement(host, &id, Some(fish));
+    }
     gear::give(host, p, stack);
     let (new, record) = prize
         .fish

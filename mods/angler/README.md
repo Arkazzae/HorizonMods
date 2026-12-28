@@ -99,8 +99,9 @@ Fishing can also yield books for two mutually exclusive specializations.
 The last nine album entries cover cod, salmon, tropical fish, pufferfish
 and five new swimming species. Only a catch with a rod fills the album,
 even when defeating the mob drops the same item. Every fish you land also
-counts towards **Fish Caught** in the game's statistics. Vanilla fish keep their IDs
-and have 3D held models, including cooked cod and salmon.
+counts towards **Fish Caught** in the game's statistics, and the first vanilla
+fish earns **Fishy Business**. Vanilla fish keep their IDs and have 3D held
+models, including cooked cod and salmon.
 
 | Species | Where to look | Bait |
 | --- | --- | --- |
@@ -110,7 +111,9 @@ and have 3D held models, including cooked cod and salmon.
 | Glowing Fish | Near shipwrecks at night in a lukewarm ocean | Glow berries |
 | Blind Fish | In dark flooded caves outside oceans | Worm Tin |
 
-Dolphins and nautiluses eat every fish from Angler.
+Dolphins and nautiluses eat every fish from Angler. Huskies from
+[Snowbound](../snowbound) and penguins and seals from
+[Friends & Foes](../friendsandfoes) eat the raw ones.
 
 ### Underwater encounters
 
