@@ -101,7 +101,7 @@ buffer = 20004
 element = "atomic<u32>"
 keep = "world"
 
-# Surface data in the 72-cubed scan. Bits 0–19 hold lava, 20–25 mark ice seams.
+# Bits 0–19 hold lava. Above them, store either ice seams or the icicle span.
 [[resource]]
 name = "surface_cells"
 buffer = 1492992
@@ -757,7 +757,7 @@ sprites = ["block/tinted_glass"]
 
 [[materials]]
 id = 3
-sprites = ["block/*amethyst*", "block/ice_crystal"]
+sprites = ["block/*amethyst*"]
 
 [[materials]]
 id = 2
@@ -828,6 +828,14 @@ sprites = ["deepwild:block/ice_crystal_lamp"]
 [[materials]]
 id = 52
 sprites = ["block/calcite"]
+
+[[materials]]
+id = 53
+sprites = ["block/icicle_*"]
+
+[[materials]]
+id = 54
+sprites = ["block/ice_crystal"]
 
 [[materials]]
 id = 22

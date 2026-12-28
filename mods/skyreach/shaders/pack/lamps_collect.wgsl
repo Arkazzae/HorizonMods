@@ -36,6 +36,18 @@ fn lava_surface(cell: vec3<i32>, level: u32) -> u32 {
     return shape | (u32(offset.x + 4) << 8u) | (u32(offset.z + 4) << 12u) | (joins << 16u);
 }
 
+// Three bits count adjacent segments and the high bit marks a support.
+// Measure once per icicle cell so the colour can run across block boundaries.
+fn icicle_run(cell: vec3<i32>, dy: i32) -> u32 {
+    for (var n = 0; n < 8; n++) {
+        let next = block_at(cell + vec3<i32>(0, dy * (n + 1), 0));
+        if next.material != M_ICICLE {
+            return u32(n) | select(0u, 8u, next.filled && next.fluid == BLOCK_FLUID_NONE);
+        }
+    }
+    return 7u;
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let at = vec3<i32>(input.cell);
@@ -49,18 +61,20 @@ fn compute(input: ComputeInput) {
     let id = block.material;
     // At most six grid reads per mineral block, independent of screen size.
     // The low three seam bits face -XYZ, the next three face +XYZ.
-    var seams = 0u;
+    var surface = 0u;
     if id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_CALCITE {
         for (var axis = 0u; axis < 3u; axis++) {
             var step = vec3<i32>(0);
             step[axis] = 1;
             let lo = block_at(origin + pos - step).material;
             let hi = block_at(origin + pos + step).material;
-            if lo != id && looks_like(lo) == M_ICE { seams |= 1u << axis; }
-            if hi != id && looks_like(hi) == M_ICE { seams |= 8u << axis; }
+            if lo != id && looks_like(lo) == M_ICE { surface |= 1u << axis; }
+            if hi != id && looks_like(hi) == M_ICE { surface |= 8u << axis; }
         }
+    } else if id == M_ICICLE {
+        surface = icicle_run(origin + pos, -1) | (icicle_run(origin + pos, 1) << 4u);
     }
-    surface_cells[surface_index(at)] = lava | (seams << 20u);
+    surface_cells[surface_index(at)] = lava | (surface << 20u);
     if stained(id) { atomicStore(&local_sources[GLASS_FLAG], 1u); }
     let weak = id == M_RED_TORCH;
     if !weak && id != M_ICE_LAMP && (id < M_LANTERN || id > M_TORCH) { return; }

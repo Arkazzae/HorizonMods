@@ -35,6 +35,8 @@ const M_RED_TORCH: u32 = 49u;
 const M_ECHO_ICE: u32 = 50u;
 const M_ICE_LAMP: u32 = 51u;
 const M_CALCITE: u32 = 52u;
+const M_ICICLE: u32 = 53u;
+const M_ICE_CRYSTAL: u32 = 54u;
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
@@ -77,6 +79,7 @@ fn looks_like(material: u32) -> u32 {
     if stained(material) { return 0u; }
     switch material {
         case M_ECHO_ICE, M_ICE_LAMP: { return M_ICE; }
+        case M_ICICLE, M_ICE_CRYSTAL: { return M_CRYSTAL; }
         case M_GLOW_HANGING, M_GLOW_STILL: { return M_GLOW_PLANT; }
         case M_PLANT_TOP: { return M_PLANT; }
         case M_VINE_STILL: { return M_LEAVES; }

@@ -149,6 +149,36 @@ fn surface_data(cell: vec3<f32>) -> u32 {
     return surface_cells[surface_index(grid)];
 }
 
+// The crystal sprite grows from its bottom edge on all six faces. On a
+// multi-block icicle, measure from the support, or both supports for joined tips.
+fn ice_point(id: u32, position: vec3<f32>, normal: vec3<f32>, tangent: vec4<f32>,
+             value: f32, base: vec3<f32>) -> vec3<f32> {
+    let p = world(position);
+    let down = cross(normal, tangent.xyz) * tangent.w;
+    var progress = saturate(0.5 - dot(fract(p) - 0.5, down));
+    if id == M_ICICLE {
+        // The narrow fringe around the root lies just inside the cell.
+        let span = surface_data(floor(p - normal * 0.002)) >> 20u;
+        let below = f32(span & 7u) + fract(p.y);
+        let above = f32((span >> 4u) & 7u) + 1.0 - fract(p.y);
+        let supports = span & 0x88u;
+        var root = select(above, below, supports == 8u);
+        if supports == 0x88u { root = 2.0 * min(above, below); }
+        progress = root / (below + above);
+        // The short fringe has its own tips even on a long icicle.
+        if max(abs(normal.x), abs(normal.z)) > 0.99 {
+            let rising = supports == 8u || (supports == 0x88u && below < above);
+            progress = select(1.0 - fract(p.y), fract(p.y), rising);
+        }
+        progress = mix(progress, 0.5, smoothstep(20.0, 30.0, length(position)));
+    }
+    let facet = smoothstep(0.28, 0.88, value);
+    let tip = mix(vec3<f32>(0.13, 0.34, 0.43), vec3<f32>(0.70, 0.92, 0.98), facet);
+    // Fine highlights appear just past the joint, before the tip turns pale.
+    let detail = smoothstep(0.01, 0.24, progress);
+    return mix(base, tip, 0.24 * detail + 0.76 * smoothstep(0.08, 0.84, progress));
+}
+
 // Only fade at a seam to another kind of ice. Ignore the axis normal to
 // this face so that solid backing ice cannot wash out the whole face.
 fn seam_depth(mask: u32, at: vec3<f32>, normal: vec3<f32>) -> f32 {

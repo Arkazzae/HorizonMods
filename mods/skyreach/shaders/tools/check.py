@@ -54,6 +54,10 @@ def check_materials():
 
         assert material("sea_lantern") == 25
         assert material("calcite") == 52
+        for part in ("base", "frustum", "middle", "side", "tip", "tip_merge", "top"):
+            assert material("icicle_" + part) == 53, part
+        assert material("ice_crystal") == 54
+        assert material("amethyst_cluster") == material("amethyst_block") == 3
         for ice in ("ice", "packed_ice", "blue_ice"):
             assert material(ice) == 2
 

@@ -27,7 +27,11 @@ fn ray_mirror(origin: vec3<f32>, direction: vec3<f32>, screen: vec2<f32>, worth:
 
     let id = looks_like(hit.material);
     let tint = hit.shaded_tint.rgb / select(vanilla_shade(hit.normal), max(hit.shade, 0.1), hit.entity);
-    let albedo = hit.albedo.rgb * min(tint, vec3<f32>(1.0));
+    var albedo = hit.albedo.rgb * min(tint, vec3<f32>(1.0));
+    if hit.material == M_ICICLE || hit.material == M_ICE_CRYSTAL {
+        albedo = ice_point(hit.material, hit.position, hit.normal, hit.tangent,
+                           luma(hit.albedo.rgb), vec3<f32>(0.10, 0.28, 0.39));
+    }
     var soft = 0.0;
     if id == M_SNOW { soft = 0.45; }
     if id == M_PLANT || id == M_LEAVES || id == M_GLOW_PLANT { soft = 0.7; }

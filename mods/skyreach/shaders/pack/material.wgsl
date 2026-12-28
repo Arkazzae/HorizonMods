@@ -326,6 +326,10 @@ fn material(input: MaterialInput) -> Surface {
     }
 
     var core = 0.0;
+    if input.material == M_ICICLE || input.material == M_ICE_CRYSTAL {
+        albedo = ice_point(input.material, input.position, normal, input.tangent,
+                           luma(input.albedo.rgb), floe_side(input, ice_sky));
+    }
     if input.material == M_ECHO_ICE || input.material == M_ICE_LAMP ||
        (input.material == M_CALCITE && distance < 28.0 && levels.y < 0.5) {
         let mineral = mineral_ice(input, albedo, ice.snow, distance);

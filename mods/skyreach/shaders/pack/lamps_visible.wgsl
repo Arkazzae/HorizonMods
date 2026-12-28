@@ -9,7 +9,8 @@ fn occupancy(block: GridBlock) -> u32 {
     // sampling through a clear window can draw their cell boundaries.
     let id = block.material;
     let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_LEAVES || id == M_PLANT ||
-        id == M_PLANT_TOP || id == M_VINE_STILL || id == M_LANTERN || id == M_SOUL_LANTERN ||
+        id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PLANT_TOP || id == M_VINE_STILL ||
+        id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP;
     return select(255u, 0u, clear);
 }
