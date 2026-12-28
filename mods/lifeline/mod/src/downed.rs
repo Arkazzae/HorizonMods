@@ -1,3 +1,4 @@
+use crate::server_activity::{RESCUE, mark};
 use crate::{
     MOD_ID,
     config::rules,
@@ -75,6 +76,7 @@ impl Lies {
     }
 }
 
+static HELPERS: LazyLock<Mutex<HashSet<u128>>> = LazyLock::new(Default::default);
 static DOWN: LazyLock<Mutex<HashMap<u128, Lies>>> = LazyLock::new(Default::default);
 static SAFE: LazyLock<Mutex<HashMap<u32, i64>>> = LazyLock::new(Default::default);
 static LAST: LazyLock<Mutex<HashSet<u128>>> = LazyLock::new(Default::default);
@@ -108,7 +110,7 @@ pub fn dies(host: &mut dyn ServerHost, event: &LivingDeathEvent<'_>) -> Flow {
         || player.is_creative(host) != Some(false)
         || player.is_spectator(host) != Some(false)
     {
-        clear(player);
+        clear(host, player);
         return Flow::Continue;
     }
     let living = LivingRef::new(player.entity());
@@ -137,15 +139,17 @@ pub fn dies(host: &mut dyn ServerHost, event: &LivingDeathEvent<'_>) -> Flow {
         gives_up: false,
     };
     let _ = FALLEN.set(host, Holder::Player(who), down.saved());
-    lay(player, down);
+    lay(host, player, down);
     Flow::Cancel
 }
 
-fn lay(player: PlayerRef, down: Lies) {
+fn lay(host: &mut dyn ServerHost, player: PlayerRef, down: Lies) {
+    mark(host, &RESCUE, player.uuid(), true);
     lock(&SAFE).insert(player.entity().id(), i64::MAX);
     lock(&DOWN).insert(player.uuid(), down);
 }
-fn clear(player: PlayerRef) {
+fn clear(host: &mut dyn ServerHost, player: PlayerRef) {
+    mark(host, &RESCUE, player.uuid(), false);
     lock(&DOWN).remove(&player.uuid());
     lock(&SAFE).remove(&player.entity().id());
 }
@@ -274,6 +278,15 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[Player
             one(host, level, now, here, &hurt, p);
         }
     }
+    // A rescuer must finish or release the interaction before travelling.
+    let active: HashSet<_> = lock(&DOWN)
+        .values()
+        .filter_map(|l| l.state.help.map(|helper| helper.by))
+        .collect();
+    let previous = std::mem::replace(&mut *lock(&HELPERS), active.clone());
+    for id in active.symmetric_difference(&previous) {
+        mark(host, &RESCUE, *id, active.contains(id) || lies(*id));
+    }
 }
 
 fn one(
@@ -361,7 +374,7 @@ fn one(
 }
 
 fn rise(host: &mut dyn ServerHost, player: PlayerRef, up_at: i64) {
-    clear(player);
+    clear(host, player);
     let _ = STATUS.remove(host, Holder::Player(player.uuid()));
     crawl(host, LivingRef::new(player.entity()), false);
     let _ = FALLEN.set(
@@ -453,6 +466,7 @@ pub fn joined(host: &mut dyn ServerHost, who: u128) {
         help: None,
     };
     lay(
+        host,
         player,
         Lies {
             state,
@@ -465,6 +479,7 @@ pub fn joined(host: &mut dyn ServerHost, who: u128) {
 }
 
 pub fn left(host: &mut dyn ServerHost, who: u128) {
+    mark(host, &RESCUE, who, false);
     wire::take(who);
     lock(&LAST).remove(&who);
     let gone = lock(&DOWN).remove(&who);
@@ -476,6 +491,7 @@ pub fn left(host: &mut dyn ServerHost, who: u128) {
     }
 }
 pub fn closed() {
+    lock(&HELPERS).clear();
     lock(&DOWN).clear();
     lock(&SAFE).clear();
     lock(&LAST).clear();

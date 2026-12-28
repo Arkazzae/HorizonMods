@@ -242,10 +242,7 @@ impl Settings {
         }
         let privileged = RIGHTS.contains(&key)
             || matches!(key, "tp" | "tphere" | "setspawn" | "setwarp" | "delwarp");
-        let allowed = known(key)
-            && (!privileged
-                || (role == "admin" && key != "bypass")
-                || (role == "moderator" && key == "tp"));
+        let allowed = known(key) && (!privileged || (role == "admin" && key != "bypass"));
         (allowed, "default")
     }
     pub fn allows(&self, id: u128, base: &str, key: &str) -> bool {

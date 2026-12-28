@@ -112,7 +112,44 @@ impl Archive {
     }
 }
 
+// The SDK omits missing or malformed children from contained_stacks.
+// Refuse the entire copy if even one stored entry would disappear.
+fn validate_contents(
+    h: &dyn ServerHost,
+    stack: &ItemStack,
+    depth: u8,
+    budget: &mut usize,
+) -> Result {
+    let Some(patch) = stack.components() else {
+        return Ok(());
+    };
+    let mut count = 0;
+    for key in ["minecraft:container", "minecraft:bundle_contents"] {
+        match patch.as_nbt().get(&key.into()) {
+            Some(Tag::List(entries)) if entries.len() <= 256 => count += entries.len(),
+            None => {}
+            _ => return Err(INVALID_STACK),
+        }
+    }
+    if count == 0 {
+        return Ok(());
+    }
+    if depth >= 64 || count > *budget {
+        return Err(INVALID_STACK);
+    }
+    *budget -= count;
+    let children = stack.contained_stacks(h);
+    if children.len() != count {
+        return Err(INVALID_STACK);
+    }
+    for child in children {
+        validate_contents(h, &child, depth + 1, budget)?;
+    }
+    Ok(())
+}
+
 fn encode(h: &dyn ServerHost, stack: &ItemStack) -> Result<Item> {
+    validate_contents(h, stack, 0, &mut 65536)?;
     let snbt = h.item_to_snbt(stack).ok_or(INVALID_STACK)?;
     let check = h.item_from_snbt(&snbt).ok_or(INVALID_STACK)?;
     if check.item() != stack.item()
@@ -148,6 +185,8 @@ fn decode(h: &dyn ServerHost, slots: &Slots) -> Result<Vec<Option<ItemStack>>> {
         .collect()
 }
 fn capture(h: &mut dyn ServerHost, p: PlayerRef) -> Result<Slots> {
+    compat::available(h, p.uuid())?;
+    compat::outside_encounter(&p.dimension(h).ok_or(BUSY)?.to_string())?;
     let menu = p.container_menu(h).ok_or(BUSY)?;
     if p.entity().is_alive(h) != Some(true)
         || menu.container_id(h) != Some(0)
@@ -166,6 +205,26 @@ fn capture(h: &mut dyn ServerHost, p: PlayerRef) -> Result<Slots> {
         .map(|stack| stack.as_ref().map(|i| encode(h, i)).transpose())
         .collect()
 }
+// Worn stacks live outside vanilla slots. Recreating one in the player's
+// main inventory could also duplicate every item inside a backpack.
+fn protect_worn(worn: &[String], before: &Slots, after: &Slots) -> Result {
+    for id in worn {
+        let mut existing = before
+            .iter()
+            .flatten()
+            .filter(|s| s.id == *id)
+            .collect::<Vec<_>>();
+        for proposed in after.iter().flatten().filter(|s| s.id == *id) {
+            let i = existing
+                .iter()
+                .position(|old| *old == proposed)
+                .ok_or(compat::WORN)?;
+            existing.swap_remove(i);
+        }
+    }
+    Ok(())
+}
+
 fn diff(current: &Slots, target: &Slots, l: Lang) -> String {
     let desc = |s: &Option<Item>| {
         s.as_ref()
@@ -208,7 +267,7 @@ fn replace<H: ServerHost + ?Sized, T>(
 }
 
 pub struct Restore {
-    target: u128,
+    pub target: u128,
     before: Slots,
     snapshot: CopyData,
 }
@@ -267,7 +326,12 @@ impl Session {
         self.submit(h, a, plan.target, Operation::Restore(plan))
     }
     fn submit(&mut self, h: &mut dyn ServerHost, a: Actor, target: u128, op: Operation) -> Result {
-        if a.id() == Some(target) {
+        if a.id() == Some(target)
+            || (a.player.is_some()
+                && h.player(target)
+                    .and_then(|p| p.dimension(h))
+                    .is_some_and(|d| d.to_string() != h.dimension()))
+        {
             // During a command the submitter is swapped into the game. Wait
             // until the host can read their real container and cursor again.
             if self.jobs.iter().any(|j| j.issuer == a.id()) {
@@ -341,14 +405,33 @@ impl Session {
                 let copy = archive.get(n)?;
                 decode(h, &copy.slots)?;
                 let before = capture(h, p)?;
-                let info = format!(
+                let worn = compat::worn(h, id)?;
+                let safeguard = self
+                    .recovery
+                    .check(id)
+                    .and_then(|_| protect_worn(&worn, &before, &copy.slots));
+                let mut info = format!(
                     "{name} #{n} · {} · {} · {}\n{}",
                     copy.label,
                     copy.time,
                     copy.actor,
                     diff(&before, &copy.slots, l)
                 );
+                if !worn.is_empty() {
+                    info.push_str(&format!(
+                        "\n{} {}",
+                        l.t(
+                            "Equipped items stay in place ·",
+                            "Założone przedmioty pozostaną na miejscu ·"
+                        ),
+                        worn.join(", ")
+                    ));
+                }
+                if let Err(why) = safeguard {
+                    info.push_str(&format!("\n{}", l.error(why)));
+                }
                 if matches!(op, Operation::Review(_)) {
+                    safeguard?;
                     let warn=l.t("Replaces all 41 slots. Check graves and storage for duplicates first.","Zastąpi 41 slotów. Sprawdź najpierw, czy przedmioty nie są w grobie lub skrzyniach.");
                     let plan = Restore {
                         target: id,
@@ -363,7 +446,7 @@ impl Session {
                     );
                 }
                 let mut panel = Panel::new(&name, info);
-                if a.allows(h, self.cfg(), "restore") {
+                if safeguard.is_ok() && a.allows(h, self.cfg(), "restore") {
                     panel.add(
                         l.t("Review restore", "Sprawdź przywracanie"),
                         format!("inv restore {name} {n}"),
@@ -381,6 +464,8 @@ impl Session {
                 if archive.get(n)? != &plan.snapshot || capture(h, p)? != plan.before {
                     return Err(STALE);
                 }
+                self.recovery.check(id)?;
+                protect_worn(&compat::worn(h, id)?, &plan.before, &plan.snapshot.slots)?;
                 let items = decode(h, &plan.snapshot.slots)?;
                 let backup = archive.append(
                     &self.store,
@@ -412,19 +497,7 @@ impl Session {
         }
         Ok(())
     }
-    pub fn inventory_tick(&mut self, h: &mut dyn ServerHost) {
-        for job in std::mem::take(&mut self.jobs) {
-            let Some(actor) = job.issuer.and_then(|id| h.player(id)) else {
-                continue;
-            };
-            let a = Actor {
-                player: Some(actor),
-                lang: self.lang(actor.uuid()),
-            };
-            if let Err(e) = self.execute_inventory(h, a, job.target, job.operation) {
-                tell(h, a, a.lang.error(e));
-            }
-        }
+    pub fn schedule_backups(&mut self, h: &dyn ServerHost) {
         let interval = self.cfg().interval;
         if interval == 0 {
             self.automatic.clear();
@@ -438,8 +511,31 @@ impl Session {
                 .map(|p| p.uuid())
                 .collect();
         }
+    }
+    pub fn inventory_tick(&mut self, h: &mut dyn ServerHost, level: LevelRef) {
+        for job in std::mem::take(&mut self.jobs) {
+            if h.player(job.target)
+                .is_some_and(|p| p.entity().level(h) != Some(level))
+            {
+                self.jobs.push(job);
+                continue;
+            }
+            let Some(actor) = job.issuer.and_then(|id| h.player(id)) else {
+                continue;
+            };
+            let a = Actor {
+                player: Some(actor),
+                lang: self.lang(actor.uuid()),
+            };
+            if let Err(e) = self.execute_inventory(h, a, job.target, job.operation) {
+                tell(h, a, a.lang.error(e));
+            }
+        }
         // Spread disk writes across ticks and skip busy or unchanged inventories.
-        if let Some(id) = self.automatic.pop()
+        if let Some(index) = self.automatic.iter().position(|id| {
+            h.player(*id)
+                .is_some_and(|p| p.entity().level(h) == Some(level))
+        }) && let id = self.automatic.swap_remove(index)
             && let Some(p) = h.player(id)
         {
             let mut save = || -> Result {
@@ -460,7 +556,7 @@ impl Session {
                     .audit("server".into(), format!("save {id:032x} #{n}"))
             };
             if let Err(e) = save()
-                && e != BUSY
+                && matches!(e, IO | INVALID_STACK)
             {
                 eprintln!("[Essentials] Snapshot {id:032x}: {}", e.0);
             }
@@ -472,6 +568,32 @@ impl Session {
 mod tests {
     use super::*;
     use mod_api::{prelude::ItemsHost, testing::FakeHost};
+    #[test]
+    fn rejects_a_missing_item_inside_a_backpack() {
+        let mut h = FakeHost::new();
+        let pack = Identifier::parse("trailbound:caver_backpack").unwrap();
+        let food = Identifier::parse("foodandfestivities:borscht").unwrap();
+        h.registries.resolve_items([pack.clone(), food]).unwrap();
+        let filled = |id: &str| {
+            let mut item = ItemStack::of(h.item_key(&pack).unwrap());
+            let inside = Tag::compound([("id", Tag::String(id.into())), ("count", Tag::Int(1))]);
+            let entry = Tag::compound([("slot", Tag::Int(0)), ("item", inside)]);
+            item.apply_components(&Compound::from([(
+                "minecraft:container".into(),
+                Tag::List(vec![entry]),
+            )]))
+            .unwrap();
+            item
+        };
+        assert_eq!(
+            validate_contents(&h, &filled("foodandfestivities:borscht"), 0, &mut 100),
+            Ok(())
+        );
+        assert_eq!(
+            validate_contents(&h, &filled("missing:food"), 0, &mut 100),
+            Err(INVALID_STACK)
+        );
+    }
     #[test]
     fn late_slot_failure_rolls_back_earlier_writes() {
         let mut h = FakeHost::new();
@@ -552,5 +674,28 @@ mod tests {
         let msg = diff(&before, &after, Lang(false));
         assert!(msg.contains("#4 · minecraft:bow ×1 → components changed"));
         assert!(msg.contains("#36 · minecraft:bow ×1 → —"));
+    }
+}
+
+#[cfg(test)]
+mod equipment_tests {
+    use super::*;
+    #[test]
+    fn a_worn_pack_cannot_be_recreated_but_an_existing_spare_can_move() {
+        let pack = Item {
+            id: "trailbound:caver_backpack".into(),
+            count: 1,
+            snbt: "{components:{container:[{count:3}]}}".into(),
+        };
+        let worn = vec![pack.id.clone()];
+        let empty = vec![None; SLOTS];
+        let mut slots = empty.clone();
+        slots[6] = Some(pack);
+        assert_eq!(protect_worn(&worn, &empty, &slots), Err(compat::WORN));
+        let mut moved = slots.clone();
+        moved.swap(6, 7);
+        assert!(protect_worn(&worn, &slots, &moved).is_ok());
+        moved[7].as_mut().unwrap().snbt = "different contents".into();
+        assert_eq!(protect_worn(&worn, &slots, &moved), Err(compat::WORN));
     }
 }

@@ -9,6 +9,7 @@ mod nbt;
 mod pose;
 mod render;
 mod rescue;
+pub mod server_activity;
 mod wire;
 
 use mod_api::*;

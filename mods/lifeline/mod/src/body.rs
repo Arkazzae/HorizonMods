@@ -1,3 +1,4 @@
+use crate::server_activity::RECOVERY;
 use crate::{
     MOD_ID,
     config::rules,
@@ -166,6 +167,7 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
         body.discard(host);
         return;
     }
+    let _ = RECOVERY.set(host, holder, who);
     event.drops.drain(..count);
     joins(body.id());
     if let Some(p) = host.player(who) {
@@ -291,8 +293,12 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[Player
             continue;
         };
         if items.is_none_or(|v| v.iter().all(Option::is_none)) {
+            let _ = RECOVERY.remove(host, holder);
             body.discard(host);
             continue;
+        }
+        if RECOVERY.has(host, holder) == Ok(false) {
+            let _ = RECOVERY.set(host, holder, owner.owner);
         }
         let next = owner
             .stage

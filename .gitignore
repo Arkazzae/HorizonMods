@@ -21,3 +21,6 @@ __pycache__/
 /mods/weatherfront/mod/src/client_config.rs
 /mods/lifeline/mod/src/client_config.rs
 /mods/pulse/mod/src/client_config.rs
+
+# Optional server activities shared by participating mods.
+/mods/*/mod/src/server_activity.rs

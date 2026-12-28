@@ -4,6 +4,7 @@ mod models;
 mod nbt;
 mod physics;
 mod rng;
+pub mod server_activity;
 mod transport;
 
 use mod_api::*;

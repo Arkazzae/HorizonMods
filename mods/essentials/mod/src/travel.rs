@@ -195,8 +195,9 @@ impl Trip {
     }
     fn check(
         &self,
-        h: &dyn ServerHost,
+        h: &mut dyn ServerHost,
         c: &Settings,
+        activity: &compat::Activities,
     ) -> Result<(PlayerRef, Place, Option<PlayerRef>)> {
         let mover = h.player(self.traveler).ok_or(MISSING)?;
         let rule = &c.commands[&self.command];
@@ -214,6 +215,7 @@ impl Trip {
                 return Err(DENIED);
             }
         }
+        activity.traveler(h, mover)?;
         let current = here(h, mover)?;
         if current.dimension != self.start.dimension
             || (rule.movement && !near(current.pos, self.start.pos, 0.12))
@@ -227,9 +229,11 @@ impl Trip {
                 if other == mover {
                     return Err(INVALID);
                 }
+                activity.traveler(h, other)?;
                 (here(h, other)?, Some(other))
             }
         };
+        compat::outside_encounter(&place.dimension)?;
         if !rule.cross && place.dimension != current.dimension
             || !c.entry(mover.uuid(), base(h, mover), &place.dimension)
         {
@@ -254,6 +258,7 @@ impl Trip {
         h: &mut dyn ServerHost,
         c: &Settings,
         hurt: &HashSet<u32>,
+        activity: &compat::Activities,
     ) -> Result<bool> {
         if let Some((sent, d)) = &self.sent {
             let at = here(h, h.player(self.traveler).ok_or(MISSING)?)?;
@@ -265,7 +270,7 @@ impl Trip {
             }
             return Ok(false);
         }
-        let (mover, d, partner) = self.check(h, c)?;
+        let (mover, d, partner) = self.check(h, c, activity)?;
         let rule = &c.commands[&self.command];
         if rule.damage && hurt.contains(&mover.entity().id()) {
             return Err(STOPPED);
@@ -314,6 +319,7 @@ pub struct Request {
 }
 #[derive(Default)]
 pub struct Travel {
+    pub activity: compat::Activities,
     trips: Vec<Trip>,
     pub requests: Vec<Request>,
     cooldowns: HashMap<(u128, String), Instant>,
@@ -321,6 +327,25 @@ pub struct Travel {
     pub afk: HashMap<u128, Place>,
 }
 impl Travel {
+    pub fn answer(
+        &mut self,
+        recipient: u128,
+        from: Option<u128>,
+        token: Option<u64>,
+        now: Instant,
+    ) -> Result<Request> {
+        let mut matches = self.requests.iter().enumerate().filter(|(_, q)| {
+            q.expires > now
+                && q.to == recipient
+                && from.is_none_or(|v| q.from == v)
+                && token.is_none_or(|t| t == q.token)
+        });
+        let (index, _) = matches.next().ok_or(store::STALE)?;
+        if matches.next().is_some() {
+            return Err(Bad("Specify the sender.", "Podaj nadawcę."));
+        }
+        Ok(self.requests.remove(index))
+    }
     pub fn available(&self, issuer: Option<u128>, key: &str) -> Result {
         if let Some(id) = issuer
             && (self.trips.iter().any(|t| t.issuer == Some(id))
@@ -357,7 +382,7 @@ impl Travel {
             ticket: None,
             sent: None,
         };
-        trip.check(h, c)?;
+        trip.check(h, c, &self.activity)?;
         self.trips.push(trip);
         let _ = mover.tell(
             h,
@@ -406,7 +431,7 @@ impl Travel {
             false
         });
         self.trips.retain_mut(|t| {
-            let status = t.advance(h, c, hurt);
+            let status = t.advance(h, c, hurt, &self.activity);
             if status == Ok(false) {
                 return true;
             }
@@ -433,5 +458,34 @@ impl Travel {
             }
             false
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn consent_is_bound_to_sender_recipient_and_request_and_expires() {
+        let mut travel = Travel::default();
+        let now = Instant::now();
+        for from in [1, 2] {
+            travel.requests.push(Request {
+                from,
+                to: 3,
+                token: from as u64 + 10,
+                expires: now + Duration::from_secs(60),
+                here: false,
+            });
+        }
+        assert!(travel.answer(3, None, None, now).is_err());
+        assert!(travel.answer(4, Some(1), Some(11), now).is_err());
+        assert!(travel.answer(3, Some(1), Some(12), now).is_err());
+        assert_eq!(travel.answer(3, Some(1), Some(11), now).unwrap().from, 1);
+        assert!(travel.answer(3, Some(1), Some(11), now).is_err());
+        assert!(
+            travel
+                .answer(3, None, None, now + Duration::from_secs(60))
+                .is_err()
+        );
     }
 }

@@ -1,5 +1,6 @@
 //! Shared travel, safe landing and payment for both kinds of crystal.
 mod book;
+use crate::server_activity::{CRYSTAL as CHARGING, mark};
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
 use crate::{meeting, panel};
 pub use book::{Book, SignChange};
@@ -342,6 +343,7 @@ fn start(
     } else {
         None
     };
+    mark(h, &CHARGING, p.uuid(), true);
     lock(&PENDING).push(Return {
         player: p.uuid(),
         level: l,
@@ -365,6 +367,7 @@ struct Return {
 
 impl Return {
     fn release(self, h: &mut dyn ServerHost) {
+        mark(h, &CHARGING, self.player, false);
         if let Some(ticket) = self.ticket {
             ticket.release(h);
         }

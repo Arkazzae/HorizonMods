@@ -110,6 +110,9 @@ pub(super) struct Pending {
     edit: Edit,
 }
 impl Pending {
+    pub fn concerns(&self, id: u128) -> bool {
+        matches!(&self.edit,Edit::Restore(plan) if plan.target==id)
+    }
     fn verify(&self, token: u64, revision: u64) -> Result {
         if self.until <= Instant::now() || self.revision != revision || self.token != token {
             Err(store::STALE)
@@ -273,6 +276,9 @@ impl Session {
         }
         let p = a.who()?;
         let id = p.uuid();
+        if matches!(k, "sethome" | "setwarp" | "setspawn" | "tpa" | "tpahere") {
+            self.travel.activity.traveler(h, p)?;
+        }
         match k {
             "tpa" | "tpahere" | "tpaccept" | "tpdeny" | "tpcancel" | "tptoggle" => {
                 return self.request(h, a, k, args);
@@ -312,16 +318,7 @@ impl Session {
                 } else {
                     return Err(INVALID);
                 };
-                return self.preview(
-                    h,
-                    a,
-                    &summary,
-                    Edit::Rules {
-                        settings: Box::new(next),
-                        permission: k.into(),
-                        summary: summary.clone(),
-                    },
-                );
+                return self.rules(h, a, next, k, summary);
             }
             "homes" | "warps" if args.is_empty() => {
                 let list = if k == "homes" {
@@ -431,6 +428,7 @@ impl Session {
             ("tpa" | "tpahere", [who]) => {
                 self.travel.available(Some(id), k)?;
                 let target = find(h, who)?;
+                self.travel.activity.traveler(h, target)?;
                 let to = target.uuid();
                 if to == id
                     || self.store.profile(to)?.quiet
@@ -479,16 +477,7 @@ impl Session {
                     .get(1)
                     .map(|t| t.parse::<u64>().map_err(|_| INVALID))
                     .transpose()?;
-                let mut matches = self.travel.requests.iter().enumerate().filter(|(_, q)| {
-                    q.to == id
-                        && from.is_none_or(|v| q.from == v)
-                        && token.is_none_or(|t| t == q.token)
-                });
-                let (index, _) = matches.next().ok_or(store::STALE)?;
-                if matches.next().is_some() {
-                    return Err(Bad("Specify the sender.", "Podaj nadawcę."));
-                }
-                let q = self.travel.requests.remove(index);
+                let q = self.travel.answer(id, from, token, now)?;
                 let sender = h.player(q.from).ok_or(MISSING)?;
                 let lang = self.lang(q.from);
                 if k == "tpdeny" {
@@ -536,5 +525,65 @@ mod tests {
         assert_eq!(d.verify(11, 4), Err(store::STALE));
         d.until = Instant::now();
         assert_eq!(d.verify(11, 3), Err(store::STALE));
+    }
+}
+
+#[cfg(test)]
+mod host_tests {
+    use super::*;
+    use mod_api::testing::FakeHost;
+
+    fn console(plugin: &Essentials, h: &mut FakeHost, verb: &str, args: &str) {
+        let command = CommandInvocation::new(
+            vec!["essentials".into(), verb.into()],
+            vec![CommandArgument::new(
+                "args".into(),
+                CommandArgumentValue::String(args.into()),
+            )],
+            h.level.level().dimension(),
+            [0.; 3],
+        );
+        let source = CommandSource::Console {
+            permission: PermissionLevel::Owners,
+        };
+        let mut event = RunModCommandEvent {
+            command: &command,
+            source: &source,
+            cancelled: false,
+        };
+        assert_eq!(plugin.run_mod_command(h, &mut event), Flow::Cancel);
+    }
+
+    #[test]
+    fn console_edit_changes_sleep_only_on_apply_and_survives_restart() {
+        let mut h = FakeHost::new();
+        let dir = std::env::temp_dir().join(format!(
+            "essentials-host-{}-{}",
+            std::process::id(),
+            store::now()
+        ));
+        h.world_dir = Some(dir.clone());
+        let plugin = Essentials::default();
+        plugin.start(&h);
+        let needed = |h: &FakeHost| {
+            let mut e = SleepersNeededEvent {
+                dimension: OVERWORLD,
+                percentage: 100,
+                active: 5,
+                needed: 5,
+            };
+            plugin.sleepers_needed(h, &mut e);
+            e.needed
+        };
+        console(&plugin, &mut h, "config", "sleep 30%");
+        assert_eq!(needed(&h), 5);
+        let token = plugin.session.lock().unwrap().as_ref().unwrap().drafts[&None].token;
+        console(&plugin, &mut h, "apply", &token.to_string());
+        assert_eq!(needed(&h), 2);
+        plugin.session.lock().unwrap().take();
+        plugin.policy.write().unwrap().take();
+        plugin.start(&h);
+        assert_eq!(needed(&h), 2);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

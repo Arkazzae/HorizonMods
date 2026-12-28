@@ -1,5 +1,6 @@
 //! The server's side of a ride: who drives what, whether the driver's moves could be true, and where the sled is.
 
+use crate::server_activity::{RIDE, mark};
 use std::{
     collections::HashMap,
     f64::consts::PI,
@@ -213,6 +214,7 @@ pub(super) fn size(entity: u32, size: &mut [f32; 3]) {
 /// and reconnects. Host calls must run outside the driver map lock.
 fn remove_driver(host: &mut dyn ServerHost, player: u128) -> Option<Driver> {
     let driver = state().drivers.remove(&player)?;
+    mark(host, &RIDE, player, false);
     driver.restore(host);
     Some(driver)
 }
@@ -587,6 +589,7 @@ fn get_on(
         remove_driver(host, player.uuid());
         return;
     }
+    mark(host, &RIDE, player.uuid(), true);
     if driving.vehicle() == Vehicle::Reindeer {
         level.play_sound(
             host,

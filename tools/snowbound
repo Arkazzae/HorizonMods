@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+cp shared/server_activity.rs mods/snowbound/mod/src/
 node mods/snowbound/design/coats.mjs
 node mods/snowbound/design/held.mjs
 cd mods/snowbound/mod

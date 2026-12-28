@@ -79,8 +79,15 @@ impl Session {
         {
             return Err(Bad("Dedicated servers only.", "Tylko serwery dedykowane."));
         }
-        let count = travel::excluded(h, &next).len();
-        if count > 0 || self.cfg().nether != next.nether || self.cfg().end != next.end {
+        let affected = travel::excluded(h, &next);
+        for &p in &affected {
+            self.travel.activity.traveler(h, p)?;
+        }
+        let count = affected.len();
+        if count > 0
+            || (next.nether != Gate::Open && self.cfg().nether != next.nether)
+            || (next.end != Gate::Open && self.cfg().end != next.end)
+        {
             let at = travel::evac_point(h, &next)?;
             change.push_str(&format!(
                 "\n{} {count} → Overworld {:?}",
@@ -114,7 +121,13 @@ impl Session {
             return Err(DENIED);
         }
         let excluded = travel::excluded(h, &next);
-        if !excluded.is_empty() || self.cfg().nether != next.nether || self.cfg().end != next.end {
+        for &p in &excluded {
+            self.travel.activity.traveler(h, p)?;
+        }
+        if !excluded.is_empty()
+            || (next.nether != Gate::Open && self.cfg().nether != next.nether)
+            || (next.end != Gate::Open && self.cfg().end != next.end)
+        {
             travel::evac_point(h, &next)?;
         }
         self.store.apply(revision, next, a.label(h), summary)?;

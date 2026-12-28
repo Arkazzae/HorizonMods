@@ -6,6 +6,7 @@ mod crystal;
 mod editor;
 mod meeting;
 mod packs;
+pub mod server_activity;
 mod signals;
 mod stroke;
 mod symbols;
