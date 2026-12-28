@@ -3,28 +3,12 @@
 
 use std::sync::Mutex;
 
-const MOD_ID: &str = "furnitureanddecor";
+use crate::interactive::SEATS;
 use mod_api::{
     BlockKey, BlockPart, BlockState, BlockUpdateFlags, Compound, EntityJoinLevelEvent, Hand,
     HostBlockStates, InteractionResult, LevelRef, Registrar, ServerHost, SoundSource, Tag,
     UseWithoutItemEvent,
 };
-
-const SEATS: &[(&str, f64)] = &[
-    ("spruce_chair", 9.),
-    ("spruce_stool", 10.),
-    ("spruce_bench", 9.),
-    ("spruce_sofa", 11.),
-    ("spruce_armchair", 10.5),
-    ("rocking_chair", 10.),
-    ("red_floor_cushion", 5.),
-    ("green_floor_cushion", 5.),
-    ("cream_floor_cushion", 5.),
-    ("navy_floor_cushion", 5.),
-    ("winter_rug", 1.),
-    ("winter_rug_small", 1.),
-    ("winter_rug_square", 1.),
-];
 
 /// Marks our seat entities.
 const MARK: &str = "furnitureanddecor_seat";
@@ -57,7 +41,7 @@ const PATIENCE: u32 = 5;
 
 pub fn register(registrar: &mut dyn Registrar) {
     for &(block, height) in SEATS {
-        let key = registrar.block_key(&format!("{MOD_ID}:{block}"));
+        let key = registrar.block_key(block);
         registrar.block_part(key, Furniture(height));
     }
 }
@@ -407,7 +391,7 @@ fn is_seat(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
     };
     SEATS
         .iter()
-        .any(|(name, _)| host.block_key(&format!("{MOD_ID}:{name}")) == Some::<BlockKey>(block))
+        .any(|(name, _)| host.block_key(name) == Some::<BlockKey>(block))
 }
 
 pub fn close() {
@@ -453,14 +437,6 @@ mod tests {
                 .replace("front", "right");
             assert!(at_half_edge(&dining, !along_x));
             assert!(!at_half_edge(&dining, along_x));
-        }
-    }
-
-    #[test]
-    fn seat_models_exist() {
-        let tab = include_str!("../data/furnitureanddecor/horizon/creative_tab/furniture.json");
-        for (name, _) in SEATS {
-            assert!(tab.contains(&format!("\"furnitureanddecor:{name}\"")));
         }
     }
 }

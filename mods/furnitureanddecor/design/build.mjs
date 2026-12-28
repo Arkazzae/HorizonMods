@@ -42,7 +42,7 @@ function shapes(item){
 
 for(const dir of [assets,data])rmSync(root+dir,{force:true,recursive:true});
 await import('./furniture.mjs');
-const title='itemGroup.furnitureanddecor.furniture';
+const title='itemGroup.'+ns+'.furniture';
 const en={[title]:'Furniture & Decor'}, pl={[title]:'Meble i dekoracje'};
 // Standalone models use local coordinates. The renderer pins each pendant
 // at its top centre, and stretches just the cable between simulated points.
@@ -74,8 +74,16 @@ write(data+'/loot_table/present.json',{
 });
 mkdirSync(root+assets+'/textures/item',{recursive:true});
 const toggle=[];
+const seats=[],containers=[],bells=[],papers=[];
 for(const item of catalog){
   const {id,alt,light}=item, key=ns+':'+id, ref=ns+':block/'+id;
+  if(item.seat!=null)seats.push('("'+key+'", '+Number(item.seat).toFixed(1)+')');
+  if(item.slots){
+    if(![1,9,27].includes(item.slots))throw Error('Unsupported menu size for '+key);
+    containers.push('("'+id+'", '+item.slots+')');
+  }
+  if(item.pitch!=null)bells.push('("'+key+'", '+item.pitch.toFixed(2)+')');
+  if(id.startsWith('gift_'))papers.push(id.slice(5));
   en['block.'+ns+'.'+id]=item.en;
   pl['block.'+ns+'.'+id]=item.pl;
   const bed=id==='spruce_bed',desk=id==='spruce_desk',bauble=id.startsWith('bauble_');
@@ -83,7 +91,7 @@ for(const item of catalog){
     const foot=model(id);
     write(assets+'/models/hanging/pillow.json',{textures:foot.textures,elements:[]});
   }
-  const storage=['spruce_cabinet','spruce_wardrobe','spruce_trunk'].includes(id);
+  const storage=item.slots>1;
   if(storage)write(assets+'/models/block/'+alt+'.json',openStorage(id,model(id)));
   if(bauble||id==='spruce_floor_lamp'||id.startsWith('tree_')){
     const m=model(id);
@@ -205,14 +213,21 @@ for(const item of catalog){
     pools:[{condition,rolls:1,entries:[{type:'minecraft:item',name:key}]}],
   });
 }
-write(data+'/horizon/creative_tab/furniture.json',{title,icon:ns+':tree_small',items:catalog.map(item=>ns+':'+item.id)});
+write(data+'/horizon/creative_tab/furniture.json',{title,icon:ns+':spruce_chair',items:catalog.map(item=>ns+':'+item.id)});
 for(const [id,[english,polish]] of Object.entries(messages)){
   en[ns+'.strand.'+id]=english;
   pl[ns+'.strand.'+id]=polish;
 }
 write(assets+'/lang/en_us.json',en);
 write(assets+'/lang/pl_pl.json',pl);
-writeFileSync(root+'src/interactive.rs','pub const TOGGLES: &[&str] = &[\n'+toggle.filter(id=>!footprint(id)&&!id.startsWith('strand_')).map(id=>'    "'+id+'",\n').join('')+'];\n'+
+// Rust registers behavior from the same rows that produced the blocks.
+const switches=toggle.filter(id=>!footprint(id)&&!id.startsWith('strand_'));
+writeFileSync(root+'src/interactive.rs',
+  'pub const SEATS: &[(&str, f64)] = &['+seats.join(', ')+'];\n'+
+  'pub const CONTAINERS: &[(&str, usize)] = &['+containers.join(', ')+'];\n'+
+  'pub const BELLS: &[(&str, f32)] = &['+bells.join(', ')+'];\n'+
+  'pub const PAPERS: &[&str] = &'+JSON.stringify(papers)+';\n'+
+  'pub const TOGGLES: &[&str] = &'+JSON.stringify(switches)+';\n'+
   'pub const MAX_SPAN: f32 = '+maxSpan+'.0;\n'+
   'pub const STRANDS: &[(&str, usize)] = &[\n'+strands.map(({id,starts})=>'    ("'+id+'", '+starts.length+'),').join('\n')+'\n];\n');
 // The flame origins follow the actual ember geometry for each placement.
@@ -226,5 +241,5 @@ const layoutName=id=>Object.keys(layouts).find(name=>layouts[name]===footprint(i
 const layoutCode=Object.entries(layouts).map(([name,parts])=>'const '+name+': &[(&str, [i32; 3])] = &[\n'+
   Object.entries(parts).map(([name,off])=>'    ("'+name+'", ['+off.join(', ')+']),').join('\n')+'\n];\n').join('');
 writeFileSync(root+'src/interactive.rs',layoutCode+'pub const WIDE: &[(&str, &[(&str, [i32; 3])])] = &[\n'+
-  wide.map(({id})=>'    ("furnitureanddecor:'+id+'", '+layoutName(id)+'),').join('\n')+'\n];\n',{flag:'a'});
+  wide.map(({id})=>'    ("'+ns+':'+id+'", '+layoutName(id)+'),').join('\n')+'\n];\n',{flag:'a'});
 console.log(catalog.length+' creative blocks, '+(toggle.length+2)+' switchable designs');

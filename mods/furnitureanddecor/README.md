@@ -123,8 +123,14 @@ Run commands from the repository root.
 
 Edit the geometry and texture grids in [design/furniture.mjs](design/furniture.mjs)
 and [design/lib](design/lib), or the source swatches in [design/materials](design/materials).
-[The catalog](design/catalog.mjs) maps identifiers to both languages and the
-alternate models. [Inventory views](design/lib/icons.mjs) frame the block models.
+Add a row to [the catalog](design/catalog.mjs) with the local ID, English and
+Polish names and any alternate model. The generator adds the
+`furnitureanddecor:` prefix and creates the Creative entry and block data.
+Set `seat` for the sitting height in sixteenths of a block, `slots` for
+storage capacity (1, 9 or 27) or `pitch` for the sound of a bell. Rust uses
+the same entries to register those interactions.
+
+[Inventory views](design/lib/icons.mjs) frame the block models.
 [Flat sprites](design/lib/item-sprites.mjs) show smaller details on a 16 × 16 grid. The build regenerates the namespace under `mod/assets` and
 `mod/data` plus `mod/src/interactive.rs`. Keep edits in the sources.
 

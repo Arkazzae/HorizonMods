@@ -106,8 +106,8 @@ impl Hooks for FurnitureAndDecor {
             let key = registrar.block_key(&format!("furnitureanddecor:{id}"));
             registrar.block_part(key, Switch);
         }
-        for (metal, pitch) in [("brass", 1.0), ("silver", 1.27), ("copper", 0.8)] {
-            let key = registrar.block_key(&format!("furnitureanddecor:bell_{metal}"));
+        for &(id, pitch) in interactive::BELLS {
+            let key = registrar.block_key(id);
             registrar.block_part(key, Chime(pitch));
         }
     }

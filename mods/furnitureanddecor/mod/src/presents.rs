@@ -2,7 +2,8 @@
 //! persistent coordinate lists or edits to an existing container.
 use mod_api::*;
 
-pub const PAPERS: [&str; 6] = ["cranberry", "fir", "frost", "vanilla", "plum", "ginger"];
+use crate::interactive::PAPERS;
+
 const OVERWORLD: &str = "minecraft:overworld";
 type Pos = [i32; 3];
 
@@ -107,7 +108,7 @@ pub fn generate(h: &mut dyn ServerHost, e: &ChunkLoadEvent<'_>) {
     let Some(pos) = site(h, l, e.chunk, n) else {
         return;
     };
-    let paper = PAPERS[((n >> 24) % 6) as usize];
+    let paper = PAPERS[((n >> 24) % PAPERS.len() as u64) as usize];
     let Some(state) = h.block_state_id(&format!("furnitureanddecor:gift_{paper}[wild=true]")) else {
         return;
     };

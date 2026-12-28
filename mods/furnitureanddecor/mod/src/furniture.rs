@@ -1,3 +1,4 @@
+use crate::interactive::{CONTAINERS, PAPERS};
 use mod_api::*;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -18,16 +19,7 @@ const SINGLE: &str = "furnitureanddecor:single";
 pub fn register(r: &mut dyn Registrar) {
     let desk = r.block_key("furnitureanddecor:spruce_desk");
     r.block_part(desk, Desk);
-    for (name, slots) in [
-        ("spruce_trunk", 27),
-        ("spruce_cabinet", 9),
-        ("spruce_wardrobe", 27),
-        ("spruce_shelf", 1),
-        ("spruce_table", 1),
-        ("stocking_diamond", 1),
-        ("stocking_fir", 1),
-        ("stocking_snowflake", 1),
-    ] {
+    for &(name, slots) in CONTAINERS {
         let id = format!("furnitureanddecor:{name}");
         let block = r.block_key(&id);
         let kind = r.block_entity_type(name).blocks(&[&id]).build();
@@ -55,7 +47,7 @@ pub fn register(r: &mut dyn Registrar) {
             r.block_part(block, Stocking);
         }
     }
-    for colour in crate::presents::PAPERS {
+    for &colour in PAPERS {
         let block = r.block_key(&format!("furnitureanddecor:gift_{colour}"));
         r.block_part(block, Gift(colour));
     }
@@ -288,14 +280,11 @@ pub fn lid(host: &mut dyn ServerHost, dimension: &str, pos: [i32; 3], uuid: u128
     else {
         return;
     };
-    if !matches!(
-        state.split('[').next(),
-        Some(
-            "furnitureanddecor:spruce_trunk"
-                | "furnitureanddecor:spruce_wardrobe"
-                | "furnitureanddecor:spruce_cabinet"
-        )
-    ) {
+    let Some(block) = state.strip_prefix("furnitureanddecor:") else {
+        return;
+    };
+    let name = block.split('[').next().unwrap_or_default();
+    if !CONTAINERS.iter().any(|&(id, slots)| slots > 1 && id == name) {
         return;
     }
     if !open

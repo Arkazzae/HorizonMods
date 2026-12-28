@@ -1,31 +1,32 @@
 // One entry per creative item. A second model on a row represents an alternate state.
 export const catalog=[];
-function add(id,en,pl,alt=null,light=0){
-  catalog.push({id,en,pl,alt,light});
+// Seat height is in sixteenths of a block. Storage uses the matching menu size.
+function add(id,en,pl,alt=null,light=0,behavior={}){
+  catalog.push({id,en,pl,alt,light,...behavior});
 }
 
-for(const [id,en,pl] of [
-  ['chair','Chair','Krzesło'],['table','Table','Stół'],['stool','Stool','Stołek'],
-  ['bench','Bench','Ławka'],['cabinet','Cabinet','Szafka'],['shelf','Shelf','Półka'],
+for(const [id,en,pl,behavior] of [
+  ['chair','Chair','Krzesło',{seat:9}],['table','Table','Stół',{slots:1}],['stool','Stool','Stołek',{seat:10}],
+  ['bench','Bench','Ławka',{seat:9}],['cabinet','Cabinet','Szafka',{slots:9}],['shelf','Shelf','Półka',{slots:1}],
   ['desk','Desk','Biurko'],
-  ['wardrobe','Wardrobe','Szafa'],['trunk','Trunk','Kufer'],
+  ['wardrobe','Wardrobe','Szafa',{slots:27}],['trunk','Trunk','Kufer',{slots:27}],
   ['floor_lamp','Floor Lamp','Lampa stojąca'],['bed','Bed','Łóżko'],
 ]){
   const name='spruce_'+id;
-  const alt=['cabinet','trunk','wardrobe'].includes(id)?name+'_open':id==='floor_lamp'?name+'_off':null;
-  add(name,'Spruce '+en,pl+' ze świerku',alt,id==='floor_lamp'?12:0);
+  const alt=behavior?.slots>1?name+'_open':id==='floor_lamp'?name+'_off':null;
+  add(name,'Spruce '+en,pl+' ze świerku',alt,id==='floor_lamp'?12:0,behavior);
 }
 
-add('spruce_armchair','Red Armchair','Czerwony fotel');
-add('spruce_sofa','Red Sofa','Czerwona kanapa');
-add('rocking_chair','Rocking Chair','Bujany fotel');
-add('winter_rug_small','Winter Rug 2 × 1','Zimowy dywan 2 × 1');
-add('winter_rug','Winter Rug 3 × 2','Zimowy dywan 3 × 2');
-add('winter_rug_square','Winter Rug 3 × 3','Zimowy dywan 3 × 3');
+add('spruce_armchair','Red Armchair','Czerwony fotel',null,0,{seat:10.5});
+add('spruce_sofa','Red Sofa','Czerwona kanapa',null,0,{seat:11});
+add('rocking_chair','Rocking Chair','Bujany fotel',null,0,{seat:10});
+add('winter_rug_small','Winter Rug 2 × 1','Zimowy dywan 2 × 1',null,0,{seat:1});
+add('winter_rug','Winter Rug 3 × 2','Zimowy dywan 3 × 2',null,0,{seat:1});
+add('winter_rug_square','Winter Rug 3 × 3','Zimowy dywan 3 × 3',null,0,{seat:1});
 for(const [colour,en,pl] of [
   ['red','Red','Czerwona'],['green','Green','Zielona'],
   ['navy','Navy','Granatowa'],['cream','Cream','Kremowa'],
-])add(colour+'_floor_cushion',en+' Floor Cushion',pl+' poduszka podłogowa');
+])add(colour+'_floor_cushion',en+' Floor Cushion',pl+' poduszka podłogowa',null,0,{seat:5});
 
 for(const [id,en,pl] of [
   ['pedestal','Café Table','Stolik kawiarniany'],
@@ -48,14 +49,14 @@ for(const [id,en,pl] of [
   add('bauble_small_'+id,'Small '+en+' Bauble','Mała '+pl+' bombka','bauble_small_'+id+'_lit');
   add('bauble_large_'+id,'Large '+en+' Bauble','Duża '+pl+' bombka','bauble_large_'+id+'_lit');
 }
-for(const [id,en,pl] of [
-  ['brass','Brass Bell','Mosiężny dzwonek'],['silver','Silver Bell','Srebrny dzwonek'],
-  ['copper','Copper Bell','Miedziany dzwonek'],
-])add('bell_'+id,en,pl);
+for(const [id,en,pl,pitch] of [
+  ['brass','Brass Bell','Mosiężny dzwonek',1],['silver','Silver Bell','Srebrny dzwonek',1.27],
+  ['copper','Copper Bell','Miedziany dzwonek',.8],
+])add('bell_'+id,en,pl,null,0,{pitch});
 for(const [id,en,pl] of [
   ['diamond','Nordic Stocking','Norweska skarpeta'],['fir','Pine Stocking','Skarpeta z choinką'],
   ['snowflake','Snowflake Stocking','Skarpeta ze śnieżynką'],
-])add('stocking_'+id,en,pl,'stocking_'+id+'_filled');
+])add('stocking_'+id,en,pl,'stocking_'+id+'_filled',0,{slots:1});
 
 for(const [id,en,pl] of [
   ['cream','Cream','Kremowe'],['midnight','Midnight','Granatowe'],
