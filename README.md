@@ -132,6 +132,10 @@ values such as `"#f4efe2"`.
 
 ### [Deepwild](mods/deepwild)
 
+![An Icicle Lurker facing a lantern on the ice bridge, with Echo Blossom on the wall](docs/deepwild-ambush.webp)
+
+[Ambush on the bridge](mods/deepwild#icicle-lurker) · Staged in an Ice Rift with Skyreach and ray tracing.
+
 ![Ice ferns beneath an arch of luminous crystals and echo ice in a naturally generated Frost Garden, with Skyreach shaders](docs/deepwild.webp)
 
 ### [Wardrobe](mods/wardrobe)

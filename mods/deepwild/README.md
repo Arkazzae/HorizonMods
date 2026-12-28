@@ -142,6 +142,12 @@ weight. Dark cave water also has a rare Cryococoon Larva for the album.
 
 ## Icicle Lurker
 
+![A dark Icicle Lurker on the bridge with its eyes open and a lantern reflected in the ice](../../docs/deepwild-ambush.webp)
+
+*Ambush on the bridge.* We staged the encounter in a generated Ice Rift
+near (2008, −17, 584) on seed `318692349366415`. The screenshot uses
+[Skyreach](../skyreach) with ray tracing, 10% brightness and no night vision.
+
 Listen for a drip every three seconds. A hanging lurker stays still with
 its eyes hidden. Its shell color is set once at spawn. Echo Ice gives
 the dark variant, blue ice gives the blue one, and regular ice, packed
@@ -150,7 +156,7 @@ the ground also gets the standard shell. It keeps its color through
 attacks, shell regrowth and world reloads.
 
 Sneak to pass quietly. When the lurker sees a player walking underneath,
-it drops, opens its eyes and unfolds its legs.
+it drops, opens its glowing eyes and unfolds its legs.
 After landing it stalks the player and telegraphs a stab
 that freezes and slows its target. Back away before the legs strike.
 
