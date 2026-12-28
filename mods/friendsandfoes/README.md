@@ -1,6 +1,6 @@
 # Friends & Foes
 
-Find penguins on sea ice, watch for falling icicles and dive with narwhals. This standalone mod adds 20 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-25-0342a42`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
+Find penguins on sea ice and dive with narwhals. This standalone mod adds 19 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-25-0342a42`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
 
 ![Two penguins facing each other beside a seal on the sea ice](../../docs/friendsandfoes.webp)
 
@@ -14,7 +14,7 @@ For worlds made with the previous mod ID, read the [upgrade notes](../../README.
 
 ### Playing without companion mods
 
-The single package includes 20 species, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
+The single package includes 19 species, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
 
 ## Raising animals and using equipment
 
@@ -37,7 +37,7 @@ The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each 
 ## Field techniques
 
 - **Ice and snow.** Throw a frost charge, or fire it from a dispenser, at exposed source water. A strip up to three blocks wide and five long freezes for 15 seconds. The ice can also melt naturally. Block a Frostbite shot with a shield to send a freezing shot along your aim. Wicked snowmen leave snow on exposed solid blocks in cold areas.
-- **Cave ambushes.** Knock an icicle lurker onto pointed dripstone with a snowball for two or three ice blocks. It retreats and can regrow its shell under a dark ceiling. Shear an extended vine snatcher to interrupt the grab and collect two vines. Place a rope on a block face and click the rope with another length to extend it downward.
+- **Cave ambushes.** The Icicle Lurker now lives in [Deepwild](../deepwild). Shear an extended vine snatcher to interrupt the grab and collect two vines. Place a rope on a block face and click the rope with another length to extend it downward.
 - **Sound.** Use a goat horn near echo bats underground to make them search for an opening. An echo horn works without a bat. It sounds a reply from a nearby dark opening within 24 blocks and recharges in 30 seconds. A snowball hitting a wall draws the Quiet One away. Use silent wraps while wearing boots to muffle the next 128 steps. Landing and breaking blocks still make noise.
 - **Chitin and venom.** Shear a ceiling molt left after a successful centipede ambush. Wear centipede boots and hold jump against a wall to climb up to five blocks before landing. Each block costs one durability. One plate repairs 64 durability at an anvil. Block a scorpion with your shield and use shears within three seconds to harvest its stinger. It grows back in five minutes. Poison arrows work in bows, crossbows and dispensers and apply Poison I for five seconds.
 - **Water.** Use a water bucket on a jellyfish and release it by clicking a block face beside water or empty space. The bucket preserves the jellyfish’s color. Jellyfish slow nearby drowned. Feed a swimming narwhal raw salmon to ride for a minute. Look in the direction you want to swim. When your air runs low it rises and can break regular ice.
@@ -52,7 +52,7 @@ Natural encounters use loaded terrain around players, respect the mob spawning g
 | Frozen and deep frozen oceans, snowy beach | Penguins on ice by day and seals on the shore |
 | Snowy plains, snowy slopes, grove, snowy taiga and ice spikes | Muskoxen on open snow, ptarmigans near spruce, wicked snowmen at night and Frostbite beneath tall ice spikes |
 | Flower forest, meadow and cherry grove | Candle bees around beehives with a lit candle nearby |
-| Frozen and jagged peaks, lush caves | Icicle lurkers hang from ceilings. Four-armed vine snatchers hang near vines or grow three blocks tall on moss |
+| Lush caves | Four-armed vine snatchers hang near vines or grow three blocks tall on moss |
 | Dripstone caves and deep dark | Echo bats in unlit chambers, sulfur salamanders near lava below Y 0 and the Quiet One on sculk outside ancient cities |
 | Deep frozen ocean | Narwhals below ice |
 | Warm ocean | Jellyfish around coral |

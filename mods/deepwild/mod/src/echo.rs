@@ -32,10 +32,15 @@ fn face(normal: Pos) -> Option<BlockFace> {
 
 // A match needs four neighboring cells in each of two consecutive slices.
 // An unavailable read is different from a wall that returned no echo.
-fn listen(origin: Pos, normal: Pos, mut read: impl FnMut(Pos) -> Option<Medium>) -> Option<Reply> {
+fn listen(
+    origin: Pos,
+    normal: Pos,
+    range: i32,
+    mut read: impl FnMut(Pos) -> Option<Medium>,
+) -> Option<Reply> {
     let axis = normal.iter().position(|&n| n != 0)?;
     let mut previous = [Medium::Other; 9];
-    for depth in 1..=RANGE {
+    for depth in 1..=range {
         let mut layer = [Medium::Other; 9];
         for (i, cell) in layer.iter_mut().enumerate() {
             let mut p = origin;
@@ -92,7 +97,12 @@ impl BlockPart for Ice {
             let air = host.block_key("minecraft:air")?;
             let cave = host.block_key("minecraft:cave_air")?;
             let water = host.block_key("minecraft:water")?;
-            listen(click.pos, normal, |pos| {
+            let range = if player.has_item_cooldown(host, crate::meals::LISTEN) == Some(true) {
+                12
+            } else {
+                RANGE
+            };
+            listen(click.pos, normal, range, |pos| {
                 if !level.is_loaded(host, pos) {
                     return None;
                 }
@@ -115,6 +125,9 @@ impl BlockPart for Ice {
             None if backing == Some(false) => "unsupported",
             None => "unknown",
         };
+        if reply == Some(Reply::Hollow) {
+            crate::flora::echo(host, level, click.pos, normal);
+        }
         if reply.is_some() {
             player.set_item_cooldown(host, COOLDOWN, 30);
             level.play_sound(
@@ -148,7 +161,7 @@ mod tests {
                 assert!(face(normal).is_some());
                 let origin = [-45, 6, 36];
                 let mut calls = 0;
-                let found = listen(origin, normal, |pos| {
+                let found = listen(origin, normal, RANGE, |pos| {
                     calls += 1;
                     let depth = (origin[axis] - pos[axis]) * sign;
                     assert!((1..=8).contains(&depth));
@@ -163,7 +176,7 @@ mod tests {
     #[test]
     fn first_complete_cube_wins() {
         for (near, far, expected) in [(Air, Water, Reply::Hollow), (Water, Air, Reply::Water)] {
-            let result = listen([0; 3], [0, 0, -1], |[x, y, z]| {
+            let result = listen([0; 3], [0, 0, -1], RANGE, |[x, y, z]| {
                 assert!(z <= 4);
                 Some(if z < 3 {
                     Other
@@ -179,7 +192,7 @@ mod tests {
 
     #[test]
     fn narrow_gaps_depth_limit_and_missing_data() {
-        let probe = |f: fn(Pos) -> Option<Medium>| listen([0; 3], [0, 0, -1], f);
+        let probe = |f: fn(Pos) -> Option<Medium>| listen([0; 3], [0, 0, -1], RANGE, f);
         assert_eq!(
             probe(|[x, _, z]| Some(if z > 7 || x == 0 { Air } else { Other })),
             Some(Reply::Solid)
@@ -194,4 +207,19 @@ mod tests {
             Some(Reply::Water)
         );
     }
+}
+
+#[test]
+fn tea_extends_the_same_probe_by_four_blocks() {
+    let check = |range| {
+        listen([0; 3], [0, 0, -1], range, |p| {
+            Some(if p[2] >= 11 {
+                Medium::Air
+            } else {
+                Medium::Other
+            })
+        })
+    };
+    assert_eq!(check(RANGE), Some(Reply::Solid));
+    assert_eq!(check(12), Some(Reply::Hollow));
 }

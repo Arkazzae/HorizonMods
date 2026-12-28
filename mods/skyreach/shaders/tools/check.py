@@ -43,7 +43,8 @@ def check_materials():
     for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
         manifest = tomllib.loads(text)
         rules = manifest["materials"]
-        for sprite, expected in (("echo_ice", 50), ("ice_crystal_lamp", 51), ("ice_fern", 8),
+        for sprite, expected in (("echo_ice", 50), ("ice_crystal_lamp", 51),
+                                 ("ice_crystal_lamp_end", 51), ("ice_fern", 8),
                                  ("frost_moss", 8), ("frost_flower", 8)):
             assert next(r["id"] for r in rules if "deepwild:block/" + sprite in r["sprites"]) == expected
         assert any("deepwild:ice_crystal_lamp" in light["blocks"] for light in manifest["lights"])

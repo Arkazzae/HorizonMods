@@ -104,7 +104,22 @@ fn cut(site: &mut impl Site, frame: Frame, seed: u32) -> Option<Plan> {
         x = next;
         last = z;
     }
-    (last >= 8 && tall >= 3 && plan.len() >= 70).then_some(plan)
+    if last < 8 || tall < 3 || plan.len() < 70 {
+        return None;
+    }
+    // Select a ceiling over three free cells without widening the cut.
+    if let Some(&tip) = plan
+        .keys()
+        .filter(|&&p| {
+            p[2] >= 3
+                && !plan.contains_key(&shift(p, UP, 1))
+                && (1..=3).all(|n| plan.contains_key(&shift(p, UP, -n)))
+        })
+        .max_by_key(|p| p[2])
+    {
+        plan.insert(tip, Cocoon);
+    }
+    Some(plan)
 }
 
 pub(super) fn find(site: &mut impl Site, corner: Pos, seed: u32) -> Option<(Frame, Plan)> {

@@ -3,9 +3,23 @@ use crate::{catalog::FISH, fish::Style, rules::Species};
 use mod_api::{LevelRef, LightLayer, ServerHost};
 pub const BASE: usize = FISH.len();
 pub const VANILLA_START: usize = BASE + WILD.len();
-pub const TOTAL: usize = VANILLA_START + VANILLA.len();
+pub const LARVA: usize = VANILLA_START + VANILLA.len();
+pub const TOTAL: usize = LARVA + 1;
+const CRYO: Species = Species {
+    id: "deepwild:cryo_larva",
+    dim: 0,
+    habitats: u16::MAX,
+    weight: 2,
+    bait: 0,
+    mm: (25, 89),
+    style: Style::Jerky,
+};
+pub fn larva_available(h: &dyn mod_api::Host) -> bool {
+    h.item_key(&mod_api::Identifier::parse(CRYO.id).unwrap())
+        .is_some()
+}
 pub fn legacy_length(n: usize) -> bool {
-    n == BASE || n == VANILLA_START
+    n == BASE || n == VANILLA_START || n == LARVA
 }
 
 // Append only. Existing albums and world records contain indices, not names.
@@ -102,7 +116,11 @@ pub fn species(i: usize) -> &'static Species {
     } else if i < VANILLA_START {
         &WILD[i - BASE]
     } else {
-        &VANILLA[i - VANILLA_START]
+        if i == LARVA {
+            &CRYO
+        } else {
+            &VANILLA[i - VANILLA_START]
+        }
     }
 }
 pub(super) fn habitat(biome: &str, night: bool, cave: bool) -> Option<usize> {

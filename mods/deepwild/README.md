@@ -95,9 +95,8 @@ is 8–14 blocks long and at most eight blocks high.
 
 The cut only removes packed or blue ice. It checks all six neighbours
 of each block before carving. Only the entrance can meet open air.
-The two original cave carvers, their order and the chamber layouts
-are unchanged. Clefts use the existing placement seed and add no lights
-or structures.
+Clefts use the existing placement seed. A faintly glowing cryococoon
+can hang over the deeper part of the cut.
 
 ## Appearance
 
@@ -110,29 +109,66 @@ base. Long icicles gradually lighten all the way to the tip.
 
 ![Vanilla icicles hanging from the ice beside a patch of calcite](../../docs/deepwild-icicles.webp)
 
-The lamp uses an original 16 × 16 texture. Echo ice and the plants use
+The lamp uses two 16 × 16 textures. Pale veins on its top and bottom
+line up with the crystals growing from those faces. The indexed tiles in
+`design/ice.mjs` share blue shadows across the cave plants and translucent
+echo ice. Broken diagonal highlights cross the smoky blue grain. The
+texture has no outline, so adjacent blocks form a continuous vein.
+Echo Blossom has teal leaves with frosted tips and amber stamens.
+The original ground plants use
 artwork from [Arkazzae/merrychristmascraft](https://github.com/Arkazzae/merrychristmascraft).
 Frost moss and flowers mix 38% of the vanilla ice crystal palette into
 their shadows, midtones and highlights. Vanilla textures stay unchanged.
 
-### Proposed plants
+### Cave flora
 
-Ice Caves already have frost moss, ice ferns and frost flowers. The two
-designs below are proposals. Neither plant generates in this build.
+Look for these in newly generated chunks. Use an empty main hand to
+harvest an open plant within five seconds. A harvested plant takes one
+minute to recover. [Food & Festivities](../foodandfestivities) adds the
+kitchen recipes. All five plants also work with Deepwild alone.
 
-| Texture | Plant | Proposed location |
-| --- | --- | --- |
-| <img src="design/plants/frost_vine.png" width="64" alt="Hanging shoots with frosted leaves"> | **Frost Vine** (*Szronowe pnącze*) | Groups of two or three hanging from ice overhangs in wide passages. |
-| <img src="design/plants/ice_sedge.png" width="64" alt="Narrow leaves with three pale seed heads"> | **Ice Sedge** (*Lodowa turzyca*) | Small clumps on ledges near frozen pools and along the edges of broad tunnels. |
+| Plant | How to use it |
+| --- | --- |
+| Echo Blossom | Tap the adjacent Echo Ice in a Frost Garden. A hollow reply opens the flower and sends gold particles towards the pocket. Collect a stamen and pollen. Hold the flower near an echo bat to lure it. |
+| Cryococoon | Break the hanging pod in a cleft for three spores. Gold particles trace the longest straight air passage nearby, up to ten blocks. |
+| Ice Fan | Step onto the low ledge in an Ice Rift to unfold the upper shelf. Pick the rim while open. Breaking the fan yields an insulating plate. |
+| Frost Mimosa | Approach at walking speed in the Frost Garden and collect seeds. Sneak to keep the leaves closed. |
+| Winter Heart | In the Glacier Heart basin, touch the bud to freeze nearby water sources below it. Touch it again for a petal. Break the bud to move it. |
 
-Both designs use a 16 × 16 texture on two crossed planes, like the ice
-fern. They would reflect nearby light without emitting any of their own.
-The narrow [ice clefts](#ice-clefts) would stay clear of both plants.
+In [Angler](../angler), put spores, seeds or pollen in the off hand when
+casting for blind fish, polar grayling or glow fish respectively. The
+ingredient is spent only in an eligible habitat. It doubles that species'
+weight. Dark cave water also has a rare Cryococoon Larva for the album.
+
+## Icicle Lurker
+
+Listen for a drip every three seconds. A hanging lurker stays still with
+its eyes hidden. Its shell color is set once at spawn. Echo Ice gives
+the dark variant, blue ice gives the blue one, and regular ice, packed
+ice or a crystal lamp give the standard variant. A lurker spawned on
+the ground also gets the standard shell. It keeps its color through
+attacks, shell regrowth and world reloads.
+
+Sneak to pass quietly. When the lurker sees a player walking underneath,
+it drops, opens its eyes and unfolds its legs.
+After landing it stalks the player and telegraphs a stab
+that freezes and slows its target. Back away before the legs strike.
+
+A snowball dislodges a hanging lurker. If it hits pointed dripstone it
+sheds two or three ice blocks and retreats. After 30 seconds it can
+regrow its shell and return to a low ice ceiling in darkness. Killing
+one drops one ice block.
+
+Natural encounters require loaded Overworld Ice Caves, mob spawning
+enabled and a difficulty above Peaceful. The creature, its egg, sounds
+and animations belong to Deepwild. Friends & Foes is optional. Update
+both together if installed. Back up existing worlds before upgrading,
+as old `friendsandfoes:icicle_lurker` entities and eggs have no ID remap.
 
 ## Build and test
 
 Use Minecraft 26.4.1, Horizon `nightly-2026-12-25-0342a42`, the pinned
-Horizon mod CLI, Rust 1.99.1 and Python 3. From the repository root run
+Horizon mod CLI, Rust 1.99.1, Node.js 24+ and Python 3. From the repository root run
 
 ```sh
 tools/deepwild test
@@ -148,7 +184,7 @@ at 2880 × 1800. Only the cleft interior uses Night Vision.
 
 | Location | Coordinates | What to check |
 | --- | --- | --- |
-| Frost Garden | `1966.4 14.15 712` | Look west and slightly up for all five Deepwild blocks. |
+| Frost Garden | `1966.4 14.15 712` | Look west and slightly up for the Echo Blossom and Frost Mimosa. |
 | Tunnel | `1991.8 -18.95 654.9` | Look south toward the hanging crystals and gold. |
 | Glacier Heart | `1864.5 -15 639.75` | Face north, switch to Creative and tap the dark block at `1864 -14 638`. |
 | Ice Rift | `2008.5 -16 589.1` | Look north over the gap, then descend below the ice ridge. |

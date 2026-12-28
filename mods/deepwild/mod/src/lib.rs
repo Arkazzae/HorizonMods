@@ -1,5 +1,15 @@
 //! Deepwild for Horizon 26.4.1.
+mod block_timers;
 mod echo;
+mod flora;
+mod lurker;
+mod meals;
+mod mob_models;
+mod models;
+mod nbt;
+mod surface;
+const MOD_ID: &str = ID;
+const ID: &str = "deepwild";
 mod freeze;
 
 use mod_api::*;
@@ -15,6 +25,11 @@ struct Deepwild;
 #[mod_api::horizon_mod]
 impl Hooks for Deepwild {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+        flora::register(r);
+        for name in flora::ALL {
+            let key = r.block_key(name);
+            r.block_part(key, flora::Plant(name));
+        }
         let ice = r.block_key(ICE);
         let moss = r.block_key(MOSS);
         let flower = r.block_key(FLOWER);
@@ -27,6 +42,90 @@ impl Hooks for Deepwild {
         let halls = freeze::halls::Halls::new(r, freeze, fern);
         r.register_feature_type("glacier_halls", vec![], halls);
         r.register_feature_type("deep_freeze", vec![], freeze);
+    }
+    fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
+        if e.kind == lurker::ID {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+    fn entity_join_level(&self, _: &mut dyn ServerHost, e: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        lurker::join(e.entity, e.kind);
+        Flow::Continue
+    }
+    fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
+        lurker::leave(e.entity);
+    }
+    fn projectile_impact(&self, h: &mut dyn ServerHost, e: &mut ProjectileImpactEvent<'_>) -> Flow {
+        lurker::impact(h, e);
+        Flow::Continue
+    }
+    fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
+        lurker::drops(h, e);
+        Flow::Continue
+    }
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        mob_models::load_clips(host)
+    }
+    fn client_resources_reloaded(
+        &self,
+        host: &mut dyn ClientHost,
+        _: &mut ClientResourcesReloadedEvent,
+    ) {
+        mob_models::load_clips(host)
+    }
+    fn register_entity_renderers(
+        &self,
+        _: &RegistrationContext,
+        e: &mut RegisterEntityRenderersEvent<'_>,
+    ) {
+        mob_models::register(e)
+    }
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        mob_models::client_tick(host)
+    }
+    fn player_destroyed_block(&self, h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
+        flora::draft(h, e)
+    }
+    fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
+        if let HostSide::Server(h) = side {
+            lurker::tick(h, e.level);
+            block_timers::tick(h, e.level, flora::advance);
+        }
+    }
+    fn player_tick_post(&self, side: HostSide<'_>, e: &mut PlayerTickPostEvent) {
+        if let HostSide::Server(h) = side {
+            flora::nearby(h, e.player);
+            meals::tick(h, e.player);
+        }
+    }
+    fn living_entity_use_item_finish(
+        &self,
+        side: HostSide<'_>,
+        e: &mut LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        if let HostSide::Server(h) = side {
+            meals::finish(h, e);
+        }
+    }
+    fn living_incoming_damage(
+        &self,
+        _: &mut dyn LevelRandomHost,
+        e: &mut LivingIncomingDamageEvent<'_>,
+    ) -> Flow {
+        if e.kind == lurker::ID && e.source.damage_type == "minecraft:fall" {
+            return Flow::Cancel;
+        }
+        meals::damage(e);
+        Flow::Continue
+    }
+    fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+        meals::clear(Some(e.player))
+    }
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        lurker::clear();
+        meals::clear(None)
     }
 }
 

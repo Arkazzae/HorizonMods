@@ -1,6 +1,8 @@
 use mod_api::*;
 use std::sync::OnceLock;
 
+mod block_timers;
+mod flask;
 mod garden;
 mod generated;
 mod kitchen;
@@ -36,6 +38,21 @@ impl Hooks for FoodAndFestivities {
         }
         let _ = SMOKE.set((r.particle_key("minecraft:smoke"), heated));
     }
+    fn level_tick_post(&self, host: HostSide<'_>, e: &mut LevelTickPostEvent) {
+        if let HostSide::Server(h) = host {
+            block_timers::tick(h, e.level, |state| {
+                (state.starts_with("foodandfestivities:") && state.contains("warm=hot"))
+                    .then(|| (state.replace("warm=hot", "warm=cold"), 0))
+            });
+        }
+    }
+    fn living_entity_use_item_finish(
+        &self,
+        host: HostSide<'_>,
+        e: &mut LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        flask::finish(host, e);
+    }
     fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
         garden::drops(level, event);
         Flow::Continue
@@ -44,7 +61,12 @@ impl Hooks for FoodAndFestivities {
         let Some((smoke, heated)) = SMOKE.get() else {
             return;
         };
-        if !heated.contains(&event.state.block()) || event.random.next_float() > 0.48 {
+        if !heated.contains(&event.state.block())
+            || event.random.next_float() > 0.48
+            || !host
+                .block_state_string(event.state)
+                .is_some_and(|s| s.contains("warm=hot"))
+        {
             return;
         }
         let [x, y, z] = event.pos.map(f64::from);

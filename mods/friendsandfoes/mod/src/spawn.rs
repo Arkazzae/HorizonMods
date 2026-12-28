@@ -91,7 +91,7 @@ fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(
         ("frostbite", "ice_spikes") if night => (1, 1),
         ("muskox", "snowy_plains" | "snowy_slopes") => (3, 5),
         ("ptarmigan", "grove" | "snowy_taiga") if day => (2, 4),
-        ("icicle_lurker", "frozen_peaks" | "jagged_peaks") | ("vine_snatcher", "lush_caves") => {
+        ("vine_snatcher", "lush_caves") => {
             (1, 1)
         }
         ("echo_bat", "dripstone_caves") => (2, 4),
@@ -286,7 +286,7 @@ impl Site<'_> {
                 y < 48 && crate::burrow::soft(&base) && !self.sky(p) && self.dark(p)
             }
             "vine_snatcher" if base == "minecraft:moss_block" => !self.sky(p),
-            "icicle_lurker" | "vine_snatcher" | "echo_bat" => {
+            "vine_snatcher" | "echo_bat" => {
                 let roof = self.block(shift(p, 0, ceil, 0));
                 !matches!(
                     roof.as_str(),
@@ -630,7 +630,6 @@ fn encounters_are_limited_to_their_realm_or_gift_interaction() {
         ("frostbite", "ice_spikes"),
         ("muskox", "snowy_plains"),
         ("ptarmigan", "grove"),
-        ("icicle_lurker", "frozen_peaks"),
         ("vine_snatcher", "lush_caves"),
         ("echo_bat", "dripstone_caves"),
         ("quiet_one", "deep_dark"),

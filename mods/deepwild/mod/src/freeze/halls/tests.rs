@@ -56,8 +56,7 @@ fn variants_have_sound_backing_paths_and_supported_details() {
             for (&p, &part) in &plan {
                 assert!(p[0].abs() <= 6 && p[2].abs() <= 6 && (-7..=10).contains(&p[1]));
                 if part.attached() {
-                    let dy = if part == Pendant { 1 } else { -1 };
-                    let support = plan[&shift(p, UP, dy)];
+                    let support = plan[&shift(p, part.support(), 1)];
                     assert_ne!(support, Air);
                     assert!(!support.attached());
                     if matches!(part, Fern | Flower | Moss) {
@@ -65,6 +64,12 @@ fn variants_have_sound_backing_paths_and_supported_details() {
                     }
                 }
             }
+            let plant = match kind {
+                Kind::Garden => Mimosa,
+                Kind::Heart => HeartBud,
+                Kind::Rift => Fan,
+            };
+            assert!(plan.values().any(|&v| v == plant));
             match kind {
                 Kind::Heart => {
                     assert_eq!(plan[&[0, 1, -6]], Echo);
@@ -92,7 +97,7 @@ fn variants_have_sound_backing_paths_and_supported_details() {
                     }
                 }
                 Kind::Garden => {
-                    for part in [Echo, Fern, Lamp, Flower, Moss, Crystal] {
+                    for part in [Echo, Fern, Lamp, Flower, Moss, Crystal, Blossom] {
                         assert!(plan.values().any(|&b| b == part));
                     }
                     assert_eq!(plan[&[-3, 2, -1]], Packed);
@@ -188,7 +193,10 @@ fn clefts_only_open_at_the_mouth_and_keep_an_ice_shell() {
             if !reached.insert(p) {
                 continue;
             }
-            assert_eq!(plan[&p], Air);
+            assert!(matches!(plan[&p], Air | Cocoon));
+            if plan[&p] == Cocoon {
+                assert!(!plan.contains_key(&shift(p, UP, 1)));
+            }
             let world = frame.at(p);
             assert!(site.allowed(world));
             assert_eq!(site.tile(world), Tile::Ice);

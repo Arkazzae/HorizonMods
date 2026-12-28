@@ -1,8 +1,12 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs';
 import {registerSpecies} from './species.mjs';
 import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {crc32,deflateSync} from 'node:zlib';
+// Remove obsolete generated egg definitions on incremental builds after the move to Deepwild.
+for (const path of ['data/friendsandfoes/horizon/item', 'assets/friendsandfoes/items', 'assets/friendsandfoes/models/item']) {
+  rmSync(new URL('../mod/'+path+'/icicle_lurker_spawn_egg.json',import.meta.url),{force:true});
+}
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
 const ns='friendsandfoes',a='assets/'+ns+'/',d='data/'+ns+'/';
 const art=JSON.parse(readFileSync(new URL('sprites.json',import.meta.url)));

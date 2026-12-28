@@ -4,15 +4,15 @@
   "height": 1.55,
   "attributes": {
     "minecraft:max_health": 40,
-    "minecraft:movement_speed": 0,
+    "minecraft:movement_speed": 0.21,
     "minecraft:follow_range": 12,
     "minecraft:knockback_resistance": 0.4,
     "minecraft:attack_damage": 8
   },
   "sounds": {
     "ambient": "none",
-    "hurt": "friendsandfoes:entity.icicle_lurker.hurt",
-    "death": "friendsandfoes:entity.icicle_lurker.death",
+    "hurt": "deepwild:entity.icicle_lurker.hurt",
+    "death": "deepwild:entity.icicle_lurker.death",
     "step": "none"
   },
   "shadow_radius": 0.8370000000000001,

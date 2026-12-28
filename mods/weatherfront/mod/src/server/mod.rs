@@ -1,5 +1,6 @@
 mod ground;
 mod layers;
+pub mod meals;
 mod wardrobe;
 
 use crate::exposure::{self, body::Body};
@@ -140,6 +141,7 @@ fn step(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, tick: i64
     };
     let mut conditions = exposure::sample(host, level, player, climate, weather, eye, top > y);
     conditions.clothing = wardrobe::worn(host, player);
+    conditions.meal = meals::insulation(host, player);
     current.body.step(conditions);
     if previous != Some(current) && REPORT.set(host, holder, current).is_err() {
         return;

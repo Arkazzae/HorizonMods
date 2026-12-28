@@ -1,5 +1,15 @@
-/mod/data/deepwild/horizon/
 /mod/data/deepwild/loot_table/
 /mod/assets/deepwild/models/
 /mod/assets/deepwild/items/
 /mod/assets/deepwild/blockstates/
+/mod/src/block_timers.rs
+
+# Shared mob sources copied by tools/deepwild
+/mod/src/mob_models.rs
+/mod/src/nbt.rs
+/mod/src/surface.rs
+/mod/src/models/mesh.rs
+/mod/src/models/pose.rs
+/mod/src/models/mod.rs
+/mod/data/deepwild/horizon/*
+!/mod/data/deepwild/horizon/entity_type/

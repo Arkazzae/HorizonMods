@@ -37,6 +37,7 @@ pub struct Conditions {
     pub water: Water,
     pub heat: f32,
     pub clothing: Protection,
+    pub meal: u8,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -87,7 +88,9 @@ impl Body {
         let wind = if c.sheltered { 0. } else { c.storm };
         let chill = (1. + 0.4 * snow * (1. - self.wetness)) * (1. + wind);
         let cooling = if c.cold {
-            (1. + self.wetness) * chill.min(2.) / 480. * remaining(c.clothing.insulation)
+            (1. + self.wetness) * chill.min(2.) / 480.
+                * remaining(c.clothing.insulation)
+                * remaining(c.meal)
         } else {
             0.
         };

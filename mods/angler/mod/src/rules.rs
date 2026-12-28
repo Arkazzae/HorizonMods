@@ -34,6 +34,36 @@ pub const BAITS: [&[&str]; 3] = [
     ],
     &["minecraft:chorus_fruit", "minecraft:ender_pearl"],
 ];
+// IDs 0..=2 remain the ordinary baits. Cave ingredients are species-specific.
+const CAVE_BAITS: [(&str, &str); 3] = [
+    ("deepwild:cryo_spores", "angler:blind_fish"),
+    ("deepwild:mimosa_seeds", "angler:polar_grayling"),
+    ("deepwild:echo_pollen", "angler:glow_fish"),
+];
+pub fn bait_for(item: &str, scene: u8, spot: u8, bonus: Option<usize>) -> Option<u8> {
+    if let Some(i) = BAITS[scene.min(2) as usize].iter().position(|&b| b == item) {
+        return Some(i as u8);
+    }
+    if scene != 0 {
+        return None;
+    }
+    let i = CAVE_BAITS.iter().position(|&(id, _)| id == item)?;
+    (0..BASE)
+        .chain(bonus)
+        .any(|n| {
+            let s = waters::species(n);
+            s.id == CAVE_BAITS[i].1 && s.habitats & (1 << spot) != 0
+        })
+        .then_some(i as u8 + 3)
+}
+fn attracted(bait: Option<u8>, s: &Species) -> bool {
+    match bait {
+        Some(i @ 3..) => CAVE_BAITS
+            .get((i - 3) as usize)
+            .is_some_and(|&(_, id)| s.id == id),
+        _ => Some(s.bait) == bait,
+    }
+}
 pub const LOOT: [[&str; 5]; 3] = [
     [
         "minecraft:kelp",
@@ -188,7 +218,20 @@ impl Rig {
             * (1. - 0.08 * f32::from(self.magic.lure.min(3)));
         (20. * base.max(1.8)).round() as u16
     }
+    #[cfg(test)]
     pub fn draw(&self, album: &Album, rng: &mut Rng, bonus: Option<usize>) -> Prize {
+        self.draw_local(album, rng, bonus, false)
+    }
+    pub fn draw_local(
+        &self,
+        album: &Album,
+        rng: &mut Rng,
+        bonus: Option<usize>,
+        deepwild: bool,
+    ) -> Prize {
+        let larva = (deepwild
+            && bonus.is_some_and(|i| waters::species(i).id == "angler:blind_fish"))
+        .then_some(waters::LARVA);
         let pole = &POLES[self.pole];
         let dim = pole.scene.min(2);
         let [line, hook, reel] = self.levels;
@@ -221,12 +264,16 @@ impl Rig {
         }
         let mut weights = [0.; TOTAL];
         let mut target = self.magic.collector;
-        for i in (0..BASE).chain(bonus).chain(waters::VANILLA_START..TOTAL) {
+        for i in (0..BASE)
+            .chain(bonus)
+            .chain(waters::VANILLA_START..waters::LARVA)
+            .chain(larva)
+        {
             let s = waters::species(i);
             if s.dim != dim || s.habitats & (1 << self.spot) == 0 {
                 continue;
             }
-            weights[i] = s.weight as f32 * if Some(s.bait) == self.bait { 2. } else { 1. };
+            weights[i] = s.weight as f32 * if attracted(self.bait, s) { 2. } else { 1. };
             if target && album.entries[i].0 == 0 {
                 weights[i] *= 1.5;
                 target = false
@@ -293,7 +340,7 @@ mod tests {
             }
         }
         assert!(
-            album.entries[waters::VANILLA_START..]
+            album.entries[waters::VANILLA_START..waters::LARVA]
                 .iter()
                 .all(|(n, _)| *n > 0)
         );
@@ -328,4 +375,21 @@ mod tests {
         }
         assert_eq!(a.stage(), 0);
     }
+}
+
+#[test]
+fn optional_baits_only_apply_to_available_species() {
+    let cave = Some(BASE + 4);
+    assert_eq!(bait_for("deepwild:cryo_spores", 0, 0, None), None);
+    let bait = bait_for("deepwild:cryo_spores", 0, 0, cave);
+    assert!(attracted(bait, waters::species(BASE + 4)));
+    assert!(!attracted(bait, waters::species(waters::VANILLA_START)));
+    assert_eq!(bait_for("deepwild:mimosa_seeds", 0, 1, None), Some(4));
+    assert_eq!(bait_for("deepwild:mimosa_seeds", 0, 8, None), None);
+    assert_eq!(
+        bait_for("deepwild:echo_pollen", 0, 8, Some(BASE + 3)),
+        Some(5)
+    );
+    assert_eq!(bait_for("deepwild:echo_pollen", 0, 8, None), None);
+    assert_eq!(bait_for("deepwild:cryo_spores", 1, 0, cave), None);
 }

@@ -5,8 +5,6 @@ const STING: &str = "cff_sting_";
 const CAUGHT: &str = "cff_caught_";
 const CUT: &str = "cff_cut_";
 const RIDE: &str = "cff_swim_";
-const CRACK: &str = "cff_crack_";
-const ARMOUR: &str = "cff_shell_";
 const DIRECT: &str = "cff_direct_";
 
 pub fn direct(h: World, e: EntityRef, to: Point, until: i64) {
@@ -37,13 +35,6 @@ pub fn distract(h: World, l: LevelRef, at: Point) {
                 m.move_to(h, at, 1.15);
             }
         }
-    }
-}
-pub fn dislodge(h: World, e: EntityRef) {
-    if let Some(now) = e.level(h).and_then(|l| l.game_time(h)) {
-        write(h, e, CRACK, now + 100);
-        e.set_no_gravity(h, false);
-        e.set_velocity(h, [0., -0.42, 0.]);
     }
 }
 pub fn blocked(h: World, attacker: EntityRef, target: EntityRef) -> bool {
@@ -301,7 +292,6 @@ pub fn step(
     k: Kind,
     now: i64,
     at: Point,
-    released: &mut bool,
 ) -> bool {
     if !matches!(
         k.name(),
@@ -309,7 +299,6 @@ pub fn step(
             | "narwhal"
             | "quiet_one"
             | "echo_bat"
-            | "icicle_lurker"
             | "vine_snatcher"
             | "scorpion"
     ) {
@@ -336,63 +325,6 @@ pub fn step(
                     crate::wildlife::glide(h, l, e, k, at, goal, 0.22);
                 } else if let Some(m) = h.mob(e) {
                     m.move_to(h, goal, 1.1);
-                }
-                return true;
-            }
-        }
-        "icicle_lurker" => {
-            if read(&tags, CRACK) > now {
-                *released = true;
-                for delta in [0, -1] {
-                    let p = offset(pos(at), [0, delta, 0]);
-                    if id(h, l, p) == "minecraft:pointed_dripstone" {
-                        if read(&tags, ARMOUR) <= now {
-                            give(h, e, "minecraft:ice", 2 + e.id() % 2);
-                            write(h, e, ARMOUR, now + 600);
-                        }
-                        write(h, e, CRACK, 0);
-                        e.set_velocity(h, [0.25, 0.45, 0.25]);
-                        break;
-                    }
-                }
-            }
-            if read(&tags, ARMOUR) > 0 {
-                if read(&tags, ARMOUR) <= now
-                    && l.brightness(h, LightLayer::Block, pos(at)) == Some(0)
-                {
-                    for dy in 2..=6 {
-                        let p = offset(pos(at), [0, dy, 0]);
-                        if matches!(id(h, l, p).as_str(), "minecraft:air" | "minecraft:cave_air") {
-                            continue;
-                        }
-                        let next = [at[0], p[1] as f64 - k.height, at[2]];
-                        if l.has_collisions(
-                            h,
-                            [
-                                next[0] - 0.38,
-                                next[1],
-                                next[2] - 0.38,
-                                next[0] + 0.38,
-                                p[1] as f64,
-                                next[2] + 0.38,
-                            ],
-                        ) == Some(false)
-                            && e.teleport_to(h, next, None)
-                        {
-                            write(h, e, ARMOUR, 0);
-                            *released = false;
-                            e.set_no_gravity(h, true);
-                            e.set_velocity(h, [0.; 3]);
-                        }
-                        break;
-                    }
-                } else if let Some(m) = h.mob(e)
-                    && let Some(p) = l
-                        .online_players(h)
-                        .and_then(|v| v.first().copied())
-                        .and_then(|p| p.entity().position(h))
-                {
-                    m.move_to(h, [2. * at[0] - p[0], at[1], 2. * at[2] - p[2]], 1.);
                 }
                 return true;
             }

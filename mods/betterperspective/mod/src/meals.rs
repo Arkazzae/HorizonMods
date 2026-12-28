@@ -542,6 +542,17 @@ mod tests {
         assert!(bowl.sample(0.75).offset[1] < bowl.sample(0.25).offset[1]);
     }
     #[test]
+    fn polar_dishes_have_separate_servings_and_a_moving_lid() {
+        let get = |id: &str| MEALS.iter().find(|meal| meal.id == id).unwrap();
+        let pierogi = get("foodandfestivities:polar_pierogi");
+        let models: std::collections::BTreeSet<_> = pierogi.frames.iter().map(|f| f[0]).collect();
+        assert_eq!(models.len(), 4);
+        let tea = get("foodandfestivities:echo_blossom_tea");
+        assert!(tea.sample(0.8).offset[1] < tea.sample(0.2).offset[1]);
+        let flask = get("foodandfestivities:flask_glacier_chowder");
+        assert_ne!(flask.sample(0.).cork, flask.sample(0.7).cork);
+    }
+    #[test]
     fn item_duration_controls_playback() {
         assert_eq!(progress(ItemUse::new(Hand::Main, 16, 16), 0.), 0.5);
         assert_eq!(progress(ItemUse::new(Hand::Off, 8, 8), 0.), 0.5);

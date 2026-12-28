@@ -3,7 +3,7 @@ pub(crate) mod halls;
 use super::Pos;
 use mod_api::*;
 
-const BIOME: &str = "minecraft:ice_caves";
+pub(crate) const BIOME: &str = "minecraft:ice_caves";
 const SIDES: [Pos; 4] = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
 const UP: Pos = [0, 1, 0];
 const MIN_SIZE: usize = 6;
