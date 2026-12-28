@@ -258,7 +258,8 @@ fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
 fn material(input: MaterialInput) -> Surface {
     // Keep the normal texture cutouts when the pack shapes a falling jet.
     if input.albedo.a < select(0.5, 0.01, input.translucent) { discard; }
-    let id = looks_like(input.material);
+    let deepwild_ice = (input.tags & 16u) != 0u;
+    let id = select(looks_like(input.material), M_ICE, deepwild_ice);
     if input.fluid == 1u { return Surface(water(input)); }
 
     let normal = input.normal;
@@ -325,6 +326,12 @@ fn material(input: MaterialInput) -> Surface {
         alpha = select(1.0, 0.92, input.translucent);
         // Most of the low sun goes into the ice and comes out blue somewhere else, so no side of a floe is a white stripe.
         total = max(total - light.direct * vec3<f32>(0.84, 0.72, 0.62), light.total * 0.1);
+    }
+
+    if deepwild_ice {
+        // Keep the vein dark and the facets luminous under the same cracks and reflections.
+        let original = input.albedo.rgb * tint / max(occlusion, 1e-3);
+        albedo = mix(albedo, original, select(0.78, 0.63, input.emission > 0.0) * (1.0 - ice.snow));
     }
 
     if id == M_LEAVES || id == M_PLANT || id == M_GLOW_PLANT {

@@ -41,7 +41,15 @@ def copy_pack(preset, folder):
 
 def check_materials():
     for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
-        rules = tomllib.loads(text)["materials"]
+        manifest = tomllib.loads(text)
+        rules = manifest["materials"]
+        ice = manifest["tags"][4]
+        assert ice["id"] == "deepwild_ice"
+        assert set(ice["sprites"]) == {"deepwild:block/echo_ice", "deepwild:block/ice_crystal_lamp"}
+        for sprite, expected in (("echo_ice", 2), ("ice_crystal_lamp", 25), ("ice_fern", 8),
+                                 ("frost_moss", 8), ("frost_flower", 8)):
+            assert next(r["id"] for r in rules if "deepwild:block/" + sprite in r["sprites"]) == expected
+        assert any("deepwild:ice_crystal_lamp" in light["blocks"] for light in manifest["lights"])
 
         def material(name):
             return next((rule["id"] for rule in rules
