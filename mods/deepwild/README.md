@@ -115,6 +115,20 @@ artwork from [Arkazzae/merrychristmascraft](https://github.com/Arkazzae/merrychr
 Frost moss and flowers mix 38% of the vanilla ice crystal palette into
 their shadows, midtones and highlights. Vanilla textures stay unchanged.
 
+### Proposed plants
+
+Ice Caves already have frost moss, ice ferns and frost flowers. The two
+designs below are proposals. Neither plant generates in this build.
+
+| Texture | Plant | Proposed location |
+| --- | --- | --- |
+| <img src="design/plants/frost_vine.png" width="64" alt="Hanging shoots with frosted leaves"> | **Frost Vine** (*Szronowe pnącze*) | Groups of two or three hanging from ice overhangs in wide passages. |
+| <img src="design/plants/ice_sedge.png" width="64" alt="Narrow leaves with three pale seed heads"> | **Ice Sedge** (*Lodowa turzyca*) | Small clumps on ledges near frozen pools and along the edges of broad tunnels. |
+
+Both designs use a 16 × 16 texture on two crossed planes, like the ice
+fern. They would reflect nearby light without emitting any of their own.
+The narrow [ice clefts](#ice-clefts) would stay clear of both plants.
+
 ## Build and test
 
 Use Minecraft 26.4.1, Horizon `nightly-2026-12-25-0342a42`, the pinned
