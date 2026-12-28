@@ -1,6 +1,6 @@
 # HorizonMods
 
-Sixteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
+Seventeen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-25-0342a42`**.
 
@@ -15,6 +15,15 @@ Install these on the computer of each player who wants the feature.
 | [Better Perspective](mods/betterperspective) | Free camera, zoom and animated hands for food and tools | `tools/betterperspective pack` |
 | [Sightline](mods/sightline) | Names, health and light levels under the crosshair | `tools/sightline pack` |
 | [Skyreach](mods/skyreach) | Water, lava, ice and sky shaders with weather-dependent terrain distance | `tools/skyreach pack` |
+
+## Host only
+
+Install this on the dedicated server or the computer hosting the world.
+Joining players can use the commands and dialogs without installing Essentials.
+
+| Mod | What it adds | Build command |
+| --- | --- | --- |
+| [Essentials](mods/essentials) | Homes, teleport requests, sleep and dimension rules, permissions and inventory recovery | `tools/essentials pack` |
 
 ## Host and players
 
@@ -94,6 +103,9 @@ it on each client so it recognizes the new IDs. Update commands and data
 packs that reference the old namespaces.
 
 ## Settings
+
+For [Essentials](mods/essentials), open `/essentials admin` in the world.
+Use `/essentials help` for available commands and `/essentials lang pl` for Polish.
 
 Join a world once, then open **Options → Mods** and select the mod's configuration.
 For mods that save settings to `config/<mod id>/client.toml`, close the game before
