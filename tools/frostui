@@ -3,10 +3,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
 case ${1:-pack} in
+  studio) shift; exec python3 mods/frostui/design/studio.py "$@" ;;
   test|pack) ;;
-  *) echo "usage: tools/frostui [test|pack]" >&2; exit 2 ;;
+  *) echo "usage: tools/frostui [test|pack|studio]" >&2; exit 2 ;;
 esac
 node mods/frostui/design/defaults.mjs
+if [[ ${1:-pack} == test ]]; then
+  node --test web/api.test.cjs
+  (cd mods/frostui/design && python3 -B studio_test.py)
+fi
 cd mods/frostui/mod
 mkdir -p assets/frostui/textures/gui/sprites
 cp "$repo/web/range.png" assets/frostui/textures/gui/sprites/

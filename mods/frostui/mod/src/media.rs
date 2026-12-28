@@ -203,12 +203,11 @@ pub fn frame(host: &mut dyn ClientHost) {
     })
 }
 
-pub fn image(draw: &mut dyn DrawContext, slot: usize, rect: [f32; 4]) {
-    if let Some(&name) = OVERLAYS.get(slot)
-        && PLAYER.with_borrow(|p| p.overlays[slot])
-    {
-        draw.sprite(name, [0., 0., SIDE as f32, SIDE as f32], rect, None);
-    }
+pub fn image(draw: &mut dyn DrawContext, slot: usize, rect: [f32; 4]) -> bool {
+    OVERLAYS.get(slot).is_some_and(|&name| {
+        PLAYER.with_borrow(|p| p.overlays[slot])
+            && draw.sprite(name, [0., 0., SIDE as f32, SIDE as f32], rect, None)
+    })
 }
 
 // Centre-crop like CSS object-fit: cover, with the original aspect ratio.

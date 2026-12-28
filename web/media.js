@@ -2,6 +2,7 @@
 // RGBA pixels and signed little-endian PCM without container headers.
 (() => {
   'use strict';
+  const FrostUI = (globalThis.FrostUI ??= {});
   const width = 320,
     height = 180,
     fps = 12,
@@ -17,8 +18,8 @@
   const sounds = ['click', 'hover'];
   const images = ['image0', 'image1', 'image2', 'image3'];
 
-  function check(condition, message = 'Invalid Frost UI archive') {
-    if (!condition) throw new Error(message);
+  function check(condition, code = 'bad-archive') {
+    if (!condition) throw new FrostUI.FrostError(code);
   }
 
   function waitFor(video, event, start) {
@@ -31,7 +32,7 @@
         else resolve();
       }
       const complete = () => finish();
-      const failed = () => finish(new Error('Cannot decode this video'));
+      const failed = () => finish(new FrostUI.FrostError('undecodable'));
       const timer = setTimeout(failed, 15000);
       video.addEventListener(event, complete);
       video.addEventListener('error', failed);
@@ -47,7 +48,7 @@
   // same 16:9 rectangle in the editor and in the native menu.
   // An image layer uses every source pixel. Its widget controls the aspect ratio.
   function capture(source, w, h, count, progress, layer = false) {
-    check(w > 0 && h > 0, 'Empty image');
+    check(w > 0 && h > 0, 'undecodable');
     const canvas = document.createElement('canvas');
     const outW = (canvas.width = layer ? imageSide : width);
     const outH = (canvas.height = layer ? imageSide : height);
@@ -94,7 +95,7 @@
         await seek(1e9);
         await seek(0);
       }
-      check(Number.isFinite(video.duration) && video.duration > 0, 'Unknown video duration');
+      check(Number.isFinite(video.duration) && video.duration > 0, 'undecodable');
       const count = Math.min(maxFrames, Math.ceil(video.duration * fps));
       const read = capture(video, video.videoWidth, video.videoHeight, count, progress);
       const bytes = read(0);
@@ -118,7 +119,7 @@
     progress(0.2);
     const decoded = await context.decodeAudioData(input);
     const length = Math.min(soundLimit / 2, decoded.length);
-    check(length && decoded.numberOfChannels, 'Empty sound');
+    check(length && decoded.numberOfChannels, 'undecodable');
     progress(0.8);
     const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
     const pcm = new DataView(new ArrayBuffer(length * 2));
@@ -133,11 +134,18 @@
   }
 
   async function convert(file, kind, progress = () => {}) {
-    check(kind === 'video' || sounds.includes(kind) || images.includes(kind), 'Unknown media type');
+    check(kind === 'video' || sounds.includes(kind) || images.includes(kind), 'undecodable');
     const limit = (sounds.includes(kind) ? 16 : 256) * 1024 * 1024;
-    check(file instanceof Blob && file.size > 0 && file.size <= limit, 'Empty or oversized media');
+    check(file instanceof Blob && file.size > 0 && file.size <= limit, 'too-large');
     progress(0);
-    return sounds.includes(kind) ? sound(file, progress) : visual(file, progress, images.includes(kind));
+    try {
+      return await (sounds.includes(kind)
+        ? sound(file, progress)
+        : visual(file, progress, images.includes(kind)));
+    } catch (error) {
+      // Decoders throw a different DOMException for every broken format.
+      throw error instanceof FrostUI.FrostError ? error : new FrostUI.FrostError('undecodable');
+    }
   }
 
   function validSound(bytes) {
@@ -233,7 +241,7 @@
   function pack(layout, assets = {}) {
     validate(layout);
     const json = encoder.encode(JSON.stringify(layout) + '\n');
-    check(json.length <= layoutLimit, 'Layout exceeds 64 KiB');
+    check(json.length <= layoutLimit, 'too-large');
     const entries = [['layout.json', json]];
     if (layout.video) {
       check(assets.video instanceof Uint8Array && assets.video.length === layout.video * frameSize);
@@ -265,13 +273,18 @@
       check(start <= input.length && view.getUint32(offset, true) === 0x04034b50);
       const length = view.getUint32(offset + 18, true);
       check(length > 0 && length <= limit && start + length <= input.length);
-      check(decoder.decode(input.subarray(offset + 30, start)) === name);
+      check(encoder.encode(name).every((byte, i) => input[offset + 30 + i] === byte));
       offset = start + length;
       const bytes = input.subarray(start, offset);
       entries.push([name, bytes]);
       return bytes;
     }
-    const layout = JSON.parse(decoder.decode(read('layout.json', layoutLimit)));
+    let layout;
+    try {
+      layout = JSON.parse(decoder.decode(read('layout.json', layoutLimit)));
+    } catch {
+      check(false);
+    }
     validate(layout);
     const assets = {};
     if (layout.video) {
@@ -305,5 +318,5 @@
     return { layout, assets };
   }
 
-  globalThis.frostMedia = { convert, pack, unpack, play };
+  FrostUI.media = { convert, pack, unpack, play, archive, frameSize, imageSide, fps, width, height };
 })();

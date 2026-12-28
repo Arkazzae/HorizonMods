@@ -31,6 +31,8 @@ pub struct Layout {
     #[serde(default)]
     pub classic: bool,
     #[serde(default)]
+    pub java_title: bool,
+    #[serde(default)]
     pub stock: bool,
     #[serde(default)]
     pub stock_pause: bool,
@@ -52,6 +54,9 @@ pub struct Layout {
 #[serde(deny_unknown_fields)]
 pub struct Widget {
     pub id: String,
+    // Override the artwork without changing this widget's action or hit box.
+    #[serde(default)]
+    pub art: Option<usize>,
     #[serde(default)]
     pub action: String,
     #[serde(default)]
@@ -117,6 +122,11 @@ fn game_key(action: &str) -> Option<&'static str> {
     Some(match action {
         "worlds" => "menu.singleplayer",
         "servers" => "menu.multiplayer",
+        "realms" => "menu.online",
+        "friends" => "gui.friends.open",
+        "language" => "options.language",
+        "accessibility" => "options.accessibility",
+        "copyright" => "title.credits",
         "create" => "selectWorld.create",
         "options" => "menu.options",
         "quit" => "menu.quit",
@@ -149,14 +159,21 @@ impl Widget {
         }
     }
 
+    pub fn native_label(&self, host: &dyn ClientHost) -> Option<String> {
+        if self.id == "version" {
+            return Some(format!("Minecraft {}", host.game_version()));
+        }
+        let key = game_key(if self.action.is_empty() {
+            &self.id
+        } else {
+            &self.action
+        })?;
+        host.translate(key).filter(|s| !s.is_empty() && s != key)
+    }
+
     pub fn localized(&self, host: &dyn ClientHost) -> String {
         if self.game_label
-            && let Some(key) = game_key(if self.action.is_empty() {
-                &self.id
-            } else {
-                &self.action
-            })
-            && let Some(value) = host.translate(key).filter(|s| !s.is_empty() && s != key)
+            && let Some(value) = self.native_label(host)
         {
             return value;
         }
@@ -187,17 +204,33 @@ fn parse(bytes: &[u8]) -> Result<Layout, String> {
         return Err("invalid media settings".into());
     }
     let title_actions = &[
-        "worlds", "servers", "create", "mods", "options", "quit", "vanilla", "submenu",
+        "worlds",
+        "servers",
+        "realms",
+        "friends",
+        "language",
+        "accessibility",
+        "create",
+        "mods",
+        "options",
+        "quit",
+        "vanilla",
+        "submenu",
     ][..];
     let submenu_actions = &[
         "worlds", "servers", "create", "mods", "options", "quit", "vanilla", "back",
     ][..];
-    for (widgets, actions, hud) in [
-        (&cfg.title, title_actions, false),
-        (&cfg.submenu, submenu_actions, false),
-        (&cfg.pause, &["resume", "disconnect", "vanilla"][..], false),
-        (&cfg.hud, &[][..], true),
+    for (page, widgets, actions) in [
+        ("title", &cfg.title, title_actions),
+        ("submenu", &cfg.submenu, submenu_actions),
+        (
+            "pause",
+            &cfg.pause,
+            &["resume", "disconnect", "vanilla"][..],
+        ),
+        ("hud", &cfg.hud, &[][..]),
     ] {
+        let hud = page == "hud";
         if widgets.len() > 32 {
             return Err("too many widgets".into());
         }
@@ -208,6 +241,7 @@ fn parse(bytes: &[u8]) -> Result<Layout, String> {
                 matches!(w.id.as_str(), "chat" | "boss" | "clock" | "coords")
             } else {
                 matches!(w.id.as_str(), "heading" | "subtitle")
+                    || (page == "title" && matches!(w.id.as_str(), "version" | "copyright"))
             };
             if !(w
                 .image_slot()
@@ -216,6 +250,11 @@ fn parse(bytes: &[u8]) -> Result<Layout, String> {
                 || button
                 || splash
                 || w.id.starts_with("text-"))
+                || w.art.is_some_and(|slot| {
+                    slot >= 4
+                        || cfg.images & (1 << slot) == 0
+                        || matches!(w.id.as_str(), "chat" | "boss")
+                })
                 || (!w.action.is_empty() && !(button && actions.contains(&w.action.as_str())))
                 || (w.id.starts_with("button-") && w.action.is_empty())
                 || (!splash && (w.game_splash || !w.splashes.is_empty()))
@@ -299,7 +338,9 @@ mod tests {
             assert!(y >= 0. && y + height <= screen[1]);
         }
         assert_eq!(w.color, 0);
-        assert_eq!(w.text, 0xfffff9ec);
+        assert_eq!(w.text, 0xffffffff);
+        assert!(layout.java_title && layout.stock && layout.stock_pause && layout.panorama);
+        assert!(!layout.winter);
     }
     #[test]
     fn reject_invalid_imports() {
@@ -325,6 +366,7 @@ mod tests {
             "stock",
             "stock_pause",
             "classic",
+            "java_title",
             "panorama",
             "images",
             "volume",
@@ -337,6 +379,7 @@ mod tests {
         }
         let read = |v: &serde_json::Value| parse(&serde_json::to_vec(v).unwrap());
         assert!(!read(&v).unwrap().stock);
+        assert!(!read(&v).unwrap().java_title);
         let mut item = v["title"][0].clone();
         item["id"] = "button-next".into();
         item["action"] = "submenu".into();
@@ -344,9 +387,52 @@ mod tests {
         v["title"][0] = item.clone();
         let layout = read(&v).unwrap();
         assert_eq!(layout.title[0].fallback("ja_jp"), "次へ");
-        assert_eq!(layout.title[0].fallback("xx"), "HORIZON");
+        assert_eq!(layout.title[0].fallback("xx"), "Minecraft");
         v["pause"][0] = item;
         assert!(read(&v).is_err());
+    }
+
+    #[test]
+    fn title_only_controls_and_decorations() {
+        let mut v: serde_json::Value = serde_json::from_slice(DEFAULTS).unwrap();
+        v["title"] = serde_json::json!([v["title"][0]]);
+        let read = |v: &serde_json::Value| parse(&serde_json::to_vec(v).unwrap());
+        for id in [
+            "realms",
+            "friends",
+            "language",
+            "accessibility",
+            "version",
+            "copyright",
+        ] {
+            v["title"][0]["id"] = id.into();
+            assert!(read(&v).unwrap().java_title);
+            for other in ["pause", "submenu", "hud"] {
+                let mut bad = v.clone();
+                bad[other] = serde_json::json!([v["title"][0]]);
+                assert!(read(&bad).is_err());
+            }
+            if matches!(id, "version" | "copyright") {
+                let mut bad = v.clone();
+                bad["title"][0]["action"] = "quit".into();
+                assert!(read(&bad).is_err());
+            }
+        }
+        v["title"][0]["id"] = "button-shortcut".into();
+        v["title"][0]["action"] = "language".into();
+        assert!(read(&v).is_ok());
+        v["title"][0]["action"] = "options:arbitrary".into();
+        assert!(read(&v).is_err());
+    }
+
+    #[test]
+    fn artwork_requires_a_declared_image_slot() {
+        let mut v: serde_json::Value = serde_json::from_slice(DEFAULTS).unwrap();
+        v["images"] = 8.into();
+        for (slot, valid) in [(0, false), (3, true), (4, false), (63, false)] {
+            v["title"][0]["art"] = slot.into();
+            assert_eq!(parse(&serde_json::to_vec(&v).unwrap()).is_ok(), valid);
+        }
     }
     #[test]
     fn rejects_bad_splashes_images_and_media() {

@@ -192,7 +192,7 @@ For mods that save settings to `config/<mod id>/client.toml`, close the game bef
 editing the file by hand. Choice numbers start at zero and colors use quoted hex
 values such as `"#f4efe2"`.
 
-- Open [Frost UI’s offline editor](web/index.html) locally to edit a layout. In either menu, **F9** reloads it and **F8** toggles the original screen.
+- Open [Frost UI’s layout editor](web/index.html) locally or use [Studio](mods/frostui/README.md#live-java-preview) for a live Java preview. In either menu, **F9** reloads the layout and **F8** toggles the original screen.
 - Press **J** for the [food journal](mods/foodandfestivities#food-journal).
 - Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 - Press **H** for the [Voxtrail mixer](mods/voxtrail#controls). The host sets the [voice port](mods/voxtrail#voice-port) separately.

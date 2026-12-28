@@ -1,5 +1,5 @@
 // The snow layer is independent of the hit targets and has no pointer capture.
-function startSnow(canvas, read) {
+(globalThis.FrostUI ??= {}).snow = (canvas, read) => {
   const ctx = canvas.getContext('2d');
   ctx.scale(2, 2);
   const bank = Array.from({ length: 160 }, () => Math.random() * 2),
@@ -78,4 +78,4 @@ function startSnow(canvas, read) {
     bank.forEach((h, i) => ctx.fillRect(3 * i, 270 - h, 3, h));
   }
   requestAnimationFrame(tick);
-}
+};

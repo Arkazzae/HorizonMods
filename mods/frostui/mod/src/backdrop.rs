@@ -1,5 +1,5 @@
 //! Draw behind the menu so snow never captures a click or covers a label.
-use crate::layout;
+use crate::layout::Layout;
 use mod_api::DrawContext;
 use std::{cell::RefCell, time::Instant};
 
@@ -106,8 +106,7 @@ impl Snow {
 
 thread_local! { static STORM:RefCell<Option<Snow>>=const{RefCell::new(None)}; }
 
-pub fn draw(draw: &mut dyn DrawContext, mouse: [f32; 2], paused: bool) {
-    let cfg = layout::current();
+pub fn draw(draw: &mut dyn DrawContext, cfg: &Layout, mouse: [f32; 2], paused: bool) {
     let [w, h] = draw.size();
     if w < 1. || h < 1. {
         return;

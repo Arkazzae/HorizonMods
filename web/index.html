@@ -2,61 +2,76 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Frost UI • Horizon</title>
+<title>Frost UI</title>
+<link rel="stylesheet" href="font.css">
 <link rel="stylesheet" href="style.css">
 <body>
 <header>
-  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" aria-hidden="true"><path d="M12 1v22M8 4l4 4 4-4M8 20l4-4 4 4M2 6l20 12M2 18L22 6M2 11l5-2-1-5M18 20l-1-5 5-2M6 20l1-5-5-2M22 11l-5-2 1-5"/></svg>Frost UI</div>
-  <span class="division"></span>
-  <span id="status" role="status"></span>
-  <div class="grow"></div>
-  <button id="undo" data-icon="undo"></button><button id="redo" data-icon="redo"></button>
-  <span class="division"></span>
-  <button id="language">PL</button>
-  <button id="import" data-icon="import"></button>
-  <input type="file" id="file" hidden accept=".json,.zip,application/json,application/zip">
-  <button class="primary" id="export" data-icon="export"></button>
+  <h1 id="wordmark" aria-label="Frost UI"></h1>
+  <span id="presetName"></span>
+  <button id="startOver" class="icon" data-glyph="restore" data-tip="Start over from Vanilla|Zacznij od nowa od Vanilla"></button>
+  <output id="saved" role="status"></output>
+  <span class="spring"></span>
+  <button id="undo" class="icon" data-glyph="undo" data-tip="Undo|Cofnij"></button>
+  <button id="redo" class="icon" data-glyph="redo" data-tip="Redo|Ponów"></button>
+  <button id="language"></button>
+  <button id="import" data-glyph="import" data-text="Import|Importuj"></button>
+  <button id="export" class="primary" data-glyph="export" data-text="Export|Eksportuj"></button>
 </header>
 <main>
-  <aside class="left">
-    <select id="theme"></select><h2 id="screenLabel"></h2>
-    <nav id="screens"></nav>
-    <div class="row heading"><h2 id="layersLabel"></h2><button id="add" data-icon="plus"></button></div>
-    <div id="palette" hidden></div><div id="layers"></div>
-    <div class="row lower"><button id="front" data-icon="up"></button><button id="back" data-icon="down"></button><div class="grow"></div><button id="reset" data-icon="reset"></button></div>
-  </aside>
-  <section class="work">
-    <div class="tools row">
-      <strong id="screenName"></strong>
-      <span class="dimensions">480 × 270</span>
-      <div class="grow"></div>
-      <select id="locale"></select><button id="grid" data-icon="grid" aria-pressed="false"></button>
-      <button id="snap" data-icon="snap" aria-pressed="true"></button>
-      <button id="preview" data-icon="play" aria-pressed="false"></button>
-    </div>
-    <div class="stage">
-      <div id="frame">
-        <div id="sky"></div>
-        <canvas id="movie" width="320" height="180" hidden></canvas><canvas id="flakes" width="960" height="540"></canvas>
-        <div id="mock"></div><div id="guides"></div><div id="widgets"></div>
-        <div id="guideX" hidden></div><div id="guideY" hidden></div>
+  <section id="work">
+    <div id="strip">
+      <nav id="screens" data-label="Screens|Ekrany"></nav>
+      <div id="view">
+        <label><span data-text="Captions in|Napisy w języku"></span><select id="locale"></select></label>
+        <button id="test" data-glyph="play" data-text="Test menu|Wypróbuj"></button>
       </div>
     </div>
-    <div class="row foot"><span id="hint"></span><span class="grow"></span><output id="coords"></output></div>
+    <div id="room">
+      <div id="frame">
+        <div id="grid" hidden></div>
+        <div id="overlay"></div>
+      </div>
+    </div>
+    <div id="bench">
+      <div id="source"><span id="sourceName" role="status"></span><button id="pack" class="link"></button></div>
+      <div id="hotbar" role="group" data-label="Add to the screen|Dodaj do ekranu"></div>
+      <div id="tools">
+        <button id="gridToggle" class="icon" data-glyph="grid" data-tip="Grid|Siatka"></button>
+        <button id="snapToggle" class="icon" data-glyph="snap" data-tip="Snap to edges and centres|Przyciągaj do krawędzi i środków"></button>
+        <button id="zoom" data-tip="One game pixel per screen pixel|Jeden piksel gry na piksel ekranu">1:1</button>
+      </div>
+    </div>
+    <div id="testing" hidden><span id="testNote" role="status"></span><button id="stop" data-text="Back to editing|Wróć do edycji"></button></div>
   </section>
-  <aside class="right">
-    <div id="tabs" class="row"><button id="layoutTab"></button><button id="mediaTab"></button></div><section id="files" hidden></section><div id="properties"></div>
-    <section id="effects"></section>
+  <aside>
+    <section id="stack">
+      <div class="head">
+        <h2 data-text="Layers|Warstwy"></h2>
+        <button id="raise" class="icon" data-glyph="up" data-tip="Bring forward|Przesuń wyżej"></button>
+        <button id="lower" class="icon" data-glyph="down" data-tip="Send back|Przesuń niżej"></button>
+      </div>
+      <ul id="layers"></ul>
+      <ul id="fixtures"></ul>
+    </section>
+    <section id="inspector"></section>
   </aside>
 </main>
-<dialog id="loading"><span></span><progress max="1"></progress></dialog>
-<dialog id="confirm">
-  <h2></h2><p></p><code>config/frostui/layout.json</code>
-  <form method="dialog" class="row"><button id="cancel"></button><button class="primary" id="accept" value="yes"></button></form>
+<dialog id="notice">
+  <h2></h2><p></p><ul></ul><code></code>
+  <form method="dialog"><button value="" data-text="Cancel|Anuluj"></button><button class="primary" value="yes"></button></form>
 </dialog>
+<dialog id="loading"><p data-text="Converting the file|Przygotowuję plik"></p><progress max="1"></progress></dialog>
+<input id="file" type="file" accept=".json,.zip,application/json,application/zip" hidden>
+<script src="api.js"></script>
 <script src="defaults.js"></script>
-<script src="snow.js"></script>
 <script src="media.js"></script>
+<script src="pack.js"></script>
+<script src="minecraft.js"></script>
+<script src="snow.js"></script>
+<script src="studio.js"></script>
+<script src="glyphs.js"></script>
+<script src="stage.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>

@@ -16,6 +16,7 @@ enum Page {
 #[derive(PartialEq, Debug)]
 enum Action {
     Title(TitleRequest),
+    OptionsPage(&'static str),
     Resume,
     Disconnect,
     Vanilla,
@@ -55,6 +56,11 @@ impl Page {
             (Self::Pause, "resume") => Action::Resume,
             (Self::Pause, "disconnect") => Action::Disconnect,
             (Self::Pause, _) => return None,
+            (Self::Title, "language") => Action::OptionsPage("language"),
+            (Self::Title, "accessibility") => Action::OptionsPage("accessibility"),
+            // These buttons are owned by the title screen. Horizon exposes
+            // no request for either flow, so let the game handle the choice.
+            (Self::Title, "friends" | "realms") => Action::Vanilla,
             (Self::Title, "submenu") if cfg.submenu.iter().any(|w| w.visible) => {
                 Action::Open(Self::Submenu)
             }
@@ -251,6 +257,14 @@ pub fn frame(host: &mut dyn ClientHost) {
         Action::Title(request) => {
             let _ = host.request_title(request);
         }
+        Action::OptionsPage(name) => {
+            if matches!(
+                host.request_title_options_page(name.to_owned()),
+                NativeTitleResult::InvalidRequest | NativeTitleResult::NotPermitted
+            ) {
+                screens().menu(page).activate(Some(Action::Vanilla));
+            }
+        }
         Action::Vanilla | Action::Open(_) => {}
     }
 }
@@ -281,13 +295,25 @@ pub fn draw(host: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow
         crate::media::sound(host, true);
     }
     let draw = &mut *event.draw;
-    crate::backdrop::draw(draw, screen.mouse, page == Page::Pause);
+    crate::backdrop::draw(draw, &cfg, screen.mouse, page == Page::Pause);
+    let style = if page == Page::Title && cfg.java_title {
+        Style::Java
+    } else if cfg.classic {
+        Style::Classic
+    } else {
+        Style::Flat
+    };
     for (i, widget) in page.widgets(&cfg).iter().enumerate() {
         if !widget.visible {
             continue;
         }
-        if widget.image_slot().is_some() {
-            text(draw, widget, "");
+        let selected = focus == Some(i);
+        if override_art(draw, widget, selected) {
+            continue;
+        }
+        if let Some(slot) = widget.image_slot() {
+            let rect = widget.rect(draw.size());
+            crate::media::image(draw, slot, rect);
         } else if widget.id.starts_with("splash-") {
             let label = if widget.game_splash {
                 // Respect the player's Hide Splash Texts preference.
@@ -306,12 +332,19 @@ pub fn draw(host: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow
                 widget,
                 &widget.localized(host),
                 page.button(widget, &cfg).is_some(),
-                focus == Some(i),
-                cfg.classic,
+                selected,
+                style,
             );
         }
     }
-    if hovered.is_some() {
+    if let Some(i) = hovered {
+        let widget = &page.widgets(&cfg)[i];
+        if let Some((_, fallback)) = title_icon(widget) {
+            let tooltip = widget
+                .native_label(host)
+                .unwrap_or_else(|| fallback.to_owned());
+            let _ = draw.gui_tooltip(&[Text::literal(tooltip)], screen.mouse);
+        }
         draw.request_cursor(CursorShape::PointingHand);
     }
     Flow::Cancel
@@ -365,15 +398,71 @@ fn splash(draw: &mut dyn DrawContext, widget: &Widget, label: &str, millis: u64)
 
 /// The same label and background geometry is used on the HUD and menus.
 pub fn text(draw: &mut dyn DrawContext, widget: &Widget, label: &str) {
-    if !widget.visible {
+    if !widget.visible || override_art(draw, widget, false) {
         return;
     }
     if let Some(slot) = widget.image_slot() {
         let rect = widget.rect(draw.size());
         crate::media::image(draw, slot, rect);
     } else {
-        paint(draw, widget, label, false, false, false);
+        paint(draw, widget, label, false, false, Style::Flat);
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Style {
+    Flat,
+    Classic,
+    Java,
+}
+
+fn outline(draw: &mut dyn DrawContext, [x, y, w, h]: [f32; 4], unit: f32) {
+    for edge in [
+        [x - unit, y - unit, w + 2.0 * unit, unit],
+        [x - unit, y + h, w + 2.0 * unit, unit],
+        [x - unit, y, unit, h],
+        [x + w, y, unit, h],
+    ] {
+        draw.fill(edge, 0x99ffffff);
+    }
+}
+
+fn override_art(draw: &mut dyn DrawContext, widget: &Widget, selected: bool) -> bool {
+    let Some(slot) = widget.art else {
+        return false;
+    };
+    let size = draw.size();
+    let rect = widget.rect(size);
+    if !crate::media::image(draw, slot, rect) {
+        return false;
+    }
+    if selected {
+        outline(draw, rect, layout::scale(size));
+    }
+    true
+}
+
+fn title_icon(widget: &Widget) -> Option<(&'static str, &'static str)> {
+    if !widget.label.is_empty() || !widget.en.is_empty() {
+        return None;
+    }
+    match widget.id.as_str() {
+        "friends" => Some(("friends/friends", "Friends")),
+        "language" => Some(("icon/language", "Language")),
+        "accessibility" => Some(("icon/accessibility", "Accessibility")),
+        _ => None,
+    }
+}
+
+// Normalized UVs keep the active resource pack's resolution independent
+// of the dimensions chosen in the editor.
+fn sprite(draw: &mut dyn DrawContext, id: &str, [x, y, w, h]: [f32; 4], bottom: f32) -> bool {
+    draw.sprite_quad(
+        id,
+        [[x, y], [x + w, y], [x + w, y + h], [x, y + h]],
+        [[0., 0.], [1., 0.], [1., bottom], [0., bottom]],
+        None,
+    )
 }
 
 fn paint(
@@ -382,8 +471,9 @@ fn paint(
     label: &str,
     button: bool,
     selected: bool,
-    classic: bool,
+    style: Style,
 ) {
+    let classic = style != Style::Flat;
     let size = draw.size();
     let unit = layout::scale(size);
     let rect @ [x, y, w, h] = widget.rect(size);
@@ -406,25 +496,43 @@ fn paint(
                 draw.fill([x + w - unit, y, unit, h], 0x64000000);
             }
             if selected {
-                for edge in [
-                    [x - unit, y - unit, w + 2.0 * unit, unit],
-                    [x - unit, y + h, w + 2.0 * unit, unit],
-                    [x - unit, y, unit, h],
-                    [x + w, y, unit, h],
-                ] {
-                    draw.fill(edge, 0x99ffffff);
-                }
+                outline(draw, rect, unit);
                 draw.fill(rect, 0x28ffffff);
             }
         }
     }
+    // The title logo occupies the top 44 rows of its 64-row texture.
+    // Horizon's edition sprite says "RUST EDITION", so leave a custom
+    // "JAVA EDITION" subtitle in the selected font.
+    if style == Style::Java
+        && widget.id == "heading"
+        && label == "Minecraft"
+        && sprite(draw, "gui/title/minecraft", rect, 44. / 64.)
+    {
+        return;
+    }
+    let label = if let Some((id, fallback)) = title_icon(widget) {
+        let side = w.min(h) * 0.75;
+        let icon = [x + (w - side) * 0.5, y + (h - side) * 0.5, side, side];
+        if sprite(draw, id, icon, 1.0) {
+            return;
+        }
+        if label.is_empty() { fallback } else { label }
+    } else {
+        label
+    };
     let width = draw.text_width(label);
     let padding = if button { 6.0 * unit } else { 0.0 };
     let scale = (widget.size * unit)
         .min((w - padding).max(0.0) / width.max(1.0))
         .min(h / 9.0);
-    let at = [x + (w - width * scale) * 0.5, y + (h - 8.0 * scale) * 0.5];
-    if classic && widget.id == "heading" {
+    let left = match widget.id.as_str() {
+        "version" => x,
+        "copyright" => x + w - width * scale,
+        _ => x + (w - width * scale) * 0.5,
+    };
+    let at = [left, y + (h - 8.0 * scale) * 0.5];
+    if classic && matches!(widget.id.as_str(), "heading" | "subtitle") {
         let [left, top] = at;
         let edge = scale * 0.35;
         for offset in [
@@ -591,6 +699,7 @@ mod tests {
             enabled: true,
             ..Screens::default()
         };
+        cfg.stock_pause = false;
         cfg.stock = true;
         assert_eq!(state.active(Page::Title, &cfg), None);
         assert_eq!(state.active(Page::Pause, &cfg), Some(Page::Pause));
@@ -621,8 +730,104 @@ mod tests {
     }
 
     #[test]
+    fn title_shortcuts_use_only_supported_requests_even_with_custom_art() {
+        let mut cfg = fixture();
+        let mut item = cfg.title.pop().unwrap();
+        item.visible = true;
+        item.art = Some(2);
+        for (id, request) in [
+            ("language", Some(Action::OptionsPage("language"))),
+            ("accessibility", Some(Action::OptionsPage("accessibility"))),
+            ("friends", Some(Action::Vanilla)),
+            ("realms", Some(Action::Vanilla)),
+            ("version", None),
+            ("copyright", None),
+            ("controls", None),
+        ] {
+            item.id = id.into();
+            assert_eq!(Page::Title.button(&item, &cfg), request);
+            assert_eq!(Page::Pause.button(&item, &cfg), None);
+            assert_eq!(Page::Submenu.button(&item, &cfg), None);
+        }
+    }
+
+    #[derive(Default)]
+    struct Atlas {
+        sprite: String,
+        label: String,
+        loaded: bool,
+    }
+
+    impl DrawContext for Atlas {
+        fn size(&self) -> [f32; 2] {
+            [480., 270.]
+        }
+        fn fill(&mut self, _: [f32; 4], _: u32) {}
+        fn gui_nine_slice(&mut self, _: &str, _: [f32; 4], _: u32) {}
+        fn sprite_quad(
+            &mut self,
+            id: &str,
+            _: [[f32; 2]; 4],
+            _: [[f32; 2]; 4],
+            _: Option<u32>,
+        ) -> bool {
+            self.sprite = id.into();
+            self.loaded
+        }
+        fn text_width(&self, _: &str) -> f32 {
+            40.
+        }
+        fn text_scaled(&mut self, label: &str, _: [f32; 2], _: u32, _: bool, _: f32) {
+            self.label = label.into();
+        }
+    }
+
+    #[test]
+    fn title_sprites_preserve_edited_labels_and_fall_back_to_text() {
+        let mut widget = fixture().title.remove(0);
+        let mut atlas = Atlas {
+            loaded: true,
+            ..Atlas::default()
+        };
+        paint(&mut atlas, &widget, "Minecraft", false, false, Style::Java);
+        assert_eq!(atlas.sprite, "gui/title/minecraft");
+        assert_eq!(atlas.label, "");
+        atlas.sprite.clear();
+        paint(&mut atlas, &widget, "My world", false, false, Style::Java);
+        assert_eq!(atlas.sprite, "");
+        assert_eq!(atlas.label, "My world");
+        widget.en.clear();
+        widget.label.clear();
+        widget.color = 0xff808080;
+        for (id, sprite) in [
+            ("friends", "friends/friends"),
+            ("language", "icon/language"),
+            ("accessibility", "icon/accessibility"),
+        ] {
+            widget.id = id.into();
+            paint(&mut atlas, &widget, "", true, true, Style::Java);
+            assert_eq!(atlas.sprite, sprite);
+        }
+        atlas.loaded = false;
+        paint(&mut atlas, &widget, "", true, false, Style::Java);
+        assert_eq!(atlas.label, "Accessibility");
+        widget.en = "Custom".into();
+        assert_eq!(title_icon(&widget), None);
+    }
+
+    #[test]
+    fn missing_art_leaves_original_content_visible() {
+        let mut widget = fixture().title.remove(0);
+        widget.art = Some(2);
+        let mut atlas = Atlas::default();
+        text(&mut atlas, &widget, "Visible");
+        assert_eq!(atlas.label, "Visible");
+    }
+
+    #[test]
     fn submenu_and_back_clear_pointer_and_focus() {
         let mut cfg = fixture();
+        cfg.stock = false;
         cfg.submenu.clear();
         assert_eq!(Page::Title.action("submenu", &cfg), None);
         let mut opener = cfg.title.pop().unwrap();
