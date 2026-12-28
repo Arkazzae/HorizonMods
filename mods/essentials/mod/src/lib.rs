@@ -1,6 +1,13 @@
 //! Essentials for Horizon. All authority and persistent state live on the host.
+mod commands;
 mod config;
 mod store;
+mod travel;
+use commands::Pending;
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
+use store::Profile;
+use travel::{To, Travel};
 
 use config::*;
 use mod_api::*;
@@ -73,6 +80,12 @@ impl Actor {
 }
 
 struct Session {
+    travel: Travel,
+    languages: HashMap<u128, Lang>,
+    drafts: HashMap<Option<u128>, Pending>,
+    serial: u64,
+    tick: u64,
+
     store: Store,
 }
 impl Session {
@@ -80,6 +93,11 @@ impl Session {
         let dir = h.world_dir().ok_or(store::IO)?.join("essentials");
         Ok(Self {
             store: Store::open(dir)?,
+            travel: Travel::default(),
+            languages: HashMap::new(),
+            drafts: HashMap::new(),
+            serial: store::now().saturating_mul(1000),
+            tick: 0,
         })
     }
     fn cfg(&self) -> &Settings {
@@ -92,9 +110,44 @@ impl Session {
 #[derive(Default)]
 struct Essentials {
     session: Mutex<Option<Session>>,
+    hurt: Mutex<HashSet<u32>>,
     policy: RwLock<Option<Settings>>,
 }
 impl Essentials {
+    fn takeover(&self, h: &dyn ServerHost) -> bool {
+        matches!(h.dist(), Dist::DedicatedServer)
+            && self
+                .policy
+                .read()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|c| c.takeover)
+    }
+    fn join(&self, h: &mut dyn ServerHost, id: u128) {
+        if let Ok(mut lock) = self.session.try_lock()
+            && let Some(s) = lock.as_mut()
+        {
+            if let Ok(p) = s.store.profile(id) {
+                s.languages.insert(id, Lang(p.polish));
+            }
+            if let Some(p) = h.player(id)
+                && let Some(d) = p.dimension(h)
+                && !s.cfg().entry(id, base(h, p), &d.to_string())
+            {
+                let _ = travel::evacuate(h, s.cfg(), vec![p]);
+            }
+        }
+    }
+    fn leave(&self, h: &mut dyn ServerHost, id: u128) {
+        if let Ok(mut lock) = self.session.try_lock()
+            && let Some(s) = lock.as_mut()
+        {
+            s.travel.leave(h, id);
+            s.drafts.remove(&Some(id));
+            s.languages.remove(&id);
+        }
+    }
+
     fn publish(&self, c: &Settings) {
         *self.policy.write().unwrap_or_else(|e| e.into_inner()) = Some(c.clone());
     }
@@ -114,6 +167,81 @@ impl Essentials {
 
 #[mod_api::horizon_mod]
 impl Hooks for Essentials {
+    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+        travel::register(r);
+    }
+    fn register_commands(&self, h: &mut dyn ServerHost, e: &mut RegisterCommandsEvent<'_>) {
+        self.start(h);
+        commands::register(e, self.takeover(h));
+    }
+    fn replace_vanilla_commands(
+        &self,
+        h: &mut dyn ServerHost,
+        e: &mut ReplaceVanillaCommandsEvent<'_>,
+    ) {
+        self.start(h);
+        if self.takeover(h) {
+            e.roots.extend(["tp".into(), "teleport".into()]);
+        }
+    }
+    fn run_mod_command(&self, h: &mut dyn ServerHost, e: &mut RunModCommandEvent<'_>) -> Flow {
+        commands::dispatch(self, h, e)
+    }
+    fn living_damage_post(&self, _: &mut dyn LevelRandomHost, e: &mut LivingDamagePostEvent<'_>) {
+        if e.kind == "minecraft:player"
+            && let Ok(id) = u32::try_from(e.entity)
+        {
+            self.hurt.lock().unwrap().insert(id);
+        }
+    }
+    fn server_tick(&self, h: &mut dyn ServerHost, e: &mut ServerTickEvent<'_>) {
+        if !matches!(
+            e.phase,
+            ServerTickPhase::ServerTickEnd {
+                world_running: true
+            }
+        ) {
+            return;
+        }
+        let Ok(mut lock) = self.session.try_lock() else {
+            return;
+        };
+        let Some(s) = lock.as_mut() else { return };
+        let hurt = std::mem::take(&mut *self.hurt.lock().unwrap());
+        s.tick = s.tick.wrapping_add(1);
+        s.travel.tick(h, s.store.settings(), &hurt, &s.languages);
+        if s.tick.is_multiple_of(20) {
+            s.drafts.retain(|_, d| d.until > Instant::now());
+            if s.cfg().nether != Gate::Open || s.cfg().end != Gate::Open {
+                let excluded = travel::excluded(h, s.cfg());
+                if !excluded.is_empty() && travel::evacuate(h, s.cfg(), excluded.clone()).is_err() {
+                    for p in excluded {
+                        let l = s.lang(p.uuid());
+                        let _ = p.disconnect(
+                            h,
+                            Text::literal(l.t(
+                                "Dimension closed. Ask the host to check spawn.",
+                                "Wymiar zamknięty. Poproś administratora o sprawdzenie spawnu.",
+                            )),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
+        self.join(h, e.player)
+    }
+    fn player_respawned(&self, h: &mut dyn ServerHost, e: &mut PlayerRespawnedEvent<'_>) {
+        self.join(h, e.player)
+    }
+    fn player_logged_out(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+        self.leave(h, e.player)
+    }
+    fn player_died(&self, h: &mut dyn ServerHost, e: &mut PlayerDiedEvent<'_>) {
+        self.leave(h, e.player)
+    }
+
     fn server_started(&self, h: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
         self.start(h);
         if self.policy.read().unwrap().is_none() {
@@ -123,6 +251,7 @@ impl Hooks for Essentials {
         }
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        self.hurt.lock().unwrap().clear();
         self.session
             .lock()
             .unwrap_or_else(|e| e.into_inner())
