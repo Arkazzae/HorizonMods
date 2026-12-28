@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, native_shaders.rs and gfx/native_entity.rs,
+// Adapted from Horizon a397cae, native_shaders.rs and gfx/native_entity.rs,
 // LGPL-3.0-or-later. Preserve the complete run and material tables for rays,
 // shadows and both the CPU and GPU posed vertex streams.
 fn shader_runs(game: &Game<'_>, run: std::ops::Range<usize>, posed: u32, kind: EntityKind) {

@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, light.rs and remote_chunks.rs, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, light.rs and remote_chunks.rs, LGPL-3.0-or-later.
 use super::{Arc, Chunk, FullLight, Light, NibbleRows, uniform_nibble_layer};
 use pulse::columns::Layers;
 

@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-client-render/src/gfx.rs b/crates/horizon-client-render/src/gfx.rs
-index 3e9d4c9f76..04dc9fc4fe 100644
+index dabe2fc29e..1bce02f92f 100644
 --- a/crates/horizon-client-render/src/gfx.rs
 +++ b/crates/horizon-client-render/src/gfx.rs
-@@ -15060,3 +15060,6 @@ mod pack_loading_tests;
+@@ -15559,3 +15559,6 @@ mod pack_loading_tests;
 
  #[cfg(test)]
  mod shader_game_time_tests;
@@ -10,7 +10,7 @@ index 3e9d4c9f76..04dc9fc4fe 100644
 +#[cfg(test)]
 +mod pulse_hiz { include!(env!("PULSE_HIZ")); }
 diff --git a/crates/horizon-client-render/src/gfx/cull.rs b/crates/horizon-client-render/src/gfx/cull.rs
-index 160fe1d7fa..8106f4ccd6 100644
+index 8252c6f837..4d9cc4dc98 100644
 --- a/crates/horizon-client-render/src/gfx/cull.rs
 +++ b/crates/horizon-client-render/src/gfx/cull.rs
 @@ -2503,6 +2503,14 @@ struct Rect {
@@ -27,8 +27,8 @@ index 160fe1d7fa..8106f4ccd6 100644
 +        assert_ne!(cull.compute_pipeline.as_ref().unwrap(),&stock);
          cull.always = true;
 
-         // Depth-only rect writer used to populate synthetic reversed-Z depth buffers.
-@@ -2701,6 +2709,32 @@ struct Rect {
+         let (rect_layout, rect_pipeline) = depth_rect_pipeline(&device, "depth rect");
+@@ -2672,6 +2680,32 @@ struct Rect {
          assert_eq!(verdicts, vec![false, true, true, true, true, false]);
          assert_eq!(instances, vec![0, 1, 1, 1, 1, 0]);
 
@@ -61,7 +61,7 @@ index 160fe1d7fa..8106f4ccd6 100644
          // Case 2: Odd 67x39 depth buffer filled to 0.875 (exact dyadic f32 so -10.0 + 0.875 + 10.0
          // roundtrips bit-exact for the depth-tie box) with a single-pixel sky hole (0.0) at the odd
          // bottom-right corner (66, 38). Uses a z+10 translation matrix so boxes at origin z = -10
-@@ -3153,6 +3187,14 @@ struct Rect {
+@@ -3160,6 +3194,14 @@ struct Rect {
              cull.hiz.as_ref().is_some_and(|h| h.spd.is_some()),
              "HizSpd must be active when max_storage_textures_per_shader_stage >= 5"
          );
@@ -75,9 +75,9 @@ index 160fe1d7fa..8106f4ccd6 100644
 +        assert_ne!(cull.compute_pipeline.as_ref().unwrap(),&stock);
          cull.always = true;
 
-         let rect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+         let (rect_layout, rect_pipeline) = depth_rect_pipeline(&device, "spd depth rect");
 diff --git a/crates/horizon-client-render/src/gfx/gpu_culling.rs b/crates/horizon-client-render/src/gfx/gpu_culling.rs
-index baac963477..3fa8290b42 100644
+index 5df8785ac2..4dbb473537 100644
 --- a/crates/horizon-client-render/src/gfx/gpu_culling.rs
 +++ b/crates/horizon-client-render/src/gfx/gpu_culling.rs
 @@ -2312,6 +2312,13 @@ mod tests {

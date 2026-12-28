@@ -38,7 +38,7 @@ case ${1:-pack} in
     trap 'rm -rf "$stage"' EXIT
     # The native builder discovers source directories with horizon-mod.toml.
     python3 -m zipfile -e "$repo/dist/pulse.hmod" "$stage/pulse"
-    "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-25-0342a42 --profile optimized --trust-native-code
+    "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-28-a397cae --profile optimized --trust-native-code
     ;;
   *) echo "usage: tools/pulse [test|pack|bench CHECKOUT|native]" >&2; exit 2 ;;
 esac

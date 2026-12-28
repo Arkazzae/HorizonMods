@@ -156,7 +156,12 @@ pub fn masks(stream: &Streaming) {
         if !settings.defer || job.priority == IDLE {
             break;
         }
-        let Some(chunk) = region[1][1].as_ref() else {
+        // The first worker to mesh a region draws its ghost blocks. Leave those
+        // jobs to the stock queue: drawing them here would stall the frame.
+        if region.ghosts.is_some() {
+            break;
+        }
+        let Some(chunk) = region.stored[1][1].as_ref() else {
             break;
         };
         let Some(section) = chunk.sections.get(*y as usize) else {

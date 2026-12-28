@@ -94,7 +94,7 @@ pub fn sync(device: &Device, pipelines: [Option<&mut ComputePipeline>; 2], enabl
         active
     })
 }
-// Compute-only code adapted from Horizon 0342a42, gfx/{cull.rs,cull.wgsl,
+// Compute-only code adapted from Horizon a397cae, gfx/{cull.rs,cull.wgsl,
 // gpu_culling.wgsl,gpu_occlusion.wgsl}, LGPL-3.0-or-later. Match the stock
 // layouts, dispatch sizes and writes. Both paths use the same depth test.
 const DEPTH: &str = r#"

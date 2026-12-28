@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, game/blocks/block_ticks.rs, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, game/blocks/block_ticks.rs, LGPL-3.0-or-later.
 // Keep registration and tick queue removal in engine order. The three
 // independent collections can each be filtered once for the whole batch.
 fn sync_tick_chunks(game: &mut Game<'_>) {

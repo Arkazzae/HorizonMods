@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, Game::render_frame, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, Game::render_frame, LGPL-3.0-or-later.
 fn probe(game: &mut Game<'_>) -> Result<bool> {
     // Christmas holds its LOD outside present_chunks and hands it back
     // afterwards. Read it here, after the far terrain planner has run.
@@ -48,7 +48,7 @@ fn probe(game: &mut Game<'_>) -> Result<bool> {
             }
             force
         });
-        // In 0342a42, draw_frame clears this counter after landing the previous
+        // In a397cae, draw_frame clears this counter after landing the previous
         // frame. Block uploads may already have waited before render() starts.
         // Read the accumulated duration without waiting or touching last_wait.
         let wait = (profile && renderer.queue.threaded()).then(|| renderer.queue.take_waited());

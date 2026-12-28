@@ -9,7 +9,7 @@ capabilities = ["registries"]
 
 [native]
 game = "26.4.1"
-horizon = "0342a42bd8279d6d5ba4b06ef6f3271b797f5667"
+horizon = "a397caeaceaf33013856fcc42e439022effa5edb"
 mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
 [[native.module]]
@@ -42,7 +42,7 @@ bindings = [{ name = "slice", ty = "&[u8]", value = "slice" }]
 id = "unload"
 target = "horizon_client::game::block_ticks::Game::sync_tick_chunks"
 kind = "OVERWRITE"
-fingerprint = "fb6c2f0ac4126bfd115bfd5e168f76e402a089c9cc19f5c157fceea71fb5f97f"
+fingerprint = "73c7c7040712c50a5c2e5d5c0528ab794a1c14d66241576a46c908e6b095c447"
 helper = "src/native/unload.rs"
 bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
 
@@ -80,7 +80,7 @@ bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
 id = "vertical"
 target = "horizon_client::game::world_update::Game::present_chunks"
 kind = "OVERWRITE"
-fingerprint = "bcd48464e99db3a5bd1b813230523576893fd6871dc03ee15cc1701cbfdf4f70"
+fingerprint = "fa2999242d55287ff04d665595c87945646fba16e586eba2e091870a8646e037"
 helper = "src/native/vertical.rs"
 bindings = [
   { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },

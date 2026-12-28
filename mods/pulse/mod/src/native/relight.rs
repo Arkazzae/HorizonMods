@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, game/network/remote_chunks.rs and
+// Adapted from Horizon a397cae, game/network/remote_chunks.rs and
 // streaming.rs, LGPL-3.0-or-later. Keep the engine's change notifications.
 fn relight(game: &mut Game<'_>, p: &play::LightUpdate) {
     let Some(format) = game.remote.as_ref().map(|r| r.chunk_format.clone()) else {
@@ -65,6 +65,13 @@ fn relight(game: &mut Game<'_>, p: &play::LightUpdate) {
     }) else {
         return;
     };
+    // Ghost blocks let changed light into the openings they draw. Leave the
+    // whole notification to the engine while the level has any.
+    if !game.world.ghosts.is_empty() {
+        horizon_client::streaming::Streaming::light_updated(&mut game.world, p.x, p.z, &changed);
+        game.ask_updated_light_emission(key, &changed);
+        return;
+    }
     if precise {
         let max_y = game.world.layout().sections();
         let mut masks = [horizon_client::section_mask::SectionMask::EMPTY; 9];

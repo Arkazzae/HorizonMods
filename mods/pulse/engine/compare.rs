@@ -69,6 +69,8 @@ impl World {
     fn sections(&self) -> usize {
         self.height
     }
+    // Pulse hands columns to the engine while the level has ghost blocks.
+    fn light_changed_near_ghosts(&mut self, _: impl IntoIterator<Item = (i32, i32, i32)>) {}
 }
 
 fn tall_columns() {
@@ -125,6 +127,7 @@ mod columns;
 mod integration;
 #[allow(dead_code)]
 mod light_rows;
+mod metrics;
 #[allow(dead_code)]
 mod packets;
 #[allow(dead_code)]

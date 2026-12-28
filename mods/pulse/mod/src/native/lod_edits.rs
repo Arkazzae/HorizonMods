@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, far_terrain_edits.rs, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, far_terrain_edits.rs, LGPL-3.0-or-later.
 fn lod_edits(game: &mut Game<'_>) {
     let Some(lod) = &game.lod else { return };
     let every = lod.summarizes_arrivals();

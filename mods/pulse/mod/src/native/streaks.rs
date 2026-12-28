@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, Game::weather_geometry, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, Game::weather_geometry, LGPL-3.0-or-later.
 fn streaks(
     game: &mut Game<'_>,
     camera: glam::DVec3,

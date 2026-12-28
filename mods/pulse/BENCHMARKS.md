@@ -48,7 +48,7 @@ The table records the [previous Pulse build](https://github.com/Arkazzae/Horizon
 | Collect LOD columns | 4,096 light edits, 64 consecutive edits per column | 7,255.9 ns | 1,261.5 ns | 5.75× |
 | Clean up server tables | 64 neighboring chunks unloaded, 3,072 entries across three tables | 123,290.2 ns | 3,863.1 ns | 31.91× |
 
-Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup took 3,176.7 ns on Horizon and 3,194.6 ns with Pulse (0.99×). Both paths include the cost of copying the tables. The section test ends before mesh construction. The [benchmark](README.md#build-and-test) runs without rendering or ticking a world, so it measures neither in-game FPS nor server tick or chunk generation rates.
+Batch size matters. With one chunk unloaded and the same 3,072 entries, cleanup took 3,176.7 ns on Horizon and 3,194.6 ns with Pulse (0.99×). Both paths include the cost of copying the tables. Horizon `a397cae` filters each table once by itself when three or more chunks unload. Against that version, the 64-chunk cleanup took 8,082.4 ns on Horizon and 4,908.1 ns with Pulse (1.65×) on Linux x86-64. The section test ends before mesh construction. The [benchmark](README.md#build-and-test) runs without rendering or ticking a world, so it measures neither in-game FPS nor server tick or chunk generation rates.
 
 ### Preparing a frame in tall worlds
 

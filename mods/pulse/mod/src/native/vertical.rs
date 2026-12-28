@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, game/world_update.rs, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, game/world/world_update.rs, LGPL-3.0-or-later.
 fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_client::chunk::Chunk>]) {
     if game.renderer.is_some()
         && let Some(p) = &game.player
@@ -246,7 +246,9 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
     if game.renderer.is_none() && game.release_settled_now(now) && !game.streaming.busy() {
         game.release_when_settled = false;
         game.release_last_unload = None;
-        game.streaming.forget_kept_starts();
+        if release_drops_starts(game.pregen_level(), game.dim) {
+            game.streaming.forget_kept_starts();
+        }
         if let Some(host) = game.lan.as_mut() {
             host.hub.encoder.shrink_to_fit();
             host.states.shrink_to_fit();
@@ -257,6 +259,10 @@ fn vertical(game: &mut Game<'_>, uploads: Uploads, unloaded: &[Arc<horizon_clien
         game.shrink_level_tables();
         horizon_threads::release_everywhere();
         log::info!("{}", horizon_threads::release_summary());
+    }
+    if now.duration_since(game.trimmed_at) >= TRIM_EVERY {
+        game.trimmed_at = now;
+        horizon_client::spans::time("trim_room", || game.trim_room());
     }
     if game.renderer.is_none() && game.remote.is_none() && game.level_pass.first {
         prune_server_lod_decoded_periodically(&game.save, &game.levels, now);

@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, game/entities/lightning.rs, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, game/entities/lightning.rs, LGPL-3.0-or-later.
 fn closest_rod(game: &Game<'_>, center: [i32; 3]) -> Option<[i32; 3]> {
     let facts = game.res.facts();
     let registry = game.pack.assets.registry;

@@ -31,13 +31,15 @@ with tempfile.TemporaryDirectory() as work:
     game = sdk / 'crates/horizon-client/src/game'
     light = extract(game / 'network/remote_chunks.rs', 'fn uniform_nibble_layer(', '#[inline]')
     # Measure only the three retain operations. Use the same hash builder as the game.
-    filters = extract(game / 'blocks/block_ticks.rs', 'self.block_ticks\n                .comparator_outputs\n                .retain', '// Modified chunks already')
+    filters = extract(game / 'blocks/block_ticks.rs', 'fn retain_removed_chunk_machines(', '\nimpl Game')
+    for ty, stand_in in [('BlockPos', 'Pos'), ('super::machines::HopperState', 'i32'),
+                         ('horizon_world::level::MovingPiston', 'i32')]:
+        filters = filters.replace(ty, stand_in)
     optimized = (mod / 'src/native/unload.rs').read_text().split('game.world.inhabited.remove(&pos);', 1)[1].split('}', 1)[1]
-    (tmp / 'filters.rs').write_text('''
+    (tmp / 'filters.rs').write_text(filters + '''
 fn baseline(game: &mut Tables, removed: &[Key]) {
-    for &key in removed {
-''' + filters.replace('self.', 'game.') + '''
-    }
+    let ticks = &mut game.block_ticks;
+    retain_removed_chunk_machines(removed, &mut ticks.comparator_outputs, &mut game.hoppers, &mut ticks.moving_pistons);
 }
 fn optimized(game: &mut Tables, removed: &[Key]) {
     let ticks = &mut game.block_ticks;
@@ -111,6 +113,7 @@ fn combined(world: &mut World, x: i32, z: i32, changed: &[usize]) {
                                              'pub fn in_view_distance(', '/// How long a view'))
     shutil.copyfile(mod / 'src/visibility.rs', tmp / 'visibility.rs')
     shutil.copyfile(mod / 'src/integration.rs', tmp / 'integration.rs')
+    (tmp / 'metrics.rs').write_text(extract(mod / 'src/metrics.rs', 'pub fn p95_ms(', 'pub fn server_p95('))
     shutil.copyfile(root / 'compare.rs', tmp / 'main.rs')
     rustc = ['rustc', '+1.99.1', '--edition=2024', '-O']
     subprocess.run([*rustc, '--crate-name=horizon_simd', '--crate-type=rlib',

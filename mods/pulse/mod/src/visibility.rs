@@ -1,4 +1,4 @@
-// Adapted from Horizon 0342a42, mesher.rs, LGPL-3.0-or-later.
+// Adapted from Horizon a397cae, mesher.rs, LGPL-3.0-or-later.
 // Only the 4096 solidity bits affect a deferred section. A worker can
 // reuse the last exact result even across dimensions and pack changes.
 const ALL_VISIBLE: u64 = (1 << 36) - 1;

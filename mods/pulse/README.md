@@ -2,7 +2,7 @@
 
 ![Pulse 0.1.0 CPU timings, pregeneration and profiler commands, HUD and shader support](../../docs/pulse.webp)
 
-Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and prepares terrain ahead of players. Install the same version on the host and all clients. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
+Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and prepares terrain ahead of players. Install the same version on the host and all clients. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-28-a397cae`.
 
 [Build and test](#build-and-test) · [HUD](#read-the-hud) · [Profiler](#profile-a-slowdown) · [Pregeneration](#pregenerate-chunks) · [Benchmarks](BENCHMARKS.md)
 
@@ -60,7 +60,7 @@ Pulse leaves graphics, simulation distance and render distance unchanged. Settin
 
 - **Rain and snow** are grouped by column before Pulse builds a single vertex buffer in Horizon's rain-first order. Pulse reuses the precipitation type for a wet biome only while the block position, biome temperature and frozen modifier match. It reads roof height, biome and light every frame so building a shelter still changes where rain falls.
 - **GPU occlusion checks on camera motion** give Horizon's occlusion system another chance to find hidden terrain after a turn of 45° horizontally or 35° vertically, a 12-block climb or drop, or 24 blocks of horizontal travel. This happens at most once per 12 frames when the previous hidden share was below 10%. The original rendering path still decides whether the device, scene and draw count qualify. The flag is restored after the draw, including on an error. A probe costs GPU time in an open scene.
-- **Incremental light remeshing** compares incoming light with the column after pending local light edits have run. It skips unchanged sections and leaves a fully repeated packet out of the decoder. Up to eight changed sections use exact two-block mesh borders, even in a tall packet. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. The ninth change switches to [packed decoding](BENCHMARKS.md#repeated-light-packets). Unexpected channel lengths fall back to Horizon's decoder. Dense packets, custom section geometry and custom tint callbacks use conservative remesh masks. Turning this setting off restores the stock layer decoder.
+- **Incremental light remeshing** compares incoming light with the column after pending local light edits have run. It skips unchanged sections and leaves a fully repeated packet out of the decoder. Up to eight changed sections use exact two-block mesh borders, even in a tall packet. An interior change can mark one section instead of 27. Boundary changes also mark adjacent sections. The ninth change switches to [packed decoding](BENCHMARKS.md#repeated-light-packets). Unexpected channel lengths fall back to Horizon's decoder. Dense packets, custom section geometry and custom tint callbacks use conservative remesh masks. Turning this setting off restores the stock layer decoder. While a mod shows ghost blocks in the level, Horizon chooses the sections itself.
 - **Vertical upload priority** predicts up to eight ticks ahead in worlds over 32 sections tall. During a climb or fall of 0.5–5 blocks per tick the priority center of a queued batch moves at most one section. The upload byte budget, update count, pending meshes and view radius stay intact. Small immediate batches bypass the queue.
 - When **Vertical upload priority** is on and the loaded columns are unchanged, Pulse updates queued distances in place in tall worlds. A different chunk map, stale heap entries, a large incoming batch or excess capacity triggers Horizon's regular rebuild. Without a byte limit, queued sections go straight to the normal upload call without a second lookup.
 
@@ -96,15 +96,15 @@ MerryChristmasCraft uses 215 sections per column, from Y −2032 through 1407. P
 
 ### Experimental controls on stock Horizon
 
-Pulse 0.1.0 ships all three options in the native archive. Enable them individually in **Options → Mods → Config → Pulse**. They require the normal launcher step to compile native mods for `0342a42`. Use the same camera path with each switch on and off to check frame time and visual consistency.
+Pulse 0.1.0 ships all three options in the native archive. Enable them individually in **Options → Mods → Config → Pulse**. They require the normal launcher step to compile native mods for `a397cae`. Use the same camera path with each switch on and off to check frame time and visual consistency.
 
 - **Refined GPU Hi-Z test** uses Horizon's existing device, bind groups and depth pyramid. It installs compute shaders for section boxes and GPU-driven boxes. When coarse depth contains a mixture of covered and open cells, the shader checks at most 12 finer cells. A hole or a depth tie keeps the box visible. The **Pulse Hi-Z** line indicates that at least one replacement pipeline is installed. Horizon still chooses when to run it. Raster-only devices keep their original path. Validation, allocation or driver errors during creation leave the original pipeline in place. Turn the option off to restore it. Compiling a pipeline may briefly stall the first frame.
 - **Vertical mesh job priority** works before upload. While climbing or falling in a tall world it gives earlier turns to the current height and the next two sections along the path. Only already queued, full mesh jobs in the leading column with the same priority can trade turns. Pulse skips busy locks, queues over 64 jobs, stationary players and teleports. The standard vertical upload switch controls a later stage separately.
-- **Fast deferred section visibility** uses Horizon's worker pool for up to four pending visibility jobs per handoff. Only a section that Horizon already allows to defer qualifies. Pulse computes the same 36 face connections, caches the last result per worker by exact open-cell bits and returns it with the original sequence number. Normal stale-result checks still apply. The engine's own mesh timing counter does not include jobs run by the Pulse worker source. Full vertex generation stays with Horizon.
+- **Fast deferred section visibility** uses Horizon's worker pool for up to four pending visibility jobs per handoff. Only a section that Horizon already allows to defer qualifies. Columns next to ghost blocks stay with Horizon. Pulse computes the same 36 face connections, caches the last result per worker by exact open-cell bits and returns it with the original sequence number. Normal stale-result checks still apply. The engine's own mesh timing counter does not include jobs run by the Pulse worker source. Full vertex generation stays with Horizon.
 
 ### What still requires an engine build
 
-The [native mixin API](https://github.com/horizon-rust/horizon/blob/0342a42bd8279d6d5ba4b06ef6f3271b797f5667/docs/modding/src/concepts/native-route/2-mixins.md) exposes the frame and upload callbacks. Pulse uses those callbacks to access existing compute pipelines and queued jobs. The full mesh worker calls `mesh_reusing` directly and the scheduler selects sections inside `submit_mesh_candidates`. Those functions have no replacement entry in this SDK.
+The [native mixin API](https://github.com/horizon-rust/horizon/blob/a397caeaceaf33013856fcc42e439022effa5edb/docs/modding/src/concepts/native-route/2-mixins.md) exposes the frame and upload callbacks. Pulse uses those callbacks to access existing compute pipelines and queued jobs. The full mesh worker calls `mesh_reusing` directly and the scheduler selects sections inside `submit_mesh_candidates`. Those functions have no replacement entry in this SDK.
 
 The optional [terrain patch](engine/terrain.patch) also reuses unchanged slabs inside a full mesh and promotes sections before job admission. The [visibility patch](engine/visibility.patch) applies the faster connectivity calculation to full meshes as well. These deeper changes are specific to a separately compiled engine. Neither patch is a prerequisite for installing Pulse.
 
@@ -115,14 +115,14 @@ Install Rust 1.99.1 and the [pinned Horizon mod CLI](../../README.md#build-from-
 ```sh
 tools/pulse pack
 tools/pulse test
-tools/pulse bench /path/to/horizon-at-0342a42
+tools/pulse bench /path/to/horizon-at-a397cae
 ```
 
 The shader regression tests use the Skyreach sources in this checkout. They verify the filter order, animation gates, file revision guards and Metal fallback. An intentional change to those shaders needs a review of the corresponding Pulse revision markers.
 
-The script copies the shared settings module, fetches the pinned SDK as needed and checks the package. This CLI writes the source archive before reporting that native replacements need the launcher. The pack step accepts only that specific diagnostic and validates a freshly written archive. Copy `dist/pulse.hmod` into the instance's `horizon-native-mods` folder, replacing any older Pulse. Enable and build native mods in the launcher. For a separate local test installation, `tools/pulse native` calls the launcher's native builder. Dedicated hosts need a [native server export](https://github.com/horizon-rust/horizon/blob/0342a42bd8279d6d5ba4b06ef6f3271b797f5667/docs/modding/src/how-to/native-mods/12-standalone-server-export.md) with Pulse. Each of the eight fingerprinted overrides needs exclusive access to its function. Review and recompile them before updating Horizon.
+The script copies the shared settings module, fetches the pinned SDK as needed and checks the package. This CLI writes the source archive before reporting that native replacements need the launcher. The pack step accepts only that specific diagnostic and validates a freshly written archive. Copy `dist/pulse.hmod` into the instance's `horizon-native-mods` folder, replacing any older Pulse. Enable and build native mods in the launcher. For a separate local test installation, `tools/pulse native` calls the launcher's native builder. Dedicated hosts need a [native server export](https://github.com/horizon-rust/horizon/blob/a397caeaceaf33013856fcc42e439022effa5edb/docs/modding/src/how-to/native-mods/12-standalone-server-export.md) with Pulse. Each of the nine fingerprinted overrides needs exclusive access to its function. Review and recompile them before updating Horizon.
 
-To test the two Pulse compute pipelines against stock Horizon code, set `PULSE` to the absolute path of this directory and use a separate clean Horizon source checkout at `0342a42`. The [test patch](engine/hi-z-tests.patch) changes tests only. It checks installation, restoration and output on a real adapter. The test binary is only for development.
+To test the two Pulse compute pipelines against stock Horizon code, set `PULSE` to the absolute path of this directory and use a separate clean Horizon source checkout at `a397cae`. The [test patch](engine/hi-z-tests.patch) changes tests only. It checks installation, restoration and output on a real adapter. The test binary is only for development.
 
 ```sh
 git apply --check "$PULSE/engine/hi-z-tests.patch"
@@ -132,7 +132,7 @@ PULSE_HIZ="$PULSE/mod/src/native/hi_z.rs" HORIZON_GPU_TESTS_REQUIRE_ADAPTER=1 \
 git apply -R "$PULSE/engine/hi-z-tests.patch"
 ```
 
-To test both optional patches from an unmodified Horizon checkout at `0342a42`, set `PULSE` to the absolute path of this directory and run the following. The GPU tests require a compatible adapter.
+To test both optional patches from an unmodified Horizon checkout at `a397cae`, set `PULSE` to the absolute path of this directory and run the following. The GPU tests require a compatible adapter.
 
 ```sh
 git apply --check "$PULSE/engine/visibility.patch" "$PULSE/engine/terrain.patch"
