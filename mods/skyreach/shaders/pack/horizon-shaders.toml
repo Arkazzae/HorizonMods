@@ -320,11 +320,16 @@ output = "glow_16"
 option = "bloom"
 reads = ["glow_8"]
 
+# Use the three remaining compute slots for the smallest fixed-size filters.
+# Horizon binds the ray tracing scene to fullscreen draws even for a blur.
 [[post]]
 file = "post/glow_32.wgsl"
 files = ["post/blur.wgsl"]
 name = "Bloom 5/8"
-output = "glow_32"
+compute = true
+dispatch = [80, 45, 1]
+workgroup = [8, 4, 1]
+writes = ["glow_32"]
 option = "bloom"
 reads = ["glow_16"]
 
@@ -332,7 +337,10 @@ reads = ["glow_16"]
 file = "post/bloom_16.wgsl"
 files = ["post/blur.wgsl"]
 name = "Bloom 6/8"
-output = "bloom_16"
+compute = true
+dispatch = [160, 90, 1]
+workgroup = [8, 4, 1]
+writes = ["bloom_16"]
 option = "bloom"
 reads = ["glow_16", "glow_32"]
 
@@ -340,7 +348,10 @@ reads = ["glow_16", "glow_32"]
 file = "post/bloom_8.wgsl"
 files = ["post/blur.wgsl"]
 name = "Bloom 7/8"
-output = "bloom_8"
+compute = true
+dispatch = [320, 180, 1]
+workgroup = [8, 4, 1]
+writes = ["bloom_8"]
 option = "bloom"
 reads = ["glow_8", "bloom_16"]
 
