@@ -1,5 +1,9 @@
 # ![Toys & Gadgets](../../docs/banners/toysandgadgets.png)
 
+![A player banking away under the glider at dawn, above a workshop with the musket, both grappling hooks, the snow launcher and the sonar, slime boots on a slime pad and ice skates on a small rink](../../docs/toysandgadgets-workshop.webp)
+
+*All eight gadgets in game, with the [Skyreach](../skyreach) shaders and ray tracing on.*
+
 Eight craftable items for Horizon 26.4.1. Install the mod on both the host and the players' clients.
 The first-person models animate on their own. Installing [Better Perspective](../betterperspective)
 on a client adds hands using the player's skin and third-person arm movements.
