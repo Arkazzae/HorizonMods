@@ -1,4 +1,4 @@
-# Toys & Gadgets
+# ![Toys & Gadgets](../../docs/banners/toysandgadgets.png)
 
 Eight craftable items for Horizon 26.4.1. Install the mod on both the host and the players' clients.
 The first-person models animate on their own. Installing [Better Perspective](../betterperspective)

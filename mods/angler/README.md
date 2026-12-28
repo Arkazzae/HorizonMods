@@ -1,4 +1,4 @@
-# Angler
+# ![Angler](../../docs/banners/angler.png)
 
 Fish in the Overworld, Nether lava and even the void below the End.
 Angler adds a fishing minigame, 11 rods, a 3D model for the standard rod

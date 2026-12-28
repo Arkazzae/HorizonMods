@@ -1,4 +1,4 @@
-# Furniture & Decor
+# ![Furniture & Decor](../../docs/banners/furnitureanddecor.png)
 
 Furnish a room with spruce cabinets, tables and chairs. Light the fireplace,
 hang string lights or decorate for Christmas. This standalone Horizon mod adds 79 Creative blocks with

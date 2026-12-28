@@ -1,4 +1,4 @@
-# Frost UI
+# ![Frost UI](../../docs/banners/frostui.png)
 
 A client-only menu and HUD mod for the [pinned Horizon version](../../README.md#install).
 The bundled in-game theme has a snowy title screen and pause menu. Sweep the

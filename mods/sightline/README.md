@@ -1,4 +1,4 @@
-# Sightline
+# ![Sightline](../../docs/banners/sightline.png)
 
 A client-side label for the block or mob under your crosshair.
 [Build the mod](#build-and-test)

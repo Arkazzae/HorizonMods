@@ -1,6 +1,4 @@
-# Essentials
-
-![Essentials cover art with the /essentials admin command beside a floating island with a house, chest and Nether portal](../../docs/essentials.webp)
+# ![Essentials](../../docs/banners/essentials.png)
 
 Essentials gives a world host control over travel, sleep, dimension access and inventory recovery. Settings belong to the current world. The server checks permissions again when an action takes effect.
 

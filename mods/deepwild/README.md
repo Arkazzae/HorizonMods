@@ -1,4 +1,4 @@
-# Deepwild
+# ![Deepwild](../../docs/banners/deepwild.png)
 
 **Deep Freeze** adds branching tunnels, deep fissures and three natural
 chambers to Ice Caves. Install Deepwild on the **host and all players**.

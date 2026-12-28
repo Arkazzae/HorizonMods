@@ -1,4 +1,4 @@
-# Trailbound
+# ![Trailbound](../../docs/banners/trailbound.png)
 
 Leave directions at a fork, draw on the ceiling of a cave and set up camp
 with a temporary respawn point. Trailbound adds 47 craftable items for

@@ -1,4 +1,4 @@
-# Skyreach
+# ![Skyreach](../../docs/banners/skyreach.png)
 
 Skyreach runs on the client. It uses the world's weather, biome and altitude.
 It leaves world generation, game rules and server saves alone.

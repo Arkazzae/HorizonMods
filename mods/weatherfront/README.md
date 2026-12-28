@@ -1,4 +1,4 @@
-# Weatherfront
+# ![Weatherfront](../../docs/banners/weatherfront.png)
 
 Weatherfront adds local weather, snow accumulation and cold exposure to
 the Overworld. Install the same build on the **host and every player**.

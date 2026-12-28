@@ -16,7 +16,8 @@ git config --local core.hooksPath .githooks
 | `mods/<id>/design/` | Source data, asset generators and model tests for mods that use them |
 | `shared/` | Sources used by several mods. Build scripts copy the required Rust files into each package. |
 | `tools/<id>` | Build and test commands for one mod |
-| `docs/` | Screenshots and supporting data for the guides |
+| `tools/banners/` | Generator for the README banners in `docs/banners/` |
+| `docs/` | Screenshots, banners and supporting data for the guides |
 | `dist/` | Local build output ignored by Git |
 
 ## Before opening a PR

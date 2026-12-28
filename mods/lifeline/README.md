@@ -1,4 +1,4 @@
-# Lifeline
+# ![Lifeline](../../docs/banners/lifeline.png)
 
 Follow the heart on the locator bar to rescue a teammate. If you die, return to the coordinates in chat to recover your gear. Even after the bones are buried, your items are still there.
 

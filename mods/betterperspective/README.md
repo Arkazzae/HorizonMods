@@ -1,4 +1,4 @@
-# Better Perspective
+# ![Better Perspective](../../docs/banners/betterperspective.png)
 
 A free third-person camera and animated players for Horizon. The arms hold
 every tool, weapon and meal in first person. In third person the whole body

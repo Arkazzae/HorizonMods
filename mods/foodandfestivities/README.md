@@ -1,4 +1,4 @@
-# Food & Festivities
+# ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
 The native Horizon mod adds 34 foods and drinks, four kitchen stations,
 wooden plates, crops and a date palm. Install it on the host and each

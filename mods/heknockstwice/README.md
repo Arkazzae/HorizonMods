@@ -1,4 +1,4 @@
-# He Knocks Twice
+# ![He Knocks Twice](../../docs/banners/heknockstwice.png)
 
 ![The Postman smiles through the window of a candlelit cabin at midnight](../../docs/heknockstwice.webp)
 

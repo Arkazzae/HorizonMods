@@ -1,4 +1,4 @@
-# Wardrobe
+# ![Wardrobe](../../docs/banners/wardrobe.png)
 
 Wear a feathered hat, a scarf or a whole winter outfit over your skin and
 armor. Mix 91 pieces across seven slots. Every recipe uses vanilla materials.

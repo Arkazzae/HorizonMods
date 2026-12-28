@@ -1,4 +1,4 @@
-# Voxtrail
+# ![Voxtrail](../../docs/banners/voxtrail.png)
 
 Proximity voice chat and world acoustics for Horizon. Voices fade with distance.
 Walls muffle sound, and rooms reflect it at both the source and the listener.
