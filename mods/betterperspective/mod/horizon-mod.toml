@@ -1,7 +1,7 @@
 id = "betterperspective"
 name = "Better Perspective"
 version = "0.1.0"
-description = "Orbit the player and see food and drink animations in both perspectives."
+description = "Orbit the player and see every blow, tool and meal animated in both perspectives."
 authors = ["Arkazzae"]
 api = "0.2"
 side = "client"

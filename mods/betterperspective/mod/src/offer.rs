@@ -148,9 +148,9 @@ pub fn item(host: &dyn ClientHost, e: &RightClickItemEvent<'_>) {
         return;
     }
     let action = match e.click.stack.item().id(host).to_string().as_str() {
-        "snowbound:dog_whistle"
-        | "friendsandfoes:keeper_whistle"
-        | "friendsandfoes:echo_horn" => Action::Whistle,
+        "snowbound:dog_whistle" | "friendsandfoes:keeper_whistle" | "friendsandfoes:echo_horn" => {
+            Action::Whistle
+        }
         "snowbound:sled" | "snowbound:dog_sled" => Action::SetDown,
         _ => return,
     };

@@ -1,30 +1,67 @@
 # Better Perspective
 
-Client-side free look, movement and food animations for Horizon. The
-mod runs on its own. Install [Food & Festivities](../foodandfestivities)
-on the host and clients to add its meals and drinks.
+A free third-person camera and animated players for Horizon. The arms hold
+every tool, weapon and meal in first person. In third person the whole body
+walks, strikes and climbs. The mod runs on its own on the client. Install
+[Food & Festivities](../foodandfestivities) on the host and clients to add
+its meals and drinks.
 
 ![Third-person view of a player drinking hot cocoa by the fireplace](../../docs/betterperspective.webp)
 
 *Captured in Horizon with [Skyreach](../skyreach) and [Furniture & Decor](../furnitureanddecor).*
 
-## Controls
+## Camera and controls
 
 - Press **F5** for third person. Rotate the camera with the mouse. Move
-  with **WASD** or diagonal combinations. The player turns into the walk
-  while the camera keeps its heading.
+  with **WASD** or diagonal combinations, on foot or on a horse, camel, pig
+  or strider. The player turns into the walk while the camera keeps its
+  heading. The head follows the camera.
+- The crosshair passes over the player's head. Attack, mine, place or use
+  an item and the player turns to what it shows. The block outline marks
+  that block. Eating and drinking leave the view free. The server still
+  determines reach.
 - Hold **Left Alt** for a temporary orbit from first person. Release to
-  restore first person. Rebind this key in Controls.
+  restore first person.
 - Hold **Left Alt** and scroll to change the distance from 1.5 to 6 blocks.
   Scrolling alone selects hotbar slots. The camera pulls in near walls.
-- Attack, mine or place a block to face the camera direction. Eating and
-  drinking leave the view free. The server still determines reach.
+- Press **I** to inspect the held item.
 
-In **Options → Mods → Better Perspective → Config**, switch the free
-camera or meal animations on and off. **Camera sway** defaults to 35%.
-Set it to 0 for a steady view. It varies camera roll and distance with
-time and movement speed. The center ray stays fixed. Settings are saved
+Rebind both keys in Controls.
+
+## Hands and body
+
+Swords cut left, right and down in a chain, thrust from a sprint and cleave
+from a fall. Axes and other tools chop from alternating sides, maces slam,
+tridents and spears jab and bare fists trade punches. Pickaxes, axes and
+shovels each have their own strokes while a block breaks. Bows, crossbows
+and raised tridents use poses of their own. Items are drawn and put away
+when the slot changes.
+
+Held items lag behind a turn of the view and answer steps, leaps and
+landings. A lantern hangs from the fist and swings. The arms pump in a run
+and reach out to swim and climb.
+
+In third person the same moves reach the whole body. Elbows and knees bend,
+the chest turns with a blow and a foot steps into it. Riders strike from
+the saddle. Other players move the same way for you, whether or not they
+have the mod. Gliding, swimming, sleeping and emotes keep the game's poses.
+
+## Settings
+
+Open **Options → Mods → Better Perspective → Config**. Settings are saved
 in `config/betterperspective/client.toml` after joining a world.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Free camera in third person | On | Off restores the game's camera |
+| Crosshair in third person | On | Shows the crosshair of the free camera |
+| Camera to the left or right | 0% | Moves the camera to a shoulder, up to 0.9 blocks |
+| Camera sway | 35% | Varies roll and distance with time and speed. The center ray stays fixed. |
+| Hand animations in first person | On | Off restores the game's hands |
+| Body animations in third person | On | Off restores the game's poses |
+| Weight of held items | 100% | How far items lag behind a turn |
+| Camera kick on blows | 60% | Half as strong in third person |
+| Food and drink animations | On | Hand and body motion of meals and gestures |
 
 ## Food and drinks
 
@@ -46,8 +83,8 @@ first person and keep the game's tint in third person. Other vanilla
 food and drink models use a third-person display override. Inventory
 and ground views reference the original item models. Resource packs
 that replace the same item definitions can affect this selection.
-The animation switch controls hand and body motion. The third-person
-models remain part of the resource pack.
+The meal setting controls hand and body motion. The third-person models
+remain part of the resource pack.
 
 ## Feeding and equipment
 

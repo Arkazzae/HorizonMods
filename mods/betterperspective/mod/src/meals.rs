@@ -66,11 +66,10 @@ fn progress(use_item: ItemUse, partial: f32) -> f32 {
     let total = (use_item.ticks_used + use_item.ticks_remaining).max(1);
     ((use_item.ticks_used as f32 + partial) / total as f32).clamp(0., 1.)
 }
-#[path = "arm_pose.rs"]
-mod arm_pose;
 #[cfg(test)]
-use arm_pose::ARM_SCALE;
-use arm_pose::{Wrist, arms, reach, right};
+use crate::arm_pose::ARM_SCALE;
+use crate::arm_pose::{Wrist, arms, reach, right};
+use crate::hands;
 
 struct Frame {
     parts: [i16; 3],
@@ -178,7 +177,13 @@ fn gesture_hand(
     Flow::Cancel
 }
 
-pub fn hand(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
+/// Draws a meal and the hands that hold it. `moves` is what the hand would do
+/// with any other item.
+pub fn hand(
+    host: &dyn ClientHost,
+    e: &mut RenderHandEvent<'_, '_>,
+    moves: Option<&hands::Frame>,
+) -> Flow {
     if !host.setting_bool("meals").unwrap_or(true) {
         return Flow::Continue;
     }
@@ -210,7 +215,7 @@ pub fn hand(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         return Flow::Continue;
     };
     let using = active.filter(|u| u.hand == h.hand);
-    if using.is_none() && h.swing > 0.
+    if using.is_none() && h.swing > 0. && moves.is_none()
         || host
             .local_item_in_use()
             .is_some_and(|s| Some(s.item()) != h.stack.map(|held| held.item()))
@@ -245,7 +250,9 @@ pub fn hand(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
     draw.push();
     // The animation already lifts the food. Applying the equip dip on the
     // first use tick briefly puts both the meal and its hand below the view.
-    if using.is_none() {
+    if let Some(moves) = moves {
+        draw.translate(moves.shift(using.is_some()));
+    } else if using.is_none() {
         draw.translate([0., -0.64 * h.equip, 0.]);
     }
     draw.push();
@@ -325,6 +332,13 @@ fn pickup(t: f32) -> Vec3f {
     [1.65 - 0.7 * close, 5.6 - 4.25 * close, 4.2 - 2.6 * close]
 }
 
+/// Bends an elbow a part of the way from where the body has it.
+fn bend_to(pose: &mut PlayerBodyPose, part: HumanoidPart, bend: f32, amount: f32) {
+    let (axis, angle) = pose.bend(part).unwrap_or_default();
+    let left = 1. - amount;
+    let _ = pose.set_bend(part, axis * left, angle * left + bend * amount);
+}
+
 fn gesture_body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     let Some((g, amount)) = offer::frame(e.player.partial) else {
         return;
@@ -361,7 +375,7 @@ fn gesture_body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     arm.y_rot += (yaw - arm.y_rot) * amount;
     arm.z_rot *= 1. - amount;
     let _ = e.pose.set(part, arm);
-    let _ = e.pose.set_bend(part, 0., bend * amount);
+    bend_to(e.pose, part, bend, amount);
 }
 
 pub fn body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
@@ -437,7 +451,7 @@ pub fn body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
         p.y_rot += (yaw - p.y_rot) * lift;
         p.z_rot *= 1. - lift;
         let _ = e.pose.set(part, p);
-        let _ = e.pose.set_bend(part, 0., bend * lift);
+        bend_to(e.pose, part, bend, lift);
     }
 }
 

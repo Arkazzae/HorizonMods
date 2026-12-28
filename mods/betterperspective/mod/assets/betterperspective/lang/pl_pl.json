@@ -1,7 +1,14 @@
 {
   "key.betterperspective.orbit": "Przytrzymaj, aby się rozejrzeć",
+  "key.betterperspective.inspect": "Obejrzyj trzymany przedmiot",
   "key.betterperspective.category": "Better Perspective",
   "setting.betterperspective.free": "Swobodna kamera w trzeciej osobie",
+  "setting.betterperspective.crosshair": "Celownik w trzeciej osobie",
+  "setting.betterperspective.shoulder": "Kamera w lewo lub w prawo (%)",
   "setting.betterperspective.sway": "Kołysanie kamery (%)",
+  "setting.betterperspective.hands": "Animacje rąk w pierwszej osobie",
+  "setting.betterperspective.body": "Animacje ciała w trzeciej osobie",
+  "setting.betterperspective.physics": "Bezwładność trzymanych przedmiotów (%)",
+  "setting.betterperspective.kick": "Szarpnięcie kamery przy ciosach (%)",
   "setting.betterperspective.meals": "Animacje jedzenia i picia"
 }

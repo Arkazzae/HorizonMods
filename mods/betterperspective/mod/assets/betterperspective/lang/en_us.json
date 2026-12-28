@@ -1,7 +1,14 @@
 {
   "key.betterperspective.orbit": "Hold for free look",
+  "key.betterperspective.inspect": "Inspect the held item",
   "key.betterperspective.category": "Better Perspective",
   "setting.betterperspective.free": "Free camera in third person",
+  "setting.betterperspective.crosshair": "Crosshair in third person",
+  "setting.betterperspective.shoulder": "Camera to the left or right (%)",
   "setting.betterperspective.sway": "Camera sway (%)",
+  "setting.betterperspective.hands": "Hand animations in first person",
+  "setting.betterperspective.body": "Body animations in third person",
+  "setting.betterperspective.physics": "Weight of held items (%)",
+  "setting.betterperspective.kick": "Camera kick on blows (%)",
   "setting.betterperspective.meals": "Food and drink animations"
 }
