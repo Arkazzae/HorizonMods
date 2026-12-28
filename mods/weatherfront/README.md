@@ -92,7 +92,7 @@ melting and block updates still apply.
 
 ## Build and test
 
-Use the [pinned Horizon mod CLI](../skyreach#build-on-linux) and Rust 1.99.1.
+Use the [pinned Horizon mod CLI](../../README.md#build-from-source) and Rust 1.99.1.
 From the repository root, run
 
 ```sh

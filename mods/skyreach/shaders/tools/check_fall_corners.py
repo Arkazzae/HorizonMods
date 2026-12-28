@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure a thick waterfall against the red walls in Skyreach's README."""
+"""Measure a thick waterfall against the red walls in Skyreach's TESTING.md."""
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median, quantiles

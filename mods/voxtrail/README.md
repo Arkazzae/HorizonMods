@@ -7,6 +7,8 @@ Adjust voice and world reverb independently in **H → Sound**.
 [Build the mod](#build-and-test)
 and follow the [installation steps](../../README.md#install) on the host and each player's client.
 
+![Voxtrail sound settings with separate voice and world reverb](../../docs/voxtrail.png)
+
 The mixer saves to `config/voxtrail/client.toml`. On the first run it imports
 the old `horizon-mod-data/voxtrail/voice.txt`, including mute, microphone and
 per-player volume. Edit the TOML file with the game closed. If the file cannot
@@ -75,13 +77,10 @@ Microphone tests do not supply speech.
 
 ## Build and test
 
-Use Rust 1.99.1 and the Horizon mod CLI at the revision in
-[horizon-mod.toml](mod/horizon-mod.toml). Linux builds need pkg-config and
+Use the [pinned Horizon tools](../../README.md#build-from-source). Linux builds need pkg-config and
 the ALSA development headers. Run from the repository root.
 
 ```sh
-rustup toolchain install 1.99.1 --profile minimal
-cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --rev 0342a42bd8279d6d5ba4b06ef6f3271b797f5667 cargo-horizon-mod
 tools/voxtrail test
 tools/voxtrail pack
 ```

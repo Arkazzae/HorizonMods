@@ -72,7 +72,7 @@ Six glass designs come in fixed panes and full blocks. Place them behind the cur
 Sneak and right-click an empty spruce chair with an empty hand to slide
 it under a table or pull it out. A regular right-click pulls it out before
 you sit. Leave a free cell behind older chairs already under a tabletop
-for their first move. The offline gallery supports Shift + right-click.
+for their first move.
 
 Click a sofa cushion to sit there. If occupied, another free seat is used.
 Right-click either row of a curtain or any edge of a dining or dinner table.
@@ -103,19 +103,18 @@ Minecraft’s bookshelf or chiseled bookshelf.
 
 ## Build and test
 
-Use Node.js 24 or newer, Python 3 and Bash. For the native mod, install Rust
-1.99.1 and the Horizon mod SDK tools for Minecraft 26.4.1 on
-`nightly-2026-12-25-0342a42`. Run the following from the repository root.
+Use Node.js 24+ and Python 3 for model archives. For the native mod, also
+install the [pinned Horizon tools](../../README.md#build-from-source).
+Run commands from the repository root.
 
 | Command | Result |
 | --- | --- |
-| `tools/christmasdecor models` | Generate and test the models, export the gallery and model ZIP without Rust |
-| `tools/christmasdecor test` | Generate the assets, build and check the Horizon archive, run the model and Rust tests |
-| `tools/christmasdecor pack` | Run all checks and write the three files below |
+| `tools/christmasdecor models` | Generate, test and export the models without Rust |
+| `tools/christmasdecor test` | Generate assets, build and check the archive, run model and Rust tests |
+| `tools/christmasdecor pack` | Run all checks and write both files below |
 
-- Copy `dist/christmasdecor.hmod` to the instance's `horizon-native-mods` folder, enable the mod and build native mods in the launcher.
-- Open `dist/christmasdecor.html` in a browser to rotate the models, try interactions and download individual JSON models and PNG textures. The gallery is in Polish and works offline.
-- Unzip `dist/christmasdecor-models.zip` to get the gallery and the `assets/christmasdecor` tree for editing. This ZIP contains the art and client definitions. Install the HMOD to register the blocks.
+- [Install](../../README.md#install) `dist/christmasdecor.hmod` to register the blocks.
+- Unzip `dist/christmasdecor-models.zip` to edit the JSON models, PNG textures and client definitions in `assets/christmasdecor`.
 
 ## Editing the collection
 

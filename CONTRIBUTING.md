@@ -1,23 +1,48 @@
-# Contributing to MinecraftMods
+# Contributing to HorizonMods
 
-Use English for code, commits and PR titles. Keep player text in both English
-and Polish. Run `git config --local core.hooksPath .githooks` after cloning.
+Use English for documentation, code, commits and PR titles. Keep player-facing
+text in both English and Polish. Follow the [build instructions](README.md#build-from-source)
+and enable the local commit hook after cloning.
 
-Use `type(scope): subject`, up to 72 characters, a lowercase verb and no final
-period. Use the mod name for the scope. For example, `fix(skyreach): dim lamps under water`.
-Keep one change per commit and include the regression test. Use your own identity.
-Leave tool signatures and generated-by lines out of commits and PRs.
+```sh
+git config --local core.hooksPath .githooks
+```
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `mods/<id>/mod/` | Rust code, the `horizon-mod.toml` manifest and game resources |
+| `mods/<id>/design/` | Source data, asset generators and model tests for mods that use them |
+| `shared/` | Sources used by several mods. Build scripts copy the required Rust files into each package. |
+| `tools/<id>` | Build and test commands for one mod |
+| `docs/` | Screenshots and supporting data for the guides |
+| `dist/` | Local build output ignored by Git |
 
 ## Before opening a PR
 
-- Say what changed for the player, how to reproduce it and what you tested.
-  For graphics, compare the same seed, position, time and graphics settings.
-- Give numbers for performance claims, including the hardware and resolution.
-  Mark anything you could not verify in the game.
-- Delete unused code, speculative options, wrapper layers with no second use,
-  placeholder text and comments that repeat the code. Explain a constraint once,
-  where someone changing the code needs to see it.
-- Keep generated files out of source control. Change the generator and test
-  the resulting package. Keep unrelated formatting out of the diff.
+- Edit the generator or its inputs. Check the mod's `.gitignore` for files
+  that the build replaces. Keep generated files and local previews out of Git.
 - Use the pinned Horizon SDK. Write shaders from scratch or work from the
   shaders in this repository. Leave third-party shader packs closed.
+- For a bug fix, test the behavior that failed. For generated assets, check
+  for problems such as missing textures or invalid UVs. Avoid hardcoding
+  catalog sizes, colors or the exact positions of decorative parts.
+- Run `tools/<id> pack` and `tools/<id> test` from the repository root for
+  each affected mod. Include consumers of changed shared files. See each
+  mod's README for extra checks.
+- Review `git status --short` and `git diff --check`. Remove unused code,
+  placeholder text and unrelated formatting. Explain constraints where
+  someone changing the code will need them.
+- Describe the player-visible change, how to reproduce it and what you tested.
+  Mark anything you could not verify in the game. For graphics, compare the
+  same seed, position, time and graphics settings. Include measurements,
+  hardware and resolution for performance claims.
+
+## Commits
+
+Keep one change and its regression test together. Use `type(scope): subject`,
+up to 72 characters, with the mod ID as the scope, a lowercase verb and no
+final period. For example, `fix(skyreach): dim lamps under water`.
+Use your own identity. Leave tool signatures and generated-by lines out of
+commits and PRs.

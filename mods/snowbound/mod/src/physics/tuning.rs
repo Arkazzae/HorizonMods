@@ -340,7 +340,7 @@ pub mod home {
     pub const BACK_OFF_SECONDS: f64 = 1.1;
 }
 
-/// Riding on real blocks (docs/HORIZON.md, section 4). Technical, not a matter of taste.
+/// Terrain thresholds used by the sled collision and slope checks.
 pub mod blocks {
     /// The highest step up from one column to the next that is still a slope. Higher ones are walls.
     pub const STEP_UP: f64 = 1.1;

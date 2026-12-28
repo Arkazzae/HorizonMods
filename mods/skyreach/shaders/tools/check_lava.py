@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track the descending crust in the front-view lava test in Skyreach's README."""
+"""Track the descending crust in the front-view lava test in Skyreach's TESTING.md."""
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median

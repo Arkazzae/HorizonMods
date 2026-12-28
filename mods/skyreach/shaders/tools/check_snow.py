@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the overhead snow field and the two-block bank in Skyreach's README."""
+"""Check the overhead snow field and the two-block bank in Skyreach's TESTING.md."""
 from argparse import ArgumentParser
 from pathlib import Path
 

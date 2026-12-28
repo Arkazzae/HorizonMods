@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check coloured light in the split glass room in the Skyreach README."""
+"""Check coloured light in the split glass room in the Skyreach test guide."""
 from argparse import ArgumentParser
 from pathlib import Path
 

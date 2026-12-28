@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the shaded side of the L-shaped room in the Skyreach README."""
+"""Check the shaded side of the L-shaped room in the Skyreach test guide."""
 from argparse import ArgumentParser
 from pathlib import Path
 

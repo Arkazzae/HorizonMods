@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the silhouette of the isolated lava stream in Skyreach's README."""
+"""Measure the silhouette of the isolated lava stream in Skyreach's TESTING.md."""
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median

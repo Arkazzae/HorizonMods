@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track two bands of falling water in the front view from Skyreach's README."""
+"""Track two bands of falling water in the front view from Skyreach's TESTING.md."""
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median

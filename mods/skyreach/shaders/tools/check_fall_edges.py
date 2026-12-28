@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the two waterfall close-ups described in Skyreach's README."""
+"""Check the two waterfall close-ups described in Skyreach's TESTING.md."""
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median

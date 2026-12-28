@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure flashes in the stationary side view described in Skyreach's README."""
+"""Measure flashes in the stationary side view described in Skyreach's TESTING.md."""
 from argparse import ArgumentParser
 from pathlib import Path
 from statistics import median

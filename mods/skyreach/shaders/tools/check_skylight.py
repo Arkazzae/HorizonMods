@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure daylight in the underground stone passage in the Skyreach README."""
+"""Measure daylight in the underground stone passage in the Skyreach test guide."""
 from argparse import ArgumentParser
 from pathlib import Path
 

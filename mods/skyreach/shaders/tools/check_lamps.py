@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure a fixed camera's view of the white concrete room in the Skyreach README."""
+"""Measure a fixed camera's view of the white concrete room in the Skyreach test guide."""
 from argparse import ArgumentParser
 from pathlib import Path
 

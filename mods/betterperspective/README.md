@@ -72,10 +72,7 @@ tools/betterperspective test
 tools/betterperspective pack
 ```
 
-The build reads the shared food designs directly. It samples the browser
+The build reads the shared food designs directly. It samples the motion
 curves into 61 poses per item and generates standalone models and textures.
-Both commands check the archive and run the Rust tests. The second copies
+Both tool scripts check the archive and run the Rust tests. The pack command copies
 the package to `dist/betterperspective.hmod`. Install on the client only.
-
-[Build the side-by-side preview](../christmasfestivities#build-the-preview)
-to compare motion in the browser.

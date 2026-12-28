@@ -5,6 +5,8 @@ A client-side label for the block or mob under your crosshair.
 and follow the [installation steps](../../README.md#install). Only the player
 using the label needs Sightline.
 
+![A bee above a cherry grove with its name, health and ID](../../docs/sightline.png)
+
 ## Customize the label
 
 Open **Options → Mods → Sightline → Config**. Pick a frame, a fading ribbon,
@@ -57,11 +59,9 @@ entity minecraft:cow show
 
 ## Build and test
 
-Run from the repository root. Packaging downloads the pinned Horizon SDK.
+Install the [pinned Horizon tools](../../README.md#build-from-source) and run from the repository root.
 
 ```sh
-rustup toolchain install 1.99.1 --profile minimal
-cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --rev 0342a42bd8279d6d5ba4b06ef6f3271b797f5667 cargo-horizon-mod
 tools/sightline pack
 tools/sightline test
 ```

@@ -28,16 +28,16 @@ Sneak with either weapon to aim. Creative players can shoot without ammunition.
 
 ## Build and test
 
-Use Node.js 24 or newer and the repository's pinned Horizon toolchain. From the repository root run
+Use Node.js 24+ and the [pinned Horizon tools](../../README.md#build-from-source).
+Run these commands from the repository root.
 
 ```sh
-npm ci --prefix mods/toysandgadgets
 tools/toysandgadgets pack
+tools/toysandgadgets test
 ```
 
-This tests the models and physics, checks the native package and writes
-`dist/toysandgadgets.hmod` and `dist/toysandgadgets.html`. Open the HTML directly.
-Drag to orbit, scroll to zoom, right-click or press Space to play, and use the arrow keys to switch items.
+Both commands test the models and physics and check the native package.
+The pack command writes `dist/toysandgadgets.hmod`.
 
 The six handheld tools, their textures and sound effects come from MerryChristmasCraft.
 The wearable models and inventory pairs share the geometry in `design/boots.mjs`.

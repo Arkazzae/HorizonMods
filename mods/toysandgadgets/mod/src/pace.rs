@@ -1,4 +1,4 @@
-//! How often a client tells the server what goes on (docs/HORIZON.md).
+//! Rate limits for client updates sent to the server.
 //!
 //! The pinned engine takes one message of the mod a tick from each player, all channels together, and lets the others
 //! wait. Whoever speaks every tick is heard later and later, and so is everything else they do.

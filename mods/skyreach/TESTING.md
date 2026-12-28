@@ -1,0 +1,1364 @@
+# Skyreach visual regression tests
+
+Run [the automated tests](README.md#build-on-linux) first. Use a disposable
+world for the scenes below. Several commands replace large areas of terrain.
+Run shell commands from the repository root unless a scene says otherwise.
+
+- [Coast and ice](#test-scene), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
+- [Clouds](#clouds-through-openings), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
+- [Lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
+- [Stained glass](#stained-glass), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
+
+## Test scene
+
+On seed 24, look west from 928, 71, -388 at time 11800 for the coast in the
+README. For the ice test, put ice, packed ice and blue ice side by side under
+an open sky. Cracks and snow should cross both joins. For LOD, compare clear
+weather with a thunderstorm in a snowy biome after 11 seconds.
+
+For sheltered ice, extend a roof over half of the same three strips. Move
+under the roof and check that the cracks stay in place as the snow fades.
+
+For waterfalls, let an 11-block-wide sheet fall 18 blocks into a pool. View
+it from 20 blocks away and then from the side. Check that the pool stays
+visible through the moving strands and that foam spreads outside the sheet.
+Look down across the top corner and check that each strand continues over
+the lip. Follow it into the pool and check for straight lines in the foam.
+Repeat with a two-block drop. It should have little spray. Look away and
+back again to check that old patches of foam do not linger.
+
+View a lava stream from the front and from above. The folds should move
+downhill and continue into the pool. Check both faces of an outside
+corner, then watch the crust turn on the level surface. Place magma blocks
+and a campfire nearby to check that neither takes on the flowing pattern.
+
+### Snow banks
+
+Use a disposable Overworld on seed 24 with the native mod, the default pack
+settings and a hidden HUD. Set clear weather, freeze time and use spectator
+mode. Stand at (0.5, 172, -5.5) and let the chunks load. These commands
+replace blocks in the test area.
+
+```mcfunction
+time set 9950
+fill -23 169 -19 23 171 24 minecraft:snow_block
+fill -16 172 -14 16 178 19 minecraft:air
+```
+
+Capture 1728 × 972 screenshots with a vertical field of view of 70. Save
+`top.png` at camera pose `0.5 176 -4.5 0 90` and `shift.png` at
+`1 176 -4.5 0 90`. The detail should follow the ground during the move.
+
+```mcfunction
+time set 10000
+fill -14 171 -14 14 171 19 minecraft:grass_block
+fill -1 172 0 0 172 0 minecraft:snow_block
+```
+
+Set the camera to `0 175 -4 0 32`. Save `pair.png`, run
+`setblock 0 172 0 minecraft:air`, wait two seconds and save `single.png`.
+The original pair crosses a section boundary. The remaining block should
+have a rounded skirt fading into grass on the newly exposed side.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_snow.py /path/to/screenshots
+```
+
+Repeat with RT on and off. Check the same edge on planks, stone, a top
+slab and glass. Look at a path and a bottom slab from the side to check
+that the snow meets the lower surface without a gap.
+Put one, three, five and seven layers in adjacent rows and
+look along the steps with a lantern at one end. Check for holes at corners
+and lighting seams across the banks.
+
+On unmodified terrain at time 3510, look from
+`-184.635 69.30 -225.417 -54.45 30.15`. Thin snow on grass should cover
+the dirt between ledges and wrap around grass tufts. Look from
+`-181 68.65 -229 -19 10` to check for gaps along the slope at eye level.
+These banks change the surface mesh only. The original blocks still
+determine where players can walk.
+
+Check the side profile across the section boundary at Y 176. Run these
+commands in order, waiting for the terrain to update after each one.
+
+```mcfunction
+fill -12 172 -11 11 182 10 minecraft:air
+fill -12 172 -11 11 173 10 minecraft:snow_block
+fill -3 174 0 2 174 6 minecraft:snow_block
+fill -3 175 1 2 175 6 minecraft:snow_block
+fill -3 176 2 2 176 6 minecraft:snow_block
+fill -3 177 3 2 177 6 minecraft:snow_block
+```
+
+Look from `7.5 177.25 -2 55 14`. The shoulder should meet the uphill
+slope without a horizontal seam. Remove the top row and check that the
+lower half updates too. Then test stairs from `4.5 173.5 -2 53 15`.
+
+```mcfunction
+fill -12 172 -11 11 182 10 minecraft:air
+fill -6 171 -4 6 171 9 minecraft:spruce_planks
+fill -4 172 0 3 172 0 minecraft:oak_stairs[facing=south]
+fill -4 172 1 3 172 4 minecraft:snow_block
+```
+
+Both treads should catch snow. Clear the last fill with air and check
+that both treads are bare again.
+
+### Dimension changes
+
+Use a disposable local world on seed 24, spectator mode, clear weather,
+a fixed clock, hidden HUD, default shaders, eight render chunks and
+automatic distant terrain. Create a test datapack with three flat worlds
+in `data/skytest/dimension/`. Use this definition for `plain.json`.
+For `the_nether.json` and `the_end.json`, change only the type to
+`minecraft:the_nether` and `minecraft:the_end`, respectively.
+
+```json
+{
+  "type": "minecraft:overworld",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:plains",
+      "layers": [
+        {"block": "minecraft:bedrock", "height": 1},
+        {"block": "minecraft:stone", "height": 115},
+        {"block": "minecraft:gold_block", "height": 1}
+      ],
+      "lakes": false, "features": false, "structure_overrides": []
+    }
+  }
+}
+```
+
+Visit each row with `execute in <dimension> run tp @s <x> <y> 0 0 18`.
+Wait for the distant tiles to load. Save `horizon-ctl status` as
+`<scene>-lod.json`. For the last four rows also capture `<scene>-day.png`
+at time 6000 and `<scene>-night.png` at 18000. Allow at least two seconds
+after each time change.
+
+| Scene | Dimension | X | Y |
+| --- | --- | ---: | ---: |
+| end | minecraft:the_end | 0 | 94 |
+| nether | minecraft:the_nether | 32 | 62 |
+| islands | minecraft:the_end | 1536 | 108 |
+| plain | skytest:plain | 0 | 98 |
+| void | skytest:the_end | 0 | 145 |
+| roof | skytest:the_nether | 0 | 145 |
+| back | minecraft:overworld | 300 | 120 |
+
+At the end, nether and plain stops, build the [corner test room](#light-around-a-corner)
+at midnight with the same camera. Capture `<scene>-dark.png` before
+placing the lamp. Use a soul lantern for `<scene>-sealed.png` and
+`<scene>-turn.png`. Remove the room and release the camera before moving on.
+
+Run `python3 mods/skyreach/shaders/tools/check_dimensions.py /path/to/shots`
+for each ray tracing setting. Check that the outer islands continue past
+the normal chunk boundary and that the Overworld sky returns after the
+last teleport.
+
+### Clouds through openings
+
+Use the Overworld on seed 24 at noon with a fixed clock, clear weather,
+default Skyreach settings and no Weatherfront. Hide the HUD, use spectator
+mode and keep the game above 60 FPS. In a disposable world, teleport to
+`0.5 152 0.5`, wait for the chunks and build the room.
+
+```mcfunction
+fill -7 149 -7 7 160 7 white_concrete
+fill -6 150 -6 6 159 6 air
+setblock 0 150 2 lantern
+```
+
+Set `horizon-ctl camera pose 0.5 153.5 0.5 0 -25 --fov 70` and enable
+`horizon-ctl gpu-passes detail`. At each step below wait two seconds,
+capture `<scene>.png` and save three consecutive `horizon-ctl bench 2 raw`
+results as `<scene>0.json` through `<scene>2.json`.
+
+| Scene | Change |
+| --- | --- |
+| room | Leave the wall intact |
+| glass | `fill -3 154 7 3 158 7 glass` |
+| hole | Replace the glass with white concrete, then `setblock 0 156 7 air` |
+
+For a second series, open the whole window, face yaw 180 for two seconds
+and turn back. Capture `return.png` after 120 ms and `settled.png` a second
+later. Close the window, wait two seconds, then open the single hole again.
+Repeat the pair as `hole-fast.png` and `hole.png`. Seal the hole and set
+pitch to -84. After two seconds, run `fill -3 160 -3 3 160 3 air` and take
+the same pair as `above-fast.png` and `above.png`.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_cloud_view.py /path/to/timings --reveal /path/to/second-series
+```
+
+Repeat with RT on and off. The test compares the cloud pass at the same
+camera pose, then checks the exposed sky while the camera and lighting settle.
+Cloud cover changes even when the day clock is stopped.
+
+To check the first visible frame, seal the wall and set pitch to -10.
+Start a held 76-frame export at 640×360 and 60 FPS. Step one frame at
+a time. Before frame 18 (counting from zero), run
+`fill -3 152 7 3 158 7 air`. Before frame 42 turn to yaw 180. Return to
+yaw 0 before frame 60. Pass the export directory to the same script
+with `--frames`. The distant horizon should be bright as soon as the
+wall disappears, even while the camera is still in shade.
+
+The same export also checks the clouds after the turn. Use a sky with
+visible cloud shapes inside the window. The test compares fine grain
+against broader cloud contrast in frame 40 and frames 60 through 75.
+The sky pass reads the cloud buffer four times per pixel for the first
+four frames after a camera cut. The sampling area shrinks as new frames
+arrive. The window frame and terrain stay outside that filter.
+
+### Clouds behind a partial roof
+
+Use the same settings, teleport to `0 172 -5` and set
+`horizon-ctl camera pose 0.5 174 -5 0 -20 --fov 70`. This puts the camera
+below the clear weather cloud layer but above the bottom of storm clouds.
+Build a second room and collect screenshots and timings as above.
+
+```mcfunction
+fill -7 170 -7 7 177 9 white_concrete
+fill -6 171 -6 6 176 7 air
+fill -7 178 -7 7 179 9 air
+```
+
+| Scene | Change |
+| --- | --- |
+| high | Leave the roof intact |
+| gate | Set `-2 177 1` through `2 177 5` to red stained glass and the layer immediately above to `oak_fence_gate[facing=north,open=false]` |
+| split | Remove the gates, restore the concrete and cut two openings with `fill -5 175 8 -4 176 9 air` and `fill 4 175 8 5 176 9 air` |
+
+Turn to yaw 180 for a second and return. Capture `split-fast.png` after
+120 ms and `split-return.png` a second later. Run
+`fill -7 170 -7 7 179 9 air` and measure the `exposed` view. Pass this
+series to `check_cloud_view.py --high /path/to/second-room` with RT on
+and off. Both openings should show sky immediately. With a steady camera,
+only the regions around openings need fresh clouds every frame. Moving
+the camera or entering the cloud layer restores full updates.
+
+### Spray regression
+
+In a disposable test world on seed 24, use a pool with its top water blocks
+at Y 145. Put stone at (64, 163, 43) through (76, 163, 44), then place an
+11-block row of water at (65, 164, 43) through (75, 164, 43). Wait for the
+sheet to reach the pool. Use clear weather, time 3000, the default pack
+settings and a spectator with the default field of view.
+
+Run these commands against the offscreen test instance. Keep the camera
+still during export. The check needs Pillow and the directory printed by
+Horizon. It measures the change in mean brightness between frames in the
+spray region. Also watch the clip to confirm the plume is visible.
+
+```sh
+horizon-ctl command 'tp @s 83 150 30 43 9'
+horizon-ctl export start spray --size 1280x720 --fps 30 --frames 150
+python3 mods/skyreach/shaders/tools/check_spray.py /path/to/exports/spray
+```
+
+For the front view, place the camera at `70.5 153 23 0 -5` with a vertical
+field of view of 70. Keep the same pool, time and pack settings. Wait for
+each export to finish before checking it. The script tracks the vertical
+motion of the strands in two bands. They should move faster near the pool.
+
+```sh
+horizon-ctl camera pose 70.5 153 23 0 -5 --fov 70
+horizon-ctl export start drop --size 1280x720 --fps 30 --frames 48
+python3 mods/skyreach/shaders/tools/check_waterfall.py /path/to/exports/drop
+```
+
+Take two 1728 × 972 screenshots of the same fall. Let the view settle
+after each camera move. Check that the current hides the stone ledge
+and the foam flows into the pool without a dark seam. Solid banks
+should still shade the water.
+
+```sh
+horizon-ctl camera pose 70.5 162 36 0 -1 --fov 70
+horizon-ctl screenshot /tmp/crest.png
+horizon-ctl camera pose 73.5 147.2 38.5 21 6 --fov 70
+horizon-ctl screenshot /tmp/pool.png
+python3 mods/skyreach/shaders/tools/check_fall_edges.py /tmp/crest.png /tmp/pool.png
+```
+
+At the second position, watch the spray rise from the pool and fall
+back into the foam. Repeat with a two-block drop to check that the
+spray disappears. Look from `81 154 38 53 0` to check the free end.
+Its outline should move while the rest of the sheet stays connected.
+
+### Thick waterfall regression
+
+Use the pool, seed and lighting from the spray test. Replace the thin
+sheet with a five-by-three fall. The stone rim keeps the sources from
+spreading sideways. The red walls make the outline easy to measure.
+
+```mcfunction
+fill 57 146 33 83 167 55 minecraft:air
+fill 67 164 40 73 164 44 minecraft:stone
+fill 68 146 41 72 163 43 minecraft:water[level=8]
+fill 68 164 41 72 164 43 minecraft:water
+fill 45 146 57 84 170 57 minecraft:red_concrete
+fill 45 146 18 45 170 56 minecraft:red_concrete
+```
+
+Check for 15 water blocks at Y 154. Let the view settle after moving
+the camera, then take a 1728 × 972 screenshot.
+
+```sh
+horizon-ctl blocks 66 154 39 74 154 45
+horizon-ctl camera pose 78.5 154 34.5 45 0 --fov 70
+horizon-ctl screenshot /tmp/corners.png
+horizon-ctl command 'fill 67 146 41 67 164 43 minecraft:stone'
+horizon-ctl screenshot /tmp/bank.png
+python3 mods/skyreach/shaders/tools/check_fall_corners.py /tmp/corners.png /tmp/bank.png
+```
+
+The right edge should meet the stone without a red gap. The left
+edge should keep moving. Orbit the fall from yaw 18 to 88 with
+lava in the pool and column. Watch for flashes along either edge.
+
+### Lava flow regression
+
+On the same disposable seed, set clear weather and time 3000. Use the
+default field of view in spectator mode. The fill commands replace blocks
+in the test area. Stand at the camera position first to load the chunks.
+
+```mcfunction
+tp @s 125 150 20 0 7
+fill 105 141 11 145 145 64 minecraft:stone
+fill 106 144 12 144 145 63 minecraft:lava
+fill 118 146 41 132 156 43 minecraft:obsidian
+fill 119 146 40 131 156 40 minecraft:lava
+fill 119 157 41 131 157 41 minecraft:lava
+```
+
+Wait for the pool to settle. Export with the camera still and pass the
+completed export directory to the check. It uses Pillow to measure how
+far the crust travels in one second. Frozen, reversed or fast-moving
+patterns fail the test.
+
+```sh
+horizon-ctl export start visco --size 1280x720 --fps 30 --frames 120
+python3 mods/skyreach/shaders/tools/check_lava.py /path/to/exports/visco
+```
+
+Look from `131 159 36 39 22`, then `125.5 158.6 35 0 14`. Follow
+the folds across the short vertical step at the lip. Turn the camera
+slowly and check that the step stays blended near both screen edges.
+
+To check a single stream, replace the wide fall with one source above a
+column of falling lava. A stack of sources spreads sideways and invalidates
+this test. Check that the middle of the stream is one block wide in the
+world and that both sides curve in the picture.
+
+```mcfunction
+fill 117 146 33 133 165 45 minecraft:air
+fill 125 146 40 125 158 40 minecraft:lava[level=8]
+fill 125 159 40 125 159 40 minecraft:lava
+```
+
+```sh
+horizon-ctl camera pose 129 154 35 34 8 --fov 70
+horizon-ctl blocks 124 152 39 126 152 41
+horizon-ctl export start thread --size 1280x720 --fps 30 --frames 90
+python3 mods/skyreach/shaders/tools/check_jet.py /path/to/exports/thread
+```
+
+### Lava landing regression
+
+Use the same spectator settings and a 1728 × 972 viewport. Start with
+a single column over a lake. The stone rim keeps the source in place.
+
+```mcfunction
+tp @s 70 150 30
+fill 57 146 33 83 167 55 minecraft:air
+fill 50 141 12 90 145 65 minecraft:stone
+fill 51 144 13 89 145 64 minecraft:lava
+fill 69 164 41 71 164 43 minecraft:stone
+fill 70 146 42 70 163 42 minecraft:lava[level=8]
+fill 70 164 42 70 164 42 minecraft:lava
+```
+
+Look for folds spreading away from the column. Replace the lake with
+stone, then allow at least seven seconds for the lava to spread before
+taking the next two screenshots. Let each camera pose settle first.
+
+```sh
+horizon-ctl camera pose 74 148 39 45 19 --fov 70
+horizon-ctl screenshot /tmp/jet.png
+horizon-ctl command 'fill 51 144 13 89 145 64 minecraft:stone'
+sleep 7
+horizon-ctl screenshot /tmp/ground.png
+horizon-ctl camera pose 70.5 152 40.5 0 73 --fov 70
+horizon-ctl screenshot /tmp/overhead.png
+python3 mods/skyreach/shaders/tools/check_lava_pool.py /tmp/jet.png /tmp/ground.png /tmp/overhead.png
+```
+
+### Enclosed pool regression
+
+Use seed 24 with the default shader settings, clear weather, a fixed clock,
+the HUD hidden and spectator mode. These commands replace blocks in the
+test area. Wait for the chunks to load after the first teleport.
+
+```mcfunction
+tp @s 0 151 -10
+gamerule minecraft:advance_time false
+gamerule minecraft:random_tick_speed 0
+weather clear
+time set 6000
+fillbiome -16 140 -16 15 163 15 minecraft:plains
+fill -15 140 -15 15 157 15 minecraft:stone hollow
+fill -14 141 -14 14 146 14 minecraft:water
+fill -14 146 -14 14 146 -9 minecraft:stone
+fill -6 141 0 -6 151 0 minecraft:quartz_pillar
+fill 6 141 0 6 151 0 minecraft:quartz_pillar
+fill -4 141 4 4 143 7 minecraft:quartz_block
+fill -4 147 12 4 151 12 minecraft:quartz_block
+```
+
+Save one screenshot per row with `horizon-ctl screenshot`. Allow at least
+three seconds for exposure and fog to settle after each change.
+
+| File | Time | Camera command |
+| --- | --- | --- |
+| `sealed.png` | 6000 | `tp @s 0 147 -11 0 12` |
+| `under.png` | 6000 | `tp @s 0 142 -7 0 0` |
+| `nightunder.png` | 18000 | Same underwater position |
+| `night.png` | 18000 | `tp @s 0 147 -11 0 12` |
+| `dayunder.png` | 6000 | `tp @s 0 142 -7 0 0` after removing the roof |
+
+Remove the roof with `fill -14 157 -14 14 157 14 minecraft:air`.
+Run `python3 mods/skyreach/shaders/tools/check_pool.py /path/to/shots`
+with Pillow installed. A closed room should look alike at noon and midnight.
+The last shot checks that sunlight still reaches open water.
+
+### Lamp regression
+
+Use a disposable world on seed 24, the default shader settings, ray tracing
+on and the HUD hidden. Stand inside the test area. These commands replace
+the blocks in it. Set the camera with
+`horizon-ctl camera pose 0.5 174 -5.5 0 7 --fov 70`.
+
+```mcfunction
+gamerule minecraft:advance_time false
+time set 18000
+fill -7 170 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill -6 171 8 6 176 10 minecraft:air
+fill -1 173 5 1 175 7 minecraft:air
+fill -1 173 8 1 175 8 minecraft:sea_lantern
+```
+
+Wait three seconds. Capture `panel.png` and `repeat.png` a third of a second
+apart without moving. Close the window and add a glass partition.
+
+```mcfunction
+fill -1 173 5 1 175 7 minecraft:white_concrete
+fill 5 171 -6 5 176 4 minecraft:tinted_glass
+setblock 1 171 1 minecraft:redstone_torch
+```
+
+1. Capture `off.png` with only the redstone torch in the room.
+2. Run `fill 6 173 -1 6 174 1 minecraft:sea_lantern`. Wait three seconds
+   and capture `tinted.png`. The white wall should stay dark.
+3. Remove the torch and run `fill 5 171 -6 5 176 4 minecraft:glass`. Wait three seconds and
+   capture `clear.png`. The wall should brighten.
+
+Run `python3 mods/skyreach/shaders/tools/check_lamps.py /path/to/shots`.
+Repeat without RT. Turn **Coloured lamps** down to zero and check that
+**Light from the lamps' side** still changes the shading around the torch.
+
+For entity lighting, stand beside a soul lantern with a spider in an
+enclosed room. Compare the same camera at times 3000, 6000, 9000 and
+18000. The spider's eyes should glow throughout. The lantern should light
+the same side of your hand at every hour. Repeat under a clear sky to
+check the shadow edge at noon.
+
+### Lamps behind a pool wall
+
+On the same disposable seed with time fixed at 18000 and the HUD hidden,
+set the camera with `horizon-ctl camera pose 0.5 174 -5.5 0 20 --fov 70`.
+Build a pool with one dry block for a redstone torch.
+
+```mcfunction
+fill -7 169 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill 5 171 -6 5 176 4 minecraft:white_concrete
+fill -5 170 -4 4 170 3 minecraft:water
+setblock 1 170 1 minecraft:white_concrete
+setblock 1 171 1 minecraft:redstone_torch
+```
+
+Save `wet-torch.png`, then run each row in order and save `wet-<name>.png`.
+Wait three seconds after each change. The lamps should only light the
+pool through ordinary glass.
+
+| Name | Command |
+| --- | --- |
+| six | `fill 6 173 -1 6 174 1 minecraft:sea_lantern` |
+| twelve | `fill 6 172 -1 6 175 1 minecraft:sea_lantern` |
+| twenty | `fill 6 172 -2 6 175 2 minecraft:sea_lantern` |
+| panel | `fill 6 172 -3 6 175 2 minecraft:sea_lantern` |
+| tint | `fill 5 171 -6 5 176 4 minecraft:tinted_glass` |
+| glass | `fill 5 171 -6 5 176 4 minecraft:glass` |
+
+Rebuild the room with white concrete in place of water. Repeat with
+`dry-` in place of `wet-`, including `dry-torch.png`. Run
+`python3 mods/skyreach/shaders/tools/check_partition.py /path/to/shots`.
+Repeat with ray tracing off.
+
+Look at the bottom of the back wall and the water in front of the torch.
+The red light should reach the left corner and fade smoothly. A soft
+shadow under the island is expected with ray tracing. The check measures
+the red channel minus green in the corner and along two strips, so a sharp
+edge cannot hide in the average colour of the whole pool.
+
+To compare the same wave phases, rebuild the wet room above. Keep
+temporal smoothing on. After three seconds, record the torch alone.
+
+```sh
+horizon-ctl export start torch --size 640x360 --fps 30 --frames 210
+```
+
+After the export finishes, apply the `twelve` command, wait three seconds
+and export again with `twelve` as the name. Repeat for `panel` and `tint`
+in that order. Run
+`python3 mods/skyreach/shaders/tools/check_pool_shadow.py /path/to/exports --rt`.
+Repeat without `--rt` on a separate set of exports with ray tracing off.
+The check skips the first second, compares the wall and the shadow at
+matching times, and measures the penumbra. A missing shadow fails the
+traced check even if every frame looks the same.
+
+### Redstone torches behind a fence
+
+Keep the pool camera, midnight and the hidden HUD. Set the output to
+1728×972. Start with a dry room.
+
+```mcfunction
+fill -7 169 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill -3 172 6 2 175 6 minecraft:air
+```
+
+For each scene, clear the previous torches with
+`fill -5 171 1 5 171 1 minecraft:air`. Place redstone torches at
+`(x, 171, 1)` and fill from `(-5, 171, 0)` to `(5, 171, 0)` with the
+block in the last column.
+
+| Scene | Torch x coordinates | Block |
+| --- | --- | --- |
+| pair | −2, 2 | air |
+| five | −4, −2, 0, 2, 4 | air |
+| bars | −4, −2, 0, 2, 4 | iron_bars |
+| oak | −4, −2, 0, 2, 4 | oak_fence |
+| single | 0 | oak_fence |
+
+Wait two seconds. Take two screenshots a quarter second apart, e.g.
+`oak0.png` and `oak1.png`. Run `fill -3 172 6 2 175 6 minecraft:sea_lantern`
+behind the wall and repeat for `oakP0.png` and `oakP1.png`. Replace the
+panel with air before the next scene. Run
+`python3 mods/skyreach/shaders/tools/check_torch_row.py /path/to/shots`
+on each set, with ray tracing on and off. Check for stripes where the
+lights meet and a circular edge across the shadow of the fence.
+
+### Moving past redstone torches
+
+With temporal smoothing enabled, nearby groups of unobstructed redstone
+torches use at most two shadow rays per flame. Single torches and groups
+behind partial blocks keep their previous sampling budget. Check that the
+floor stays lit as the camera crosses the light grid and that a mob can
+still cast a shadow.
+
+Use the same dry room at midnight with the panel off. Enable entity
+shadows. Start with the five torches from the `five` scene above.
+
+| Scene | Change from the previous scene |
+| --- | --- |
+| open | Leave the space in front of the torches empty. |
+| half | `fill -5 171 0 0 171 0 minecraft:oak_fence` |
+| crowd | Replace the fence with air and summon the pig below. |
+| entity | Keep the pig and only the centre torch at x = 0. |
+
+```mcfunction
+summon minecraft:pig 0.5 171 -0.5 {NoAI:1b,Silent:1b,Tags:["skyreach_sample"]}
+```
+
+Run the check after each change, replacing `SCENE` with the row name.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_torch_motion.py SCENE --socket /path/to/ctl.sock --rt
+```
+
+The check records 180 frames at 640×360. It compares floor brightness
+at rest and at matching positions on the return trip. With ray tracing,
+`entity` and `crowd` also compare the shadows of the pig's legs with the
+surrounding floor. Omit `--rt` when testing without ray tracing. To replay a recording,
+replace `--socket /path/to/ctl.sock` with `--export /path/to/frames`.
+
+### Steady lights and flames
+
+Use the pool camera at midnight. Reset the room and put a single light
+on the dry floor.
+
+```mcfunction
+fill -7 169 -7 7 179 11 minecraft:white_concrete
+fill -6 171 -6 6 176 4 minecraft:air
+fill 5 171 -6 5 176 4 minecraft:white_concrete
+setblock 1 171 1 minecraft:sea_lantern
+```
+
+With **Light from the lamps' side** on and **Less flashing** off, wait
+three seconds and run
+`horizon-ctl export start sea_lantern --size 640x360 --fps 30 --frames 324`.
+After each export finishes, replace the light and repeat with the block
+name as the export name. Use `glowstone`, `redstone_torch`, `torch` and
+`soul_lantern`. Run
+`python3 mods/skyreach/shaders/tools/check_lamp_pulse.py /path/to/exports`.
+Repeat with ray tracing on.
+
+The first three sources should hold steady. With a torch or soul lantern,
+the left wall and floor should brighten together. Each flame has a phase
+based on its block position. Nearby flames contribute in proportion to
+the light that gets past obstacles. Outside the local grid the light
+stays steady. Regular lanterns share a material with glowstone and lit
+redstone lamps, so they also stay steady.
+
+### Walking between two lamps
+
+In an empty part of the same test world, turn ray tracing off and keep
+**Coloured lamps** and **Light from the lamps' side** at their defaults.
+Use a 16:9 view. These commands replace blocks in the room.
+
+```mcfunction
+tp @s 8 172 0
+time set 18000
+fill -4 170 -14 22 179 15 minecraft:white_concrete
+fill -3 171 -13 21 178 14 minecraft:air
+setblock 15 171 -8 minecraft:soul_lantern
+setblock 15 171 8 minecraft:lantern
+```
+
+The two lamps are exactly 16 blocks apart. The old shader stored only
+one of them and switched the colour of the whole wall at Z 0.5.
+Capture a short crossing and return after the light has settled.
+
+```sh
+mkdir -p midpoint
+for step in 0 1 2; do
+    z=0.4
+    if [ "$step" = 1 ]; then z=0.6; fi
+    horizon-ctl camera pose 0.5 173 "$z" -90 4 --fov 70
+    sleep 3
+    horizon-ctl screenshot "$PWD/midpoint/frame_$step.png"
+done
+python3 mods/skyreach/shaders/tools/check_lamp_motion.py midpoint
+```
+
+Repeat with ray tracing on. For a continuous pass, use the same check
+on a Horizon export taken while moving from Z 0 to 1 and back in
+0.025-block steps. Use `--skip N` to omit the first N frames of warm-up.
+
+### Turning past lamps
+
+Use a fresh disposable world on seed 24, spectator mode, clear weather,
+a fixed clock at midnight and default Skyreach settings. Start Horizon
+offscreen with a control socket. These commands replace blocks in the
+test area. Wait for the chunks to load after teleporting.
+
+```mcfunction
+tp @s 2 172 1
+fill -5 170 -4 12 177 15 minecraft:white_concrete
+fill -4 171 -3 11 176 12 minecraft:air
+setblock 0 171 8 minecraft:soul_lantern
+setblock 3 171 8 minecraft:lantern
+```
+
+With Pillow installed and `horizon-ctl` on PATH, run the following command.
+The camera turns until only one lantern is visible, then turns back.
+Both lamps share a four-block cell. Watch for a sudden change on the wall.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_lamp_turn.py pair --socket /path/to/ctl.sock
+```
+
+Add one redstone torch at a time. Run the same turn after each command,
+using `three` and then `four` in place of `pair`. Add `--rt` for all three
+recordings with ray tracing on.
+
+```mcfunction
+setblock -2 171 4 minecraft:redstone_torch
+setblock -3 171 4 minecraft:redstone_torch
+```
+
+Watch the right wall as the torch tips enter the frame. With ray
+tracing on, the blue shadow should stay smooth even when a dim torch
+uses a ray that would have sampled the warm lantern.
+
+With ray tracing off, check that the wall keeps its colour on the
+return turn. A torch can match the block light at the wall even when
+brighter lamps reach it diagonally. Skyreach compares the torch with
+the light that gets past nearby obstacles. The test follows a patch at
+(-4, 172.5, 6) from 14° to 43° and compares it at each matching angle.
+
+To test **Lamp shadows** on **High**, keep both torches, add two
+more at the back and run the turn with `six --rt`. Use `six` without
+`--rt` to check the same scene with ray tracing off.
+
+```mcfunction
+setblock -2 171 12 minecraft:redstone_torch
+setblock -3 171 12 minecraft:redstone_torch
+```
+
+Return to default settings. Replace the room with a row of three lamps
+and two more by the far wall.
+
+```mcfunction
+tp @s 11 172 0
+fill -3 170 -21 34 179 21 minecraft:white_concrete
+fill -2 171 -20 33 178 20 minecraft:air
+setblock 28 171 -6 minecraft:soul_lantern
+setblock 28 171 6 minecraft:lantern
+setblock 12 171 -16 minecraft:lantern
+setblock 12 171 0 minecraft:lantern
+setblock 12 171 16 minecraft:lantern
+```
+
+```sh
+python3 mods/skyreach/shaders/tools/check_lamp_turn.py row --socket /path/to/ctl.sock
+```
+
+Watch the ceiling above the right lamp on both passes. The light should
+already reach it when the lantern first enters the frame. In the smaller
+room the two colours should blend across the ceiling and rear wall.
+When looking straight down the larger room, check the ceiling between
+the centre and right lanterns. A diagonal dark line can stay put even
+when the light is steady. The row test compares that strip with the
+ceiling on either side of it on both passes.
+
+The checks compare the ceiling, wall and floor at the same camera angle
+on the outward and return turns. They also track the far wall at 30 fps.
+The pair test measures the change in red minus blue over ten pixels
+across the two pools of light. Use `--export /path/to/frames` in place
+of `--socket` to recheck a recording. Repeat with ray tracing on.
+
+For the traced pair, add `--rt` to the check. The soul lantern partly
+blocks the warm light. Follow the lower right wall as it enters the
+frame. The shadow should stay blue without a scatter of bright dots.
+The check follows the same patch through both turns and measures noise
+in the red channel, where the warm light makes the largest difference.
+It also checks the shadow on the floor behind the soul lantern so losing
+the shadow cannot pass as a reduction in noise.
+
+Skyreach reads Horizon's light volume for lamps outside the view.
+At some build heights Horizon can skip sections. Where a sample is
+missing, Skyreach uses the local block grid and recently seen emitters.
+In every dimension it checks the blocks between a surface and nearby
+lanterns, torches, sea lanterns,
+glowstone and lit redstone lamps. A 40-block cube stores visible light,
+its direction and the light reflected from nearby surfaces.
+Each eight-block region tracks up to 32 regular sources and eight
+redstone torches. A panel behind a wall can fill all 24 slots in
+Horizon's light list. Skyreach keeps the strongest visible local lamp
+or, when the regular lamps are blocked, the group of nearby redstone
+torches. Without ray tracing, each cell uses the torches with an open
+path to it. With ray tracing, shadows are tested per pixel. The group
+shares the existing ray budget with the other light sources.
+
+When the pack loads, the native mod divides each slab and stair into
+eight half-size cubes using the block state's outline. This also covers
+waterlogged steps. The shader checks which parts of an opening line up
+between a lamp and a surface.
+
+For fences, gates, bars, doors and trapdoors, Skyreach measures coverage
+on a 16 × 16 grid from each axis. It samples holes in the loaded texture
+once when the pack loads. A beam crossing two adjacent rails in one
+block of travel splits its attenuation between them according to the
+distance travelled in each. A door or trapdoor also records which side
+of the block it covers. Light can pass over a horizontal trapdoor and
+through the holes in an upright one. These shadows approximate the
+total open area, so individual holes have no matching spots of light.
+Animated textures use the frame available at load time. Resource packs
+that replace lamp sprites or change model shapes can give different results.
+Beyond the grid, light can still cross a thin wall.
+
+With **Light from the lamps' side** enabled, each open cell receives
+light from its six neighbours once per frame. A solid face reflects some
+light back into the room. Skyreach estimates reflectance from the block
+material. For example, white concrete reflects more light than black
+concrete, and red wool tints the light red. Unrecognised walls use a
+neutral grey. Reflections take a few frames to settle after a change.
+
+### Two lit rooms
+
+Use the same world settings as the turn test. Start with two rooms
+separated by one block of white concrete.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 11 177 6 minecraft:white_concrete
+fill -6 171 -6 4 176 4 minecraft:air
+fill 6 171 -6 10 176 4 minecraft:air
+setblock 0 171 1 minecraft:lantern
+```
+
+Set the camera with `horizon-ctl camera pose 0.5 174 -5.5 0 9 --fov 70`.
+Hide the HUD. Wait at least two seconds after each change and capture
+`lantern-<scene>.png` at 16:9.
+
+| Scene | Change |
+| --- | --- |
+| alone | Initial room |
+| single | `setblock 6 171 1 minecraft:soul_lantern` |
+| panel | `fill 6 172 -2 6 175 2 minecraft:sea_lantern` |
+| tint | `fill 5 171 -6 5 176 4 minecraft:tinted_glass` |
+| clear | `fill 5 171 -6 5 176 4 minecraft:glass` |
+| closed | `fill 5 171 -6 5 176 4 minecraft:white_concrete` |
+
+Empty the second room with `fill 6 171 -6 10 176 4 minecraft:air`.
+Swap the lantern types and repeat with `soul_lantern-<scene>.png`.
+Run `python3 mods/skyreach/shaders/tools/check_lamp_rooms.py /path/to/shots`
+for each ray tracing setting. Only the clear glass should let the panel
+change the colour of the floor, rear wall and ceiling.
+
+### Light around a corner
+
+Use the camera and settings from the two-room test. Build a partition
+that hides the lantern from the camera. Save the first shot as `night.png`.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 10 177 7 minecraft:white_concrete
+fill -6 171 -6 9 176 6 minecraft:air
+fill 3 171 -6 3 176 6 minecraft:white_concrete
+```
+
+Save each shot as `warm-<scene>.png` after the light settles.
+For the `turn` scene, take a second shot about a third of a second
+later with the suffix `-turn-1.png`. Keep the camera still.
+
+| Scene | Change |
+| --- | --- |
+| sealed | `setblock 5 171 2 minecraft:lantern` |
+| turn | `fill 3 171 3 3 176 6 minecraft:air` |
+| black | `fill -6 171 7 9 176 7 minecraft:black_concrete` |
+| red | `fill -6 171 7 9 176 7 minecraft:red_concrete` |
+| white | `fill -6 171 7 9 176 7 minecraft:white_concrete` |
+
+Remove the partition with `fill 3 171 -6 3 176 6 minecraft:air`, then
+rebuild it. Repeat the table with a soul lantern and the prefix `cool-`.
+Remove and rebuild the partition again and save `closed.png`.
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_bounce.py /path/to/shots`
+with each set of captures. The shaded side of the partition should pick
+up the wall colour only while the gap is open. Check the floor and
+ceiling for sharp steps along the edge of the light.
+
+### Light through slabs and stairs
+
+Use the same world settings and camera as the corner test. Run the
+native mod so both the block outlines and the shader are installed.
+Build a white room with a sea lantern behind a partition.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 7 177 9 minecraft:white_concrete
+fill -6 171 -6 6 176 7 minecraft:air
+fill -6 171 2 6 176 2 minecraft:white_concrete
+setblock 0 173 4 minecraft:sea_lantern
+```
+
+Run `fill -3 173 2 3 173 2 minecraft:<block>` for each row in order.
+Wait two seconds and save each view as `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| solid | `stone` |
+| bottom | `stone_slab[type=bottom]` |
+| top | `stone_slab[type=top]` |
+| stairs | `stone_stairs[facing=east,half=bottom]` |
+| open | `air` |
+| closed | `stone` |
+
+Build a second partition immediately behind the first. Save `aligned.png`.
+
+```mcfunction
+fill -3 173 2 3 173 2 minecraft:stone_slab[type=bottom]
+fill -6 171 3 6 176 3 minecraft:white_concrete
+fill -3 173 3 3 173 3 minecraft:stone_slab[type=bottom]
+```
+
+Repeat the last command with `type=top` and save `opposite.png`.
+Remove the second partition with `fill -6 171 3 6 176 3 minecraft:air`.
+Use the first partition's command with `stone_slab[type=double]` for
+`double.png` and `stone_slab[type=bottom,waterlogged=true]` for `wet.png`.
+Run `python3 mods/skyreach/shaders/tools/check_lamp_shapes.py /path/to/shots`
+for each ray tracing setting. It measures the wall above the slit, away
+from the visible lamp.
+
+### Light through gates
+
+Start with the same room and camera as the slab test, with a single
+partition. Run `fill -3 173 2 3 173 2 minecraft:<block>` for each row.
+Wait two seconds before saving each `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| fence | `oak_fence` |
+| closed | `oak_fence_gate[facing=north,open=false]` |
+| opened | `oak_fence_gate[facing=north,open=true]` |
+| again | `oak_fence_gate[facing=north,open=false]` |
+| side | `oak_fence_gate[facing=east,open=false]` |
+| air | `air` |
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_gates.py /path/to/shots`
+with each set of captures. Light should pass between the rails of the
+closed gates and increase when the gates open or turn sideways.
+
+### Shadows at rail joints
+
+Rebuild the slab test room with a single partition at Z 2. At midnight,
+set `horizon-ctl camera pose 0.5 176.5 -1.5 0 90 --fov 70` for a 16:9
+view of the floor. Use `fill -6 171 2 6 176 2 minecraft:<block>` for
+each row. Wait at least 1.5 seconds and save each `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| air | `air` |
+| bars | `iron_bars` |
+| fence | `oak_fence` |
+| closed | `oak_fence_gate[facing=north,open=false]` |
+| opened | `oak_fence_gate[facing=north,open=true]` |
+| shut | `oak_fence_gate[facing=north,open=false]` |
+| solid | `spruce_trapdoor[facing=north,open=true]` |
+| cutout | `oak_trapdoor[facing=north,open=true]` |
+
+Before opening the gates, save three more views of the closed gates
+at 320 ms intervals as `still0.png` through `still2.png`. Run
+`python3 mods/skyreach/shaders/tools/check_lamp_rails.py /path/to/shots`.
+Repeat with ray tracing on and pass `--rt` to the script. Only the traced
+view should show individual posts in the pool of light.
+
+### Light through bars and panels
+
+Use the same room and camera as the gate test. Run
+`fill -3 173 2 3 173 2 minecraft:<block>` in order and save each
+`<scene>.png` after two seconds.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| bars | `iron_bars` |
+| copper | `copper_bars` |
+| pane | `glass_pane` |
+| blue | `blue_stained_glass_pane` |
+| tinted | `tinted_glass` |
+| oak | `oak_trapdoor[facing=north,open=true]` |
+| iron | `iron_trapdoor[facing=north,open=true]` |
+| solid | `spruce_trapdoor[facing=north,open=true]` |
+| rear | `spruce_trapdoor[facing=south,open=true]` |
+| flat | `spruce_trapdoor[half=bottom,open=false]` |
+| top | `spruce_trapdoor[half=top,open=false]` |
+| air | `air` |
+| again | `iron_bars` |
+
+After `bars.png`, take four more shots about 0.3 seconds apart as
+`still0.png` through `still3.png`. Turn the camera to yaw 145 for a
+second. Return to yaw 0, wait two seconds and save `return.png`.
+
+Next, place both halves of a row of spruce doors. Save `door.png`.
+
+```mcfunction
+fill -3 173 2 3 173 2 minecraft:spruce_door[half=lower,facing=north,open=false] strict
+fill -3 174 2 3 174 2 minecraft:spruce_door[half=upper,facing=north,open=false] strict
+```
+
+In both commands replace `open=false` with `open=true,hinge=left` for
+`left.png`, then `open=true,hinge=right` for `right.png`. Repeat the
+closed commands for `shut.png`. Clear the opening with
+`fill -3 173 2 3 174 2 minecraft:air` and save `wide.png`.
+Restore the upper row with `fill -3 174 2 3 174 2 minecraft:white_concrete`.
+Use the original slit command with `iron_bars[waterlogged=true]` for
+`wet.png`, then `iron_bars` for `dry.png` after the water drains.
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_panels.py /path/to/shots`
+for both ray tracing settings. It measures the wall above the opening,
+checks both hinge directions and compares the light before and after the turn.
+
+### Light through adjoining trapdoors
+
+Use the [rail joint room](#shadows-at-rail-joints) and its overhead
+camera. Replace the whole partition with `fill -6 171 2 6 176 2 <block>`.
+Wait two seconds before saving each view as `<scene>.png`.
+
+| Scene | Block |
+| --- | --- |
+| stone | `stone` |
+| air | `air` |
+| north | `oak_trapdoor[facing=north,open=true]` |
+| south | `oak_trapdoor[facing=south,open=true]` |
+| iron | `iron_trapdoor[facing=north,open=true]` |
+| solid | `spruce_trapdoor[facing=north,open=true]` |
+| rear | `spruce_trapdoor[facing=south,open=true]` |
+| side | `oak_trapdoor[facing=east,open=true]` |
+| return | `oak_trapdoor[facing=north,open=true]` |
+
+After `north`, leave the scene still and take three further shots
+320 ms apart as `still0.png` through `still2.png`. After `return`, keep
+the camera pointing down. Set camera X to -0.5, 1.5 and 0.5 in turn
+and save `west.png`, `east.png` and `home.png` after 700 ms each.
+
+Add a second layer and save `pair.png`. Remove that layer, then replace
+half of the original wall with solid panels for `half.png`.
+
+```mcfunction
+fill -6 171 3 6 176 3 oak_trapdoor[facing=south,open=true]
+fill -6 171 3 6 176 3 air
+fill -6 171 2 -1 176 2 spruce_trapdoor[facing=north,open=true]
+```
+
+Clear the partition and move the lantern overhead.
+
+```mcfunction
+fill -6 171 2 6 176 2 air
+setblock 0 173 4 air
+setblock 0 175 0 sea_lantern
+```
+
+Set `horizon-ctl camera pose 0.5 172.85 0.5 0 90 --fov 70` and capture
+`sky.png`. Use `fill -6 173 -6 6 173 7 <block>` with
+`oak_trapdoor[half=bottom]`, `oak_trapdoor[half=top]` and
+`spruce_trapdoor[half=bottom]` for `bottom.png`, `top.png` and `ceiling.png`.
+
+Pass this series as `--wall /path/to/partition` to the panel check
+above for each ray tracing setting. A diagonal crossing two panels
+in the same layer should leave a smooth pool of light on the floor.
+An additional layer should darken it.
+
+### Lamp noise after a turn
+
+Use the [trapdoor partition](#light-through-adjoining-trapdoors) in
+the north configuration at midnight. With temporal smoothing on, hold
+a 56-frame export at 960 × 540 and 60 FPS. Keep the camera at
+`0.5 176.5 -1.5`, yaw 0 and FOV 70. Start at pitch 90. Counting from
+zero, set pitch to -80 before frames 10, 24, 38 and 52. Return to 90
+before frames 14, 28 and 42.
+
+Repeat with ray tracing on and off. On a traced shadow, Skyreach reuses
+the neighbours already read by temporal smoothing while the first few
+frames accumulate. It checks for changes in depth and colour to keep the
+edge of a block sharp. To test that edge with ray tracing on, replace
+part of the floor and record just the first 28 frames of the same sequence.
+
+```mcfunction
+fill -5 170 -4 -1 170 0 birch_planks
+fill -2 170 -4 -2 170 0 black_concrete
+```
+
+Run `python3 mods/skyreach/shaders/tools/check_lamp_history.py /path/to/turns`
+for both recordings of the white floor. Add `--edge /path/to/planks` for
+the run with ray tracing. Check the floor for diagonal bands both on the
+first frame and nine frames later. The test compares fine detail one
+pixel left and five down, where the old pattern repeated. It also checks
+for flicker across larger patches during the first three frames, isolated
+bright pixels and lost contrast at the concrete border.
+
+### Stained glass
+
+All 16 dyes filter nearby lamp light and direct sunlight. A pane and a
+block of the same colour apply the same filter. A second layer absorbs
+more light. Adjacent beams mix on the receiving surface. Clear glass
+stays neutral and tinted glass blocks lamp light.
+
+**Coloured lamps** adjusts the cast on nearby surfaces. The glass itself
+keeps its colour at zero. Leave **Light from the lamps' side** enabled
+for coloured lamp light. The shader uses the local 40-block grid and
+checks up to 15 blocks towards the sun. It treats a pane as a whole
+cell and uses the vanilla dye palette even with custom textures.
+
+#### Checking the blend
+
+Use the turn test settings and the native mod. Set the camera with
+`horizon-ctl camera pose 0.5 174 -5 0 12 --fov 70`. Build a white room
+with two sea lanterns and a clear partition.
+
+```mcfunction
+tp @s 0 172 -5
+fill -7 170 -7 7 177 9 minecraft:white_concrete
+fill -6 171 -6 6 176 7 minecraft:air
+setblock -3 173 4 minecraft:sea_lantern
+setblock 3 173 4 minecraft:sea_lantern
+fill -6 171 2 6 176 2 minecraft:glass
+```
+
+Wait two seconds per change. Save `plain.png`, then split the partition.
+
+```mcfunction
+fill -6 171 2 -1 176 2 minecraft:red_stained_glass
+fill 0 171 2 6 176 2 minecraft:blue_stained_glass
+```
+
+Save `split.png` and `repeat.png` half a second apart. Save `ceiling.png`
+at camera pose `0.5 175 -4 0 -13 --fov 70` and return to the first pose.
+Repeat the last two fills with the corresponding panes for `panes.png`,
+then use lime stained glass on both sides for `green.png`. Restore the
+clear partition for `again.png`.
+
+Move the camera to `0.5 175 -4 0 45 --fov 70`. Clear the room and let
+the daylight settle for four seconds before saving `sky.png`.
+
+```mcfunction
+fill -6 171 -6 6 176 7 minecraft:air
+time set 6000
+fill -6 177 -5 6 177 6 minecraft:glass
+```
+
+Split the roof, wait three seconds and save `skylight.png`.
+
+```mcfunction
+fill -6 177 -5 -1 177 6 minecraft:red_stained_glass
+fill 0 177 -5 6 177 6 minecraft:blue_stained_glass
+```
+
+Restore the clear roof and save `skyagain.png` after three seconds.
+Run `python3 mods/skyreach/shaders/tools/check_glass.py /path/to/shots`
+for both ray tracing settings.
+
+#### Daylight on the walls
+
+Coloured daylight spreads through open faces of the local grid. Adjacent
+windows can tint the same wall. The shader estimates the diffuse colour
+from the strongest paths and mixes their hues over several frames.
+An opaque partition stops the spread. The direct beam uses the open
+part of each sample so a roof edge cannot add a white border.
+
+Use the same white room, clear the interior and restore the solid roof.
+Set noon and camera pose `0.5 174 -5 0 0 --fov 70`. Wait two seconds
+after each fill unless noted.
+
+```mcfunction
+fill -6 171 -6 6 176 7 minecraft:air
+fill -7 177 -7 7 177 9 minecraft:white_concrete
+fill -3 177 -1 3 177 4 minecraft:glass
+```
+
+1. Save `plain.png`. Repeat the last fill with red stained glass for
+   `red.png`. Run `fill 0 177 -1 3 177 4 minecraft:blue_stained_glass`.
+   Save `split.png` and `repeat.png` half a second apart. Save `floor.png`
+   at pose `0.5 175 -4 0 43 --fov 70`, return to the original pose and
+   restore the clear skylight for `clear.png`.
+2. Fill the skylight with white concrete. Run
+   `fill -7 172 -3 -7 175 4 minecraft:glass` for `window.png`. Repeat
+   with `lime_stained_glass_pane` for `side.png`. Restore white concrete
+   in that wall.
+3. Build two rooms and set the camera to `2.5 174 -4 0 0 --fov 70`.
+
+```mcfunction
+fill 2 177 -3 5 177 5 minecraft:glass
+fill -5 177 -3 -2 177 5 minecraft:glass
+fill -1 171 -6 -1 176 7 minecraft:white_concrete
+```
+
+Save `neutral.png`. Repeat the second fill with red stained glass for
+`wall.png`. Repeat the third fill with air for `joined.png`. The white
+room should pick up red only after the partition disappears.
+Run `python3 mods/skyreach/shaders/tools/check_glass_room.py /path/to/shots`
+with ray tracing on and off.
+
+#### Reflected daylight
+
+Sunlight through coloured glass picks up the colour of the surface it
+hits. A pale floor casts more light back onto nearby walls than a dark
+floor. The shader estimates reflectance by material and spreads light
+one cell per frame through open faces. Custom textures keep the
+reflectance of the original block.
+
+Use the white room at noon, clear weather and camera pose
+`0.5 174 -5 0 0 --fov 70`. Wait two seconds after each change.
+
+```mcfunction
+fill -7 170 -7 7 177 9 minecraft:white_concrete
+fill -6 171 -6 6 176 7 minecraft:air
+fill -2 177 1 2 177 5 minecraft:red_stained_glass
+```
+
+Save `white.png`. Run each command below in order and save
+`black.png`, `white_return.png` and `sealed.png` respectively.
+
+```mcfunction
+fill -6 170 -6 6 170 7 minecraft:black_concrete
+fill -6 170 -6 6 170 7 minecraft:white_concrete
+fill -2 177 1 2 177 5 minecraft:white_concrete
+```
+
+Run `python3 mods/skyreach/shaders/tools/check_glass_bounce.py /path/to/shots`
+with ray tracing on and off. The check measures the same four patches
+of the back wall in all four shots.
+
+#### Screens above a skylight
+
+A fence or trapdoor above the glass changes how much light reaches the
+walls. The shader estimates the area facing the sun from the three
+projections of each block. The shadow map draws the individual gaps.
+A raised lid can still admit light from the sides.
+
+Rebuild the room in **Reflected daylight** with its red skylight.
+Clear the two rows above the roof with
+`fill -6 178 -6 6 179 7 minecraft:air`. Keep the camera and time fixed.
+Run `fill -2 178 1 2 178 5 minecraft:<block>` for each row and save
+`<scene>.png` after the light settles.
+
+| Scene | Block |
+| --- | --- |
+| clear | `air` |
+| stone | `white_concrete` |
+| solid | `spruce_trapdoor[half=bottom,open=false]` |
+| upper | `spruce_trapdoor[half=top,open=false]` |
+| cutout | `oak_trapdoor[half=bottom,open=false]` |
+| upright | `spruce_trapdoor[facing=north,open=true]` |
+| slab | `stone_slab[type=bottom]` |
+| bars | `iron_bars` |
+| fence | `oak_fence` |
+| closed | `oak_fence_gate[facing=north,open=false]` |
+| opened | `oak_fence_gate[facing=north,open=true]` |
+| shut | `oak_fence_gate[facing=north,open=false]` |
+| again | `air` |
+
+After `closed.png`, take three more shots a third of a second apart
+as `still0.png` through `still2.png`. Step the clock from 6000 to 7800
+by 100 ticks, saving `t6000.png` through `t7800.png`. Return to noon
+before opening the gates. After `again.png`, cover the underside with
+`fill -2 176 1 2 176 5 minecraft:spruce_trapdoor[half=top,open=false]`
+and save `undertop.png`.
+
+Run `python3 mods/skyreach/shaders/tools/check_sky_screens.py /path/to/shots`
+for both ray tracing settings. This checks light on the wall and floor.
+Use the lamp test above to compare gates viewed from the front.
+
+#### Narrow windows and moving sunlight
+
+The shader keeps the direct beam and diffuse cast separate. More open
+faces let in more light. Direct skylight dilutes the cast in uncovered
+areas. For side lighting, the grid looks for sky outside the pane and a
+frame or another block along its width. This is an approximation for
+free-standing glass and unusual window shapes.
+
+Use the white room above at noon with camera pose
+`0.5 174 -5 0 0 --fov 70`. Restore all walls and the solid roof, then
+clear the interior. Wait two seconds per shot. Start with a single
+`setblock 0 177 1 minecraft:red_stained_glass` for `hole.png`.
+
+1. Run `fill -3 177 -1 3 177 4 minecraft:red_stained_glass` for
+   `large.png`. Add a blue layer with
+   `fill -3 178 -1 3 178 4 minecraft:blue_stained_glass` for `stack.png`.
+   Replace the upper layer with air.
+2. Run `fill -3 177 -1 -1 177 4 minecraft:blue_stained_glass`.
+   Save `slant.png` at time 7600 and `low.png` at 8200.
+3. Return to time 6000. For X from -3 to 3, run
+   `fill X 177 -1 X 177 4 minecraft:<colour>_stained_glass`
+   with blue at even X and red at odd X. Save `floor.png` at camera
+   pose `0.5 175 -4 0 43 --fov 70`. Return to the original pose.
+4. Restore the clear skylight with `fill -3 177 -1 3 177 4 minecraft:glass`.
+   Run `fill 4 171 2 4 172 2 minecraft:red_stained_glass` for `decor.png`.
+   Replace the post with air for `again.png`.
+5. Build three pillars and save `columns.png`.
+
+```mcfunction
+fill -6 177 -5 6 177 6 minecraft:white_concrete
+fill -5 177 0 -3 177 5 minecraft:lime_stained_glass
+fill -1 177 0 1 177 5 minecraft:red_stained_glass
+fill 3 177 0 5 177 5 minecraft:blue_stained_glass
+fill -4 171 3 -4 175 3 minecraft:white_concrete
+fill 0 171 3 0 175 3 minecraft:white_concrete
+fill 4 171 3 4 175 3 minecraft:white_concrete
+```
+
+Run `python3 mods/skyreach/shaders/tools/check_apertures.py /path/to/shots`
+on both sets of captures.
+
+#### Glass at contact edges
+
+When sampling daylight at a surface, Skyreach excludes solid cells from
+the colour average. For a moving sun it projects a cell onto each layer
+along the main direction of the beam. The tint changes with the area
+covered by each pane and the surrounding frame.
+
+Use the three pillars from the preceding test at noon. Set the camera
+to `0.5 172.8 -1 0 19 --fov 70` and save `base.png`.
+
+1. Change only the camera X coordinate. Use 0.30, 0.12, 0.04, -0.04,
+   -0.12, -0.30, 0.04 and 0.50 in order. Save `step0.png` through
+   `step7.png` after 0.25 seconds at each position. Wait another second
+   and save `return.png`.
+2. Run `time set T` for T from 6000 to 7800 in steps of 50. Wait
+   0.27 seconds at each time and save `t6000.png` through `t7800.png`.
+3. Return to noon and run `fill -1 177 0 1 177 5 minecraft:glass`
+   for `clear.png`. Restore the red stained glass.
+4. Run `fill -1 171 2 1 171 2 minecraft:white_concrete` for `ledge.png`.
+   Replace the ledge with air for `restore.png`. Wait two seconds
+   after each change of blocks.
+
+Run `python3 mods/skyreach/shaders/tools/check_glass_motion.py /path/to/shots`
+on both sets. The check tracks colour at the foot of the pillar across
+a lighting grid boundary and measures seven patches as the sun moves.
+
+### Daylight in a tunnel
+
+The local grid looks up to eight blocks above each cell to estimate
+how much daylight can bounce off nearby surfaces. Neighbouring cells
+exchange that estimate through open faces. The game's skylight still
+determines whether any daylight reaches a surface. A low stone roof
+reduces the bounce while the sun can still shine through a shaft.
+
+Use the native mod in a disposable world with the turn test settings.
+Set noon and use `horizon-ctl camera pose 40.5 53.35 -6.5 0 9 --fov 70`.
+Save each named PNG after two seconds unless a step gives another time.
+
+```mcfunction
+tp @s 40.5 52 -6
+time set 6000
+fill 34 49 -10 46 63 18 minecraft:stone
+fill 39 51 -8 41 53 15 minecraft:air
+fill 39 54 0 41 112 2 minecraft:air
+```
+
+Save `wide.png`. Narrow the opening to one block and save `single.png`.
+
+```mcfunction
+fill 39 54 0 41 63 2 minecraft:stone
+fill 40 54 1 40 63 1 minecraft:air
+```
+
+- Move the camera to `40.5 52.7 -2.5 0 18 --fov 70` for `close.png`.
+  Run `setblock 40 58 1 minecraft:stone` through the control socket.
+  Capture `plug.png` after 0.18 seconds and `dark.png` two seconds later.
+  Replace that block with air for `reopened.png`.
+- Run `fill 39 51 3 41 53 3 minecraft:stone`. Move the camera to
+  `40.5 52.7 4.2 0 4 --fov 70` for `blocked.png`. Replace the partition
+  with air for `behind.png`.
+- Restore the first camera pose and run `time set 7800` for `slant.png`.
+  Seal the shaft with `setblock 40 54 1 minecraft:stone` for `sealed.png`.
+
+Run `python3 mods/skyreach/shaders/tools/check_skylight.py /path/to/shots`
+with each set of captures, with ray tracing on and off.
+
+### Fog in custom dimensions
+
+A dimension can supply a different fog colour on consecutive frames. Check
+the indirect light on a stationary stone wall in air, away from moving
+shadows. Use a test dimension with a fog hook and record 80 frames at
+30 fps. Keep the camera still. Set the fog distance to 100 blocks and
+alternate these linear RGB values, counting from frame zero.
+
+- Start with cool fog (0.062, 0.11, 0.17).
+- Use warm fog (0.23, 0.14, 0.035) on frames 15, 17, 19 and 25 through 64.
+- Use cool fog on all other frames.
+
+Select a rectangle on the wall in pixels, left and top first. The check
+skips twelve warm-up frames and measures the change in red minus blue.
+The wall should warm gradually and start cooling when the fog switches back.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_fog.py /path/to/frames --box 966 210 1018 250
+```

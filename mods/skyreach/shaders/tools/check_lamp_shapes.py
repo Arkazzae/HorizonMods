@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure light reaching the camera side of the slit in the Skyreach README."""
+"""Measure light reaching the camera side of the slit in the Skyreach test guide."""
 from argparse import ArgumentParser
 from pathlib import Path
 
