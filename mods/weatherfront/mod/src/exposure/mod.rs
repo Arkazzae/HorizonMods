@@ -4,9 +4,18 @@ pub(crate) mod body;
 
 use crate::weather::{Climate, Weather};
 use body::{Conditions, Water};
-use mod_api::{Host, LevelRef, LightLayer, PlayerRef};
+use mod_api::{Host, LevelRef, LightLayer, LivingRef, PlayerRef};
 
 pub const LAYER: &str = "weatherfront:exposure";
+
+/// The effect of a hot bath, a hot water bottle or a spring egg. Without Deepwild there is no such effect.
+fn warmed(host: &dyn Host, player: PlayerRef) -> bool {
+    host.effect_key("deepwild:warmed").is_some_and(|key| {
+        LivingRef::new(player.entity())
+            .effects(host)
+            .is_some_and(|all| all.iter().any(|effect| effect.id == key))
+    })
+}
 
 fn warmth(host: &dyn Host, level: LevelRef, [x, y, z]: [i32; 3], sheltered: bool) -> f32 {
     // Skip the scan in unlit terrain. Only burning sources count, not torches or lamps.
@@ -29,6 +38,7 @@ fn warmth(host: &dyn Host, level: LevelRef, [x, y, z]: [i32; 3], sheltered: bool
         "magma_block",
     ]
     .map(|name| host.block_key(&format!("minecraft:{name}")));
+    let embercup = host.block_key("deepwild:embercup");
     let hearths = ["brick_hearth", "brick_fireplace"]
         .map(|name| host.block_key(&format!("furnitureanddecor:{name}")));
     let kitchen = ["stove", "oven", "hotplate"]
@@ -46,7 +56,8 @@ fn warmth(host: &dyn Host, level: LevelRef, [x, y, z]: [i32; 3], sheltered: bool
                 let Some(key) = level.block(host, pos) else {
                     continue;
                 };
-                if (sources.contains(&Some(key))
+                if Some(key) == embercup
+                    || (sources.contains(&Some(key))
                     && level.block_property(host, pos, "lit").as_deref() != Some("false"))
                     || (hearths.contains(&Some(key))
                         && level.block_property(host, pos, "lit").as_deref() == Some("true"))
@@ -83,7 +94,7 @@ pub(crate) fn sample(
     } else {
         Water::Dry
     };
-    let heat = warmth(host, level, eye, sheltered);
+    let heat = if warmed(host, player) { 1. } else { warmth(host, level, eye, sheltered) };
     Conditions {
         cold: climate == Climate::Cold,
         sheltered,

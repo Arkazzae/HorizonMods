@@ -26,7 +26,8 @@ cosmetic. Weatherfront runs independently when Wardrobe is absent.
 
 Get under a roof to stay out of the wind and stop getting wetter. A roof
 alone can still be cold. Move close to a lit campfire or furnace to dry out
-and warm up.
+and warm up. With [Deepwild](../deepwild#hot-springs) installed, an Embercup
+warms you too, and so does the Warmed effect of a hot bath.
 
 At zero warmth you can lose one heart every four seconds. Ordinary cold
 stops at three hearts. **A blizzard can kill you outdoors.** Peaceful
