@@ -47,7 +47,6 @@ def check_materials():
                                  ("ice_crystal_lamp_end", 51), ("ice_fern", 8),
                                  ("frost_moss", 8), ("frost_flower", 8)):
             assert next(r["id"] for r in rules if "deepwild:block/" + sprite in r["sprites"]) == expected
-        assert any("deepwild:ice_crystal_lamp" in light["blocks"] for light in manifest["lights"])
 
         # Test the first matching rule, just as Horizon resolves each name.
         def first(rules, patterns, name, key="id"):
@@ -58,6 +57,30 @@ def check_materials():
                      "cryo_shell", "cryo_strand", "fan_base", "fan_edge", "fan_top",
                      "mimosa_leaf", "seed", "winter_core", "winter_leaves", "rime", "stem", "cap"):
             assert first(rules, "sprites", "deepwild:block/" + tile) == 19, tile
+
+        # Horizon gives white light to a block without a colour here.
+        def glow(name):
+            name = name if ":" in name else "minecraft:" + name
+            return next((l["color"] for l in manifest["lights"] if any(
+                fnmatchcase(name, p if ":" in p else "minecraft:" + p) for p in l["blocks"])), None)
+
+        decor, food = "furnitureanddecor:", "foodandfestivities:"
+        for fire in (food + "stove", food + "oven", food + "hotplate",
+                     decor + "brick_fireplace", decor + "brick_hearth", decor + "advent_candles"):
+            assert glow(fire) == glow("campfire"), fire
+        for lamp in ("spruce_floor_lamp", "tree_small", "tree_medium", "tree_large", "strand_lantern",
+                     "strand_house", "strand_globe", "strand_star", "strand_bulbs", "strand_stocking",
+                     "bauble_small_gold", "bauble_large_gold"):
+            assert glow(decor + lamp) == glow("lantern"), lamp
+        for cold in ("deepwild:ice_crystal_lamp", "deepwild:winter_heart", "deepwild:cryococoon",
+                     "deepwild:glowcaps", decor + "strand_icicles"):
+            assert glow(cold) == glow("sea_lantern"), cold
+        assert glow("deepwild:lamp_plant") == glow("cave_vines")
+        tints = [glow(f"{decor}bauble_{size}_{dye}") for dye in ("red", "blue", "green", "purple", "silver")
+                 for size in ("small", "large")]
+        assert None not in tints and len(set(map(tuple, tints))) == 5
+        assert glow("deepwild:glowing_vines") and glow("stone") is None
+
         assert first(manifest["biomes"], "biomes", "minecraft:ice_caves", "key") == 1
         assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") != 1
 

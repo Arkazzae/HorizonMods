@@ -19,6 +19,11 @@ nearby calcite underground. Crystal cores cast a cool light at level 11.
 The five harvestable plants use the foliage lighting with fixed roots
 so their parts stay together as they open.
 
+Stoves and ovens from [Food & Festivities](../foodandfestivities) and
+fireplaces, string lights, trees and baubles from
+[Furniture & Decor](../furnitureanddecor) cast light in their own colour.
+So do the glowing Deepwild plants.
+
 Inside Ice Caves, local lights fall off faster and the ice between
 crystal clusters stays dark blue. The transition follows the biome and
 the light from the sky, so daylight returns near an opening. Echo ice
