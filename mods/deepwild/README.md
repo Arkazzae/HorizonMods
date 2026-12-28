@@ -171,6 +171,12 @@ and animations belong to Deepwild. Friends & Foes is optional. Update
 both together if installed. Back up existing worlds before upgrading,
 as old `friendsandfoes:icicle_lurker` entities and eggs have no ID remap.
 
+## Cave concepts
+
+The [cave design gallery](design/caves) shows four proposals for future
+updates, with cutaways, colour studies and placement rules. These caves
+are still in design and do not generate in the current release.
+
 ## Build and test
 
 Use Minecraft 26.4.1, Horizon `nightly-2026-12-28-a397cae`, the pinned
