@@ -98,7 +98,7 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
         return false;
     }
     let effect = match k.name() {
-        "wicked_snowman" | "frostbite" | "icicle_lurker" => {
+        "wicked_snowman" | "frostbite" => {
             victim.set_ticks_frozen(h, 165);
             Some("minecraft:slowness")
         }
@@ -322,7 +322,6 @@ pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
         "ptarmigan" | "feathered_raptor" => "minecraft:feather",
         "muskox" => "minecraft:leather",
         "wicked_snowman" | "frostbite" => "minecraft:snowball",
-        "icicle_lurker" => "minecraft:ice",
         "vine_snatcher" => "minecraft:vine",
         "scorpion" | "giant_centipede" => "minecraft:spider_eye",
         "sulfur_salamander" => "minecraft:magma_cream",
@@ -385,10 +384,6 @@ impl Brain {
                     )
                     .is_some_and(|v| !v.is_empty()));
             let rooted = name == "vine_snatcher" && supported;
-            if name == "icicle_lurker" && supported {
-                self.released = true;
-                e.set_no_gravity(h, false);
-            }
             if name == "vine_snatcher" {
                 self.released = rooted;
                 e.set_no_gravity(h, true);
@@ -407,8 +402,9 @@ impl Brain {
                         .iter()
                         .copied()
                         .find(|skin| {
-                            tags.iter()
-                                .any(|tag| tag.strip_prefix("furnitureanddecor.paper.") == Some(*skin))
+                            tags.iter().any(|tag| {
+                                tag.strip_prefix("furnitureanddecor.paper.") == Some(*skin)
+                            })
                         })
                         .unwrap_or(variants[0])
                 }
@@ -468,7 +464,7 @@ impl Brain {
         if crate::family::step(h, l, e, k, now) {
             return Some(());
         }
-        if crate::field::step(h, l, e, k, now, pos, &mut self.released) {
+        if crate::field::step(h, l, e, k, now, pos) {
             self.strike = None;
             return Some(());
         }
@@ -744,23 +740,12 @@ impl Brain {
             }
             return Some(());
         }
-        if name == "icicle_lurker" && !self.released {
-            e.set_velocity(h, [0.; 3]);
-            let below = seen.filter(|(p, d)| {
-                *d < 6. && p.pos[1] < pos[1] && (p.pos[0] - pos[0]).hypot(p.pos[2] - pos[2]) < 1.85
-            });
-            if below.is_some() {
-                self.released = true;
-                e.set_no_gravity(h, false);
-                animate(h, e, "reveal", now);
-                self.acting_until = now + 11;
-            } else {
-                animate(h, e, "hide", now)
-            }
-            return Some(());
-        }
         if let Some((p, r)) = seen {
-            if !hostile && accepts(k, &p.food) && r < 10. {
+            if !hostile
+                && (accepts(k, &p.food)
+                    || (name == "echo_bat" && p.food == "deepwild:echo_blossom"))
+                && r < 10.
+            {
                 mob.look_at(h, p.pos);
                 if r > 2. {
                     if k.flies() {

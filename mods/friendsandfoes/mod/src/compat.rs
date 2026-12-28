@@ -3,9 +3,16 @@
 use crate::species::Kind;
 
 pub(super) fn accepts_food(kind: Kind, item: &str) -> bool {
+    if item == "deepwild:mimosa_seeds" {
+        return kind.name() == "ptarmigan";
+    }
     matches!(
         item,
-        "angler:silver_herring" | "angler:vendace" | "angler:glow_fish" | "angler:blind_fish"
+        "foodandfestivities:fish_treat"
+            | "angler:silver_herring"
+            | "angler:vendace"
+            | "angler:glow_fish"
+            | "angler:blind_fish"
     ) && matches!(kind.name(), "penguin" | "seal")
 }
 

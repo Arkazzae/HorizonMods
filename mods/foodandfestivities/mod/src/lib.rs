@@ -1,7 +1,9 @@
 use mod_api::*;
 use std::sync::OnceLock;
 
+mod block_timers;
 mod diet;
+mod flask;
 mod garden;
 mod generated;
 mod journal;
@@ -61,6 +63,10 @@ impl Hooks for FoodAndFestivities {
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = side {
             self.server.check_rewards(h, e.level);
+            block_timers::tick(h, e.level, |state| {
+                (state.starts_with("foodandfestivities:") && state.contains("warm=hot"))
+                    .then(|| (state.replace("warm=hot", "warm=cold"), 0))
+            });
         }
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
@@ -88,6 +94,7 @@ impl Hooks for FoodAndFestivities {
             && let HostSide::Server(h) = side
         {
             self.server.eat(h, e.stack);
+            flask::finish(h, e);
         }
     }
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
@@ -150,7 +157,12 @@ impl Hooks for FoodAndFestivities {
         let Some((smoke, heated)) = SMOKE.get() else {
             return;
         };
-        if !heated.contains(&event.state.block()) || event.random.next_float() > 0.48 {
+        if !heated.contains(&event.state.block())
+            || event.random.next_float() > 0.48
+            || !host
+                .block_state_string(event.state)
+                .is_some_and(|s| s.contains("warm=hot"))
+        {
             return;
         }
         let [x, y, z] = event.pos.map(f64::from);

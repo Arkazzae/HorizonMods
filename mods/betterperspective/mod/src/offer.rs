@@ -57,7 +57,8 @@ fn offered(target: &str, item: &str) -> bool {
     match target {
         "snowbound:husky" => matches!(
             item,
-            "snowbound:dog_food"
+            "foodandfestivities:husky_ration"
+                | "snowbound:dog_food"
                 | "snowbound:dog_harness"
                 | "minecraft:bone"
                 | "minecraft:cod"
@@ -69,14 +70,17 @@ fn offered(target: &str, item: &str) -> bool {
         }
         "friendsandfoes:penguin" | "friendsandfoes:seal" => matches!(
             item,
-            "minecraft:cod"
+            "foodandfestivities:fish_treat"
+                | "minecraft:cod"
                 | "minecraft:salmon"
                 | "angler:silver_herring"
                 | "angler:vendace"
                 | "angler:glow_fish"
                 | "angler:blind_fish"
         ),
-        "friendsandfoes:ptarmigan" => item == "minecraft:wheat_seeds",
+        "friendsandfoes:ptarmigan" => {
+            matches!(item, "minecraft:wheat_seeds" | "deepwild:mimosa_seeds")
+        }
         "friendsandfoes:muskox" => {
             matches!(item, "minecraft:wheat" | "friendsandfoes:muskox_pack")
         }

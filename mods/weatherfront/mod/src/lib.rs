@@ -120,6 +120,15 @@ impl Hooks for Weatherfront {
         }
     }
 
+    fn living_entity_use_item_finish(
+        &self,
+        host: mod_api::HostSide<'_>,
+        e: &mut mod_api::LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        if let mod_api::HostSide::Server(h) = host {
+            server::meals::finish(h, e);
+        }
+    }
     fn level_tick_post(
         &self,
         host: mod_api::HostSide<'_>,

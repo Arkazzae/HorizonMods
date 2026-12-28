@@ -4,18 +4,23 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub struct Panel(pub &'static str);
 static PICK: AtomicUsize = AtomicUsize::new(0);
-fn choices(station: &str) -> impl Iterator<Item = usize> + '_ {
+fn choices<'a>(host: &'a dyn ClientHost, station: &'a str) -> impl Iterator<Item = usize> + 'a {
     RECIPES
         .iter()
         .enumerate()
-        .filter(move |(_, r)| r.station == station)
+        .filter(move |(_, r)| {
+            r.station == station
+                && r.slots
+                    .iter()
+                    .all(|ids| ids.is_empty() || ids.iter().any(|id| stack(host, id).is_some()))
+        })
         .map(|(i, _)| i)
 }
-fn selected(station: &str) -> usize {
+fn selected(host: &dyn ClientHost, station: &str) -> usize {
     let i = PICK.load(Ordering::Relaxed);
-    choices(station)
+    choices(host, station)
         .find(|j| *j == i)
-        .unwrap_or_else(|| choices(station).next().unwrap())
+        .unwrap_or_else(|| choices(host, station).next().unwrap())
 }
 fn at([x, y]: [f32; 2], left: f32, top: f32, w: f32, h: f32) -> bool {
     x >= left && x < left + w && y >= top && y < top + h
@@ -63,9 +68,9 @@ impl MenuPart for Panel {
     fn menu_screen(&self, _: &dyn ClientHost, _: &mut MenuScreenEvent<'_>) -> Option<Screen> {
         Some(Screen {
             width: 176.,
-            height: 203.,
+            height: 223.,
             inventory_x: 8.,
-            inventory_y: 121.,
+            inventory_y: 141.,
             slots: vec![Some([-10000., -10000.])],
             own_labels: true,
             own_background: true,
@@ -75,7 +80,7 @@ impl MenuPart for Panel {
     fn menu_screen_draw(&self, host: &dyn ClientHost, e: &mut MenuScreenDrawEvent<'_>) {
         let [x, y] = e.origin;
         let d = &mut *e.draw;
-        let pick = selected(self.0);
+        let pick = selected(host, self.0);
         let recipe = &RECIPES[pick];
         let h = fuel(host);
         let preview = plan(
@@ -89,15 +94,16 @@ impl MenuPart for Panel {
             h,
         );
         let can = preview.status() == "cook";
-        d.fill([x - 1., y - 1., 178., 205.], 0xff181818);
-        panel(d, [x, y], 176., 203., 0xffc6c6c6, 0xffffffff, 0xff555555);
+        d.fill([x - 1., y - 1., 178., 225.], 0xff181818);
+        panel(d, [x, y], 176., 223., 0xffc6c6c6, 0xffffffff, 0xff555555);
         let title = host
             .translate(&format!("block.{ID}.{}", self.0))
             .unwrap_or_default();
         d.text(&title, [x + 7., y + 6.], 0xff404040, false);
         let stars = host.setting_bool("stars").unwrap_or(true);
-        for (i, index) in choices(self.0).enumerate() {
-            let l = x + 8. + i as f32 * 20.;
+        for (i, index) in choices(host, self.0).enumerate() {
+            let y = y + (i / 8) as f32 * 20.;
+            let l = x + 8. + (i % 8) as f32 * 20.;
             slot(
                 d,
                 l,
@@ -115,6 +121,7 @@ impl MenuPart for Panel {
                 }
             }
         }
+        let y = y + 20.;
         for (i, ids) in recipe.slots.iter().enumerate() {
             let [u, v] = cell(i);
             let got = &preview.grid[i];
@@ -125,7 +132,10 @@ impl MenuPart for Panel {
                 y + v,
                 if missing { 0xffa55c54 } else { 0xff8b8b8b },
             );
-            if let Some(mut s) = got.clone().or_else(|| stack(host, ids.first()?)) {
+            if let Some(mut s) = got
+                .clone()
+                .or_else(|| ids.iter().find_map(|id| stack(host, id)))
+            {
                 let _ = s.set_count(1);
                 d.item_stack(&s, [x + u + 1., y + v + 1.], 16.);
             }
@@ -191,42 +201,54 @@ impl MenuPart for Panel {
     }
     fn menu_screen_click(
         &self,
-        _: &dyn ClientHost,
+        host: &dyn ClientHost,
         e: &mut MenuScreenClickEvent<'_>,
     ) -> Option<i32> {
-        for (i, index) in choices(self.0).enumerate() {
-            if at(e.at, 8. + i as f32 * 20., 18., 18., 18.) {
+        for (i, index) in choices(host, self.0).enumerate() {
+            if at(
+                e.at,
+                8. + (i % 8) as f32 * 20.,
+                18. + (i / 8) as f32 * 20.,
+                18.,
+                18.,
+            ) {
                 PICK.store(index, Ordering::Relaxed);
                 return None;
             }
         }
-        (at(e.at, 69., 79., 99., 18.) || at(e.at, 100., 45., 28., 28.))
-            .then(|| selected(self.0) as i32)
+        (at(e.at, 69., 99., 99., 18.) || at(e.at, 100., 65., 28., 28.))
+            .then(|| selected(host, self.0) as i32)
     }
     fn menu_screen_tooltip(&self, host: &dyn ClientHost, e: &mut MenuScreenTooltipEvent<'_>) {
-        let r = &RECIPES[selected(self.0)];
+        let r = &RECIPES[selected(host, self.0)];
         let mut tip = |id: &str| {
             if let Some(s) = stack(host, id) {
                 e.lines.push(host.hover_name(&s))
             }
         };
-        for (i, index) in choices(self.0).enumerate() {
-            if at(e.at, 8. + i as f32 * 20., 18., 18., 18.) {
+        for (i, index) in choices(host, self.0).enumerate() {
+            if at(
+                e.at,
+                8. + (i % 8) as f32 * 20.,
+                18. + (i / 8) as f32 * 20.,
+                18.,
+                18.,
+            ) {
                 tip(RECIPES[index].output);
             }
         }
         for (i, ids) in r.slots.iter().enumerate() {
             let [x, y] = cell(i);
-            if at(e.at, x, y, 18., 18.) {
+            if at(e.at, x, y + 20., 18., 18.) {
                 for id in *ids {
                     tip(id)
                 }
             }
         }
-        if at(e.at, 100., 45., 28., 28.) {
+        if at(e.at, 100., 65., 28., 28.) {
             tip(r.output)
         }
-        if uses_heat(self.0) && at(e.at, 144., 45., 18., 18.) {
+        if uses_heat(self.0) && at(e.at, 144., 65., 18., 18.) {
             tip("minecraft:coal");
             tip("minecraft:charcoal");
         }

@@ -10,5 +10,82 @@
   "echo.solid": {
     "subtitle": "message.deepwild.solid",
     "sounds": ["deepwild:block/echo_solid"]
+  },
+  "entity.icicle_lurker.death": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/icicle_lurker/death"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.icicle_lurker.death"
+  },
+  "entity.icicle_lurker.drip": {
+    "sounds": [
+      {
+        "attenuation_distance": 14,
+        "name": "deepwild:entity/icicle_lurker/drip1"
+      },
+      {
+        "attenuation_distance": 14,
+        "name": "deepwild:entity/icicle_lurker/drip2"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.icicle_lurker.drip"
+  },
+  "entity.icicle_lurker.hurt": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/icicle_lurker/hurt1"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/hurt2"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.icicle_lurker.hurt"
+  },
+  "entity.icicle_lurker.land": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/icicle_lurker/land1"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/land2"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.icicle_lurker.land"
+  },
+  "entity.icicle_lurker.stab": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/icicle_lurker/stab1"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/stab2"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/stab3"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.icicle_lurker.stab"
+  },
+  "entity.icicle_lurker.step": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/icicle_lurker/step1"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/step2"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/step3"
+      },
+      {
+        "name": "deepwild:entity/icicle_lurker/step4"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.icicle_lurker.step"
   }
 }

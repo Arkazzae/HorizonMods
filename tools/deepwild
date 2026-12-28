@@ -2,10 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+cp shared/mobs/{mob_models,nbt,surface}.rs mods/deepwild/mod/src/
+cp shared/mobs/{mesh,pose,mod}.rs mods/deepwild/mod/src/models/
+cp shared/block_timers.rs mods/deepwild/mod/src/
 case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/deepwild [test|pack]" >&2; exit 2 ;;
 esac
+node mods/deepwild/design/ice.mjs
 python3 mods/deepwild/design/build.py
 cd mods/deepwild/mod
 cargo +1.99.1 horizon-mod build

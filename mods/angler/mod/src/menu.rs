@@ -203,11 +203,16 @@ impl Menu {
                 true,
             );
             d.text("X", [x + 233., y + 9.], 0xffffffff, true);
+            let total = if waters::larva_available(h) {
+                TOTAL
+            } else {
+                waters::LARVA
+            };
             for i in 0..PAGE_SIZE {
                 let k = self.page * PAGE_SIZE + i;
                 let left = x + 7. + (i % 2) as f32 * 119.;
                 let top = y + 25. + (i / 2) as f32 * 24.;
-                if k >= TOTAL {
+                if k >= total {
                     break;
                 }
                 let species = waters::species(k);
@@ -250,11 +255,11 @@ impl Menu {
             }
             let [a, b, c] = self.album.counts();
             let text = if self.page * PAGE_SIZE >= BASE {
-                let found = self.album.entries[BASE..]
+                let found = self.album.entries[BASE..total]
                     .iter()
                     .filter(|(count, _)| *count > 0)
                     .count();
-                format!("Angler · {found}/{}", TOTAL - BASE)
+                format!("Angler · {found}/{}", total - BASE)
             } else {
                 format!(
                     "{} · {a}/15 · {b}/5 · {c}/4",

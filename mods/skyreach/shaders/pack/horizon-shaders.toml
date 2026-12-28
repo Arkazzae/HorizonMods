@@ -827,7 +827,7 @@ sprites = ["deepwild:block/echo_ice"]
 
 [[materials]]
 id = 51
-sprites = ["deepwild:block/ice_crystal_lamp"]
+sprites = ["deepwild:block/ice_crystal_lamp", "deepwild:block/ice_crystal_lamp_end"]
 
 [[materials]]
 id = 52

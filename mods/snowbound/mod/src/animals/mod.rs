@@ -216,7 +216,14 @@ pub fn interact(
             Ok(key) => {
                 s.save(host, e)?;
                 if key == "heal" {
-                    living.heal(host, 8.);
+                    living.heal(
+                        host,
+                        if item == "foodandfestivities:husky_ration" {
+                            10.
+                        } else {
+                            8.
+                        },
+                    );
                 }
                 if matches!(key, "love" | "tamed") {
                     hearts(host, level, pos);

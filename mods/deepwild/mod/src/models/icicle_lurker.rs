@@ -7,9 +7,10 @@ pub static ICICLE_LURKER: Model = Model {
     pace: 2.0,
     atlas: [4, 3],
     glow_atlas: None,
-    skins: &["default", "mint", "lilac"],
-    quads: 228,
+    skins: &["packed", "blue", "echo"],
+    quads: 295,
     options: &[
+        Choice { name: "eyes", on: true, bones: &[15] },
     ],
     clips: &[
         Clip { name: "idle", seconds: 1.2, looped: true },
@@ -30,6 +31,7 @@ pub static ICICLE_LURKER: Model = Model {
         Paint { tile: Some(8), game: None, glow: Glow::Never },
         Paint { tile: Some(9), game: None, glow: Glow::Never },
         Paint { tile: Some(10), game: None, glow: Glow::Never },
+        Paint { tile: Some(11), game: None, glow: Glow::Never },
     ],
     faces: &[
         Face { paint: 0, cut: Cut::Window([0.0, 0.0, 12.0, 6.0]) }, // ff_art118
@@ -43,12 +45,20 @@ pub static ICICLE_LURKER: Model = Model {
         Face { paint: 8, cut: Cut::Window([0.0, 0.0, 12.0, 3.0]) }, // ff_art124
         Face { paint: 9, cut: Cut::Window([0.0, 0.0, 5.0, 8.0]) }, // ff_art119
         Face { paint: 10, cut: Cut::Window([0.0, 0.0, 4.0, 8.0]) }, // ff_art125
+        Face { paint: 11, cut: Cut::Window([0.0, 0.0, 16.0, 7.0]) },
     ],
     bones: &[
         Bone { name: "core", parent: None, pivot: [0.0, 14.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
             Cube { from: [-8.0, 8.0, -7.0], to: [8.0, 20.0, 7.0], grow: 0.0, faces: [0, 1, 2, 2, 3, 2] },
             Cube { from: [-8.5, 19.0, -7.5], to: [8.5, 21.0, 7.5], grow: 0.0, faces: [0, 1, 4, 4, 4, 4] },
             Cube { from: [-6.0, 7.0, -5.0], to: [6.0, 7.98, 5.0], grow: 0.0, faces: [1, 1, 1, 1, 1, 1] },
+            // Broken rime over the brow, two side plates and short hanging chips.
+            Cube { from: [3.0, 18.0, 7.0], to: [8.0, 19.0, 8.0], grow: 0.0, faces: [4; 6] },
+            Cube { from: [-8.0, 18.0, 7.0], to: [-3.0, 19.0, 8.0], grow: 0.0, faces: [4; 6] },
+            Cube { from: [7.0, 14.0, -4.0], to: [9.0, 19.0, 4.0], grow: 0.0, faces: [5; 6] },
+            Cube { from: [-9.0, 14.0, -4.0], to: [-7.0, 19.0, 4.0], grow: 0.0, faces: [5; 6] },
+            Cube { from: [7.5, 11.0, 0.0], to: [8.5, 14.0, 2.0], grow: 0.0, faces: [6; 6] },
+            Cube { from: [-8.5, 11.0, 0.0], to: [-7.5, 14.0, 2.0], grow: 0.0, faces: [6; 6] },
         ] },
         Bone { name: "back", parent: Some(0), pivot: [0.0, 20.0, 0.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
             Cube { from: [-7.0, 20.0, -3.0], to: [-3.0, 24.0, 1.0], grow: 0.0, faces: [5, 5, 5, 5, 5, 5] },
@@ -57,6 +67,10 @@ pub static ICICLE_LURKER: Model = Model {
             Cube { from: [-1.0, 26.4, -4.0], to: [1.0, 30.0, -2.0], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
             Cube { from: [3.0, 20.0, -3.0], to: [7.0, 23.4, 1.0], grow: 0.0, faces: [5, 5, 5, 5, 5, 5] },
             Cube { from: [4.0, 23.4, -2.0], to: [6.0, 25.0, 0.0], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+            Cube { from: [4.0, 20.0, 3.0], to: [6.0, 24.0, 5.0], grow: 0.0, faces: [5; 6] },
+            Cube { from: [-6.0, 20.0, 3.0], to: [-4.0, 24.0, 5.0], grow: 0.0, faces: [5; 6] },
+            Cube { from: [4.5, 24.0, 3.5], to: [5.5, 26.0, 4.5], grow: 0.0, faces: [6; 6] },
+            Cube { from: [-5.5, 24.0, 3.5], to: [-4.5, 26.0, 4.5], grow: 0.0, faces: [6; 6] },
         ] },
         Bone { name: "beard", parent: Some(0), pivot: [0.0, 9.0, 5.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
             Cube { from: [-1.5, 5.0, 4.0], to: [1.5, 8.0, 7.0], grow: 0.0, faces: [7, 7, 7, 7, 7, 7] },
@@ -64,6 +78,7 @@ pub static ICICLE_LURKER: Model = Model {
             Cube { from: [-5.25, 2.0, 6.0], to: [-3.75, 5.0, 7.5], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
             Cube { from: [3.0, 5.0, 5.0], to: [6.0, 9.0, 8.0], grow: 0.0, faces: [5, 5, 5, 5, 5, 5] },
             Cube { from: [3.75, 2.0, 6.0], to: [5.25, 5.0, 7.5], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+            Cube { from: [-1.0, 3.0, 5.0], to: [1.0, 5.0, 7.0], grow: 0.0, faces: [6; 6] },
         ] },
         Bone { name: "hip0_left", parent: Some(0), pivot: [7.0, 14.0, 4.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 55.0, 0.0], cubes: &[
         ] },
@@ -112,6 +127,9 @@ pub static ICICLE_LURKER: Model = Model {
             Cube { from: [-9.0, 4.0, 6.0], to: [-5.0, 11.5, 10.0], grow: 0.0, faces: [10, 10, 10, 10, 10, 10] },
             Cube { from: [-8.25, -2.0, 6.75], to: [-5.75, 4.0, 9.25], grow: 0.0, faces: [5, 5, 5, 5, 5, 5] },
             Cube { from: [-7.5, -7.0, 7.5], to: [-6.5, -2.0, 8.5], grow: 0.0, faces: [6, 6, 6, 6, 6, 6] },
+        ] },
+        Bone { name: "eyes", parent: Some(0), pivot: [0.0, 14.0, 7.0], shift: [0.0, 0.0, 0.0], turn: [0.0, 0.0, 0.0], cubes: &[
+            Cube { from: [-8.0, 10.0, 7.05], to: [8.0, 17.0, 7.05], grow: 0.0, faces: [UNSEEN, UNSEEN, UNSEEN, UNSEEN, 11, UNSEEN] },
         ] },
     ],
 };

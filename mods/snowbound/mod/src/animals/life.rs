@@ -34,7 +34,10 @@ impl Kind {
             || match self {
                 Self::Husky => matches!(
                     item,
-                    "minecraft:bone" | "minecraft:cod" | "minecraft:salmon"
+                    "minecraft:bone"
+                        | "minecraft:cod"
+                        | "minecraft:salmon"
+                        | "foodandfestivities:husky_ration"
                 ),
                 Self::Reindeer => item == "minecraft:wheat",
             }
@@ -132,7 +135,10 @@ impl State {
             }
             return Ok("trust");
         }
-        if self.owner != Some(owner) || food != kind.food() {
+        if self.owner != Some(owner)
+            || (food != kind.food()
+                && !(kind == Kind::Husky && food == "foodandfestivities:husky_ration"))
+        {
             return Err("rest");
         }
         if hurt {
@@ -234,4 +240,16 @@ mod tests {
         }
         assert!(seen.into_iter().all(|s| s));
     }
+}
+
+#[test]
+fn trail_ration_is_food_for_owned_dogs_only() {
+    let mut dog = State {
+        owner: Some(1),
+        ..Default::default()
+    };
+    let ration = "foodandfestivities:husky_ration";
+    assert!(!Kind::Reindeer.accepts(ration));
+    assert_eq!(dog.feed(Kind::Husky, 1, ration, 0, true, 1), Ok("heal"));
+    assert_eq!(dog.feed(Kind::Husky, 2, ration, 0, true, 1), Err("rest"));
 }

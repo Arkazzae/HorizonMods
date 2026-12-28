@@ -1,0 +1,36 @@
+// Polar recipes are appended so existing station button IDs stay stable.
+export const meals = {
+  glacier_chowder: ['Glacier Chowder','Zupa lodowcowa','bowl','bowl_soup',9,10.8],
+  polar_pierogi: ['Polar Pierogi','Pierogi polarnika','plate','pierog',10,12],
+  echo_blossom_tea: ['Echo Blossom Tea','Napar echokwiatu','mug','mug_tea',2,1.2],
+  frost_bun: ['Frost Bun','Szronowa drożdżówka','snack','bun',6,8,'regeneration',8],
+  ice_pancakes: ['Ice Pancakes','Lodowe naleśniki','plate','pancake',8,9.6],
+  polar_sorbet: ['Polar Sorbet','Polarny sorbet','bowl','bowl_soup',4,3.2,'fire_resistance',60],
+  candied_fan: ['Candied Ice Fan','Kandyzowany wachlarz','snack','roll',3,2.4],
+  echo_candy: ['Resonant Candy','Landrynki rezonansowe','candy','mint_candy_drop',2,.4,'night_vision',45],
+};
+export const fillings=['glacier_chowder','hot_cocoa','borscht','burbot_soup','dried_fruit_compote','sulfur_tea'];
+export const foods=Object.entries(meals).map(([id,[,,style,part]])=>({
+  id,style,part,kind:style==='mug'||id==='glacier_chowder'?'drink':'eat',seconds:style==='plate'?2.4:1.6,
+}));
+export const equipment={
+  expedition_flask:['Expedition Flask','Termos wyprawowy'],
+  insulated_flask:['Insulated Flask','Termos izolowany'],
+  husky_ration:['Husky Trail Ration','Karma wyprawowa dla husky'],
+  fish_treat:['Fish Treat','Rybny przysmak'],
+};
+export function addPolarRecipes(add,loose){
+  const dish=(id,station,items,count=1)=>add('kitchen',id,station,loose(items),meals[id]?.[1]??equipment[id][1],count,'shapeless');
+  const fish=['cod','salmon'];
+  dish('glacier_chowder','stove',[fish,'milk_bucket','carrot','deepwild:cryo_spores','bowl']);
+  dish('polar_pierogi','table',['wheat','wheat','egg',fish,'deepwild:ice_fern','wooden_plate']);
+  dish('echo_blossom_tea','stove',['deepwild:echo_stamen','honey_bottle','water_bottle']);
+  dish('frost_bun','oven',['wheat','wheat','sugar','deepwild:mimosa_seeds','sweet_berries']);
+  dish('ice_pancakes','hotplate',['wheat','egg','milk_bucket','syrup_bottle','deepwild:frost_flower','wooden_plate']);
+  dish('polar_sorbet','table',['pineapple','mint','syrup_bottle','deepwild:winter_petal','bowl']);
+  dish('candied_fan','stove',['deepwild:fan_rim','honey_bottle','sugar'],2);
+  dish('echo_candy','table',['sugar','deepwild:echo_pollen'],4);
+  dish('insulated_flask','table',['expedition_flask','deepwild:fan_plate']);
+  dish('husky_ration','table',[fish,'wheat','deepwild:mimosa_seeds'],4);
+  dish('fish_treat','table',['angler:burbot','deepwild:ice_fern'],2);
+}

@@ -25,7 +25,7 @@ const item=id=>catalog.find(i=>i.id===id);
 // The furnace belongs to Minecraft. Only the kitchen stations get custom menus.
 export const kitchenStations=['table','oven','hotplate','stove'];
 export const heatedStations=[...kitchenStations.filter(id=>id!=='table'),'furnace'];
-function add(group,id,station,slots,source,count=1,method='shaped'){
+export function add(group,id,station,slots,source,count=1,method='shaped'){
   const returns=[];
   for(const slot of slots){
     if(slot==='milk_bucket')returns.push('bucket');
@@ -34,7 +34,7 @@ function add(group,id,station,slots,source,count=1,method='shaped'){
   book.push({group,id,station,slots,source,count,method,returns});
 }
 // Centre the suggested arrangement for recipes without a required pattern.
-function loose(inputs){
+export function loose(inputs){
   const grid=Array(9).fill(null);
   const positions=[[],[4],[3,5],[0,2,4],[0,2,6,8],[0,2,4,6,8],[0,1,2,6,7,8],[0,1,2,3,4,5,7]];
   inputs.forEach((v,i)=>grid[positions[inputs.length][i]]=v);

@@ -29,6 +29,10 @@ fn warmth(host: &dyn Host, level: LevelRef, [x, y, z]: [i32; 3], sheltered: bool
         "magma_block",
     ]
     .map(|name| host.block_key(&format!("minecraft:{name}")));
+    let hearths = ["brick_hearth", "brick_fireplace"]
+        .map(|name| host.block_key(&format!("furnitureanddecor:{name}")));
+    let kitchen = ["stove", "oven", "hotplate"]
+        .map(|name| host.block_key(&format!("foodandfestivities:{name}")));
     let radius = if sheltered { 10 } else { 7 };
     let mut best = radius * radius;
     for dy in -3..=3 {
@@ -42,8 +46,12 @@ fn warmth(host: &dyn Host, level: LevelRef, [x, y, z]: [i32; 3], sheltered: bool
                 let Some(key) = level.block(host, pos) else {
                     continue;
                 };
-                if sources.contains(&Some(key))
-                    && level.block_property(host, pos, "lit").as_deref() != Some("false")
+                if (sources.contains(&Some(key))
+                    && level.block_property(host, pos, "lit").as_deref() != Some("false"))
+                    || (hearths.contains(&Some(key))
+                        && level.block_property(host, pos, "lit").as_deref() == Some("true"))
+                    || (kitchen.contains(&Some(key))
+                        && level.block_property(host, pos, "warm").as_deref() == Some("hot"))
                 {
                     if d <= 6 {
                         return 1.;
@@ -85,5 +93,6 @@ pub(crate) fn sample(
         water,
         heat,
         clothing: Default::default(),
+        meal: 0,
     }
 }

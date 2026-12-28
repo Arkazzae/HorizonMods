@@ -1,6 +1,6 @@
 # Food & Festivities
 
-The native Horizon mod adds 26 foods and drinks, four kitchen stations,
+The native Horizon mod adds 34 foods and drinks, four kitchen stations,
 wooden plates, crops and a date palm. Install it on the host and each
 player's client. Open **Food & Festivities** in the creative
 inventory or craft the equipment in survival. For worlds made with the
@@ -60,9 +60,47 @@ Baked fish always takes raw cod or salmon. With [Angler](../angler) the same ove
 
 Both recipes accept raw cod or salmon. Cooking returns the bucket. Eating returns the plate or bowl.
 
+## Polar kitchen
+
+Station menus show these recipes when the [Deepwild](../deepwild)
+ingredients are available. Raw cod or salmon can replace the matching
+Angler fish in the chowder, pierogi and husky ration.
+
+| Dish | Station | Ingredients | Effect |
+| --- | --- | --- | --- |
+| Glacier Chowder | Pot | Burbot, milk, carrot, spores, bowl | +35 warmth |
+| Polar Pierogi | Table | 2 wheat, egg, ice pike, ice fern, wooden plate | 25% slower cooling for 5 min |
+| Echo Blossom Tea | Pot | Stamen, honey bottle, water bottle | Echo Ice reaches 12 blocks for 2 min |
+| Frost Bun | Oven | 2 wheat, sugar, mimosa seeds, sweet berries | Regeneration I for 8 s |
+| Ice Pancakes | Griddle | Wheat, egg, milk, syrup, frost flower, wooden plate | Better grip on foot for 90 s |
+| Polar Sorbet | Table | Pineapple, mint, syrup, winter petal, bowl | Fire resistance for 60 s |
+| 2 Candied Ice Fans | Pot | Fan rim, honey bottle, sugar | Half fall damage for 45 s |
+| 4 Resonant Candies | Table | Sugar, echo pollen | Night vision for 45 s |
+
+Craft an Expedition Flask with an iron ingot above two copper ingots
+and leather beside the upper copper ingot. Combine the empty flask and
+an ice fan plate at the kitchen table for insulation. Hold the flask in
+your main hand and four identical servings in the other, then use the
+pot. Soups return their bowls when poured. Drink four times to empty
+the flask. [Trailbound](../trailbound) accepts it in a cooking pack.
+
+[Weatherfront](../weatherfront) adds warmth for Glacier Chowder, cocoa
+(+25), borscht (+20), Fish Chowder (+30), fruit compote (+10) and Sulfur
+Tea (+40). All six go in the flask. After five minutes, or ten with
+insulation, each sip delivers half the warmth. Mint candy costs 5 warmth.
+Plain pierogi slow cooling by 15% for three minutes. The most recent
+pierogi meal sets the bonus. Cooking warms the area for 30 seconds,
+or one minute after baking. Lit brick fireplaces and hearths also warm it.
+
+For [Snowbound](../snowbound), combine a fish, wheat and mimosa seeds
+at the kitchen table for four husky rations. Each heals an injured pet
+by five hearts. For [Friends & Foes](../friendsandfoes), mix raw burbot
+and an ice fern for two seal or penguin treats. Ptarmigans also eat
+mimosa seeds.
+
 ## Cooking in the game
 
-Use a station to open its recipes. Select a dish along the top row.
+Use a station to open its recipes. Select a dish from the top rows.
 The grid shows what the station will take from your inventory. Red
 slots indicate missing ingredients. **Prepare** makes one batch and
 returns any empty containers. Leave room for the result in your bag.

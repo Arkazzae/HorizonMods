@@ -212,9 +212,6 @@ pub fn impact(h: World, event: &ProjectileImpactEvent<'_>, kind: Option<Kind>) -
         return Some(());
     }
     if let Some(target) = event.entity.and_then(|n| h.entity(n)) {
-        if event.entity_kind == "friendsandfoes:icicle_lurker" {
-            super::encounters::dislodge(h, target);
-        }
         if kind?.name() == "frostbite" && LivingRef::new(target).is_blocking(h) == Some(true) {
             let dir = target.view_vector(h)?;
             let s = stack(h, CHARGE)?;

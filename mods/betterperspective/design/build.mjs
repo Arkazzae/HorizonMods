@@ -1,3 +1,4 @@
+import {expedition,polarSampler} from './polar.mjs';
 import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {pose,duration,useStart,ease,clamp} from './motion.mjs';
@@ -148,9 +149,10 @@ function thirdPerson(item){
   writeFileSync(third+id+'.json',JSON.stringify({model:replacement}));
 }
 
-for(const item of foods){
+const polar=polarSampler(save,(name,data)=>writeFileSync(assets+'textures/block/meal/'+name,data));
+for(const item of [...foods,...expedition]){
   thirdPerson(item);
-  const sampler=parts(item),frames=[];
+  const sampler=expedition.includes(item)?polar(item):parts(item),frames=[];
   for(let n=0;n<=60;n++){
     const p=pose(item,(useStart+item.seconds*n/60)/duration(item),true);
     const m=mealPose(item,p);

@@ -124,3 +124,44 @@ test('fish dishes have standalone recipes and give their containers back',()=>{
     assert.equal(data.components['minecraft:use_remainder'].id,remainder);
   }
 });
+
+test('polar dishes keep their portions, cookware, hunger and shelf height',()=>{
+  const rows=readFileSync(root+'src/generated.rs','utf8').split('\n');
+  const coldDishes=[
+    ['glacier_chowder',9,1,'bowl',['bucket']],
+    ['polar_pierogi',10,1,'wooden_plate',[]],
+    ['echo_blossom_tea',2,1,null,['glass_bottle','glass_bottle']],
+    ['frost_bun',6,1,null,[]],
+    ['ice_pancakes',8,1,'wooden_plate',['bucket','glass_bottle']],
+    ['polar_sorbet',4,1,'bowl',['glass_bottle']],
+    ['candied_fan',3,2,null,['glass_bottle']],
+    ['echo_candy',2,4,null,[]],
+  ];
+  for(const [id,nutrition,count,remainder,returns] of coldDishes){
+    const row=rows.find(s=>s.includes('output:"foodandfestivities:'+id+'",count:'+count+','));
+    assert.ok(row?.includes('deepwild:'),id);
+    assert.ok(row.includes('returns:&'+JSON.stringify(returns.map(r=>'minecraft:'+r))),id);
+    const {components}=json(data+'horizon/item/'+id);
+    assert.equal(components['minecraft:food'].nutrition,nutrition);
+    assert.equal(components['minecraft:use_remainder']?.id.split(':')[1]??null,remainder);
+    const mesh=model('item/'+id+'_held');
+    const {scale,translation}=mesh.display.fixed;
+    const bottom=Math.min(...mesh.elements.map(e=>e.from[1]));
+    const height=1.08+.6*((bottom-8)*scale[1]+translation[1])/16;
+    assert.ok(height>=.875&&height<.88,id);
+  }
+  for(const station of kitchenStations)assert.ok(rows.filter(r=>r.includes('station:"'+station+'"')).length<=16);
+});
+
+test('filled flasks hold one stack and never duplicate dishes or bowls on a sip',()=>{
+  const bottles=readdirSync(data+'horizon/item').filter(s=>s.startsWith('flask_'));
+  assert.equal(bottles.length,6);
+  for(const name of bottles){
+    const id=name.slice(0,-5);
+    const item=json(data+'horizon/item/'+id);
+    assert.equal(item.max_stack_size,1);
+    assert.equal(item.components['minecraft:consumable'].animation,'drink');
+    assert.equal(item.components['minecraft:use_remainder'],undefined);
+    assert.equal(json(assets+'items/'+id).model.fallback.model,'foodandfestivities:item/expedition_flask_held');
+  }
+});

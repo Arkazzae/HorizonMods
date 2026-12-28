@@ -18,7 +18,7 @@ impl Kind {
         matches!(self.name(), "narwhal" | "jellyfish")
     }
     pub fn hangs(self) -> bool {
-        matches!(self.name(), "icicle_lurker" | "vine_snatcher")
+        self.name() == "vine_snatcher"
     }
     pub fn flies(self) -> bool {
         matches!(self.name(), "candle_bee" | "echo_bat")

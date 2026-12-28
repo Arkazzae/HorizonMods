@@ -1,8 +1,10 @@
+import {polarAssets} from './polar-models.mjs';
+import {meals,foods as polarFoods,fillings,equipment,addPolarRecipes} from './polar.mjs';
 import {mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname} from 'node:path';
 import {catalog} from './catalog.mjs';
-import {book,names,kitchenStations,heatedStations} from './crafting.mjs';
+import {book,names,kitchenStations,heatedStations,add,loose} from './crafting.mjs';
 import {blocks,tiles,palmLayout,servedPot,liquids} from './blocks.mjs';
 import {cropStages} from './crops.mjs';
 import {craftIcons} from './craft-icons.mjs';
@@ -11,6 +13,7 @@ import {swatch} from './food/swatches.mjs';
 import {glassPane,vanillaModels} from './food/export-vanilla.mjs';
 import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 
+addPolarRecipes(add,loose);
 process.chdir(fileURLToPath(new URL('../mod/',import.meta.url)));
 const ns='foodandfestivities',key=id=>ns+':'+id;
 const a='assets/'+ns+'/',d='data/'+ns+'/';
@@ -39,7 +42,7 @@ function declare(id,definition,block=false){
   if(registered.has(id))throw Error('Duplicate registration '+key(id));
   registered.add(id);
   const type=block?'block':'item';
-  const en=label[id]??nutrition[id]?.[0],pl=polish[id]??names[id];
+  const en=equipment[id]?.[0]??label[id]??nutrition[id]?.[0],pl=equipment[id]?.[1]??meals[id]?.[1]??polish[id]??names[id];
   if(!en||!pl)throw Error('Missing translation '+id);
   text(type+'.'+ns+'.'+id,en,pl);
   if(block)text('item.'+ns+'.'+id,en,pl);
@@ -63,6 +66,7 @@ const nutrition={
   raspberry_candy_drop:['Raspberry Candy',2,.4],toffee_candy_drop:['Toffee',2,.4],
   everlasting_candy:['Everlasting Candy',1,.2],
 };
+for(const [id,[en,,,,...stats]] of Object.entries(meals))nutrition[id]=[en,...stats];
 function edible({id,style,kind,seconds}){
   const [,nutritionValue,saturation,effect,duration,amplifier=0]=nutrition[id];
   const drink=kind==='drink',endless=id==='everlasting_candy';
@@ -121,10 +125,12 @@ function station(id){
   const definition={template:'minecraft:white_glazed_terracotta',properties:props(hot?'stone':'spruce_planks'),shapes,collision_shapes:shapes};
   if(hot){
     definition.state_properties={heat:{type:'enum',values:Array.from({length:8},(_,n)=>'h'+n)}};
-    definition.default_state={heat:'h0'};
+    definition.state_properties.warm={type:'enum',values:['cold','hot']};
+    definition.default_state={heat:'h0',warm:'cold'};
     definition.properties.light=9;
   }
   const variants={};
+  if(id==='stove')Object.assign(liquids,{glacier_chowder:'broth',echo_blossom_tea:'compote',candied_fan:'syrup'});
   if(id==='stove'){
     definition.state_properties.dish={type:'enum',values:Object.keys(liquids)};
     definition.default_state.dish='borscht';
@@ -187,6 +193,49 @@ for(const [id,sound,shape] of [['trunk','oak_log'],['leaves','short_grass'],['cl
   if(id==='cluster')drops(id,'dates',{type:'minecraft:uniform',min:2,max:4});
   else drops(id,id==='leaves'?'palm_sapling':id);
 }
+for(const [path,bytes] of polarAssets()){
+  if(!path.endsWith('.json')){
+    write(a+path,bytes);
+    continue;
+  }
+  // Furniture & Decor uses Fixed, with a 0.6 scale and its anchor
+  // 0.205 blocks above the shelf. Keep the lowest texel on the board.
+  const mesh=JSON.parse(bytes);
+  const bottom=Math.min(...mesh.elements.map(e=>e.from[1]));
+  mesh.display.fixed={scale:[.88,.88,.88],translation:[0,(8-bottom)*.88-5.44,0]};
+  write(a+path,JSON.stringify(mesh,null,2)+'\n');
+}
+function polarDisplay(id,art=id){
+  json(a+'models/item/'+id,{parent:'minecraft:item/generated',textures:{layer0:key('item/icon/'+art)}});
+  json(a+'items/'+id,{model:{type:'minecraft:select',property:'minecraft:display_context',
+    cases:[{when:'gui',model:simple('item/'+id)}],fallback:simple('item/'+art+'_held')}});
+}
+for(const food of polarFoods){
+  declare(food.id,{template:'minecraft:feather',...edible(food)});
+  polarDisplay(food.id);
+}
+for(const id of Object.keys(equipment)){
+  const flask=id.endsWith('_flask');
+  declare(id,{template:'minecraft:feather',...(flask?{max_stack_size:1}:{})});
+  if(flask)polarDisplay(id,'expedition_flask');
+  else {
+    const rows=id==='husky_ration'?['..kkkk..kk..','..kffk..kfk.','.kfdckkkedk.','kfeeefeeedck','kddcdeddddck','.kbbccccbbk.','..kkkkkkkk..']:
+      ['......kk....','...kkkIfk..k','..kIIifffkkv','.kIkiIffffvT','kIIiiffddkkv','.kkvvvkkk..k','...kkk......'];
+    const ink={k:'#392332',f:'#f9ba6b',e:'#ce853f',d:'#af6233',c:'#8d4628',b:'#582f20',I:'#c0edf3',i:'#80b6d2',v:'#529e92',T:'#326765'};
+    craftIcons[id]=Array.from({length:256},(_,i)=>ink[rows[(i>>4)-4]?.[(i%16)-2]]??null);
+    display(id);
+  }
+}
+for(const id of fillings){
+  const flask='flask_'+id;
+  const drink=edible({id,kind:'drink',seconds:1.6});
+  json(d+'horizon/item/'+flask,{template:'minecraft:feather',...drink,max_stack_size:1});
+  text('item.'+ns+'.'+flask,'Flask • '+nutrition[id][0],'Termos • '+(meals[id]?.[1]??names[id]));
+  polarDisplay(flask,'expedition_flask');
+}
+text('message.'+ns+'.fill','Hold four matching portions in your off hand and use the flask on the pot.','Trzymaj cztery takie same porcje w drugiej ręce i użyj termosu na garnku.');
+text('message.'+ns+'.hot','Hot • %s/4','Gorące • %s/4');
+text('message.'+ns+'.cool','Lukewarm • %s/4','Letnie • %s/4');
 text('itemGroup.'+ns+'.kitchen','Food & Festivities','Jedzenie i święta');
 json(d+'horizon/creative_tab/kitchen',{title:'itemGroup.'+ns+'.kitchen',icon:key('gingerbread_cookie'),items:tab});
 for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['fuel','Coal','Węgiel'],['need','Missing ingredients','Brak składników'],['full','No room in inventory','Brak miejsca'],['bag','Inventory','Ekwipunek'],['water','Water Bottle','Butelka wody'],['fire','Fire Resistance','Odporność na ogień']])
@@ -234,10 +283,13 @@ for(const r of book.filter(r=>r.group==='gear'&&gear.includes(r.id))){
 for(const r of book.filter(r=>r.group==='kitchen'&&r.station==='crafting_table')){
   recipe(r.id,{type:'minecraft:crafting_shapeless',category:'misc',ingredients:r.slots.filter(Boolean).map(full),result:{id:key(r.id),count:r.count}});
 }
+recipe('expedition_flask',{type:'minecraft:crafting_shaped',category:'misc',pattern:['I ','CL','C '],
+  key:{I:'minecraft:iron_ingot',C:'minecraft:copper_ingot',L:'minecraft:leather'},result:{id:key('expedition_flask')}});
 const quote=JSON.stringify;
 const list=ids=>'&['+ids.map(id=>quote(full(id))).join(',')+']';
 const stationRecipes=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
 const optionalFish={
+  glacier_chowder:['burbot'],polar_pierogi:['ice_pike'],husky_ration:['ice_pike','burbot'],
   baked_fish:['wolffish','silver_herring','vendace','burbot','christmas_carp','rainbow_trout','ice_pike','polar_grayling','iced_crucian'],
   carp_feast:['christmas_carp','rainbow_trout','iced_crucian'],
   burbot_soup:['burbot','wolffish','silver_herring'],
@@ -297,4 +349,4 @@ for(const name of textures){
     pixels?texturePng([pixels]):readFileSync('../design/food/gear_'+name+'.png');
   write(a+'textures/item/'+name+'.png',buffer);
 }
-console.log(tab.length+' creative entries, '+foods.length+' foods, '+recipes.length+' station recipes');
+console.log(tab.length+' creative entries, '+(foods.length+polarFoods.length)+' foods, '+recipes.length+' station recipes');

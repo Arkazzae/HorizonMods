@@ -44,6 +44,11 @@ impl BlockPart for Bench {
         host: &mut dyn ServerHost,
         event: &mut UseItemOnEvent<'_>,
     ) -> Option<InteractionResult> {
+        if self.0 == "stove"
+            && let Some(result) = super::flask::fill(host, event)
+        {
+            return Some(result);
+        }
         self.open(host, event.click.player, event.click.pos)
     }
 }
@@ -206,7 +211,7 @@ fn station_state(current: &str, r: &Recipe) -> Option<String> {
         let id = r.output.split_once(':')?.1;
         next = next.replace(&format!("dish={dish}"), &format!("dish={id}"));
     }
-    Some(next)
+    Some(next.replace("warm=cold", "warm=hot"))
 }
 pub fn craft(
     host: &mut dyn ServerHost,
@@ -254,6 +259,7 @@ pub fn craft(
                 .map_err(|_| ())?;
         }
         if let Some(next) = next {
+            super::block_timers::arm(host, level, pos, if station == "oven" { 1200 } else { 600 })?;
             if level.set_block(host, pos, next, BlockUpdateFlags::CLIENTS) != Ok(true) {
                 return Err(());
             }

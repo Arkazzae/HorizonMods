@@ -1,5 +1,6 @@
 """Compile Deep Freeze blocks for the pinned Horizon runtime."""
 import json
+import flora
 from pathlib import Path
 
 MOD = Path(__file__).resolve().parents[1] / 'mod'
@@ -41,9 +42,10 @@ for name in NAMES:
     pools = None
     assert (ART / 'textures/block' / (name + '.png')).is_file()
     if name == 'echo_ice':
+        model['render_type'] = 'minecraft:translucent'
         definition = {
             'template': 'minecraft:packed_ice',
-            'properties': {'requires_tool': True, 'hardness': 1.5},
+            'properties': {'requires_tool': True, 'hardness': 1.5, 'occludes': False},
             'components': {'minecraft:lore': [
                 {'translate': 'tip.deepwild.listen', 'color': 'gray', 'italic': False},
                 {'translate': 'tip.deepwild.silk', 'color': 'gray', 'italic': False}]}}
@@ -52,6 +54,18 @@ for name in NAMES:
             {'type': 'minecraft:match_tool', 'predicate': {'items': '#minecraft:pickaxes'}}]}
     elif name == 'ice_crystal_lamp':
         definition = {'template': 'minecraft:glowstone', 'properties': {'light': 11, 'hardness': 0.3}}
+        # The bright diagonal seams meet the crossed crystals on both ends.
+        assert (ART / 'textures/block/ice_crystal_lamp_end.png').is_file()
+        model = {'parent': 'minecraft:block/block',
+                 'textures': {'particle': texture, 'side': texture, 'end': texture + '_end'},
+                 'elements': [
+                     {'from': [0, 0, 0], 'to': [16, 16, 16],
+                      'faces': {face: {'texture': '#side', 'cullface': face}
+                                for face in ['north', 'south', 'west', 'east']}},
+                     {'from': [0, 0, 0], 'to': [16, 16, 16],
+                      'shade': False, 'light_emission': 11,
+                      'faces': {face: {'texture': '#end', 'cullface': face}
+                                for face in ['up', 'down']}}]}
         pools = crystal_loot()
     else:
         definition = {
@@ -70,8 +84,16 @@ for name in NAMES:
     save(ART, 'blockstates/' + name, {'variants': {'': {'model': texture}}})
     save(ART, 'items/' + name, {'model': {'type': 'minecraft:model', 'model': item}})
 
+flora.build(save, DATA, ART, drop)
+egg = 'icicle_lurker_spawn_egg'
+save(DATA, 'horizon/item/' + egg, {
+    'template': 'minecraft:pig_spawn_egg',
+    'components': {'minecraft:entity_data': {'id': 'deepwild:icicle_lurker'}}})
+save(ART, 'items/' + egg, {'model': {'type': 'minecraft:model', 'model': 'deepwild:item/' + egg}})
+save(ART, 'models/item/' + egg, {'parent': 'minecraft:item/generated',
+                                 'textures': {'layer0': 'deepwild:item/' + egg}})
 save(DATA, 'horizon/creative_tab/deepwild', {'title': 'itemGroup.deepwild', 'icon': 'deepwild:echo_ice',
-                                           'items': ['deepwild:' + name for name in NAMES]})
+                                           'items': ['deepwild:' + name for name in NAMES + flora.PLANTS + flora.HARVEST + [egg]]})
 sounds = json.loads((ART / 'sounds.json').read_text(encoding='utf-8'))
 keys = {s['subtitle'] for s in sounds.values()} | {'message.deepwild.unknown', 'message.deepwild.unsupported'}
 for lang in ['en_us', 'pl_pl']:
@@ -80,6 +102,8 @@ for lang in ['en_us', 'pl_pl']:
     assert all('block.deepwild.' + n in translations for n in NAMES)
 for sound in sounds.values():
     for path in sound['sounds']:
+        if isinstance(path, dict):
+            path = path['name']
         assert (ART / 'sounds' / (path.split(':')[1] + '.ogg')).read_bytes().startswith(b'OggS')
 
 # These are additive vanilla carvers. A thickness above one lets the main

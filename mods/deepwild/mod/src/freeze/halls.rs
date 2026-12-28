@@ -3,6 +3,8 @@
 use super::*;
 use std::collections::BTreeMap;
 
+mod clefts;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Heart,
@@ -23,6 +25,12 @@ enum Part {
     Moss,
     Flower,
     Fern,
+    Blossom,
+    Fan,
+    Mimosa,
+    HeartBud,
+    Cocoon,
+    Water,
 }
 use Part::*;
 
@@ -167,8 +175,7 @@ fn finish(plan: &mut Plan) {
             }
         }
         if part.attached() {
-            let side = if part == Pendant { 1 } else { -1 };
-            let support = plan.get(&shift(p, UP, side));
+            let support = plan.get(&shift(p, part.support(), 1));
             let ok = match part {
                 Fern | Moss | Flower => matches!(support, Some(Blue | Packed | Chalk | Echo)),
                 _ => support.is_some_and(|&s| s != Air && !s.attached()),
@@ -187,8 +194,18 @@ fn finish(plan: &mut Plan) {
 }
 
 impl Part {
+    fn support(self) -> Pos {
+        match self {
+            Blossom | Fan => [0, 0, 1],
+            Cocoon | Pendant => UP,
+            _ => [0, -1, 0],
+        }
+    }
     fn attached(self) -> bool {
-        matches!(self, Crystal | Pendant | Moss | Flower | Fern)
+        matches!(
+            self,
+            Crystal | Pendant | Moss | Flower | Fern | Blossom | Fan | Mimosa | HeartBud | Cocoon
+        )
     }
 }
 
@@ -238,7 +255,10 @@ fn heart(plan: &mut Plan, seed: u32) {
     for (x, z) in [(0, 0), (-1, 0), (0, 1)] {
         plan.insert([x, -3, z], Lamp);
     }
-    plan.insert([0, -2, 0], Crystal);
+    for (x, z) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+        plan.insert([x, -2, z], Water);
+    }
+    plan.insert([0, -1, 0], HeartBud);
 }
 
 fn crossing(plan: &mut Plan) {
@@ -301,6 +321,8 @@ fn crossing(plan: &mut Plan) {
         plan.insert(p, Lamp);
     }
     plan.insert([-3, 3, 0], Pendant);
+    plan.insert([-2, -3, 2], Packed);
+    plan.insert([-2, -3, 1], Fan);
 }
 
 fn garden(plan: &mut Plan) {
@@ -325,6 +347,17 @@ fn garden(plan: &mut Plan) {
         plan.insert([x, y, -1], Packed);
     }
     plan.insert([-4, 3, -2], Crystal);
+    plan.insert([-3, 2, -3], Blossom);
+    plan.insert([2, 0, -3], Packed);
+    plan.insert([2, 1, -3], Mimosa);
+    // Keep two clear slices behind the lower Echo Ice vein.
+    for x in [-4, -3] {
+        for y in [1, 2] {
+            for z in [0, 1] {
+                plan.insert([x, y, z], Air);
+            }
+        }
+    }
     plan.insert([-3, 5, -2], Crystal);
     plan.insert([-3, 0, -3], Packed);
     plan.insert([-3, 1, -3], Moss);
@@ -445,6 +478,12 @@ impl Halls {
             (Moss, blocks.moss),
             (Flower, blocks.flower),
             (Fern, fern),
+            (Blossom, r.block_key(crate::flora::BLOSSOM)),
+            (Cocoon, r.block_key(crate::flora::COCOON)),
+            (Mimosa, r.block_key(crate::flora::MIMOSA)),
+            (Fan, r.block_key(crate::flora::FAN)),
+            (HeartBud, r.block_key(crate::flora::HEART)),
+            (Water, r.block_key("minecraft:water")),
             (Lamp, r.block_key("deepwild:ice_crystal_lamp")),
             (Crystal, crystal),
             (Pendant, crystal),
@@ -477,14 +516,23 @@ impl FeatureType for Halls {
             corner,
         };
         let room = kind.and_then(|k| locate(&mut site, corner, seed, k));
-        let Some((frame, plan)) = room.or_else(|| {
-            if (seed / 12).is_multiple_of(5) {
-                growth(&mut site, corner, seed)
-            } else {
-                None
-            }
-        }) else {
+        let Some((frame, plan)) = room
+            .or_else(|| {
+                if (seed / 12).is_multiple_of(5) {
+                    growth(&mut site, corner, seed)
+                } else {
+                    None
+                }
+            })
+            .or_else(|| clefts::find(&mut site, corner, seed))
+        else {
             return Ok(false);
+        };
+        let mount = match frame.inward {
+            [1, 0, 0] => "west",
+            [-1, 0, 0] => "east",
+            [0, 0, 1] => "north",
+            _ => "south",
         };
         let states: BTreeMap<_, _> = self
             .palette
@@ -493,6 +541,7 @@ impl FeatureType for Halls {
                 (
                     part,
                     match part {
+                        Blossom | Fan => context.state_with(key, &[("mount", mount)]),
                         Crystal => context.state_with(key, &[("facing", "up")]),
                         Pendant => context.state_with(key, &[("facing", "down")]),
                         _ => context.state(key),
