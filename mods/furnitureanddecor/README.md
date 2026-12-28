@@ -94,7 +94,8 @@ This version is for Creative building and has no crafting recipes.
 
 ## Updating an existing world
 
-Read the [upgrade notes](../../README.md#upgrading-from-the-christmas-builds) before replacing an older archive.
+Worlds made with the old `christmasdecor` mod ID do not migrate. Keep them on
+their original build and start a fresh world for this one.
 The following steps apply to earlier furniture changes within the same namespace.
 
 Replace any older combined curtains with plain curtains before updating.

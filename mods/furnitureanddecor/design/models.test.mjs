@@ -29,6 +29,15 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
   }
 });
 
+test('axes break wood and pickaxes break brick and metal',()=>{
+  const tag=tool=>json('data/minecraft/tags/block/mineable/'+tool).values.map(id=>id.split(':')[1]).sort();
+  const sounds=(...names)=>catalog.map(({id})=>id).filter(id=>!id.startsWith('strand_')&&
+    names.includes(json(data+'/horizon/block/'+id).properties.sounds.split(':')[1])).sort();
+  assert.deepEqual(tag('axe'),sounds('spruce_planks'));
+  assert.deepEqual(tag('pickaxe'),sounds('stone','copper_block'));
+  assert.ok(tag('axe').includes('spruce_table')&&tag('pickaxe').includes('brick_hearth'));
+});
+
 test('each placement and alternate state resolves to its model and an outline',()=>{
   assert.deepEqual(list(assets+'/models/block'),modelIds);
   for(const {id,alt} of catalog){

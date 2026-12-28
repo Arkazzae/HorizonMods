@@ -62,6 +62,8 @@ for(const {id,parts,starts} of strands){
   }
 }
 write(data+'/horizon/menu/single.json',{slots:1});
+// A template's tags do not carry over, so each block names the tool that breaks it.
+const mineable={axe:[],pickaxe:[]};
 write(data+'/loot_table/treasure.json',{
   type:'minecraft:gift',
   pools:[{rolls:1,entries:['iron_ingot','gold_ingot','emerald','amethyst_shard','quartz','golden_carrot','experience_bottle','name_tag','golden_apple']
@@ -205,6 +207,8 @@ for(const item of catalog){
     fallback:{type:'minecraft:model',model:ref},
   }});
   write(data+'/horizon/block/'+id+'.json',block);
+  const tool={spruce_planks:'axe',stone:'pickaxe',copper_block:'pickaxe'}[sounds];
+  if(tool&&!strand)mineable[tool].push(key);
   const condition=bed||gift
     ? {type:'minecraft:match_block',blocks:key,state:bed?{part:'head'}:{alternate:'false'}}
     : {type:'minecraft:survives_explosion'};
@@ -213,6 +217,7 @@ for(const item of catalog){
     pools:[{condition,rolls:1,entries:[{type:'minecraft:item',name:key}]}],
   });
 }
+for(const [tool,values] of Object.entries(mineable))write('data/minecraft/tags/block/mineable/'+tool+'.json',{replace:false,values});
 write(data+'/horizon/creative_tab/furniture.json',{title,icon:ns+':spruce_chair',items:catalog.map(item=>ns+':'+item.id)});
 for(const [id,[english,polish]] of Object.entries(messages)){
   en[ns+'.strand.'+id]=english;
