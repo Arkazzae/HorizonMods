@@ -1,0 +1,700 @@
+//! An editor page lives inside the title or pause screen. The game still owns
+//! the original screens, world creation, network prompts and all settings.
+use crate::layout::{self, Layout, Widget};
+use mod_api::client::hud_layout::{GuiDraw, PoseOp};
+use mod_api::*;
+use std::hash::{BuildHasher, RandomState};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Page {
+    Title,
+    Submenu,
+    Pause,
+}
+
+#[derive(PartialEq, Debug)]
+enum Action {
+    Title(TitleRequest),
+    Resume,
+    Disconnect,
+    Vanilla,
+    Open(Page),
+}
+
+impl Page {
+    fn from(id: &str) -> Option<Self> {
+        match id {
+            "title" => Some(Self::Title),
+            "paused" => Some(Self::Pause),
+            _ => None,
+        }
+    }
+
+    fn stock(self, cfg: &Layout) -> bool {
+        if self == Self::Pause {
+            cfg.stock_pause
+        } else {
+            cfg.stock
+        }
+    }
+
+    fn widgets(self, cfg: &Layout) -> &[Widget] {
+        match self {
+            Self::Title => &cfg.title,
+            Self::Pause => &cfg.pause,
+            Self::Submenu => &cfg.submenu,
+        }
+    }
+
+    fn action(self, name: &str, cfg: &Layout) -> Option<Action> {
+        // Imported actions can only open these built-in screens. A title
+        // shortcut on the pause menu must never quit or replace the world.
+        Some(match (self, name) {
+            (_, "vanilla") => Action::Vanilla,
+            (Self::Pause, "resume") => Action::Resume,
+            (Self::Pause, "disconnect") => Action::Disconnect,
+            (Self::Pause, _) => return None,
+            (Self::Title, "submenu") if cfg.submenu.iter().any(|w| w.visible) => {
+                Action::Open(Self::Submenu)
+            }
+            (Self::Submenu, "back") => Action::Open(Self::Title),
+            (_, "worlds") => Action::Title(TitleRequest::WorldList),
+            (_, "create") => Action::Title(TitleRequest::CreateWorld),
+            (_, "servers") => Action::Title(TitleRequest::ServerList),
+            (_, "options") => Action::Title(TitleRequest::Options),
+            (_, "mods") => Action::Title(TitleRequest::Mods),
+            (_, "quit") => Action::Title(TitleRequest::Quit),
+            _ => return None,
+        })
+    }
+
+    fn button(self, item: &Widget, cfg: &Layout) -> Option<Action> {
+        if !item.visible || item.image_slot().is_some() || item.id.starts_with("splash-") {
+            return None;
+        }
+        self.action(
+            if item.action.is_empty() {
+                &item.id
+            } else {
+                &item.action
+            },
+            cfg,
+        )
+    }
+
+    fn hit(self, cfg: &Layout, screen: &ScreenView<'_>) -> Option<usize> {
+        let [_, _, w, h] = screen.rect;
+        // Last painted is topmost. Decorative text never captures clicks.
+        self.widgets(cfg).iter().rposition(|item| {
+            self.button(item, cfg).is_some() && contains(item.rect([w, h]), screen.mouse)
+        })
+    }
+
+    fn step(self, cfg: &Layout, selected: Option<usize>, forward: bool) -> Option<usize> {
+        let widgets = self.widgets(cfg);
+        let len = widgets.len();
+        let start = selected.unwrap_or(if forward { len.checked_sub(1)? } else { 0 });
+        (1..=len)
+            .map(|n| (start + if forward { n } else { len - n }) % len)
+            .find(|&i| self.button(&widgets[i], cfg).is_some())
+    }
+}
+
+fn contains([x, y, w, h]: [f32; 4], at: [f32; 2]) -> bool {
+    x <= at[0] && at[0] < x + w && y <= at[1] && at[1] < y + h
+}
+
+// One randomly keyed selection per opening, stable across frames. Each
+// splash uses its own widget ID so several can be shown at the same time.
+#[derive(Default)]
+struct Menu {
+    vanilla: bool,
+    submenu: bool,
+    mouse: Option<[f32; 2]>,
+    hover: Option<usize>,
+    focus: Option<usize>,
+    pending: Option<Action>,
+    roll: RandomState,
+}
+
+#[derive(Default)]
+struct Screens {
+    enabled: bool,
+    title: Menu,
+    pause: Menu,
+}
+
+static SCREENS: LazyLock<Mutex<Screens>> = LazyLock::new(Mutex::default);
+
+fn screens() -> MutexGuard<'static, Screens> {
+    SCREENS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Screens {
+    fn menu(&mut self, page: Page) -> &mut Menu {
+        match page {
+            Page::Title | Page::Submenu => &mut self.title,
+            Page::Pause => &mut self.pause,
+        }
+    }
+
+    fn active(&self, root: Page, cfg: &Layout) -> Option<Page> {
+        if !self.enabled || root.stock(cfg) {
+            return None;
+        }
+        let menu = if root == Page::Pause {
+            &self.pause
+        } else {
+            &self.title
+        };
+        if menu.vanilla {
+            return None;
+        }
+        if menu.submenu && root == Page::Title {
+            // Esc and controller Back also work on a page of just labels.
+            return Some(Page::Submenu);
+        }
+        // An empty home page must never strand the player.
+        root.widgets(cfg)
+            .iter()
+            .any(|w| root.button(w, cfg).is_some())
+            .then_some(root)
+    }
+}
+
+impl Menu {
+    fn activate(&mut self, action: Option<Action>) -> bool {
+        let Some(action) = action else {
+            return false;
+        };
+        if self.pending.is_some() {
+            return false;
+        }
+        match action {
+            Action::Open(page) => {
+                *self = Self {
+                    submenu: page == Page::Submenu,
+                    ..Self::default()
+                }
+            }
+            Action::Vanilla => {
+                *self = Self {
+                    vanilla: true,
+                    ..Self::default()
+                }
+            }
+            request => self.pending = Some(request),
+        }
+        true
+    }
+
+    fn pointer(&mut self, mouse: [f32; 2], hovered: Option<usize>) -> bool {
+        let moved = self.mouse != Some(mouse);
+        let sound = moved && self.mouse.is_some() && hovered.is_some() && hovered != self.hover;
+        if moved {
+            self.focus = None;
+        }
+        self.mouse = Some(mouse);
+        self.hover = hovered;
+        sound
+    }
+}
+
+pub fn setup(host: &dyn ClientHost) {
+    screens().enabled = !host
+        .loaded_mod_ids()
+        .iter()
+        .any(|id| id == "merrychristmascraft");
+}
+
+pub fn closing(id: &str) {
+    if let Some(page) = Page::from(id) {
+        *screens().menu(page) = Menu::default();
+    }
+}
+
+pub fn frame(host: &mut dyn ClientHost) {
+    // Input hooks have a read-only host. Commit one action next frame, only
+    // while the originating screen is on top. Never hold the lock during
+    // dispatch: close_screen synchronously sends Escape and screen_closing.
+    let pending = {
+        let mut state = screens();
+        state
+            .title
+            .pending
+            .take()
+            .map(|request| (Page::Title, request))
+            .or_else(|| {
+                state
+                    .pause
+                    .pending
+                    .take()
+                    .map(|request| (Page::Pause, request))
+            })
+    };
+    let Some((page, action)) = pending else {
+        return;
+    };
+    if host.current_screen().and_then(|s| Page::from(&s.id)) != Some(page)
+        || page.stock(&layout::current())
+    {
+        return;
+    }
+    match action {
+        Action::Resume => {
+            host.close_screen();
+        }
+        Action::Disconnect => {
+            let _ = host.disconnect(None);
+        }
+        Action::Title(request) => {
+            let _ = host.request_title(request);
+        }
+        Action::Vanilla | Action::Open(_) => {}
+    }
+}
+
+pub fn draw(host: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow {
+    let screen = event.screen;
+    let Some(root) = Page::from(screen.id) else {
+        return Flow::Continue;
+    };
+    let cfg = layout::current();
+    let (page, hovered, focus, sound, roll) = {
+        let mut state = screens();
+        let Some(page) = state.active(root, &cfg) else {
+            return Flow::Continue;
+        };
+        let hovered = page.hit(&cfg, screen);
+        let menu = state.menu(page);
+        let sound = menu.pointer(screen.mouse, hovered);
+        (
+            page,
+            hovered,
+            menu.focus.or(hovered),
+            sound,
+            menu.roll.clone(),
+        )
+    };
+    if sound {
+        crate::media::sound(host, true);
+    }
+    let draw = &mut *event.draw;
+    crate::backdrop::draw(draw, screen.mouse, page == Page::Pause);
+    for (i, widget) in page.widgets(&cfg).iter().enumerate() {
+        if !widget.visible {
+            continue;
+        }
+        if widget.image_slot().is_some() {
+            text(draw, widget, "");
+        } else if widget.id.starts_with("splash-") {
+            let label = if widget.game_splash {
+                // Respect the player's Hide Splash Texts preference.
+                let Some(line) = host.title_splash() else {
+                    continue;
+                };
+                line
+            } else {
+                let primary = widget.localized(host);
+                choice(&primary, &widget.splashes, roll.hash_one(&widget.id)).to_owned()
+            };
+            splash(draw, widget, &label, host.millis());
+        } else {
+            paint(
+                draw,
+                widget,
+                &widget.localized(host),
+                page.button(widget, &cfg).is_some(),
+                focus == Some(i),
+                cfg.classic,
+            );
+        }
+    }
+    if hovered.is_some() {
+        draw.request_cursor(CursorShape::PointingHand);
+    }
+    Flow::Cancel
+}
+
+fn choice<'a>(primary: &'a str, alternatives: &'a [String], roll: u64) -> &'a str {
+    let lines = std::iter::once(primary)
+        .chain(alternatives.iter().map(String::as_str))
+        .filter(|s| !s.trim().is_empty());
+    let count = lines.clone().count();
+    let mut lines = lines;
+    lines.nth(roll as usize % count.max(1)).unwrap_or_default()
+}
+
+fn pulse(millis: u64, motion: bool) -> f32 {
+    if !motion {
+        return 1.0;
+    }
+    1.0 + 0.05 * (std::f32::consts::TAU * (millis % 1000) as f32 / 1000.0).sin()
+}
+
+fn splash(draw: &mut dyn DrawContext, widget: &Widget, label: &str, millis: u64) {
+    if label.is_empty() {
+        return;
+    }
+    let size = draw.size();
+    let [x, y, w, h] = widget.rect(size);
+    let width = draw.text_width(label);
+    let scale = (widget.size * layout::scale(size))
+        .min(w / width.max(1.0))
+        .min(h / 9.0)
+        * pulse(millis, widget.motion);
+    draw.fill([x, y, w, h], widget.color);
+    let _ = draw.gui_paint(&[
+        GuiDraw::Push(vec![
+            PoseOp::Translate(x + 0.5 * w, y + 0.5 * h),
+            PoseOp::Rotate(-16.0_f32.to_radians()),
+            PoseOp::Scale(scale, scale),
+            PoseOp::Translate(-width * 0.5, -4.0),
+        ]),
+        GuiDraw::Text {
+            text: Text::literal(label),
+            x: 0,
+            y: 0,
+            color: widget.text,
+            shadow: true,
+        },
+        GuiDraw::Pop,
+    ]);
+}
+
+/// The same label and background geometry is used on the HUD and menus.
+pub fn text(draw: &mut dyn DrawContext, widget: &Widget, label: &str) {
+    if !widget.visible {
+        return;
+    }
+    if let Some(slot) = widget.image_slot() {
+        let rect = widget.rect(draw.size());
+        crate::media::image(draw, slot, rect);
+    } else {
+        paint(draw, widget, label, false, false, false);
+    }
+}
+
+fn paint(
+    draw: &mut dyn DrawContext,
+    widget: &Widget,
+    label: &str,
+    button: bool,
+    selected: bool,
+    classic: bool,
+) {
+    let size = draw.size();
+    let unit = layout::scale(size);
+    let rect @ [x, y, w, h] = widget.rect(size);
+    if classic && button && widget.color == 0xff808080 {
+        // Ask the game to use the active resource pack's own button.
+        let sprite = if selected {
+            "gui/sprites/widget/button_highlighted"
+        } else {
+            "gui/sprites/widget/button"
+        };
+        draw.gui_nine_slice(sprite, rect, u32::MAX);
+    } else {
+        draw.fill(rect, widget.color);
+        if button {
+            let depth = (2.0 * unit).min(h);
+            draw.fill([x, y + h - depth, w, depth], 0x4d000000);
+            if classic {
+                draw.fill([x, y, w, unit], 0x64ffffff);
+                draw.fill([x, y, unit, h - depth], 0x48ffffff);
+                draw.fill([x + w - unit, y, unit, h], 0x64000000);
+            }
+            if selected {
+                for edge in [
+                    [x - unit, y - unit, w + 2.0 * unit, unit],
+                    [x - unit, y + h, w + 2.0 * unit, unit],
+                    [x - unit, y, unit, h],
+                    [x + w, y, unit, h],
+                ] {
+                    draw.fill(edge, 0x99ffffff);
+                }
+                draw.fill(rect, 0x28ffffff);
+            }
+        }
+    }
+    let width = draw.text_width(label);
+    let padding = if button { 6.0 * unit } else { 0.0 };
+    let scale = (widget.size * unit)
+        .min((w - padding).max(0.0) / width.max(1.0))
+        .min(h / 9.0);
+    let at = [x + (w - width * scale) * 0.5, y + (h - 8.0 * scale) * 0.5];
+    if classic && widget.id == "heading" {
+        let [left, top] = at;
+        let edge = scale * 0.35;
+        for offset in [
+            [-edge, 0.],
+            [edge, 0.],
+            [0., -edge],
+            [0., edge],
+            [0., 2.0 * edge],
+        ] {
+            draw.text_scaled(
+                label,
+                [left + offset[0], top + offset[1]],
+                widget.text & 0xff000000,
+                false,
+                scale,
+            );
+        }
+    }
+    draw.text_scaled(label, at, widget.text, classic, scale);
+}
+
+pub fn press(host: &dyn ClientHost, screen: &ScreenView<'_>, button: i32) -> Flow {
+    let Some(root) = Page::from(screen.id) else {
+        return Flow::Continue;
+    };
+    let cfg = layout::current();
+    let mut state = screens();
+    let Some(page) = state.active(root, &cfg) else {
+        return Flow::Continue;
+    };
+    if button == 0
+        && let Some(i) = page.hit(&cfg, screen)
+    {
+        let item = &page.widgets(&cfg)[i];
+        let play = state.menu(page).activate(page.button(item, &cfg));
+        drop(state);
+        if play {
+            crate::media::sound(host, false);
+        }
+    }
+    // Clicks in empty areas must not activate hidden stock buttons.
+    Flow::Cancel
+}
+
+pub fn key(host: &dyn ClientHost, event: &ScreenKeyPressedPreEvent<'_>) -> Flow {
+    let Some(root) = Page::from(event.screen.id) else {
+        return Flow::Continue;
+    };
+    if event.key == "key.keyboard.f9" {
+        let mut state = screens();
+        if !state.enabled {
+            return Flow::Continue;
+        }
+        if !event.repeat {
+            state.title = Menu::default();
+            state.pause = Menu::default();
+            layout::reload();
+        }
+        return Flow::Cancel;
+    }
+    if event.key == "key.keyboard.f8" {
+        let mut state = screens();
+        let cfg = layout::current();
+        if !state.enabled || root.stock(&cfg) || root.widgets(&cfg).is_empty() {
+            return Flow::Continue;
+        }
+        if !event.repeat {
+            let menu = state.menu(root);
+            *menu = Menu {
+                vanilla: !menu.vanilla,
+                ..Menu::default()
+            };
+        }
+        return Flow::Cancel;
+    }
+    let input = match event.key {
+        "key.keyboard.escape" => ScreenAction::Back,
+        "key.keyboard.up" | "key.keyboard.left" => ScreenAction::FocusNext { forward: false },
+        "key.keyboard.down" | "key.keyboard.right" => ScreenAction::FocusNext { forward: true },
+        "key.keyboard.tab" => ScreenAction::FocusNext {
+            forward: event.modifiers & 1 == 0,
+        },
+        "key.keyboard.enter" | "key.keyboard.keypad.enter" | "key.keyboard.space" => {
+            ScreenAction::Activate
+        }
+        _ => return Flow::Continue,
+    };
+    navigate(host, event.screen, input, event.repeat)
+}
+
+pub fn action(host: &dyn ClientHost, event: &ScreenActionPreEvent<'_>) -> Flow {
+    navigate(host, event.screen, event.input.action, false)
+}
+
+fn navigate(
+    host: &dyn ClientHost,
+    screen: &ScreenView<'_>,
+    input: ScreenAction,
+    repeat: bool,
+) -> Flow {
+    let Some(root) = Page::from(screen.id) else {
+        return Flow::Continue;
+    };
+    let cfg = layout::current();
+    let mut state = screens();
+    let Some(page) = state.active(root, &cfg) else {
+        return Flow::Continue;
+    };
+    let menu = state.menu(page);
+    let forward = match input {
+        ScreenAction::Activate | ScreenAction::Back => {
+            let action = if input == ScreenAction::Back {
+                if page != Page::Submenu {
+                    return Flow::Continue;
+                }
+                page.action("back", &cfg)
+            } else {
+                menu.focus
+                    .or_else(|| page.hit(&cfg, screen))
+                    .and_then(|i| page.widgets(&cfg).get(i))
+                    .and_then(|w| page.button(w, &cfg))
+            };
+            let play = !repeat && menu.activate(action);
+            drop(state);
+            if play {
+                crate::media::sound(host, false);
+            }
+            return Flow::Cancel;
+        }
+        ScreenAction::FocusNext { forward } => forward,
+        ScreenAction::Navigate(direction) => {
+            matches!(direction, ScreenDirection::Down | ScreenDirection::Right)
+        }
+        _ => return Flow::Continue,
+    };
+    menu.mouse = Some(screen.mouse);
+    menu.focus = page.step(&cfg, menu.focus, forward);
+    Flow::Cancel
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::defaults::DEFAULTS;
+
+    fn fixture() -> Layout {
+        serde_json::from_slice(DEFAULTS).unwrap()
+    }
+
+    #[test]
+    fn stock_screens_and_subpages_are_not_replaced() {
+        for screen in [
+            "inventory",
+            "options",
+            "world_select",
+            "world_create",
+            "multiplayer",
+            "mod",
+        ] {
+            assert_eq!(Page::from(screen), None);
+        }
+        let mut cfg = fixture();
+        let state = Screens {
+            enabled: true,
+            ..Screens::default()
+        };
+        cfg.stock = true;
+        assert_eq!(state.active(Page::Title, &cfg), None);
+        assert_eq!(state.active(Page::Pause, &cfg), Some(Page::Pause));
+        cfg.stock = false;
+        cfg.stock_pause = true;
+        assert_eq!(state.active(Page::Title, &cfg), Some(Page::Title));
+        assert_eq!(state.active(Page::Pause, &cfg), None);
+        cfg.title.clear();
+        assert_eq!(state.active(Page::Title, &cfg), None);
+    }
+
+    #[test]
+    fn shortcuts_are_limited_to_their_surface() {
+        let cfg = fixture();
+        for page in [Page::Title, Page::Submenu] {
+            assert_eq!(page.action("disconnect", &cfg), None);
+            assert_eq!(page.action("resume", &cfg), None);
+            assert_eq!(
+                page.action("create", &cfg),
+                Some(Action::Title(TitleRequest::CreateWorld))
+            );
+            assert_eq!(page.action("vanilla", &cfg), Some(Action::Vanilla));
+        }
+        assert_eq!(Page::Pause.action("quit", &cfg), None);
+        assert_eq!(Page::Title.action("back", &cfg), None);
+        assert_eq!(Page::Submenu.action("submenu", &cfg), None);
+        assert_eq!(Page::Title.action("connect", &cfg), None);
+    }
+
+    #[test]
+    fn submenu_and_back_clear_pointer_and_focus() {
+        let mut cfg = fixture();
+        cfg.submenu.clear();
+        assert_eq!(Page::Title.action("submenu", &cfg), None);
+        let mut opener = cfg.title.pop().unwrap();
+        opener.id = "button-open".into();
+        opener.visible = true;
+        opener.action = "submenu".into();
+        let mut entry = cfg.title.pop().unwrap();
+        entry.visible = true;
+        cfg.submenu.push(entry);
+        let mut state = Screens {
+            enabled: true,
+            ..Screens::default()
+        };
+        state.title.focus = Some(2);
+        state.title.hover = Some(1);
+        assert!(state.title.activate(Page::Title.button(&opener, &cfg)));
+        assert_eq!(state.active(Page::Title, &cfg), Some(Page::Submenu));
+        assert!(state.title.focus.is_none() && state.title.hover.is_none());
+        assert!(state.title.activate(Page::Submenu.action("back", &cfg)));
+        assert_eq!(state.active(Page::Title, &cfg), Some(Page::Title));
+        opener.visible = false;
+        assert_eq!(Page::Title.button(&opener, &cfg), None);
+    }
+
+    #[test]
+    fn tab_skips_hidden_and_decorative_items_and_wraps() {
+        let cfg = fixture();
+        for page in [Page::Title, Page::Pause] {
+            let widgets = page.widgets(&cfg);
+            let first = page.step(&cfg, None, true).unwrap();
+            let last = page.step(&cfg, None, false).unwrap();
+            assert!(first < last);
+            assert_eq!(page.step(&cfg, Some(last), true), Some(first));
+            assert_eq!(page.step(&cfg, Some(first), false), Some(last));
+            let mut selected = None;
+            for (i, widget) in widgets.iter().enumerate() {
+                if page.button(widget, &cfg).is_some() {
+                    selected = page.step(&cfg, selected, true);
+                    assert_eq!(selected, Some(i));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pointer_and_activation_are_edge_triggered() {
+        let mut menu = Menu::default();
+        assert!(!menu.pointer([0., 0.], None));
+        assert!(menu.pointer([1., 0.], Some(0)));
+        assert!(!menu.pointer([2., 0.], Some(0)));
+        assert!(menu.pointer([3., 0.], Some(1)));
+        assert!(menu.activate(Some(Action::Resume)));
+        assert!(!menu.activate(Some(Action::Disconnect)));
+        assert_eq!(menu.pending, Some(Action::Resume));
+    }
+
+    #[test]
+    fn touching_controls_share_no_pixels() {
+        assert!(contains([5.0, 5.0, 10.0, 20.0], [5.0, 5.0]));
+        assert!(!contains([5.0, 5.0, 10.0, 20.0], [15.0, 5.0]));
+        assert!(contains([15.0, 5.0, 10.0, 20.0], [15.0, 5.0]));
+    }
+
+    #[test]
+    fn splash_keeps_one_line_and_pulses_only_when_enabled() {
+        let lines = [" ".to_owned(), "Hello!".to_owned()];
+        assert_eq!(choice("Cześć!", &lines, 0), "Cześć!");
+        assert_eq!(choice("Cześć!", &lines, 1), "Hello!");
+        assert_eq!(choice("", &[], 12), "");
+        assert_eq!(choice("", &lines, 2), "Hello!");
+        assert_eq!(pulse(0, true), pulse(1000, true));
+        assert!(pulse(250, true) > 1.0 && pulse(750, true) < 1.0);
+        assert_eq!(pulse(250, false), 1.0);
+    }
+}

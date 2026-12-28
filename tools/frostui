@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+case ${1:-pack} in
+  test|pack) ;;
+  *) echo "usage: tools/frostui [test|pack]" >&2; exit 2 ;;
+esac
+node mods/frostui/design/defaults.mjs
+cd mods/frostui/mod
+mkdir -p assets/frostui/textures/gui/sprites
+cp "$repo/web/range.png" assets/frostui/textures/gui/sprites/
+cargo +1.99.1 horizon-mod build
+file=target/horizon-mod/frostui.hmod
+cargo +1.99.1 horizon-mod check "$file"
+cargo +1.99.1 test --lib --locked
+if [[ ${1:-pack} == pack ]]; then
+  mkdir -p "$repo/dist"
+  node "$repo/mods/frostui/design/editor.mjs"
+  cp "$file" "$repo/dist/"
+fi

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frost UI • Horizon</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="square" aria-hidden="true"><path d="M12 1v22M8 4l4 4 4-4M8 20l4-4 4 4M2 6l20 12M2 18L22 6M2 11l5-2-1-5M18 20l-1-5 5-2M6 20l1-5-5-2M22 11l-5-2 1-5"/></svg>Frost UI</div>
+  <span class="division"></span>
+  <span id="status" role="status"></span>
+  <div class="grow"></div>
+  <button id="undo" data-icon="undo"></button><button id="redo" data-icon="redo"></button>
+  <span class="division"></span>
+  <button id="language">PL</button>
+  <button id="import" data-icon="import"></button>
+  <input type="file" id="file" hidden accept=".json,.zip,application/json,application/zip">
+  <button class="primary" id="export" data-icon="export"></button>
+</header>
+<main>
+  <aside class="left">
+    <select id="theme"></select><h2 id="screenLabel"></h2>
+    <nav id="screens"></nav>
+    <div class="row heading"><h2 id="layersLabel"></h2><button id="add" data-icon="plus"></button></div>
+    <div id="palette" hidden></div><div id="layers"></div>
+    <div class="row lower"><button id="front" data-icon="up"></button><button id="back" data-icon="down"></button><div class="grow"></div><button id="reset" data-icon="reset"></button></div>
+  </aside>
+  <section class="work">
+    <div class="tools row">
+      <strong id="screenName"></strong>
+      <span class="dimensions">480 × 270</span>
+      <div class="grow"></div>
+      <select id="locale"></select><button id="grid" data-icon="grid" aria-pressed="false"></button>
+      <button id="snap" data-icon="snap" aria-pressed="true"></button>
+      <button id="preview" data-icon="play" aria-pressed="false"></button>
+    </div>
+    <div class="stage">
+      <div id="frame">
+        <div id="sky"></div>
+        <canvas id="movie" width="320" height="180" hidden></canvas><canvas id="flakes" width="960" height="540"></canvas>
+        <div id="mock"></div><div id="guides"></div><div id="widgets"></div>
+        <div id="guideX" hidden></div><div id="guideY" hidden></div>
+      </div>
+    </div>
+    <div class="row foot"><span id="hint"></span><span class="grow"></span><output id="coords"></output></div>
+  </section>
+  <aside class="right">
+    <div id="tabs" class="row"><button id="layoutTab"></button><button id="mediaTab"></button></div><section id="files" hidden></section><div id="properties"></div>
+    <section id="effects"></section>
+  </aside>
+</main>
+<dialog id="loading"><span></span><progress max="1"></progress></dialog>
+<dialog id="confirm">
+  <h2></h2><p></p><code>config/frostui/layout.json</code>
+  <form method="dialog" class="row"><button id="cancel"></button><button class="primary" id="accept" value="yes"></button></form>
+</dialog>
+<script src="defaults.js"></script>
+<script src="snow.js"></script>
+<script src="media.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
