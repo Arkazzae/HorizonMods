@@ -1,4 +1,5 @@
 mod arm_pose;
+mod carry;
 use mod_api::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 mod client;
@@ -15,8 +16,10 @@ mod maths;
 mod pace;
 mod ropes;
 mod server;
+pub mod server_activity;
 mod tuning;
 mod wear;
+mod wing;
 use common::*;
 use grapple::*;
 use pace::*;
@@ -91,6 +94,13 @@ impl Hooks for Gadgets {
     fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         hands::render(h, e)
     }
+    fn camera_roll(&self, h: &dyn ClientHost, e: &mut CameraRollEvent) {
+        // The horizon leans a little with the glider.
+        if h.camera_type().is_first_person() {
+            let flight = gear::view(e.partial);
+            e.roll -= 2.5 * flight.bank * flight.open;
+        }
+    }
     fn set_player_pose(&self, h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
         wear::pose(h, e)
     }
@@ -105,6 +115,11 @@ impl Hooks for Gadgets {
         h: &mut dyn ClientHost,
         e: &mut ClientClickInputEvent,
     ) -> Option<ClickInput> {
+        // Lifeline stops the keys after this. The tools must not act before it.
+        let me = h.local_player()?.uuid();
+        if server_activity::fallen(h, me) {
+            return None;
+        }
         client::click(h, e.vanilla)
     }
     fn player_tick_pre(&self, h: HostSide<'_>, e: &mut PlayerTickPreEvent) {

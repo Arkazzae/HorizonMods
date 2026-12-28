@@ -2,11 +2,12 @@ use crate::{
     Gun, arm_pose, client,
     client::InHands,
     feel::{self, Pose, Spot},
-    gear,
+    gear::{self, Flight},
     gear_models::{Part, model},
     hands::Rig,
     hook,
     in_hand::{Pen, X, Y, Z},
+    wing,
 };
 use mod_api::*;
 use std::f32::consts::FRAC_PI_2 as UP;
@@ -30,6 +31,11 @@ pub fn pose(h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
             }
         }
     }
+    let flight = gear::flight(e.player.id, e.who.local, e.player.partial);
+    if flight.open > 0. {
+        hang(h, e, &flight);
+        return;
+    }
     if !crate::perspective() {
         return;
     }
@@ -45,7 +51,7 @@ pub fn pose(h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
             for (sign, grip) in [(side, rig.hold.right), (-side, rig.hold.left)] {
                 let [x, y, z] = rig.point(grip);
                 let target = [-side * x * 16., 24. - y * 16., z * 16.];
-                pose_arm(e, sign, slim, target);
+                pose_arm(e, sign, slim, target, 5.85);
             }
             return;
         }
@@ -53,9 +59,6 @@ pub fn pose(h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     let pitch = e.player.pitch.to_radians();
     let yaw = e.player.head_yaw.to_radians();
     let (right, left) = match item.as_str() {
-        "glider" if gear::flight(e.player.id, e.who.local).0 > 0. => {
-            ([-1.85, -0.06], [-1.85, 0.06])
-        }
         "grappling_hook" | "chain_grappling_hook" => {
             let to = if e.who.local {
                 hook::leads_to()
@@ -90,7 +93,120 @@ pub fn pose(h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     }
 }
 
-fn pose_arm(e: &mut SetPlayerPoseEvent<'_>, side: f32, slim: bool, target: Spot) {
+/// How the player under a glider is turned: the front down and to the left, in radians. The legs trail when it is fast and
+/// swing out in a turn.
+fn hung(flight: &Flight) -> [f32; 2] {
+    let up = feel::ease(flight.open, 0.1, 0.8);
+    let down = 5. + 19. * wing::fast(flight.speed) - 13. * flight.flare;
+    [up * down, up * 17. * flight.bank].map(f32::to_radians)
+}
+const GRIP: Spot = [7.2, 29.5, -2.6];
+/// Hangs by both arms and lets the legs dangle.
+fn hang(h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>, flight: &Flight) {
+    let up = wing::raised(flight.open);
+    let time = e.player.age / 20.;
+    let fast = wing::fast(flight.speed);
+    let [lean, bank] = hung(flight);
+    let mut root = PartPose::ZERO;
+    (root.x_rot, root.z_rot) = (lean, bank);
+    // the canopy pulls it up when it opens
+    root.y = -2.2 * wing::caught(flight.aloft) * up;
+    let _ = e.pose.set_root(root);
+    if let Some(mut head) = e.pose.get(HumanoidPart::Head) {
+        // it keeps looking where it looks
+        head.x_rot -= lean;
+        let _ = e.pose.set(HumanoidPart::Head, head);
+    }
+    let slim = e.who.local && h.local_player_arm_skin().is_some_and(|(_, slim)| slim);
+    for side in [1., -1.] {
+        let (arm, leg) = if side > 0. {
+            (HumanoidPart::RightArm, HumanoidPart::RightLeg)
+        } else {
+            (HumanoidPart::LeftArm, HumanoidPart::LeftLeg)
+        };
+        let was = e.pose.get(arm);
+        let [x, y, z] = grip(side, flight);
+        pose_arm(e, side, slim, [-x, 24. - y, z], 4.7);
+        if let (Some(was), Some(mut is), Some((axis, bend))) =
+            (was, e.pose.get(arm), e.pose.bend(arm))
+        {
+            is.x_rot = feel::mix(was.x_rot, is.x_rot, up);
+            is.y_rot = feel::mix(was.y_rot, is.y_rot, up);
+            is.z_rot = feel::mix(was.z_rot, is.z_rot, up);
+            let _ = e.pose.set(arm, is);
+            let _ = e.pose.set_bend(arm, axis, bend * up);
+        }
+        let (Some(rest), Some(mut p)) = (e.pose.at_rest(leg), e.pose.get(leg)) else {
+            continue;
+        };
+        let swings = (time * (2.1 + 2. * fast) + side * 1.1).sin();
+        let shakes = 0.04 * fast * (time * 19. + side).sin();
+        // forward when it is slowed down, and when the canopy has caught the fall
+        let back = 0.12 + 0.34 * fast - 0.75 * flight.flare + 0.10 * swings + shakes
+            - 0.5 * wing::caught(flight.aloft);
+        let knee = 0.28 + 0.4 * fast + 0.35 * flight.flare - 0.13 * swings;
+        (p.x, p.y, p.z) = (rest.x, rest.y, rest.z);
+        p.x_rot = feel::mix(p.x_rot, back, up);
+        p.y_rot *= 1. - up;
+        p.z_rot = feel::mix(p.z_rot, 0.05 * side + 0.16 * flight.bank, up);
+        let _ = e.pose.set(leg, p);
+        let _ = e.pose.set_bend(leg, 0., knee.max(0.) * up);
+    }
+}
+/// Where a hand holds its handle, in texels over the feet of a player that isn't turned.
+fn grip(side: f32, flight: &Flight) -> Spot {
+    let [x, y, z] = GRIP;
+    [
+        side * x,
+        y - 1.6 * flight.flare + 0.9 * side * flight.bank,
+        z,
+    ]
+}
+/// The canopy over a player in the space of the model, that is turned round to look along -z.
+fn canopy(d: &mut dyn BlockEntityDrawContext, flight: Flight, time: f32, side: f32) {
+    let [lean, bank] = hung(&flight).map(f32::to_degrees);
+    let caught = wing::caught(flight.aloft);
+    let up = wing::raised(flight.open);
+    d.push();
+    d.rotate_about(Y, 180., [0.; 3]);
+    d.translate([0., 2.2 * caught * up / 16., 0.]);
+    let middle = [0., 12. / 16., 0.];
+    d.rotate_about(Z, bank, middle);
+    d.rotate_about(X, -lean, middle);
+    let top = Pose {
+        at: [0., 2.92 + 0.05 * caught, -0.04],
+        // flatter than the player below it
+        turn: [0.6 * lean + 12. * flight.flare, 0., 6. * flight.bank],
+    };
+    let mut pen = Pen {
+        draw: d,
+        grip: [8.; 3],
+    };
+    if flight.open < 0.6 {
+        let hand = Pose {
+            at: [side * 0.42, 0.72, -0.2],
+            turn: [0., 90., 72.],
+        };
+        let ridge = Pose {
+            at: top.at,
+            turn: [0., 90., 0.],
+        };
+        wing::bundle(&mut pen, [hand, ridge], [0.7, 1.], flight.open);
+    }
+    let hands = [1., -1.].map(|side| grip(side, &flight).map(|v| v / 16.));
+    wing::Wing {
+        top,
+        size: 1.,
+        flight,
+        time,
+        across: 0.,
+    }
+    .draw(&mut pen, hands, 1.);
+    pen.draw.pop();
+}
+
+/// `down` is how far below the elbow the hand holds it.
+fn pose_arm(e: &mut SetPlayerPoseEvent<'_>, side: f32, slim: bool, target: Spot, down: f32) {
     let part = if side > 0. {
         HumanoidPart::RightArm
     } else {
@@ -100,7 +216,7 @@ fn pose_arm(e: &mut SetPlayerPoseEvent<'_>, side: f32, slim: bool, target: Spot)
         return;
     };
     let [x, y, z] = target;
-    let [pitch, yaw, bend] = arm_pose::reach([x - p.x, y - p.y, z - p.z], side, slim, [5.85, 0.]);
+    let [pitch, yaw, bend] = arm_pose::reach([x - p.x, y - p.y, z - p.z], side, slim, [down, 0.]);
     (p.x_rot, p.y_rot, p.z_rot) = (pitch, yaw, 0.);
     let _ = e.pose.set(part, p);
     let _ = e.pose.set_bend(part, 0., bend);
@@ -147,7 +263,8 @@ fn local_rig(h: &dyn ClientHost, player: &MobRender<'_>) -> Option<(Rig, f32)> {
     if !active(h) {
         return None;
     }
-    let mut rig = Rig::sample(client::in_hands(player.partial)?);
+    let item = client::held(h)?;
+    let mut rig = Rig::sample(client::in_hands(&item, player.partial)?);
     let side = if arm_pose::right(h, Hand::Main) {
         1.
     } else {
@@ -253,23 +370,11 @@ pub fn draw(h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         rig.draw(d);
         d.pop();
     }
-    let (open, bank, speed) = gear::flight(e.player.id, e.who.local);
-    if open > 0.01 {
-        d.push();
-        d.translate([0., 1.5, 0.52]);
-        d.rotate_about(Y, 180., [0.; 3]);
-        d.rotate_about(Z, bank * 17., [0.; 3]);
-        d.translate([-0.5; 3]);
-        crate::hands::glider(
-            &mut Pen {
-                draw: d,
-                grip: [8.; 3],
-            },
-            e.player.age / 20.,
-            open,
-            speed,
-        );
-        d.pop();
+    let flight = gear::flight(e.player.id, e.who.local, e.player.partial);
+    if flight.open > 0.01 {
+        let left = who.main_arm(h) == Some(MainHand::Left);
+        let side = if left { -1. } else { 1. };
+        canopy(d, flight, e.player.age / 20., side);
     }
     let Some(part) = shoes(h, who) else { return };
     let lift = if part == Part::Skate { BLADE } else { 0. };

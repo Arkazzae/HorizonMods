@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+use crate::arm_pose::ARM_SCALE;
 use crate::feel::{Pose, SCALE, Spot};
 use mod_api::{BlockEntityDrawContext, ClientHost, ModelPart};
 
@@ -106,12 +107,16 @@ impl Pen<'_> {
     }
 }
 
+/// How much longer, in texels, an arm is that reaches up through the whole picture.
+pub const SLEEVE: f32 = 7.;
+
 pub fn arm(
     host: &dyn ClientHost,
     draw: &mut dyn BlockEntityDrawContext,
     side: f32,
     hand: Spot,
     wall: Option<(Spot, Spot, f32)>,
+    raised: bool,
 ) {
     let Some((skin, slim)) = host.local_player_arm_skin() else {
         return;
@@ -128,6 +133,23 @@ pub fn arm(
         wrist.outside(center, normal, radius, slim);
     }
     wrist.draw(draw, skin, &both[usize::from(side < 0.)], slim, side);
+    if !raised {
+        return;
+    }
+    // Its sleeve goes on: more arms look out of the end of the first one, each a little thinner to be hidden in the last.
+    let [pitch, _, roll] = wrist.rotation;
+    let step = SLEEVE / 2. * ARM_SCALE / 16.;
+    for thin in [0.985, 0.97] {
+        wrist.at[0] += step * roll.sin() * pitch.cos();
+        wrist.at[1] -= step * roll.cos() * pitch.cos();
+        wrist.at[2] -= step * pitch.sin();
+        draw.push();
+        draw.translate(wrist.at);
+        draw.scale([thin; 3]);
+        draw.translate(wrist.at.map(|v| -v));
+        wrist.draw(draw, skin, &both[usize::from(side < 0.)], slim, side);
+        draw.pop();
+    }
 }
 
 /// The axes of the view in the world: right, up and back.

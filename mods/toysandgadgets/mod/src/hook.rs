@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use crate::MOD_ID;
 use crate::ray_box;
+use crate::server_activity::fallen;
 use crate::{
     Body, Glimpse, Grapple, GrappleEvent, GrappleInput, Grip, Hook, News, Pace, Rope, Space,
     Strike, TICK, game_yaw, heading_of,
@@ -207,6 +208,7 @@ fn server_told(host: &mut dyn ServerHost, player: PlayerRef, mut told: Told) {
         crate::slot_of(host, player, launcher_id(rope)).map(|_| rope)
     });
     if rope.is_none()
+        || fallen(host, player.uuid())
         || told.pins.len() > 40
         || !told.out.is_finite()
         || !told.pull.is_finite()
@@ -251,6 +253,10 @@ pub(super) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
         };
         let entity = player.entity();
         if entity.level(host) != Some(level) {
+            continue;
+        }
+        if fallen(host, uuid) {
+            lock(&HELD).remove(&uuid);
             continue;
         }
         let told = lock(&HELD).get_mut(&uuid).and_then(|held| {
@@ -442,9 +448,6 @@ pub struct Launcher {
     pub spin: [f64; 2],
     /// 1 when the player just hangs.
     pub load: f64,
-
-    /// Blocks a second.
-    pub vel: Point,
 }
 
 pub fn launcher() -> Launcher {
@@ -458,8 +461,6 @@ pub fn launcher() -> Launcher {
         fired: mine.fired,
         spin: mine.spin,
         load: mine.grapple.load,
-
-        vel: mine.grapple.vel,
     }
 }
 
@@ -626,6 +627,7 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
     if let Some(way) = lock(&PULL_ME).take() {
         host.set_local_player_velocity(way);
     }
+    let down = fallen(host, player.uuid());
     let pressed = |name: &str| {
         host.mapping(name)
             .ok()
@@ -653,7 +655,8 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
     let vel = mine.last.replace(at).map_or([0.0; 3], |last| {
         std::array::from_fn(|i| (at[i] - last[i]) / TICK)
     });
-    let away = entity.is_passenger(host) == Some(true);
+    // Somebody who lies there lets go of the rope, as a rider does.
+    let away = entity.is_passenger(host) == Some(true) || down;
     // a rope that holds stays on the belt, so the hands are free; it must be let go of to fly
     let on_belt = matches!(mine.grapple.hook, Hook::Holding(_))
         && item != "glider"

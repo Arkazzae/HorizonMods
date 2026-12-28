@@ -3,6 +3,7 @@
 //! Poses are in the hands' view space: blocks, +x right, +y up, the view along -z. Angles are in degrees: the muzzle
 //! up, to the left, the top tilting left. Places on a gun are in the pixels of its model, with the barrel along -z.
 
+use crate::carry::Body;
 use crate::tuning::handling;
 use crate::{Gun, Stage};
 
@@ -148,17 +149,16 @@ pub struct Moment {
     pub aim: f32,
     /// Seconds since the last shot.
     pub shot: Option<f32>,
-    /// Seconds since the gun was taken in the hands.
+    /// Seconds since the gun was taken in the hands, and how far it is put away, 0 to 1.
     pub taken: f32,
+    pub gone: f32,
     pub load: Option<(Stage, f32)>,
     /// How far the gun is lowered to load it, 0 to 1.
     pub lowered: f32,
-    /// How fast the view turns to the right and down, degrees a tick.
-    pub sway: [f32; 2],
-    /// Running, 0 to 1.
-    pub run: f32,
-    /// Speed upwards, blocks a second.
-    pub lift: f32,
+    /// Seconds since it was loaded again.
+    pub loaded: Option<f32>,
+    /// What steps, leaps and turns do to the hands.
+    pub body: Body,
     /// Seconds, for breathing.
     pub time: f32,
     /// Loaded and cocked.
@@ -232,41 +232,66 @@ fn shouldered(gun: Gun) -> Pose {
 /// What a shot does to the gun, `t` seconds after it.
 fn recoil(gun: Gun, t: f32, aim: f32) -> Pose {
     let hard = handling(gun).jump * mix(1.0, 0.5, aim);
-    let back = jolt(t, 0.014, 0.11);
-    let up = jolt(t, 0.03, 0.15);
+    let back = jolt(t, 0.012, 0.10);
+    let up = jolt(t, 0.03, 0.16);
+    // It falls back past its place and settles.
+    let settles = wobble(t - 0.24, 13.0, 0.13);
     Pose::new(
-        [0.012 * back * hard, -0.032 * up * hard, 0.075 * back * hard],
         [
-            (13.0 * up - 3.0 * wobble(t - 0.18, 14.0, 0.12)) * hard,
+            0.012 * back * hard,
+            (0.020 * up - 0.034 * back - 0.012 * settles) * hard,
+            (0.095 * back - 0.010 * settles) * hard,
+        ],
+        [
+            (15.0 * up - 4.0 * settles) * hard,
             -2.5 * wobble(t, 18.0, 0.12) * hard,
             4.5 * wobble(t, 26.0, 0.13) * hard,
         ],
     )
 }
 
-/// The pose of a gun apart from its loading.
-fn carried(gun: Gun, m: &Moment) -> Pose {
+/// Up from the hip with a turn of the wrist and a little past its place, and down there again. `taken` is in seconds,
+/// `gone` goes from 0 to 1.
+pub fn handled(taken: f32, gone: f32) -> Pose {
+    let up = 1.0 - (1.0 - (taken / 0.26).clamp(0.0, 1.0)).powi(3);
+    let down = (1.0 - up).max(gone * gone);
+    let past = wobble(taken - 0.15, 14.0, 0.11);
+    Pose::new(
+        [0.08 * down, -0.62 * down + 0.014 * past, 0.05 * down],
+        [-40.0 * down + 4.0 * past, 0.0, 16.0 * down - 2.5 * past],
+    )
+}
+
+pub fn swayed(body: Body) -> Pose {
+    Pose::new(body.at, body.turn)
+}
+
+/// The pose of a gun apart from what the hands do to it. `lowered` is how far it is down to be loaded.
+fn carried(gun: Gun, m: &Moment, lowered: f32) -> Pose {
     let aim = ease(m.aim, 0.0, 1.0);
-    let run = ease(m.run, 0.0, 1.0) * (1.0 - aim);
-    let mut pose = HIP.mix(RUN, run).mix(shouldered(gun), aim);
-    // it lags behind the view and settles again
-    let free = mix(1.0, 0.25, aim);
-    let sway = m.sway.map(|v| v.clamp(-18.0, 18.0) * free);
-    pose = pose.plus(Pose::new(
-        [-sway[0] * 0.0016, sway[1] * 0.0013, 0.0],
-        [-sway[1] * 0.22, -sway[0] * 0.3, -sway[0] * 0.25],
-    ));
-    // breath, and the weight of it when jumping
+    let run = ease(m.body.run, 0.0, 1.0) * (1.0 - aim) * (1.0 - lowered);
+    let mut pose = HIP
+        .mix(RUN, run)
+        .mix(shouldered(gun), aim)
+        .mix(LOADING, lowered);
+    // it lags behind the view, bobs with the steps and settles again
+    let free = mix(1.0, 0.22, aim) * mix(1.0, 0.45, lowered);
+    let mut body = swayed(m.body.calmed(free));
+    // up it goes only as far as the arm in front of the other one can follow
+    for up in [&mut body.at[1], &mut body.turn[0]] {
+        *up = up.min(*up * 0.35);
+    }
+    pose = pose.plus(body);
     let breath = (m.time * 1.7).sin();
-    pose.at[1] += breath * mix(0.0035, 0.0009, aim) - (m.lift * 0.004).clamp(-0.05, 0.05) * free;
+    pose.at[1] += breath * mix(0.0035, 0.0009, aim);
     pose.at[0] += (m.time * 0.85).sin() * mix(0.002, 0.0006, aim);
-    // taken out: it comes up from below and swings a little past
-    let up = ease(m.taken, 0.0, 0.32);
-    let past = wobble(m.taken - 0.24, 13.0, 0.12);
-    pose.plus(Pose::new(
-        [0.05 * (1.0 - up), -0.55 * (1.0 - up) + 0.012 * past, 0.0],
-        [-38.0 * (1.0 - up) + 3.0 * past, 0.0, 14.0 * (1.0 - up)],
-    ))
+    // back from loading it comes up a little too far
+    let past = m.loaded.map_or(0.0, |t| wobble(t + 0.04, 14.0, 0.10));
+    pose = pose.plus(Pose::new(
+        [0.0, 0.010 * past, 0.0],
+        [3.5 * past, 0.0, -2.0 * past],
+    ));
+    pose.plus(handled(m.taken, m.gone))
 }
 
 pub fn hold(gun: Gun, m: &Moment) -> Hold {
@@ -289,7 +314,7 @@ fn musket(m: &Moment) -> Hold {
     const MOUTH: Spot = [4.1, 10.4, -17.5];
     let down = ease(m.lowered, 0.0, 1.0);
     let mut hold = Hold {
-        gun: carried(Gun::Musket, m).mix(LOADING, down),
+        gun: carried(Gun::Musket, m, down),
         right: [8.0, 6.6, 15.0],
         left: FORE,
         hammer: if m.ready { COCKED } else { 0.0 },
@@ -303,26 +328,48 @@ fn musket(m: &Moment) -> Hold {
             let pour = [0.15, 10.75, -17.4];
             hold.left = mix3(mix3(FORE, BELT, ease(p, 0.0, 0.18)), pour, there);
             hold.left = mix3(hold.left, BELT, back);
-            hold.horn = (p > 0.14).then_some(ease(p, 0.42, 0.59) * (1.0 - back) * 39.0);
-            hold.gun.turn[2] += 5.0 * there * (1.0 - back);
+            // shaken, so that the last grains fall
+            let shakes = ease(p, 0.55, 0.60) * (1.0 - ease(p, 0.70, 0.76));
+            hold.horn = (p > 0.14).then_some(
+                ease(p, 0.42, 0.59) * (1.0 - back) * 39.0 + 5.0 * shakes * (p * 75.0).sin(),
+            );
+            // the horn sets down on the muzzle
+            let rests = jolt(p - 0.44, 0.03, 0.09);
+            hold.gun = hold.gun.plus(Pose::new(
+                [0.0, -0.008 * rests, 0.0],
+                [-1.5 * rests, 0.0, 5.0 * there * (1.0 - back) + 1.5 * rests],
+            ));
         }
         Some((Stage::Ball, p)) => {
             hold.left = mix3(BELT, MOUTH, ease(p, 0.02, 0.59));
             // the thumb pushes it in
-            hold.left[2] += 1.6 * jolt(p - 0.71, 0.05, 0.1);
+            let push = jolt(p - 0.71, 0.05, 0.1);
+            hold.left[2] += 1.6 * push;
+            hold.gun = hold.gun.plus(Pose::new(
+                [0.006 * push, -0.010 * push, 0.0],
+                [-2.5 * push, -1.5 * push, 0.0],
+            ));
             hold.shot_in_hand = p < 0.83;
         }
         Some((Stage::Ram, p)) => {
             // Slide the hand down the shaft while drawing the rod so
             // the wrist stays within reach even with the rod fully out.
             let outside = ease(p, 0.07, 0.31) * (1. - ease(p, 0.73, 1.));
-            let press = ease(p, 0.36, 0.52) * (1. - ease(p, 0.54, 0.68));
+            // twice: down to the ball and then hard on it
+            let press = (0.72 * ease(p, 0.35, 0.44) - 0.34 * ease(p, 0.45, 0.50)
+                + 0.62 * ease(p, 0.51, 0.57))
+                * (1. - ease(p, 0.60, 0.70));
             let over = ease(p, 0.30, 0.36) * (1. - ease(p, 0.68, 0.74));
             let slide = -20.8 * outside + 17.5 * press;
             hold.slide = [0., 3. * over, slide];
             let end = [5.55, 8. + 3. * over, -14.5 + slide * 0.26];
             hold.left = mix3(MOUTH, end, ease(p, 0., 0.12));
-            hold.gun.at[1] -= 0.024 * jolt(p - 0.49, 0.018, 0.05);
+            let hit = 0.5 * jolt(p - 0.42, 0.018, 0.04) + jolt(p - 0.55, 0.018, 0.05);
+            // the muzzle comes to meet the hand and gives way to the rod
+            hold.gun = hold.gun.plus(Pose::new(
+                [0.0, -0.022 * hit, 0.010 * hit],
+                [2.5 * outside - 3.0 * hit, -2.0 * outside, 1.5 * outside],
+            ));
         }
         Some((Stage::Cock, p)) => {
             hold.left = mix3([5.55, 8.0, -14.5], FORE, ease(p, 0.0, 0.5));
@@ -335,8 +382,12 @@ fn musket(m: &Moment) -> Hold {
                 pull * (1.0 - ease(p, 0.85, 1.0)),
             );
             hold.gun = hold.gun.plus(Pose::new(
-                [0.0, -0.02 * pull, 0.0],
-                [4.0 * pull * (1.0 - p), 0.0, 9.0 * pull * (1.0 - p)],
+                [0.0, -0.02 * pull + 0.006 * jolt(p - 0.8, 0.03, 0.06), 0.0],
+                [
+                    4.0 * pull * (1.0 - p) + 2.0 * jolt(p - 0.8, 0.03, 0.06),
+                    0.0,
+                    9.0 * pull * (1.0 - p),
+                ],
             ));
         }
         _ => {
@@ -351,7 +402,7 @@ fn musket(m: &Moment) -> Hold {
 
 fn snow_launcher(m: &Moment) -> Hold {
     let mut hold = Hold {
-        gun: carried(Gun::SnowLauncher, m),
+        gun: carried(Gun::SnowLauncher, m, 0.0),
         right: [8.0, 4.6, 12.6],
         left: [6.7, 4.0, -0.95],
         ..Hold::default()
@@ -360,9 +411,15 @@ fn snow_launcher(m: &Moment) -> Hold {
         // one hard pull: back, and the spring helps it home
         let pull = ease(p, 0.22, 0.5) * (1.0 - ease(p, 0.62, 0.86));
         hold.slide = [0.0, 0.0, 6.0 * pull];
+        // the pump knocks at both ends
+        let (back, home) = (jolt(p - 0.47, 0.03, 0.06), jolt(p - 0.83, 0.03, 0.07));
         hold.gun = hold.gun.plus(Pose::new(
-            [0.0, -0.025 * pull, 0.02 * pull],
-            [7.0 * pull, 0.0, 7.0 * pull],
+            [
+                0.0,
+                -0.025 * pull - 0.008 * back,
+                0.02 * pull + 0.022 * back - 0.020 * home,
+            ],
+            [7.0 * pull + 2.0 * back - 3.0 * home, 0.0, 7.0 * pull],
         ));
     }
     hold.left[2] += hold.slide[2];
@@ -375,6 +432,7 @@ pub struct Rope {
     /// Seconds since the hook was shot.
     pub shot: Option<f32>,
     pub taken: f32,
+    pub gone: f32,
     /// How hard the rope pulls, 1 when the player hangs on it.
     pub load: f32,
     /// Where it leads, in degrees to the left and up from the middle of the view.
@@ -384,8 +442,7 @@ pub struct Rope {
     /// Angle of the drum in degrees, and whether a hand turns it.
     pub crank: f32,
     pub winds: f32,
-    pub sway: [f32; 2],
-    pub lift: f32,
+    pub body: Body,
     pub time: f32,
 }
 
@@ -397,15 +454,19 @@ pub const HOOK_CRANK: Spot = [3.4, 9.0, 8.0];
 pub const HOOK_HANDLE: f32 = 2.5;
 
 pub fn hold_hook(m: &Rope) -> Hold {
+    // It hangs from the rope as soon as that leads somewhere, whatever the legs do.
     let still = Moment {
         taken: m.taken,
-        sway: m.sway,
-        lift: m.lift,
+        gone: m.gone,
+        body: Body {
+            run: m.body.run * (1.0 - m.follows.min(1.0)),
+            ..m.body.calmed(mix(1.0, 0.5, m.follows.min(1.0)))
+        },
         time: m.time,
         ..Moment::default()
     };
     let mut gun =
-        carried(Gun::SnowLauncher, &still).plus(Pose::new([0.05, -0.09, -0.16], [0.0; 3]));
+        carried(Gun::SnowLauncher, &still, 0.0).plus(Pose::new([0.05, -0.09, -0.16], [0.0; 3]));
     // Brace the winch against the chest as the line takes the weight.
     let hang = m.load.clamp(0.0, 2.5) * m.follows;
     let towards = m.towards.map(|v| v.clamp(-60.0, 70.0) * 0.72 * m.follows);
@@ -430,7 +491,10 @@ pub fn hold_hook(m: &Rope) -> Hold {
         HOOK_CRANK[1] - HOOK_HANDLE * cos,
         HOOK_CRANK[2] - HOOK_HANDLE * sin,
     ];
-    gun.at[1] -= 0.006 * sin * m.winds;
+    // the arm on the crank pushes and pulls at it
+    gun.at[1] -= 0.008 * sin * m.winds;
+    gun.at[2] += 0.005 * cos * m.winds;
+    gun.turn[2] += 1.2 * sin * m.winds;
     Hold {
         gun,
         right: [8.0, 3.4, 11.4],

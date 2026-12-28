@@ -1,7 +1,8 @@
-//! Transient, server-only signals shared by optional mods. Only the owner
-//! writes its key. Presence means the action is active, including on the tick
-//! when the action starts. Nothing here changes the world save format.
-use mod_api::{AttachmentType, Holder, ServerHost};
+//! Transient signals shared by optional mods. Only the owner writes its key.
+//! Presence means the action is active, including on the tick when the action
+//! starts. The flags stay on the server. Nothing here changes the world save
+//! format.
+use mod_api::{AttachmentType, Holder, Host, ServerHost};
 
 const fn flag(namespace: &'static str, name: &'static str) -> AttachmentType<()> {
     AttachmentType {
@@ -27,6 +28,15 @@ pub static RECOVERY: AttachmentType<u128> = AttachmentType {
     copy_on_death: false,
     sync: false,
 };
+
+/// Whether Lifeline keeps this player on the ground, on either side. RESCUE
+/// also covers the helper, who may still use everything they carry.
+pub fn fallen(h: &mut dyn Host, id: u128) -> bool {
+    h.is_loaded("lifeline")
+        && h.attachments()
+            .holds(Holder::Player(id), "lifeline", "status")
+            == Ok(true)
+}
 
 pub fn mark(h: &mut dyn ServerHost, key: &AttachmentType<()>, id: u128, active: bool) {
     let holder = Holder::Player(id);

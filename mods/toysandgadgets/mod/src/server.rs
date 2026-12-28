@@ -1,3 +1,4 @@
+use crate::server_activity::fallen;
 use crate::{Gun, client, gear, heading_of, hook, lock, maths, ray_box};
 use mod_api::*;
 use std::collections::HashMap;
@@ -118,6 +119,9 @@ fn trigger(h: &mut dyn ServerHost, p: PlayerRef, kind: u8) -> Option<()> {
                 },
             );
         }
+        return None;
+    }
+    if fallen(h, id) {
         return None;
     }
     let item = gear::held(h, p, Hand::Main)?;
@@ -307,6 +311,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
             s.flight.get(&p.uuid()).copied()
         } {
             if end >= now
+                && !fallen(h, p.uuid())
                 && e.on_ground(h) == Some(false)
                 && gear::held(h, p, Hand::Main).as_deref() == Some("glider")
             {
@@ -339,15 +344,9 @@ fn skate(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
         return;
     }
     let below = [at[0], at[1] - 0.06, at[2]].map(|v| v.floor() as i32);
-    let ice = level.block(host, below).is_some_and(|b| {
-        matches!(
-            b.id(host).to_string().as_str(),
-            "minecraft:ice"
-                | "minecraft:frosted_ice"
-                | "minecraft:packed_ice"
-                | "minecraft:blue_ice"
-        )
-    });
+    let ice = level
+        .block(host, below)
+        .is_some_and(|b| host.block_in_tag(b, "minecraft:ice") == Some(true));
     let modifier = AttributeModifier::new(
         id,
         if ice { 0.6 } else { -0.25 },

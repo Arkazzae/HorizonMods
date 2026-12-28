@@ -2,6 +2,8 @@ use crate::server::{MUSKET, RECHARGE, SNOW, SONAR};
 use crate::{Gun, Stage, feel, hook, lock};
 use mod_api::*;
 use std::sync::Mutex;
+/// Ticks that a scan lasts.
+pub const SCAN: u32 = 200;
 #[derive(Default)]
 struct Animation {
     item: String,
@@ -98,14 +100,14 @@ pub fn accepted(action: u8) {
         MUSKET => a.shot = Some((Gun::Musket, 0)),
         SNOW => a.shot = Some((Gun::SnowLauncher, 0)),
         SONAR => {
-            a.scan = 200;
+            a.scan = SCAN;
             a.recharge = RECHARGE
         }
         _ => {}
     }
 }
 pub fn tick(h: &dyn ClientHost) {
-    crate::gear::age_remote();
+    crate::gear::age_remote(h);
     let item = held(h).unwrap_or_default();
     let kick = lock(&ANIM)
         .as_mut()
@@ -154,13 +156,10 @@ pub fn tick(h: &dyn ClientHost) {
     .clamp(0., 1.);
 }
 pub fn both_hands(item: &str) -> bool {
-    lock(&ANIM).as_ref().is_some_and(|a| {
-        a.item == item
-            && matches!(
-                a.item.as_str(),
-                "grappling_hook" | "chain_grappling_hook" | "musket" | "snow_launcher"
-            )
-    })
+    matches!(
+        item,
+        "grappling_hook" | "chain_grappling_hook" | "musket" | "snow_launcher"
+    )
 }
 fn loading(gun: Gun, mut ticks: f32) -> Option<(Stage, f32)> {
     if ticks < 0. {
@@ -174,12 +173,17 @@ fn loading(gun: Gun, mut ticks: f32) -> Option<(Stage, f32)> {
     }
     None
 }
-pub fn in_hands(partial: f32) -> Option<InHands> {
+/// Ticks, with the part of the one that is shown.
+pub fn clock(partial: f32) -> f64 {
+    lock(&ANIM).as_ref().map_or(0., |a| f64::from(a.time)) + f64::from(partial)
+}
+/// `item` may be one that the hand is still putting away.
+pub fn in_hands(item: &str, partial: f32) -> Option<InHands> {
     let m = lock(&ANIM);
     let a = m.as_ref()?;
     let taken = (a.age as f32 + partial) * 0.05;
     let time = (a.time as f32 + partial) * 0.05;
-    if let Some(kind) = hook::rope_of(&a.item) {
+    if let Some(kind) = hook::rope_of(item) {
         let l = hook::launcher();
         let crank = (l.spin[0] + (l.spin[1] - l.spin[0]) * partial as f64).to_degrees() as f32;
         return Some(InHands::Hook {
@@ -193,12 +197,11 @@ pub fn in_hands(partial: f32) -> Option<InHands> {
                 crank,
                 follows: feel::mix(a.last_follow, a.follow, partial),
                 winds: feel::mix(a.last_winding, a.winding, partial),
-                lift: l.vel[1] as f32,
                 ..Default::default()
             },
         });
     }
-    let gun = match a.item.as_str() {
+    let gun = match item {
         "snow_launcher" => Gun::SnowLauncher,
         "musket" => Gun::Musket,
         _ => return None,
@@ -228,8 +231,8 @@ pub(super) fn gun_moment(gun: Gun, ticks: Option<f32>) -> feel::Moment {
         load,
         lowered,
         ready: ticks.is_none_or(|t| t >= crate::server::delay(gun) as f32),
-
-        shot: ticks.filter(|t| *t < 14.).map(|t| t * 0.05),
+        shot: ticks.map(|t| t * 0.05),
+        loaded: ticks.map(|t| (t - crate::server::delay(gun) as f32) * 0.05),
         ..Default::default()
     }
 }
@@ -240,6 +243,11 @@ pub fn lamps() -> u32 {
 }
 pub fn scan() -> u32 {
     lock(&ANIM).as_ref().map_or(0, |a| a.scan)
+}
+/// Seconds since the scan that is still going on was started.
+pub fn scanned(partial: f32) -> Option<f32> {
+    let left = scan();
+    (left > 0).then(|| ((SCAN - left) as f32 + partial) * 0.05)
 }
 pub fn outline(h: &dyn ClientHost, e: &mut EntityOutlineEvent<'_>) {
     if scan() == 0 {

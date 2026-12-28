@@ -1,6 +1,7 @@
-import { deflateSync, crc32 } from 'node:zlib';
-// Refresh just the six ported tools, their moving parts and the small material palette.
+// Refresh just the ported tools, their moving parts and the small material palette. The glider is our own.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { png } from './png.mjs';
+import { models as own } from './glider.mjs';
 import { items, footwear } from './items.mjs';
 const mcc = process.argv[2] + '/mod/assets/merrychristmascraft';
 const read = (p) => readFileSync(mcc + '/' + p);
@@ -32,40 +33,20 @@ function copy(id, file) {
     ]),
   };
 }
-for (const { id } of items.filter((i) => !footwear.includes(i.id))) {
+for (const { id } of items.filter((i) => !footwear.includes(i.id) && !own[i.id])) {
   copy(id, 'item/' + id + '_model');
   texture('item/' + id);
 }
 for (const [, id] of readFileSync('mod/src/gear_models.rs', 'utf8').matchAll(/^\s+\w+\s+"(\w+)",/gm)) {
-  if (!['skate', 'slime_boot'].includes(id)) copy(id, 'gear/' + id);
+  if (!['skate', 'slime_boot'].includes(id) && !own[id]) copy(id, 'gear/' + id);
 }
-for (const name of ['iron', 'steel', 'leather', 'walnut', 'brass', 'bore', 'cream', 'snow'])
+for (const name of ['iron', 'steel', 'leather', 'walnut', 'brass', 'bore', 'cream', 'snow', 'pine', 'sail'])
   texture('block/gear_' + name);
-const num = (n) => {
-  const out = Buffer.alloc(4);
-  out.writeUInt32BE(n);
-  return out;
-};
-function chunk(id, body) {
-  const data = Buffer.concat([Buffer.from(id), body]);
-  return Buffer.concat([num(body.length), data, num(crc32(data))]);
-}
 function pixels(colors) {
-  const rgb = colors.map((c) => Buffer.from(c, 'hex'));
-  const scan = [];
-  for (let y = 0; y < 16; y++) {
-    scan.push(Buffer.of(0));
-    for (let x = 0; x < 16; x++) {
-      const k = (x * 17 + y * 31 + x * y * 3) % 23;
-      scan.push(rgb[k < 2 ? 0 : k < 7 ? 1 : k < 21 ? 2 : 3]);
-    }
-  }
-  return Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
-    chunk('IHDR', Buffer.concat([num(16), num(16), Buffer.of(8, 2, 0, 0, 0)])),
-    chunk('IDAT', deflateSync(Buffer.concat(scan))),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+  return png((x, y) => {
+    const k = (x * 17 + y * 31 + x * y * 3) % 23;
+    return colors[k < 2 ? 0 : k < 7 ? 1 : k < 21 ? 2 : 3];
+  });
 }
 const palette = {
   skate_red: ['76212a', 'a72a31', 'c94437', 'e85c49'],

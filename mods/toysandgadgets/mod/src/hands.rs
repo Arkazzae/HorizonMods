@@ -4,22 +4,54 @@
 use std::sync::Mutex;
 
 use crate::Gun;
+use crate::arm_pose::{ARM_SCALE, Wrist};
 use crate::feel::{self, Hold, Spot};
 use mod_api::{BlockEntityDrawContext, ClientHost, EntityRef, Flow, Hand, RenderHandEvent};
 
 use super::client::{self, InHands};
 use super::lock;
+use crate::carry::{Body, Held, Swap, Sway};
 use crate::gear_models::Part;
 use crate::in_hand::{Pen, X, Y, Z, arm, axes, in_world, place};
+use crate::wing;
 
 type Point = [f64; 3];
 
+/// Seconds that a scan lasts.
+const SCANS: f32 = client::SCAN as f32 * 0.05;
 /// Seconds the flash at the muzzle lasts.
 const FLASH: f32 = 0.055;
 
 /// The mouth of the weapon in view space, as last drawn.
 static MOUTH: Mutex<Option<Spot>> = Mutex::new(None);
 static THIRD_MOUTH: Mutex<Option<Point>> = Mutex::new(None);
+
+/// What the own player's hands hold and how the body moves them.
+#[derive(Default)]
+struct View {
+    swap: Swap<String>,
+    shown: Option<Held<String>>,
+    sway: Sway,
+}
+static VIEW: Mutex<Option<View>> = Mutex::new(None);
+
+/// What the body does to a tool of this weight, for either camera. The right hand is the main one.
+pub fn body(host: &dyn ClientHost, now: f64, weight: f32) -> Body {
+    let mut view = lock(&VIEW);
+    let sway = &mut view.get_or_insert_default().sway;
+    sway.step(host, now);
+    sway.body(weight)
+}
+fn weight(item: &str) -> f32 {
+    match item {
+        "musket" => 1.1,
+        "hand_sonar" | "glider" => 0.8,
+        _ => 1.0,
+    }
+}
+fn drawn(item: &str) -> bool {
+    client::both_hands(item) || matches!(item, "glider" | "hand_sonar")
+}
 
 pub fn set_third_mouth(rig: &Rig, side: f32, body_yaw: f32) {
     let [x, y, z] = mirror(rig.point(rig.mouth), side).map(f64::from);
@@ -30,6 +62,7 @@ pub fn set_third_mouth(rig: &Rig, side: f32, body_yaw: f32) {
 pub fn reset() {
     lock(&MOUTH).take();
     lock(&THIRD_MOUTH).take();
+    lock(&VIEW).take();
 }
 
 /// Sample one set of moving parts for either camera. Both wrists and the
@@ -56,6 +89,15 @@ impl Rig {
             motion,
             size: 1.,
         }
+    }
+    /// Lower, if a leap or a kick has lifted it so far that an arm would end in the picture.
+    fn tucked(mut self) -> Self {
+        for _ in 0..3 {
+            let over = [(self.hold.left, -1.), (self.hold.right, 1.)]
+                .map(|(grip, side)| shoulder(self.point(grip), side, ARM));
+            self.hold.gun.at[1] -= over[0].max(over[1]).max(0.);
+        }
+        self
     }
     pub fn point(&self, point: Spot) -> Spot {
         place(
@@ -116,6 +158,27 @@ impl Rig {
         pen.draw.set_light(light);
     }
 }
+/// From the grip to the other end of an arm, in texels.
+const ARM: f32 = 11.;
+/// How far the end of an arm of this length is inside the picture, over its lower edge, when the hand is here. The four
+/// corners of a regular arm are projected onto the plane of that edge. Slim arms fit inside the same width.
+fn shoulder(hand: Spot, side: f32, long: f32) -> f32 {
+    let slope = (crate::in_hand::HAND_FOV as f32 * 0.5).to_radians().tan();
+    let [pitch, yaw, roll] = Wrist::new(hand, side).rotation;
+    let (sx, cx) = pitch.sin_cos();
+    let (sy, cy) = yaw.sin_cos();
+    let (sz, cz) = roll.sin_cos();
+    let mut inside = f32::MIN;
+    for x in [-2.25, 2.25] {
+        for z in [-2.25, 2.25] {
+            let (x, z) = (cy * x + sy * z, cy * z - sy * x);
+            let (y, z) = (-long * cx - sx * z, -long * sx + cx * z);
+            let [y, z] = [sz * x + cz * y, z].map(|v| v * ARM_SCALE / 16.);
+            inside = inside.max(hand[1] + y - slope * (hand[2] + z));
+        }
+    }
+    inside
+}
 fn mirror([x, y, z]: Spot, side: f32) -> Spot {
     [side * x, y, z]
 }
@@ -124,43 +187,70 @@ pub fn render(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
     if host.local_item_use().is_some_and(|u| u.hand == Hand::Off) {
         return Flow::Continue;
     }
-    let item = client::held(host).unwrap_or_default();
-    let wing = item == "glider";
-    let tool = wing || item == "hand_sonar";
-    let weapon = client::both_hands(&item);
-    if !weapon {
-        lock(&MOUTH).take();
-    }
+    let partial = e.render.partial;
     if e.render.hand == Hand::Off {
-        return if weapon || wing && crate::gear::view().0 > 0. {
-            Flow::Cancel
-        } else {
-            Flow::Continue
-        };
+        let view = lock(&VIEW);
+        let shown = view.as_ref().and_then(|v| v.shown.as_ref());
+        let taken = shown.is_some_and(|held| {
+            client::both_hands(&held.what)
+                || held.what == "glider" && crate::gear::view(partial).open > 0.
+        });
+        return if taken { Flow::Cancel } else { Flow::Continue };
     }
-    if !(weapon || tool)
-        || e.render
-            .stack
-            .is_none_or(|s| s.item().id(host) != crate::full(&item))
-    {
-        return Flow::Continue;
-    }
+    let now = client::clock(partial);
+    let next = client::held(host).filter(|item| drawn(item));
+    let shown = e.render.stack.map(|s| s.item().id(host).to_string());
+    let shown = shown
+        .as_deref()
+        .and_then(|id| id.strip_prefix("toysandgadgets:"));
+    let held = {
+        let mut view = lock(&VIEW);
+        let view = view.get_or_insert_default();
+        let ready = next.is_some() && next.as_deref() == shown;
+        view.shown = view.swap.step(now, next, ready, crate::perspective());
+        view.shown.clone()
+    };
     let side = if crate::arm_pose::right(host, Hand::Main) {
         1.
     } else {
         -1.
     };
-    if tool {
-        return render_tool(host, e, wing, side);
+    let Some(held) = held else {
+        lock(&MOUTH).take();
+        // The game still shows what has already left the hand.
+        let late = !crate::perspective() && shown.is_some_and(drawn);
+        return if late { Flow::Cancel } else { Flow::Continue };
+    };
+    let item = held.what.as_str();
+    let mut body = body(host, now, weight(item));
+    if side < 0. {
+        body = body.mirrored();
     }
-    let Some(mut motion) = client::in_hands(e.render.partial) else {
+    if !client::both_hands(item) {
+        lock(&MOUTH).take();
+        return if item == "glider" {
+            render_glider(host, e, &held, body, side)
+        } else {
+            render_sonar(host, e, &held, body, side)
+        };
+    }
+    let Some(mut motion) = client::in_hands(item, partial) else {
         return Flow::Continue;
     };
-    if let InHands::Hook { rope, .. } = &mut motion {
-        rope.towards = towards(host).unwrap_or_default();
-        rope.towards[0] *= side;
+    match &mut motion {
+        InHands::Gun(_, m) => {
+            (m.taken, m.gone, m.body) = (held.taken * 0.05, held.gone, body);
+        }
+        InHands::Hook { rope, .. } => {
+            (rope.taken, rope.gone, rope.body) = (held.taken * 0.05, held.gone, body);
+            rope.towards = towards(host).unwrap_or_default();
+            rope.towards[0] *= side;
+        }
     }
-    let rig = Rig::sample(motion);
+    let mut rig = Rig::sample(motion);
+    if crate::perspective() {
+        rig = rig.tucked();
+    }
     let d = &mut *e.draw;
     d.push();
     d.scale([side, 1., 1.]);
@@ -169,7 +259,7 @@ pub fn render(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
     let view = |p| mirror(rig.point(p), side);
     if crate::perspective() {
         let hold = rig.hold;
-        arm(host, d, side, view(hold.right), None);
+        arm(host, d, side, view(hold.right), None, false);
         let wall = match rig.motion {
             InHands::Gun(Gun::Musket, m) if m.load.is_some() && hold.left[2] < -10. => {
                 let normal = mirror(hold.gun.way([-1., 0., 0.]), side);
@@ -177,7 +267,7 @@ pub fn render(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
             }
             _ => None,
         };
-        arm(host, d, -side, view(hold.left), wall);
+        arm(host, d, -side, view(hold.left), wall, false);
     }
     *lock(&MOUTH) = Some(view(rig.mouth));
     Flow::Cancel
@@ -337,145 +427,162 @@ pub fn mouth_outside(
         ]);
     std::array::from_fn(|i| shoulder[i] + ahead[i] * 1.1)
 }
-/// Rolled up over its bar, or spread over the player's head with the bar on two struts.
-pub fn glider(pen: &mut Pen<'_>, time: f32, open: f32, speed: f32) {
-    use feel::ease;
-    const KEEL: Spot = [8., 31., 8.];
-    pen.part(Part::GliderBar);
-    let rolled = 1.0 - ease(open, 0.0, 0.55);
-    if rolled > 0.0 {
-        pen.draw.push();
-        // it goes up to the keel while it unrolls
-        pen.draw
-            .translate([0.0, (1.0 - rolled) * (KEEL[1] - 10.5) / 16.0, 0.0]);
-        pen.sized(
-            [1.0, 0.3 + 0.7 * rolled, 0.3 + 0.7 * rolled],
-            [8.0, 10.5, 8.0],
-        );
-        pen.part(Part::GliderRoll);
-        pen.draw.pop();
-    }
-    if open <= 0.02 {
-        return;
-    }
-    let up = ease(open, 0.0, 0.6);
-    for (x, lean) in [(3.0, -12.0), (13.0, 12.0)] {
-        pen.draw.push();
-        pen.draw.translate([(x - 8.0) / 16.0, 0.0, 0.0]);
-        pen.draw.rotate_about(Z, lean, [0.5; 3]);
-        pen.sized([1.0, up, 1.0], [8.0; 3]);
-        pen.part(Part::GliderStrut);
-        pen.draw.pop();
-    }
-    let spread = ease(open, 0.3, 1.0);
-    let keel = KEEL.map(|v| v / 16.0);
-    pen.draw.push();
-    pen.draw
-        .translate([0.0, (up - 1.0) * (KEEL[1] - 10.5) / 16.0, 0.0]);
-    pen.part(Part::GliderKeel);
-    // the faster, the harder it flaps
-    let fast = (speed / 24.0).clamp(0.0, 1.0);
-    let flaps = (1.0 + 2.0 * fast) * (time * (9.0 + 20.0 * fast)).sin();
-    for (part, side) in [(Part::GliderSail, 1.0), (Part::GliderSailLeft, -1.0)] {
-        pen.draw.push();
-        pen.draw
-            .rotate_about(Z, side * (-10.0 - 74.0 * (1.0 - spread)) + flaps, keel);
-        pen.sized([0.12 + 0.88 * spread, 1.0, 1.0], KEEL);
-        pen.part(part);
-        pen.draw.pop();
-    }
-    pen.draw.pop();
-}
-
-fn render_tool(
+/// Held like a stick, or spread over the head with a handle in each hand. The canopy keeps upright: it is above the
+/// player and not in front of them, so that they see it when they look up.
+fn render_glider(
     host: &dyn ClientHost,
     e: &mut RenderHandEvent<'_, '_>,
-    wing: bool,
+    held: &Held<String>,
+    body: Body,
     side: f32,
 ) -> Flow {
-    use feel::{Pose, ease};
-    let time = (crate::now(host).rem_euclid(3600) as f32 + e.render.partial) * 0.05;
-    let (open, bank, speed) = crate::gear::view();
-    let scan = client::scan() as f32;
-    let work = ease(scan, 0., 5.) * ease(200. - scan, 0., 5.);
-    let (pose, grip) = if wing {
-        let start = Pose {
-            at: [0.42, -0.34, -0.74],
-            turn: [-14., 16., 74.],
-        };
-        let bar = Pose {
-            at: [-0.05 * bank, -0.34, -0.66],
-            turn: [0., 5. * bank, 17. * bank],
-        };
-        (start.towards(bar, open), [8., 8., 8.2])
-    } else {
-        let start = Pose {
-            at: [0.36, -0.44, -0.68],
-            turn: [-6., 14., 0.],
-        };
-        let near = Pose {
-            at: [0.11, -0.36, -0.60],
-            turn: [-4., 6., 0.],
-        };
-        (start.mix(near, work), [8., 3., 8.2])
+    use feel::{Pose, cross, ease, mix3};
+    let partial = e.render.partial;
+    let time = (crate::now(host).rem_euclid(3600) as f32 + partial) * 0.05;
+    let flight = crate::gear::view(partial);
+    let (open, bank) = (flight.open, flight.bank);
+    let mut start = Pose {
+        at: [0.42, -0.34, -0.74],
+        turn: [-14., 16., 74.],
+    }
+    .plus(feel::swayed(body))
+    .plus(feel::handled(held.taken * 0.05, held.gone));
+    start.at[1] += 0.003 * (time * 1.7).sin();
+
+    let pitch = e.render.interpolated_pitch;
+    let (sin, cos) = pitch.to_radians().sin_cos();
+    let seen = |[x, y, z]: Spot| [x, y * cos - z * sin, y * sin + z * cos];
+    let upright = |[x, y, z]: Spot| [x, y * cos + z * sin, z * cos - y * sin];
+    const SIZE: f32 = 0.86;
+    let top = Pose {
+        // it leans into the turn, and swings after the body
+        at: [
+            -0.24 * bank - 1.5 * side * body.at[0],
+            1.03 + 0.05 * wing::caught(flight.aloft),
+            0.,
+        ],
+        turn: [
+            9. * flight.flare - 4. * wing::fast(flight.speed),
+            0.,
+            14. * bank,
+        ],
     };
+    // The arms are longer than the way to the handles, so that they take up what the canopy does.
+    let calm = body.calmed(0.5).at;
+    let grips = [1., -1.].map(|right: f32| {
+        let mut to = wing::hand_in_view(&flight, right, pitch, time);
+        to[0] += side * calm[0];
+        to[1] += calm[1];
+        if right == side {
+            let from = mirror(start.at, side);
+            mix3(from, to, wing::raised(open))
+        } else {
+            mix3([right * 0.55, -1., -0.45], to, ease(open, 0.08, 0.5))
+        }
+    });
+
+    if open < 0.6 {
+        e.draw.push();
+        e.draw.scale([side, 1., 1.]);
+        let (along, up) = (seen([0., 0., -1.]), seen([0., 1., 0.]));
+        debug_assert!(feel::dot(cross(along, up), [1., 0., 0.]) > 0.9);
+        let ridge = Pose::of(seen(top.at), along, up);
+        let mut pen = Pen {
+            draw: &mut *e.draw,
+            grip: [8.; 3],
+        };
+        wing::bundle(&mut pen, [start, ridge], [feel::SCALE, SIZE], open);
+        e.draw.pop();
+    }
+    e.draw.push();
+    e.draw.rotate_about(X, pitch, [0.; 3]);
+    let wing = wing::Wing {
+        top,
+        size: SIZE,
+        flight,
+        time,
+        across: 65.,
+    };
+    let mut pen = Pen {
+        draw: &mut *e.draw,
+        grip: [8.; 3],
+    };
+    wing.draw(&mut pen, grips.map(upright), ARM_SCALE);
+    e.draw.pop();
+    if crate::perspective() {
+        for (right, grip) in [1., -1.].into_iter().zip(grips) {
+            if right == side || open > 0.05 {
+                arm(host, e.draw, right, grip, None, true);
+            }
+        }
+    }
+    Flow::Cancel
+}
+
+fn render_sonar(
+    host: &dyn ClientHost,
+    e: &mut RenderHandEvent<'_, '_>,
+    held: &Held<String>,
+    body: Body,
+    side: f32,
+) -> Flow {
+    use feel::{Pose, ease, jolt};
+    let partial = e.render.partial;
+    let time = (crate::now(host).rem_euclid(3600) as f32 + partial) * 0.05;
+    let scan = client::scanned(partial);
+    let start = Pose {
+        at: [0.36, -0.44, -0.68],
+        turn: [-6., 14., 0.],
+    };
+    let near = Pose {
+        at: [0.12, -0.35, -0.60],
+        turn: [-2., 5., 0.],
+    };
+    let work = scan.map_or(0., |t| ease(t, 0.12, 0.5) * ease(SCANS - t, 0., 0.4));
+    // The other hand hits the switch.
+    let tap = scan.map_or(0., |t| ease(t, 0., 0.14) * (1. - ease(t, 0.22, 0.5)));
+    let hit = scan.map_or(0., |t| jolt(t - 0.13, 0.02, 0.07));
+    let mut pose = start.mix(near, work);
+    pose.at[0] += 0.014 * hit;
+    pose.turn[1] -= 4. * hit;
+    pose.turn[2] -= 3. * hit;
+    let mut pose = pose
+        .plus(feel::swayed(body))
+        .plus(feel::handled(held.taken * 0.05, held.gone));
+    pose.at[1] += 0.003 * (time * 1.7).sin();
+    let grip = [8., 3., 8.2];
+    let scan = scan.map_or(0., |t| t * 20.);
     e.draw.push();
     e.draw.scale([side, 1., 1.]);
     let mut pen = Pen { draw: e.draw, grip };
     pen.enter(pose);
-    if wing {
-        glider(&mut pen, time, open, speed)
-    } else {
-        pen.part(Part::SonarBody);
-        let angle = time * 40. + (200. - scan) * 16.;
-        pen.turned(Part::SonarDish, Y, angle, [11., 16., 8.]);
-        pen.shining(|pen| {
-            for i in 0..client::lamps() {
-                pen.draw.push();
-                pen.draw.translate([0., i as f32 * 1.05 / 16., 0.]);
-                pen.tinted(Part::SonarLamp, 0xff55ffbf);
-                pen.draw.pop();
-            }
-            pen.tinted(Part::SonarBlip, 0xff87ffef);
-            if scan > 0. {
-                pen.draw.push();
-                pen.draw
-                    .rotate_about(Z, -angle, [7. / 16., 10. / 16., 9.55 / 16.]);
-                pen.tinted(Part::SonarSweep, 0xff57ffbc);
-                pen.draw.pop();
-            }
-        });
-    }
+    pen.part(Part::SonarBody);
+    let angle = time * 40. + scan * 16.;
+    pen.turned(Part::SonarDish, Y, angle, [11., 16., 8.]);
+    pen.shining(|pen| {
+        for i in 0..client::lamps() {
+            pen.draw.push();
+            pen.draw.translate([0., i as f32 * 1.05 / 16., 0.]);
+            pen.tinted(Part::SonarLamp, 0xff55ffbf);
+            pen.draw.pop();
+        }
+        pen.tinted(Part::SonarBlip, 0xff87ffef);
+        if scan > 0. {
+            pen.draw.push();
+            pen.draw
+                .rotate_about(Z, -angle, [7. / 16., 10. / 16., 9.55 / 16.]);
+            pen.tinted(Part::SonarSweep, 0xff57ffbc);
+            pen.draw.pop();
+        }
+    });
     pen.draw.pop();
     pen.draw.pop();
     if crate::perspective() {
-        let right = if wing {
-            [8. + 5. * open, 8., 8.2]
-        } else {
-            grip
-        };
-        arm(
-            host,
-            e.draw,
-            side,
-            mirror(place(pose, grip, right), side),
-            None,
-        );
-        if wing && open > 0.02 {
-            arm(
-                host,
-                e.draw,
-                -side,
-                mirror(
-                    place(
-                        pose,
-                        grip,
-                        feel::mix3([-6., -14., 14.], [3., 8., 8.2], open),
-                    ),
-                    side,
-                ),
-                None,
-            );
+        arm(host, e.draw, side, mirror(pose.at, side), None, false);
+        if tap > 0.01 {
+            let other = feel::mix3([-6., -14., 14.], [1.4, 9., 9.], tap);
+            let at = mirror(place(pose, grip, other), side);
+            arm(host, e.draw, -side, at, None, false);
         }
     }
     Flow::Cancel
@@ -484,26 +591,45 @@ fn render_tool(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arm_pose::{ARM_SCALE, Wrist};
 
-    // Project the four shoulder corners of a regular 12-texel arm onto
-    // the bottom plane of the hand camera. The grip is at texel 9, the
-    // shoulder at -2. Slim arms fit inside the same width.
     fn check_reach(rig: Rig) {
-        let slope = (crate::in_hand::HAND_FOV as f32 * 0.5).to_radians().tan();
+        let rig = rig.tucked();
         for (grip, side) in [(rig.hold.left, -1.), (rig.hold.right, 1.)] {
             let hand = rig.point(grip);
-            let [pitch, yaw, roll] = Wrist::new(hand, side).rotation;
-            let (sx, cx) = pitch.sin_cos();
-            let (sy, cy) = yaw.sin_cos();
-            let (sz, cz) = roll.sin_cos();
-            for x in [-2.25, 2.25] {
-                for z in [-2.25, 2.25] {
-                    let (x, z) = (cy * x + sy * z, cy * z - sy * x);
-                    let (y, z) = (-11. * cx - sx * z, -11. * sx + cx * z);
-                    let y = sz * x + cz * y;
-                    let top = hand[1] - slope * hand[2] + (y - slope * z) * ARM_SCALE / 16.;
-                    assert!(top < 0., "shoulder visible at grip {hand:?}: {top}");
+            let low = shoulder(hand, side, ARM);
+            assert!(low < 0.002, "shoulder visible at grip {hand:?}: {low}");
+        }
+    }
+    /// The furthest that steps, leaps and turns of the view move a tool.
+    fn bodies() -> impl Iterator<Item = Body> {
+        [-1., 0., 1.].into_iter().flat_map(|x| {
+            [-1., 0., 1.].into_iter().flat_map(move |y| {
+                [0., 1.].map(|run| Body {
+                    run,
+                    at: [0.04 * x, 0.04 * y, 0.02 * y],
+                    turn: [8. * y, 7. * x, 6. * x],
+                })
+            })
+        })
+    }
+
+    #[test]
+    fn the_arms_on_the_glider_come_from_below_the_picture() {
+        for pitch in [-90., -40., 0., 40., 90.] {
+            for bank in [-1., 0., 1.] {
+                for flare in [0., 1.] {
+                    let flight = crate::gear::Flight {
+                        open: 1.,
+                        bank,
+                        speed: 24.,
+                        flare,
+                        aloft: 5.,
+                    };
+                    for side in [-1., 1.] {
+                        let hand = wing::hand_in_view(&flight, side, pitch, 0.);
+                        let low = shoulder(hand, side, ARM + crate::in_hand::SLEEVE);
+                        assert!(low < 0., "{hand:?}: {low}");
+                    }
                 }
             }
         }
@@ -517,7 +643,10 @@ mod tests {
                     let mut m = client::gun_moment(gun, Some(frame as f32 / 16.));
                     m.taken = 1.;
                     m.aim = aim;
-                    check_reach(Rig::sample(InHands::Gun(gun, m)));
+                    for body in bodies() {
+                        m.body = body;
+                        check_reach(Rig::sample(InHands::Gun(gun, m)));
+                    }
                 }
             }
         }
@@ -525,7 +654,7 @@ mod tests {
 
     #[test]
     fn winch_stays_in_reach_through_a_full_turn() {
-        for lift in [-13., 0., 13.] {
+        for body in bodies() {
             for follows in [0., 0.4, 0.8] {
                 for pitch in [-60., 0., 70.] {
                     for yaw in [-60., 0., 70.] {
@@ -537,7 +666,7 @@ mod tests {
                                 towards: [yaw, pitch],
                                 follows,
                                 winds: 1.,
-                                lift,
+                                body,
                                 ..Default::default()
                             };
                             check_reach(Rig::sample(InHands::Hook {

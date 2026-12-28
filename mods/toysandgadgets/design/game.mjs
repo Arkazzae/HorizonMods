@@ -2,8 +2,11 @@ import { writeFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { boot, pair } from './boots.mjs';
 import { items, footwear } from './items.mjs';
-import models from './assets/models.json' with { type: 'json' };
-import textures from './assets/textures.json' with { type: 'json' };
+import * as glider from './glider.mjs';
+import imported from './assets/models.json' with { type: 'json' };
+import palette from './assets/textures.json' with { type: 'json' };
+const models = { ...imported, ...glider.models },
+  textures = { ...palette, ...glider.textures };
 const ns = 'toysandgadgets',
   a = 'mod/assets/' + ns,
   d = 'mod/data/' + ns;
@@ -24,7 +27,9 @@ function model(id, boxes, display) {
       const [key, uv, turn] = face,
         k = key.split('/').pop();
       tex[k] = ns + ':' + key;
-      faces[sides[i]] = { texture: '#' + k, uv, rotation: turn || undefined };
+      // The mod gives what is plain its colour.
+      const tintindex = k === 'gear_plain' ? 0 : undefined;
+      faces[sides[i]] = { texture: '#' + k, uv, rotation: turn || undefined, tintindex };
     });
     return { from, to, rotation: r || undefined, faces };
   });
