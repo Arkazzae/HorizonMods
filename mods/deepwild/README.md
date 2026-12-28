@@ -90,6 +90,10 @@ A chunk without a chamber can receive a cluster of 3–7 lamps.
 of echo ice and the bright facets of ice crystal lamps visible under
 reflections, cracks and snow. Bands of colour cross neighbouring blocks.
 The veins fade into the surrounding ice and only the crystal cores glow.
+Vanilla icicles and ice crystals share the colour of the ice at their
+base. Long icicles gradually lighten all the way to the tip.
+
+![Vanilla icicles hanging from the ice beside a patch of calcite](../../docs/deepwild-icicles.webp)
 
 The lamp uses an original 16 × 16 texture. Echo ice and the plants use
 artwork from [Arkazzae/merrychristmascraft](https://github.com/Arkazzae/merrychristmascraft).
@@ -120,6 +124,7 @@ at 2880 × 1800 without Night Vision.
 | Glacier Heart | `1864.5 -15 639.75` | Face north, switch to Creative and tap the dark block at `1864 -14 638`. |
 | Ice Rift | `2008.5 -16 589.1` | Look north over the gap, then descend below the ice ridge. |
 | Ceiling cluster | `2004 5 681` | An ice crystal lamp anchors the cluster. |
+| Icicles | `1946.25 -7.08 563.6` | Look east and slightly up at the ice above the ravine. |
 
 For a controlled check, use `/give @s deepwild:echo_ice` and place it on
 a thick stone wall. Leave one solid layer behind the ice. Compare a 2 × 2 × 2
