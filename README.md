@@ -10,42 +10,138 @@ source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-28-a397cae`**.
 
 Install these on the computer of each player who wants the feature.
 
-| Mod | What it adds | Build command |
-| --- | --- | --- |
-| [Better Perspective](mods/betterperspective) | Free third-person camera, animated hands and bodies for blows, tools and meals | `tools/betterperspective pack` |
-| [Frost UI](mods/frostui) | Custom menus, movable HUD widgets, winter snow, inventory blur and an offline layout editor | `tools/frostui pack` |
-| [Sightline](mods/sightline) | Names, health and light levels under the crosshair | `tools/sightline pack` |
-| [Skyreach](mods/skyreach) | Water, lava, ice and sky shaders with weather-dependent terrain distance | `tools/skyreach pack` |
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/betterperspective"><img src="docs/banners/betterperspective.png" alt="Better Perspective"></a><br>
+Free third-person camera, animated hands and bodies for blows, tools and meals<br>
+<code>tools/betterperspective pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/frostui"><img src="docs/banners/frostui.png" alt="Frost UI"></a><br>
+Custom menus, movable HUD widgets, winter snow, inventory blur and an offline layout editor<br>
+<code>tools/frostui pack</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/sightline"><img src="docs/banners/sightline.png" alt="Sightline"></a><br>
+Names, health and light levels under the crosshair<br>
+<code>tools/sightline pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/skyreach"><img src="docs/banners/skyreach.png" alt="Skyreach"></a><br>
+Water, lava, ice and sky shaders with weather-dependent terrain distance<br>
+<code>tools/skyreach pack</code>
+</td>
+</tr>
+</table>
 
 ## Host only
 
 Install this on the dedicated server or the computer hosting the world.
 Joining players can use the commands and dialogs without installing Essentials.
 
-| Mod | What it adds | Build command |
-| --- | --- | --- |
-| [Essentials](mods/essentials) | Homes, teleport requests, sleep and dimension rules, permissions and inventory recovery | `tools/essentials pack` |
+<table>
+<tr>
+<td width="50%"><a href="mods/essentials"><img src="docs/banners/essentials.png" alt="Essentials"></a></td>
+<td width="50%">
+Homes, teleport requests, sleep and dimension rules, permissions and inventory recovery<br>
+<code>tools/essentials pack</code>
+</td>
+</tr>
+</table>
 
 ## Host and players
 
 Use the same version on the host and every player's client.
 
-| Mod | What it adds | Build command |
-| --- | --- | --- |
-| [Angler](mods/angler) | Rod upgrades, a fishing minigame and a 33-species album | `tools/angler pack` |
-| [Deepwild](mods/deepwild) | Ice caves, harvestable frost gardens, echo ice and the Icicle Lurker | `tools/deepwild pack` |
-| [Food & Festivities](mods/foodandfestivities) | Kitchen stations, crops, a food journal, appetite and extra hearts for a varied diet | `tools/foodandfestivities pack` |
-| [Friends & Foes](mods/friendsandfoes) | 19 creatures across three dimensions, breeding and animal equipment | `tools/friendsandfoes pack` |
-| [Furniture & Decor](mods/furnitureanddecor) | 79 interactive furniture and decoration blocks for Creative | `tools/furnitureanddecor pack` |
-| [He Knocks Twice](mods/heknockstwice) | Night encounters with the Postman and a seven-minute escape | `tools/heknockstwice pack` |
-| [Lifeline](mods/lifeline) | Teammate rescue and gear recovery after death | `tools/lifeline pack` |
-| [Pulse](mods/pulse) | Frame and tick timings, profiling, optimizations and chunk pregeneration | `tools/pulse pack` |
-| [Snowbound](mods/snowbound) | Sleds, husky teams and reindeer | `tools/snowbound pack` |
-| [Toys & Gadgets](mods/toysandgadgets) | Grappling hooks, a glider, skates, sonar and weapons | `tools/toysandgadgets pack` |
-| [Trailbound](mods/trailbound) | Shared chalk drawings, signposts, travel crystals and backpacks | `tools/trailbound pack` |
-| [Voxtrail](mods/voxtrail) | Proximity voice chat and room acoustics | `tools/voxtrail pack` |
-| [Wardrobe](mods/wardrobe) | 91 pieces of clothing in seven slots over armor | `tools/wardrobe pack` |
-| [Weatherfront](mods/weatherfront) | Physical snow, fog, blizzards, wetness and cold | `tools/weatherfront pack` |
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/angler"><img src="docs/banners/angler.png" alt="Angler"></a><br>
+Rod upgrades, a fishing minigame and a 33-species album<br>
+<code>tools/angler pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/deepwild"><img src="docs/banners/deepwild.png" alt="Deepwild"></a><br>
+Ice caves, harvestable frost gardens, echo ice and the Icicle Lurker<br>
+<code>tools/deepwild pack</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/foodandfestivities"><img src="docs/banners/foodandfestivities.png" alt="Food &amp; Festivities"></a><br>
+Kitchen stations, crops, a food journal, appetite and extra hearts for a varied diet<br>
+<code>tools/foodandfestivities pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/friendsandfoes"><img src="docs/banners/friendsandfoes.png" alt="Friends &amp; Foes"></a><br>
+19 creatures across three dimensions, breeding and animal equipment<br>
+<code>tools/friendsandfoes pack</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/furnitureanddecor"><img src="docs/banners/furnitureanddecor.png" alt="Furniture &amp; Decor"></a><br>
+79 interactive furniture and decoration blocks for Creative<br>
+<code>tools/furnitureanddecor pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/heknockstwice"><img src="docs/banners/heknockstwice.png" alt="He Knocks Twice"></a><br>
+Night encounters with the Postman and a seven-minute escape<br>
+<code>tools/heknockstwice pack</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/lifeline"><img src="docs/banners/lifeline.png" alt="Lifeline"></a><br>
+Teammate rescue and gear recovery after death<br>
+<code>tools/lifeline pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/pulse"><img src="docs/banners/pulse.png" alt="Pulse"></a><br>
+Frame and tick timings, profiling, optimizations and chunk pregeneration<br>
+<code>tools/pulse pack</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/snowbound"><img src="docs/banners/snowbound.png" alt="Snowbound"></a><br>
+Sleds, husky teams and reindeer<br>
+<code>tools/snowbound pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/toysandgadgets"><img src="docs/banners/toysandgadgets.png" alt="Toys &amp; Gadgets"></a><br>
+Grappling hooks, a glider, skates, sonar and weapons<br>
+<code>tools/toysandgadgets pack</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/trailbound"><img src="docs/banners/trailbound.png" alt="Trailbound"></a><br>
+Shared chalk drawings, signposts, travel crystals and backpacks<br>
+<code>tools/trailbound pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/voxtrail"><img src="docs/banners/voxtrail.png" alt="Voxtrail"></a><br>
+Proximity voice chat and room acoustics<br>
+<code>tools/voxtrail pack</code>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="mods/wardrobe"><img src="docs/banners/wardrobe.png" alt="Wardrobe"></a><br>
+91 pieces of clothing in seven slots over armor<br>
+<code>tools/wardrobe pack</code>
+</td>
+<td width="50%" valign="top">
+<a href="mods/weatherfront"><img src="docs/banners/weatherfront.png" alt="Weatherfront"></a><br>
+Physical snow, fog, blizzards, wetness and cold<br>
+<code>tools/weatherfront pack</code>
+</td>
+</tr>
+</table>
 
 ## Build from source
 
