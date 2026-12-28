@@ -4,7 +4,7 @@ Furnish a room with spruce cabinets, tables and chairs. Light the fireplace,
 hang string lights or decorate for Christmas. This standalone Horizon mod adds 79 Creative blocks with
 English and Polish names. The host and all players need the mod.
 
-![A Christmas tree and presents between a glowing fireplace and a table set for six](../../docs/furnitureanddecor.png)
+![A Christmas tree and presents between a glowing fireplace and a table set for six](../../docs/furnitureanddecor.webp)
 
 *Captured at dusk in Horizon with [Skyreach](../skyreach).*
 

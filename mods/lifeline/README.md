@@ -4,7 +4,7 @@ Follow the heart on the locator bar to rescue a teammate. If you die, return to 
 
 Lifeline runs on its own. Install it on **the host and every player's client** for Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`. See [Build and test](#build-and-test) for installation steps. Avoid combining it with another mod that handles the same deaths or collects the same drops.
 
-![A downed teammate outlined in red, with a heart on the locator bar above the hotbar](../../docs/lifeline.png)
+![A downed teammate outlined in red, with a heart on the locator bar above the hotbar](../../docs/lifeline.webp)
 
 ## Controls
 
@@ -38,7 +38,7 @@ Check chat for the dimension and coordinates. After a void death, Lifeline uses 
 
 | After 10 minutes | After 30 minutes |
 | --- | --- |
-| ![Vanilla skeleton sprawled after a fall](../../docs/lifeline-skeleton.png) | ![Mound with the skull and a bone exposed](../../docs/lifeline-buried.png) |
+| ![Vanilla skeleton sprawled after a fall](../../docs/lifeline-skeleton.webp) | ![Mound with the skull and a bone exposed](../../docs/lifeline-buried.webp) |
 
 These times follow the world clock, even while the chunk is unloaded. Digging leaves the terrain intact. **Stored items stay until collected.**
 

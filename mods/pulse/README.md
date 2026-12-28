@@ -1,6 +1,6 @@
 # Pulse
 
-![Pulse 0.1.0 CPU timings, pregeneration and profiler commands, HUD and shader support](../../docs/pulse.png)
+![Pulse 0.1.0 CPU timings, pregeneration and profiler commands, HUD and shader support](../../docs/pulse.webp)
 
 Pulse 0.1.0 batches lighting and chunk updates, reports frame and tick times and prepares terrain ahead of players. Install the same version on the host and all clients. Use Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`.
 

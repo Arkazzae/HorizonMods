@@ -4,7 +4,7 @@ Leave directions at a fork, draw on the ceiling of a cave and set up camp
 with a temporary respawn point. Trailbound adds 47 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
-![A caver's backpack and lantern beneath a chalk map, with a campfire beside the trail](../../docs/trailbound-skyreach.png)
+![A caver's backpack and lantern beneath a chalk map, with a campfire beside the trail](../../docs/trailbound-skyreach.webp)
 
 *Captured with [Skyreach](../skyreach) at a mountain campsite.*
 
@@ -46,7 +46,7 @@ previews your choice. Adjust **Chalk opacity** from 50% to 100%
 These settings affect your view of new and existing drawings. Other players
 can choose their own settings.
 
-![Six carried chalk colors above a drawing of mountains, pines and a stream on a sign](../../docs/trailbound-chalk.png)
+![Six carried chalk colors above a drawing of mountains, pines and a stream on a sign](../../docs/trailbound-chalk.webp)
 
 Each face holds a separate drawing. Blocks use a 32 × 32 grid, wooden
 signposts use 48 × 30 and wall arrows use 36 × 30. The host checks the
@@ -55,7 +55,7 @@ You only need to carry the colors you add. Each chunk holds
 up to 64 marks. Removing the supporting block clears its marks. Floor and
 ceiling designs follow the direction you face when you draw them.
 
-![A red warning on a mine wall and chalk arrows on the floor and ceiling pointing to the tracks](../../docs/trailbound-mine.png)
+![A red warning on a mine wall and chalk arrows on the floor and ceiling pointing to the tracks](../../docs/trailbound-mine.webp)
 
 Combine a spruce sign, a stick and wheat to mark a village. Replace wheat
 with an iron ingot to mark a mine. Make four trail markers from a spruce
@@ -70,7 +70,7 @@ strokes with a different color. If someone else saves first, reopen the
 drawing to work on their latest version. Marks stay in the world after
 players leave and the host restarts.
 
-![A returning player sees a friend wearing a rescue backpack beside the pine trees, mountains and hand-drawn arrow at a mine entrance](../../docs/trailbound-multiplayer.png)
+![A returning player sees a friend wearing a rescue backpack beside the pine trees, mountains and hand-drawn arrow at a mine entrance](../../docs/trailbound-multiplayer.webp)
 
 ## Return Crystal
 
@@ -84,13 +84,13 @@ or the **feather** beside a sign to edit its name and icon. The changes
 belong to this crystal. Other crystals and the sign in the world stay
 unchanged.
 
-![Iron, diamond and gold icons distinguish three mines on one Return Crystal](../../docs/trailbound-return-list.png)
+![Iron, diamond and gold icons distinguish three mines on one Return Crystal](../../docs/trailbound-return-list.webp)
 
 Choose one of ten resource icons. For example, give *Old Shaft* a diamond
 and *Gold Ravine* a gold ingot. You can change the icon without renaming
 the sign. Picking an icon costs no items.
 
-![Editing Old Shaft with the diamond selected in the icon row](../../docs/trailbound-rename.png)
+![Editing Old Shaft with the diamond selected in the icon row](../../docs/trailbound-rename.webp)
 
 Type up to 32 characters for the name. To restore the defaults, pick the
 first icon or clear the name field. Press **Enter** or click **Save** to
@@ -117,7 +117,7 @@ must still be there, in the same dimension, with room to stand nearby.
 The list, names, icons and selection survive reconnects and world restarts.
 Crystals from older worlds start with their original sign selected.
 
-![A player arrives at a hand-drawn mountain sign with an enchanted Return Crystal](../../docs/trailbound-crystal.png)
+![A player arrives at a hand-drawn mountain sign with an enchanted Return Crystal](../../docs/trailbound-crystal.webp)
 
 ## Meeting Crystal
 
@@ -137,7 +137,7 @@ Each successful visit costs two Ender Pearls in Survival. Switch items to
 cancel for free. Your friend can also revoke access during the countdown.
 Creative travel is free.
 
-![A player receives a Meeting Crystal request with Accept and Decline buttons in LAN chat](../../docs/trailbound-meeting.png)
+![A player receives a Meeting Crystal request with Accept and Decline buttons in LAN chat](../../docs/trailbound-meeting.webp)
 
 ### Teleport permissions
 
@@ -147,7 +147,7 @@ appear at the top with a countdown. Click **Accept** or **Decline** to
 answer. Click **Revoke** beside a visitor to stop future visits, even
 while they are offline.
 
-![The teleport permissions screen with a pending request and an allowed visitor on a LAN server](../../docs/trailbound-permissions.png)
+![The teleport permissions screen with a pending request and an allowed visitor on a LAN server](../../docs/trailbound-permissions.webp)
 
 ### Choose a destination
 
@@ -159,7 +159,7 @@ Click **Select** beside a name to set the destination of the crystal in
 your hand. Switching targets costs nothing. Close the screen with **Done**
 or **Esc**, then right-click to start the three-second countdown.
 
-![The Destinations tab with one available player and one selected as the current target](../../docs/trailbound-destinations.png)
+![The Destinations tab with one available player and one selected as the current target](../../docs/trailbound-destinations.webp)
 
 Press **Tab** to switch tabs. Use the mouse wheel or arrow buttons to
 change pages. Each crystal remembers its own target. Your permissions
@@ -168,7 +168,7 @@ Giving someone your crystal only lets them travel if they have permission.
 
 ## Backpacks
 
-![The seven backpacks placed on a wooden platform beneath chalk arrows](../../docs/trailbound-packs.png)
+![The seven backpacks placed on a wooden platform beneath chalk arrows](../../docs/trailbound-packs.webp)
 
 Packs hold 9, 18 or 27 stacks. The miner's frame takes stone and
 minerals. The stove pack takes food and fuel. Packs cannot go inside
@@ -187,11 +187,11 @@ each other.
 
 Change **Open or remove backpack** in Controls to rebind **K**.
 
-![The backpack slot above the offhand slot in the Survival inventory](../../docs/trailbound-inventory.png)
+![The backpack slot above the offhand slot in the Survival inventory](../../docs/trailbound-inventory.webp)
 
 ## Camp and signals
 
-![Two sleeping bags set out by a campfire with a trail pole, chest and crafting table](../../docs/trailbound-camp.png)
+![Two sleeping bags set out by a campfire with a trail pole, chest and crafting table](../../docs/trailbound-camp.webp)
 
 - Place either sleeping bag like a bed. The quilt takes a four-by-two
   space for four players. Sneak and use an empty hand to roll it up.

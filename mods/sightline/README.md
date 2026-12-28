@@ -5,7 +5,7 @@ A client-side label for the block or mob under your crosshair.
 and follow the [installation steps](../../README.md#install). Only the player
 using the label needs Sightline.
 
-![A bee above a cherry grove with its name, health and ID](../../docs/sightline.png)
+![A bee above a cherry grove with its name, health and ID](../../docs/sightline.webp)
 
 ## Customize the label
 
@@ -21,7 +21,7 @@ opacity. Captions have no background.
 The label leaves room for the crosshair, boss bars and hotbar. Try 100% horizontal
 and 50% vertical to put it on the right. The default is 50% and 0%.
 
-![Sightline settings in Polish](../../docs/sightline-settings.png)
+![Sightline settings in Polish](../../docs/sightline-settings.webp)
 
 ## Choose what you see
 

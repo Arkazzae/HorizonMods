@@ -4,15 +4,15 @@ Wear a feathered hat, a scarf or a whole winter outfit over your skin and
 armor. Mix 91 pieces across seven slots. Every recipe uses vanilla materials.
 Wardrobe runs on its own on the **host and all players**.
 
-![A player in a Santa hat, scarf, sweater, trousers, boots, mittens and a bell belt](../../docs/wardrobe.png)
+![A player in a Santa hat, scarf, sweater, trousers, boots, mittens and a bell belt](../../docs/wardrobe.webp)
 
 ## Fishing outfit
 
 The seven pieces include an oilskin hat, harbour scarf, oilskin jacket, waders, deck boots, deck gloves and a tackle belt. The red and white float swings while walking. Hold a fishing rod in either hand to take the float off the belt. Put the rod away to return it. Vanilla rods and all eleven [Angler](../angler) rods work. The belt is cosmetic and never spends bait or changes catch chances.
 
-![Fishing kit on a dock with the float attached to the belt](../../docs/wardrobe-fisher.png)
+![Fishing kit on a dock with the float attached to the belt](../../docs/wardrobe-fisher.webp)
 
-[See the outfit with an Angler rod in hand](../../docs/wardrobe-fisher-rod.png)
+[See the outfit with an Angler rod in hand](../../docs/wardrobe-fisher-rod.webp)
 
 ## Getting dressed
 
@@ -27,7 +27,7 @@ The seven pieces include an oilskin hat, harbour scarf, oilskin jacket, waders, 
 - Armor stays equipped and keeps its usual protection. Clothing adds no
   armor points, movement bonuses or flight. A miner's lamp casts no light.
 
-![Iron armor, seven clothes slots and the separate Trailbound pack slot](../../docs/wardrobe-inventory.png)
+![Iron armor, seven clothes slots and the separate Trailbound pack slot](../../docs/wardrobe-inventory.webp)
 
 ## Other mods
 

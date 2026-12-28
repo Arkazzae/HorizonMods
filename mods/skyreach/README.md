@@ -3,7 +3,7 @@
 Skyreach runs on the client. It uses the world's weather, biome and altitude.
 It leaves world generation, game rules and server saves alone.
 
-![Skyreach at sunset on a forest shore](../../docs/skyreach.png)
+![Skyreach at sunset on a forest shore](../../docs/skyreach.webp)
 
 Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 

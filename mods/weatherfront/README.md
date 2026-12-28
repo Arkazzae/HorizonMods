@@ -5,7 +5,7 @@ the Overworld. Install the same build on the **host and every player**.
 A single install covers singleplayer. Joining a server without Weatherfront
 requires turning it off in the launcher. [Skyreach](../skyreach) is optional.
 
-![Weatherfront showing the warmth gauge beside the hotbar during snowfall](../../docs/weatherfront.png)
+![Weatherfront showing the warmth gauge beside the hotbar during snowfall](../../docs/weatherfront.webp)
 
 ## Staying warm
 
