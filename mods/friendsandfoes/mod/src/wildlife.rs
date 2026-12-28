@@ -1,4 +1,5 @@
 pub mod bud;
+pub mod springback;
 use crate::{mob_models, rng::Rng, spawn, species::Kind};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
@@ -17,6 +18,7 @@ struct Brain {
     next_hit: i64,
     next_move: i64,
     rest_until: i64,
+    mood: springback::Mood,
     /// Where a plant took root.
     roots: Option<Point>,
 }
@@ -421,7 +423,8 @@ impl Brain {
                         .unwrap_or(variants[0])
                 }
                 (Some("minecraft:the_end"), "quiet_one") => "silver",
-                (Some("minecraft:the_nether"), "sulfur_salamander") => "cherry",
+                (Some("minecraft:the_nether"), springback::NAME) => "dusk",
+                (_, springback::NAME) => springback::skin(h, l, pos, uuid),
                 (Some("minecraft:the_nether"), "scorpion") => "walnut",
                 _ => {
                     variants[match uuid % 6 {
@@ -486,6 +489,9 @@ impl Brain {
                 }
                 return Some(());
             }
+        }
+        if name == springback::NAME {
+            springback::tend(h, l, e, &mut self.mood, pos, wet, now);
         }
         if name == "giant_centipede" {
             use crate::burrow::Action;
@@ -699,7 +705,7 @@ impl Brain {
             self.acting_until = 0;
             animate(h, e, "", now);
         }
-        let hostile = !k.peaceful || name == "jellyfish";
+        let hostile = (!k.peaceful || name == "jellyfish") && !self.mood.calm(now);
         let nearest = players
             .iter()
             .filter(|p| {
@@ -871,8 +877,29 @@ impl Brain {
                 "fennec" => "dig",
                 "seal" => "rest",
                 "wicked_snowman" | "scorpion" => "hide",
+                springback::NAME if !wet => springback::pastime(h, l, self.mood.home, pos),
                 _ => "",
             };
+            let lizard = name == springback::NAME;
+            // It takes its time, in the sun and in the water.
+            if lizard && rng.chance(0.6) {
+                mob.stop(h);
+                animate(h, e, idle, now);
+                self.rest_until = now + 240;
+                self.next_move = now + 240;
+                return Some(());
+            }
+            if lizard
+                && !wet
+                && self.mood.home
+                && rng.chance(0.6)
+                && let Some(to) = springback::pool(h, l, pos, &mut rng)
+            {
+                mob.move_to(h, to, 0.64);
+                self.rest_until = 0;
+                self.next_move = now + 120;
+                return Some(());
+            }
             if !idle.is_empty() && rng.chance(0.33) {
                 mob.stop(h);
                 animate(h, e, idle, now);

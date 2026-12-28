@@ -121,13 +121,16 @@ impl Hooks for FriendsAndFoes {
         host: HostSide<'_>,
         e: &mut EntityInteractEvent<'_>,
     ) -> Option<InteractionResult> {
-        if let HostSide::Server(h) = host {
-            return family::interact(h, e)
+        match host {
+            HostSide::Server(h) => family::interact(h, e)
                 .or_else(|| field::interact(h, e))
                 .or_else(|| wildlife::feed(h, e))
-                .or_else(|| wildlife::touch(h, e));
+                .or_else(|| wildlife::touch(h, e)),
+            // Otherwise the game goes on to use the bottle on the water behind the lizard.
+            HostSide::Client(h) => {
+                wildlife::springback::takes(h, e).then_some(InteractionResult::Success)
+            }
         }
-        None
     }
     fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
         e.models.push(boots::MODEL.to_owned());

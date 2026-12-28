@@ -41,7 +41,7 @@ The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each 
 - **Sound.** Use a goat horn near echo bats underground to make them search for an opening. An echo horn works without a bat. It sounds a reply from a nearby dark opening within 24 blocks and recharges in 30 seconds. A snowball hitting a wall draws the Quiet One away. Use silent wraps while wearing boots to muffle the next 128 steps. Landing and breaking blocks still make noise.
 - **Chitin and venom.** Shear a ceiling molt left after a successful centipede ambush. Wear centipede boots and hold jump against a wall to climb up to five blocks before landing. Each block costs one durability. One plate repairs 64 durability at an anvil. The boots take the same enchantments as other boots. Block a scorpion with your shield and use shears within three seconds to harvest its stinger. It grows back in five minutes. Poison arrows work in bows, crossbows and dispensers and apply Poison I for five seconds.
 - **Water.** Use a water bucket on a jellyfish and release it by clicking a block face beside water or empty space. The bucket preserves the jellyfish’s color. Jellyfish slow nearby drowned. Feed a swimming narwhal raw salmon to ride for a minute. Look in the direction you want to swim. When your air runs low it rises and can break regular ice.
-- **Heat.** A sulfur salamander shot hitting the front of an unlit furnace provides 200 ticks of fuel. Extra hits while it burns do not stack.
+- **Heat.** A [Springback](#springback) shot hitting the front of an unlit furnace provides 200 ticks of fuel. Extra hits while it burns do not stack.
 
 ## Encounters
 
@@ -53,14 +53,15 @@ Natural encounters use loaded terrain around players, respect the mob spawning g
 | Snowy plains, snowy slopes, grove, snowy taiga and ice spikes | Muskoxen on open snow, ptarmigans near spruce, wicked snowmen at night and Frostbite beneath tall ice spikes |
 | Flower forest, meadow and cherry grove | Candle bees around beehives with a lit candle nearby |
 | Lush caves | [Glow Buds](#glow-bud) on moss near cave vines, one within 96 blocks every three days |
-| Dripstone caves and deep dark | Echo bats in unlit chambers, sulfur salamanders near lava below Y 0 and the Quiet One on sculk outside ancient cities |
+| Dripstone caves and deep dark | Echo bats in unlit chambers, [Springbacks](#springback) near lava below Y 0 and the Quiet One on sculk outside ancient cities |
 | Deep frozen ocean | Narwhals below ice |
 | Warm ocean | Jellyfish around coral |
 | Dark caves below Y 48 | Giant centipedes in dirt and gravel, away from the deep dark and ocean biomes |
 | Desert and badlands | Fennecs near dunes in deserts and eroded badlands at dusk. Scorpions on sand or red sand at night |
 | Swamp and mangrove swamp | Capybaras on banks near lily pads or mangrove roots |
 | Jungle, bamboo jungle and sparse jungle | Thieving monkeys on jungle leaves near cocoa or bamboo. Feathered raptors in regular and sparse jungle at dawn |
-| Nether wastes and basalt deltas | Cherry sulfur salamanders on rock near lava |
+| Hot Springs from [Deepwild](../deepwild#hot-springs) | Two or three calm [Springbacks](#springback) |
+| Nether wastes and basalt deltas | Purple Springbacks on rock near lava |
 | Soul sand valley | Walnut scorpions on soul sand and soul soil |
 | End highlands and midlands | Silver Quiet Ones on end stone near chorus plants, over 1,024 blocks from the centre |
 
@@ -86,6 +87,16 @@ A monkey may take one common item from a stack. If it is carrying an item, it tr
 A pointed flower bud with glow berries dangling over it. Use it with your hand and it opens. It drops glow berries and a treasure, such as amethyst, emeralds, gold or, with luck, a diamond, an echo shard or a golden apple. It shuts again after a day and from then on holds only berries. Hurt it and it wilts without its treasure.
 
 Try it with `/summon friendsandfoes:glow_bud` on moss. A sprout needs about three seconds to grow.
+
+## Springback
+
+![An orange lizard with basins of water on its back, standing at the edge of a pool](../../docs/friendsandfoes-springback.webp)
+
+A lizard that carries a small hot spring on its back. In the Hot Springs of [Deepwild](../deepwild#hot-springs) it lies on warm stone, floats in the pools and ignores you. Hit it and it fights back for 20 seconds. Everywhere else it guards its rocks: it bites, and spits from up to 14 blocks away.
+
+With Deepwild installed, use a glass bottle on it to fill the bottle with hot water. The basins on its back refill after two minutes, or after five seconds in a pool.
+
+It replaces the Sulfur Salamander and keeps the ID `friendsandfoes:sulfur_salamander`, so mobs and spawn eggs in existing worlds change their look on their own.
 
 ## Giant centipede
 
@@ -125,6 +136,10 @@ The Glow Bud has a generator of its own. Edit
 [glow_bud.mjs](design/glow_bud.mjs) and run it with Node.js to rebuild
 its model, textures and clips. [stalk.rs](mod/src/stalk.rs) lays its
 neck and vines along curves while the game runs.
+
+The Springback is drawn in Deepwild, next to the biome it belongs to. Run
+[springback.mjs](../deepwild/design/hot-springs/springback.mjs) to rebuild
+its model, textures, clips and spawn egg here.
 
 For new equipment, add an entry to `kit` in [gear.mjs](design/gear.mjs)
 and its artwork and Polish name in [sprites.json](design/sprites.json).

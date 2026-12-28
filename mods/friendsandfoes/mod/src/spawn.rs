@@ -2,6 +2,7 @@
 use crate::{
     rng::{Rng, hash_pos},
     species::{Kind, SPECIES},
+    wildlife::springback::HOME,
 };
 use mod_api::*;
 
@@ -62,6 +63,9 @@ fn shift([x, y, z]: Pos, dx: i32, dy: i32, dz: i32) -> Pos {
 fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(usize, usize)> {
     let day = time < 12000;
     let night = (13000..23000).contains(&time);
+    if biome == HOME {
+        return (realm == Realm::Overworld && k.name() == "sulfur_salamander").then_some((2, 3));
+    }
     let biome = biome.strip_prefix("minecraft:")?;
     // The broad cave rules below apply only in the Overworld.
     match realm {
@@ -118,6 +122,9 @@ impl Site<'_> {
     fn water(&self, p: Pos) -> bool {
         self.level.block(self.h, p) == self.h.block_key("minecraft:water")
             && self.level.is_loaded(self.h, p)
+    }
+    fn home(&self, p: Pos) -> bool {
+        self.level.biome_at(self.h, p).as_deref() == Some(HOME)
     }
     fn sky(&self, p: Pos) -> bool {
         self.level.can_see_sky(self.h, p) == Some(true)
@@ -199,6 +206,7 @@ impl Site<'_> {
             }
             "quiet_one" if self.realm == Realm::End => near("minecraft:chorus_plant"),
             "quiet_one" => !self.structure(p, "minecraft:ancient_city"),
+            "sulfur_salamander" if self.home(p) => near("minecraft:water"),
             "sulfur_salamander" => near("minecraft:lava"),
             "narwhal" => {
                 (1..=6).any(|i| self.ice(shift(p, 0, i, 0))) && self.nearby(p, 5, 1..=5, |b, q| {
@@ -298,6 +306,7 @@ impl Site<'_> {
                     && self.dark(p)
             }
             "quiet_one" => base == "minecraft:sculk",
+            "sulfur_salamander" if biome == HOME => stone || base.starts_with("deepwild:"),
             "sulfur_salamander" => stone && y < 0,
             "narwhal" => y >= 56,
             "fennec" | "scorpion" => {
@@ -563,6 +572,15 @@ mod tests {
         assert!(!Nether.terrain("scorpion", [0, 129, 0], "minecraft:soul_soil"));
         assert!(Nether.terrain("sulfur_salamander", [0, 32, 0], "minecraft:basalt"));
         assert!(!Nether.terrain("sulfur_salamander", [0, 32, 0], "minecraft:lava"));
+    }
+    #[test]
+    fn only_springbacks_live_in_the_hot_springs() {
+        for realm in [Realm::Overworld, Realm::Nether, Realm::End] {
+            for k in SPECIES {
+                let lives = realm == Realm::Overworld && k.name() == "sulfur_salamander";
+                assert_eq!(group(realm, k, HOME, 500, false), lives.then_some((2, 3)), "{}", k.id);
+            }
+        }
     }
     #[test]
     fn neighbouring_habitats_keep_their_time_windows() {

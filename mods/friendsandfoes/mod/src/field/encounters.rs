@@ -1,4 +1,5 @@
 use super::*;
+use crate::wildlife::springback;
 const SHELL: &str = "friendsandfoes:centipede_molt";
 const BUCKET: &str = "friendsandfoes:jellyfish_bucket";
 const STING: &str = "cff_sting_";
@@ -177,7 +178,7 @@ pub fn release(
 
 pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<InteractionResult> {
     let k = Kind::from(event.kind)?;
-    if !matches!(k.name(), "jellyfish" | "narwhal" | "scorpion") {
+    if !matches!(k.name(), "jellyfish" | "narwhal" | "scorpion" | springback::NAME) {
         return None;
     }
     let e = h.entity(event.entity as u32)?;
@@ -230,6 +231,7 @@ pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<Interaction
             write(h, e, CAUGHT, 0);
             wear(h, p, event.hand);
         }
+        (springback::NAME, "minecraft:glass_bottle") => springback::fill(h, e, p, event.hand, now)?,
         _ => return None,
     }
     Some(InteractionResult::Consume)
