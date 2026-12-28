@@ -294,7 +294,10 @@ fn lamp_pool(level: f32) -> f32 {
     // In dark rooms the last few levels otherwise draw the outline of
     // individual shadow cells on a floor or ceiling.
     let low = smoothstep(0.0, 0.5, level);
-    return mix(low, pow(level, 0.9), climate[C_SURFACE].x) * lamp_falloff(level, climate[C_SURFACE].y);
+    // Separate the pools of light from neighbouring clusters. A torch
+    // close to the camera still reaches full strength on the surface.
+    let pool = mix(low, pow(level, 0.9), climate[C_SURFACE].x) * lamp_falloff(level, climate[C_SURFACE].y);
+    return pool * mix(1.0, smoothstep(0.08, 0.86, level), climate[C_SURFACE].z);
 }
 
 // Keep the mean intensity of the old pulse for steady light sources.

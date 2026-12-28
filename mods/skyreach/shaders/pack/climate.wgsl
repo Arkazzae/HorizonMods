@@ -113,6 +113,15 @@ fn compute(input: ComputeInput) {
     fog = vec4<f32>(mix(fog.rgb, dust, haze * local.w), fog.w);
     let horizon = mix(outside, dust, haze * local.w);
 
+    // Let the eye adapt at biome boundaries. Daylight at a cave mouth
+    // restores the usual surface palette even inside the ice biome.
+    let glacier = frame.dimension == 0 && frame.biome_key == 1u;
+    let enclosed = hidden * (1.0 - daylight_access);
+    let ice_cave = mix(climate[C_SURFACE].z, select(0.0, enclosed, glacier), select(ease(0.45), 1.0, fresh));
+    ambient = mix(ambient, vec3<f32>(0.012, 0.020, 0.038), ice_cave);
+    exposure = mix(exposure, 0.78, ice_cave);
+    fog = mix(fog, vec4<f32>(0.008, 0.016, 0.036, 0.016), ice_cave);
+
     // ---- Under water ----
     let wet = select(frame.in_water, 1.0, frame.eye_in == 1u);
     let sunlit_water = vec3<f32>(0.012, 0.070, 0.095) * (0.25 + h.daylight) * exp(-0.028 * max(depth, 0.0));
@@ -226,6 +235,6 @@ fn compute(input: ComputeInput) {
     let lamps = mix(mix(2.4, 0.75, h.daylight), 1.78, indoors);
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
-    climate[C_SURFACE] = vec4<f32>(open, 0.0, 0.0, mix(1.5, lamps, open));
+    climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(1.5, lamps, open), 0.52, ice_cave));
     climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * 0.65, select(fog.w, p.clear, sky));
 }

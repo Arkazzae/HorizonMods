@@ -4,7 +4,10 @@
 // What the surface gives off by itself, close to what material.wgsl makes of it.
 fn mirrored_glow(hit: RayHit, id: u32, albedo: vec3<f32>) -> vec3<f32> {
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
-    if hit.material == M_ICE_LAMP { return albedo * strength * 0.24 * hit.emission; }
+    if hit.material == M_ICE_LAMP {
+        let facets = smoothstep(0.37, 0.75, luma(hit.albedo.rgb));
+        return albedo * strength * mix(0.24, 0.08 + 0.28 * facets, climate[C_SURFACE].z) * hit.emission;
+    }
     if hit.material == M_ICE_CRYSTAL { return crystal_glint(albedo, hit.emission); }
     if id == M_CRYSTAL { return albedo * strength * 0.45 * hit.emission; }
     if id == M_MOLTEN || hit.fluid == 2u { return albedo * strength; }

@@ -49,9 +49,20 @@ def check_materials():
             assert next(r["id"] for r in rules if "deepwild:block/" + sprite in r["sprites"]) == expected
         assert any("deepwild:ice_crystal_lamp" in light["blocks"] for light in manifest["lights"])
 
+        # Test the first matching rule, just as Horizon resolves each name.
+        def first(rules, patterns, name, key="id"):
+            return next((r[key] for r in rules if any(
+                fnmatchcase(name, pattern) for pattern in r.get(patterns, []))), 0)
+
+        for tile in ("echo_leaf", "echo_root", "echo_gold", "echo_filament",
+                     "cryo_shell", "cryo_strand", "fan_base", "fan_edge", "fan_top",
+                     "mimosa_leaf", "seed", "winter_core", "winter_leaves", "rime", "stem", "cap"):
+            assert first(rules, "sprites", "deepwild:block/" + tile) == 19, tile
+        assert first(manifest["biomes"], "biomes", "minecraft:ice_caves", "key") == 1
+        assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") != 1
+
         def material(name):
-            return next((rule["id"] for rule in rules
-                         if any(fnmatchcase("block/" + name, pattern) for pattern in rule.get("sprites", []))), 0)
+            return first(rules, "sprites", "block/" + name)
 
         assert material("sea_lantern") == 25
         assert material("calcite") == 52

@@ -147,6 +147,10 @@ reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", 
 file = "vertex.wgsl"
 files = ["waves.wgsl"]
 
+[[biomes]]
+key = 1
+biomes = ["minecraft:ice_caves"]
+
 [entity]
 file = "entity.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl"]
@@ -785,7 +789,17 @@ sprites = ["block/tall_grass_top", "block/large_fern_top", "block/tall_seagrass_
 
 [[materials]]
 id = 19
-sprites = ["block/vine"]
+# Deepwild animates the whole plant. Keep the individual pieces attached.
+sprites = [
+    "block/vine",
+    "deepwild:block/echo_leaf", "deepwild:block/echo_root",
+    "deepwild:block/echo_gold", "deepwild:block/echo_filament",
+    "deepwild:block/cryo_shell", "deepwild:block/cryo_strand",
+    "deepwild:block/fan_base", "deepwild:block/fan_edge", "deepwild:block/fan_top",
+    "deepwild:block/mimosa_leaf", "deepwild:block/seed",
+    "deepwild:block/winter_core", "deepwild:block/winter_leaves",
+    "deepwild:block/rime", "deepwild:block/stem", "deepwild:block/cap",
+]
 
 [[materials]]
 id = 20

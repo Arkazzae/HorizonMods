@@ -16,7 +16,14 @@ tips have a glint of their own, including in ray-traced reflections.
 With [Deepwild](../deepwild), echo ice and ice crystal lamps share the
 ice shader. Veins blend into icy walls, with frost along the edges of
 nearby calcite underground. Crystal cores cast a cool light at level 11.
-Frost plants use the foliage shader.
+The five harvestable plants use the foliage lighting with fixed roots
+so their parts stay together as they open.
+
+Inside Ice Caves, local lights fall off faster and the ice between
+crystal clusters stays dark blue. The transition follows the biome and
+the light from the sky, so daylight returns near an opening. Echo ice
+keeps its translucent veins. These effects work with and without ray
+tracing and leave the light levels used by the game unchanged.
 
 Dry sand and red sand show fine grains and shallow wind ripples. The
 grains soften and darken near water and in exposed rain. The native mod

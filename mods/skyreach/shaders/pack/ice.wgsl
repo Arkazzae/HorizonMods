@@ -224,9 +224,9 @@ fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) 
     let depth = mix(1.0, edge, near) * (1.0 - snow);
     let value = luma(input.albedo.rgb);
     if input.material == M_ECHO_ICE {
-        let line = smoothstep(0.026, 0.105, value) * detail;
-        let dark = base * vec3<f32>(0.33, 0.46, 0.67);
-        let vein = mix(dark, base * vec3<f32>(1.25, 1.32, 1.4), line);
+        let line = smoothstep(0.10, 0.36, value) * detail;
+        let dark = base * vec3<f32>(0.24, 0.34, 0.61);
+        let vein = mix(dark, base * vec3<f32>(0.90, 1.03, 1.16), line);
         return vec4<f32>(mix(base, vein, depth * (0.50 + 0.46 * band)), 0.0);
     }
     let shard = mix(0.48, smoothstep(0.24, 0.86, value), detail);

@@ -387,6 +387,9 @@ fn material(raw: MaterialInput) -> Surface {
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
     }
+    if input.material == M_ECHO_ICE && input.translucent {
+        alpha = mix(input.albedo.a, alpha, ice_sky);
+    }
     if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
     var color = albedo * total;
     if wet > 0.01 {
@@ -450,7 +453,9 @@ fn material(raw: MaterialInput) -> Surface {
     var glow = vec3<f32>(0.0);
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
     if input.material == M_ICE_LAMP {
-        glow = albedo * core * strength * input.emission * 0.36;
+        let facets = smoothstep(0.37, 0.75, luma(input.albedo.rgb));
+        let vein = mix(core, max(core, facets), climate[C_SURFACE].z);
+        glow = albedo * vein * strength * input.emission * 0.36;
     } else if input.material == M_ICE_CRYSTAL {
         glow = crystal_glint(albedo, input.emission);
     } else if id == M_CRYSTAL {
