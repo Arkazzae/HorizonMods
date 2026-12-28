@@ -22,7 +22,9 @@ const alias={
 };
 export const book=[];
 const item=id=>catalog.find(i=>i.id===id);
-export const heatedStations=['oven','hotplate','stove','furnace'];
+// The furnace belongs to Minecraft. Only the kitchen stations get custom menus.
+export const kitchenStations=['table','oven','hotplate','stove'];
+export const heatedStations=[...kitchenStations.filter(id=>id!=='table'),'furnace'];
 function add(group,id,station,slots,source,count=1,method='shaped'){
   const returns=[];
   for(const slot of slots){

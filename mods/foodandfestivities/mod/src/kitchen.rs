@@ -3,6 +3,10 @@ use mod_api::*;
 
 pub struct Bench(pub &'static str);
 
+pub fn uses_heat(station: &str) -> bool {
+    super::generated::HEATED.contains(&station)
+}
+
 impl Bench {
     fn open(
         &self,
@@ -171,7 +175,7 @@ pub fn plan(host: &dyn Host, mut slots: Inventory, r: &Recipe, remaining: u8) ->
         }
         got
     });
-    let has_fuel = r.station == "table"
+    let has_fuel = !uses_heat(r.station)
         || remaining > 0
         || take(host, &mut slots, &["minecraft:coal", "minecraft:charcoal"]).is_some();
     let after = (enough
@@ -234,7 +238,7 @@ pub fn craft(
     let Some(after) = plan(host, before.clone(), r, heat(&current)).after else {
         return Some(());
     };
-    let next = if station != "table" {
+    let next = if uses_heat(station) {
         Some(host.block_state_id(&station_state(&current, r)?)?)
     } else {
         None
@@ -257,7 +261,7 @@ pub fn craft(
         Ok(())
     })
     .ok()?;
-    let sound = if station == "table" {
+    let sound = if !uses_heat(station) {
         "minecraft:block.wood.place"
     } else {
         "minecraft:block.furnace.fire_crackle"

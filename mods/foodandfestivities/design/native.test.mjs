@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-import {book} from './crafting.mjs';
+import {book,kitchenStations,heatedStations} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
 import {blocks,liquids} from './blocks.mjs';
 
@@ -72,10 +72,15 @@ test('all generated models resolve their local textures',()=>{
 
 test('survival crafting and station menus cover the kitchen book',()=>{
   const rust=readFileSync(root+'src/generated.rs','utf8');
+  for(const id of kitchenStations){
+    const block=json(data+'horizon/block/'+id);
+    assert.equal(Boolean(block.state_properties?.heat),heatedStations.includes(id),id);
+    assert.ok(json(data+'horizon/menu/'+id));
+  }
   const stations=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
   assert.ok(stations.length);
   for(const {station,id,count} of stations){
-    assert.ok(json(data+'horizon/menu/'+station));
+    assert.ok(kitchenStations.includes(station),station);
     const owner=id==='bread'?'minecraft':ns;
     assert.ok(rust.includes('output:"'+owner+':'+id+'",count:'+count+','),id);
   }

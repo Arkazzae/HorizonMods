@@ -2,7 +2,7 @@ import {mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname} from 'node:path';
 import {catalog} from './catalog.mjs';
-import {book,names} from './crafting.mjs';
+import {book,names,kitchenStations,heatedStations} from './crafting.mjs';
 import {blocks,tiles,palmLayout,servedPot,liquids} from './blocks.mjs';
 import {cropStages} from './crops.mjs';
 import {craftIcons} from './craft-icons.mjs';
@@ -23,13 +23,12 @@ const json=(path,data)=>write(path+'.json',JSON.stringify(data,null,2)+'\n');
 const lang={en_us:{},pl_pl:{}};
 function text(id,en,pl){lang.en_us[id]=en;lang.pl_pl[id]=pl;}
 const tab=[];
+const registered=new Set();
 const item=id=>catalog.find(i=>i.id===id);
 const foods=catalog.filter(i=>!i.vanilla);
-const gear=['table','oven','hotplate','stove','wooden_plate'];
+const gear=[...kitchenStations,'wooden_plate'];
 const crops=['pineapple','sunflower_seeds'];
-const extras=['mint','giant_sunflower','barrel_cactus','palm_sapling','trunk','leaves','cluster'];
-const custom=new Set([...foods.map(i=>i.id),...gear,...extras]);
-const full=id=>id.includes(':')?id:custom.has(id)?key(id):'minecraft:'+id;
+const full=id=>id.includes(':')?id:registered.has(id)?key(id):'minecraft:'+id;
 const label={
   table:'Kitchen Table',oven:'Bread Oven',stove:'Copper Pot Stove',hotplate:'Griddle',wooden_plate:'Wooden Plate',
   mint:'Mint',giant_sunflower:'Giant Sunflower',barrel_cactus:'Barrel Cactus',palm_sapling:'Date Palm Sapling',
@@ -37,6 +36,8 @@ const label={
 };
 const polish={palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika'};
 function declare(id,definition,block=false){
+  if(registered.has(id))throw Error('Duplicate registration '+key(id));
+  registered.add(id);
   const type=block?'block':'item';
   const en=label[id]??nutrition[id]?.[0],pl=polish[id]??names[id];
   if(!en||!pl)throw Error('Missing translation '+id);
@@ -108,13 +109,13 @@ function singleton(id,block=id){
   json(a+'items/'+id,{model:simple('block/'+block)});
 }
 function drops(id,output=id,count=1){
-  const entry={type:'minecraft:item',name:full(output)};
+  const entry={type:'minecraft:item',name:key(output)};
   if(count!==1)entry.modifier=[{type:'minecraft:set_count',count}];
   json(d+'loot_table/blocks/'+id,{type:'minecraft:block',pools:[{rolls:1,condition:{type:'minecraft:survives_explosion'},entries:[entry]}]});
 }
 const props=(sounds,hardness=1)=>({hardness,explosion_resistance:hardness*2,sounds:'minecraft:'+sounds,occludes:false,requires_tool:false,push_reaction:'POPPED'});
 function station(id){
-  const hot=id!=='table';
+  const hot=heatedStations.includes(id);
   const facing=['south','west','north','east'];
   const shapes={default:[[0,0,0,1,id==='hotplate'?.75:1,1]]};
   const definition={template:'minecraft:white_glazed_terracotta',properties:props(hot?'stone':'spruce_planks'),shapes,collision_shapes:shapes};
@@ -142,7 +143,7 @@ function station(id){
   drops(id);
   display(id,'block/'+id);
 }
-for(const id of gear.slice(0,4))station(id);
+for(const id of kitchenStations)station(id);
 for(const id of ['wooden_plate','mint']){
   declare(id,{template:'minecraft:feather'});
   display(id,id==='mint'?null:'block/wooden_plate');
@@ -211,13 +212,14 @@ for(const r of book.filter(r=>r.group==='kitchen'&&r.station==='crafting_table')
 }
 const quote=JSON.stringify;
 const list=ids=>'&['+ids.map(id=>quote(full(id))).join(',')+']';
-const stations=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
+const stationRecipes=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
 const optionalFish={
   baked_fish:['wolffish','silver_herring','vendace','burbot','christmas_carp','rainbow_trout','ice_pike','polar_grayling','iced_crucian'],
   carp_feast:['christmas_carp','rainbow_trout','iced_crucian'],
   burbot_soup:['burbot','wolffish','silver_herring'],
 };
-const recipes=stations.map(r=>{
+const recipes=stationRecipes.map(r=>{
+  if(!kitchenStations.includes(r.station))throw Error('Unknown station '+r.station+' for '+r.id);
   // Only actual stacks qualify. The menu skips alternatives absent from the registry.
   const slots=r.slots.map(slot=>{
     const choices=slot?[slot].flat():[];
@@ -228,7 +230,11 @@ const recipes=stations.map(r=>{
   });
   return 'Recipe{station:'+quote(r.station)+',slots:['+slots+'],output:'+quote(full(r.id))+',count:'+r.count+',returns:'+list(r.returns)+'}';
 });
-write('src/generated.rs','use super::Recipe;\npub const RECIPES: &[Recipe] = &[\n'+recipes.join(',\n')+'\n];\n'+
+const heated=kitchenStations.filter(id=>heatedStations.includes(id));
+write('src/generated.rs','use super::Recipe;\n'+
+  'pub const STATIONS: &[&str] = &'+quote(kitchenStations)+';\n'+
+  'pub const HEATED: &[&str] = &'+quote(heated)+';\n'+
+  'pub const RECIPES: &[Recipe] = &[\n'+recipes.join(',\n')+'\n];\n'+
   'pub const PALM: &[(&str,i32,i32,i32)] = &['+palmLayout.map(([id,x,y,z])=>'('+quote(key(id))+','+[x,y,z].join(',')+')').join(',')+'];\n');
 function held(food,defaults){
   const {id}=food;

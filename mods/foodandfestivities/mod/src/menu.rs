@@ -147,7 +147,7 @@ impl MenuPart for Panel {
                 );
             }
         }
-        if self.0 != "table" {
+        if uses_heat(self.0) {
             slot(
                 d,
                 x + 144.,
@@ -222,7 +222,7 @@ impl MenuPart for Panel {
         if at(e.at, 100., 45., 28., 28.) {
             tip(r.output)
         }
-        if self.0 != "table" && at(e.at, 144., 45., 18., 18.) {
+        if uses_heat(self.0) && at(e.at, 144., 45., 18., 18.) {
             tip("minecraft:coal");
             tip("minecraft:charcoal");
         }

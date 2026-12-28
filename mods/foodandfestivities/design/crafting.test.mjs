@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {book,names,batchSize,heatedStations} from './crafting.mjs';
+import {book,names,batchSize,kitchenStations,heatedStations} from './crafting.mjs';
 import {craftIcons} from './craft-icons.mjs';
 import {catalog} from './catalog.mjs';
 import {stations} from './recipes.mjs';
@@ -9,7 +9,7 @@ const recipe=id=>book.find(r=>r.id===id);
 const ingredients=r=>[...new Set(r.slots.flat().filter(Boolean))];
 test('each food has a source or a recipe and each kitchen station can be built',()=>{
   for(const entry of catalog)assert.ok(recipe(entry.id)?.source,entry.id);
-  for(const id of ['table','oven','hotplate','stove','wooden_plate']){
+  for(const id of [...kitchenStations,'wooden_plate']){
     assert.equal(recipe(id).station,'crafting_table');
   }
   assert.ok(!book.some(r=>r.id==='blind_fish'));
@@ -55,7 +55,7 @@ test('exported recipes have complete grids, alternatives and container returns',
   assert.deepEqual(recipe('syrup_bottle').returns,[]);
   assert.deepEqual(recipe('honeyberry').returns,['glass_bottle']);
   assert.equal(batchSize,8);
-  assert.deepEqual(heatedStations,['oven','hotplate','stove','furnace']);
+  for(const id of heatedStations)assert.ok(recipe(id),id);
 });
 
 test('harvest and sweets preserve yields, bottles and the rare candy source',()=>{

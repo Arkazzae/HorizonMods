@@ -7,8 +7,7 @@ mod kitchen;
 mod menu;
 
 const ID: &str = "foodandfestivities";
-const STATIONS: [&str; 4] = ["table", "oven", "hotplate", "stove"];
-static SMOKE: OnceLock<(ParticleKey, [BlockKey; 3])> = OnceLock::new();
+static SMOKE: OnceLock<(ParticleKey, Vec<BlockKey>)> = OnceLock::new();
 
 struct Recipe {
     station: &'static str,
@@ -25,13 +24,16 @@ struct FoodAndFestivities;
 impl Hooks for FoodAndFestivities {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         garden::register(r);
-        for station in STATIONS {
+        let mut heated = Vec::new();
+        for &station in generated::STATIONS {
             let id = format!("{ID}:{station}");
             let key = r.block_key(&id);
             r.block_part(key, kitchen::Bench(station));
             r.menu_part(&id, menu::Panel(station));
+            if kitchen::uses_heat(station) {
+                heated.push(key);
+            }
         }
-        let heated = ["oven", "hotplate", "stove"].map(|id| r.block_key(&format!("{ID}:{id}")));
         let _ = SMOKE.set((r.particle_key("minecraft:smoke"), heated));
     }
     fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {

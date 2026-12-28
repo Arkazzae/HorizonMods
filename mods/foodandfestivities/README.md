@@ -56,6 +56,20 @@ The game uses standard eating and drinking motions with 3D items.
 Install [Better Perspective](../betterperspective) for the free camera,
 food animations and 3D vanilla food. Angler provides the held fish models.
 
+## Adding food or a kitchen station
+
+Use the `foodandfestivities:` namespace for new ingredients, meals and kitchen
+blocks. Add foods to [the catalog](design/catalog.mjs), their English names
+and nutrition to [the native generator](design/native.mjs) and preparation
+steps to [the recipe list](design/recipes.mjs). The generator uses the
+registered IDs to distinguish local ingredients from vanilla ingredients.
+
+[The crafting module](design/crafting.mjs) lists `kitchenStations` and
+`heatedStations`. The build uses these lists for block states, menu
+registration, fuel use and smoke. Add the station's model and crafting
+recipe alongside its entry. Rebuild [Better Perspective](../betterperspective)
+when changing food animations.
+
 ## Build and test
 
 Use Node.js 24+ and the [pinned Horizon tools](../../README.md#build-from-source).
