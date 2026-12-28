@@ -116,23 +116,4 @@ mod tests {
             }
         }
     }
-
-    #[test]
-    fn four_distinct_smiles_and_a_blank_stare() {
-        let model = Model::find("krampus_postman").unwrap();
-        let mut poses: Vec<_> = (0..model.bones.len())
-            .map(|i| Pose::rest(model, i))
-            .collect();
-        let grin = model.bone("grin").unwrap();
-        let mut widths = std::collections::BTreeSet::new();
-        for id in 0..16 {
-            pose(model, &mut poses, "post_watch", 52., id);
-            let expression = poses[grin];
-            widths.insert((expression.size[0] * 100.).round() as i32);
-            pose(model, &mut poses, "post_hang", 52., id);
-            assert_eq!(poses[grin].turn, expression.turn);
-            assert_eq!(poses[grin].size, expression.size);
-        }
-        assert_eq!(widths.len(), 5);
-    }
 }

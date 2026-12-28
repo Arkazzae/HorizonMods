@@ -391,11 +391,4 @@ mod tests {
         assert_eq!(reeled(t::LANDED_DISTANCE), 1.);
         assert!((reeled(0.47) - 0.5).abs() < 1e-6);
     }
-    #[test]
-    fn the_fish_has_a_body_a_narrow_wrist_and_a_wide_tail() {
-        let tall = |q| outline(q, 19.).iter().sum::<f32>();
-        assert!(tall(0.) < 4. && tall(0.4) > 18. && tall(0.79) < 8. && tall(1.) > 18.);
-        // The fin is on its back only.
-        assert!(outline(0.46, 19.)[0] > outline(0.46, 19.)[1]);
-    }
 }

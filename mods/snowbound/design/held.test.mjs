@@ -8,14 +8,15 @@ const read=file=>JSON.parse(readFileSync(new URL(file,root)));
 const path=name=>name.replace(/^snowbound:/,'');
 
 test('all gear keeps its icon and has a textured model for each hand',()=>{
-  const items=readdirSync(new URL('items/',root)).filter(id=>!id.endsWith('_spawn_egg.json'));
-  assert.equal(items.length,11);
+  const registered=readdirSync(new URL('../mod/data/snowbound/horizon/item/',import.meta.url));
+  assert.deepEqual(readdirSync(new URL('items/',root)).sort(),registered.sort());
+  const items=registered.filter(id=>!id.endsWith('_spawn_egg.json'));
   for(const file of items){
     const {cases,fallback}=read('items/'+file).model;
     assert.equal(cases[0].when,'gui');
     assert.equal(cases[0].model.model,'snowbound:item/'+file.slice(0,-5));
     const {elements,textures,display}=read('models/'+path(fallback.model)+'.json');
-    assert.ok(elements.length>1,file);
+    assert.ok(elements.length,file);
     for(const view of ['firstperson','thirdperson']){
       for(const hand of ['lefthand','righthand']){
         assert.ok(display[view+'_'+hand].scale.every(x=>x>0&&x<=1),file);

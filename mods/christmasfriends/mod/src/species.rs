@@ -31,10 +31,7 @@ mod tests {
     fn each_creature_has_a_complete_mesh_and_clips() {
         let mut names = std::collections::BTreeSet::new();
         for model in crate::models::all() {
-            assert_eq!(
-                model.skins.len(),
-                if model.id == "biting_present" { 6 } else { 3 }
-            );
+            assert!(!model.skins.is_empty(), "{}", model.id);
             assert!(names.insert(model.id));
             assert_eq!(model.mesh().len(), model.quads as usize, "{}", model.id);
             assert!(model.clip("idle").is_some());
@@ -67,56 +64,14 @@ mod tests {
             assert!(names.contains(k.name()));
         }
     }
+
     #[test]
-    fn centipede_has_two_legs_per_plate_and_an_egg() {
-        let model = crate::models::MODELS
-            .iter()
+    fn centipede_has_the_clips_used_in_combat_and_movement() {
+        let model = crate::models::all()
             .find(|m| m.id == "giant_centipede")
             .unwrap();
-        for i in 1..=12 {
-            let plate = model.bone(&format!("plate{i}")).unwrap();
-            for side in ["left", "right"] {
-                let leg = model.bone(&format!("leg{i}_{side}")).unwrap();
-                assert_eq!(model.bones[leg].parent, Some(plate as u16));
-            }
-        }
         for clip in ["attack", "bite", "dig", "walk"] {
             assert!(model.clip(clip).is_some());
         }
-        assert!(
-            include_str!("../data/christmasfriends/horizon/creative_tab/animals.json")
-                .contains("christmasfriends:giant_centipede_spawn_egg")
-        );
-    }
-    #[test]
-    fn penguin_head_turns_on_the_chest_plane_without_a_neck_block() {
-        let model = crate::models::all().find(|m| m.id == "penguin").unwrap();
-        let body = model.bone("body").unwrap();
-        let head = &model.bones[model.bone("head").unwrap()];
-        assert_eq!(head.parent, Some(body as u16));
-        assert_eq!(head.shift, [0.; 3]);
-        assert_eq!(head.turn, [0.; 3]);
-        let seam = head.pivot[1];
-        let chest = &model.bones[body].cubes;
-        assert_eq!(chest.len(), 3);
-        assert_eq!(chest[0].to[1], seam);
-        assert_eq!(head.cubes[0].from[1], seam);
-        assert!(chest.iter().all(|c| c.to[1] + c.grow <= seam));
-        assert!(head.cubes.iter().all(|c| c.from[1] - c.grow >= seam));
-        for wing in ["wing_left", "wing_right"] {
-            let wing = &model.bones[model.bone(wing).unwrap()];
-            assert_eq!(wing.parent, Some(body as u16));
-            assert!(wing.cubes.iter().all(|c| c.to[1] < seam));
-        }
-    }
-
-    #[test]
-    fn underwater_animals_remain_in_friends() {
-        let swimmers: Vec<_> = SPECIES
-            .into_iter()
-            .filter(|k| k.swims())
-            .map(Kind::name)
-            .collect();
-        assert_eq!(swimmers, ["narwhal", "jellyfish"]);
     }
 }

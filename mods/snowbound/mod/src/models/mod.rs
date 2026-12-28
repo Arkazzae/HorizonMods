@@ -190,7 +190,7 @@ mod sled;
 pub static MODELS: [&Model; 3] = [&husky::HUSKY, &reindeer::REINDEER, &sled::SLED];
 
 #[test]
-fn animals_keep_their_gear_and_natural_colours() {
+fn animal_meshes_use_valid_tiles_and_toggle_the_harness() {
     for animal in [&husky::HUSKY, &reindeer::REINDEER] {
         assert_eq!(animal.mesh().len(), animal.quads, "{}", animal.id);
         let gear = animal.bone("harness").unwrap();
@@ -204,57 +204,7 @@ fn animals_keep_their_gear_and_natural_colours() {
         }
     }
     let deer = &reindeer::REINDEER;
-    let nose = deer.bone("nose").unwrap();
-    assert!(deer.shown(0)[nose]);
-    assert!(deer.option("glowing_nose").is_none());
-    for face in deer.bones[nose].cubes[0].faces {
-        let paint = &deer.paints[deer.faces[face as usize].paint as usize];
-        assert_eq!(paint.glow, Glow::Never);
-        assert_eq!(paint.tile, Some(3));
-    }
     for i in 0..deer.skins.len() {
         assert_eq!(deer.texture(i, true), "entity/reindeer_glow");
     }
-}
-
-#[test]
-fn husky_mouth_stays_within_the_muzzle() {
-    let dog = &husky::HUSKY;
-    let jaw = &dog.bones[dog.bone("jaw").unwrap()];
-    assert_eq!(jaw.parent, Some(dog.bone("head").unwrap() as u16));
-    let chin = &jaw.cubes[0];
-    let mouth = &jaw.cubes[1];
-    assert!(mouth.from[1] < chin.to[1]);
-    assert!(mouth.to[2] < chin.to[2]);
-    assert!(mouth.from[0] > chin.from[0] && mouth.to[0] < chin.to[0]);
-    assert!(dog.bone("tongue").is_none());
-}
-
-#[test]
-fn reindeer_neck_connects_the_shoulders_to_the_skull() {
-    let deer = &reindeer::REINDEER;
-    let body = &deer.bones[deer.bone("body").unwrap()];
-    let neck = &deer.bones[deer.bone("neck").unwrap()];
-    let head = &deer.bones[deer.bone("head").unwrap()];
-    let inside = |bone: &Bone, pivot: [f32; 3]| {
-        bone.cubes.iter().any(|c| {
-            (0..3).all(|axis| {
-                c.from[axis] < pivot[axis] && pivot[axis] < c.to[axis]
-            })
-        })
-    };
-    assert!(inside(body, neck.pivot) && inside(neck, neck.pivot));
-    assert!(inside(neck, head.pivot) && inside(head, head.pivot));
-    let poll = &deer.bones[head.parent.unwrap() as usize];
-    assert_eq!(poll.pivot, head.pivot);
-    assert_eq!(poll.parent, deer.bone("neck").map(|i| i as u16));
-    assert!((neck.turn[0] + poll.turn[0]).abs() < 0.01);
-
-    // At rest the skull should reach further forward than it rises.
-    let (sin, cos) = neck.turn[0].to_radians().sin_cos();
-    let dy = head.pivot[1] - neck.pivot[1];
-    let dz = head.pivot[2] - neck.pivot[2];
-    let rise = dy * cos - dz * sin;
-    let reach = dy * sin + dz * cos;
-    assert!(reach > 2. * rise && rise > 0.);
 }

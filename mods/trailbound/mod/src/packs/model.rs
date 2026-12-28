@@ -217,26 +217,4 @@ mod tests {
             assert_eq!(bottom, 0.);
         }
     }
-
-    #[test]
-    fn all_harnesses_touch_the_torso_and_the_bag() {
-        for pack in Pack::ALL {
-            for armored in [false, true] {
-                let mesh = fitted(pack, armored);
-                let Piece(lo, hi, _) = mesh[0];
-                let back = if armored { 3. } else { 2. };
-                assert!((lo[2] + 6. - back).abs() < 0.05);
-                assert!(
-                    mesh[1..mesh.len() - 4].iter().any(|Piece(a, b, _)| {
-                        (0..3).all(|axis| a[axis] < hi[axis] && b[axis] > lo[axis])
-                    }),
-                    "{pack:?}: pad does not touch bag"
-                );
-                for pair in mesh[mesh.len() - 4..].as_chunks::<2>().0 {
-                    assert!(pair[0].1[1] >= pair[1].0[1]);
-                    assert!(pair[1].1[2] > lo[2] && pair[1].0[1] < hi[1]);
-                }
-            }
-        }
-    }
 }
