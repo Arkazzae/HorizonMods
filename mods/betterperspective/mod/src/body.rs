@@ -106,6 +106,18 @@ fn seen_way(v: V3, pitch: f32) -> V3 {
     Turn::about(X, pitch * 0.55).apply([-v[0], -v[1], v[2]])
 }
 
+/// Close to the eye a raised tool stays in the picture. Seen from outside the
+/// arm takes it further up and back.
+fn broad(pose: &Pose) -> Pose {
+    let part = ease(pose.at[1], -0.47, -0.39) * ease(pose.at[2], -1.04, -0.90);
+    let mut p = *pose;
+    p.at = add(p.at, times([0.05, 0.15, 0.28], part));
+    let tip = add(p.tip, [0., 0., 0.65 * part * p.tip[1].max(0.)]);
+    p.tip = unit(tip, Y);
+    p.edge = unit(across(p.edge, p.tip), Z);
+    p
+}
+
 /// One leg in the walk. `phase` is zero when it is furthest back.
 fn step(phase: f32, speed: f32, run: f32) -> Limb {
     let lift = (phase + 0.35).sin().max(0.);
@@ -357,10 +369,13 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
         ]
     });
     a.gait.step(now, m, body.x_rot > 0.3, active, gaze);
-    let clips = [Hand::Main, Hand::Off].map(|h| a.pose(now, h));
+    let mut clips = [Hand::Main, Hand::Off].map(|h| a.pose(now, h));
     let rest = a.held(Hand::Main).map_or(clips[0], |h| h.rest);
     let holds = [Hand::Main, Hand::Off].map(|h| a.kind(h) != kind::Kind::Empty);
     let using = a.in_use();
+    if using.is_none() {
+        clips[0] = broad(&clips[0]);
+    }
     let g = &a.gait;
     // The main hand's side: 1 is the right, as in the clips.
     let hand = if m.left { -1. } else { 1. };
@@ -534,6 +549,7 @@ fn sided(pose: &Pose, side: f32) -> Pose {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clips;
 
     fn standing(phase: f32, speed: f32) -> PlayerBodyPose {
         let at = |x: f32, y: f32, x_rot: f32| [x, y, 0., x_rot, 0., 0., 1., 1., 1.];
@@ -611,6 +627,23 @@ mod tests {
                 assert!(arm.hinge.axis().0[1].abs() < 1e-3);
             }
         }
+    }
+    #[test]
+    fn a_swing_is_wider_from_outside_and_lands_on_the_same_spot() {
+        let rest = Pose::new([0.5, -0.5, -0.9], Y, [0., 0., -1.]);
+        let mut widest = [0_f32; 2];
+        for i in 0..100 {
+            let near = clips::PICK.sample(i as f32 / 100., &rest);
+            let far = broad(&near);
+            for (most, p) in widest.iter_mut().zip([near, far]) {
+                *most = most.max(p.at[2] + 1.06);
+            }
+        }
+        assert!(widest[1] > 2. * widest[0], "{widest:?}");
+        let strike = clips::PICK.sample(0., &rest);
+        assert_eq!(broad(&strike).at, strike.at);
+        let fist = clips::PUNCH.sample(0.33, &rest);
+        assert_eq!(broad(&fist).at, fist.at);
     }
     #[test]
     fn riders_keep_their_legs_and_dancers_all_of_their_pose() {

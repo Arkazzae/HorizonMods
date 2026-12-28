@@ -274,7 +274,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         Crossbow => ([11.5, 4.5, 8.], [-1., 1., 0.], [0., 0., -1.]),
         Spear => ([10., 6., 8.], [-1., 1., 0.], [1., 1., 0.]),
         Trident => ([0., -13., 0.], [0., 1., 0.], [-1., 0., 0.]),
-        Shears => ([10.5, 4.5, 8.], [-1., 1., 0.], [-1., -1., 0.]),
+        Shears => ([5., 5., 8.], [1., 1., 0.], [-1., 1., 0.]),
         _ if look.handheld => ([3.6, 3.6, 8.], [1., 1., 0.], [-1., 1., 0.]),
         _ => ([8., 2.6, 8.], [0., 1., 0.], [-1., 0., 0.]),
     };
@@ -293,9 +293,9 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
             [-0.30, -0.023, -0.953],
         ),
         Spear | Trident => Pose::new(
-            [0.55, -0.45, -0.76],
-            [0.20, 0.95, -0.24],
-            [-0.78, 0.01, -0.62],
+            [0.55, -0.47, -0.88],
+            [0.34, 0.92, -0.195],
+            [-0.422, -0.036, -0.906],
         ),
         Bow => Pose::new(
             [0.52, -0.45, -0.82],
@@ -313,20 +313,20 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
             [-0.20, 0.56, 0.80],
         ),
         Shears => Pose::new(
-            [0.52, -0.46, -0.80],
-            [-0.12, 0.76, -0.64],
-            [-0.92, -0.32, -0.21],
+            [0.52, -0.47, -0.90],
+            [-0.05, 0.72, -0.69],
+            [-0.55, -0.60, -0.58],
         ),
         Lantern => Pose::new([0.54, -0.21, -0.94], Y, [0., 0., -1.]),
         _ if look.handheld => Pose::new(
-            [0.54, -0.47, -0.80],
-            [0.18, 0.94, -0.29],
-            [-0.80, -0.02, -0.60],
+            [0.53, -0.49, -0.92],
+            [0.42, 0.88, -0.22],
+            [-0.423, -0.025, -0.906],
         ),
         _ => Pose::new(
             [0.52, -0.47, -0.82],
             [0.06, 0.98, -0.20],
-            [-0.88, -0.04, -0.47],
+            [-0.70, -0.10, -0.70],
         ),
     };
     // Sprites are laid along the pose. A modelled shape keeps the angle its author gave it.
@@ -433,7 +433,7 @@ impl Kind {
             Sword => turn(&[&clips::CUT_LEFT, &clips::CUT_RIGHT, &clips::CUT_DOWN]),
             Mace => &clips::SLAM,
             Axe if fall => &clips::SLAM,
-            Axe | Pickaxe | Shovel | Hoe => turn(&[&clips::CHOP_LEFT, &clips::CHOP_RIGHT]),
+            Axe | Pickaxe | Shovel | Hoe => turn(&[&clips::CHOP_LEFT, &clips::CHOP_DOWN]),
             Spear | Trident => &clips::JAB,
             Rod => &clips::CAST,
             Empty => turn(&[&clips::PUNCH, &clips::CROSS, &clips::HOOK]),

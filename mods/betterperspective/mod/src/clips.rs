@@ -285,33 +285,33 @@ pub static CUT_DOWN: Clip = clip(
     13.,
     &[
         key(
-            0.16,
-            [0.5, -0.3, -0.84],
-            [0.3, 0.93, 0.2],
-            [-0.24, 0.28, -0.93],
+            0.17,
+            [0.52, -0.34, -0.90],
+            [0.36, 0.932, 0.04],
+            [-0.27, 0.146, -0.952],
         )
-        .kick([-0.4, 0., 0.]),
+        .kick([-0.3, 0., 0.]),
         key(
-            0.34,
-            [0.3, -0.4, -1.06],
-            [-0.1, 0.58, -0.81],
-            [-0.34, -0.78, -0.52],
+            0.35,
+            [0.30, -0.41, -1.06],
+            [-0.10, 0.70, -0.71],
+            [-0.42, -0.675, -0.606],
         )
-        .kick([0.8, 0., 0.2])
+        .kick([0.7, 0., 0.2])
         .lunge(1.0),
         key(
-            0.48,
-            [0.14, -0.52, -1.],
-            [-0.34, 0.22, -0.915],
-            [-0.3, -0.95, -0.12],
+            0.49,
+            [0.10, -0.51, -1.00],
+            [-0.44, 0.44, -0.783],
+            [-0.44, -0.865, -0.239],
         )
-        .kick([0.5, 0., 0.1])
+        .kick([0.4, 0., 0.1])
         .lunge(1.0),
         key(
-            0.67,
-            [0.14, -0.53, -0.96],
-            [-0.36, 0.26, -0.895],
-            [-0.3, -0.94, -0.15],
+            0.68,
+            [0.10, -0.52, -0.96],
+            [-0.47, 0.47, -0.747],
+            [-0.43, -0.859, -0.27],
         )
         .lunge(0.6),
     ],
@@ -382,7 +382,7 @@ pub static LEAP_CUT: Clip = clip(
     ],
 );
 
-// Axes and other tools fall from one shoulder, then from the other.
+// Axes and other tools fall across the body, then straight down.
 pub static CHOP_LEFT: Clip = clip(
     14.,
     &[
@@ -418,37 +418,37 @@ pub static CHOP_LEFT: Clip = clip(
         .lunge(0.5),
     ],
 );
-pub static CHOP_RIGHT: Clip = clip(
+pub static CHOP_DOWN: Clip = clip(
     14.,
     &[
         key(
-            0.15,
-            [-0.16, -0.38, -0.86],
-            [-0.4, 0.9, 0.17],
-            [0.34, 0.32, -0.885],
+            0.16,
+            [0.46, -0.36, -0.88],
+            [0.24, 0.965, 0.10],
+            [-0.16, 0.142, -0.977],
         )
-        .kick([-0.3, 0., 0.4]),
+        .kick([-0.3, 0., 0.1]),
         key(
             0.34,
-            [0.24, -0.46, -1.08],
-            [0.2, 0.7, -0.685],
-            [0.66, -0.61, -0.43],
+            [0.36, -0.44, -1.08],
+            [0.02, 0.66, -0.75],
+            [-0.14, -0.74, -0.655],
         )
-        .kick([0.7, 0.1, -0.7])
+        .kick([0.8, 0., -0.1])
         .lunge(1.0),
         key(
             0.49,
-            [0.52, -0.53, -0.98],
-            [0.6, 0.46, -0.655],
-            [0.6, -0.79, -0.005],
+            [0.30, -0.52, -1.02],
+            [-0.06, 0.40, -0.914],
+            [-0.14, -0.91, -0.389],
         )
-        .kick([0.5, -0.1, -0.4])
+        .kick([0.5, 0., -0.1])
         .lunge(1.0),
         key(
             0.68,
-            [0.55, -0.53, -0.94],
-            [0.62, 0.5, -0.605],
-            [0.58, -0.81, -0.075],
+            [0.31, -0.52, -0.98],
+            [-0.06, 0.44, -0.896],
+            [-0.14, -0.892, -0.429],
         )
         .lunge(0.5),
     ],
@@ -940,7 +940,7 @@ pub static ALL: &[(&str, &Clip)] = &[
     ("thrust", &THRUST),
     ("leap_cut", &LEAP_CUT),
     ("chop_left", &CHOP_LEFT),
-    ("chop_right", &CHOP_RIGHT),
+    ("chop_down", &CHOP_DOWN),
     ("slam", &SLAM),
     ("jab", &JAB),
     ("punch", &PUNCH),
@@ -1038,15 +1038,17 @@ mod tests {
         }
     }
     #[test]
-    fn a_sword_never_flips_over() {
-        let blows = [&CUT_LEFT, &CUT_RIGHT, &CUT_DOWN];
-        for (i, clip) in blows.iter().enumerate() {
-            let (end, next) = (
-                clip.sample(0.6, &REST),
-                blows[(i + 1) % 3].sample(0., &REST),
-            );
-            // A right angle at most, where turning to the other edge takes two.
-            assert!(dot(end.edge, next.edge) > -0.2, "{i}");
+    fn blades_never_flip_over() {
+        let chains: [&[&Clip]; 2] = [
+            &[&CUT_LEFT, &CUT_RIGHT, &CUT_DOWN],
+            &[&CHOP_LEFT, &CHOP_DOWN],
+        ];
+        for blows in chains {
+            for (i, clip) in blows.iter().enumerate() {
+                let next = blows[(i + 1) % blows.len()].sample(0., &REST);
+                // About a right angle at most, where turning to the other edge takes two.
+                assert!(dot(clip.sample(0.6, &REST).edge, next.edge) > -0.2, "{i}");
+            }
         }
     }
     #[test]

@@ -31,11 +31,13 @@ Rebind both keys in Controls.
 ## Hands and body
 
 Swords cut left, right and down in a chain, thrust from a sprint and cleave
-from a fall. Axes and other tools chop from alternating sides, maces slam,
-tridents and spears jab and bare fists trade punches. Pickaxes, axes and
-shovels each have their own strokes while a block breaks. Bows, crossbows
-and raised tridents use poses of their own. Items are drawn and put away
-when the slot changes.
+from a fall. A click that comes too early waits for the next cut. Hold the
+button on a block and the sword strikes at the pace of its cooldown. Axes
+and other tools chop across and then straight down, maces slam, tridents
+and spears jab and bare fists trade punches. Pickaxes, axes and shovels
+each have their own strokes while a block breaks. The tool stays in the
+picture and the camera holds still. Bows, crossbows and raised tridents use
+poses of their own. Items are drawn and put away when the slot changes.
 
 Held items lag behind a turn of the view and answer steps, leaps and
 landings. A lantern hangs from the fist and swings. The arms pump in a run
