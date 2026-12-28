@@ -7,6 +7,7 @@ mod album;
 #[allow(dead_code)]
 mod arm_pose;
 mod bobber;
+mod carry;
 mod client;
 mod fight;
 mod fish;
@@ -30,6 +31,7 @@ mod rng;
 mod rod;
 mod rules;
 mod server;
+pub mod server_activity;
 mod tuning;
 mod wire;
 

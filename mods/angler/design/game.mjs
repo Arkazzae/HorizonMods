@@ -605,7 +605,8 @@ for (const [id, en, pl, definition, radius] of [
 craft('diver_pickaxe', 'iron_pickaxe angler:shark_tooth*2 prismarine_shard');
 
 const animals=read(wildlife+'items.json');
-for (const id of ['greenland_shark', 'wolffish', 'anglerfish', 'glow_fish', 'blind_fish']) {
+const swimmers = ['greenland_shark', 'wolffish', 'anglerfish', 'glow_fish', 'blind_fish'];
+for (const id of swimmers) {
   items.push('angler:' + id, 'angler:' + id + '_spawn_egg');
   const {rows,palette}=animals[id];
   png('item/'+id,rows.flatMap(row=>[...row].map(c=>palette[c])));
@@ -619,6 +620,13 @@ for(const [id,en,pl] of [
   ['tropical_fish','Warm waters','Ciepłe wody'],
   ['pufferfish','Warm waters and oceans','Ciepłe wody i oceany']
 ])label('gui.angler.fishing.'+id,en,pl);
+// A template's tags do not carry over, so the items and blocks join vanilla's here.
+function tag(path, values) {
+  json('data/minecraft/tags/' + path, { replace: false, values: values.map((id) => 'angler:' + id) });
+}
+tag('item/fishes', [...fish.flat().map((f) => f.id), ...swimmers]);
+tag('item/pickaxes', ['diver_pickaxe']);
+tag('block/mineable/axe', ['bench', 'board']);
 json(data + 'horizon/creative_tab/tackle', { title: 'itemGroup.angler.tackle', icon: 'angler:cork_rod', items });
 for (const [k, en, pl] of [
   ['bite', 'Strike now!', 'Zatnij teraz!'],

@@ -151,6 +151,19 @@ test('a diver pick keeps iron tool properties and two teeth pay for one upgrade'
   assert.equal(read(data + 'horizon/item/glow_fish_bucket').max_stack_size, 1);
 });
 
+test('every catch counts as a fish and other mods feed animals all the raw ones', () => {
+  const tag = (name) => read('data/minecraft/tags/' + name).values;
+  const fishes = tag('item/fishes');
+  const caught = [...readFileSync(path('src/catalog.rs'), 'utf8').matchAll(/Species\{id:"([^"]+)"/g)].map((m) => m[1]);
+  const swimmers = tab.items.filter((id) => id.endsWith('_spawn_egg')).map((id) => id.replace('_spawn_egg', ''));
+  assert.deepEqual([...fishes].sort(), [...caught, ...swimmers].sort());
+  const shared = readFileSync(new URL('../../../shared/raw_fish.rs', import.meta.url), 'utf8');
+  const raw = [...shared.matchAll(/"angler:([a-z_]+)"/g)].map((m) => 'angler:' + m[1]);
+  assert.deepEqual(raw.sort(), fishes.filter((id) => id !== 'angler:precooked_trout').sort());
+  assert.deepEqual(tag('item/pickaxes'), ['angler:diver_pickaxe']);
+  assert.deepEqual(tag('block/mineable/axe'), ['angler:bench', 'angler:board']);
+});
+
 test('the line along the rod is white all over, so that the game can tint it', () => {
   const { textures } = read(assets + 'models/gear/rod_line');
   const png = readFileSync(path(assets + 'textures/' + textures.line.slice(7) + '.png'));

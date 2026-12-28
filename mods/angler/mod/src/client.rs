@@ -4,6 +4,7 @@ use crate::{
     gear,
     menu::{Action, Menu},
     reel::{Reel, ReelChunk},
+    server_activity::fallen,
     wire::*,
 };
 use mod_api::*;
@@ -132,6 +133,12 @@ fn send(host: &mut dyn ClientHost, w: Writer) {
 }
 pub fn input(host: &mut dyn ClientHost, e: &mut InteractionKeyMappingTriggeredEvent) -> Flow {
     if e.key != InteractionKey::Use {
+        return Flow::Continue;
+    }
+    // Lifeline stops this click, maybe after us: no throw may be drawn for it.
+    if let Some(me) = host.local_player()
+        && fallen(host, me.uuid())
+    {
         return Flow::Continue;
     }
     let mut ui = UI.lock().unwrap();

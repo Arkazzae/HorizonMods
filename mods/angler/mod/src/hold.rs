@@ -2,6 +2,7 @@
 //! the crank, and the bobber swings from the tip until it is thrown.
 use crate::{
     MOD_ID, arm_pose,
+    carry::{Body, Swap, Sway},
     catalog::POLES,
     client::{self, Pull},
     gear, line,
@@ -10,7 +11,7 @@ use crate::{
 use mod_api::*;
 use std::sync::{
     Mutex,
-    atomic::{AtomicU32, Ordering},
+    atomic::{AtomicBool, AtomicU32, Ordering},
 };
 
 const X: Spot = [1., 0., 0.];
@@ -53,6 +54,8 @@ struct Models {
     rods: [Option<Parts>; RODS],
     line: ModelRef,
 }
+/// Better Perspective puts away what the hand held before a rod.
+static HELPED: AtomicBool = AtomicBool::new(false);
 static MODELS: Mutex<Option<Models>> = Mutex::new(None);
 static ARMS: Mutex<Option<(bool, [ModelPart; 2])>> = Mutex::new(None);
 
@@ -84,6 +87,7 @@ pub fn declare(e: &mut StandaloneModelsEvent<'_>) {
     e.models.extend(names.iter().map(|name| path(name)))
 }
 pub fn load(h: &dyn ClientHost) {
+    HELPED.store(h.is_loaded("betterperspective"), Ordering::Relaxed);
     let assets = h.render_assets();
     let get = |name: String| assets.model(&Identifier::parse(&path(&name)).ok()?).ok();
     fn all<const N: usize>(get: impl Fn(usize) -> Option<ModelRef>) -> Option<[ModelRef; N]> {
@@ -180,8 +184,10 @@ struct State {
     now: u32,
     /// The rod in each hand, and how its bobber hung in the last two ticks.
     hands: [(Option<usize>, [Pendulum; 2]); 2],
-    /// When each hand took its rod.
-    taken: [u32; 2],
+    /// The rods that are seen, which leave the hands and come into them, and whether they shine.
+    seen: [Swap<usize>; 2],
+    shines: [bool; 2],
+    sway: Sway,
     at: Option<[f64; 3]>,
     velocity: [f64; 3],
     /// The view as the hand follows it, in degrees.
@@ -249,17 +255,21 @@ pub fn tick(h: &dyn ClientHost, player: PlayerRef) {
             .equipment(h, slot)
             .and_then(|s| gear::rod(&s.item().id(h).to_string()));
         if s.hands[i].0 != rod {
-            s.hands[i] = (rod, Default::default());
-            s.taken[i] = s.now;
+            s.hands[i].0 = rod;
+            if rod.is_some() {
+                // The bobber still swings when the rod comes up.
+                s.hands[i].1[1].speed = [130., 40.];
+            }
             if i == 0 {
                 (s.out, s.fought, s.bit) = (false, false, false);
                 (s.cast, s.pulled) = (None, None);
                 (s.whip, s.reels) = Default::default();
+                s.whip[1].jerks(3.);
             }
         }
     }
     s.reel(out && s.hands[0].0.is_some(), pull);
-    for (_, swing) in s.hands.iter_mut().filter(|(rod, _)| rod.is_some()) {
+    for (_, swing) in &mut s.hands {
         swing[0] = swing[1];
         swing[1].step(push);
     }
@@ -347,22 +357,34 @@ pub fn helps(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
 /// Belongs to `render_hand`. `thrown` is the swing with which the world has drawn the line in this frame.
 pub fn render(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, thrown: Option<f32>) -> Flow {
     let (hand, partial) = (e.render.hand, e.render.partial);
-    let Some(stack) = e.render.stack else {
+    let shown = e
+        .render
+        .stack
+        .and_then(|stack| Some((gear::rod(&stack.item().id(h).to_string())?, stack)));
+    let mut guard = STATE.lock().unwrap();
+    let Some(s) = guard.as_mut() else {
         return Flow::Continue;
     };
-    let Some(rod) = gear::rod(&stack.item().id(h).to_string()) else {
-        return Flow::Continue;
+    let now = f64::from(s.now) + f64::from(partial);
+    let (i, helped) = (index(hand), HELPED.load(Ordering::Relaxed));
+    let next = s.hands[i].0;
+    let ready = next.is_some() && next == shown.map(|(rod, _)| rod);
+    let Some(seen) = s.seen[i].step(now, next, ready, helped) else {
+        // The game still shows a rod for a moment after it has left the hand.
+        let late = !helped && shown.is_some();
+        return if late { Flow::Cancel } else { Flow::Continue };
     };
+    let rod = seen.what;
+    if let Some((_, stack)) = shown.filter(|(it, _)| *it == rod) {
+        s.shines[i] = !stack.enchantments().is_empty();
+    }
+    s.sway.step(h, now);
+    let s = &*s;
     let models = MODELS.lock().unwrap();
     let Some((parts, piece)) = models.as_ref().and_then(|m| Some((m.rods[rod]?, m.line))) else {
         return Flow::Continue;
     };
-    let guard = STATE.lock().unwrap();
-    let Some(s) = guard.as_ref() else {
-        return Flow::Continue;
-    };
-    // The game still shows a rod for a moment after it has left the hand.
-    let held = s.hands[index(hand)].0 == Some(rod);
+    let held = next == Some(rod);
     let main = held && hand == Hand::Main;
     let left = !arm_pose::right(h, hand);
     let side = if left { -1. } else { 1. };
@@ -425,16 +447,20 @@ pub fn render(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, thrown: Optio
         }
     };
     // Other mods and the album put the hand away with a translation.
-    let lowers = 0.004 * (time * 1.7).sin() + e.render.translation[1]
-        - if held {
-            dip(e.render.equip, since(s.taken[index(hand)]))
-        } else {
-            0.6 * e.render.equip
-        };
+    // A line that is out holds the tip, and the hand has less play. Otherwise all of the rod goes along with it.
+    let body = s.sway.body(0.9).calmed(if out { 0.45 } else { 1. });
+    let body = if left { body.mirrored() } else { body };
+    let [hand, end] = carried(body, seen.taken * 0.05, seen.gone);
+    let lowers = 0.004 * (time * 1.7).sin() + e.render.translation[1];
     let mut wants = rod::hand(&moment, goes);
+    for i in 0..3 {
+        wants[i] += hand[i];
+        if !out {
+            tip[i] += end[i];
+        }
+    }
     wants[1] += lowers;
     if !out {
-        // Nothing holds the tip, so all of the rod goes along with the hand.
         tip[1] += lowers;
     }
     let begins = if left { [-tip[0], tip[1], tip[2]] } else { tip };
@@ -449,7 +475,7 @@ pub fn render(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, thrown: Optio
 
     let d = &mut *e.draw;
     let ink = POLES[rod].scene;
-    let shines = !stack.enchantments().is_empty();
+    let shines = s.shines[i];
     draw(
         d,
         &parts,
@@ -465,11 +491,7 @@ pub fn render(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, thrown: Optio
     if out {
         string(d, piece, bent.tip, begins, tinted(ink, 0.));
     } else {
-        let [a, b] = if held {
-            s.hands[index(hand)].1
-        } else {
-            Default::default()
-        };
+        let [a, b] = s.hands[i].1;
         let hangs: [f32; 2] =
             std::array::from_fn(|i| a.angle[i] + (b.angle[i] - a.angle[i]) * partial);
         dangle(d, parts.float, bent.tip, hangs, side);
@@ -491,9 +513,31 @@ pub fn render(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, thrown: Optio
     Flow::Cancel
 }
 
-/// How far the hand is down. The game also lowers it when the item is used, but a rod is thrown and not put away.
-fn dip(equip: f32, taken: f32) -> f32 {
-    (0.6 * equip).min(0.6 * (1. - rod::ease(taken, 0., 0.4)))
+/// How far the hand and the tip are off their places: the body moves them, and a rod comes up with a swing and is put
+/// away with its tip last. `taken` is in seconds, `gone` goes from 0 to 1.
+fn carried(body: Body, taken: f32, gone: f32) -> [Spot; 2] {
+    /// The tip is so far ahead of the hand that a degree moves it by this much.
+    const LEVER: f32 = 0.0157;
+    let up = |t: f32| 1. - (1. - (t / 0.28).clamp(0., 1.)).powi(3);
+    let past = |t: f32| {
+        let t = (t - 0.16).max(0.);
+        (t * 13.).sin() * (-t / 0.12).exp()
+    };
+    let down = (1. - up(taken)).max(gone * gone);
+    let late = (1. - up(taken - 0.05)).max(gone * gone * gone);
+    let [pitch, yaw, _] = body.turn;
+    let run = body.run;
+    let hand = [
+        body.at[0] - 0.02 * run + 0.06 * down,
+        body.at[1] - 0.05 * run - 0.62 * down + 0.012 * past(taken),
+        body.at[2] + 0.04 * run + 0.05 * down,
+    ];
+    let end = [
+        body.at[0] - LEVER * yaw - 0.13 * run + 0.10 * late,
+        body.at[1] + LEVER * pitch + 0.05 * run - 0.80 * late + 0.075 * past(taken - 0.04),
+        body.at[2] + 0.06 * run + 0.05 * late,
+    ];
+    [hand, end]
 }
 
 fn enter(d: &mut dyn BlockEntityDrawContext, pose: Pose, grip: Spot) {
@@ -705,10 +749,26 @@ mod tests {
         assert!((s.whip[1].at - 0.05).abs() < 0.02 && s.reels.0[1] == 0.);
     }
     #[test]
-    fn a_rod_comes_up_when_it_is_taken_and_stays_up_when_it_is_used() {
-        assert_eq!(dip(1., 0.), 0.6);
-        assert_eq!(dip(0., 0.), 0.);
-        assert_eq!(dip(1., 5.), 0.);
+    fn a_rod_swings_up_when_it_is_taken_and_sinks_when_it_is_put_away() {
+        let at = |taken, gone| carried(Body::default(), taken, gone);
+        let [hand, tip] = at(0., 0.);
+        assert!(hand[1] < -0.6 && tip[1] < hand[1]);
+        // The tip goes past its place, and then it rests.
+        assert!((0..40).any(|i| at(i as f32 * 0.02, 0.)[1][1] > 0.02));
+        assert!(at(2., 0.).iter().flatten().all(|v| v.abs() < 1e-4));
+        let [hand, tip] = at(2., 0.5);
+        assert!(hand[1] < tip[1]);
+        assert!(at(2., 1.).iter().all(|spot| spot[1] < -0.6));
+    }
+    #[test]
+    fn the_tip_moves_more_than_the_hand_when_the_view_turns() {
+        let body = Body {
+            at: [-0.04, 0.02, 0.],
+            turn: [4., 6., 0.],
+            ..Body::default()
+        };
+        let [hand, tip] = carried(body, 2., 0.);
+        assert!(tip[0] < hand[0] - 0.05 && tip[1] > hand[1] + 0.03);
     }
     #[test]
     fn the_push_follows_the_view() {

@@ -4,6 +4,7 @@
 
 # Shared sources copied by tools/angler
 /mod/src/arm_pose.rs
+/mod/src/carry.rs
 /mod/src/mob_models.rs
 /mod/src/nbt.rs
 /mod/src/surface.rs

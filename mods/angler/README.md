@@ -98,7 +98,8 @@ Fishing can also yield books for two mutually exclusive specializations.
 
 The last nine album entries cover cod, salmon, tropical fish, pufferfish
 and five new swimming species. Only a catch with a rod fills the album,
-even when defeating the mob drops the same item. Vanilla fish keep their IDs
+even when defeating the mob drops the same item. Every fish you land also
+counts towards **Fish Caught** in the game's statistics. Vanilla fish keep their IDs
 and have 3D held models, including cooked cod and salmon.
 
 | Species | Where to look | Bait |
@@ -109,13 +110,16 @@ and have 3D held models, including cooked cod and salmon.
 | Glowing Fish | Near shipwrecks at night in a lukewarm ocean | Glow berries |
 | Blind Fish | In dark flooded caves outside oceans | Worm Tin |
 
+Dolphins and nautiluses eat every fish from Angler.
+
 ### Underwater encounters
 
 - Throw a raw fish into the water within 12 blocks of a shark. After it
   eats, you have five seconds to swim away. It eats at most once a minute
   and has a 25% chance of dropping a tooth. Combine two teeth, an iron
   pickaxe and a prismarine shard for a **Diver's Pickaxe**. It mines as
-  quickly underwater as on land. Repair it with a tooth at an anvil.
+  quickly underwater as on land and takes the usual pickaxe enchantments.
+  Repair it with a tooth at an anvil.
 - Feed a wolffish raw cod near a dock. For one game day it ignores players
   and attacks drowned within eight blocks of the feeding spot.
 - Throw a blind fish into the water. The nearest anglerfish within 12 blocks

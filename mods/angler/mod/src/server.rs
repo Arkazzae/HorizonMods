@@ -5,6 +5,7 @@ use crate::{
     reel::{ReelChunk, Replay},
     rng::Rng,
     rules::{self, Prize, Rig},
+    server_activity::fallen,
     wire::*,
 };
 use mod_api::*;
@@ -249,7 +250,10 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
         let Some(mut peer) = PEERS.lock().unwrap().remove(&p.uuid()) else {
             continue;
         };
-        if p.is_spectator(host) == Some(true) || p.entity().is_alive(host) != Some(true) {
+        if p.is_spectator(host) == Some(true)
+            || p.entity().is_alive(host) != Some(true)
+            || fallen(host, p.uuid())
+        {
             if let Some(c) = peer.cast {
                 c.stop(host, p, STOP)
             }
@@ -625,6 +629,13 @@ fn award(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, prize: Prize,
             .into_iter()
             .collect(),
         );
+    }
+    // The hook never reaches the game's own catch, which counts these.
+    let fishes = Identifier::parse("minecraft:fishes")
+        .ok()
+        .and_then(|id| host.tags().key(&id));
+    if fishes.and_then(|tag| host.tags().is_in_tag(stack.item(), tag)) == Some(true) {
+        p.award_stat(host, StatType::Custom, "minecraft:fish_caught", 1);
     }
     gear::give(host, p, stack);
     let (new, record) = prize

@@ -1,5 +1,5 @@
 // Live fish and rod catches use the same item. Only the rod writes the album.
-use crate::{habitat, mob_models, models, rng::Rng};
+use crate::{habitat, mob_models, models, rng::Rng, server_activity::fallen};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
 
@@ -203,6 +203,10 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         .filter_map(|p| {
             let e = p.entity();
             if p.is_creative(h)? || p.is_spectator(h)? || !e.is_alive(h)? || !e.is_in_water(h)? {
+                return None;
+            }
+            // Lifeline shields the downed. A fish at their side would only miss the rescuer.
+            if fallen(h, p.uuid()) {
                 return None;
             }
             Some((e, e.position(h)?))
