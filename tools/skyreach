@@ -21,7 +21,7 @@ mkdir -p "$stage/skyreach" dist
 rsync -a --exclude .horizon --exclude target "$src/mod/" "$stage/skyreach/"
 python3 "$src/shaders/tools/bundle.py" "$stage/skyreach/assets/skyreach"
 if [[ ${1:-pack} == native ]]; then
-  "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-25-0342a42 --profile optimized --trust-native-code
+  "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-28-a397cae --profile optimized --trust-native-code
 else
   cd "$stage/skyreach"
   file=target/horizon-mod/skyreach.hmod

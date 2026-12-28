@@ -102,7 +102,7 @@ cooldowns. No companion mod is required for the vanilla animations.
 
 ## Build and test
 
-Use Minecraft 26.4.1 on Horizon nightly-2026-12-25-0342a42, Rust 1.99.1,
+Use Minecraft 26.4.1 on Horizon nightly-2026-12-28-a397cae, Rust 1.99.1,
 cargo-horizon-mod and Node.js 24 or newer. From the repository root run
 
 ```sh

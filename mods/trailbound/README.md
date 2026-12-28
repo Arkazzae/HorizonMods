@@ -205,7 +205,7 @@ disabled so you can hold **K** to give up. It works again after revival.
 ## Build and test
 
 Use Python 3.9 or newer, Rust 1.99.1 and the Horizon mod SDK tools for
-`nightly-2026-12-25-0342a42`. From the repository root run
+`nightly-2026-12-28-a397cae`. From the repository root run
 
 ```sh
 tools/trailbound test

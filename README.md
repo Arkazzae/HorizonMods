@@ -2,7 +2,7 @@
 
 Nineteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
-source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-25-0342a42`**.
+source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-28-a397cae`**.
 
 [Screenshots](#screenshots) · [Build from source](#build-from-source) · [Install](#install) · [Settings](#settings) · [Contribute](CONTRIBUTING.md)
 
@@ -54,7 +54,7 @@ the Horizon CLI at the revision pinned in the mod manifests.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal
-cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --rev 0342a42bd8279d6d5ba4b06ef6f3271b797f5667 cargo-horizon-mod
+cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --rev a397caeaceaf33013856fcc42e439022effa5edb cargo-horizon-mod
 ```
 
 | Additional requirement | Where you need it |

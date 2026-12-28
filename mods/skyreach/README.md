@@ -95,7 +95,7 @@ The [manifest](mod/horizon-mod.toml) pins the game and mixin revisions.
 Run these commands from the repository root.
 
 ```sh
-cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --rev 0342a42bd8279d6d5ba4b06ef6f3271b797f5667 horizon-shader-api --bin horizon-shader
+cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --rev a397caeaceaf33013856fcc42e439022effa5edb horizon-shader-api --bin horizon-shader
 tools/skyreach test
 tools/skyreach pack
 ```

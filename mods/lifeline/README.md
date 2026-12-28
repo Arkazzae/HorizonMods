@@ -2,7 +2,7 @@
 
 Follow the heart on the locator bar to rescue a teammate. If you die, return to the coordinates in chat to recover your gear. Even after the bones are buried, your items are still there.
 
-Lifeline runs on its own. Install it on **the host and every player's client** for Minecraft 26.4.1 on Horizon `nightly-2026-12-25-0342a42`. See [Build and test](#build-and-test) for installation steps. Avoid combining it with another mod that handles the same deaths or collects the same drops.
+Lifeline runs on its own. Install it on **the host and every player's client** for Minecraft 26.4.1 on Horizon `nightly-2026-12-28-a397cae`. See [Build and test](#build-and-test) for installation steps. Avoid combining it with another mod that handles the same deaths or collects the same drops.
 
 ![A downed teammate outlined in red, with a heart on the locator bar above the hotbar](../../docs/lifeline.webp)
 

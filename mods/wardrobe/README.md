@@ -43,7 +43,7 @@ Wardrobe has no temperature or wetness simulation of its own.
 
 ## Build and test
 
-Use Node.js 24 or later, Rust 1.99.1 and Horizon nightly-2026-12-25-0342a42 for Minecraft 26.4.1.
+Use Node.js 24 or later, Rust 1.99.1 and Horizon nightly-2026-12-28-a397cae for Minecraft 26.4.1.
 With the Horizon mod CLI on PATH, run from the repository root:
 
 ```sh

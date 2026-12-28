@@ -1,6 +1,6 @@
 # Friends & Foes
 
-Find penguins on sea ice, watch for falling icicles and dive with narwhals. This standalone mod adds 20 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-25-0342a42`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
+Find penguins on sea ice, watch for falling icicles and dive with narwhals. This standalone mod adds 20 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
 
 ![Two penguins facing each other beside a seal on the sea ice](../../docs/friendsandfoes.webp)
 

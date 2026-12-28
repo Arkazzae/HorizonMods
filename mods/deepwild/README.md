@@ -102,7 +102,7 @@ their shadows, midtones and highlights. Vanilla textures stay unchanged.
 
 ## Build and test
 
-Use Minecraft 26.4.1, Horizon `nightly-2026-12-25-0342a42`, the pinned
+Use Minecraft 26.4.1, Horizon `nightly-2026-12-28-a397cae`, the pinned
 Horizon mod CLI, Rust 1.99.1 and Python 3. From the repository root run
 
 ```sh
