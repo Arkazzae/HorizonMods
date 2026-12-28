@@ -82,6 +82,12 @@ impl Body {
         }
     }
 
+    // Somebody else's warmth. It leaves at least half a minute to find shelter
+    // or a fire, even for a soaked player in the worst blizzard.
+    pub fn helped_up(&mut self) {
+        self.warmth = self.warmth.max(0.35);
+    }
+
     // One update per second. A soaked player loses heat twice as fast.
     pub fn step(&mut self, c: Conditions) {
         let snow = if c.sheltered { 0. } else { c.snow };
@@ -120,6 +126,31 @@ impl Body {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_rescue_outlasts_the_blizzard_long_enough_to_walk_away() {
+        let c = Conditions {
+            cold: true,
+            storm: 1.,
+            rain: 1.,
+            snow: 1.,
+            ..Default::default()
+        };
+        let mut b = Body {
+            warmth: 0.,
+            wetness: 1.,
+            warming: false,
+        };
+        assert_eq!(b.damage(c, 6.), 2.);
+        b.helped_up();
+        for _ in 0..30 {
+            b.step(c);
+            assert_eq!(b.damage(c, 6.), 0.);
+        }
+        let mut warm = Body::default();
+        warm.helped_up();
+        assert_eq!(warm.warmth, 1.);
+    }
+
     #[test]
     fn only_a_blizzard_can_take_the_last_hearts() {
         let c = Conditions {

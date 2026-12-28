@@ -2,6 +2,7 @@ mod air;
 mod client_config;
 mod exposure;
 mod server;
+pub mod server_activity;
 mod snow;
 mod weather;
 pub use snow::changed_sections;

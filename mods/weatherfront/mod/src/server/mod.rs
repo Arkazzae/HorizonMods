@@ -8,7 +8,9 @@ use mod_api::{
     AttachmentCodec, AttachmentError, ClientHost, Compound, ConfigFileError, ConfigPath, Dist,
     Heightmap, LevelRef, LivingRef, OwnerAttachmentType, PlayerRef, ServerHost, Tag,
 };
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 pub use ground::placed;
 
@@ -19,6 +21,20 @@ const COLD: u8 = 2;
 const READY: u8 = 4;
 // Only the integrated server shares a process with its owner's settings.
 static HOST: AtomicU8 = AtomicU8::new(0);
+// Players whom Lifeline keeps on the ground.
+static DOWN: LazyLock<Mutex<HashSet<u128>>> = LazyLock::new(Default::default);
+
+/// True once, when a friend has helped the player up.
+fn helped_up(host: &mut dyn ServerHost, player: u128) -> bool {
+    let fallen = crate::server_activity::fallen(host, player);
+    let mut down = DOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    if fallen {
+        down.insert(player);
+        false
+    } else {
+        down.remove(&player)
+    }
+}
 
 pub fn local_settings(host: &dyn ClientHost) {
     let physical = host.setting_bool("physical_snow").unwrap_or(true);
@@ -30,6 +46,9 @@ pub fn local_settings(host: &dyn ClientHost) {
 }
 
 pub fn stop() {
+    DOWN.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
     HOST.store(0, Ordering::Relaxed);
 }
 
@@ -142,6 +161,9 @@ fn step(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, tick: i64
     let mut conditions = exposure::sample(host, level, player, climate, weather, eye, top > y);
     conditions.clothing = wardrobe::worn(host, player);
     conditions.meal = meals::insulation(host, player);
+    if helped_up(host, holder) {
+        current.body.helped_up();
+    }
     current.body.step(conditions);
     if previous != Some(current) && REPORT.set(host, holder, current).is_err() {
         return;
