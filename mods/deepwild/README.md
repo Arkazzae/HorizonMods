@@ -84,6 +84,21 @@ A planned chamber is skipped if it would replace ore, water, plants,
 structures or blocks outside the current chunk or Ice Caves biome.
 A chunk without a chamber can receive a cluster of 3–7 lamps.
 
+### Ice clefts
+
+If neither a chamber nor a lamp cluster was placed, a dry ice ledge
+can lead to a short cleft. The floor drops in two steps. The walls
+can open out above head height, up to four blocks across. Each cleft
+is 8–14 blocks long and at most eight blocks high.
+
+![Inside a short ice cleft with a stepped floor](../../docs/deepwild-cleft.webp)
+
+The cut only removes packed or blue ice. It checks all six neighbours
+of each block before carving. Only the entrance can meet open air.
+The two original cave carvers, their order and the chamber layouts
+are unchanged. Clefts use the existing placement seed and add no lights
+or structures.
+
 ## Appearance
 
 [Skyreach](../skyreach) is optional. Its ice shader keeps the dark pattern
@@ -115,7 +130,7 @@ in the instance and rebuild native mods in the launcher.
 
 For a reproducible check, create a fresh default world with seed
 `318692349366415` and use spectator mode. The screenshots use Skyreach
-at 2880 × 1800 without Night Vision.
+at 2880 × 1800. Only the cleft interior uses Night Vision.
 
 | Location | Coordinates | What to check |
 | --- | --- | --- |
@@ -125,6 +140,7 @@ at 2880 × 1800 without Night Vision.
 | Ice Rift | `2008.5 -16 589.1` | Look north over the gap, then descend below the ice ridge. |
 | Ceiling cluster | `2004 5 681` | An ice crystal lamp anchors the cluster. |
 | Icicles | `1946.25 -7.08 563.6` | Look east and slightly up at the ice above the ravine. |
+| Ice cleft | `2021.5 -14.88 639.75` | Look north towards the dry ledge at `2021 -15 636`. Follow the crack down two steps. |
 
 For a controlled check, use `/give @s deepwild:echo_ice` and place it on
 a thick stone wall. Leave one solid layer behind the ice. Compare a 2 × 2 × 2

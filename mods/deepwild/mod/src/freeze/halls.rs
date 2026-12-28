@@ -3,6 +3,8 @@
 use super::*;
 use std::collections::BTreeMap;
 
+mod clefts;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Heart,
@@ -477,13 +479,16 @@ impl FeatureType for Halls {
             corner,
         };
         let room = kind.and_then(|k| locate(&mut site, corner, seed, k));
-        let Some((frame, plan)) = room.or_else(|| {
-            if (seed / 12).is_multiple_of(5) {
-                growth(&mut site, corner, seed)
-            } else {
-                None
-            }
-        }) else {
+        let Some((frame, plan)) = room
+            .or_else(|| {
+                if (seed / 12).is_multiple_of(5) {
+                    growth(&mut site, corner, seed)
+                } else {
+                    None
+                }
+            })
+            .or_else(|| clefts::find(&mut site, corner, seed))
+        else {
             return Ok(false);
         };
         let states: BTreeMap<_, _> = self

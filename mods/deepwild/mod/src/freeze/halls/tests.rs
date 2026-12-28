@@ -149,3 +149,97 @@ fn standalone_clusters_have_a_ceiling_and_only_grow_into_air() {
     }
     assert!(found > 48);
 }
+
+struct IceBank;
+
+impl Site for IceBank {
+    fn tile(&mut self, [x, y, z]: Pos) -> Tile {
+        if y >= 0 && (!(2..14).contains(&(x & 15)) || !(2..14).contains(&(z & 15))) {
+            Tile::Air
+        } else {
+            Tile::Ice
+        }
+    }
+    fn allowed(&mut self, p: Pos) -> bool {
+        Glacier::default().allowed(p)
+    }
+}
+
+#[test]
+fn clefts_only_open_at_the_mouth_and_keep_an_ice_shell() {
+    use std::collections::BTreeSet;
+
+    let mut directions = BTreeSet::new();
+    for seed in 0..96 {
+        let mut site = IceBank;
+        let Some((frame, plan)) = clefts::find(&mut site, CORNER, seed) else {
+            continue;
+        };
+        let (again, repeated) = clefts::find(&mut site, CORNER, seed).unwrap();
+        assert_eq!(frame.center, again.center);
+        assert_eq!(frame.inward, again.inward);
+        assert_eq!(plan, repeated);
+        directions.insert(frame.inward);
+        assert_eq!(site.tile(frame.center), Tile::Air);
+        assert_eq!(site.tile(shift(frame.center, UP, 1)), Tile::Air);
+        let mut reached = BTreeSet::new();
+        let mut pending = vec![[0, 0, 1]];
+        while let Some(p) = pending.pop() {
+            if !reached.insert(p) {
+                continue;
+            }
+            assert_eq!(plan[&p], Air);
+            let world = frame.at(p);
+            assert!(site.allowed(world));
+            assert_eq!(site.tile(world), Tile::Ice);
+            assert!((-2..=5).contains(&p[1]));
+            assert!((1..=14).contains(&p[2]));
+            for axis in [[1, 0, 0], UP, [0, 0, 1]] {
+                for step in [-1, 1] {
+                    let q = shift(p, axis, step);
+                    if plan.contains_key(&q) {
+                        pending.push(q);
+                    } else if q[2] != 0 {
+                        let wall = frame.at(q);
+                        assert!(site.allowed(wall));
+                        assert_eq!(site.tile(wall), Tile::Ice);
+                    }
+                }
+            }
+        }
+        assert_eq!(reached.len(), plan.len());
+        let length = plan.keys().map(|p| p[2]).max().unwrap();
+        assert!(length >= 8);
+        for z in 1..=length {
+            for y in -2..=5 {
+                assert!(plan.keys().filter(|p| p[1] == y && p[2] == z).count() <= 4);
+            }
+        }
+    }
+    assert_eq!(directions.len(), 4);
+}
+
+#[test]
+fn clefts_reject_other_materials_and_a_wet_approach() {
+    struct UnsafeBank(Tile);
+
+    impl Site for UnsafeBank {
+        fn tile(&mut self, p: Pos) -> Tile {
+            let from_edge = (p[0] & 15)
+                .min(15 - (p[0] & 15))
+                .min((p[2] & 15).min(15 - (p[2] & 15)));
+            match from_edge {
+                0 | 1 if (0..=1).contains(&p[1]) => Tile::Air,
+                1 if p[1] == 2 => self.0,
+                4 => self.0,
+                _ => Tile::Ice,
+            }
+        }
+        fn allowed(&mut self, p: Pos) -> bool {
+            Glacier::default().allowed(p)
+        }
+    }
+    for tile in [Tile::Calcite, Tile::Other] {
+        assert!(clefts::find(&mut UnsafeBank(tile), CORNER, 7).is_none());
+    }
+}
