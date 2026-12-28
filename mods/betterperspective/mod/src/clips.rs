@@ -146,6 +146,8 @@ pub struct Clip {
     pub join: f32,
     /// Loops return to the first key, other clips to the rest pose.
     pub looped: bool,
+    /// Runs to its end: neither a swing nor another click cuts it short.
+    pub whole: bool,
     /// How much time the start of the move lends from its end.
     snap: f32,
     keys: &'static [Key],
@@ -239,6 +241,7 @@ const fn clip(ticks: f32, keys: &'static [Key]) -> Clip {
         ticks,
         join: 2.0,
         looped: false,
+        whole: false,
         snap: SNAP,
         keys,
     }
@@ -248,6 +251,18 @@ const fn cycle(ticks: f32, keys: &'static [Key]) -> Clip {
         ticks,
         join: 3.0,
         looped: true,
+        whole: false,
+        snap: 0.,
+        keys,
+    }
+}
+/// Something done with care, at an even pace.
+const fn gesture(ticks: f32, keys: &'static [Key]) -> Clip {
+    Clip {
+        ticks,
+        join: 3.0,
+        looped: false,
+        whole: true,
         snap: 0.,
         keys,
     }
@@ -931,11 +946,214 @@ pub static CAST: Clip = clip(
     ],
 );
 
+// What is done with the things of other mods.
+/// Holds something out to an animal, and waits for it a moment.
+pub static OFFER: Clip = gesture(
+    15.,
+    &[
+        key(
+            0.32,
+            [0.25, -0.29, -1.04],
+            [-0.05, 0.93, -0.36],
+            [-0.62, -0.32, -0.72],
+        )
+        .lunge(0.35),
+        key(
+            0.60,
+            [0.24, -0.27, -1.06],
+            [-0.06, 0.92, -0.39],
+            [-0.62, -0.34, -0.70],
+        )
+        .lunge(0.35),
+    ],
+);
+/// Lays a saddle or a pack over a back, with both hands.
+pub static FIT: Clip = gesture(
+    15.,
+    &[
+        key(
+            0.26,
+            [0.27, -0.20, -0.92],
+            [0., 0.97, -0.24],
+            [-0.66, -0.18, -0.73],
+        )
+        .off([-0.27, -0.30, -0.92]),
+        key(
+            0.52,
+            [0.25, -0.36, -1.08],
+            [-0.02, 0.90, -0.43],
+            [-0.64, -0.35, -0.69],
+        )
+        .off([-0.25, -0.44, -1.06])
+        .kick([0.3, 0., 0.])
+        .lunge(0.5),
+        key(
+            0.68,
+            [0.27, -0.38, -1.04],
+            [-0.02, 0.91, -0.41],
+            [-0.64, -0.33, -0.69],
+        )
+        .off([-0.27, -0.50, -1.02])
+        .lunge(0.4),
+    ],
+);
+/// Bends down to put something on the ground.
+pub static SET_DOWN: Clip = gesture(
+    13.,
+    &[
+        key(
+            0.20,
+            [0.32, -0.34, -0.90],
+            [0., 0.96, -0.28],
+            [-0.67, -0.21, -0.71],
+        )
+        .off([-0.28, -0.52, -0.88]),
+        key(
+            0.50,
+            [0.22, -0.56, -1.06],
+            [-0.04, 0.84, -0.54],
+            [-0.62, -0.44, -0.65],
+        )
+        .off([-0.20, -0.64, -1.02])
+        .kick([0.7, 0., 0.])
+        .lunge(0.9),
+        key(
+            0.64,
+            [0.24, -0.58, -1.02],
+            [-0.04, 0.86, -0.51],
+            [-0.62, -0.42, -0.66],
+        )
+        .off([-0.24, -0.72, -0.96])
+        .lunge(0.7),
+    ],
+);
+/// Brings a whistle or a horn to the lips, blows and lowers it.
+pub static WHISTLE: Clip = gesture(
+    20.,
+    &[
+        key(
+            0.24,
+            [0.12, -0.25, -0.54],
+            [-0.02, 0.97, 0.24],
+            [-0.70, 0.16, -0.69],
+        ),
+        key(
+            0.44,
+            [0.10, -0.235, -0.52],
+            [-0.02, 0.95, 0.31],
+            [-0.70, 0.21, -0.68],
+        )
+        .kick([-0.4, 0., 0.]),
+        key(
+            0.66,
+            [0.11, -0.24, -0.53],
+            [-0.02, 0.96, 0.28],
+            [-0.70, 0.18, -0.69],
+        ),
+    ],
+);
+/// Draws a sign on a wall in a few strokes.
+pub static SCRIBBLE: Clip = gesture(
+    15.,
+    &[
+        key(
+            0.16,
+            [0.40, -0.24, -0.98],
+            [-0.18, 0.80, -0.57],
+            [-0.70, -0.49, -0.47],
+        ),
+        key(
+            0.31,
+            [0.19, -0.33, -1.08],
+            [-0.32, 0.72, -0.62],
+            [-0.69, -0.61, -0.35],
+        ),
+        key(
+            0.45,
+            [0.36, -0.37, -1.07],
+            [-0.18, 0.75, -0.64],
+            [-0.71, -0.55, -0.44],
+        ),
+        key(
+            0.60,
+            [0.17, -0.44, -1.06],
+            [-0.32, 0.68, -0.66],
+            [-0.69, -0.64, -0.33],
+        ),
+    ],
+);
+/// Holds a rocket up to the sky until it is off.
+pub static SIGNAL: Clip = gesture(
+    17.,
+    &[
+        key(
+            0.10,
+            [0.48, -0.50, -0.80],
+            [0.04, 0.98, -0.19],
+            [-0.70, -0.11, -0.71],
+        ),
+        key(
+            0.34,
+            [0.34, -0.05, -0.92],
+            [-0.02, 0.99, 0.10],
+            [-0.70, 0.06, -0.71],
+        )
+        .kick([-0.5, 0., 0.]),
+        key(
+            0.44,
+            [0.35, -0.13, -0.88],
+            [0.02, 0.98, 0.18],
+            [-0.70, 0.14, -0.70],
+        )
+        .kick([0.3, 0., 0.2]),
+        key(
+            0.62,
+            [0.36, -0.09, -0.90],
+            [0., 0.99, 0.10],
+            [-0.70, 0.07, -0.71],
+        ),
+    ],
+);
+/// Holds a crystal up while it gathers its power.
+pub static CHARGE: Clip = Clip {
+    whole: true,
+    ..cycle(
+        20.,
+        &[
+            key(
+                0.00,
+                [0.25, -0.24, -0.88],
+                [-0.03, 0.99, -0.12],
+                [-0.66, -0.11, -0.74],
+            ),
+            key(
+                0.25,
+                [0.256, -0.226, -0.885],
+                [-0.06, 0.99, -0.10],
+                [-0.68, -0.11, -0.72],
+            ),
+            key(
+                0.50,
+                [0.25, -0.215, -0.88],
+                [-0.03, 0.99, -0.08],
+                [-0.70, -0.08, -0.71],
+            ),
+            key(
+                0.75,
+                [0.244, -0.229, -0.875],
+                [0., 0.99, -0.10],
+                [-0.68, -0.07, -0.73],
+            ),
+        ],
+    )
+};
+
 /// The bow jumps as the string goes, and the other hand flies back past the cheek.
 pub static LOOSE: Clip = Clip {
     ticks: 10.,
     join: 0.6,
     looped: false,
+    whole: false,
     snap: 0.,
     keys: &[
         key(
@@ -960,6 +1178,7 @@ pub static RECOIL: Clip = Clip {
     ticks: 11.,
     join: 0.7,
     looped: false,
+    whole: false,
     snap: 0.,
     keys: &[
         key(
@@ -985,6 +1204,7 @@ pub static DRAW: Clip = Clip {
     ticks: 9.,
     join: 0.01,
     looped: false,
+    whole: false,
     snap: SNAP,
     keys: &[
         key(
@@ -1007,6 +1227,7 @@ pub static INSPECT: Clip = Clip {
     ticks: 62.,
     join: 7.,
     looped: false,
+    whole: false,
     snap: 0.,
     keys: &[
         key(
@@ -1068,6 +1289,13 @@ pub static ALL: &[(&str, &Clip)] = &[
     ("strike", &STRIKE),
     ("rake", &RAKE),
     ("cast", &CAST),
+    ("offer", &OFFER),
+    ("fit", &FIT),
+    ("set_down", &SET_DOWN),
+    ("whistle", &WHISTLE),
+    ("scribble", &SCRIBBLE),
+    ("signal", &SIGNAL),
+    ("charge", &CHARGE),
     ("loose", &LOOSE),
     ("recoil", &RECOIL),
     ("draw", &DRAW),

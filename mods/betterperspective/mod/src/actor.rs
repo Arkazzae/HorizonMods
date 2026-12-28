@@ -251,6 +251,19 @@ impl Track {
     fn play(&mut self, now: f64, clip: &'static Clip, pace: f32) {
         self.start(now, Mode::Move(clip, clip.ticks * pace), clip.join)
     }
+    fn draw(&mut self, now: f64) {
+        self.play(now, &clips::DRAW, 1.);
+        self.jump(clips::DRAW.sample(0., &self.held.rest));
+    }
+    /// How far a move that nothing cuts short is, 0 to 1.
+    fn gesture(&self, now: f64) -> Option<(&'static Clip, f32)> {
+        match self.mode {
+            Mode::Move(clip, ticks) if clip.whole => {
+                Some((clip, (now - self.since) as f32 / ticks))
+            }
+            _ => None,
+        }
+    }
     /// Whether a blow or a use has not got as far as `part` yet.
     fn busy(&self, now: f64, part: f32) -> bool {
         matches!(self.mode, Mode::Move(clip, ticks)
@@ -307,7 +320,7 @@ impl Track {
     /// How often a stroke of work has landed.
     fn strokes(&self, now: f64) -> i32 {
         match self.mode {
-            Mode::Work(clip) => ((now - self.since) as f32 / clip.ticks) as i32,
+            Mode::Work(clip) if !clip.whole => ((now - self.since) as f32 / clip.ticks) as i32,
             _ => 0,
         }
     }
@@ -360,6 +373,8 @@ pub struct Actor {
     worked: f64,
     /// When fists last fought.
     fought: Option<f64>,
+    /// When a crystal in the main hand was last heard to gather its power.
+    charged: Option<f64>,
     seen: f64,
     /// How far a mace is raised for the blow at the end of a fall.
     pub raise: f32,
@@ -368,12 +383,15 @@ pub struct Actor {
     /// The slot in the main hand, if known, and when it was last changed.
     slot: Option<u8>,
     picked: f64,
-    /// When the hands of the first person were last drawn.
-    pub drawn: f64,
+    /// When each hand of the first person was last drawn. Other mods draw some of
+    /// what a hand holds themselves.
+    pub drawn: [f64; 2],
     /// Since when each hand puts away what it holds.
     away: [Option<f64>; 2],
     /// When each hand last used something, to the end if it takes time.
     released: [f64; 2],
+    /// When the player last clicked to use something, and what the hands held then.
+    clicked: Option<(f64, [Kind; 2])>,
 }
 
 fn index(hand: Hand) -> usize {
@@ -387,9 +405,50 @@ impl Actor {
             (self.slot, self.picked) = (slot, now);
         }
     }
+    /// Whether the hand is seen again after a while in which another mod or
+    /// nobody drew it.
+    pub fn returns(&mut self, now: f64, hand: Hand) -> bool {
+        now - std::mem::replace(&mut self.drawn[index(hand)], now) > 3.
+    }
+    /// Takes the item into a hand that is seen again, unless it was there all along.
+    pub fn draw_again(&mut self, now: f64, hand: Hand) {
+        let picked = hand == Hand::Main && now - self.picked < 12.;
+        if let Some(track) = &mut self.tracks[index(hand)] {
+            let draws =
+                matches!(track.mode, Mode::Move(clip, _) if std::ptr::eq(clip, &clips::DRAW));
+            if picked || draws {
+                track.draw(now);
+            }
+        }
+    }
+    /// Whether the hand still holds the same thing, apart from what became of it.
+    fn kept(&self, now: f64, hand: Hand) -> bool {
+        hand == Hand::Off || self.slot.is_some() && now - self.picked > 8.
+    }
+    /// Whether the hand is still on its way with something that it gives away.
+    pub fn gives(&self, now: f64, hand: Hand) -> bool {
+        let track = self.tracks[index(hand)].as_ref();
+        self.kept(now, hand)
+            && track.is_some_and(|t| match t.mode {
+                Mode::Move(clip, ticks) if clip.whole || std::ptr::eq(clip, &clips::THROW) => {
+                    clip.pace((now - t.since) as f32 / ticks) < 0.34
+                }
+                _ => false,
+            })
+    }
+    /// How far a whistle is raised to the lips, 0 to 1.
+    pub fn blows(&self, now: f64, hand: Hand) -> f32 {
+        let track = self.tracks[index(hand)].as_ref();
+        track.and_then(|t| t.gesture(now)).map_or(0., |(clip, t)| {
+            f32::from(std::ptr::eq(clip, &clips::WHISTLE))
+                * ease(t, 0., 0.24)
+                * (1. - ease(t, 0.66, 0.95))
+        })
+    }
     /// The player clicked to use what a hand holds, which may turn into something else.
     pub fn uses(&mut self, now: f64) {
         self.released = [now; 2];
+        self.clicked = Some((now, [Hand::Main, Hand::Off].map(|h| self.kind(h))));
     }
     /// Whether a hand turns what it holds into `kind` by using it, as with a
     /// bucket that is poured out, and goes on with its move.
@@ -398,11 +457,11 @@ impl Actor {
         let Some(track) = &self.tracks[i] else {
             return false;
         };
-        let kept = hand == Hand::Off || self.slot.is_some() && now - self.picked > 8.;
+        let kept = self.kept(now, hand);
         let last = kind == Kind::Empty;
         match track.mode {
             Mode::Hold(_) => kept || last,
-            Mode::Move(clip, _) if std::ptr::eq(clip, track.held.kind.using()) => {
+            Mode::Move(clip, _) if clip.whole || std::ptr::eq(clip, track.held.kind.using()) => {
                 (kept || last || kind == track.held.kind) && track.busy(now, 0.9)
             }
             Mode::Move(..) => last && track.busy(now, 0.7),
@@ -438,8 +497,7 @@ impl Actor {
                 } else if same {
                     t.start(now, Mode::Rest, 4.);
                 } else if !goes_on {
-                    t.play(now, &clips::DRAW, 1.);
-                    t.jump(clips::DRAW.sample(0., &t.held.rest));
+                    t.draw(now);
                 }
             }
             None => *track = Some(Track::new(now, held)),
@@ -558,10 +616,46 @@ impl Actor {
     }
     /// One hand reaches out to place or use something.
     pub fn reach(&mut self, now: f64, hand: Hand) {
+        let mut kind = self.kind(hand);
+        // The last flare is gone before the hand has thrown it.
+        if kind == Kind::Empty
+            && let Some((at, held)) = self.clicked
+            && now - at < 6.
+        {
+            kind = held[index(hand)];
+        }
+        self.gesture(now, hand, kind.using());
+    }
+    /// One hand does something of its own, unless it is still busy with the last
+    /// such thing. The game repeats a click for as long as the button is down.
+    pub fn gesture(&mut self, now: f64, hand: Hand, clip: &'static Clip) {
         self.acted[index(hand)] = now;
-        let kind = self.kind(hand);
-        if let Some(track) = &mut self.tracks[index(hand)] {
-            track.play(now, kind.using(), 1.);
+        if let Some(track) = &mut self.tracks[index(hand)]
+            && track.gesture(now).is_none_or(|(_, part)| part > 0.85)
+        {
+            track.play(now, clip, 1.);
+        }
+    }
+    /// A crystal in the main hand gathers its power, or has done so.
+    fn charge(&mut self, now: f64, heard: bool) {
+        if heard && self.kind(Hand::Main) == Kind::Crystal {
+            self.charged = Some(now);
+        }
+        let on =
+            self.charged.is_some_and(|t| now - t < 24.) && self.kind(Hand::Main) == Kind::Crystal;
+        let Some(track) = &mut self.tracks[0] else {
+            return;
+        };
+        match track.mode {
+            Mode::Work(clip) if clip.whole => {
+                if !on {
+                    track.start(now, Mode::Rest, 6.)
+                }
+            }
+            _ if on && !track.busy(now, 0.3) => {
+                track.start(now, Mode::Work(&clips::CHARGE), clips::CHARGE.join + 2.)
+            }
+            _ => {}
         }
     }
     /// Starts or ends the steady strokes of work on a block.
@@ -571,6 +665,7 @@ impl Actor {
             return;
         };
         match track.mode {
+            Mode::Work(clip) if clip.whole => {}
             Mode::Work(_) if on => self.acted[0] = now,
             Mode::Work(_) if now - track.since > 5. => track.start(now, Mode::Rest, 5.),
             Mode::Hold(_) => {}
@@ -598,7 +693,10 @@ impl Actor {
         };
         let last = std::mem::replace(&mut track.swing, progress);
         let starts = progress > 0. && (last <= 0. || progress < last - 0.05);
-        starts && now - self.acted[i] > 3. && !matches!(track.mode, Mode::Work(_) | Mode::Hold(_))
+        starts
+            && now - self.acted[i] > 3.
+            && track.gesture(now).is_none()
+            && !matches!(track.mode, Mode::Work(_) | Mode::Hold(_))
     }
     /// Whether a swing that starts now has no move of ours yet.
     pub fn unanswered(&self, now: f64) -> bool {
@@ -617,9 +715,15 @@ impl Actor {
     pub fn guess(&mut self, now: f64, run: bool, fall: bool) {
         let quick = now - self.acted[0] < 5.;
         match self.kind(Hand::Main) {
-            Kind::Block | Kind::Bucket | Kind::Thrown | Kind::Igniter | Kind::Thing => {
-                self.reach(now, Hand::Main)
-            }
+            Kind::Block
+            | Kind::Bucket
+            | Kind::Thrown
+            | Kind::Igniter
+            | Kind::Lantern
+            | Kind::Chalk
+            | Kind::Rocket
+            | Kind::Crystal
+            | Kind::Thing => self.reach(now, Hand::Main),
             kind if quick && !kind.fights() => self.work(now, true),
             _ => self.attack(now, 12., run, fall),
         }
@@ -687,11 +791,14 @@ impl Actor {
         }
     }
     /// Pitch, yaw and roll that the main hand gives the camera, in degrees.
-    /// A hand that is no longer drawn, as in the middle of a blow, gives none.
+    /// A hand that is no longer drawn, as in the middle of a blow, gives none, and
+    /// neither does one that another mod draws.
     pub fn kick(&self, now: f64) -> V3 {
+        let inside = self.drawn.iter().any(|t| now - t < 2.);
+        let seen = if inside { self.drawn[0] } else { self.seen };
         self.tracks[0]
             .as_ref()
-            .filter(|_| now - self.seen < 2.)
+            .filter(|_| now - seen < 2.)
             .map_or(ZERO, |t| t.last.kick)
     }
 }
@@ -707,11 +814,17 @@ pub fn tick(host: &mut dyn ClientHost, attacking: bool) {
     {
         actors.retain(|id, a| *id == SELF || now - a.seen < 200.);
     }
-    blocked(host, now);
+    let (blocked, charging) = listen(host);
     let at_block = matches!(host.crosshair_target(), Some(CrosshairTarget::Block { .. }));
     let attacking = attacking && host.local_item_use().is_none();
     let delay = host.local_attack_strength_delay().unwrap_or(12.);
+    let slot = host.local_selected_slot();
     with(SELF, |a| {
+        a.pick(now, slot);
+        if blocked && a.using.is_some_and(|u| u.animation == UseAnimation::Block) {
+            a.block(now);
+        }
+        a.charge(now, charging);
         if attacking && at_block {
             a.worked = now;
             if a.kind(Hand::Main).fights() {
@@ -725,34 +838,44 @@ pub fn tick(host: &mut dyn ClientHost, attacking: bool) {
         with(SELF, |a| a.inspect(now));
     }
 }
-/// What the game plays when a shield stops a blow, and where.
-static BLOCKED: Mutex<Option<V3>> = Mutex::new(None);
+/// Sounds that tell what happens to this player, and where they were played.
+static HEARD: Mutex<Vec<(Cue, V3)>> = Mutex::new(Vec::new());
+#[derive(Clone, Copy, PartialEq)]
+enum Cue {
+    /// A shield stops a blow.
+    Blocked,
+    /// A crystal gathers its power.
+    Charging,
+}
 
 pub fn heard(sound: &SoundPlay) {
-    if sound.identifier.ends_with("item.shield.block") {
-        let at = sound.position.map(|v| v as f32);
-        *BLOCKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(at);
-    }
-}
-fn blocked(host: &dyn ClientHost, now: f64) {
-    let Some(at) = BLOCKED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .take()
-    else {
+    let id = &sound.identifier;
+    let cue = if id.ends_with("item.shield.block") {
+        Cue::Blocked
+    } else if id.ends_with("block.amethyst_block.hit") {
+        Cue::Charging
+    } else {
         return;
     };
-    let near = host
-        .local_player()
-        .and_then(|p| p.entity().position(host))
-        .is_some_and(|p| length(sub(p.map(|v| v as f32), at)) < 2.);
-    if near {
-        with(SELF, |a| {
-            if a.using.is_some_and(|u| u.animation == UseAnimation::Block) {
-                a.block(now)
-            }
-        })
+    let mut all = HEARD.lock().unwrap_or_else(PoisonError::into_inner);
+    if all.len() < 16 {
+        all.push((cue, sound.position.map(|v| v as f32)));
     }
+}
+/// Whether a shield of this player stopped a blow, and whether a crystal is charging.
+fn listen(host: &dyn ClientHost) -> (bool, bool) {
+    let all = std::mem::take(&mut *HEARD.lock().unwrap_or_else(PoisonError::into_inner));
+    if all.is_empty() {
+        return (false, false);
+    }
+    let Some(at) = host.local_player().and_then(|p| p.entity().position(host)) else {
+        return (false, false);
+    };
+    let near = |cue: Cue, far: f32| {
+        all.iter()
+            .any(|(c, p)| *c == cue && length(sub(at.map(|v| v as f32), *p)) < far)
+    };
+    (near(Cue::Blocked, 2.), near(Cue::Charging, 0.8))
 }
 /// The server tells of a blow to a player.
 pub fn hit(host: &dyn ClientHost, e: &ClientLivingHurtEvent) {
@@ -1055,6 +1178,74 @@ mod tests {
         let gone = a.put_away(7.3, Hand::Main, true, &rest);
         a.show(7.3, Hand::Main, example(Kind::Axe));
         assert!(length(sub(gone.at, a.pose(7.3, Hand::Main).at)) < 0.01);
+    }
+    #[test]
+    fn a_hand_that_another_mod_drew_takes_the_next_item() {
+        let mut a = ready(Kind::Sword);
+        a.pick(0., Some(1));
+        assert!(!a.returns(1., Hand::Main));
+        // The rod of another mod is drawn there for a while, then the sword comes back.
+        a.pick(40., Some(2));
+        a.pick(60., Some(1));
+        assert!(a.returns(63., Hand::Main));
+        a.draw_again(63., Hand::Main);
+        assert!(a.pose(63.1, Hand::Main).at[1] < -0.9);
+        // Back from the third person the sword simply is there.
+        a.pose(90., Hand::Main);
+        assert!(a.returns(120., Hand::Main));
+        a.draw_again(120., Hand::Main);
+        assert!(a.pose(120.1, Hand::Main).at[1] > -0.6);
+    }
+    #[test]
+    fn a_gesture_runs_to_its_end() {
+        let mut a = ready(Kind::Thing);
+        a.pick(-20., Some(1));
+        a.gesture(10., Hand::Main, &clips::WHISTLE);
+        assert_eq!(a.blows(10., Hand::Main), 0.);
+        assert!(!a.swung(14., Hand::Main, 0.2));
+        a.reach(15., Hand::Main);
+        assert_eq!(a.blows(18., Hand::Main), 1.);
+        assert!(walk(&mut a, 10., 40.) < 0.12);
+        assert!(!a.active());
+    }
+    #[test]
+    fn what_is_given_away_leaves_the_hand_when_it_is_stretched_out() {
+        let mut a = ready(Kind::Thing);
+        a.pick(-20., Some(1));
+        a.gesture(10., Hand::Main, &clips::OFFER);
+        assert!(a.gives(12., Hand::Main) && !a.gives(17., Hand::Main));
+        assert!(a.uses_up(17., Hand::Main, Kind::Empty));
+        a.pick(12., Some(2));
+        assert!(!a.gives(13., Hand::Main));
+    }
+    #[test]
+    fn the_last_flare_is_thrown_though_it_is_gone() {
+        for (after, clip) in [(2., &clips::THROW), (30., &clips::TOUCH)] {
+            let mut a = ready(Kind::Thrown);
+            a.uses(20.);
+            a.show(20. + after, Hand::Main, example(Kind::Empty));
+            a.reach(20. + after, Hand::Main);
+            let mode = a.tracks[0].as_ref().unwrap().mode;
+            assert!(matches!(mode, Mode::Move(c, _) if std::ptr::eq(c, clip)));
+        }
+    }
+    #[test]
+    fn a_crystal_stays_up_until_it_falls_silent() {
+        let mut a = ready(Kind::Crystal);
+        a.reach(0., Hand::Main);
+        for t in 1..=100 {
+            let t = f64::from(t);
+            a.charge(t, t < 60. && t % 20. == 5.);
+            a.work(t, false);
+            assert!(walk(&mut a, t, t + 1.) < 0.12);
+            if (20. ..60.).contains(&t) {
+                assert!(a.pose(t + 1., Hand::Main).at[1] > -0.27, "{t}");
+            }
+        }
+        assert!(!a.active());
+        let mut a = ready(Kind::Sword);
+        a.charge(5., true);
+        assert!(!a.active());
     }
     #[test]
     fn a_new_item_comes_up_from_below() {

@@ -224,7 +224,7 @@ struct State {
 struct Shown {
     stack: Option<ItemStack>,
     held: Arc<Held>,
-    /// Drawn here and not by the game or as a meal.
+    /// Drawn here and not by the game, another mod or as a meal.
     ours: bool,
 }
 impl Shown {
@@ -251,6 +251,12 @@ fn swap(
     shown: &mut Option<Shown>,
 ) -> (Shown, bool) {
     let next = Shown::new(host, host.local_held_stack(h.hand));
+    if let Some(old) = shown.as_ref()
+        && old.held.id != next.held.id
+        && actor.gives(now, h.hand)
+    {
+        return (old.clone(), false);
+    }
     let leaves = shown.as_ref().is_some_and(|old| {
         // What the game draws can only come and go when the game says so.
         let waits = !next.ours && !next.is(h.stack);
@@ -303,14 +309,10 @@ pub struct Frame {
     carry: [Place; 2],
     reach: f32,
     /// What to draw, which may differ from what the game has in that hand.
-    stack: Option<ItemStack>,
+    pub stack: Option<ItemStack>,
 }
 
 impl Frame {
-    /// Whether the game has the same item in that hand.
-    pub fn agrees(&self, stack: Option<&ItemStack>) -> bool {
-        self.stack.as_ref().map(|s| s.item()) == stack.map(|s| s.item())
-    }
     /// How far the hand is from its rest, or how far the body alone moves it.
     pub fn shift(&self, body_only: bool) -> V3 {
         let at = if body_only {
@@ -342,15 +344,18 @@ pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
     let mut state = state();
     let State { carry, shown, .. } = state.get_or_insert_default();
     actor::with(SELF, |actor| {
-        if now - actor.drawn > 3. {
-            *shown = [None, None];
-        }
-        actor.drawn = now;
+        let returns = actor.returns(now, h.hand);
         actor.stiff = 1. - physics;
         actor.pick(now, host.local_selected_slot());
         let shown = &mut shown[usize::from(h.hand == Hand::Off)];
+        if returns {
+            *shown = None;
+        }
         let (Shown { stack, held, .. }, away) = swap(host, h, now, actor, shown);
         actor.show(now, h.hand, held.clone());
+        if returns {
+            actor.draw_again(now, h.hand);
+        }
         actor.using(now, using);
         if actor.swung(now, h.hand, h.swing) {
             actor.reach(now, h.hand);

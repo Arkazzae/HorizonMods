@@ -37,7 +37,11 @@ and other tools chop across and then straight down, maces slam, tridents
 and spears jab and bare fists trade punches. Pickaxes, axes and shovels
 each have their own strokes while a block breaks. The tool stays in the
 picture and the camera holds still. Items are drawn and put away when the
-slot changes.
+slot changes, also next to the rods of [Angler](../angler) and the gear of
+[Toys & Gadgets](../toysandgadgets), which those mods draw themselves.
+
+Blocks, saddles, packs and boots are held by the side, so that the hand
+doesn't cover them. Large modelled items shrink until they fit the hand.
 
 A sword lands about a tenth of a second after the click and heavier weapons
 a little later. A blow stops for a moment in its target and jars the hand. Moves flow into each other at the speed the
@@ -107,14 +111,20 @@ remain part of the resource pack.
 ## Feeding and equipment
 
 Use food on a compatible animal in [Friends & Foes](../friendsandfoes)
-or [Snowbound](../snowbound) to extend the hand towards it. Use the same gesture to fit a harness,
-saddle or muskox pack, catch a jellyfish or glowing fish in a water bucket,
-or attach a glowing lure to a boat. A whistle or echo horn lifts to the mouth.
-The hand lowers to place a sled, raptor egg or vine rope and to release a
-bucketed creature. These gestures follow the
-local player in first and third person and share the meal animation toggle.
-They show an attempt. The server still checks ownership, distance and feeding
-cooldowns. No companion mod is required for the vanilla animations.
+or [Snowbound](../snowbound) to hold it out. The food leaves the hand once
+the arm is stretched. The hand also reaches out to catch a jellyfish or
+glowing fish in a water bucket and to attach a glowing lure to a boat. A
+harness, saddle or muskox pack goes on with both hands. A whistle or echo
+horn lifts to the mouth. The hand lowers to place a sled, raptor egg or vine
+rope and to release a bucketed creature.
+
+These gestures follow the local player in first and third person. They need
+both the meal animations and the hands or body turned on. They show an
+attempt. The server still checks ownership, distance and feeding cooldowns.
+
+With [Trailbound](../trailbound) chalk scribbles on the wall, a signal
+rocket is held up to the sky and a crystal stays raised while it charges.
+No companion mod is required for the vanilla animations.
 
 ## Build and test
 

@@ -1,4 +1,3 @@
-use crate::offer::{self, Action};
 use mod_api::*;
 use std::sync::Mutex;
 
@@ -131,52 +130,6 @@ impl Meal {
         }
     }
 }
-fn gesture_hand(
-    host: &dyn ClientHost,
-    e: &mut RenderHandEvent<'_, '_>,
-    g: offer::Gesture,
-    amount: f32,
-) -> Flow {
-    let Some((skin, slim)) = host.local_player_arm_skin() else {
-        return Flow::Continue;
-    };
-    let mut cache = assets();
-    if cache.arms.as_ref().is_none_or(|(s, _)| slim != *s) {
-        cache.arms = arms(host, slim).map(|pair| (slim, pair));
-    }
-    let Some((_, arms)) = &cache.arms else {
-        return Flow::Continue;
-    };
-    let side = if right(host, g.hand) { 1. } else { -1. };
-    let at = g.action.wrist(amount, side);
-    let id = g.stack.item().id(host).to_string();
-    let (lift, size, pitch) = match g.action {
-        Action::Whistle => (0.03, 0.44, 12. - 25. * amount),
-        Action::SetDown => (0.02, 0.45, 12.),
-        Action::Offer if id == "snowbound:dog_food" => (0.04, 0.37, 8.),
-        Action::Offer if id.starts_with("angler:") => (0.065, 0.19, 7.),
-        Action::Offer => (0.065, 0.31, 7.),
-    };
-    let draw = &mut *e.draw;
-    draw.push();
-    draw.translate([at[0], at[1] + lift, at[2] - 0.055]);
-    draw.rotate_about(Y, side * (15. - 12. * amount), ZERO);
-    draw.rotate_about(X, pitch, ZERO);
-    draw.scale([size; 3]);
-    let drawn = draw.item(
-        &g.stack,
-        ItemDisplayContext::None,
-        None,
-        e.render.player_entity_id,
-    );
-    draw.pop();
-    if !drawn {
-        return Flow::Continue;
-    }
-    Wrist::new(at, side).draw(draw, skin, &arms[usize::from(side < 0.)], slim, side);
-    Flow::Cancel
-}
-
 /// Whether the hand shows this item as a meal.
 pub fn known(host: &dyn ClientHost, stack: &ItemStack) -> bool {
     host.setting_bool("meals").unwrap_or(true) && lookup(host, stack).is_some()
@@ -192,14 +145,9 @@ pub fn hand(
         return Flow::Continue;
     }
     let h = &e.render;
+    // A meal that is given away stays in the hand until it is stretched out.
+    let stack = moves.map_or(h.stack, |m| m.stack.as_ref());
     let active = host.local_item_use();
-    if active.is_none()
-        && let Some((g, amount)) = offer::frame(h.partial)
-        && g.hand == h.hand
-        && h.stack.is_none_or(|s| s.item() == g.stack.item())
-    {
-        return gesture_hand(host, e, g, amount);
-    }
     if let Some(u) = active
         && u.hand != h.hand
         && host
@@ -215,14 +163,14 @@ pub fn hand(
     {
         return Flow::Cancel;
     }
-    let Some(meal) = h.stack.and_then(|s| lookup(host, s)) else {
+    let Some(meal) = stack.and_then(|s| lookup(host, s)) else {
         return Flow::Continue;
     };
     let using = active.filter(|u| u.hand == h.hand);
     if using.is_none() && h.swing > 0. && moves.is_none()
         || host
             .local_item_in_use()
-            .is_some_and(|s| Some(s.item()) != h.stack.map(|held| held.item()))
+            .is_some_and(|s| Some(s.item()) != stack.map(|held| held.item()))
     {
         return Flow::Continue;
     }
@@ -343,51 +291,12 @@ fn bend_to(pose: &mut PlayerBodyPose, part: HumanoidPart, bend: f32, amount: f32
     let _ = pose.set_bend(part, axis * left, angle * left + bend * amount);
 }
 
-fn gesture_body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
-    let Some((g, amount)) = offer::frame(e.player.partial) else {
-        return;
-    };
-    if host
-        .local_held_stack(g.hand)
-        .is_some_and(|s| s.item() != g.stack.item())
-    {
-        return;
-    }
-    let side = if right(host, g.hand) { 1. } else { -1. };
-    let part = if side > 0. {
-        HumanoidPart::RightArm
-    } else {
-        HumanoidPart::LeftArm
-    };
-    let (Some(mut arm), Some(head)) = (e.pose.get(part), e.pose.get(HumanoidPart::Head)) else {
-        return;
-    };
-    let slim = host.local_player_arm_skin().is_some_and(|(_, slim)| slim);
-    let target = match g.action {
-        Action::Whistle => {
-            let [x, y, z] = mouth(head);
-            [x - side - arm.x, y + 0.6 - arm.y, z - 1. - arm.z]
-        }
-        Action::SetDown => [side * 1.5, 6.5, -8.],
-        Action::Offer => {
-            let (sin, cos) = head.x_rot.clamp(-0.4, 1.1).sin_cos();
-            [side * 2.7, 1. + 9. * sin, -9. * cos]
-        }
-    };
-    let [pitch, yaw, bend] = reach(target, side, slim, [5., 3.]);
-    arm.x_rot += (pitch - arm.x_rot) * amount;
-    arm.y_rot += (yaw - arm.y_rot) * amount;
-    arm.z_rot *= 1. - amount;
-    let _ = e.pose.set(part, arm);
-    bend_to(e.pose, part, bend, amount);
-}
-
 pub fn body(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     if !e.who.local || !host.setting_bool("meals").unwrap_or(true) {
         return;
     }
     let Some(u) = host.local_item_use() else {
-        return gesture_body(host, e);
+        return;
     };
     let Some(meal) = host
         .local_item_in_use()

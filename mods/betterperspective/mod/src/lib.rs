@@ -62,7 +62,6 @@ impl Hooks for Perspective {
     }
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
         client_config::init(host, ID, settings);
-        offer::tick();
         actor::tick(host, ATTACKING.swap(false, Relaxed));
         camera::tick(host);
     }
@@ -165,8 +164,7 @@ impl Hooks for Perspective {
     #[listener(priority = -100)]
     fn render_hand(&self, host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         let frame = hands::frame(host, e.render);
-        let agrees = frame.as_ref().is_none_or(|f| f.agrees(e.render.stack));
-        if agrees && meals::hand(host, e, frame.as_ref()) == Flow::Cancel {
+        if meals::hand(host, e, frame.as_ref()) == Flow::Cancel {
             return Flow::Cancel;
         }
         frame.map_or(Flow::Continue, |f| hands::draw(host, e, &f))
@@ -216,7 +214,6 @@ impl Hooks for Perspective {
         host: &mut dyn ClientHost,
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
-        offer::clear();
         actor::clear();
         hands::clear();
         camera::stop(host)

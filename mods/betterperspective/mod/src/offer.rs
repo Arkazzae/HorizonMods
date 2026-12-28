@@ -1,57 +1,8 @@
-// Short, local-only gestures. The animal's mod owns the interaction and
+// Which clicks start a gesture. The animal's mod owns the interaction and the
 // inventory. In particular a visible offer does not mean food was accepted.
+use crate::actor::{self, SELF};
+use crate::clips::{self, Clip};
 use mod_api::*;
-use std::sync::Mutex;
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Action {
-    Offer,
-    Whistle,
-    SetDown,
-}
-
-impl Action {
-    fn duration(self) -> u8 {
-        match self {
-            Self::Whistle => 15,
-            Self::Offer | Self::SetDown => 10,
-        }
-    }
-
-    fn amount(self, tick: f32) -> f32 {
-        let t = tick / f32::from(self.duration());
-        let ease = |q: f32| {
-            let f = q.clamp(0., 1.);
-            f * f * (3. - 2. * f)
-        };
-        ease(t / 0.4) * ease((1. - t) / 0.32)
-    }
-
-    // The camera is aligned to the crosshair. Stay inside normal arm reach
-    // even if the player clicked at the far end of the interaction range.
-    pub fn wrist(self, amount: f32, side: f32) -> [f32; 3] {
-        let start = [0.36, -0.46, -0.69];
-        let end = match self {
-            Self::Offer => [0.14, -0.19, -0.91],
-            Self::Whistle => [0.045, -0.2, -0.4],
-            Self::SetDown => [0.19, -0.5, -0.91],
-        };
-        let mut at = std::array::from_fn(|i| start[i] + (end[i] - start[i]) * amount);
-        at[0] *= side;
-        at[1] += 0.045 * (amount * std::f32::consts::PI).sin();
-        at
-    }
-}
-
-#[derive(Clone)]
-pub struct Gesture {
-    pub hand: Hand,
-    pub stack: ItemStack,
-    pub action: Action,
-    tick: u8,
-}
-
-static GESTURE: Mutex<Option<Gesture>> = Mutex::new(None);
 
 fn offered(target: &str, item: &str) -> bool {
     match target {
@@ -107,17 +58,18 @@ fn offered(target: &str, item: &str) -> bool {
     }
 }
 
-fn begin(action: Action, hand: Hand, stack: ItemStack) {
-    let mut slot = GESTURE.lock().unwrap();
-    // The engine may repeat a click while Use is down.
-    if slot.is_none() {
-        *slot = Some(Gesture {
-            hand,
-            stack,
-            action,
-            tick: 0,
-        });
+/// Saddles and packs are laid on, food is held out.
+fn gives(item: &str) -> &'static Clip {
+    let worn = ["_saddle", "_harness", "_pack"];
+    if worn.iter().any(|tail| item.ends_with(tail)) {
+        &clips::FIT
+    } else {
+        &clips::OFFER
     }
+}
+
+fn begin(hand: Hand, clip: &'static Clip) {
+    actor::with(SELF, |a| a.gesture(actor::now(0.), hand, clip));
 }
 
 // Read the ordinary client ray before an animal can consume the click.
@@ -137,10 +89,11 @@ pub fn interact(host: &dyn ClientHost) -> bool {
         if hand == Hand::Off && target.starts_with("snowbound:") {
             continue;
         }
-        if let Some(stack) = host.local_held_stack(hand)
-            && offered(&target, &stack.item().id(host).to_string())
-        {
-            begin(Action::Offer, hand, stack);
+        let item = host
+            .local_held_stack(hand)
+            .map(|stack| stack.item().id(host).to_string());
+        if let Some(item) = item.filter(|item| offered(&target, item)) {
+            begin(hand, gives(&item));
             return true;
         }
     }
@@ -151,14 +104,14 @@ pub fn item(host: &dyn ClientHost, e: &RightClickItemEvent<'_>) {
     if !host.setting_bool("meals").unwrap_or(true) {
         return;
     }
-    let action = match e.click.stack.item().id(host).to_string().as_str() {
+    let clip = match e.click.stack.item().id(host).to_string().as_str() {
         "snowbound:dog_whistle" | "friendsandfoes:keeper_whistle" | "friendsandfoes:echo_horn" => {
-            Action::Whistle
+            &clips::WHISTLE
         }
-        "snowbound:sled" | "snowbound:dog_sled" => Action::SetDown,
+        "snowbound:sled" | "snowbound:dog_sled" => &clips::SET_DOWN,
         _ => return,
     };
-    begin(action, e.click.hand, e.click.stack.clone());
+    begin(e.click.hand, clip);
 }
 
 pub fn place(host: &dyn ClientHost, event: &RightClickBlockEvent<'_>) {
@@ -175,28 +128,8 @@ pub fn place(host: &dyn ClientHost, event: &RightClickBlockEvent<'_>) {
             | "friendsandfoes:jellyfish_bucket"
             | "angler:glow_fish_bucket"
     ) {
-        begin(Action::SetDown, event.click.hand, stack.clone());
+        begin(event.click.hand, &clips::SET_DOWN);
     }
-}
-
-pub fn clear() {
-    *GESTURE.lock().unwrap() = None;
-}
-
-pub fn tick() {
-    let mut slot = GESTURE.lock().unwrap();
-    if let Some(g) = &mut *slot {
-        g.tick += 1;
-        if g.tick >= g.action.duration() {
-            *slot = None;
-        }
-    }
-}
-
-pub fn frame(partial: f32) -> Option<(Gesture, f32)> {
-    let g = GESTURE.lock().unwrap().clone()?;
-    let amount = g.action.amount(f32::from(g.tick) + partial);
-    Some((g, amount))
 }
 
 #[cfg(test)]
@@ -232,18 +165,14 @@ mod tests {
         }
     }
     #[test]
-    fn gestures_return_to_rest_with_mirrored_hands() {
-        for action in [Action::Offer, Action::Whistle, Action::SetDown] {
-            let duration = f32::from(action.duration());
-            assert_eq!(action.amount(0.), 0.);
-            assert_eq!(action.amount(duration), 0.);
-            assert_eq!(action.amount(duration * 0.5), 1.);
-            for i in 0..=100 {
-                let t = action.amount(duration * i as f32 / 100.);
-                let [x, y, z] = action.wrist(t, 1.);
-                assert_eq!([-x, y, z], action.wrist(t, -1.));
-                assert!(x > 0. && y < 0. && z >= -1.);
-            }
+    fn saddles_take_both_hands_and_food_one() {
+        for item in [
+            "snowbound:night_saddle",
+            "snowbound:dog_harness",
+            "friendsandfoes:muskox_pack",
+        ] {
+            assert!(std::ptr::eq(gives(item), &clips::FIT), "{item}");
         }
+        assert!(std::ptr::eq(gives("minecraft:cod"), &clips::OFFER));
     }
 }

@@ -306,20 +306,17 @@ pub fn pose(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     actor::with(id, |a| {
         // The game poses the body in first person too, where the hands say what
         // they show: a stack that is put away stays in them for a moment.
-        let seen = !e.who.local || now - a.drawn > 2.;
-        if seen {
-            if e.who.local {
-                a.pick(now, host.local_selected_slot());
-            }
-            for (hand, stack) in [Hand::Main, Hand::Off].into_iter().zip(&stacks) {
+        for (i, stack) in stacks.iter().enumerate() {
+            if !e.who.local || now - a.drawn[i] > 2. {
+                let hand = [Hand::Main, Hand::Off][i];
                 a.show(now, hand, kind::held(host, stack.as_ref()));
             }
-            if e.who.local {
-                a.using(now, crate::hands::using(host, e.player.partial));
-            }
         }
-        let Some(vanilla) = parts(e.pose) else { return };
-        a.follow_swing(now, e.who.local, vanilla[1].y_rot);
+        if e.who.local {
+            a.using(now, crate::hands::using(host, e.player.partial));
+        }
+        let Some(given) = given(e.pose) else { return };
+        a.follow_swing(now, e.who.local, given.game[1].y_rot);
         let sprints = entity.is_sprinting(host);
         let climbs = e.who.local
             && host
@@ -356,7 +353,7 @@ pub fn pose(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
             left,
             body_yaw: e.player.body_yaw,
         };
-        act(a, now, &moves, vanilla, e.pose);
+        act(a, now, &moves, &given, e.pose);
     });
 }
 
@@ -378,17 +375,43 @@ fn rows(host: &dyn ClientHost, rider: EntityRef) -> Option<f32> {
     (named && drives()).then(speed)
 }
 
-/// The parts as the game posed them, or none when another mod or an emote
-/// has the body.
-fn parts(pose: &PlayerBodyPose) -> Option<[PartPose; 6]> {
-    if PARTS.iter().any(|p| pose.is_set(*p)) || pose.root().is_some() {
+/// What the game and other mods have made of the body so far.
+struct Given {
+    game: [PartPose; 6],
+    /// Another mod holds something with the arms.
+    arms: bool,
+    /// How far skates and the like move the legs down.
+    legs: f32,
+}
+
+/// None when another mod or an emote has the whole body.
+fn given(pose: &PlayerBodyPose) -> Option<Given> {
+    let [head, body, right_arm, left_arm, legs @ ..] = PARTS;
+    if pose.root().is_some() || pose.is_set(head) || pose.is_set(body) {
         return None;
     }
-    let mut all = [PartPose::ZERO; 6];
-    for (slot, part) in all.iter_mut().zip(PARTS) {
+    let mut game = [PartPose::ZERO; 6];
+    for (slot, part) in game.iter_mut().zip(PARTS) {
         *slot = pose.vanilla(part)?;
     }
-    Some(all)
+    let mut moved = 0.;
+    for (leg, was) in legs.into_iter().zip(&game[4..]) {
+        let is = pose.get(leg)?;
+        let turned = [
+            is.x_rot - was.x_rot,
+            is.y_rot - was.y_rot,
+            is.z_rot - was.z_rot,
+        ];
+        if length(turned) > 1e-3 || pose.is_bent(leg) {
+            return None;
+        }
+        moved = is.y - was.y;
+    }
+    Some(Given {
+        game,
+        arms: pose.is_set(right_arm) || pose.is_set(left_arm),
+        legs: moved,
+    })
 }
 
 struct Moves {
@@ -553,8 +576,8 @@ impl Actor {
     }
 }
 
-fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut PlayerBodyPose) {
-    let [head, body, right_arm, left_arm, right_leg, left_leg] = vanilla;
+fn act(a: &mut Actor, now: f64, m: &Moves, given: &Given, pose: &mut PlayerBodyPose) {
+    let [head, body, right_arm, left_arm, right_leg, left_leg] = given.game;
     let sits = m.sits([&right_leg, &left_leg]);
     let lies = if sits || m.glides {
         Some(0.)
@@ -604,8 +627,10 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
     let (sin, cos) = m.phase.sin_cos();
     let breath = (m.age * 0.067).sin();
     let deed = g.arms[0];
-    let lunge = clips[0].lunge * deed;
-    let land = g.land.at.clamp(0., 1.);
+    // Arms that hold something of another mod only fit a chest that stands still.
+    let free = f32::from(!given.arms);
+    let lunge = clips[0].lunge * deed * free;
+    let land = g.land.at.clamp(0., 1.) * free;
     let up = (g.rise * 2.2).clamp(-1., 1.) * air;
 
     // The legs, the right one first.
@@ -659,6 +684,19 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
         let trail = Limb::new([0.08 + 0.035 * flutter, 0., side * 0.05], 0.14);
         *leg = leg.mix(&trail, g.glide);
     }
+    if given.arms {
+        let upright = !sits && flat < 0.01 && body.x_rot < 0.3;
+        for (leg, part) in legs.iter().zip(&PARTS[4..]).filter(|_| upright) {
+            if let Some(at) = pose.get(*part) {
+                place(pose, *part, [at.x, at.y, at.z], leg);
+            }
+        }
+        let mut part = head;
+        part.y_rot += g.look[0];
+        part.x_rot += g.look[1];
+        let _ = pose.set(HumanoidPart::Head, part);
+        return;
+    }
     // A runner is in the air between two steps.
     let down =
         sink(&legs) * (1. - air) * (1. - 0.45 * run * s) + 0.6 * s * run * (2. * m.phase).cos();
@@ -698,7 +736,7 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
             (&legs[0], HumanoidPart::RightLeg, -1.9),
             (&legs[1], HumanoidPart::LeftLeg, 1.9),
         ] {
-            place(pose, part, [x, 12., 0.], leg);
+            place(pose, part, [x, 12. + given.legs, 0.], leg);
         }
     }
 
@@ -805,6 +843,13 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
                 arm = arm.mix(&blow, deed * near);
             }
         }
+        let blows = a.blows(now, [Hand::Main, Hand::Off][part]);
+        if blows > 0. {
+            let [x, y, z] = Turn::part([head.x_rot, head.y_rot, 0.]).apply([0., -1.2, -5.]);
+            let lips = add(carried(ZERO), [x - own * 0.6, y, z]);
+            let whistle = reach(-own, sub(lips, shoulder), Y);
+            arm = arm.mix(&whistle, blows);
+        }
         if part == 0 {
             // The lower end of the handle, for the other hand.
             let grip = add(shoulder, arm.end(UPPER, FORE));
@@ -878,12 +923,12 @@ mod tests {
             for i in 0..80 {
                 let phase = i as f32 * 0.17;
                 let mut pose = standing(phase, speed);
-                let all = parts(&pose).unwrap();
+                let all = given(&pose).unwrap();
                 act(
                     &mut a,
                     100. + f64::from(i),
                     &walking(phase, speed, sprints),
-                    all,
+                    &all,
                     &mut pose,
                 );
                 let low = feet(&pose).into_iter().fold(f32::MIN, f32::max);
@@ -985,12 +1030,48 @@ mod tests {
         let legs = [HumanoidPart::RightLeg, HumanoidPart::LeftLeg];
         for (angle, rides) in [(-PI * 0.45, true), (-0.9, false)] {
             let mut pose = standing(0., 0.);
-            let mut all = parts(&pose).unwrap();
-            [all[4].x_rot, all[5].x_rot] = [angle; 2];
+            let mut all = given(&pose).unwrap();
+            [all.game[4].x_rot, all.game[5].x_rot] = [angle; 2];
             let mut a = Actor::default();
-            act(&mut a, 50., &walking(0., 0., false), all, &mut pose);
+            act(&mut a, 50., &walking(0., 0., false), &all, &mut pose);
             assert!(legs.iter().all(|p| !pose.is_set(*p)));
             assert_eq!(pose.is_set(HumanoidPart::RightArm), rides);
+        }
+    }
+    #[test]
+    fn arms_of_another_mod_stay_while_the_legs_run() {
+        let mut pose = standing(0.4, 1.);
+        let mut arm = pose.get(HumanoidPart::RightArm).unwrap();
+        arm.x_rot = -1.3;
+        let _ = pose.set(HumanoidPart::RightArm, arm);
+        let all = given(&pose).unwrap();
+        assert!(all.arms);
+        let mut a = Actor::default();
+        act(&mut a, 50., &walking(0.4, 1., true), &all, &mut pose);
+        assert_eq!(pose.get(HumanoidPart::RightArm).unwrap().x_rot, -1.3);
+        assert!(!pose.is_set(HumanoidPart::Body) && pose.root().is_none());
+        assert!(pose.is_bent(HumanoidPart::RightLeg));
+    }
+    #[test]
+    fn skates_lift_the_legs_and_an_emote_keeps_them() {
+        for (turns, ours) in [(0., true), (0.4, false)] {
+            let mut pose = standing(0.4, 1.);
+            for leg in [HumanoidPart::RightLeg, HumanoidPart::LeftLeg] {
+                let mut p = pose.get(leg).unwrap();
+                (p.y, p.x_rot) = (p.y - 2., p.x_rot + turns);
+                let _ = pose.set(leg, p);
+            }
+            let all = given(&pose);
+            assert_eq!(all.is_some(), ours);
+            let Some(all) = all else { continue };
+            act(
+                &mut Actor::default(),
+                50.,
+                &walking(0.4, 1., true),
+                &all,
+                &mut pose,
+            );
+            assert_eq!(pose.get(HumanoidPart::RightLeg).unwrap().y, 10.);
         }
     }
 }

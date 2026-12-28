@@ -26,9 +26,15 @@ pub enum Kind {
     Thrown,
     /// Hangs from the fist instead of standing in it.
     Lantern,
+    Chalk,
+    /// Shot into the sky out of the hand.
+    Rocket,
+    /// Held up while it gathers its power.
+    Crystal,
     Shield,
     Spyglass,
     Brush,
+    /// Also saddles, packs and whatever else is too large for a fist.
     Block,
     Thing,
     /// The game or another mod draws it best: maps, and shields of other mods.
@@ -53,6 +59,7 @@ fn named(id: &str) -> Kind {
         | "experience_bottle" | "splash_potion" | "lingering_potion" | "wind_charge" => {
             return Thrown;
         }
+        _ if id.starts_with("angler:") && ends("rod") => return Rod,
         _ => {}
     }
     [
@@ -70,10 +77,25 @@ fn named(id: &str) -> Kind {
         ("shears", Shears),
         ("shield", Own),
         ("bucket", Bucket),
+        ("flare", Thrown),
+        ("frost_charge", Thrown),
+        ("signal_rocket", Rocket),
+        ("chalk", Chalk),
+        ("return_crystal", Crystal),
+        ("meeting_crystal", Crystal),
     ]
     .into_iter()
     .find_map(|(tail, kind)| ends(tail).then_some(kind))
     .unwrap_or(Thing)
+}
+
+/// Things that are carried by their side, as a block is, if they are modelled.
+fn bulky(id: &str) -> bool {
+    [
+        "saddle", "harness", "pack", "boots", "skates", "sled", "_fur",
+    ]
+    .iter()
+    .any(|tail| id.ends_with(tail))
 }
 
 /// Where a model puts itself in one hand.
@@ -91,11 +113,33 @@ struct Look {
     /// A sprite with a little depth instead of a modelled shape.
     flat: bool,
     handheld: bool,
-    /// The middle of the underside of a modelled shape, its height and its
-    /// narrower width, in texels.
+    /// The middle of the underside of a modelled shape and its size, in texels.
     base: V3,
-    height: f32,
-    width: f32,
+    size: V3,
+}
+impl Look {
+    /// The narrower side of a modelled shape, seen from above.
+    fn width(&self) -> f32 {
+        self.size[0].min(self.size[2])
+    }
+    /// A sign or a button: a block that is no wider than a plank from one side.
+    fn thin(&self) -> bool {
+        self.width() < 0.4 * self.size[0].max(self.size[2])
+    }
+    /// A tool modelled as thick as cardboard, along the diagonal of a sprite.
+    fn cut_out(&self, kind: Kind) -> bool {
+        let [x, y, z] = self.size;
+        let tool = matches!(kind, Sword | Axe | Mace | Pickaxe | Shovel | Hoe);
+        !self.flat && tool && z <= 3. && x.min(y) >= 12.
+    }
+    /// How far a modelled shape has to shrink to leave the hand and the view free.
+    fn fit(&self, room: f32) -> f32 {
+        let scale = times(self.sides[0].scale, 1. / 16.);
+        let wide = (self.size[0] * scale[0]).max(self.size[2] * scale[2]);
+        let high = self.size[1] * scale[1];
+        let large = (wide * high).sqrt().max(0.85 * wide.max(high));
+        (room / large.max(1e-3)).min(1.)
+    }
 }
 impl Display {
     const NONE: Self = Self {
@@ -221,8 +265,7 @@ fn look_at(id: &str, read: &dyn Fn(&str) -> Option<Value>) -> Option<Look> {
         flat: false,
         handheld: false,
         base: [8., 0., 8.],
-        height: 16.,
-        width: 16.,
+        size: [16.; 3],
     };
     let (mut shown, mut shaped) = ([None; 2], false);
     for _ in 0..12 {
@@ -253,8 +296,7 @@ fn look_at(id: &str, read: &dyn Fn(&str) -> Option<Value>) -> Option<Look> {
             }
             if !boxes.is_empty() {
                 look.base = [(low[0] + high[0]) / 2., low[1], (low[2] + high[2]) / 2.];
-                look.height = high[1] - low[1];
-                look.width = (high[0] - low[0]).min(high[2] - low[2]);
+                look.size = sub(high, low);
             }
         }
         match json.get("parent").and_then(Value::as_str) {
@@ -358,12 +400,13 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         ),
     };
     // Sprites are laid along the pose. A modelled shape keeps the angle its author gave it.
-    let natural = !(look.flat || matches!(kind, Trident | Empty | Lantern | Shield));
-    if natural && kind == Block {
+    let cut_out = look.cut_out(kind);
+    let natural = !(look.flat || cut_out || matches!(kind, Trident | Empty | Lantern | Shield));
+    if natural && kind == Block && !look.thin() {
         // Held by its side, or the block would hide the hand.
         let scale = look.sides[0].scale[0] / 16.;
-        let out = 0.5 * look.width * scale;
-        let low = look.base[1] + (0.5 * look.height).min(4.);
+        let out = 0.5 * look.width() * scale;
+        let low = look.base[1] + (0.5 * look.size[1]).min(4.);
         let grip = |side: &Display, x: f32| {
             let middle = side.point([look.base[0], low, look.base[2]]);
             add(middle, [x * out, 0., 0.5 * out])
@@ -376,7 +419,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         let [right, left] = &look.sides;
         let mounts = [(right, 1.), (left, -1.)].map(|(side, x)| Mount {
             grip: grip(side, x),
-            size: 1.,
+            size: look.fit(0.40),
             frame: Turn::NONE,
             natural,
         });
@@ -386,7 +429,9 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
     let size = match kind {
         Shield => 0.62,
         Bucket | Igniter | Shears => 0.85,
-        Thrown | Thing if look.flat && !look.handheld => 0.72,
+        Thrown | Thing | Chalk | Rocket | Crystal if look.flat && !look.handheld => 0.72,
+        // As long as the game's own tools.
+        _ if cut_out => 0.68 / look.sides[0].scale[0],
         _ => 1.,
     };
     if natural {
@@ -397,7 +442,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         rest.at[1] = rest.at[1].clamp(-0.62, -0.30);
         let mounts = look.sides.map(|side| Mount {
             grip: side.point(look.base),
-            size,
+            size: size * look.fit(if kind == Thrown { 0.24 } else { 0.34 }),
             frame: Turn::NONE,
             natural,
         });
@@ -423,8 +468,7 @@ fn plain() -> Look {
         flat: true,
         handheld: false,
         base: [8., 0., 8.],
-        height: 16.,
-        width: 16.,
+        size: [16.; 3],
     }
 }
 
@@ -463,7 +507,7 @@ pub fn held(host: &dyn ClientHost, stack: Option<&ItemStack>) -> Arc<Held> {
         None => Empty,
         Some(stack) => match named(&id) {
             Thing if look.flat && id.ends_with("lantern") => Lantern,
-            Thing if !look.flat && host.item_block(stack.item()).is_some() => Block,
+            Thing if !look.flat && (bulky(&id) || host.item_block(stack.item()).is_some()) => Block,
             kind => kind,
         },
     };
@@ -524,6 +568,9 @@ impl Kind {
             Thrown => &clips::THROW,
             Bucket => &clips::POUR,
             Igniter | Shears => &clips::STRIKE,
+            Chalk => &clips::SCRIBBLE,
+            Rocket => &clips::SIGNAL,
+            Crystal => &clips::OFFER,
             _ => &clips::PLACE,
         }
     }
@@ -593,6 +640,12 @@ pub(crate) mod tests {
             ("minecraft:powder_snow_bucket", Bucket),
             ("minecraft:filled_map", Own),
             ("angler:fishing_rod", Rod),
+            ("angler:cork_rod", Rod),
+            ("minecraft:blaze_rod", Thing),
+            ("trailbound:red_flare", Thrown),
+            ("trailbound:glow_chalk", Chalk),
+            ("trailbound:blue_signal_rocket", Rocket),
+            ("minecraft:ice", Thing),
         ] {
             assert_eq!(named(id), kind, "{id}");
         }
@@ -605,7 +658,7 @@ pub(crate) mod tests {
         assert_eq!(axe.sides[1].turn, [0., 90., -25.]);
         let drum = look_at("toys:drum", &pack).unwrap();
         assert!(!drum.flat && !drum.handheld);
-        assert_eq!(drum.base, [6., 2., 8.]);
+        assert_eq!((drum.base, drum.size), ([6., 2., 8.], [8., 7., 6.]));
         assert!(look_at("toys:missing", &pack).is_none());
     }
     #[test]
@@ -630,5 +683,43 @@ pub(crate) mod tests {
         let (_, angle) = mount.turn(&rest, &rest).axis();
         assert!(angle < 1e-3);
         assert!(rest.at[1] >= -0.62);
+    }
+    fn shape(size: V3, scale: f32) -> Look {
+        let side = Display {
+            scale: [scale; 3],
+            ..Display::NONE
+        };
+        Look {
+            sides: [side; 2],
+            flat: false,
+            handheld: false,
+            base: [8., 0., 8.],
+            size,
+        }
+    }
+    #[test]
+    fn large_shapes_shrink_and_small_ones_stay() {
+        assert_eq!(shape([4., 6., 4.], 0.5).fit(0.38), 1.);
+        let look = shape([16., 16., 16.], 0.6);
+        assert!((look.fit(0.38) * 0.6 - 0.38).abs() < 1e-3);
+        let ([mount, _], _) = hold(Thing, &look);
+        assert_eq!(mount.size, look.fit(0.34));
+    }
+    #[test]
+    fn a_tool_of_cardboard_is_held_like_a_sprite() {
+        let look = shape([14., 14., 2.5], 1.);
+        assert!(look.cut_out(Pickaxe) && !look.cut_out(Thing));
+        assert!(!shape([14., 14., 6.], 1.).cut_out(Pickaxe));
+        let ([mount, _], rest) = hold(Pickaxe, &look);
+        assert!(!mount.natural && (mount.size - 0.68).abs() < 1e-5);
+        let tip = mount
+            .turn(&rest, &rest)
+            .apply(look.sides[0].way([1., 1., 0.]));
+        assert!(dot(tip, rest.tip) > 0.999);
+    }
+    #[test]
+    fn signs_stand_in_the_fist_and_blocks_beside_it() {
+        assert!(shape([16., 12., 2.], 0.4).thin());
+        assert!(!shape([16., 16., 16.], 0.4).thin());
     }
 }
