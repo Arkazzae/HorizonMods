@@ -1,6 +1,8 @@
+use crate::server_activity::fallen;
 use crate::{MOD_ID, nbt, realm};
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, Holder, LevelRef, PlayerRef, ServerHost, Tag, Text,
+    AttachmentCodec, AttachmentType, Compound, Flow, Holder, LevelRef, LivingDeathEvent, LivingRef,
+    PlayerRef, ServerHost, Tag, Text,
 };
 use mod_api::{RuntimeGenerator, RuntimeLevel, RuntimeLevelError};
 use std::sync::Mutex;
@@ -84,7 +86,111 @@ struct Arrival {
 static WAITING: Mutex<Vec<Arrival>> = Mutex::new(Vec::new());
 static LOGIN: Mutex<Vec<u128>> = Mutex::new(Vec::new());
 
+/// A death that waits until its player is home. Nobody else may enter a
+/// private valley, so whatever fell there would be out of reach for good.
+struct Doom {
+    who: u128,
+    cause: &'static str,
+    waited: u8,
+}
+static DOOMED: Mutex<Vec<Doom>> = Mutex::new(Vec::new());
+/// Ticks for the way home, and for the blow that waits there.
+const TRAVELS: u8 = 40;
+const LANDS: u8 = 200;
+
+fn doomed(who: u128) -> Option<u8> {
+    let list = DOOMED.lock().unwrap();
+    list.iter().find(|d| d.who == who).map(|d| d.waited)
+}
+
+/// The attacker stays behind, so its blow would arrive without a name.
+fn cause_at_home(damage: &str) -> &'static str {
+    match damage {
+        "minecraft:generic_kill" => "minecraft:generic_kill",
+        _ => "minecraft:generic",
+    }
+}
+
+/// Belongs to `living_death`. A player changes level only after the tick, so
+/// the death is held back here and `finish` lets it happen at home.
+pub fn dies(host: &mut dyn ServerHost, e: &LivingDeathEvent<'_>) -> Flow {
+    if e.kind != "minecraft:player" {
+        return Flow::Continue;
+    }
+    let Some(p) = host
+        .players()
+        .server_players()
+        .into_iter()
+        .find(|p| p.entity().id() == e.entity)
+    else {
+        return Flow::Continue;
+    };
+    let who = p.uuid();
+    let own = p
+        .entity()
+        .level(host)
+        .and_then(|l| l.dimension().id(host))
+        .is_some_and(|id| realm::owner(&id) == Some(who));
+    let waited = doomed(who);
+    if !own
+        || read(host, p).is_none()
+        || waited.is_some_and(|n| n >= TRAVELS)
+        || !LivingRef::new(p.entity()).set_health(host, 1.)
+    {
+        return Flow::Continue;
+    }
+    if waited.is_none() {
+        DOOMED.lock().unwrap().push(Doom {
+            who,
+            cause: cause_at_home(e.source.damage_type),
+            waited: 0,
+        });
+    }
+    Flow::Cancel
+}
+
+fn finish(host: &mut dyn ServerHost) {
+    // Not in the loop's head, which would keep the lock while blows land.
+    let list = std::mem::take(&mut *DOOMED.lock().unwrap());
+    for mut doom in list {
+        let Some(p) = host.player(doom.who) else {
+            // Leaving the game does not call it off.
+            doom.waited = 0;
+            DOOMED.lock().unwrap().push(doom);
+            continue;
+        };
+        let e = p.entity();
+        let inside = e
+            .level(host)
+            .and_then(|l| l.dimension().id(host))
+            .is_some_and(|id| realm::is_realm(&id));
+        if inside && doom.waited == 0 {
+            crate::hunt::stop(host, p);
+            if home(host, p) {
+                doom.waited = 1;
+            } else {
+                doom.waited = TRAVELS;
+            }
+        } else if inside && doom.waited < TRAVELS {
+            doom.waited += 1;
+        } else {
+            // `dies` has to see that this one may no longer be put off.
+            doom.waited = doom.waited.saturating_add(1).max(TRAVELS);
+            let (who, cause, waited) = (doom.who, doom.cause, doom.waited);
+            DOOMED.lock().unwrap().push(doom);
+            let hit = e.hurt(host, cause, f32::MAX, None, None) == Some(true);
+            // A blow does not reach somebody who is still arriving.
+            if hit || e.is_alive(host) != Some(true) || fallen(host, who) || waited >= LANDS {
+                DOOMED.lock().unwrap().retain(|d| d.who != who);
+            }
+            continue;
+        }
+        DOOMED.lock().unwrap().push(doom);
+    }
+}
+
 pub fn reset() {
+    DOOMED.lock().unwrap().clear();
     WAITING.lock().unwrap().clear();
     LOGIN.lock().unwrap().clear();
 }
@@ -122,6 +228,7 @@ fn failed(host: &mut dyn ServerHost, p: PlayerRef, t: &Ticket) {
 }
 
 pub fn service(host: &mut dyn ServerHost) {
+    finish(host);
     // After a restart a saved runtime level may not be open when the player joins.
     for who in std::mem::take(&mut *LOGIN.lock().unwrap()) {
         if let Some(p) = host.player(who)
@@ -146,6 +253,9 @@ pub fn service(host: &mut dyn ServerHost) {
         };
         let e = p.entity();
         if e.is_alive(host) != Some(true) {
+            continue;
+        }
+        if job.ticket.end.is_none() && fallen(host, job.who) {
             continue;
         }
         // A first entry may be queued for several ticks. Do not pull a player
@@ -241,9 +351,10 @@ pub fn enter(host: &mut dyn ServerHost, p: PlayerRef, valley: bool, captured: Op
     });
 }
 
-pub fn leave(host: &mut dyn ServerHost, p: PlayerRef) {
+/// Sends a player from the realm to where they were taken.
+fn home(host: &mut dyn ServerHost, p: PlayerRef) -> bool {
     WAITING.lock().unwrap().retain(|a| a.who != p.uuid());
-    let Some(t) = read(host, p) else { return };
+    let Some(t) = read(host, p) else { return false };
     let e = p.entity();
     if !e
         .level(host)
@@ -251,12 +362,19 @@ pub fn leave(host: &mut dyn ServerHost, p: PlayerRef) {
         .as_deref()
         .is_some_and(realm::is_realm)
     {
-        return;
+        return false;
     }
     e.reset_fall_distance(host);
-    if e.teleport_to_level(host, &t.dimension, t.home, None) {
+    if !e.teleport_to_level(host, &t.dimension, t.home, None) {
+        return false;
+    }
+    crate::dread::moment(host, p, None, 0);
+    true
+}
+
+pub fn leave(host: &mut dyn ServerHost, p: PlayerRef) {
+    if home(host, p) {
         crate::hunt::rest(host, p, 2);
-        crate::dread::moment(host, p, None, 0);
         let _ = p.action_bar(host, Text::translate("heknockstwice.back", vec![]));
     }
 }
@@ -330,6 +448,14 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef, id: &str) {
             continue;
         }
         occupied = true;
+        if doomed(p.uuid()).is_some() {
+            continue;
+        }
+        // Lifeline caught the fall first. Here nobody could help them up.
+        if fallen(host, p.uuid()) {
+            leave(host, p);
+            continue;
+        }
         let Some(mut t) = read(host, p) else {
             // A foreign login or respawn must never share the owner's level.
             recover(host, p);
@@ -482,6 +608,13 @@ fn recover(host: &mut dyn ServerHost, p: PlayerRef) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_the_end_of_the_clock_is_past_help_at_home() {
+        assert_eq!(cause_at_home("minecraft:generic_kill"), "minecraft:generic_kill");
+        for cause in ["minecraft:mob_attack", "minecraft:fall", "minecraft:out_of_world"] {
+            assert_eq!(cause_at_home(cause), "minecraft:generic");
+        }
+    }
     #[test]
     fn last_tick() {
         assert_eq!(seconds(LIMIT, 0), 420);

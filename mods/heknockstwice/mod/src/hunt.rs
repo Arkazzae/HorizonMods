@@ -17,6 +17,7 @@ use crate::{
     claws::Claws,
     escape,
     mob_models::{self, Crossing},
+    server_activity::fallen,
 };
 use mod_api::{Compound, EntityRef, LevelRef, LivingRef, PlayerRef, ServerHost, Tag};
 use std::sync::Mutex;
@@ -148,6 +149,9 @@ fn window(host: &dyn ServerHost, l: LevelRef, [x, y, z]: Point, view: Point) -> 
 
 pub fn start(host: &mut dyn ServerHost, p: PlayerRef, action: &str, manual: bool) -> bool {
     let player = p.entity();
+    if fallen(host, p.uuid()) {
+        return false;
+    }
     let Some(l) = player.level(host) else {
         return false;
     };
@@ -329,6 +333,8 @@ fn advance(
     now: i64,
 ) -> bool {
     let player = p.entity();
+    // Whoever Lifeline keeps on the ground must stay within reach of a friend.
+    let down = fallen(host, p.uuid());
     let Some(at) = e.position(host) else {
         return false;
     };
@@ -345,7 +351,8 @@ fn advance(
         let heading = carry.heading;
         let wait = if h.postman { 55 } else { 24 };
         if step <= wait + 16
-            && (player.level(host) != Some(l)
+            && (down
+                || player.level(host) != Some(l)
                 || player.is_alive(host) != Some(true)
                 || p.is_creative(host) != Some(false)
                 || p.is_spectator(host) != Some(false)
@@ -397,7 +404,8 @@ fn advance(
         }
         return step < wait + 46;
     }
-    if dist > 70.
+    if down
+        || dist > 70.
         || player.level(host) != Some(l)
         || player.is_alive(host) != Some(true)
         || p.is_spectator(host) == Some(true)

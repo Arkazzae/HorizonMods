@@ -6,6 +6,7 @@ mod inferno;
 mod mob_models;
 mod nbt;
 mod realm;
+pub mod server_activity;
 mod suspended;
 mod tear;
 mod visions;
@@ -46,6 +47,9 @@ impl Hooks for HeKnocksTwice {
     }
     fn player_logged_in(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         escape::reconnect(e.player);
+    }
+    fn living_death(&self, host: &mut dyn ServerHost, e: &mut LivingDeathEvent<'_>) -> Flow {
+        escape::dies(host, e)
     }
     fn player_changed_dimension(
         &self,

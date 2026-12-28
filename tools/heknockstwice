@@ -6,6 +6,7 @@ case ${1:-pack} in
   test|pack) ;;
   *) echo "usage: tools/heknockstwice [test|pack]" >&2; exit 2 ;;
 esac
+cp shared/server_activity.rs mods/heknockstwice/mod/src/
 cd mods/heknockstwice/mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/heknockstwice.hmod

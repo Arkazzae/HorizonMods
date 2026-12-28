@@ -4,7 +4,7 @@
 
 At night, listen for two knocks. Sometimes the Postman just stands at the window, smiling. Walk past him and only his head follows you. He can also stop to watch in the open, climb a pillar and crawl across the ceiling. The Sack swallows you where you stand. Both take you into the same realm.
 
-The clock starts when you enter the first room. Follow the scratches through three rooms, cross the flooded road beneath the floating obelisk and step through the white doorway beyond the tunnel. You have **seven minutes** for the whole trip. The timer belongs to the player and survives a reload. Time advances in game ticks while the world runs. At zero, a player in Survival dies. A player in Creative or Spectator returns home.
+The clock starts when you enter the first room. Follow the scratches through three rooms, cross the flooded road beneath the floating obelisk and step through the white doorway beyond the tunnel. You have **seven minutes** for the whole trip. The timer belongs to the player and survives a reload. Time advances in game ticks while the world runs. At zero, a player in Survival is thrown back to where the trip began and dies there, so nothing they carried stays behind. A player in Creative or Spectator returns home.
 
 ## Install
 
@@ -58,7 +58,7 @@ The clock runs across all three rooms and the valley. Entering the valley early 
 | 3:00 to 1:00 | Nine silhouettes descend toward the water. Hunts can start every 49 seconds. |
 | Last minute | The eclipse grows and cracks spread across the obelisk. The Postman can rush you every 25 seconds without his usual hesitation. |
 
-While another encounter is running, the next scheduled hunt is skipped. A clear hit hurts you and the hunter disappears. The clock keeps running.
+While another encounter is running, the next scheduled hunt is skipped. A clear hit hurts you and the hunter disappears. The clock keeps running. A fatal hit sends you home before it lands. With [Lifeline](../lifeline) installed you arrive on the ground, where friends can help you up. Nothing hunts or carries off a player who is already down.
 
 At the end of the tunnel, the Postman can be waiting beside the road even during the quiet period. His head follows you while he leans forward and smiles. He gives you seven ticks after you pass him, then runs up behind you. The white doorway always takes you home.
 
