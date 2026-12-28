@@ -86,24 +86,6 @@ the native code during installation.
 2. Copy the selected `.hmod` files from `dist/` into the instance's `horizon-native-mods` folder.
 3. Enable the mods in the launcher, build native mods and start the game. Rebuild native mods after replacing an archive.
 
-### Upgrading from the Christmas builds
-
-Back up the world before replacing these mods. The new packages use different
-registry IDs. Existing blocks, items, entities and their inventories do not
-migrate automatically. Keep the original world with its matching builds and
-try the new packages in a fresh world first.
-
-| Old namespace | New namespace | New archive |
-| --- | --- | --- |
-| `christmasdecor:` | `furnitureanddecor:` | `furnitureanddecor.hmod` |
-| `christmasfestivities:` | `foodandfestivities:` | `foodandfestivities.hmod` |
-| `christmasfriends:` | `friendsandfoes:` | `friendsandfoes.hmod` |
-
-Remove the old archives from the test instance. Install the matching new
-versions on the host and all clients. If you use Better Perspective, update
-it on each client so it recognizes the new IDs. Update commands and data
-packs that reference the old namespaces.
-
 ## Settings
 
 For [Essentials](mods/essentials), open `/essentials admin` in the world.
