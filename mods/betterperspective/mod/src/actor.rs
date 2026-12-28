@@ -6,6 +6,7 @@ use crate::kind::{Held, Kind};
 use crate::math::*;
 use mod_api::*;
 use std::collections::HashMap;
+use std::f32::consts::PI;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -42,7 +43,8 @@ impl Using {
     pub fn takes_both(&self) -> bool {
         matches!(self.animation, UseAnimation::Bow | UseAnimation::Crossbow)
     }
-    fn pose(&self, rest: &Pose) -> Option<Pose> {
+    fn pose(&self, held: &Held) -> Option<Pose> {
+        let rest = &held.rest;
         let t = self.ticks;
         let shake = |from: f32| {
             if t > from {
@@ -63,10 +65,11 @@ impl Using {
             }
             UseAnimation::Crossbow => {
                 let pull = (t / self.total.max(1.)).min(1.);
-                let at = [0.46, -0.42 - 0.03 * pull, -0.80];
-                let tip = unit([-0.80, 0.02, -0.60], Z);
-                let string = add(at, times(tip, 0.34 - 0.26 * pull));
-                Pose::new(at, tip, [0.10, -0.98, -0.16]).off(add(string, [-0.03, 0.02, 0.]))
+                // Its back turns to the eye, so that the string is seen to come back.
+                let at = [0.47, -0.34 - 0.03 * pull, -0.86];
+                let tip = unit([-0.74, -0.06, -0.67], Z);
+                let string = add(at, times(tip, 0.36 - 0.24 * pull));
+                Pose::new(at, tip, [0.05, -0.80, -0.60]).off(add(string, [-0.05, -0.10, 0.06]))
             }
             UseAnimation::Trident => Pose::new(
                 [0.56, -0.10 + shake(10.), -0.74 + 0.12 * arrive(10.)],
@@ -76,9 +79,23 @@ impl Using {
             UseAnimation::Spear => {
                 let bob = 0.006 * (t * 0.9).sin();
                 Pose::new(
-                    [0.42, -0.34 + bob, -0.80 - 0.10 * arrive(8.)],
-                    [-0.16, 0.10, -0.98],
-                    [0., -0.99, -0.10],
+                    [0.44, -0.36 + bob, -0.80 - 0.10 * arrive(8.)],
+                    [-0.22, 0.20, -0.95],
+                    [0., -0.98, -0.20],
+                )
+            }
+            // The board fills the lower half of the view and leaves the crosshair free.
+            UseAnimation::Block if held.kind == Kind::Shield => Pose::new(
+                [0.18, -0.49, -0.66],
+                [-0.06, 0.93, -0.36],
+                [-0.08, -0.36, -0.93],
+            ),
+            UseAnimation::Brush => {
+                let (sin, cos) = (t / 10. * 2. * PI).sin_cos();
+                Pose::new(
+                    [0.24 + 0.13 * sin, -0.36 - 0.02 * cos.abs(), -0.94],
+                    unit([-0.10 - 0.42 * cos, 0.34, -0.90], Z),
+                    [-0.95, 0., 0.10],
                 )
             }
             UseAnimation::Block => Pose::new(
@@ -117,13 +134,19 @@ struct Track {
     last: Pose,
     /// The progress of the game's own swing when it was last looked at.
     swing: f32,
+    /// For how many ticks the blow sticks in what it hit.
+    bite: f32,
 }
+/// When a blow lands, as a part of its clip.
+const CONTACT: f32 = 0.3;
+
 impl Track {
     fn start(&mut self, now: f64, mode: Mode, join: f32) {
         self.from = self.last;
         self.mode = mode;
         self.since = now;
         self.join = join;
+        self.bite = 0.;
     }
     fn play(&mut self, now: f64, clip: &'static Clip, pace: f32) {
         self.start(now, Mode::Move(clip, clip.ticks * pace), clip.join)
@@ -132,20 +155,25 @@ impl Track {
     fn busy(&self, now: f64, part: f32) -> bool {
         matches!(self.mode, Mode::Move(clip, ticks)
             if !std::ptr::eq(clip, &clips::DRAW) && !std::ptr::eq(clip, &clips::INSPECT)
-                && now - self.since < f64::from(ticks * part))
+                && now - self.since < f64::from(ticks * part + self.bite))
+    }
+    /// The time in a clip, which nearly stands still while the blow bites.
+    fn clock(&self, t: f32, ticks: f32) -> f32 {
+        let stuck = (t - CONTACT * ticks).clamp(0., self.bite);
+        t - 0.88 * stuck
     }
     fn pose(&mut self, now: f64, rest: &Pose, using: Option<&Using>) -> Pose {
         let mut t = (now - self.since) as f32;
         if let Mode::Move(_, ticks) = self.mode
-            && t >= ticks
+            && self.clock(t, ticks) >= ticks
         {
             (self.mode, self.join, t) = (Mode::Rest, 0., 0.);
         }
         let aim = match self.mode {
             Mode::Rest => *rest,
-            Mode::Move(clip, ticks) => clip.sample(t / ticks, rest),
+            Mode::Move(clip, ticks) => clip.sample(self.clock(t, ticks) / ticks, rest),
             Mode::Work(clip) => clip.sample(t / clip.ticks, rest),
-            Mode::Hold(_) => using.and_then(|u| u.pose(rest)).unwrap_or(self.last),
+            Mode::Hold(_) => using.and_then(|u| u.pose(&self.held)).unwrap_or(self.last),
         };
         self.last = if t < self.join {
             self.from.mix(&aim, ease(t, 0., self.join))
@@ -153,6 +181,33 @@ impl Track {
             aim
         };
         self.last
+    }
+}
+
+/// What knocks the hands and the chest about: shots, blows and hits taken.
+#[derive(Default)]
+pub struct Jolt {
+    at: f64,
+    /// To the right, up and towards the player.
+    recoil: [Spring; 3],
+    /// Along the x and z of the world.
+    shove: [Spring; 2],
+}
+impl Jolt {
+    fn step(&mut self, now: f64) {
+        let ticks = (now - self.at).clamp(0., 3.) as f32;
+        self.at = now;
+        for spring in self.recoil.iter_mut().chain(&mut self.shove) {
+            spring.step(0., 0.5, 0.7, ticks);
+        }
+    }
+    /// The way it moves someone who faces `yaw`: to the right, up and back.
+    pub fn felt(&mut self, now: f64, yaw: f32) -> V3 {
+        self.step(now);
+        let [right, up, back] = [0, 1, 2].map(|i| self.recoil[i].at);
+        let [x, z] = [0, 1].map(|i| self.shove[i].at);
+        let (sin, cos) = yaw.to_radians().sin_cos();
+        [right - x * cos - z * sin, up, back + x * sin - z * cos]
     }
 }
 
@@ -174,6 +229,14 @@ pub struct Actor {
     /// How far a mace is raised for the blow at the end of a fall.
     pub raise: f32,
     pub gait: Gait,
+    pub jolt: Jolt,
+    /// The slot in the main hand, if known, and when it was last changed.
+    slot: Option<u8>,
+    picked: f64,
+    /// When the hands of the first person were last drawn.
+    pub drawn: f64,
+    /// When each hand last used something, to the end if it takes time.
+    released: [f64; 2],
 }
 
 fn index(hand: Hand) -> usize {
@@ -181,20 +244,50 @@ fn index(hand: Hand) -> usize {
 }
 
 impl Actor {
+    /// Tells the actor which slot the main hand holds.
+    pub fn pick(&mut self, now: f64, slot: Option<u8>) {
+        if self.slot != slot {
+            (self.slot, self.picked) = (slot, now);
+        }
+    }
+    /// The player clicked to use what a hand holds, which may turn into something else.
+    pub fn uses(&mut self, now: f64) {
+        self.released = [now; 2];
+    }
+    /// Whether a hand turns what it holds into `kind` by using it, as with a
+    /// bucket that is poured out, and goes on with its move.
+    pub fn uses_up(&self, now: f64, hand: Hand, kind: Kind) -> bool {
+        let i = index(hand);
+        let Some(track) = &self.tracks[i] else {
+            return false;
+        };
+        let kept = hand == Hand::Off || self.slot.is_some() && now - self.picked > 8.;
+        let last = kind == Kind::Empty;
+        match track.mode {
+            Mode::Hold(_) => kept || last,
+            Mode::Move(clip, _) if std::ptr::eq(clip, track.held.kind.using()) => {
+                (kept || last || kind == track.held.kind) && track.busy(now, 0.9)
+            }
+            Mode::Move(..) => last && track.busy(now, 0.7),
+            _ => kept && now - self.released[i] < 8.,
+        }
+    }
     /// Tells the actor what a hand shows. A new item is drawn into the hand.
     pub fn show(&mut self, now: f64, hand: Hand, held: Arc<Held>) {
         self.seen = now;
+        let goes_on = self.uses_up(now, hand, held.kind);
         let track = &mut self.tracks[index(hand)];
         match track {
             Some(t) if Arc::ptr_eq(&t.held, &held) => {}
             Some(t) => {
-                // A move goes on when it spends the last of a stack.
-                let spent = held.kind == Kind::Empty && t.busy(now, 0.7);
                 let same = t.held.id == held.id;
+                let shot = same && t.held.rest.off != clips::AWAY && held.rest.off == clips::AWAY;
                 t.held = held;
-                if same {
+                if shot {
+                    t.play(now, &clips::RECOIL, 1.);
+                } else if same {
                     t.start(now, Mode::Rest, 4.);
-                } else if !spent {
+                } else if !goes_on {
                     t.play(now, &clips::DRAW, 1.);
                     t.from = clips::DRAW.sample(0., &t.held.rest);
                 }
@@ -208,6 +301,7 @@ impl Actor {
                     last: held.rest,
                     held,
                     swing: 0.,
+                    bite: 0.,
                 })
             }
         }
@@ -231,13 +325,19 @@ impl Actor {
                 continue;
             };
             let animation = using
-                .filter(|u| u.hand == hand && u.pose(&track.held.rest).is_some())
+                .filter(|u| u.hand == hand && u.pose(&track.held).is_some())
                 .map(|u| u.animation);
+            if matches!(track.mode, Mode::Hold(_)) && animation.is_none() {
+                self.released[index(hand)] = now;
+            }
             match (track.mode, animation) {
                 (Mode::Hold(old), Some(new)) if old == new => {}
                 (_, Some(new)) => track.start(now, Mode::Hold(new), 4.),
                 (Mode::Hold(UseAnimation::Trident), None) if now - track.since > 9. => {
                     track.play(now, &clips::THROW, 1.)
+                }
+                (Mode::Hold(UseAnimation::Bow), None) if now - track.since > 3. => {
+                    track.play(now, &clips::LOOSE, 1.)
                 }
                 (Mode::Hold(_), None) => track.start(now, Mode::Rest, 4.),
                 _ => {}
@@ -274,6 +374,40 @@ impl Actor {
             self.fought = Some(now);
         }
         track.play(now, clip, (0.8 * delay / clip.ticks).clamp(0.8, 1.25));
+    }
+    /// The blow that just started hits something. The heavier it is, the longer it sticks.
+    pub fn connect(&mut self, now: f64) {
+        let weight = match self.kind(Hand::Main) {
+            Kind::Mace => 2.6,
+            Kind::Axe => 2.2,
+            Kind::Empty => 1.,
+            _ => 1.5,
+        };
+        if let Some(track) = &mut self.tracks[0]
+            && now - self.struck < 1.
+            && matches!(track.mode, Mode::Move(..))
+        {
+            track.bite = weight;
+        }
+    }
+    /// The player is hit by something that comes along `way` in the world.
+    pub fn hurt(&mut self, now: f64, way: Option<[f32; 2]>) {
+        self.jolt.step(now);
+        self.jolt.recoil[1].speed -= 0.05;
+        match way {
+            Some(way) => {
+                for (spring, by) in self.jolt.shove.iter_mut().zip(way) {
+                    spring.speed += 0.11 * by;
+                }
+            }
+            None => self.jolt.recoil[2].speed += 0.04,
+        }
+    }
+    /// A raised shield stops a blow.
+    pub fn block(&mut self, now: f64) {
+        self.jolt.step(now);
+        self.jolt.recoil[1].speed -= 0.05;
+        self.jolt.recoil[2].speed += 0.22;
     }
     /// The button is held on a block with a weapon: a blow whenever it is ready again.
     pub fn press(&mut self, now: f64, delay: f32) {
@@ -411,6 +545,7 @@ pub fn tick(host: &mut dyn ClientHost, attacking: bool) {
     {
         actors.retain(|id, a| *id == SELF || now - a.seen < 200.);
     }
+    blocked(host, now);
     let at_block = matches!(host.crosshair_target(), Some(CrosshairTarget::Block { .. }));
     let attacking = attacking && host.local_item_use().is_none();
     let delay = host.local_attack_strength_delay().unwrap_or(12.);
@@ -428,6 +563,57 @@ pub fn tick(host: &mut dyn ClientHost, attacking: bool) {
         with(SELF, |a| a.inspect(now));
     }
 }
+/// What the game plays when a shield stops a blow, and where.
+static BLOCKED: Mutex<Option<V3>> = Mutex::new(None);
+
+pub fn heard(sound: &SoundPlay) {
+    if sound.identifier.ends_with("item.shield.block") {
+        let at = sound.position.map(|v| v as f32);
+        *BLOCKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(at);
+    }
+}
+fn blocked(host: &dyn ClientHost, now: f64) {
+    let Some(at) = BLOCKED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take()
+    else {
+        return;
+    };
+    let near = host
+        .local_player()
+        .and_then(|p| p.entity().position(host))
+        .is_some_and(|p| length(sub(p.map(|v| v as f32), at)) < 2.);
+    if near {
+        with(SELF, |a| {
+            if a.using.is_some_and(|u| u.animation == UseAnimation::Block) {
+                a.block(now)
+            }
+        })
+    }
+}
+/// The server tells of a blow to a player.
+pub fn hit(host: &dyn ClientHost, e: &ClientLivingHurtEvent) {
+    let id = e.entity.id();
+    let own = host.local_player().map(|p| p.entity().id()) == Some(id);
+    let id = if own { SELF } else { id };
+    let at = |e: EntityRef| e.position(host);
+    let way = e
+        .direct_entity
+        .or(e.causing_entity)
+        .and_then(|from| Some((at(from)?, at(e.entity)?)))
+        .map(|(from, to)| {
+            let [x, _, z] = unit(
+                [(to[0] - from[0]) as f32, 0., (to[2] - from[2]) as f32],
+                ZERO,
+            );
+            [x, z]
+        });
+    if let Some(a) = actors().as_mut().and_then(|all| all.get_mut(&id)) {
+        a.hurt(now(0.), way);
+    }
+}
+
 /// This player clicked to attack. On a block a tool starts to work at once,
 /// also when that breaks the block. A weapon cuts.
 pub fn strike(host: &dyn ClientHost) {
@@ -570,8 +756,72 @@ mod tests {
         a.using(20., Some(using(20.)));
         assert!(a.pose(20., Hand::Main).off[2] > early + 0.1);
         a.using(21., None);
-        assert!(walk(&mut a, 21., 30.) < 0.12);
-        assert_eq!(a.pose(30., Hand::Main).off, clips::AWAY);
+        assert!(walk(&mut a, 21., 33.) < 0.12);
+        assert_eq!(a.pose(33., Hand::Main).off, clips::AWAY);
+    }
+    #[test]
+    fn a_thrown_trident_leaves_the_hand_in_its_move() {
+        let mut a = ready(Kind::Trident);
+        let using = Using {
+            hand: Hand::Main,
+            animation: UseAnimation::Trident,
+            ticks: 12.,
+            total: 72000.,
+        };
+        a.using(0., Some(using));
+        a.pose(12., Hand::Main);
+        a.using(12., None);
+        assert!(a.uses_up(13., Hand::Main, Kind::Empty));
+        a.show(13., Hand::Main, example(Kind::Empty));
+        assert!(walk(&mut a, 13., 25.) < 0.12);
+    }
+    #[test]
+    fn a_bucket_is_poured_out_unless_another_slot_is_picked() {
+        for picks in [false, true] {
+            let mut a = ready(Kind::Bucket);
+            a.pick(0., Some(1));
+            a.reach(20., Hand::Main);
+            if picks {
+                a.pick(21., Some(2));
+            }
+            assert_eq!(a.uses_up(22., Hand::Main, Kind::Thing), !picks);
+        }
+    }
+    #[test]
+    fn a_blow_that_connects_sticks_and_then_goes_on() {
+        let mut ends = [0.; 2];
+        for (end, connects) in ends.iter_mut().zip([false, true]) {
+            let mut a = ready(Kind::Axe);
+            a.attack(0., 20., false, false);
+            if connects {
+                a.connect(0.);
+            }
+            assert!(walk(&mut a, 0., 60.) < 0.12);
+            a.attack(100., 20., false, false);
+            if connects {
+                a.connect(100.);
+            }
+            while a.active() {
+                *end += 0.1;
+                a.pose(100. + *end, Hand::Main);
+            }
+        }
+        assert!((ends[1] - ends[0] - 0.88 * 2.2).abs() < 0.3, "{ends:?}");
+    }
+    #[test]
+    fn a_blow_from_the_north_pushes_south_whoever_looks_where() {
+        // Yaw 0 looks south, 180 north and 90 west.
+        for (yaw, way) in [
+            (0., [0., 0., -1.]),
+            (180., [0., 0., 1.]),
+            (90., [-1., 0., 0.]),
+        ] {
+            let mut a = ready(Kind::Empty);
+            a.hurt(10., Some([0., 1.]));
+            let mut felt = a.jolt.felt(11., yaw);
+            felt[1] = 0.;
+            assert!(dot(unit(felt, Y), way) > 0.99, "{yaw}: {felt:?}");
+        }
     }
     #[test]
     fn a_new_item_comes_up_from_below() {

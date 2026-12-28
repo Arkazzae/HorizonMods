@@ -26,9 +26,12 @@ pub enum Kind {
     Thrown,
     /// Hangs from the fist instead of standing in it.
     Lantern,
+    Shield,
+    Spyglass,
+    Brush,
     Block,
     Thing,
-    /// The game or another mod draws it best: maps, shields, spyglasses and brushes.
+    /// The game or another mod draws it best: maps, and shields of other mods.
     Own,
 }
 use Kind::*;
@@ -40,7 +43,10 @@ fn named(id: &str) -> Kind {
             .is_some_and(|rest| rest.is_empty() || rest.ends_with('_'))
     };
     match name {
-        "filled_map" | "spyglass" | "brush" => return Own,
+        "filled_map" => return Own,
+        "spyglass" => return Spyglass,
+        "brush" => return Brush,
+        "shield" if id == "minecraft:shield" => return Shield,
         "warped_fungus_on_a_stick" | "carrot_on_a_stick" => return Rod,
         "flint_and_steel" => return Igniter,
         "snowball" | "egg" | "brown_egg" | "blue_egg" | "ender_pearl" | "ender_eye"
@@ -85,8 +91,11 @@ struct Look {
     /// A sprite with a little depth instead of a modelled shape.
     flat: bool,
     handheld: bool,
-    /// The middle of the underside of a modelled shape, in texels.
+    /// The middle of the underside of a modelled shape, its height and its
+    /// narrower width, in texels.
     base: V3,
+    height: f32,
+    width: f32,
 }
 impl Display {
     const NONE: Self = Self {
@@ -125,6 +134,8 @@ impl Display {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mount {
     pub grip: V3,
+    /// How large the item is next to what the game makes of it.
+    pub size: f32,
     frame: Turn,
     /// Holds the item the way its own model asks for.
     natural: bool,
@@ -210,6 +221,8 @@ fn look_at(id: &str, read: &dyn Fn(&str) -> Option<Value>) -> Option<Look> {
         flat: false,
         handheld: false,
         base: [8., 0., 8.],
+        height: 16.,
+        width: 16.,
     };
     let (mut shown, mut shaped) = ([None; 2], false);
     for _ in 0..12 {
@@ -240,6 +253,8 @@ fn look_at(id: &str, read: &dyn Fn(&str) -> Option<Value>) -> Option<Look> {
             }
             if !boxes.is_empty() {
                 look.base = [(low[0] + high[0]) / 2., low[1], (low[2] + high[2]) / 2.];
+                look.height = high[1] - low[1];
+                look.width = (high[0] - low[0]).min(high[2] - low[2]);
             }
         }
         match json.get("parent").and_then(Value::as_str) {
@@ -275,6 +290,9 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         Spear => ([10., 6., 8.], [-1., 1., 0.], [1., 1., 0.]),
         Trident => ([0., -13., 0.], [0., 1., 0.], [-1., 0., 0.]),
         Shears => ([5., 5., 8.], [1., 1., 0.], [-1., 1., 0.]),
+        Brush => ([3.4, 3.4, 8.], [1., 1., 0.], [-1., 1., 0.]),
+        // Drawn from a corner, with the handle behind the board.
+        Shield => ([0., 0., -3.], [0., 1., 0.], [0., 0., 1.]),
         _ if look.handheld => ([3.6, 3.6, 8.], [1., 1., 0.], [-1., 1., 0.]),
         _ => ([8., 2.6, 8.], [0., 1., 0.], [-1., 0., 0.]),
     };
@@ -318,6 +336,16 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
             [-0.55, -0.60, -0.58],
         ),
         Lantern => Pose::new([0.54, -0.21, -0.94], Y, [0., 0., -1.]),
+        Brush => Pose::new(
+            [0.53, -0.48, -0.86],
+            [0.22, 0.90, -0.38],
+            [-0.60, -0.18, -0.78],
+        ),
+        Shield => Pose::new(
+            [0.60, -0.56, -0.74],
+            [0.16, 0.97, -0.18],
+            [0.42, 0.10, -0.90],
+        ),
         _ if look.handheld => Pose::new(
             [0.53, -0.49, -0.92],
             [0.42, 0.88, -0.22],
@@ -330,7 +358,37 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         ),
     };
     // Sprites are laid along the pose. A modelled shape keeps the angle its author gave it.
-    let natural = !(look.flat || matches!(kind, Trident | Empty | Lantern));
+    let natural = !(look.flat || matches!(kind, Trident | Empty | Lantern | Shield));
+    if natural && kind == Block {
+        // Held by its side, or the block would hide the hand.
+        let scale = look.sides[0].scale[0] / 16.;
+        let out = 0.5 * look.width * scale;
+        let low = look.base[1] + (0.5 * look.height).min(4.);
+        let grip = |side: &Display, x: f32| {
+            let middle = side.point([look.base[0], low, look.base[2]]);
+            add(middle, [x * out, 0., 0.5 * out])
+        };
+        let rest = Pose::new(
+            add(grip(&look.sides[0], 1.), [0.45, -0.40, -0.88]),
+            rest.tip,
+            rest.edge,
+        );
+        let [right, left] = &look.sides;
+        let mounts = [(right, 1.), (left, -1.)].map(|(side, x)| Mount {
+            grip: grip(side, x),
+            size: 1.,
+            frame: Turn::NONE,
+            natural,
+        });
+        return (mounts, rest);
+    }
+    // Next to a fist a snowball as wide as a sword is long looks like a toy.
+    let size = match kind {
+        Shield => 0.62,
+        Bucket | Igniter | Shears => 0.85,
+        Thrown | Thing if look.flat && !look.handheld => 0.72,
+        _ => 1.,
+    };
     if natural {
         let mut rest = rest;
         rest.at = add(VANILLA, look.sides[0].point(look.base));
@@ -339,6 +397,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         rest.at[1] = rest.at[1].clamp(-0.62, -0.30);
         let mounts = look.sides.map(|side| Mount {
             grip: side.point(look.base),
+            size,
             frame: Turn::NONE,
             natural,
         });
@@ -346,6 +405,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
     }
     let mounts = look.sides.map(|side| Mount {
         grip: side.point(grip),
+        size,
         frame: Turn::frame(side.way(tip), side.way(edge)),
         natural,
     });
@@ -363,6 +423,8 @@ fn plain() -> Look {
         flat: true,
         handheld: false,
         base: [8., 0., 8.],
+        height: 16.,
+        width: 16.,
     }
 }
 
@@ -469,7 +531,7 @@ impl Kind {
     pub fn weight(self) -> f32 {
         match self {
             Empty => 0.35,
-            Mace => 1.5,
+            Mace | Shield => 1.5,
             Axe | Trident => 1.2,
             Sword | Pickaxe | Shovel | Hoe | Spear | Crossbow => 1.,
             Block | Bucket | Lantern => 0.8,

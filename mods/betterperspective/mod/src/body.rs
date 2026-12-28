@@ -30,6 +30,18 @@ pub struct Gait {
     rise: f32,
     height: Option<f64>,
     climbed: f32,
+    /// How far it lies on its front, to swim or to crawl, and what the game says of it.
+    prone: f32,
+    lies: f32,
+    crawl: f32,
+    glide: f32,
+    /// How far a swimmer is in a stroke and a rower in a pull of the oars.
+    stroke: f32,
+    /// How much each hand holds an oar, the main one first.
+    row: [f32; 2],
+    rowed: f32,
+    /// The highest speed of the boat a short while ago.
+    swift: f32,
     /// For how long it has been neither rising nor falling.
     level: f32,
     /// How far the head turns from where the game has it, to follow the camera.
@@ -48,6 +60,9 @@ pub struct Gait {
 fn follow(value: &mut f32, target: f32, rate: f32, ticks: f32) {
     *value += (target - *value) * (1. - (-rate * ticks).exp());
 }
+
+/// How fast the game turns an oar.
+const OAR: f32 = PI / 8.;
 
 /// A limb: how its upper half turns, and the hinge in its middle.
 #[derive(Clone, Copy)]
@@ -95,6 +110,35 @@ fn reach(side: f32, to: V3, tip: V3) -> Limb {
     }
 }
 
+/// Bends an arm until the fist is at `to`, with the elbow towards `out`.
+fn fold(to: V3, out: V3) -> Limb {
+    let far = length(to).clamp(1.2, UPPER + FORE - 0.1);
+    let way = unit(to, Y);
+    let along = (UPPER * UPPER - FORE * FORE + far * far) / (2. * far);
+    let high = (UPPER * UPPER - along * along).max(0.).sqrt();
+    let out = unit(sub(out, times(way, dot(out, way))), X);
+    let upper = unit(add(times(way, along), times(out, high)), Y);
+    let fore = unit(sub(times(way, far), times(upper, UPPER)), way);
+    let bend = dot(upper, fore).clamp(-1., 1.).acos();
+    let back = unit(sub(times(upper, dot(fore, upper)), fore), out);
+    Limb {
+        turn: Turn::onto(cross(upper, back), upper, back),
+        hinge: Turn::about(X, -bend),
+    }
+}
+
+/// Where a rower holds an oar, `time` into its circle. The boat's oars turn like
+/// this around a pin on the rail; `side` is 1 on the left, where x is positive.
+fn oar(side: f32, time: f32) -> V3 {
+    let swing = |shift: f32| 0.5 + 0.5 * (shift - time).sin();
+    let dip = lerp(-PI / 3., -0.262, swing(0.));
+    let sweep = lerp(-PI / 4., PI / 4., swing(1.));
+    let shaft = Turn::part([dip, sweep, PI / 16.]);
+    // The boat's model is a little larger than the player's and points along x.
+    let [x, y, z] = times(shaft.apply([0., 1., -4.7]), 1.067);
+    [side * (9.6 + z), 5.2 + y, -3.2 - x]
+}
+
 /// A point of the first-person view, in reach of the model's arms.
 fn seen(p: V3, pitch: f32) -> V3 {
     let p = [-p[0] * 11.5, 1.5 - p[1] * 13., p[2] * 9.];
@@ -104,6 +148,23 @@ fn seen(p: V3, pitch: f32) -> V3 {
 }
 fn seen_way(v: V3, pitch: f32) -> V3 {
     Turn::about(X, pitch * 0.55).apply([-v[0], -v[1], v[2]])
+}
+/// What a body needs to turn the view of its player into its own space.
+#[derive(Clone, Copy)]
+struct Eyes {
+    pitch: f32,
+    /// How far the body lies on its front, where ahead is up along the spine.
+    flat: f32,
+}
+impl Eyes {
+    fn point(&self, p: V3) -> V3 {
+        let lying = [-p[0] * 11.5, 1.5 + p[2] * 11., p[1] * 11.];
+        mix(seen(p, self.pitch), lying, self.flat)
+    }
+    fn way(&self, v: V3) -> V3 {
+        let lying = [-v[0], v[2], v[1]];
+        unit(mix(seen_way(v, self.pitch), lying, self.flat), Y)
+    }
 }
 
 /// Close to the eye a raised tool stays in the picture. Seen from outside the
@@ -124,6 +185,46 @@ fn step(phase: f32, speed: f32, run: f32) -> Limb {
     let knee = speed * (0.14 + lift * lerp(0.85, 1.65, run));
     let swing = phase.cos() * lerp(0.62, 0.95, run) - 0.10;
     Limb::new([speed * swing - 0.38 * knee, 0., 0.], knee)
+}
+
+/// An arm of a swimmer. At zero it reaches ahead, then it pulls down and back
+/// and comes over the water again with the elbow high.
+fn crawl_arm(own: f32, phase: f32) -> Limb {
+    let over = (-phase.sin()).max(0.);
+    let pull = phase.sin().max(0.);
+    Limb::new(
+        [
+            phase - 0.35 * phase.sin() - PI + 0.10,
+            0.,
+            own * (0.10 + 0.30 * over + 0.12 * pull),
+        ],
+        -0.12 - 1.45 * over - 0.30 * pull,
+    )
+}
+/// An arm of someone who drags themselves along the ground, seen from its
+/// shoulder. The hand lies ahead at zero, holds on while the body passes it and
+/// comes forward low over the ground.
+fn creep_arm(own: f32, phase: f32) -> Limb {
+    let (sin, cos) = phase.sin_cos();
+    let to = [
+        -own * (1.9 - 0.5 * cos),
+        -4.6 - 3.6 * cos,
+        -2.4 + 1.6 * (-sin).max(0.),
+    ];
+    fold(to, [-own, 0.35, 0.25])
+}
+/// The leg on the same side. Its knee comes up beside the hip, flat on the
+/// ground, while the hand across from it reaches out.
+fn creep_leg(own: f32, phase: f32) -> Limb {
+    let up = 0.5 - 0.5 * phase.cos();
+    Limb::new(
+        [
+            0.04 - 0.08 * up,
+            own * 1.35 * ease(up, 0., 0.6),
+            own * (0.07 + 0.80 * up),
+        ],
+        0.08 + 1.35 * up,
+    )
 }
 
 /// How far the hips come down so that the lower foot stands on the ground.
@@ -199,11 +300,19 @@ pub fn pose(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     };
     let left = entity.main_arm(host) == Some(MainHand::Left);
     actor::with(id, |a| {
-        for (hand, stack) in [Hand::Main, Hand::Off].into_iter().zip(&stacks) {
-            a.show(now, hand, kind::held(host, stack.as_ref()));
-        }
-        if e.who.local {
-            a.using(now, crate::hands::using(host, e.player.partial));
+        // The game poses the body in first person too, where the hands say what
+        // they show: a stack that is put away stays in them for a moment.
+        let seen = !e.who.local || now - a.drawn > 2.;
+        if seen {
+            if e.who.local {
+                a.pick(now, host.local_selected_slot());
+            }
+            for (hand, stack) in [Hand::Main, Hand::Off].into_iter().zip(&stacks) {
+                a.show(now, hand, kind::held(host, stack.as_ref()));
+            }
+            if e.who.local {
+                a.using(now, crate::hands::using(host, e.player.partial));
+            }
         }
         let Some(vanilla) = parts(e.pose) else { return };
         a.follow_swing(now, e.who.local, vanilla[1].y_rot);
@@ -213,16 +322,25 @@ pub fn pose(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
                 .living(entity)
                 .is_some_and(|l| l.is_climbing(host) == Some(true));
         let height = entity.position_at(host, e.player.partial);
+        let grounded = if e.who.local {
+            host.local_is_on_ground()
+        } else {
+            e.player.on_ground
+        };
         let moves = Moves {
+            place: e.player.walk_position,
             phase: e.player.walk_position * PACE,
             speed: e.player.walk_speed.min(1.),
             sprints: sprints.unwrap_or(e.player.walk_speed > 0.95),
-            grounded: if e.who.local {
-                host.local_is_on_ground()
-            } else {
-                e.player.on_ground
-            },
+            grounded,
             climbs,
+            glides: e.who.local && host.local_is_fall_flying(),
+            dry: if e.who.local {
+                entity.is_in_water(host) == Some(false)
+            } else {
+                grounded
+            },
+            rows: rows(host, entity),
             height: height.map(|[_, y, _]| y),
             age: e.player.age,
             pitch: e.player.pitch.to_radians(),
@@ -232,9 +350,28 @@ pub fn pose(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
                 None
             },
             left,
+            body_yaw: e.player.body_yaw,
         };
         act(a, now, &moves, vanilla, e.pose);
     });
+}
+
+/// How fast the boat goes that an entity steers.
+fn rows(host: &dyn ClientHost, rider: EntityRef) -> Option<f32> {
+    let boat = rider.vehicle(host)?;
+    let named = boat.kind(host).is_some_and(|kind| {
+        let id = kind.id(host).to_string();
+        id.ends_with("boat") || id.ends_with("raft")
+    });
+    let drives = || {
+        let first = boat.passengers(host).and_then(|all| all.first().copied());
+        first.is_none_or(|first| first.id() == rider.id())
+    };
+    let speed = || match (boat.position(host), boat.previous_position(host)) {
+        (Some(p), Some(q)) => (p[0] - q[0]).hypot(p[2] - q[2]) as f32,
+        _ => 0.,
+    };
+    (named && drives()).then(speed)
 }
 
 /// The parts as the game posed them, or none when another mod or an emote
@@ -251,28 +388,52 @@ fn parts(pose: &PlayerBodyPose) -> Option<[PartPose; 6]> {
 }
 
 struct Moves {
+    /// How far it has walked, as the game counts it and as the legs turn.
+    place: f32,
     phase: f32,
     speed: f32,
     sprints: bool,
     grounded: bool,
     climbs: bool,
+    glides: bool,
+    /// Whether a body that lies on its front has ground under it, not water.
+    dry: bool,
+    /// The speed of the boat it steers.
+    rows: Option<f32>,
     height: Option<f64>,
     age: f32,
     pitch: f32,
     /// Where the camera looks, from the body, in degrees.
     gaze: Option<[f32; 2]>,
     left: bool,
+    body_yaw: f32,
 }
 impl Moves {
-    /// Whether the game walks these legs. It doesn't when the player swims,
-    /// glides, sleeps or dances.
-    fn walks(&self, [right, left]: [&PartPose; 2]) -> bool {
-        let as_walked = |leg: &PartPose, phase: f32| {
-            (leg.x_rot - phase.cos() * 1.4 * self.speed).abs() < 0.02
-                && leg.y_rot.abs() < 0.02
-                && leg.z_rot.abs() < 0.02
+    /// How far the game has laid down these legs to swim: 0 when they walk, 1
+    /// when they paddle. None when the player glides, sleeps or dances. `was`
+    /// answers where both would look the same.
+    fn lies(&self, [right, left]: [&PartPose; 2], was: f32) -> Option<f32> {
+        if [right, left]
+            .iter()
+            .any(|leg| leg.y_rot.abs() > 0.02 || leg.z_rot.abs() > 0.02)
+        {
+            return None;
+        }
+        let walk = [0., PI].map(|p| (self.phase + p).cos() * 1.4 * self.speed);
+        let swim = [0., PI].map(|p| 0.3 * (self.place / 3. + p).cos());
+        let is = [right.x_rot, left.x_rot];
+        let apart: f32 = (0..2).map(|i| (swim[i] - walk[i]).powi(2)).sum();
+        let part = if apart < 0.004 {
+            was
+        } else {
+            (0..2)
+                .map(|i| (is[i] - walk[i]) * (swim[i] - walk[i]))
+                .sum::<f32>()
+                / apart
         };
-        as_walked(right, self.phase) && as_walked(left, self.phase + PI)
+        let part = part.clamp(0., 1.);
+        let fits = (0..2).all(|i| (lerp(walk[i], swim[i], part) - is[i]).abs() < 0.03);
+        fits.then_some(part)
     }
     /// Whether these are the legs of a rider.
     fn sits(&self, legs: [&PartPose; 2]) -> bool {
@@ -281,7 +442,14 @@ impl Moves {
 }
 
 impl Gait {
-    fn step(&mut self, now: f64, m: &Moves, sneaks: bool, active: [bool; 2], gaze: [f32; 2]) {
+    fn step(
+        &mut self,
+        now: f64,
+        m: &Moves,
+        sneaks: bool,
+        [active, holds]: [[bool; 2]; 2],
+        gaze: [f32; 2],
+    ) {
         let ticks = (now - self.at) as f32;
         if ticks <= 0. {
             return;
@@ -291,6 +459,8 @@ impl Gait {
                 grounded: m.grounded,
                 told: self.told,
                 poses: self.poses,
+                lies: self.lies,
+                prone: self.lies,
                 ..Self::default()
             };
         }
@@ -315,6 +485,24 @@ impl Gait {
         let air = !grounded && !m.climbs;
         follow(&mut self.air, f32::from(air), 0.5, ticks);
         follow(&mut self.rise, climbed, 0.6, ticks);
+        follow(&mut self.prone, self.lies, 0.6, ticks);
+        follow(&mut self.crawl, f32::from(m.dry), 0.4, ticks);
+        follow(&mut self.glide, f32::from(m.glides), 0.3, ticks);
+        self.stroke += (0.06 + 0.22 * m.speed) * ticks;
+        // A boat that nobody rows slows down fast, and its oars rest.
+        let speed = m.rows.unwrap_or(0.);
+        self.swift = speed.max(self.swift * 0.97f32.powf(ticks));
+        let rows = speed > 0.02 && speed > 0.8 * self.swift;
+        // The oars start a little before the boat does.
+        self.rowed = if rows {
+            self.rowed.max(OAR) + OAR * ticks
+        } else {
+            0.
+        };
+        for (row, holds) in self.row.iter_mut().zip(holds) {
+            let on = m.rows.is_some() && (rows || !holds);
+            follow(row, f32::from(on), 0.35, ticks);
+        }
         for (look, gaze) in self.look.iter_mut().zip(gaze) {
             follow(look, gaze, 0.35, ticks);
         }
@@ -357,10 +545,16 @@ impl Actor {
 fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut PlayerBodyPose) {
     let [head, body, right_arm, left_arm, right_leg, left_leg] = vanilla;
     let sits = m.sits([&right_leg, &left_leg]);
-    if !sits && !m.walks([&right_leg, &left_leg]) {
+    let lies = if sits || m.glides {
+        Some(0.)
+    } else {
+        m.lies([&right_leg, &left_leg], a.gait.lies)
+    };
+    let Some(lies) = lies else {
         a.gait.at = 0.;
         return;
-    }
+    };
+    a.gait.lies = lies;
     let active = [Hand::Main, Hand::Off].map(|h| a.moves(h));
     let gaze = m.gaze.map_or([0.; 2], |[yaw, pitch]| {
         [
@@ -368,14 +562,15 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
             pitch.to_radians() - head.x_rot,
         ]
     });
-    a.gait.step(now, m, body.x_rot > 0.3, active, gaze);
+    let holds = [Hand::Main, Hand::Off].map(|h| a.kind(h) != kind::Kind::Empty);
+    a.gait.step(now, m, body.x_rot > 0.3, [active, holds], gaze);
     let mut clips = [Hand::Main, Hand::Off].map(|h| a.pose(now, h));
     let rest = a.held(Hand::Main).map_or(clips[0], |h| h.rest);
-    let holds = [Hand::Main, Hand::Off].map(|h| a.kind(h) != kind::Kind::Empty);
     let using = a.in_use();
     if using.is_none() {
         clips[0] = broad(&clips[0]);
     }
+    let felt = a.jolt.felt(now, m.body_yaw);
     let g = &a.gait;
     // The main hand's side: 1 is the right, as in the clips.
     let hand = if m.left { -1. } else { 1. };
@@ -385,7 +580,10 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
         [None; 2]
     };
 
-    let air = if sits { 0. } else { g.air };
+    // Flat on its front the body has no ground to stand on.
+    let flat = if sits { 0. } else { g.prone.max(g.glide) };
+    let upright = 1. - flat;
+    let air = if sits { 0. } else { g.air * upright };
     let (s, run) = if sits {
         (0., 0.)
     } else {
@@ -422,6 +620,34 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
             hinge: leg.hinge.then(extra.hinge),
         };
     }
+    // Weight rests on one leg and then the other.
+    let idle = still * still * (1. - air) * (1. - deed) * upright;
+    let rests = idle * (m.age * 0.031).sin();
+    for (i, leg) in legs.iter_mut().enumerate() {
+        let side = if i == 0 { 1. } else { -1. };
+        let loose = (-side * rests).max(0.);
+        let tilt = Limb::new([-0.10 * loose, 0., -0.035 * rests], 0.20 * loose);
+        leg.turn = tilt.turn.then(leg.turn);
+        leg.hinge = leg.hinge.then(tilt.hinge);
+    }
+    // Swimming, crawling and gliding legs.
+    let creep = 1.8 * m.phase;
+    for (i, leg) in legs.iter_mut().enumerate() {
+        let side = if i == 0 { 1. } else { -1. };
+        let kick = side * (3. * g.stroke).sin();
+        let swim = Limb::new(
+            [0.06 + 0.26 * kick, 0., side * 0.04],
+            0.12 + 0.24 * kick.max(0.),
+        );
+        let lying = swim.mix(
+            &creep_leg(side, creep + if i == 0 { 0. } else { PI }),
+            g.crawl,
+        );
+        *leg = leg.mix(&lying, g.prone);
+        let flutter = (m.age * 0.55 + side).sin();
+        let trail = Limb::new([0.08 + 0.035 * flutter, 0., side * 0.05], 0.14);
+        *leg = leg.mix(&trail, g.glide);
+    }
     // A runner is in the air between two steps.
     let down =
         sink(&legs) * (1. - air) * (1. - 0.45 * run * s) + 0.6 * s * run * (2. * m.phase).cos();
@@ -434,14 +660,25 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
             - 0.45 * raised * deed
             - 0.10 * up * air
             + 0.10 * g.climb;
+    let rows = g.row[0].max(g.row[1]);
+    let lean = upright * lean - 0.10 * g.glide - 0.06 * rows * (oar(1., g.rowed)[2] + 2.);
+    let roll = 0.30 * g.stroke.sin() * (1. - g.crawl) - 0.10 * creep.cos() * g.crawl;
+    let wriggle = 0.13 * creep.cos() * g.crawl * g.prone;
     let turn = -0.15 * s * cos * (1. + 0.4 * run) - (0.62 * away).clamp(-0.6, 0.6) * deed;
-    let chest = Turn::part([lean, turn, 0.03 * s * sin]);
+    let turn = turn * upright - roll * g.prone;
+    // A blow shoves the chest before the feet follow.
+    let chest = Turn::part([
+        lean - (2.4 * felt[2]).clamp(-0.5, 0.5),
+        turn,
+        0.03 * s * sin * upright + 0.02 * rests + wriggle + (2.0 * felt[0]).clamp(-0.4, 0.4),
+    ]);
     let carried = |p: V3| add(WAIST, chest.apply(sub(p, WAIST)));
 
     if !sits {
         let mut shift = PartPose::ZERO;
-        shift.y = down;
-        shift.z = 1.6 * g.sneak - 1.2 * lunge * still;
+        shift.y = down * upright;
+        shift.z = (1.6 * g.sneak - 1.2 * lunge * still + 9. * felt[2]) * upright;
+        shift.x = (0.42 * rests - 7. * felt[0]) * upright;
         let _ = pose.set_root(shift);
         for (leg, part, x) in [
             (&legs[0], HumanoidPart::RightLeg, -1.9),
@@ -457,10 +694,15 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
     let _ = pose.set(HumanoidPart::Body, part);
     let mut part = head;
     [part.x, part.y, part.z] = carried(ZERO);
-    part.y_rot += g.look[0];
-    part.x_rot += g.look[1];
+    part.y_rot += g.look[0] * upright;
+    part.x_rot += g.look[1] * upright + (2.2 * felt[2]).clamp(-0.4, 0.4);
+    part.z_rot += 0.03 * rests;
     let _ = pose.set(HumanoidPart::Head, part);
 
+    let eyes = Eyes {
+        pitch: m.pitch,
+        flat,
+    };
     // The arms. The one across from a leg goes forward with it.
     let mut fist = None;
     for (own, part, game) in [
@@ -496,12 +738,29 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
         let rung = (g.climbed + if own > 0. { PI } else { 0. }).sin();
         let climb = Limb::new([-2.05 - 0.45 * rung, 0., own * 0.10], -0.55 + 0.45 * rung);
         arm = arm.mix(&climb, g.climb);
+        let phase = g.stroke + if own > 0. { 0. } else { PI };
+        let drag = creep_arm(own, creep + if own > 0. { 0. } else { PI });
+        arm = arm.mix(&crawl_arm(own, phase).mix(&drag, g.crawl), g.prone);
+        let spread = Limb::new([0.24, 0., own * (0.42 + 0.03 * breath)], -0.18);
+        arm = arm.mix(&spread, g.glide);
         arm.turn = Turn::NONE.mix(chest, 0.6).then(arm.turn);
+        if g.row[part] > 0.01 {
+            let to = sub(oar(-own, g.rowed), shoulder);
+            arm = arm.mix(&fold(to, [-own * 0.7, 1.5, 0.9]), g.row[part]);
+        }
 
         let both = told[0].is_some_and(ArmPose::two_handed);
         if special(told[part]) || (part == 1 && both) {
             let aim = [game.x_rot, game.y_rot, game.z_rot];
             arm = Limb::new(aim, 0.);
+            if told[part] == Some(ArmPose::Block) {
+                // The elbow gives way and the board still faces what comes.
+                let bend = Turn::about(X, -0.75 - (3. * felt[2]).clamp(0., 0.5));
+                arm = Limb {
+                    turn: arm.turn.then(bend.back()),
+                    hinge: bend,
+                };
+            }
             if part == 1 && matches!(told[0], Some(ArmPose::Bow)) {
                 // The string hand draws back along the arrow.
                 let main = carried([-hand * 5., 2., 0.]);
@@ -513,21 +772,21 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
             }
         } else if part == 0 && deed > 0.01 {
             let clip = sided(&clips[0], hand);
-            let to = sub(seen(clip.at, m.pitch), shoulder);
-            let blow = reach(-own, to, seen_way(clip.tip, m.pitch));
+            let to = sub(eyes.point(clip.at), shoulder);
+            let blow = reach(-own, to, eyes.way(clip.tip));
             arm = arm.mix(&blow, deed);
         } else if part == 1 {
             let clip = sided(&clips[1], -hand);
             if g.arms[1] > 0.01 {
-                let to = sub(seen(clip.at, m.pitch), shoulder);
-                let blow = reach(-own, to, seen_way(clip.tip, m.pitch));
+                let to = sub(eyes.point(clip.at), shoulder);
+                let blow = reach(-own, to, eyes.way(clip.tip));
                 arm = arm.mix(&blow, g.arms[1]);
             } else if deed > 0.01 && !holds[1] {
                 let clip = sided(&clips[0], hand);
                 let near = ease(clip.off[1], -1., -0.62).max(clip.both);
                 let handle = fist.unwrap_or(ZERO);
-                let to = mix(seen(clip.off, m.pitch), handle, clip.both);
-                let tip = seen_way(mix(Y, clip.tip, clip.both), m.pitch);
+                let to = mix(eyes.point(clip.off), handle, clip.both);
+                let tip = eyes.way(mix(Y, clip.tip, clip.both));
                 let blow = reach(-own, sub(to, shoulder), unit(tip, Y));
                 arm = arm.mix(&blow, deed * near);
             }
@@ -536,7 +795,7 @@ fn act(a: &mut Actor, now: f64, m: &Moves, vanilla: [PartPose; 6], pose: &mut Pl
             // The lower end of the handle, for the other hand.
             let grip = add(shoulder, arm.end(UPPER, FORE));
             let clip = sided(&clips[0], hand);
-            fist = Some(sub(grip, times(seen_way(clip.tip, m.pitch), 3.)));
+            fist = Some(sub(grip, times(eyes.way(clip.tip), 3.)));
         }
         place(pose, name, shoulder, &arm);
     }
@@ -568,16 +827,21 @@ mod tests {
     }
     fn walking(phase: f32, speed: f32, sprints: bool) -> Moves {
         Moves {
+            place: phase / PACE,
             phase,
             speed,
             sprints,
             grounded: true,
             climbs: false,
+            glides: false,
+            dry: false,
+            rows: None,
             height: Some(0.),
             age: 0.,
             pitch: 0.,
             gaze: None,
             left: false,
+            body_yaw: 0.,
         }
     }
     /// The lowest point of each foot, with the whole model's shift.
@@ -644,6 +908,63 @@ mod tests {
         assert_eq!(broad(&strike).at, strike.at);
         let fist = clips::PUNCH.sample(0.33, &rest);
         assert_eq!(broad(&fist).at, fist.at);
+    }
+    #[test]
+    fn a_swimmer_is_told_from_a_walker_at_any_time() {
+        let mut seen = 0.;
+        for i in 0..400 {
+            let (place, speed) = (i as f32 * 0.21, 0.8);
+            let m = Moves {
+                place,
+                ..walking(place * PACE, speed, true)
+            };
+            let part = ease(i as f32, 100., 110.) * (1. - ease(i as f32, 300., 310.));
+            let leg = |p: f32| {
+                let walk = (m.phase + p).cos() * 1.4 * speed;
+                let mut leg = PartPose::ZERO;
+                leg.x_rot = lerp(walk, 0.3 * (place / 3. + p).cos(), part);
+                leg
+            };
+            seen = m.lies([&leg(0.), &leg(PI)], seen).expect("neither");
+            let slack = if part == 0. || part == 1. { 0.02 } else { 0.35 };
+            assert!(
+                (seen - part).abs() <= slack || i % 100 < 12,
+                "{i}: {seen} {part}"
+            );
+        }
+    }
+    #[test]
+    fn a_folded_arm_ends_where_it_should() {
+        for own in [1., -1.] {
+            for i in 0..64 {
+                let time = i as f32 / 64. * 2. * PI;
+                let to = sub(oar(-own, time), [-own * 5., 2., 0.]);
+                let arm = fold(to, [-own * 0.7, 1.5, 0.9]);
+                assert!(length(sub(arm.end(UPPER, FORE), to)) < 0.05, "{to:?}");
+                // Lying on the front, hands and knees stay near the ground.
+                let hand = creep_arm(own, time).end(UPPER, FORE);
+                assert!(hand[2] < -0.5 && hand[2] > -3.);
+                let foot = creep_leg(own, time).end(6., 6.);
+                assert!(foot[2].abs() < 2.6, "{foot:?}");
+            }
+        }
+    }
+    #[test]
+    fn a_stroke_reaches_ahead_and_pulls_under_the_body() {
+        for own in [1., -1.] {
+            let hand = |phase: f32| crawl_arm(own, phase).end(UPPER, FORE);
+            // Lying on the front, ahead is -y and down is -z.
+            assert!(hand(0.)[1] < -8.);
+            assert!(hand(PI * 0.5)[2] < -6.);
+            assert!(hand(PI)[1] > 6.);
+            assert!(hand(PI * 1.5)[2] > 2.);
+            let mut last = hand(0.);
+            for i in 1..=200 {
+                let next = hand(i as f32 / 100. * PI);
+                assert!(length(sub(next, last)) < 0.8);
+                last = next;
+            }
+        }
     }
     #[test]
     fn riders_keep_their_legs_and_dancers_all_of_their_pose() {

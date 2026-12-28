@@ -108,7 +108,29 @@ impl Hooks for Perspective {
         if e.key == InteractionKey::Attack && e.attempt == InteractionAttempt::Press {
             actor::strike(host);
         }
+        if e.key == InteractionKey::Use && e.attempt == InteractionAttempt::Press {
+            actor::with(actor::SELF, |a| a.uses(actor::now(0.)));
+        }
         Flow::Continue
+    }
+    #[listener(priority = -100)]
+    fn client_attack_target(
+        &self,
+        _: &mut dyn ClientHost,
+        e: &mut ClientAttackTargetEvent<'_>,
+    ) -> Flow {
+        if !e.targets.is_empty() {
+            actor::with(actor::SELF, |a| a.connect(actor::now(0.)));
+        }
+        Flow::Continue
+    }
+    fn client_living_hurt(&self, host: &mut dyn ClientHost, e: &mut ClientLivingHurtEvent) {
+        actor::hit(host, e)
+    }
+    fn play_sound(&self, _: &dyn LoopContext, e: &mut PlaySoundEvent<'_>) {
+        if e.starting {
+            actor::heard(e.original)
+        }
     }
     fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
         if let HostSide::Client(host) = host {

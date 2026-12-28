@@ -36,17 +36,28 @@ button on a block and the sword strikes at the pace of its cooldown. Axes
 and other tools chop across and then straight down, maces slam, tridents
 and spears jab and bare fists trade punches. Pickaxes, axes and shovels
 each have their own strokes while a block breaks. The tool stays in the
-picture and the camera holds still. Bows, crossbows and raised tridents use
-poses of their own. Items are drawn and put away when the slot changes.
+picture and the camera holds still. A blow that lands stops for a moment in
+its target. Items are drawn and put away when the slot changes.
+
+Bows, crossbows, shields, spyglasses, brushes and raised tridents have poses
+of their own. A bow springs back when the arrow leaves, a crossbow kicks and
+the arm follows a thrown trident. A shield jolts when it stops a blow. A hit
+you take shoves the hands away from where it came from.
 
 Held items lag behind a turn of the view and answer steps, leaps and
-landings. A lantern hangs from the fist and swings. The arms pump in a run
-and reach out to swim and climb.
+landings. A lantern hangs from the fist and swings. The arms pump in a run,
+pull in turn through the water and reach up a ladder.
 
 In third person the same moves reach the whole body. Elbows and knees bend,
 the chest turns with a blow and a foot steps into it. Riders strike from
-the saddle. Other players move the same way for you, whether or not they
-have the mod. Gliding, swimming, sleeping and emotes keep the game's poses.
+the saddle. Swimmers do the crawl and strike under water, and in a low
+tunnel the body drags itself along on hands and knees. Rowers hold the oars
+and follow their strokes. A hit bends the chest, and someone who stands
+still shifts their weight.
+
+Other players move the same way for you, whether or not they have the mod.
+The pose with an elytra is only for your own player. Sleeping and emotes
+keep the game's poses.
 
 ## Settings
 
