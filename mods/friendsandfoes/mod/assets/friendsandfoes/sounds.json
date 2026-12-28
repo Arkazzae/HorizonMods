@@ -1,0 +1,1111 @@
+{
+  "entity.penguin.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/penguin/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/ambient3"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/ambient4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.penguin.ambient"
+  },
+  "entity.penguin.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/penguin/hurt1",
+        "pitch": 0.85
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/hurt2",
+        "pitch": 0.85
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/hurt3",
+        "pitch": 0.85
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/hurt4",
+        "pitch": 0.85
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.penguin.death"
+  },
+  "entity.penguin.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/penguin/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/hurt3"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/hurt4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.penguin.hurt"
+  },
+  "entity.penguin.slide": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/penguin/slide1"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/slide2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.penguin.slide"
+  },
+  "entity.penguin.waddle": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/penguin/waddle1"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/waddle2"
+      },
+      {
+        "name": "friendsandfoes:entity/penguin/waddle3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.penguin.waddle"
+  },
+  "entity.wicked_snowman.creak": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/creak1"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/creak2"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/creak3"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/creak4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.wicked_snowman.creak"
+  },
+  "entity.wicked_snowman.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/death"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.wicked_snowman.death"
+  },
+  "entity.wicked_snowman.hop": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/hop1"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/hop2"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/hop3"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/hop4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.wicked_snowman.hop"
+  },
+  "entity.wicked_snowman.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.wicked_snowman.hurt"
+  },
+  "entity.wicked_snowman.maw": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/maw1"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/maw2"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/maw3"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/maw4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.wicked_snowman.maw"
+  },
+  "entity.wicked_snowman.throw": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/throw1"
+      },
+      {
+        "name": "friendsandfoes:entity/wicked_snowman/throw2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.wicked_snowman.throw"
+  },
+  "entity.candle_bee.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/candle_bee/hurt1",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/candle_bee/hurt2",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.candle_bee.death"
+  },
+  "entity.candle_bee.fly": {
+    "sounds": [
+      {
+        "attenuation_distance": 12,
+        "name": "friendsandfoes:entity/candle_bee/fly"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.candle_bee.fly"
+  },
+  "entity.candle_bee.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/candle_bee/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/candle_bee/hurt2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.candle_bee.hurt"
+  },
+  "entity.seal.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/seal/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/seal/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/seal/ambient3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.seal.ambient"
+  },
+  "entity.seal.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/seal/hurt1",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/seal/hurt2",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.seal.death"
+  },
+  "entity.seal.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/seal/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/seal/hurt2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.seal.hurt"
+  },
+  "entity.seal.slide": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/seal/slide1"
+      },
+      {
+        "name": "friendsandfoes:entity/seal/slide2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.seal.slide"
+  },
+  "entity.muskox.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/muskox/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/ambient3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.muskox.ambient"
+  },
+  "entity.muskox.comb": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/muskox/comb1"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/comb2"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/comb3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.muskox.comb"
+  },
+  "entity.muskox.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/muskox/death1"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/death2"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/death3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.muskox.death"
+  },
+  "entity.muskox.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/muskox/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/hurt3"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/hurt4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.muskox.hurt"
+  },
+  "entity.muskox.step": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/muskox/step1"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/step2"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/step3"
+      },
+      {
+        "name": "friendsandfoes:entity/muskox/step4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.muskox.step"
+  },
+  "entity.ptarmigan.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/ptarmigan/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/ambient3"
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/ambient4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.ptarmigan.ambient"
+  },
+  "entity.ptarmigan.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/ptarmigan/hurt1",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/hurt2",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.ptarmigan.death"
+  },
+  "entity.ptarmigan.egg": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/ptarmigan/egg"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.ptarmigan.egg"
+  },
+  "entity.ptarmigan.fly_off": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/ptarmigan/fly_off1"
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/fly_off2"
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/fly_off3"
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/fly_off4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.ptarmigan.fly_off"
+  },
+  "entity.ptarmigan.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/ptarmigan/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/ptarmigan/hurt2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.ptarmigan.hurt"
+  },
+  "entity.icicle_lurker.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/death"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.icicle_lurker.death"
+  },
+  "entity.icicle_lurker.drip": {
+    "sounds": [
+      {
+        "attenuation_distance": 14,
+        "name": "friendsandfoes:entity/icicle_lurker/drip1"
+      },
+      {
+        "attenuation_distance": 14,
+        "name": "friendsandfoes:entity/icicle_lurker/drip2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.icicle_lurker.drip"
+  },
+  "entity.icicle_lurker.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.icicle_lurker.hurt"
+  },
+  "entity.icicle_lurker.land": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/land1"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/land2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.icicle_lurker.land"
+  },
+  "entity.icicle_lurker.stab": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/stab1"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/stab2"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/stab3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.icicle_lurker.stab"
+  },
+  "entity.icicle_lurker.step": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/step1"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/step2"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/step3"
+      },
+      {
+        "name": "friendsandfoes:entity/icicle_lurker/step4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.icicle_lurker.step"
+  },
+  "entity.vine_snatcher.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/death"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.vine_snatcher.death"
+  },
+  "entity.vine_snatcher.digest": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/digest1"
+      },
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/digest2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.vine_snatcher.digest"
+  },
+  "entity.vine_snatcher.hum": {
+    "sounds": [
+      {
+        "attenuation_distance": 14,
+        "name": "friendsandfoes:entity/vine_snatcher/hum"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.vine_snatcher.hum"
+  },
+  "entity.vine_snatcher.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.vine_snatcher.hurt"
+  },
+  "entity.vine_snatcher.open": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/open1"
+      },
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/open2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.vine_snatcher.open"
+  },
+  "entity.vine_snatcher.snatch": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/snatch1"
+      },
+      {
+        "name": "friendsandfoes:entity/vine_snatcher/snatch2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.vine_snatcher.snatch"
+  },
+  "entity.echo_bat.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/echo_bat/hurt1",
+        "pitch": 0.85
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/hurt2",
+        "pitch": 0.85
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/hurt3",
+        "pitch": 0.85
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.echo_bat.death"
+  },
+  "entity.echo_bat.flap": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/echo_bat/flap1"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/flap2"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/flap3"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/flap4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.echo_bat.flap"
+  },
+  "entity.echo_bat.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/echo_bat/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.echo_bat.hurt"
+  },
+  "entity.echo_bat.sleep": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/echo_bat/sleep1"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/sleep2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.echo_bat.sleep"
+  },
+  "entity.echo_bat.sonar": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/echo_bat/sonar1"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/sonar2"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/sonar3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.echo_bat.sonar"
+  },
+  "entity.echo_bat.wake": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/echo_bat/wake1"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/wake2"
+      },
+      {
+        "name": "friendsandfoes:entity/echo_bat/wake3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.echo_bat.wake"
+  },
+  "entity.quiet_one.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/quiet_one/death"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.quiet_one.death"
+  },
+  "entity.quiet_one.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/quiet_one/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/quiet_one/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/quiet_one/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.quiet_one.hurt"
+  },
+  "entity.quiet_one.mask": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/quiet_one/mask1"
+      },
+      {
+        "name": "friendsandfoes:entity/quiet_one/mask2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.quiet_one.mask"
+  },
+  "entity.quiet_one.turn": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/quiet_one/turn1"
+      },
+      {
+        "name": "friendsandfoes:entity/quiet_one/turn2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.quiet_one.turn"
+  },
+  "entity.quiet_one.walk": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/quiet_one/walk1"
+      },
+      {
+        "name": "friendsandfoes:entity/quiet_one/walk2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.quiet_one.walk"
+  },
+  "entity.sulfur_salamander.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/ambient3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.ambient"
+  },
+  "entity.sulfur_salamander.crawl": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/crawl1"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/crawl2"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/crawl3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.crawl"
+  },
+  "entity.sulfur_salamander.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/death"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.death"
+  },
+  "entity.sulfur_salamander.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.hurt"
+  },
+  "entity.sulfur_salamander.ignite": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/ignite1"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/ignite2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.ignite"
+  },
+  "entity.sulfur_salamander.spit": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/spit1"
+      },
+      {
+        "name": "friendsandfoes:entity/sulfur_salamander/spit2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.spit"
+  },
+  "entity.narwhal.charge": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/charge1"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/charge2"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/charge3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.narwhal.charge"
+  },
+  "entity.narwhal.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/death"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.narwhal.death"
+  },
+  "entity.narwhal.glass": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/glass1"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/glass2"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/glass3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.narwhal.glass"
+  },
+  "entity.narwhal.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.narwhal.hurt"
+  },
+  "entity.narwhal.song": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/song1"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/song2"
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/song3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.narwhal.song"
+  },
+  "entity.scorpion.burst": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/scorpion/burst1"
+      },
+      {
+        "name": "friendsandfoes:entity/scorpion/burst2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.scorpion.burst"
+  },
+  "entity.scorpion.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/scorpion/hurt1",
+        "pitch": 0.75
+      },
+      {
+        "name": "friendsandfoes:entity/scorpion/hurt2",
+        "pitch": 0.75
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.scorpion.death"
+  },
+  "entity.scorpion.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/scorpion/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/scorpion/hurt2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.scorpion.hurt"
+  },
+  "entity.scorpion.sting": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/scorpion/sting1"
+      },
+      {
+        "name": "friendsandfoes:entity/scorpion/sting2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.scorpion.sting"
+  },
+  "entity.capybara.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/capybara/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/ambient3"
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/ambient4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.capybara.ambient"
+  },
+  "entity.capybara.bathe": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/capybara/bathe1"
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/bathe2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.capybara.bathe"
+  },
+  "entity.capybara.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/capybara/hurt1",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/hurt2",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/hurt3",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.capybara.death"
+  },
+  "entity.capybara.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/capybara/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/capybara/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.capybara.hurt"
+  },
+  "entity.thieving_monkey.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/ambient3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.thieving_monkey.ambient"
+  },
+  "entity.thieving_monkey.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/hurt1",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/hurt2",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/hurt3",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.thieving_monkey.death"
+  },
+  "entity.thieving_monkey.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.thieving_monkey.hurt"
+  },
+  "entity.thieving_monkey.laugh": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/laugh1"
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/laugh2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.thieving_monkey.laugh"
+  },
+  "entity.thieving_monkey.steal": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/steal1"
+      },
+      {
+        "name": "friendsandfoes:entity/thieving_monkey/steal2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.thieving_monkey.steal"
+  },
+  "entity.feathered_raptor.ambient": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/ambient1"
+      },
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/ambient2"
+      },
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/ambient3"
+      },
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/ambient4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.feathered_raptor.ambient"
+  },
+  "entity.feathered_raptor.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/hurt1",
+        "pitch": 0.8
+      },
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/hurt2",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.feathered_raptor.death"
+  },
+  "entity.feathered_raptor.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/hurt2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.feathered_raptor.hurt"
+  },
+  "entity.feathered_raptor.leap": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/leap1"
+      },
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/leap2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.feathered_raptor.leap"
+  },
+  "entity.feathered_raptor.rally": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/rally1"
+      },
+      {
+        "name": "friendsandfoes:entity/feathered_raptor/rally2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.feathered_raptor.rally"
+  },
+  "entity.biting_present.bite": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/biting_present/bite1"
+      },
+      {
+        "name": "friendsandfoes:entity/biting_present/bite2"
+      },
+      {
+        "name": "friendsandfoes:entity/biting_present/bite3"
+      },
+      {
+        "name": "friendsandfoes:entity/biting_present/bite4"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.biting_present.bite"
+  },
+  "entity.biting_present.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/biting_present/death"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.biting_present.death"
+  },
+  "entity.biting_present.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/biting_present/hurt1"
+      },
+      {
+        "name": "friendsandfoes:entity/biting_present/hurt2"
+      },
+      {
+        "name": "friendsandfoes:entity/biting_present/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.biting_present.hurt"
+  },
+  "entity.biting_present.run": {
+    "sounds": [
+      {
+        "attenuation_distance": 16,
+        "name": "friendsandfoes:entity/biting_present/run"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.biting_present.run"
+  },
+  "entity.biting_present.unfold": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/biting_present/unfold"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.biting_present.unfold"
+  },
+  "fishing.biting_present": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:fishing/biting_present1"
+      },
+      {
+        "name": "friendsandfoes:fishing/biting_present2"
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.fishing.biting_present"
+  }
+}

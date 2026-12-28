@@ -1,8 +1,0 @@
-{
-  "template": "minecraft:pig_spawn_egg",
-  "components": {
-    "minecraft:entity_data": {
-      "id": "christmasfriends:scorpion"
-    }
-  }
-}

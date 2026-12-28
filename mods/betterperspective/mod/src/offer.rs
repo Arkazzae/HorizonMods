@@ -67,7 +67,7 @@ fn offered(target: &str, item: &str) -> bool {
             matches!(item, "minecraft:wheat" | "minecraft:sweet_berries")
                 || (item.starts_with("snowbound:") && item.ends_with("_saddle"))
         }
-        "christmasfriends:penguin" | "christmasfriends:seal" => matches!(
+        "friendsandfoes:penguin" | "friendsandfoes:seal" => matches!(
             item,
             "minecraft:cod"
                 | "minecraft:salmon"
@@ -76,24 +76,24 @@ fn offered(target: &str, item: &str) -> bool {
                 | "angler:glow_fish"
                 | "angler:blind_fish"
         ),
-        "christmasfriends:ptarmigan" => item == "minecraft:wheat_seeds",
-        "christmasfriends:muskox" => {
-            matches!(item, "minecraft:wheat" | "christmasfriends:muskox_pack")
+        "friendsandfoes:ptarmigan" => item == "minecraft:wheat_seeds",
+        "friendsandfoes:muskox" => {
+            matches!(item, "minecraft:wheat" | "friendsandfoes:muskox_pack")
         }
-        "christmasfriends:capybara" => item == "minecraft:melon_slice",
-        "christmasfriends:fennec" => item == "minecraft:rabbit",
-        "christmasfriends:thieving_monkey" => {
+        "friendsandfoes:capybara" => item == "minecraft:melon_slice",
+        "friendsandfoes:fennec" => item == "minecraft:rabbit",
+        "friendsandfoes:thieving_monkey" => {
             matches!(item, "minecraft:apple" | "minecraft:cocoa_beans")
         }
-        "christmasfriends:candle_bee" => matches!(
+        "friendsandfoes:candle_bee" => matches!(
             item,
             "minecraft:dandelion" | "minecraft:poppy" | "minecraft:sunflower"
         ),
-        "christmasfriends:narwhal" => item == "minecraft:salmon",
-        "christmasfriends:feathered_raptor" => {
-            matches!(item, "minecraft:chicken" | "christmasfriends:raptor_saddle")
+        "friendsandfoes:narwhal" => item == "minecraft:salmon",
+        "friendsandfoes:feathered_raptor" => {
+            matches!(item, "minecraft:chicken" | "friendsandfoes:raptor_saddle")
         }
-        "christmasfriends:jellyfish" | "angler:glow_fish" => item == "minecraft:water_bucket",
+        "friendsandfoes:jellyfish" | "angler:glow_fish" => item == "minecraft:water_bucket",
         "angler:anglerfish" => item == "minecraft:glow_berries",
         "angler:wolffish" => item == "minecraft:cod",
         id if id.starts_with("minecraft:") && (id.ends_with("_boat") || id.ends_with("_raft")) => {
@@ -149,8 +149,8 @@ pub fn item(host: &dyn ClientHost, e: &RightClickItemEvent<'_>) {
     }
     let action = match e.click.stack.item().id(host).to_string().as_str() {
         "snowbound:dog_whistle"
-        | "christmasfriends:keeper_whistle"
-        | "christmasfriends:echo_horn" => Action::Whistle,
+        | "friendsandfoes:keeper_whistle"
+        | "friendsandfoes:echo_horn" => Action::Whistle,
         "snowbound:sled" | "snowbound:dog_sled" => Action::SetDown,
         _ => return,
     };
@@ -166,9 +166,9 @@ pub fn place(host: &dyn ClientHost, event: &RightClickBlockEvent<'_>) {
     };
     if matches!(
         stack.item().id(host).to_string().as_str(),
-        "christmasfriends:raptor_egg"
-            | "christmasfriends:vine_rope"
-            | "christmasfriends:jellyfish_bucket"
+        "friendsandfoes:raptor_egg"
+            | "friendsandfoes:vine_rope"
+            | "friendsandfoes:jellyfish_bucket"
             | "angler:glow_fish_bucket"
     ) {
         begin(Action::SetDown, event.click.hand, stack.clone());
@@ -200,7 +200,7 @@ mod tests {
     use super::*;
     #[test]
     fn only_appropriate_foods_trigger_an_offer() {
-        for bird in ["christmasfriends:penguin", "christmasfriends:seal"] {
+        for bird in ["friendsandfoes:penguin", "friendsandfoes:seal"] {
             assert!(offered(bird, "angler:glow_fish"));
             assert!(!offered(bird, "angler:anglerfish"));
         }
@@ -211,12 +211,12 @@ mod tests {
     #[test]
     fn equipment_targets_match_their_owners() {
         for (target, item) in [
-            ("christmasfriends:muskox", "christmasfriends:muskox_pack"),
+            ("friendsandfoes:muskox", "friendsandfoes:muskox_pack"),
             (
-                "christmasfriends:feathered_raptor",
-                "christmasfriends:raptor_saddle",
+                "friendsandfoes:feathered_raptor",
+                "friendsandfoes:raptor_saddle",
             ),
-            ("christmasfriends:jellyfish", "minecraft:water_bucket"),
+            ("friendsandfoes:jellyfish", "minecraft:water_bucket"),
             ("angler:glow_fish", "minecraft:water_bucket"),
             ("angler:anglerfish", "minecraft:glow_berries"),
             ("angler:wolffish", "minecraft:cod"),

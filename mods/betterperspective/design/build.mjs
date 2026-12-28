@@ -2,13 +2,13 @@ import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {pose,duration,useStart,ease,clamp} from './motion.mjs';
 import {catches,fillet} from './fish.mjs';
-import {catalog} from '../../christmasfestivities/design/catalog.mjs';
-import {mealPose,pickup} from '../../christmasfestivities/design/meals.mjs';
-import {offset,mouth,mix} from '../../christmasfestivities/design/snacks.mjs';
-import {shapes} from '../../christmasfestivities/design/food/shapes.mjs';
-import {vanillaModels,glassPane,itemStates} from '../../christmasfestivities/design/food/export-vanilla.mjs';
-import {swatch} from '../../christmasfestivities/design/food/swatches.mjs';
-import {texturePng} from '../../christmasdecor/design/lib/png.mjs';
+import {catalog} from '../../foodandfestivities/design/catalog.mjs';
+import {mealPose,pickup} from '../../foodandfestivities/design/meals.mjs';
+import {offset,mouth,mix} from '../../foodandfestivities/design/snacks.mjs';
+import {shapes} from '../../foodandfestivities/design/food/shapes.mjs';
+import {vanillaModels,glassPane,itemStates} from '../../foodandfestivities/design/food/export-vanilla.mjs';
+import {swatch} from '../../foodandfestivities/design/food/swatches.mjs';
+import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
 const ns='betterperspective',assets=root+'assets/'+ns+'/';
@@ -167,7 +167,7 @@ for(const item of foods){
       ...quantize(by,100),...quantize(scale,1000),...quantize(capBy,100)];
     frames.push('['+frame+']');
   }
-  const owner=item.owner??(item.vanilla?'minecraft':'christmasfestivities');
+  const owner=item.owner??(item.vanilla?'minecraft':'foodandfestivities');
   meals.push('Meal { id:"'+owner+':'+item.id+'",style:Style::'+item.style[0].toUpperCase()+item.style.slice(1)+
     ',frames:&[\n'+frames.join(',\n')+'\n] }');
 }
@@ -176,7 +176,7 @@ for(const name of textures){
   const mat=name.startsWith('tone_')?'pixel_'+String.fromCharCode(Number(name.slice(5))):name;
   const pixels=mat==='pane'?null:swatch(mat);
   const bytes=mat==='pane'?glassPane():pixels?texturePng([pixels]):
-    readFileSync(root+'../../christmasfestivities/design/food/gear_'+name+'.png');
+    readFileSync(root+'../../foodandfestivities/design/food/gear_'+name+'.png');
   writeFileSync(assets+'textures/block/meal/'+name+'.png',bytes);
 }
 writeFileSync(root+'src/generated.rs','use super::{Meal,Style};\npub(super) const MODELS:&[&str]=&'+

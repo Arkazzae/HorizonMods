@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:parrot",
+  "width": 0.61,
+  "height": 0.72,
+  "attributes": {
+    "minecraft:max_health": 10,
+    "minecraft:movement_speed": 0.3403,
+    "minecraft:follow_range": 8,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 3
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "friendsandfoes:entity.echo_bat.hurt",
+    "death": "friendsandfoes:entity.echo_bat.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.3782,
+  "allowed_in_peaceful": false
+}

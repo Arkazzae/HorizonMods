@@ -1,5 +1,4 @@
-// Same spruce ramp as ChristmasDecor's desk, with a planked worktop and a
-// recessed shelf at the height of ChristmasFestivities' kitchen station.
+// Match the spruce desk in Furniture & Decor and the work height of the kitchen station.
 const benchTiles = {};
 function benchTile(name, palette, rows) {
   const colors = palette.split(' ').map((hex) => '#' + hex);

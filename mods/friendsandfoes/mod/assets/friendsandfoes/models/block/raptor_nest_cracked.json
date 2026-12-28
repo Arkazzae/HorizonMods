@@ -1,0 +1,4 @@
+{
+  "parent":"friendsandfoes:block/raptor_nest",
+  "textures":{"shell":"minecraft:block/cracked_stone_bricks"}
+}

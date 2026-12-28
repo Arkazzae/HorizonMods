@@ -14,8 +14,8 @@ The interface supports English and Polish.
 the rod models and textures.
 
 **Before upgrading**, back up the world. Albums and records with 24 or 29
-entries keep their original order. Earlier builds used `christmasfriends:`
-for some fish. Existing mobs, eggs and items with those IDs have no automatic
+entries keep their original order. Some fish used a different namespace
+in earlier builds. Existing mobs, eggs and items with those IDs have no automatic
 conversion.
 
 ## Your first catch
@@ -131,9 +131,9 @@ and have 3D held models, including cooked cod and salmon.
 
 ## Optional integrations
 
-- [Christmas Friends & Foes](../christmasfriends) lets you feed penguins and
+- [Friends & Foes](../friendsandfoes) lets you feed penguins and
   seals silver herring, vendace, blind fish and glowing fish.
-- [Food & Festivities](../christmasfestivities) lets you bake wolffish,
+- [Food & Festivities](../foodandfestivities) lets you bake wolffish,
   serve Christmas carp on a platter and make chowder with burbot.
 - [Wardrobe](../wardrobe) adds a fishing outfit. Its belt hides the float
   when you hold a rod in either hand.

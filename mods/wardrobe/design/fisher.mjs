@@ -1,6 +1,6 @@
 // Fishing kit. Skin-pixel coordinates, front toward positive Z.
 import {writeFileSync} from 'node:fs';
-import {encodePng} from '../../christmasdecor/design/lib/png.mjs';
+import {encodePng} from '../../furnitureanddecor/design/lib/png.mjs';
 const ink={k:'24272e',d:'293a44',b:'395461',B:'507783',t:'277374',T:'479793',a:'91ccc2',
   w:'eee6c9',W:'fff6df',y:'db8e23',Y:'f2b638',z:'ffdb62',o:'9c5422',
   l:'67402d',L:'965d33',c:'c4864c',g:'395348',G:'556d53',s:'78916a',r:'992f29',R:'df4935'};

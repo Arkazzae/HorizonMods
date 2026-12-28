@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:zombie",
+  "width": 0.91,
+  "height": 1.46,
+  "attributes": {
+    "minecraft:max_health": 18,
+    "minecraft:movement_speed": 0.2358,
+    "minecraft:follow_range": 24,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 4
+  },
+  "sounds": {
+    "ambient": "friendsandfoes:entity.feathered_raptor.ambient",
+    "hurt": "friendsandfoes:entity.feathered_raptor.hurt",
+    "death": "friendsandfoes:entity.feathered_raptor.death",
+    "step": "minecraft:entity.chicken.step"
+  },
+  "shadow_radius": 0.5642,
+  "allowed_in_peaceful": true
+}

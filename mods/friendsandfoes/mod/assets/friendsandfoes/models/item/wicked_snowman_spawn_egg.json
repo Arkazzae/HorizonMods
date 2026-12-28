@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "friendsandfoes:item/wicked_snowman_spawn_egg"
+  }
+}

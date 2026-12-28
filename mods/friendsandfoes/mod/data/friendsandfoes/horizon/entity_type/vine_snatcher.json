@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:zombie",
+  "width": 1.6,
+  "height": 3,
+  "attributes": {
+    "minecraft:max_health": 50,
+    "minecraft:movement_speed": 0,
+    "minecraft:follow_range": 10,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:attack_damage": 3
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "friendsandfoes:entity.vine_snatcher.hurt",
+    "death": "friendsandfoes:entity.vine_snatcher.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.9,
+  "allowed_in_peaceful": false
+}

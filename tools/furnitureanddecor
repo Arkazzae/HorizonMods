@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+cd mods/furnitureanddecor
+case ${1:-pack} in
+  pack|test|models) ;;
+  *) echo "usage: tools/furnitureanddecor [models|test|pack]" >&2; exit 2 ;;
+esac
+node design/build.mjs
+node --test design/models.test.mjs
+mkdir -p "$repo/dist"
+cd mod
+if [[ ${1:-pack} != models ]]; then
+  cargo +1.99.1 horizon-mod build
+  file=target/horizon-mod/furnitureanddecor.hmod
+  cargo +1.99.1 horizon-mod check "$file"
+  cargo +1.99.1 test --lib --locked
+  if [[ ${1:-pack} == test ]]; then exit 0; fi
+  cp "$file" "$repo/dist/"
+fi
+python3 - "$repo/dist/furnitureanddecor-models.zip" <<'PY'
+from pathlib import Path
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1], 'w', compression=zipfile.ZIP_DEFLATED) as out:
+    for path in sorted(Path('assets/furnitureanddecor').rglob('*')):
+        if path.is_file():
+            out.write(path)
+PY

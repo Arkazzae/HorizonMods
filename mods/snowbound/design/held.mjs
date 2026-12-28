@@ -1,7 +1,7 @@
 // The inventory keeps its hand-painted silhouettes. Held gear uses small
 // models with open handles, runners and stirrups on the same pixel grid.
 import {readFileSync,writeFileSync} from 'node:fs';
-import {texturePng} from '../../christmasdecor/design/lib/png.mjs';
+import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 
 const assets=new URL('../mod/assets/snowbound/',import.meta.url);
 const palettes={

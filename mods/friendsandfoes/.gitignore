@@ -1,0 +1,29 @@
+
+# Shared mob sources copied by tools/friendsandfoes
+/mod/src/mob_models.rs
+/mod/src/nbt.rs
+/mod/src/surface.rs
+/mod/src/models/mesh.rs
+/mod/src/models/pose.rs
+/mod/src/models/mod.rs
+
+# Item meshes and registrations generated from design/sprites.json
+/mod/assets/friendsandfoes/items/*.json
+!/mod/assets/friendsandfoes/items/*_spawn_egg.json
+/mod/assets/friendsandfoes/models/item/*.json
+!/mod/assets/friendsandfoes/models/item/*_spawn_egg.json
+/mod/assets/friendsandfoes/textures/item/*.png
+!/mod/assets/friendsandfoes/textures/item/*_spawn_egg.png
+/mod/data/friendsandfoes/horizon/item/*.json
+!/mod/data/friendsandfoes/horizon/item/*_spawn_egg.json
+/mod/data/friendsandfoes/recipe/
+/mod/data/minecraft/tags/item/arrows.json
+/mod/data/minecraft/tags/block/climbable.json
+/mod/data/friendsandfoes/horizon/block/vine_rope.json
+/mod/data/friendsandfoes/loot_table/blocks/vine_rope.json
+/mod/assets/friendsandfoes/blockstates/vine_rope.json
+/mod/assets/friendsandfoes/models/block/vine_rope.json
+/mod/data/friendsandfoes/horizon/block/centipede_molt.json
+/mod/assets/friendsandfoes/blockstates/centipede_molt.json
+/mod/assets/friendsandfoes/models/block/centipede_molt.json
+/mod/assets/friendsandfoes/models/gear/centipede_boot.json

@@ -287,15 +287,15 @@ impl Meal {
     // Forearm offsets to the visible contact point, in skin pixels. The
     // vanilla potion uses a flat sprite. The remaining bottles use a cork.
     fn grip(&self) -> [f32; 2] {
-        let holiday = self.id.starts_with("christmasfestivities:");
+        let from_food_mod = self.id.starts_with("foodandfestivities:");
         match self.style {
             Style::Bottle if self.id == "minecraft:potion" => [5., 8.85],
             Style::Bottle => [4., 7.],
             Style::Mug => [5.6, 6.45],
             Style::Bucket => [5.5, 6.65],
-            Style::Bowl if holiday => [7.65, 5.9],
+            Style::Bowl if from_food_mod => [7.65, 5.9],
             Style::Bowl => [6.58, 5.94],
-            _ if holiday => [5., 5.],
+            _ if from_food_mod => [5., 5.],
             _ => [5., 4.5],
         }
     }
@@ -503,7 +503,7 @@ mod tests {
         assert_eq!(
             MEALS
                 .iter()
-                .filter(|m| m.id.starts_with("christmasfestivities:"))
+                .filter(|m| m.id.starts_with("foodandfestivities:"))
                 .count(),
             26
         );
@@ -548,7 +548,7 @@ mod tests {
         let phase = [0., 0.3, 0.6, 0.92].map(|t| apple.sample(t).parts[0]);
         assert!(phase[0] != phase[1] && phase[1] != phase[2] && phase[2] != phase[3]);
         assert_eq!(phase[3], -1);
-        let bowl = get("christmasfestivities:borscht");
+        let bowl = get("foodandfestivities:borscht");
         assert!(bowl.sample(0.).other.is_none());
         assert!(bowl.sample(0.5).other.is_some());
         assert!(bowl.sample(0.75).offset[1] < bowl.sample(0.25).offset[1]);

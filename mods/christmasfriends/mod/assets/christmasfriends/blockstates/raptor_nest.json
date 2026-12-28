@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=north":{"model":"christmasfriends:block/raptor_nest"},
-    "facing=east":{"model":"christmasfriends:block/raptor_nest"},
-    "facing=south":{"model":"christmasfriends:block/raptor_nest_cracked"},
-    "facing=west":{"model":"christmasfriends:block/raptor_nest"}
-  }
-}

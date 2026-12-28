@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north":{"model":"friendsandfoes:block/raptor_nest"},
+    "facing=east":{"model":"friendsandfoes:block/raptor_nest"},
+    "facing=south":{"model":"friendsandfoes:block/raptor_nest_cracked"},
+    "facing=west":{"model":"friendsandfoes:block/raptor_nest"}
+  }
+}

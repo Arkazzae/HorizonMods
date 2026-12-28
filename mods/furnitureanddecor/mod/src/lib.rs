@@ -1,0 +1,204 @@
+mod footprint;
+mod furniture;
+mod hearth;
+mod presents;
+mod hooks;
+mod interactive;
+mod lights;
+mod rope;
+mod seats;
+
+use mod_api::*;
+
+#[derive(Default)]
+struct FurnitureAndDecor;
+
+#[mod_api::horizon_mod]
+impl Hooks for FurnitureAndDecor {
+    fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
+        lights::declare(event);
+    }
+    fn client_level_load(&self, _host: &mut dyn ClientHost, _event: &mut ClientLevelLoadEvent<'_>) {
+        hooks::reset_preview();
+    }
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        lights::load(host);
+    }
+    fn client_resources_reloaded(
+        &self,
+        host: &mut dyn ClientHost,
+        _: &mut ClientResourcesReloadedEvent,
+    ) {
+        lights::load(host);
+    }
+    fn add_section_geometry(
+        &self,
+        _: &RegistrationContext,
+        event: &mut AddSectionGeometryEvent<'_>,
+    ) {
+        event
+            .renderers
+            .register(std::sync::Arc::new(lights::Locate));
+    }
+    fn submit_custom_geometry(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut SubmitCustomGeometryEvent<'_>,
+    ) {
+        lights::draw(host, event);
+    }
+
+    fn block_animate_tick(&self, host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
+        hearth::animate(host, event);
+    }
+    fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(host) = host {
+            footprint::tick(host, event.level);
+            hooks::expire(host, event.level);
+            seats::tick(host, event.level);
+        }
+    }
+    fn entity_join_level(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut EntityJoinLevelEvent<'_>,
+    ) -> Flow {
+        seats::joins(host, event);
+        Flow::Continue
+    }
+    fn player_container_open(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut PlayerContainerOpenEvent<'_>,
+    ) {
+        if let Some(pos) = e.pos {
+            furniture::lid(host, e.dimension, pos, e.player, true);
+        }
+    }
+    fn player_container_close(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut PlayerContainerCloseEvent<'_>,
+    ) {
+        if let Some(pos) = e.pos {
+            furniture::lid(host, e.dimension, pos, e.player, false);
+        }
+    }
+    fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        footprint::loaded(host, event);
+        presents::generate(host,event);
+    }
+    fn server_started(&self, host: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
+        furniture::load(host);
+    }
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        seats::close();
+        hooks::close();
+        footprint::close();
+    }
+    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+        footprint::register(registrar);
+        hearth::register(registrar);
+        hooks::register(registrar);
+        seats::register(registrar);
+        furniture::register(registrar);
+        for id in interactive::TOGGLES {
+            let key = registrar.block_key(&format!("furnitureanddecor:{id}"));
+            registrar.block_part(key, Switch);
+        }
+        for (metal, pitch) in [("brass", 1.0), ("silver", 1.27), ("copper", 0.8)] {
+            let key = registrar.block_key(&format!("furnitureanddecor:bell_{metal}"));
+            registrar.block_part(key, Chime(pitch));
+        }
+    }
+}
+
+fn toggle(state: &str) -> Option<String> {
+    if state.contains("alternate=true") {
+        Some(state.replace("alternate=true", "alternate=false"))
+    } else if state.contains("alternate=false") {
+        Some(state.replace("alternate=false", "alternate=true"))
+    } else {
+        None
+    }
+}
+
+struct Switch;
+
+#[mod_api::horizon_part]
+impl BlockPart for Switch {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let click = event.click;
+        if click.hand != Hand::Main || click.stack.is_some() {
+            return None;
+        }
+        let current = host.block_state_string(event.state)?;
+        let next = host.block_state_id(&toggle(&current)?)?;
+        let level = host.player(click.player)?.entity().level(host)?;
+        level
+            .set_block(
+                host,
+                click.pos,
+                next,
+                BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
+            )
+            .ok()?;
+        if current.starts_with("furnitureanddecor:advent_candles[")
+            && current.contains("alternate=false")
+        {
+            hearth::snuff(host, level, click.pos, &current);
+        }
+        Some(InteractionResult::SuccessServer)
+    }
+}
+
+struct Chime(f32);
+
+#[mod_api::horizon_part]
+impl BlockPart for Chime {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let click = event.click;
+        if click.hand != Hand::Main || click.stack.is_some() {
+            return None;
+        }
+        let level = host.player(click.player)?.entity().level(host)?;
+        let at = click.pos.map(|x| f64::from(x) + 0.5);
+        level.play_sound(
+            host,
+            "minecraft:block.bell.use",
+            at,
+            SoundSource::Blocks,
+            0.65,
+            self.0,
+        );
+        Some(InteractionResult::SuccessServer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn changing_the_model_preserves_direction() {
+        for id in interactive::TOGGLES {
+            for dir in ["south", "west", "north", "east"] {
+                let base = format!("furnitureanddecor:{id}[alternate=false,facing={dir}]");
+                let changed = toggle(&base).unwrap();
+                assert_eq!(
+                    changed,
+                    format!("furnitureanddecor:{id}[alternate=true,facing={dir}]")
+                );
+                assert_eq!(toggle(&changed), Some(base));
+            }
+        }
+        assert_eq!(toggle("minecraft:stone"), None);
+    }
+}

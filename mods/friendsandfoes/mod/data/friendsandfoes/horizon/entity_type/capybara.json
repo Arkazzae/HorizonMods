@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.75,
+  "height": 0.81,
+  "attributes": {
+    "minecraft:max_health": 20,
+    "minecraft:movement_speed": 0.1667,
+    "minecraft:follow_range": 8,
+    "minecraft:knockback_resistance": 0.3,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "friendsandfoes:entity.capybara.ambient",
+    "hurt": "friendsandfoes:entity.capybara.hurt",
+    "death": "friendsandfoes:entity.capybara.death",
+    "step": "minecraft:entity.panda.step"
+  },
+  "shadow_radius": 0.46499999999999997,
+  "allowed_in_peaceful": true
+}

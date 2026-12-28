@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.55,
+  "height": 1.05,
+  "attributes": {
+    "minecraft:max_health": 8,
+    "minecraft:movement_speed": 0.1667,
+    "minecraft:follow_range": 12,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "friendsandfoes:entity.penguin.ambient",
+    "hurt": "friendsandfoes:entity.penguin.hurt",
+    "death": "friendsandfoes:entity.penguin.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.341,
+  "allowed_in_peaceful": true
+}

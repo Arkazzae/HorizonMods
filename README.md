@@ -23,11 +23,11 @@ Use the same version on the host and every player's client.
 | Mod | What it adds | Build command |
 | --- | --- | --- |
 | [Angler](mods/angler) | Rod upgrades, a fishing minigame and a 33-species album | `tools/angler pack` |
-| [Christmas Friends & Foes](mods/christmasfriends) | 20 creatures across three dimensions, breeding and animal equipment | `tools/christmasfriends pack` |
+| [Food & Festivities](mods/foodandfestivities) | Meals, kitchen stations, crops and seasonal treats | `tools/foodandfestivities pack` |
+| [Friends & Foes](mods/friendsandfoes) | 20 creatures across three dimensions, breeding and animal equipment | `tools/friendsandfoes pack` |
+| [Furniture & Decor](mods/furnitureanddecor) | 79 interactive furniture and decoration blocks for Creative | `tools/furnitureanddecor pack` |
 | [He Knocks Twice](mods/heknockstwice) | Night encounters with the Postman and a seven-minute escape | `tools/heknockstwice pack` |
 | [Lifeline](mods/lifeline) | Teammate rescue and gear recovery after death | `tools/lifeline pack` |
-| [Minecraft Christmas Food & Festivities](mods/christmasfestivities) | Holiday meals, kitchen stations and crops | `tools/christmasfestivities pack` |
-| [Minecraft Christmas Furniture & Decor](mods/christmasdecor) | 79 interactive furniture and decoration blocks for Creative | `tools/christmasdecor pack` |
 | [Pulse](mods/pulse) | Frame and tick timings, profiling, optimizations and chunk pregeneration | `tools/pulse pack` |
 | [Snowbound](mods/snowbound) | Sleds, husky teams and reindeer | `tools/snowbound pack` |
 | [Toys & Gadgets](mods/toysandgadgets) | Grappling hooks, a glider, skates, sonar and weapons | `tools/toysandgadgets pack` |
@@ -48,7 +48,7 @@ cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --r
 
 | Additional requirement | Where you need it |
 | --- | --- |
-| Node.js 24+ | Angler, Better Perspective, Christmas Friends & Foes, Food & Festivities, Furniture & Decor, Snowbound, Toys & Gadgets and Wardrobe |
+| Node.js 24+ | Angler, Better Perspective, Food & Festivities, Friends & Foes, Furniture & Decor, Snowbound, Toys & Gadgets and Wardrobe |
 | Python 3.9+ | Trailbound, Wardrobe, Furniture & Decor model archives, Angler model exports and selected Pulse tools |
 | Python 3.11+ and rsync | Skyreach. Its [shader tests](mods/skyreach#build-on-linux) also require `horizon-shader`. |
 | pkg-config and ALSA development headers | Voxtrail on Linux |
@@ -74,6 +74,24 @@ the native code during installation.
 1. Select the matching Minecraft and Horizon versions in your launcher instance.
 2. Copy the selected `.hmod` files from `dist/` into the instance's `horizon-native-mods` folder.
 3. Enable the mods in the launcher, build native mods and start the game. Rebuild native mods after replacing an archive.
+
+### Upgrading from the Christmas builds
+
+Back up the world before replacing these mods. The new packages use different
+registry IDs. Existing blocks, items, entities and their inventories do not
+migrate automatically. Keep the original world with its matching builds and
+try the new packages in a fresh world first.
+
+| Old namespace | New namespace | New archive |
+| --- | --- | --- |
+| `christmasdecor:` | `furnitureanddecor:` | `furnitureanddecor.hmod` |
+| `christmasfestivities:` | `foodandfestivities:` | `foodandfestivities.hmod` |
+| `christmasfriends:` | `friendsandfoes:` | `friendsandfoes.hmod` |
+
+Remove the old archives from the test instance. Install the matching new
+versions on the host and all clients. If you use Better Perspective, update
+it on each client so it recognizes the new IDs. Update commands and data
+packs that reference the old namespaces.
 
 ## Settings
 

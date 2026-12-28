@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+node mods/friendsandfoes/design/gear.mjs
+cp shared/mobs/{mob_models,nbt,surface}.rs mods/friendsandfoes/mod/src/
+cp shared/mobs/{mesh,pose,mod}.rs mods/friendsandfoes/mod/src/models/
+cd mods/friendsandfoes/mod
+case ${1:-pack} in
+  test)
+    cargo +1.99.1 test --lib --locked
+    ;;
+  pack)
+    cargo +1.99.1 horizon-mod build
+    file=target/horizon-mod/friendsandfoes.hmod
+    cargo +1.99.1 horizon-mod check "$file"
+    mkdir -p "$repo/dist"
+    cp "$file" "$repo/dist/"
+    ;;
+  *) echo "usage: tools/friendsandfoes [test|pack]" >&2; exit 2 ;;
+esac

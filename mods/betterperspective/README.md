@@ -1,12 +1,12 @@
 # Better Perspective
 
 Client-side free look, movement and food animations for Horizon. The
-mod runs on its own. Install [Food & Festivities](../christmasfestivities)
-on the host and clients to add the holiday meals.
+mod runs on its own. Install [Food & Festivities](../foodandfestivities)
+on the host and clients to add its meals and drinks.
 
 ![Third-person view of a player drinking hot cocoa by the fireplace](../../docs/betterperspective.webp)
 
-*Captured in Horizon with [Skyreach](../skyreach) and [Furniture & Decor](../christmasdecor).*
+*Captured in Horizon with [Skyreach](../skyreach) and [Furniture & Decor](../furnitureanddecor).*
 
 ## Controls
 
@@ -51,7 +51,7 @@ models remain part of the resource pack.
 
 ## Feeding and equipment
 
-Use food on a compatible animal in [Christmas Friends & Foes](../christmasfriends)
+Use food on a compatible animal in [Friends & Foes](../friendsandfoes)
 or [Snowbound](../snowbound) to extend the hand towards it. Use the same gesture to fit a harness,
 saddle or muskox pack, catch a jellyfish or glowing fish in a water bucket,
 or attach a glowing lure to a boat. A whistle or echo horn lifts to the mouth.

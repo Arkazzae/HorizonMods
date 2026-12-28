@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "christmasfriends:item/candle_bee_spawn_egg"
-  }
-}

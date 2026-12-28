@@ -1,6 +1,6 @@
 // One pixel per model unit. Each 16px tile uses the same slot on every coat.
 import {readFileSync,writeFileSync} from 'node:fs';
-import {decodePng,encodePng} from '../../christmasdecor/design/lib/png.mjs';
+import {decodePng,encodePng} from '../../furnitureanddecor/design/lib/png.mjs';
 
 const tack = decodePng(readFileSync(new URL('tack.png',import.meta.url)));
 const gear = i => (x,y) => tack.at(i%5*16+x, Math.floor(i/5)*16+y)?.slice(1);
