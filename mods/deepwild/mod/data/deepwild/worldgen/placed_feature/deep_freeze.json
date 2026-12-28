@@ -1,0 +1,6 @@
+{
+  "feature": "deepwild:deep_freeze",
+  "placement": [
+    { "type": "minecraft:rarity_filter", "chance": 4 }
+  ]
+}

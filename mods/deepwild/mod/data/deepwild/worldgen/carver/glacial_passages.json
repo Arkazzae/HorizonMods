@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:cave",
+  "probability": 0.145,
+  "count": 1,
+  "y": {
+    "type": "minecraft:uniform",
+    "min_inclusive": {
+      "absolute": -35
+    },
+    "max_inclusive": {
+      "absolute": 22
+    }
+  },
+  "thickness": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 1.45,
+    "max_exclusive": 2.85
+  },
+  "weird_thickness_bias": false,
+  "horizontal_radius_multiplier": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 1.05,
+    "max_exclusive": 1.42
+  },
+  "vertical_radius_multiplier": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 0.95,
+    "max_exclusive": 1.32
+  },
+  "room_vertical_radius_multiplier": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 0.55,
+    "max_exclusive": 0.95
+  },
+  "floor_level": {
+    "type": "minecraft:uniform",
+    "min_inclusive": -0.78,
+    "max_exclusive": -0.52
+  }
+}

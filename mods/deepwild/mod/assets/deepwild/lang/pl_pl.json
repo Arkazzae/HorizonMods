@@ -1,0 +1,15 @@
+{
+  "itemGroup.deepwild": "Deepwild",
+  "block.deepwild.echo_ice": "Lód echa",
+  "block.deepwild.frost_moss": "Mech mrozowy",
+  "block.deepwild.frost_flower": "Kwiat mrozu",
+  "tip.deepwild.listen": "Przyłóż do ściany i stuknij pustą ręką.",
+  "tip.deepwild.silk": "Wydobądź kilofem z Jedwabnym Dotykiem.",
+  "message.deepwild.hollow": "Długi pogłos",
+  "message.deepwild.water": "Bulgot wody",
+  "message.deepwild.solid": "Głuche stuknięcie",
+  "message.deepwild.unknown": "Brak odczytu poza wczytanym obszarem",
+  "message.deepwild.unsupported": "Przyłóż lód do pełnego bloku",
+  "block.deepwild.ice_crystal_lamp": "Lampa z kryształów lodu",
+  "block.deepwild.ice_fern": "Lodowa paproć"
+}

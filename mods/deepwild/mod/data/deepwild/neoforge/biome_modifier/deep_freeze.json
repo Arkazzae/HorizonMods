@@ -1,0 +1,9 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "minecraft:ice_caves",
+  "features": [
+    "deepwild:deep_freeze",
+    "deepwild:glacier_halls"
+  ],
+  "step": "vegetal_decoration"
+}

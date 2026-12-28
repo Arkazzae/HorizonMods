@@ -1,0 +1,15 @@
+{
+  "itemGroup.deepwild": "Deepwild",
+  "block.deepwild.echo_ice": "Echo Ice",
+  "block.deepwild.frost_moss": "Frost Moss",
+  "block.deepwild.frost_flower": "Frost Flower",
+  "tip.deepwild.listen": "Place against a wall and tap with an empty hand.",
+  "tip.deepwild.silk": "Collect with a Silk Touch pickaxe.",
+  "message.deepwild.hollow": "Long echo",
+  "message.deepwild.water": "Water gurgles",
+  "message.deepwild.solid": "Dull knock",
+  "message.deepwild.unknown": "No reading beyond the loaded area",
+  "message.deepwild.unsupported": "Place the ice against a solid surface",
+  "block.deepwild.ice_crystal_lamp": "Ice Crystal Lamp",
+  "block.deepwild.ice_fern": "Ice Fern"
+}

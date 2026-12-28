@@ -1,0 +1,14 @@
+{
+  "echo.hollow": {
+    "subtitle": "message.deepwild.hollow",
+    "sounds": ["deepwild:block/echo_hollow"]
+  },
+  "echo.water": {
+    "subtitle": "message.deepwild.water",
+    "sounds": ["deepwild:block/echo_water"]
+  },
+  "echo.solid": {
+    "subtitle": "message.deepwild.solid",
+    "sounds": ["deepwild:block/echo_solid"]
+  }
+}

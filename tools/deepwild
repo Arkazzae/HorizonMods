@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+case ${1:-pack} in
+  pack|test) ;;
+  *) echo "usage: tools/deepwild [test|pack]" >&2; exit 2 ;;
+esac
+python3 mods/deepwild/design/build.py
+cd mods/deepwild/mod
+cargo +1.99.1 horizon-mod build
+file=target/horizon-mod/deepwild.hmod
+cargo +1.99.1 horizon-mod check "$file"
+cargo +1.99.1 test --lib --locked
+if [[ ${1:-pack} == pack ]]; then
+  mkdir -p "$repo/dist"
+  cp "$file" "$repo/dist/"
+fi

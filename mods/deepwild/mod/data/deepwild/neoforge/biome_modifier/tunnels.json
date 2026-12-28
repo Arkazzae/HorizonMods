@@ -1,0 +1,8 @@
+{
+  "type": "neoforge:add_carvers",
+  "biomes": "minecraft:ice_caves",
+  "carvers": [
+    "deepwild:glacial_passages",
+    "deepwild:deep_fissures"
+  ]
+}
