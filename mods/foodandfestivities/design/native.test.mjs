@@ -15,6 +15,19 @@ const json=path=>JSON.parse(readFileSync(path+'.json','utf8'));
 const model=id=>json(assets+'models/'+id);
 const local=id=>id.slice(ns.length+1);
 
+test('both journal translations cover controls, preferences, categories and hints',()=>{
+  const keys=['title','hunger','saturation','appetite','all','new','kitchen','drinks','fish',
+    'spring','summer','autumn','winter','earned','empty','waiting','recent','untasted',
+    'tasted','next','complete','collection','palm','jungle','sunflower','fishing','oak',
+    'village','recipes'].map(id=>'journal.'+ns+'.'+id);
+  keys.push('key.categories.'+ns,'key.'+ns+'.journal');
+  for(const setting of ['stars','toast','tooltips'])keys.push('setting.'+ns+'.'+setting);
+  for(const locale of ['en_us','pl_pl']){
+    const lang=json(assets+'lang/'+locale);
+    for(const key of keys)assert.ok(lang[key]?.trim(),locale+' '+key);
+  }
+});
+
 test('the pot shows the correct liquid and a tilted spoon for every serving and facing',()=>{
   const {variants}=json(assets+'blockstates/stove');
   const dishes=book.filter(r=>r.station==='stove').map(r=>r.id);

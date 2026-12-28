@@ -1,9 +1,12 @@
 use mod_api::*;
 use std::sync::OnceLock;
 
+mod diet;
 mod garden;
 mod generated;
+mod journal;
 mod kitchen;
+mod meals;
 mod menu;
 
 const ID: &str = "foodandfestivities";
@@ -18,12 +21,15 @@ struct Recipe {
 }
 
 #[derive(Default)]
-struct FoodAndFestivities;
+struct FoodAndFestivities {
+    server: meals::Server,
+}
 
 #[mod_api::horizon_mod]
 impl Hooks for FoodAndFestivities {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         garden::register(r);
+        journal::register(r);
         let mut heated = Vec::new();
         for &station in generated::STATIONS {
             let id = format!("{ID}:{station}");
@@ -35,6 +41,106 @@ impl Hooks for FoodAndFestivities {
             }
         }
         let _ = SMOKE.set((r.particle_key("minecraft:smoke"), heated));
+    }
+    fn server_started(&self, h: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
+        self.server.start(h);
+    }
+    fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
+        self.server.restore(h, e.player);
+    }
+    fn player_respawned(&self, h: &mut dyn ServerHost, e: &mut PlayerRespawnedEvent<'_>) {
+        self.server.restore(h, e.player);
+    }
+    fn player_changed_dimension(
+        &self,
+        h: &mut dyn ServerHost,
+        e: &mut PlayerChangedDimensionEvent<'_>,
+    ) {
+        self.server.restore(h, e.player);
+    }
+    fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
+        if let HostSide::Server(h) = side {
+            self.server.check_rewards(h, e.level);
+        }
+    }
+    fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+        self.server.leave(e.player);
+    }
+    fn living_entity_use_item_tick(
+        &self,
+        side: HostSide<'_>,
+        e: &mut LivingEntityUseItemTickEvent<'_>,
+    ) -> Flow {
+        if e.entity.is_none()
+            && e.duration == 1
+            && let HostSide::Server(h) = side
+        {
+            self.server.before(h, e.stack);
+        }
+        Flow::Continue
+    }
+    fn living_entity_use_item_finish(
+        &self,
+        side: HostSide<'_>,
+        e: &mut LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        if e.entity.is_none()
+            && let HostSide::Server(h) = side
+        {
+            self.server.eat(h, e.stack);
+        }
+    }
+    fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        journal::tick(h);
+    }
+    fn client_level_unload(&self, _: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {
+        journal::reset();
+    }
+    fn item_tooltip(&self, h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
+        journal::tooltip(h, e);
+    }
+    fn render_gui_post(&self, h: &dyn ClientHost, e: &mut RenderGuiPostEvent<'_>) {
+        journal::toast(h, e);
+    }
+    fn screen_render_post(&self, h: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
+        if h.mod_screen() == Some(ID) {
+            journal::draw(h, e.draw, e.screen.mouse);
+        }
+    }
+    fn screen_mouse_button_pressed_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenMouseButtonPressedPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() == Some(ID) && e.button == 0 {
+            journal::press(e.screen.mouse);
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+    fn screen_key_pressed_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenKeyPressedPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() == Some(ID) && journal::key(e.key) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+    fn screen_mouse_scrolled_pre(
+        &self,
+        h: &dyn ClientHost,
+        e: &mut ScreenMouseScrolledPreEvent<'_>,
+    ) -> Flow {
+        if h.mod_screen() == Some(ID) && e.scroll[1] != 0. {
+            journal::scroll(e.scroll[1]);
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
     fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
         garden::drops(level, event);

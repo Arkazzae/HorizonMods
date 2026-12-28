@@ -95,6 +95,7 @@ impl MenuPart for Panel {
             .translate(&format!("block.{ID}.{}", self.0))
             .unwrap_or_default();
         d.text(&title, [x + 7., y + 6.], 0xff404040, false);
+        let stars = host.setting_bool("stars").unwrap_or(true);
         for (i, index) in choices(self.0).enumerate() {
             let l = x + 8. + i as f32 * 20.;
             slot(
@@ -109,6 +110,9 @@ impl MenuPart for Panel {
             );
             if let Some(s) = stack(host, RECIPES[index].output) {
                 d.item_stack(&s, [l + 1., y + 19.], 16.);
+                if stars {
+                    crate::journal::recipe_star(d, RECIPES[index].output, l + 13., y + 18.);
+                }
             }
         }
         for (i, ids) in recipe.slots.iter().enumerate() {

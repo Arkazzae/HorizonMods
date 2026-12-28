@@ -191,6 +191,30 @@ text('itemGroup.'+ns+'.kitchen','Food & Festivities','Jedzenie i święta');
 json(d+'horizon/creative_tab/kitchen',{title:'itemGroup.'+ns+'.kitchen',icon:key('gingerbread_cookie'),items:tab});
 for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['fuel','Coal','Węgiel'],['need','Missing ingredients','Brak składników'],['full','No room in inventory','Brak miejsca'],['bag','Inventory','Ekwipunek'],['water','Water Bottle','Butelka wody'],['fire','Fire Resistance','Odporność na ogień']])
   text('container.'+ns+'.'+id,en,pl);
+text('key.categories.'+ns,'Food & Festivities','Jedzenie i święta');
+text('key.'+ns+'.journal','Open food journal','Otwórz dziennik smakosza');
+for(const [id,en,pl] of [
+  ['tooltips','Food information in tooltips','Wartości odżywcze w opisach'],
+  ['stars','Stars on untried recipes','Gwiazdki przy nowych daniach'],
+  ['toast','Heart reward animation','Animacja zdobycia serca'],
+])text('setting.'+ns+'.'+id,en,pl);
+for(const [id,en,pl] of [
+  ['title','Food journal','Dziennik smakosza'],
+  ['hunger','Food','Głód'],['saturation','Sat.','Sytość'],['appetite','Appetite','Apetyt'],
+  ['all','All foods','Wszystko'],['new','To try','Do odkrycia'],
+  ['kitchen','Kitchen','Kuchnia'],['drinks','Drinks & soups','Napoje i zupy'],['fish','Fish','Ryby'],
+  ['spring','Spring picks','Wiosna'],['summer','Summer picks','Lato'],
+  ['autumn','Autumn picks','Jesień'],['winter','Winter picks','Zima'],
+  ['earned','One extra heart!','Zdobywasz serce!'],
+  ['empty','No dishes here','Brak dań'],['waiting','Waiting for host…','Czekam na serwer…'],
+  ['recent','Recent meals','Ostatnie posiłki'],['untasted','Not tried yet!','Jeszcze nie próbowałeś!'],
+  ['tasted','Already tasted','Spróbowano'],['next','Dishes to next heart','Do serca brakuje'],
+  ['complete','All hearts earned','Komplet serc'],['collection','Collection','Kolekcja'],
+  ['palm','Harvest a date palm','Zbierz z palmy'],['jungle','Break jungle leaves','Zniszcz liście tropikalne'],
+  ['sunflower','Harvest a sunflower','Zbierz słonecznik'],['fishing','Try fishing','Spróbuj łowienia'],
+  ['oak','Look under oak trees','Szukaj pod dębami'],['village','Check village farms','Sprawdź pola w wiosce'],
+  ['recipes','Check the recipe book','Sprawdź księgę receptur'],
+])text('journal.'+ns+'.'+id,en,pl);
 for(const [locale,entries] of Object.entries(lang))json(a+'lang/'+locale,entries);
 
 function recipe(id,data){json(d+'recipe/'+id,data);}
