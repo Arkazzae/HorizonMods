@@ -61,6 +61,37 @@ fn guard_changes(h: &dyn ServerHost, a: Actor, old: &Settings, next: &Settings) 
     Ok(())
 }
 
+pub struct RuleChange {
+    settings: Settings,
+    permission: String,
+    summary: String,
+    returning: HashSet<u128>,
+    destination: Option<Place>,
+}
+
+fn label(l: Lang, key: &str) -> &str {
+    match key {
+        "ttl" => l.t("TPA lifetime", "Ważność TPA"),
+        "homes_limit" => l.t("Home limit", "Limit domów"),
+        "takeover" => l.t("Replace /tp", "Przejmij /tp"),
+        "enabled" => l.t("Enabled", "Włączone"),
+        "cross" => l.t("Cross dimensions", "Między wymiarami"),
+        "movement" => l.t("Cancel on move", "Anuluj przy ruchu"),
+        "damage" => l.t("Cancel on hit", "Anuluj po trafieniu"),
+        "delay" => l.t("Delay", "Opóźnienie"),
+        "cooldown" => l.t("Cooldown", "Przerwa"),
+        "restricted" => l.t("Permission", "Uprawnienie"),
+        "closed" => l.t("Closed", "Zamknięty"),
+        "open" => l.t("Open", "Otwarty"),
+        "allow" => l.t("Allow", "Zezwól"),
+        "deny" => l.t("Deny", "Zabroń"),
+        "reset" => l.t("Reset", "Resetuj"),
+        "on" => l.t("On", "Wł."),
+        "off" => l.t("Off", "Wył."),
+        _ => key,
+    }
+}
+
 impl Session {
     pub fn rules(
         &mut self,
@@ -84,7 +115,7 @@ impl Session {
             self.travel.activity.traveler(h, p)?;
         }
         let count = affected.len();
-        if count > 0
+        let destination = if count > 0
             || (next.nether != Gate::Open && self.cfg().nether != next.nether)
             || (next.end != Gate::Open && self.cfg().end != next.end)
         {
@@ -94,27 +125,33 @@ impl Session {
                 a.lang.t("Returning players", "Powracający gracze"),
                 at.pos
             ));
-        }
-        self.preview(
-            h,
-            a,
-            &change,
-            Edit::Rules {
-                settings: Box::new(next),
-                permission: key.into(),
-                summary: change.clone(),
-            },
-        )
+            Some(at)
+        } else {
+            None
+        };
+        let edit = RuleChange {
+            settings: next,
+            permission: key.into(),
+            summary: change.clone(),
+            returning: affected.iter().map(|p| p.uuid()).collect(),
+            destination,
+        };
+        self.preview(h, a, &change, Edit::Rules(Box::new(edit)))
     }
     pub fn commit_rules(
         &mut self,
         h: &mut dyn ServerHost,
         a: Actor,
         revision: u64,
-        next: Settings,
-        key: String,
-        summary: String,
+        change: RuleChange,
     ) -> Result {
+        let RuleChange {
+            settings: next,
+            permission: key,
+            summary,
+            returning,
+            destination,
+        } = change;
         a.require(h, self.cfg(), &key)?;
         guard_changes(h, a, self.cfg(), &next)?;
         if key == "history" && !host(h, a) {
@@ -124,10 +161,12 @@ impl Session {
         for &p in &excluded {
             self.travel.activity.traveler(h, p)?;
         }
-        if !excluded.is_empty()
-            || (next.nether != Gate::Open && self.cfg().nether != next.nether)
-            || (next.end != Gate::Open && self.cfg().end != next.end)
+        if excluded.iter().map(|p| p.uuid()).collect::<HashSet<_>>() != returning
+            || destination.is_some() && Some(travel::evac_point(h, &next)?) != destination
         {
+            return Err(store::STALE);
+        }
+        if self.cfg().spawn != next.spawn {
             travel::evac_point(h, &next)?;
         }
         self.store.apply(revision, next, a.label(h), summary)?;
@@ -169,7 +208,7 @@ impl Session {
             "admin" => {}
             _ => return Err(INVALID),
         }
-        let mut menu = match args {
+        let menu = match args {
             [] => {
                 let world = self
                     .store
@@ -186,6 +225,7 @@ impl Session {
                     panel.add(l.t("Travel", "Podróże"), "admin travel");
                     panel.add(l.t("Sleep", "Sen"), "admin sleep");
                     panel.add(l.t("Dimensions", "Wymiary"), "admin dimensions");
+                    panel.add(l.t("Integrations", "Integracje"), "admin integrations");
                 }
                 if allowed("access") {
                     panel.add(l.t("Access", "Uprawnienia"), "access");
@@ -208,6 +248,38 @@ impl Session {
                 }
                 panel
             }
+            ["integrations"] if allowed("config") => {
+                let mut panel = Panel::new(
+                    l.t("Integrations", "Integracje"),
+                    l.t("Installed integrations", "Zainstalowane integracje"),
+                );
+                for (id, description) in [
+                    (
+                        "lifeline",
+                        l.t("Rescues and loaded graves", "Ratowanie i wczytane groby"),
+                    ),
+                    (
+                        "trailbound",
+                        l.t(
+                            "Crystal charging and worn packs",
+                            "Ładowanie kryształów i plecaki",
+                        ),
+                    ),
+                    ("wardrobe", l.t("Worn clothing", "Założone stroje")),
+                    ("snowbound", l.t("Rides and sleds", "Jazda i sanie")),
+                    ("heknockstwice", l.t("Private realms", "Prywatne wymiary")),
+                ] {
+                    let installed = if h.is_loaded(id) {
+                        l.t("present", "obecny")
+                    } else {
+                        l.t("absent", "brak")
+                    };
+                    panel
+                        .body
+                        .push_str(&format!("\n{id} · {installed} · {description}"));
+                }
+                panel
+            }
             ["travel"] if allowed("config") => {
                 let mut panel = Panel::new(
                     l.t("Travel", "Podróże"),
@@ -218,7 +290,7 @@ impl Session {
                 );
                 for &key in &["homes_limit", "ttl", "takeover"] {
                     panel.add(
-                        format!("{key} · {}", c.value(key)?),
+                        format!("{} · {}", label(l, key), label(l, &c.value(key)?)),
                         format!("admin edit {key}"),
                     );
                 }
@@ -229,7 +301,7 @@ impl Session {
                         format!("admin edit {k}.enabled")
                     };
                     panel.add(
-                        format!("/{k} · {}", c.value(&format!("{k}.enabled"))?),
+                        format!("/{k} · {}", label(l, &c.value(&format!("{k}.enabled"))?)),
                         path,
                     );
                 }
@@ -246,7 +318,7 @@ impl Session {
                 for &field in FIELDS {
                     let key = format!("{name}.{field}");
                     panel.add(
-                        format!("{field} · {}", c.value(&key)?),
+                        format!("{} · {}", label(l, field), label(l, &c.value(&key)?)),
                         format!("admin edit {key}"),
                     );
                 }
@@ -261,7 +333,7 @@ impl Session {
                             panel.body.push_str(l.t("\nDedicated only. Replaces vanilla /tp and /teleport. Player names and absolute coordinates only.","\nTylko serwer dedykowany. Zastępuje /tp i /teleport. Tylko nazwy graczy i współrzędne bezwzględne."));
                         }
                         for v in ["on", "off"] {
-                            panel.add(v, format!("config {key} {v}"));
+                            panel.add(label(l, v), format!("config {key} {v}"));
                         }
                     }
                     _ => {
@@ -324,7 +396,7 @@ impl Session {
                 for value in ["open", "restricted", "closed"] {
                     for dimension in ["nether", "end"] {
                         panel.add(
-                            format!("{dimension} · {value}"),
+                            format!("{dimension} · {}", label(l, value)),
                             format!("config {dimension} {value}"),
                         );
                     }
@@ -364,7 +436,6 @@ impl Session {
             }
             _ => return Err(DENIED),
         };
-        menu.body = menu.body.trim().into();
         menu.show(h, a)
     }
     fn access(&mut self, h: &mut dyn ServerHost, a: Actor, args: &[&str]) -> Result {
@@ -457,7 +528,7 @@ impl Session {
                             .body
                             .push_str(&format!("\n{key} · {}", grant_label(grants.get(*key))));
                         for v in ["allow", "deny", "reset"] {
-                            panel.add(v, format!("{prefix} {key} {v}"));
+                            panel.add(label(l, v), format!("{prefix} {key} {v}"));
                         }
                     } else {
                         return Err(INVALID);

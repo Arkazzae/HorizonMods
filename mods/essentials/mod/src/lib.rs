@@ -307,7 +307,7 @@ impl Hooks for Essentials {
     fn player_respawned(&self, h: &mut dyn ServerHost, e: &mut PlayerRespawnedEvent<'_>) {
         self.join(h, e.player)
     }
-    fn player_logged_out(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+    fn player_leaving(&self, h: &mut dyn ServerHost, e: &mut PlayerLeavingEvent<'_>) {
         self.leave(h, e.player)
     }
     fn player_died(&self, h: &mut dyn ServerHost, e: &mut PlayerDiedEvent<'_>) {

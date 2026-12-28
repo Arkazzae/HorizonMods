@@ -97,11 +97,7 @@ pub(super) enum Edit {
         new: Profile,
         permission: String,
     },
-    Rules {
-        settings: Box<Settings>,
-        permission: String,
-        summary: String,
-    },
+    Rules(Box<admin::RuleChange>),
 }
 pub(super) struct Pending {
     pub until: Instant,
@@ -177,13 +173,7 @@ impl Session {
                 }
                 self.store.save_profile(id, &new)?;
             }
-            Edit::Rules {
-                settings,
-                permission,
-                summary,
-            } => {
-                self.commit_rules(h, a, draft.revision, *settings, permission, summary)?;
-            }
+            Edit::Rules(change) => self.commit_rules(h, a, draft.revision, *change)?,
         }
         reply(h, a.lang.t("Applied.", "Zastosowano."));
         Ok(())
@@ -228,7 +218,7 @@ impl Session {
                     .iter()
                     .any(|key| a.allows(h, self.cfg(), key))
                 {
-                    lines.push("/essentials admin".into());
+                    lines.push("/essentials admin · /essentials config · /essentials access · /essentials inv".into());
                 }
                 reply(h, lines.join("\n"));
                 return Ok(());
