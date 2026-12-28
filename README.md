@@ -1,6 +1,6 @@
 # HorizonMods
 
-Seventeen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
+Eighteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-25-0342a42`**.
 
@@ -32,6 +32,7 @@ Use the same version on the host and every player's client.
 | Mod | What it adds | Build command |
 | --- | --- | --- |
 | [Angler](mods/angler) | Rod upgrades, a fishing minigame and a 33-species album | `tools/angler pack` |
+| [Deepwild](mods/deepwild) | Branching ice caves, crystal clusters, frost gardens and echo ice that reveals hidden cavities | `tools/deepwild pack` |
 | [Food & Festivities](mods/foodandfestivities) | Meals, kitchen stations, crops and seasonal treats | `tools/foodandfestivities pack` |
 | [Friends & Foes](mods/friendsandfoes) | 20 creatures across three dimensions, breeding and animal equipment | `tools/friendsandfoes pack` |
 | [Furniture & Decor](mods/furnitureanddecor) | 79 interactive furniture and decoration blocks for Creative | `tools/furnitureanddecor pack` |
@@ -125,6 +126,10 @@ values such as `"#f4efe2"`.
 ### [Weatherfront](mods/weatherfront)
 
 ![Warming up by a campfire during snowfall in a village, with two wetness drops beside the hotbar](docs/weatherfront.webp)
+
+### [Deepwild](mods/deepwild)
+
+![Ice ferns beneath an arch of luminous crystals and echo ice in a naturally generated Frost Garden, with Skyreach shaders](docs/deepwild.webp)
 
 ### [Wardrobe](mods/wardrobe)
 
