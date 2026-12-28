@@ -4,6 +4,7 @@ mod commands;
 mod compat;
 mod config;
 mod inventory;
+mod landing;
 mod panel;
 pub mod server_activity;
 mod store;
