@@ -24,6 +24,10 @@ fireplaces, string lights, trees and baubles from
 [Furniture & Decor](../furnitureanddecor) cast light in their own colour.
 So do the glowing Deepwild plants.
 
+In the Hot Springs of [Deepwild](../deepwild) lime makes the water
+turquoise even in ankle-deep pools. Water runs over the lips of the
+terraces as a thin clear film, and the flakes and lilies ride the waves.
+
 Inside Ice Caves, local lights fall off faster and the ice between
 crystal clusters stays dark blue. The transition follows the biome and
 the light from the sky, so daylight returns near an opening. Echo ice

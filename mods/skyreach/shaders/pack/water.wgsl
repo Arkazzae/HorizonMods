@@ -130,6 +130,46 @@ fn impact_waves(w: Waves, outward: vec2<f32>, strength: f32, position: vec2<f32>
     return result;
 }
 
+// How much lime the water carries. Only the biome of the hot springs tints water this pale: its green is 0.85,
+// and the next one is the warm ocean with 0.67.
+fn lime_in(input: MaterialInput) -> f32 {
+    return smoothstep(0.71, 0.82, input.shaded_tint.g / vanilla_shade(input.normal));
+}
+
+// Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
+fn water_film(input: MaterialInput) -> vec4<f32> {
+    let p = world(input.position);
+    let distance = length(input.position);
+    let view = -input.position / max(distance, 1e-3);
+    let lying = abs(input.normal.y) > 0.5;
+    let detail = 1.0 / (1.0 + distance * 0.045);
+    let t = frame.time;
+    // Along the wall and down it, or across the top.
+    let at = select(vec2<f32>((p.x + p.z) * 1.7, p.y * 1.5 + t * 1.9), p.xz * 1.7 + vec2<f32>(t * 0.21, -t * 0.16), lying);
+    let strand = veil(at.x, at.y, 0.35, detail);
+    let bump = vec2<f32>(veil(at.x + 0.1, at.y, 0.35, detail), veil(at.x, at.y + 0.2, 0.35, detail)) - strand;
+    let tilt = -bump * select(1.4, 0.7, lying) * detail;
+    let bend = select(vec3<f32>(abs(input.normal.z), 0.0, abs(input.normal.x)) * tilt.x + vec3<f32>(0.0, tilt.y, 0.0),
+                      vec3<f32>(tilt.x, 0.0, tilt.y), lying);
+    let normal = normalize(input.normal + bend);
+    let facing = saturate(dot(normal, view));
+
+    let light = lit_surface(input.position, input.normal, input.light, 1.0, 0.0, input.screen);
+    let threads = smoothstep(0.52, 0.86, strand);
+    var color = behind_at(input.screen).color * vec3<f32>(0.66, 0.90, 0.89);
+    color = mix(color, light.total * vec3<f32>(0.42, 0.72, 0.70), 0.10 + 0.42 * threads);
+
+    let share = water_fresnel(facing, WATER_INDEX);
+    let grain = moving_noise(input.screen * frame.resolution);
+    let away = reflect(-view, normal);
+    var reflected = mirrored_rough(away, 0.06, facing, grain, input.light, light.lamps);
+    if water_quality > 1u && share > 0.02 {
+        let seen = on_screen(input.position, away, grain);
+        reflected = mix(reflected, seen.color, seen.share);
+    }
+    return vec4<f32>(fogged(mix(color, reflected, share), input.position), 1.0);
+}
+
 fn water(input: MaterialInput) -> vec4<f32> {
     let p = world(input.position);
     let distance = length(input.position);
@@ -331,6 +371,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let clear = exp(-loss * (path + deep * (0.32 + 0.84 * basin)) - murk * path);
         let filled = 1.0 - exp(-(loss * 0.45 + 0.085) * path);
         color = picture * clear + body * filled * (1.0 - 0.66 * basin);
+        // Lime scatters the light back long before the floor does, so even a shallow pool is turquoise.
+        let lime = lime_in(input);
+        if lime > 0.0 && lying {
+            color = mix(color, light.total * vec3<f32>(0.075, 0.47, 0.45), lime * 0.52 * (1.0 - exp(-0.9 * path)));
+        }
     }
 
     // Light that enters the back of a wave leaves through its crest, greener than the deep because it went a shorter way.

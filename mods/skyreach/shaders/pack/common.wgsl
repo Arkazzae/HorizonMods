@@ -37,6 +37,8 @@ const M_ICE_LAMP: u32 = 51u;
 const M_CALCITE: u32 = 52u;
 const M_ICICLE: u32 = 53u;
 const M_ICE_CRYSTAL: u32 = 54u;
+const M_FILM: u32 = 56u;
+const M_AFLOAT: u32 = 57u;
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
@@ -84,7 +86,7 @@ fn looks_like(material: u32) -> u32 {
         case M_PLANT_TOP: { return M_PLANT; }
         case M_VINE_STILL: { return M_LEAVES; }
         case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH, M_RED_TORCH: { return M_LAMP; }
-        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD: { return 0u; }
+        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT: { return 0u; }
         default: { return material; }
     }
 }

@@ -273,6 +273,7 @@ fn material(raw: MaterialInput) -> Surface {
     input.light.x = filtered.a;
     input.colored_light = filtered.rgb;
     if input.fluid == 1u { return Surface(water(input)); }
+    if input.material == M_FILM { return Surface(water_film(input)); }
 
     // The tint with ambient occlusion, without the shade of the face.
     // Bank tint carries lamp intensity and drop, not a dye or occlusion.

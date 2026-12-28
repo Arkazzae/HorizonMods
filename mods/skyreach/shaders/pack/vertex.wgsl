@@ -3,6 +3,16 @@
 
 override waving: bool = true;
 
+// How far the swell lifts still water at a place.
+fn water_rise(at: vec2<f32>, h: Heavens, sea_level: bool) -> f32 {
+    let high = swell(at, Sea(sea_steepness(h) * wave_height, sea_swell(h))).height;
+    // Roll under the bank at the crest and limit the trough in shallow pools.
+    let limit = select(0.20, 0.55, sea_level);
+    let rise = tanh(high / limit) * limit;
+    let gap = rise - 0.09;
+    return rise - 0.5 * (gap + sqrt(gap * gap + 0.001));
+}
+
 fn vertex(input: VertexInput) -> vec3<f32> {
     // Section meshes cannot place a vertex below their lowest plane.
     // Lower the thin fringe here, also when the path spans two sections.
@@ -37,15 +47,17 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let away = length(input.position);
         let free = 1.0 - smoothstep(0.008, 0.042, abs(fract(p.y) - 0.889));
         if free == 0.0 || away > 120.0 || wave_height == 0.0 { return input.position; }
-        let high = swell(p.xz, Sea(sea_steepness(h) * wave_height, sea_swell(h))).height;
-        // Roll under the bank at the crest and limit the trough in shallow pools.
-        let limit = select(0.20, 0.55, abs(p.y - SEA_LEVEL) < 0.25);
-        let rise = tanh(high / limit) * limit;
-        let gap = rise - min(0.09, 0.995 - fract(p.y));
-        let bounded = rise - 0.5 * (gap + sqrt(gap * gap + 0.001));
-        return input.position + vec3<f32>(0.0, bounded * free * smoothstep(120.0, 70.0, away), 0.0);
+        let rise = water_rise(p.xz, h, abs(p.y - SEA_LEVEL) < 0.25);
+        return input.position + vec3<f32>(0.0, rise * free * smoothstep(120.0, 70.0, away), 0.0);
     }
     let id = input.material;
+    if id == M_AFLOAT {
+        // What lies on the water rides it, or the crests would wash over it. A blossom reaches into the next block.
+        let away = length(input.position);
+        if away > 120.0 || wave_height == 0.0 { return input.position; }
+        let rise = water_rise(p.xz, h, abs(p.y - SEA_LEVEL - 0.3) < 0.48);
+        return input.position + vec3<f32>(0.0, rise * smoothstep(120.0, 70.0, away), 0.0);
+    }
     let rooted = id == M_PLANT || id == M_PLANT_TOP || id == M_GLOW_PLANT;
     let whole = id == M_LEAVES || id == M_GLOW_HANGING;
     let away = length(input.position);

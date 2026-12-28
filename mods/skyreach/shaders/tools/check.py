@@ -76,6 +76,11 @@ def check_materials():
                      "deepwild:glowcaps", decor + "strand_icicles"):
             assert glow(cold) == glow("sea_lantern"), cold
         assert glow("deepwild:lamp_plant") == glow("cave_vines")
+        # The hotter a spring, the bluer it shines. Its plants are warm.
+        for spring, like in (("azure_film", "sea_lantern"), ("snowmelt_lily", "sea_lantern"), ("algae_film", "glow_lichen"),
+                             ("rust_film", "shroomlight"), ("geyser", "lava")):
+            assert glow("deepwild:" + spring) == glow(like) is not None, spring
+        assert glow("deepwild:embercup") == glow("deepwild:ochre_film") is not None
         tints = [glow(f"{decor}bauble_{size}_{dye}") for dye in ("red", "blue", "green", "purple", "silver")
                  for size in ("small", "large")]
         assert None not in tints and len(set(map(tuple, tints))) == 5
@@ -95,6 +100,9 @@ def check_materials():
         for part in ("base", "frustum", "middle", "side", "tip", "tip_merge", "top"):
             assert material("icicle_" + part) == 53, part
         assert material("ice_crystal") == 54
+        assert first(rules, "sprites", "deepwild:block/travertine_spill") == 56
+        for afloat in ("rust_film", "ochre_film", "algae_film", "azure_film", "snowmelt_lily"):
+            assert first(rules, "sprites", "deepwild:block/" + afloat) == 57, afloat
         assert material("amethyst_cluster") == material("amethyst_block") == 3
         for ice in ("ice", "packed_ice", "blue_ice"):
             assert material(ice) == 2
