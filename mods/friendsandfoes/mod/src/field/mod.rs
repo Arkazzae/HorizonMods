@@ -82,8 +82,8 @@ fn give(h: World, e: EntityRef, name: &str, count: u32) -> Option<()> {
     e.level(h)?.spawn_item(h, x, y + 0.25, z, s, 5).ok()??;
     Some(())
 }
-pub fn grabbing(h: World, e: EntityRef, now: i64) {
-    write(h, e, "cff_grab_", now + 32);
+pub fn grab_until(h: World, e: EntityRef, deadline: i64) {
+    write(h, e, "cff_grab_", deadline);
 }
 pub fn reset() {
     cold::reset();

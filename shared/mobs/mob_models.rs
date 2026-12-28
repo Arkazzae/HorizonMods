@@ -44,6 +44,8 @@ pub struct Look {
     /// Empty: the first look of the model.
     pub skin: String,
     pub rooted: bool,
+    /// Optional target eye offset in 1/32 blocks, relative to the mob origin.
+    pub grip: Option<[i32; 3]>,
     pub crawl: Option<crate::surface::Crawl>,
     /// Options of the model that are on. `None`: as the model comes.
     pub wears: Option<Vec<String>>,
@@ -69,6 +71,9 @@ impl Look {
             ("rooted".into(), Tag::Byte(self.rooted as i8)),
             ("skin".into(), Tag::String(self.skin.as_str().into())),
         ]);
+        if let Some(eye) = self.grip {
+            data.insert("grip".into(), Tag::IntArray(eye.to_vec()));
+        }
         if let Some(route) = self.crawl {
             let mut fields = vec![route.dir as i32, route.side as i32];
             fields.extend(route.planes);
@@ -110,6 +115,14 @@ impl Look {
                         side: v[1] as u8,
                         planes: v[2..].try_into().unwrap(),
                     })
+                }
+                _ => None,
+            },
+            grip: match data.get(&"grip".into()) {
+                Some(Tag::IntArray(v))
+                    if v.len() == 3 && v.iter().all(|n| (-128..=128).contains(n)) =>
+                {
+                    Some([v[0], v[1], v[2]])
                 }
                 _ => None,
             },
@@ -410,6 +423,7 @@ impl EntityRenderer for MobRenderer {
             }
         }
         let yaw = crawl.map_or(act.yaw, |r| r.yaw());
+        pose_grip(model, &mut poses, look, ticks, yaw);
         let tilt = [act.pitch, act.bank];
         let size = living.map_or(1.0, |l| l.scale * l.age_scale * self.size);
         let skin = look.and_then(|look| model.skin(&look.skin)).unwrap_or(0);
@@ -840,4 +854,62 @@ fn multiply(a: u32, b: u32) -> u32 {
         .iter()
         .map(|shift| ((a >> shift & 255) * (b >> shift & 255) / 255) << shift)
         .sum()
+}
+
+// The root inverts the hanging version. Transform the synchronized eye position
+// into the plant's local space before aiming the four independent leaf tips.
+fn pose_grip(model: &Model, poses: &mut [Pose], look: Option<&Look>, ticks: f64, yaw: f32) {
+    if !matches!(model.id, "vine_snatcher" | "vine_snatcher_ground") {
+        return;
+    }
+    let Some(s) = look else { return };
+    let Some(eye) = s.grip else { return };
+    let age = (ticks - s.since as f64) as f32;
+    let mix = match s.clip.as_str() {
+        "grab" => ((age - 5.) / 10.).clamp(0., 1.),
+        "hold" => ((16. - age) / 4.).clamp(0., 1.),
+        _ => 0.,
+    };
+    if mix <= 0. {
+        return;
+    }
+    let [x, y, z] = eye.map(|n| n as f32 / 2.);
+    let (sin, cos) = yaw.to_radians().sin_cos();
+    let turn = if s.rooted { 1. } else { -1. };
+    let eye = [
+        (x * cos + z * sin) * turn,
+        (y - 24.) * turn + 24.,
+        z * cos - x * sin,
+    ];
+    for (i, (a, b)) in [
+        ("reach0", "wrap0"),
+        ("reach1", "wrap1"),
+        ("reach2", "wrap2"),
+        ("reach3", "wrap3"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (Some(a), Some(b)) = (model.bone(a), model.bone(b)) else {
+            continue;
+        };
+        let [px, py, pz] = model.bones[a].pivot;
+        let sign = if i % 2 == 0 { 1. } else { -1. };
+        let (r, h, d) = if i < 2 {
+            (5.1, 0., 0.4)
+        } else {
+            (2.5, 1.3, 5.1)
+        };
+        let [dx, dy, dz] = [eye[0] + r * sign - px, eye[1] + h - py, eye[2] + d - pz];
+        let angles = [-dy.atan2(dx.hypot(dz)), dx.atan2(dz), 0.];
+        let length = 2. * (model.bones[b].pivot[2] - pz);
+        let extension = dy.hypot(dx.hypot(dz)) / length;
+        for (k, t) in angles.into_iter().enumerate() {
+            let angle = poses[a].turn[k];
+            let diff = t - angle;
+            poses[a].turn[k] += mix * diff.sin().atan2(diff.cos());
+            poses[b].turn[k] *= 1. - mix;
+        }
+        poses[a].size[2] += mix * (extension.clamp(0.03, 1.95) - 1.);
+    }
 }

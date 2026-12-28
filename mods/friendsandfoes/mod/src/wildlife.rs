@@ -1,3 +1,4 @@
+mod snare;
 use crate::{mob_models, rng::Rng, spawn, species::Kind};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
@@ -12,6 +13,7 @@ struct Brain {
     drop_target: Option<(u32, i64)>,
     molt: Option<([i32; 3], u32, i64)>,
     strike: Option<Strike>,
+    grip: Option<snare::Grip>,
     acting_until: i64,
     next_hit: i64,
     next_move: i64,
@@ -111,7 +113,7 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
         }
         "vine_snatcher" => {
             if let (Some(a), Some(b)) = (attacker.position(h), victim.position(h)) {
-                victim.push(h, [(a[0] - b[0]) * 0.14, 0.44, (a[2] - b[2]) * 0.14]);
+                victim.push(h, [(a[0] - b[0]) * 0.12, 0.1, (a[2] - b[2]) * 0.12]);
             }
             Some("minecraft:slowness")
         }
@@ -423,6 +425,7 @@ impl Brain {
             let _ = mob_models::look(h, e, |look| {
                 sprout = rooted && !look.rooted;
                 look.rooted = rooted;
+                look.grip = None;
                 look.crawl = None;
                 look.skin = skin.into();
                 look.clip.clear();
@@ -466,6 +469,10 @@ impl Brain {
         }
         if crate::field::step(h, l, e, k, now, pos) {
             self.strike = None;
+            if name == "vine_snatcher" {
+                self.grip = None;
+                snare::aim(h, e, pos, None);
+            }
             return Some(());
         }
         let wet = e.is_in_water(h) == Some(true);
@@ -659,7 +666,64 @@ impl Brain {
             }
             return Some(());
         }
+        if let Some(grip) = &mut self.grip {
+            let victim = players.iter().find(|p| p.entity.id() == grip.target);
+            if now < self.acting_until
+                && let Some(p) = victim
+                && let Some(eye) = snare::focus(h, e, pos, p, self.released)
+            {
+                face(h, e, pos, eye);
+                snare::aim(h, e, pos, Some(eye));
+                let (impulse, in_jaws) = grip.pull(pos, eye, self.released);
+                p.entity.push(h, impulse);
+                let elapsed = now - grip.since;
+                if elapsed == snare::FIRST_BITE {
+                    animate(h, e, "hold", now);
+                }
+                if in_jaws && matches!(elapsed, snare::FIRST_BITE | snare::SECOND_BITE) {
+                    if hurt(h, k, e, p.entity) {
+                        e.play_sound(h, "minecraft:entity.generic.eat", 0.8, 0.78);
+                    }
+                    self.next_hit = self.acting_until + snare::RECOVERY;
+                }
+                return Some(());
+            }
+            self.grip = None;
+            crate::field::grab_until(h, e, 0);
+            snare::aim(h, e, pos, None);
+            if now >= self.acting_until && self.next_hit > now {
+                self.acting_until = self.next_hit;
+            } else {
+                animate(h, e, "hide", now);
+            }
+        }
+
         if let Some(strike) = self.strike {
+            if strike.hit == Hit::Grab {
+                let target = players.iter().find(|p| p.entity.id() == strike.target);
+                let eye = target.and_then(|p| snare::focus(h, e, pos, p, self.released));
+                snare::aim(h, e, pos, eye);
+                if now < strike.due {
+                    return Some(());
+                }
+                self.strike = None;
+                if let (Some(p), Some(point)) = (target, eye) {
+                    face(h, e, pos, point);
+                    if LivingRef::new(p.entity).is_blocking(h) != Some(true) {
+                        self.acting_until = strike.due + snare::DURATION;
+                        self.grip = Some(snare::Grip {
+                            target: strike.target,
+                            since: strike.due,
+                            previous_eye: point,
+                        });
+                        return Some(());
+                    }
+                }
+                snare::aim(h, e, pos, None);
+                crate::field::grab_until(h, e, 0);
+                animate(h, e, "hide", now);
+                return Some(());
+            }
             if now < strike.due {
                 return Some(());
             }
@@ -669,12 +733,7 @@ impl Brain {
                 .iter()
                 .find(|p| p.entity.id() == strike.target && p.combat && (!k.swims() || p.wet))
             {
-                let near = if strike.hit == Hit::Grab {
-                    (p.pos[0] - pos[0]).hypot(p.pos[2] - pos[2]) < strike.reach
-                        && (p.pos[1] - pos[1]).abs() <= 5.
-                } else {
-                    distance(pos, p.pos) <= strike.reach
-                };
+                let near = distance(pos, p.pos) <= strike.reach;
                 if near && LivingRef::new(e).has_line_of_sight(h, p.entity) == Some(true) {
                     if strike.hit == Hit::Projectile {
                         throw(h, e, k, pos, p.pos);
@@ -711,21 +770,21 @@ impl Brain {
             if now < self.rest_until || now < self.next_hit {
                 return Some(());
             }
-            let prey = seen.filter(|(p, _)| {
-                let dy = p.pos[1] - pos[1];
-                (if self.released {
-                    (-1.0..=2.8).contains(&dy)
-                } else {
-                    (-5.0..=0.5).contains(&dy)
-                }) && (p.pos[0] - pos[0]).hypot(p.pos[2] - pos[2]) < 2.1
-            });
-            if let Some((p, _)) = prey {
-                mob.look_at(h, p.pos);
-                face(h, e, pos, p.pos);
+            let prey = players
+                .iter()
+                .filter_map(|p| {
+                    let eye = snare::focus(h, e, pos, p, self.released)?;
+                    Some((p, eye))
+                })
+                .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)));
+            if let Some((p, eye)) = prey {
+                mob.look_at(h, eye);
+                face(h, e, pos, eye);
+                snare::aim(h, e, pos, Some(eye));
                 animate(h, e, "grab", now);
-                self.begin(k, p.entity.id(), now, "grab", Hit::Grab, 2.4);
-                crate::field::grabbing(h, e, now);
-                self.next_hit = now + 45;
+                self.begin(k, p.entity.id(), now, "grab", Hit::Grab, snare::RADIUS);
+                crate::field::grab_until(h, e, now + contact(k, "grab") + snare::DURATION);
+                self.next_hit = now + snare::RECOVERY;
             } else {
                 animate(
                     h,
@@ -933,7 +992,8 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         .filter(|(id, (_, b))| {
             !b.ready
                 || b.crawl.is_some()
-                || b.strike.is_some_and(|s| s.due == now)
+                || b.grip.is_some()
+                || b.strike.is_some_and(|s| s.due == now || s.hit == Hit::Grab)
                 || (now + i64::from(**id)) % 5 == 0
         })
         .map(|(&id, &pair)| (id, pair))
