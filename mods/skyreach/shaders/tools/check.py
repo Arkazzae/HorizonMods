@@ -110,10 +110,29 @@ def check_fall_grid():
     assert x == y == 128 and x * y == area and z == 1, "clear must cover the whole grid once"
 
 
+def check_bloom():
+    for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
+        manifest = tomllib.loads(text)
+        resources = {r["name"]: r for r in manifest["resource"]}
+        chain = ["glow_16", "glow_32", "bloom_16", "bloom_8", "bloom_quarter"]
+        stages = {p["file"]: (i, p) for i, p in enumerate(manifest["post"])}
+        for source, target in zip(chain, chain[1:]):
+            index, stage = stages[f"post/{target}.wgsl"]
+            assert stages[f"post/{source}.wgsl"][0] < index and source in stage["reads"]
+            assert stage["option"] == "bloom"
+            if target == "bloom_quarter":
+                continue
+            assert stage["compute"] and stage["writes"] == [target]
+            assert resources[target]["option"] == "bloom"
+            assert stage["dispatch"] == [*resources[target]["size"], 1], target
+            assert "input.in_bounds" in (PACK / stage["file"]).read_text(), target
+
+
 def main():
     check_materials()
     check_fall_grid()
     check_showers()
+    check_bloom()
     if sys.argv[1:2] == ["--copy"]:
         return copy_pack(sys.argv[2], sys.argv[3])
     checker = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("HORIZON_SHADER", "horizon-shader")
