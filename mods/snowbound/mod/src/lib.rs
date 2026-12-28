@@ -3,6 +3,7 @@ mod mob_models;
 mod models;
 mod nbt;
 mod physics;
+mod raw_fish;
 mod rng;
 pub mod server_activity;
 mod transport;

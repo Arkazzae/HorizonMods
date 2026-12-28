@@ -1,4 +1,4 @@
-use crate::{models::Model, rng::Rng};
+use crate::{models::Model, raw_fish::raw_fish, rng::Rng};
 
 pub const SECOND: i64 = 20;
 pub const MINUTE: i64 = 60 * SECOND;
@@ -32,13 +32,16 @@ impl Kind {
     pub fn accepts(self, item: &str) -> bool {
         self.food() == item
             || match self {
-                Self::Husky => matches!(
-                    item,
-                    "minecraft:bone"
-                        | "minecraft:cod"
-                        | "minecraft:salmon"
-                        | "foodandfestivities:husky_ration"
-                ),
+                Self::Husky => {
+                    raw_fish(item)
+                        || matches!(
+                            item,
+                            "minecraft:bone"
+                                | "minecraft:cod"
+                                | "minecraft:salmon"
+                                | "foodandfestivities:husky_ration"
+                        )
+                }
                 Self::Reindeer => item == "minecraft:wheat",
             }
     }
@@ -240,6 +243,17 @@ mod tests {
         }
         assert!(seen.into_iter().all(|s| s));
     }
+}
+
+#[test]
+fn any_raw_catch_wins_a_dog_over() {
+    for fish in ["minecraft:cod", "angler:vendace", "angler:burbot"] {
+        let mut dog = State::default();
+        assert_eq!(dog.feed(Kind::Husky, 1, fish, 0, false, 1), Ok("trust"));
+        assert!(!Kind::Reindeer.accepts(fish));
+    }
+    assert!(!Kind::Husky.accepts("angler:precooked_trout"));
+    assert!(!Kind::Husky.accepts("angler:bait"));
 }
 
 #[test]

@@ -17,7 +17,7 @@ Look for animals on open snow in the Overworld or use the spawn eggs in Creative
 
 | Animal | Meals to tame | Food for taming | Food for care |
 | --- | --- | --- | --- |
-| Husky | 4 | Dog food, bone, raw cod or raw salmon | Dog food |
+| Husky | 4 | Dog food, bone, raw cod, raw salmon or any raw [Angler](../angler) fish | Dog food |
 | Reindeer | 3 | Wheat or sweet berries | Sweet berries |
 
 Craft four portions of dog food from a fish and wheat. Right-click a tamed animal with an empty hand to switch between following and staying. Adult reindeer also give fur every 5–8 minutes. Sneak to skip brushing an unsaddled reindeer. Use a bucket for milk.
