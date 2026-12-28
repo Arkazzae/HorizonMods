@@ -1,7 +1,7 @@
 id = "deepwild"
 name = "Deepwild"
 version = "0.1.0"
-description = "Deep Freeze adds branching tunnels, hidden chambers, crystal clusters and echo ice to Ice Caves. Listen through walls with an empty hand."
+description = "Deep Freeze adds branching tunnels, hidden chambers, crystal clusters and echo ice to Ice Caves. Listen through walls with an empty hand. Hot Springs warm you under the snow and a geyser throws you back out."
 authors = ["Arkazzae"]
 api = "0.2"
 side = "both"

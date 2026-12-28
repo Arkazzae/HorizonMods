@@ -1,0 +1,12 @@
+{
+  "type": "deepwild:hot_springs",
+  "biomes": [
+    "minecraft:snowy_plains",
+    "minecraft:snowy_taiga",
+    "minecraft:ice_spikes",
+    "minecraft:grove",
+    "minecraft:snowy_slopes"
+  ],
+  "step": "top_layer_modification",
+  "spawn_overrides": {}
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "deepwild:travertine"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "deepwild:travertine_slab",
+    "count": 6
+  }
+}

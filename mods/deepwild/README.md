@@ -1,8 +1,10 @@
 # ![Deepwild](../../docs/banners/deepwild.png)
 
 **Deep Freeze** adds branching tunnels, deep fissures and three natural
-chambers to Ice Caves. Install Deepwild on the **host and all players**.
-It works on its own. Explore new terrain to see the changes.
+chambers to Ice Caves. **Hot Springs** are warm caves under snowy land,
+with a geyser below a chimney that is open to the sky. Install Deepwild on
+the **host and all players**. It works on its own. Explore new terrain to
+see the changes.
 
 ![A Frost Garden lit by crystal clusters](../../docs/deepwild.webp)
 
@@ -171,6 +173,59 @@ and animations belong to Deepwild. Friends & Foes is optional. Update
 both together if installed. Back up existing worlds before upgrading,
 as old `friendsandfoes:icicle_lurker` entities and eggs have no ID remap.
 
+## Hot Springs
+
+![Two Springbacks at a pool of turquoise water, with horsetails of different heights on the shore](../../docs/deepwild-springs.webp)
+
+Pools of hot water step down from a spring, and snow falls in through a
+chimney above it. The caves generate in new chunks under snowy plains,
+snowy taiga, groves, snowy slopes and ice spikes. A tunnel leads down from
+the surface. You can also follow the geyser, which shoots out of the
+chimney. With cheats enabled, use `/locate structure deepwild:hot_springs`.
+
+What floats on the water shows how hot it is. Rust is warm, yellow and
+green are hot, and white flakes float where it scalds. The colours are only
+a sign. No pool hurts you.
+
+### Hot water
+
+- **Bathe.** Five seconds in the water make you **Warmed Through** for three
+  minutes. You don't freeze in powder snow. While you bathe, you regain half
+  a heart every four seconds. In [Weatherfront](../weatherfront) the effect
+  warms you like a fire next to you.
+- **Cook.** Throw raw food into the water and stay within 12 blocks. Four
+  pieces are done every ten seconds. It cooks what a campfire cooks, except
+  kelp. Eggs turn into **Spring Eggs**.
+- **Take it with you.** Fill a glass bottle to get a **Bottle of Spring Water**.
+  Drinking it or eating a Spring Egg makes you Warmed Through for one minute.
+
+### Geyser
+
+![A column of water and steam above a snowy forest](../../docs/deepwild-geyser.webp)
+
+It erupts every 45 seconds and throws whoever swims above it out of the
+chimney, in the direction they look. The fall after it does no damage.
+Sneak to stay in the water. The horsetails whistle five seconds before an
+eruption.
+
+You can mine the geyser with a pickaxe and build your own lift or bath.
+Place it under up to 12 blocks of water. It heats the water within five
+blocks. A redstone signal starts an eruption after a second and a half.
+
+### Plants and stone
+
+| Block | What it does |
+| --- | --- |
+| Whistling Horsetail | Grows in different heights. Stack it like bamboo. It whistles before a geyser erupts. |
+| Embercup | Light level 11. Melts snow and ice within three blocks. |
+| Snowmelt Lily | Light level 7. Floats in water. |
+| Rust, ochre and algae mats and films | Craft them into orange, yellow and green dye. The film from the hottest pool gives cyan. |
+| Travertine | A building stone with stairs and slabs. Pointed Travertine hangs and stands like pointed dripstone. |
+
+With [Friends & Foes](../friendsandfoes#springback) installed, Springbacks
+live here. They carry hot water on their backs and leave you alone unless
+you hurt them.
+
 ## Build and test
 
 Use Minecraft 26.4.1, Horizon `nightly-2026-12-28-a397cae`, the pinned
@@ -197,6 +252,10 @@ at 2880 × 1800. Only the cleft interior uses Night Vision.
 | Ceiling cluster | `2004 5 681` | An ice crystal lamp anchors the cluster. |
 | Icicles | `1946.25 -7.08 563.6` | Look east and slightly up at the ice above the ravine. |
 | Ice cleft | `2021.5 -14.88 639.75` | Look north towards the dry ledge at `2021 -15 636`. Follow the crack down two steps. |
+
+Hot Springs has [design notes](design/hot-springs). To see the cave
+from the pictures, create a world with seed `77` and go to `1040 33 703` in
+spectator mode.
 
 For a controlled check, use `/give @s deepwild:echo_ice` and place it on
 a thick stone wall. Leave one solid layer behind the ice. Compare a 2 × 2 × 2

@@ -11,6 +11,7 @@ case ${1:-pack} in
 esac
 node mods/deepwild/design/ice.mjs
 python3 mods/deepwild/design/build.py
+node mods/deepwild/design/hot-springs/export.mjs
 cd mods/deepwild/mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/deepwild.hmod

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "yellow_dye",
+  "ingredients": [
+    "deepwild:ochre_mat"
+  ],
+  "result": {
+    "id": "minecraft:yellow_dye",
+    "count": 2
+  }
+}

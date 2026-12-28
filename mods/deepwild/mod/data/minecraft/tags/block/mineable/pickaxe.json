@@ -1,4 +1,13 @@
 {
   "replace": false,
-  "values": ["deepwild:echo_ice"]
+  "values": [
+    "deepwild:echo_ice",
+    "deepwild:travertine",
+    "deepwild:travertine_rim",
+    "deepwild:sinter",
+    "deepwild:travertine_slab",
+    "deepwild:travertine_stairs",
+    "deepwild:pointed_travertine",
+    "deepwild:geyser"
+  ]
 }

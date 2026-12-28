@@ -1,13 +1,17 @@
 //! Deepwild for Horizon 26.4.1.
 mod block_timers;
+mod claims;
 mod echo;
 mod flora;
+mod ground;
 mod lurker;
 mod meals;
 mod mob_models;
+mod mobs;
 mod models;
 mod nbt;
 pub mod server_activity;
+mod springs;
 mod surface;
 const MOD_ID: &str = ID;
 const ID: &str = "deepwild";
@@ -27,6 +31,7 @@ struct Deepwild;
 impl Hooks for Deepwild {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         flora::register(r);
+        springs::register(r);
         for name in flora::ALL {
             let key = r.block_key(name);
             r.block_part(key, flora::Plant(name));
@@ -83,14 +88,28 @@ impl Hooks for Deepwild {
     ) {
         mob_models::register(e)
     }
+    fn register_particle_providers(
+        &self,
+        _: &RegistrationContext,
+        e: &mut RegisterParticleProvidersEvent<'_>,
+    ) {
+        springs::providers(e.providers)
+    }
+    fn block_animate_tick(&self, host: &mut dyn ClientHost, e: &mut BlockAnimateTickEvent<'_>) {
+        springs::animate(host, e)
+    }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         mob_models::client_tick(host)
+    }
+    fn chunk_load(&self, _: &mut dyn ServerHost, e: &mut ChunkLoadEvent<'_>) {
+        claims::loaded(e)
     }
     fn player_destroyed_block(&self, h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
         flora::draft(h, e)
     }
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = side {
+            claims::tick(h, e.level);
             lurker::tick(h, e.level);
             block_timers::tick(h, e.level, flora::advance);
         }
@@ -99,6 +118,7 @@ impl Hooks for Deepwild {
         if let HostSide::Server(h) = side {
             flora::nearby(h, e.player);
             meals::tick(h, e.player);
+            springs::bathe(h, e.player);
         }
     }
     fn living_entity_use_item_finish(
@@ -108,6 +128,7 @@ impl Hooks for Deepwild {
     ) {
         if let HostSide::Server(h) = side {
             meals::finish(h, e);
+            springs::finish(h, e);
         }
     }
     fn living_incoming_damage(
@@ -118,13 +139,27 @@ impl Hooks for Deepwild {
         if e.kind == lurker::ID && e.source.damage_type == "minecraft:fall" {
             return Flow::Cancel;
         }
+        if springs::soft_landing(e) {
+            return Flow::Cancel;
+        }
         meals::damage(e);
+        Flow::Continue
+    }
+    fn right_click_item(&self, side: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
+        if let HostSide::Server(h) = side
+            && springs::fill(h, e.click).is_some()
+        {
+            *e.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         meals::clear(Some(e.player))
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        claims::clear();
+        springs::clear();
         lurker::clear();
         meals::clear(None)
     }

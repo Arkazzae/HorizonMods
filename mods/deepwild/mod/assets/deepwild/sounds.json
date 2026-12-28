@@ -87,5 +87,31 @@
       }
     ],
     "subtitle": "subtitles.deepwild.entity.icicle_lurker.step"
+  },
+  "block.horsetail.whistle": {
+    "sounds": [
+      {
+        "name": "deepwild:block/horsetail_whistle1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "deepwild:block/horsetail_whistle2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "deepwild:block/horsetail_whistle3",
+        "attenuation_distance": 32
+      }
+    ],
+    "subtitle": "subtitles.deepwild.block.horsetail.whistle"
+  },
+  "block.geyser.erupt": {
+    "sounds": [
+      {
+        "name": "deepwild:block/geyser_erupt",
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.deepwild.block.geyser.erupt"
   }
 }

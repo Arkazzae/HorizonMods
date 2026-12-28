@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "deepwild:travertine",
+  "result": {
+    "id": "deepwild:travertine_stairs"
+  }
+}

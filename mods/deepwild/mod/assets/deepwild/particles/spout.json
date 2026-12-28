@@ -1,0 +1,14 @@
+{
+  "textures": [
+    "deepwild:spout_0",
+    "deepwild:spout_1",
+    "deepwild:spout_2"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 18,
+    "size": [
+      0.5,
+      0.95
+    ]
+  }
+}

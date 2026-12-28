@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "deepwild:travertine",
+  "result": {
+    "id": "deepwild:travertine_slab",
+    "count": 2
+  }
+}

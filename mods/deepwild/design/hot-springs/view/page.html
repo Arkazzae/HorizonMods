@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gorące Źródła</title>
+<meta name="claude:search" content="Interaktywny podgląd 3D biomu Gorące Źródła do Minecrafta: trawertynowe tarasy z turkusową wodą pod kominem otwartym na śnieg. Można obracać kamerę, zbliżać widok, przełączać ruchy i barwy jaszczurki Źródlarki z małym źródłem na grzbiecie. Pikselowa scena WebGL, projekt moda Deepwild, biome and mob preview.">
+<style>
+html,body{margin:0;height:100%;background:#21262f;overflow:hidden}
+body{display:flex;flex-direction:column}
+canvas{display:block;width:100%;flex:1;min-height:0;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.panel{display:flex;flex-wrap:wrap;gap:8px 24px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:#14171d;border-top:2px solid #a3481d}
+.row{display:flex;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+button{flex:none;font:600 14px/1 system-ui,sans-serif;color:#f3e4c4;background:#2b2f38;border:0;border-bottom:2px solid #171a20;padding:0 14px;height:44px;cursor:pointer}
+body{color:#f3e4c4;font:16px/1.5 system-ui,sans-serif}
+button:hover{background:#3a404c}
+button[aria-pressed=true]{background:#c9622a;color:#fff8e6;border-color:#56210f}
+button:focus-visible{outline:2px solid #4cc6c4;outline-offset:1px}
+</style>
+<canvas id="c" role="img" aria-label="Jaskinia z tarasami gorącej wody i jaszczurkami. Przeciągnij, żeby obrócić widok, użyj kółka lub dwóch palców, żeby zbliżyć."></canvas>
+<noscript>Ten podgląd potrzebuje JavaScriptu.</noscript>
+<script>addEventListener('unhandledrejection', (e) => (document.getElementById('c').replaceWith('Podgląd nie działa w tej przeglądarce: ' + e.reason.message)));</script>
+<script>const DATA = /*DATA*/null;</script>
+<script>/*ENGINE*/</script>
+<script>/*MAIN*/</script>
+</html>
