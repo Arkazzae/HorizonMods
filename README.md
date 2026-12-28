@@ -182,6 +182,10 @@ values such as `"#f4efe2"`.
 
 ![Pulse 0.1.0 CPU timings, pregeneration and profiler commands, HUD and shader support](docs/pulse.webp)
 
+### [Essentials](mods/essentials)
+
+![Essentials cover art with the /essentials admin command beside a floating island with a house, chest and Nether portal](docs/essentials.webp)
+
 ## License
 
 This repository uses the [MIT License](LICENSE). The [Horizon-derived portions of Pulse](mods/pulse/mod/assets/pulse/licenses/notice.txt) retain their upstream license.
