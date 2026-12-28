@@ -396,14 +396,8 @@ pub fn put_on(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, han
     }
 }
 
-// Lifeline sends a status only for the fallen player. Its active_rescue
-// marker also covers helpers, who can still use their pack.
 pub fn shortcut_available(host: &mut dyn Host, player: u128) -> bool {
-    !host.is_loaded("lifeline")
-        || host
-            .attachments()
-            .holds(Holder::Player(player), "lifeline", "status")
-            != Ok(true)
+    !crate::server_activity::fallen(host, player)
 }
 
 pub fn access(host: &mut dyn ServerHost, player: PlayerRef) {

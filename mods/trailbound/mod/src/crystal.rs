@@ -1,6 +1,7 @@
 //! Shared travel, safe landing and payment for both kinds of crystal.
 mod book;
-use crate::server_activity::{CRYSTAL as CHARGING, mark};
+use crate::landing::{is_air, landing_offset};
+use crate::server_activity::{CRYSTAL as CHARGING, fallen, mark};
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
 use crate::{meeting, panel};
 pub use book::{Book, SignChange};
@@ -383,6 +384,7 @@ impl Return {
         if entity.is_alive(h) != Some(true)
             || p.is_spectator(h) != Some(false)
             || living.is_sleeping(h) == Some(true)
+            || fallen(h, p.uuid())
             || !living
                 .hand_item(h, self.hand)
                 .is_some_and(|s| self.item.is_stackable_with(&s))
@@ -543,12 +545,8 @@ fn landing(
 ) -> Option<[f64; 3]> {
     let [min_x, min_z, max_x, max_z] = l.world_border(h)?;
     let air = |at| {
-        l.block(h, at).is_some_and(|key| {
-            matches!(
-                key.id(h).to_string().as_str(),
-                "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
-            )
-        })
+        l.block(h, at)
+            .is_some_and(|key| is_air(&key.id(h).to_string()))
     };
     for [x, y, z] in candidates(pos, partner.is_some()) {
         let floor = [x, y - 1, z];
@@ -556,8 +554,6 @@ fn landing(
             || f64::from(z) < min_z
             || f64::from(x + 1) > max_x
             || f64::from(z + 1) > max_z
-            || !air([x, y, z])
-            || !air([x, y + 1, z])
             || l.block_face_sturdy(h, floor, BlockFace::Up, SupportType::Full) != Some(true)
             || l.block(h, floor).is_none_or(|b| {
                 matches!(
@@ -568,7 +564,22 @@ fn landing(
         {
             continue;
         }
-        let dest = [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5];
+        let Some(feet) = l.block_state(h, [x, y, z]) else {
+            continue;
+        };
+        // Weatherfront covers the ground around a sign with snow.
+        let Some(height) = landing_offset(
+            &feet.block().id(h).to_string(),
+            || h.block_states().collision(feet),
+            |dy| air([x, y + dy, z]),
+        ) else {
+            continue;
+        };
+        let dest = [
+            f64::from(x) + 0.5,
+            f64::from(y) + height,
+            f64::from(z) + 0.5,
+        ];
         if let Some(other) = partner {
             let [x, y, z] = dest;
             let ray = l.clip(

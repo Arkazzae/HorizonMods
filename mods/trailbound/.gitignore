@@ -1,6 +1,7 @@
 /mod/assets/trailbound/items/
 /mod/assets/trailbound/blockstates/
 /mod/data/trailbound/
+/mod/data/minecraft/tags/block/
 
 # Placed geometry comes from mod/src/packs/shapes.rs.
 /mod/assets/trailbound/models/block/*_backpack.json

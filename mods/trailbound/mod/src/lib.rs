@@ -4,6 +4,7 @@ mod beds;
 mod chalk;
 mod crystal;
 mod editor;
+mod landing;
 mod meeting;
 mod packs;
 pub mod server_activity;
@@ -148,8 +149,9 @@ impl Hooks for Trailbound {
         }
         let stone = r.block_key("trailbound:milestone");
         r.block_part(stone, Milestone);
+        // K also switches Horizon's shader pack.
         r.register_key_mapping(
-            KeyRegistration::new("pack", "key.keyboard.k")
+            KeyRegistration::new("pack", "key.keyboard.u")
                 .label("key.trailbound.pack")
                 .category("key.categories.trailbound")
                 .context(KeyConflictContext::InGame),

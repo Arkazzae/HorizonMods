@@ -24,3 +24,7 @@ __pycache__/
 
 # Optional server activities shared by participating mods.
 /mods/*/mod/src/server_activity.rs
+/mods/*/mod/src/landing.rs
+
+# The raw catch from Angler that other mods' animals eat.
+/mods/*/mod/src/raw_fish.rs

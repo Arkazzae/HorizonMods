@@ -67,6 +67,8 @@ def content():
             rmtree(path)
     entries = []
     recipes = set()
+    # A template's tags do not carry over, so each block names the tool that breaks it.
+    tools = {'axe': [], 'pickaxe': []}
 
     def add(name, ingredients, block=None, count=1, tip=None):
         assert name not in entries
@@ -100,6 +102,10 @@ def content():
             info['components'][MC+'lore'].append(
                 {'translate': 'tip.trailbound.'+panel, 'color': 'gray', 'italic': False})
         save(DATA, 'horizon/'+('block/' if block else 'item/')+name, info)
+        if block:
+            tool = {MC+'spruce_planks': 'axe', MC+'stone': 'pickaxe'}.get(info['properties']['sounds'])
+            if tool:
+                tools[tool].append(T+name)
         if block and name not in BEDS and name not in PACKS:
             item = model('block/'+name)
         else:
@@ -143,6 +149,8 @@ def content():
         dye = 'yellow' if color == 'golden' else color
         add(color+'_flare', 'stick gunpowder glowstone_dust '+dye+'_dye', count=2)
         add(color+'_signal_rocket', T+color+'_flare paper gunpowder')
+    for tool, blocks in tools.items():
+        save(DATA.parent, 'minecraft/tags/block/mineable/'+tool, {'replace': False, 'values': blocks})
     save(DATA, 'horizon/creative_tab/trailbound', {'title':'itemGroup.trailbound.gear',
          'icon':T+'caver_backpack','items':[T+k for k in entries]})
     return entries
@@ -156,6 +164,13 @@ def verify(entries):
     assert bond['supported_items'] == [T+'return_crystal'] and bond['max_level'] == 1
     table = json.loads((DATA.parent/'minecraft/tags/enchantment/in_enchanting_table.json').read_text())
     assert any(v.get('id') == T+'bond' for v in table['values'])
+    mineable = {tool: json.loads((DATA.parent/f'minecraft/tags/block/mineable/{tool}.json').read_text())['values']
+                for tool in ('axe', 'pickaxe')}
+    assert mineable['pickaxe'] == [T+'milestone'] and len(mineable['axe']) == 20
+    for path in (DATA/'horizon/block').glob('*.json'):
+        # Without a matching tool such a block would drop nothing at all.
+        if json.loads(path.read_text())['properties'].get('requires_tool'):
+            assert T+path.stem in mineable['pickaxe'], path.stem
     languages = []
     for loc in ('en_us','pl_pl'):
         lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))

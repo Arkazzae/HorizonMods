@@ -179,13 +179,13 @@ each other.
 | Right-click while holding a pack | Open it in your hand |
 | Drag a pack into the slot to the right of your character | Wear it alongside your chestplate in Survival |
 | Sneak and right-click in the air with a pack | Put it on without opening the inventory |
-| **K** | Open the pack on your back |
-| Sneak and press **K** with an empty main hand | Take the pack off |
+| **U** | Open the pack on your back |
+| Sneak and press **U** with an empty main hand | Take the pack off |
 | Sneak and right-click the top of a solid block with a pack | Set it down |
 | Right-click a placed pack with an empty hand | Open it and share its contents with other players |
 | Break a placed pack | Pick it up with its contents intact |
 
-Change **Open or remove backpack** in Controls to rebind **K**.
+Change **Open or remove backpack** in Controls to rebind **U**.
 While [Lifeline](../lifeline) has you downed, the backpack shortcut is
 disabled so you can hold **K** to give up. It works again after revival.
 

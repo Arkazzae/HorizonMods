@@ -139,6 +139,10 @@ fn altitude(height: f64, t: i64) -> Option<f64> {
         height * (1. - (t - 40) as f64 / 600.)
     })
 }
+/// Whether a rocket is still right in front of the eyes of whoever fired it.
+fn in_the_face(height: f64, t: i64) -> bool {
+    t < 40 && altitude(height, t).is_some_and(|y| height > 0. && y < 1.5)
+}
 pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     if lock(&ACTIVE).is_empty() {
         return;
@@ -154,7 +158,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         let Some(y) = altitude(s.height, t) else {
             return false;
         };
-        if t % 4 == 0 {
+        if t % 4 == 0 && !in_the_face(s.height, t) {
             let [_, r, g, b] = s.rgb.to_be_bytes().map(|x| f32::from(x) / 255.);
             let mut spot = s.origin;
             spot[1] += y;
@@ -192,5 +196,11 @@ mod tests {
         assert_eq!(altitude(40., 340), Some(20.));
         assert!(altitude(40., 640).is_none());
         assert!(altitude(0., 3600).is_none());
+    }
+    #[test]
+    fn dust_starts_above_the_eyes() {
+        assert!(in_the_face(50., 0) && !in_the_face(50., 4));
+        assert!(in_the_face(3., 16) && !in_the_face(3., 40));
+        assert!(!in_the_face(0., 0));
     }
 }
