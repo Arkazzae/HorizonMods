@@ -25,12 +25,15 @@ const SPELLING: f32 = 0.045;
 
 /// What can stand between the plaque and the edge of the screen.
 const ABOVE: [&str; 2] = ["minecraft:boss_overlay", "minecraft:effects"];
-const BELOW: [&str; 12] = [
+const BELOW: [&str; 15] = [
     "minecraft:hotbar",
+    "minecraft:contextual_info_bar",
     "minecraft:chat",
     "minecraft:subtitle_overlay",
     "weatherfront:exposure",
     "voxtrail:voice",
+    "lifeline:rescue",
+    "snowbound:jump_bar",
     "minecraft:player_health",
     "minecraft:armor_level",
     "minecraft:food_level",
