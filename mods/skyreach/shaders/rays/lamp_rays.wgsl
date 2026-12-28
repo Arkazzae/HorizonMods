@@ -58,9 +58,9 @@ fn lamps_exact() { quick = false; }
 // pixel of water, mirrored lamps or not.
 fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, away: f32) -> Traced {
     let known = quick_worth * (1.0 - smoothstep(QUICK_FADE, QUICK_END, away));
-    if known <= 0.0 { return NO_RAYS; }
+    if known <= 0.0 { return no_rays(); }
     let list = ray_lights_near(position + face * 0.05);
-    if list.y == 0u { return NO_RAYS; }
+    if list.y == 0u { return no_rays(); }
     var best = vec4<f32>(0.0);
     var best_color = FLAME;
     var best_level = 0.0;
@@ -89,7 +89,7 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
             best_level = there;
         }
     }
-    if strongest <= 0.0 { return NO_RAYS; }
+    if strongest <= 0.0 { return no_rays(); }
     var direct = vec3<f32>(0.0);
     var radial = level;
     var bounce = select(FLAME, around.rgb / max(around.a, 1e-4), around.a > 1e-4);
@@ -124,10 +124,10 @@ fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
 
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
-    if lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return NO_RAYS; }
+    if lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return no_rays(); }
     if quick { return quick_lamps(position, face, normal, level, soft, away); }
     let list = ray_lights_near(position + face * 0.05);
-    if list.y == 0u { return NO_RAYS; }
+    if list.y == 0u { return no_rays(); }
 
     // Trace small groups in full, including a 3 by 3 panel. Larger groups
     // use a bounded set of the brightest lights.
@@ -215,7 +215,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
             if next.weight > best[least].weight { best[least] = next; }
         }
     }
-    if strongest <= 0.0 { return NO_RAYS; }
+    if strongest <= 0.0 { return no_rays(); }
 
     let dice = flame_sample(vec2<u32>(screen * frame.resolution));
     let start = position + select(face * 0.02, vec3<f32>(0.0), soft > 0.6);

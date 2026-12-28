@@ -35,7 +35,8 @@ struct Source {
     share: f32,
 }
 
-const NO_SOURCE: Source = Source(vec3<f32>(1.0), 0.0, 0.0, 0.0);
+// Metal cannot initialize these structure values with a global constructor.
+fn no_source() -> Source { return Source(vec3<f32>(1.0), 0.0, 0.0, 0.0); }
 
 // How well the block light at a place agrees with a lamp of level `lamp` so far away. It spreads in steps along the axes,
 // so behind a wall or round a corner there is less of it than the distance promises.
@@ -143,7 +144,7 @@ fn torch_center(bin: u32, slot: u32) -> vec3<f32> {
 }
 
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
-    if !lamp_relief { return NO_SOURCE; }
+    if !lamp_relief { return no_source(); }
     let field = block_light_color(position);
     let mapped = field.a > 0.0;
     var sum = Source(vec3<f32>(0.0), 0.0, 0.0, 0.0);
@@ -196,7 +197,7 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         weights += weight;
     }
     if !mapped {
-        var seen = NO_SOURCE;
+        var seen = no_source();
         if weights > 0.0 {
             seen = Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
         }
@@ -232,7 +233,7 @@ struct Traced {
     radial: f32,
 }
 
-const NO_RAYS: Traced = Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0.0, 0.0);
+fn no_rays() -> Traced { return Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0.0, 0.0); }
 
 // The colour a lamp's light has here, `share` is how sure it is. Under the open sky flames look redder, next to all that
 // blue. Strings of coloured bulbs add up to a pale pink there, so only a colour that is clearly one colour counts.
@@ -257,7 +258,7 @@ fn lamp_strength(flicker: f32) -> f32 {
 }
 
 fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
-    return lamp_light_of(position, level, NO_SOURCE) * lamp_strength(0.0);
+    return lamp_light_of(position, level, no_source()) * lamp_strength(0.0);
 }
 
 fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<f32> {
