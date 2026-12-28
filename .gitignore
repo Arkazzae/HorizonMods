@@ -24,7 +24,3 @@ __pycache__/
 
 # Optional server activities shared by participating mods.
 /mods/*/mod/src/server_activity.rs
-
-# Generated Frost UI artwork and browser bundle
-/web/alpine/
-/web/alpine.js

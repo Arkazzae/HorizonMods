@@ -1,5 +1,6 @@
-// Canonical layout for both the offline editor and the native pack.
+// The presets, as layout.json documents. The build embeds Vanilla in the mod.
 (() => {
+  const FrostUI = (globalThis.FrostUI ??= {});
   const hudRow = (id, label, en, x, y, w = 134, h = 20, color = '#e31a2944', text = '#f2f7ff', size = 1) => ({
     id,
     label,
@@ -54,6 +55,7 @@
     text: '#ffffff',
     color: '#00000000',
   });
+  // Captions in the order of FrostUI.locales.
   const words = {
     realms: Array(6).fill('Minecraft Realms'),
     friends: ['Friends', 'Znajomi', 'Freunde', 'Amis', 'Amigos', 'フレンド'],
@@ -107,7 +109,6 @@
     ],
     heading: ['Game Menu', 'Menu gry', 'Spielmenü', 'Menu du jeu', 'Menú del juego', 'ゲームメニュー'],
   };
-  globalThis.frostWords = words;
   const submenu = [
     { ...button('submenu', 140, 44), id: 'heading', size: 2, color: '#00000000' },
     button('create', 140, 95),
@@ -116,7 +117,7 @@
     button('back', 140, 191),
   ];
   const link = { ...button('submenu', 182, 220, 116), visible: false };
-  globalThis.vanillaDefaults = {
+  const vanilla = {
     ...shared,
     version: 1,
     snow: 135,
@@ -131,7 +132,6 @@
     volume: 50,
     classic: true,
     java_title: true,
-    alpine: false,
     stock: true,
     stock_pause: true,
     panorama: true,
@@ -178,26 +178,10 @@
       button('disconnect', 140, 166),
     ],
   };
-})();
 
-// A self-contained, editable preset with its own artwork and captions.
-(() => {
-  const layout = structuredClone(globalThis.vanillaDefaults);
-  Object.assign(layout, { alpine: true, java_title: false, stock: false });
-  const update = (id, en, label = en, extra = {}) =>
-    Object.assign(
-      layout.title.find((w) => w.id === id),
-      { en, label, game_label: false, ...extra },
-    );
-  update('heading', 'FROST UI');
-  update('subtitle', 'ALPINE EDITION', 'ALPINE EDITION', { y: 74 });
-  update('splash-main', 'Above the clouds!', 'Ponad chmurami!', {
-    game_splash: false,
-    size: 1.55,
-    x: 307,
-    y: 56,
-  });
-  update('version', 'Frost UI 0.1.0', 'Frost UI 0.1.0', { w: 84 });
-  update('copyright', 'Alpine Edition', 'Edycja alpejska', { x: 373, w: 105 });
-  globalThis.alpineDefaults = layout;
+  const freeze = (value) => {
+    if (value && typeof value === 'object') Object.values(Object.freeze(value)).forEach(freeze);
+    return value;
+  };
+  Object.assign(FrostUI, freeze({ words, presets: { vanilla } }));
 })();

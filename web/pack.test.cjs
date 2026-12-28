@@ -84,8 +84,7 @@ async function png(color, width = 16, height = width, patches = []) {
 async function open(bytes) {
   return page.evaluate(async (data) => {
     const file = new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], 'custom.zip');
-    window.pack = await frostPack.open(file);
-    return Object.keys(window.pack).sort();
+    window.pack = await FrostUI.packs.open(file);
   }, bytes.toString('base64'));
 }
 
@@ -93,14 +92,15 @@ before(async () => {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
   page = await browser.newPage({ offline: true });
   if (process.env.FROST_EDITOR) await page.goto(pathToFileURL(process.env.FROST_EDITOR).href);
-  else await page.addScriptTag({ path: path.join(__dirname, 'pack.js') });
+  else for (const file of ['api.js', 'pack.js']) await page.addScriptTag({ path: path.join(__dirname, file) });
   await page.evaluate(() => {
     window.canvas = document.createElement('canvas');
     window.pixel = (x, y) => Array.from(canvas.getContext('2d').getImageData(x, y, 1, 1).data);
-    window.paint = (id, label = '', hover = false, w = 20, h = 20, en = label) => {
+    window.paint = (id, label = '', { w = 20, h = 20, fill = '#808080', ...options } = {}) => {
       canvas.width = w * 3;
       canvas.height = h * 3;
-      return pack.paint(canvas, { id, w, h, en, size: 1, text: '#ffff00' }, label, hover);
+      const type = /^(heading|subtitle|version|copyright)$/.test(id) ? 'text' : id.startsWith('splash') ? 'splash' : 'button';
+      return pack.paint(canvas, { id, type, w, h, scale: 1, ink: '#ffff00', fill: type === 'button' ? fill : '#00000000' }, label, options);
     };
   });
 });
@@ -112,9 +112,8 @@ const red = [255, 0, 0, 255],
 
 test('Draw uploaded button borders, highlights, logos and icons only where applicable', async () => {
   const icon = await png('lime');
-  assert.deepEqual(
-    await open(
-      zip([
+  await open(
+    zip([
         [button, await png('red', 20, 20, [['blue', 3, 3, 14, 14]])],
         [button + '_highlighted', icon],
         ['gui/sprites/friends/friends', icon],
@@ -124,17 +123,15 @@ test('Draw uploaded button borders, highlights, logos and icons only where appli
         ['gui/title/edition', await png('lime', 128, 16, [['red', 0, 14, 128, 2]])],
         ['elsewhere', Buffer.from('not an image')],
       ]),
-    ),
-    ['background', 'paint'],
   );
   const result = await page.evaluate(() => {
     const buttons = [];
     for (const id of ['worlds', 'realms', 'options']) {
-      buttons.push(paint(id, '', false, 98), pixel(8, 25), pixel(9, 25), pixel(285, 25));
-      buttons.push(paint(id, '', true), pixel(30, 30));
+      buttons.push(paint(id, '', { w: 98 }), pixel(8, 25), pixel(9, 25), pixel(285, 25));
+      buttons.push(paint(id, '', { hover: true }), pixel(30, 30));
     }
     const icons = ['friends', 'language', 'accessibility'].map((id) => [
-      paint(id),
+      paint(id, '', { style: 'java' }),
       pixel(8, 30),
       pixel(9, 30),
       pixel(53, 30),
@@ -144,27 +141,27 @@ test('Draw uploaded button borders, highlights, logos and icons only where appli
       buttons,
       icons,
       logos: [
-        paint('heading', 'Minecraft', false, 256, 38),
+        paint('heading', 'Minecraft', { w: 256, h: 38 }),
         pixel(100, 113),
-        paint('subtitle', 'JAVA EDITION', false, 128, 13),
+        paint('subtitle', 'JAVA EDITION', { w: 128, h: 13 }),
         pixel(50, 38),
         paint('heading', 'Custom'),
         paint('subtitle', 'Other'),
-        paint('heading', 'Custom', false, 256, 38, 'Minecraft'),
         paint('version', 'A'),
-        pack.background(canvas, 0),
+        pack.panorama,
       ],
     };
   });
   assert.deepEqual(result.buttons, Array(3).fill([true, red, blue, red, true, lime]).flat());
   assert.deepEqual(result.icons, Array(3).fill([true, red, lime, lime, red]));
-  assert.deepEqual(result.logos, [true, blue, true, lime, false, false, false, false, false]);
+  assert.deepEqual(result.logos, [true, blue, true, lime, false, false, false, null]);
 });
 
 test('Uploaded ASCII sheet controls glyph sampling, tint and text-only rendering', async () => {
   const font = await png('transparent', 128, 128, [['white', 8, 32, 2, 4]]);
   await open(zip([['font/ascii', font, { method: 8, flags: 8 }]]));
   const result = await page.evaluate(() => [
+    pack.hud(canvas.getContext('2d')),
     paint('version', 'A'),
     pixel(0, 18),
     pixel(6, 18),
@@ -178,6 +175,7 @@ test('Uploaded ASCII sheet controls glyph sampling, tint and text-only rendering
   ]);
   const yellow = [255, 255, 0, 255];
   assert.deepEqual(result, [
+    false,
     true,
     yellow,
     [0, 0, 0, 0],
@@ -191,38 +189,58 @@ test('Uploaded ASCII sheet controls glyph sampling, tint and text-only rendering
   ]);
 });
 
-test('Panorama projects a complete set of cube faces, rotating by time in milliseconds', async () => {
-  const colors = ['red', 'lime', 'blue', 'yellow', 'cyan', 'magenta'];
-  const faces = await Promise.all(colors.map(async (color, i) => [panorama(i), await png(color)]));
-  await open(zip(faces.slice(0, 5)));
-  assert.equal(await page.evaluate(() => pack.background(canvas, 0)), false);
-  await open(zip(faces));
-  const samples = await page.evaluate(() => {
-    canvas.width = 1440;
-    canvas.height = 810;
-    const result = [];
-    for (let t = 0; t <= 180000; t += 45000) {
-      result.push(pack.background(canvas, t), pixel(720, 405));
-      if (!t) result.push(pixel(0, 405), pixel(1439, 405), pixel(720, 809));
-    }
-    return result;
+test('The game describes letters beyond ASCII, and a pack covers only what it has', async () => {
+  const sheet = (color) => png('transparent', 32, 24, [[color, 9, 12, 3, 12]]);
+  const letters = {
+    providers: [
+      { type: 'bitmap', file: 'minecraft:font/accented.png', height: 12, ascent: 10, chars: ['żół\u0000', 'ąśćę'] },
+      { type: 'space', advances: { ' ': 4 } },
+    ],
+  };
+  const files = [
+    [button, await png('blue', 200, 20)],
+    ['font/accented', await sheet('white')],
+    ['', Buffer.from(JSON.stringify(letters)), { name: 'assets/minecraft/font/include/default.json' }],
+  ];
+  await open(zip(files));
+  const drawn = await page.evaluate(() => {
+    window.game = pack;
+    // The second letter of the second row fills three columns, and its shadow one more.
+    return [paint('version', 'ś'), pixel(3, 12), pixel(15, 12), paint('version', 'ą'), paint('worlds', 'ś'), pixel(5, 5)];
   });
-  const yellow = [255, 255, 0, 255];
-  assert.deepEqual(samples, [
-    true,
-    red,
-    yellow,
-    lime,
-    [255, 0, 255, 255],
-    true,
-    lime,
-    true,
-    blue,
-    true,
-    yellow,
-    true,
-    red,
+  assert.deepEqual(drawn, [true, [255, 255, 0, 255], [0, 0, 0, 0], false, true, blue]);
+  await open(zip([[button, await png('red', 200, 20)]]));
+  const layered = await page.evaluate(() => {
+    const alone = paint('version', 'ś');
+    pack = pack.over(game);
+    return [alone, paint('version', 'ś'), paint('worlds', ''), pixel(5, 5)];
+  });
+  assert.deepEqual(layered, [false, true, true, red]);
+});
+
+test('A button keeps its own colour, and only flat ones drop the shine', async () => {
+  const font = await png('transparent', 128, 128, [['white', 8, 32, 2, 4]]);
+  await open(zip([['font/ascii', font], [button, await png('blue', 200, 20)]]));
+  const result = await page.evaluate(() =>
+    ['classic', 'flat'].map((style) => [paint('worlds', 'A', { fill: '#ff0000', style }), pixel(30, 1), pixel(30, 10)]),
+  );
+  assert.deepEqual(result, [
+    [true, [255, 100, 100, 255], red],
+    [true, red, red],
   ]);
+});
+
+test('A panorama needs six equal squares', async () => {
+  const faces = await Promise.all(Array.from({ length: 6 }, async (_, i) => [panorama(i), await png('red')]));
+  const found = () => page.evaluate(() => pack.panorama && [pack.panorama.faces.length, pack.panorama.side]);
+  await open(zip(faces.slice(0, 5)));
+  assert.equal(await found(), null);
+  await open(zip([...faces.slice(0, 5), [panorama(5), await png('red', 32)]]));
+  assert.equal(await found(), null);
+  await open(zip(await Promise.all(faces.map(async ([path]) => [path, await png('red', 1)]))));
+  assert.equal(await found(), null, 'the placeholders in the game archive');
+  await open(zip(faces));
+  assert.deepEqual(await found(), [6, 16]);
 });
 
 test('Reject unsafe or inconsistent data, oversized entries and non-File input', async () => {
@@ -246,7 +264,7 @@ test('Reject unsafe or inconsistent data, oversized entries and non-File input',
   ];
   for (const bytes of bad) await assert.rejects(open(bytes), /resource pack|declared size/);
   await assert.rejects(
-    page.evaluate(() => frostPack.open('https://invalid.invalid/')),
+    page.evaluate(() => FrostUI.packs.open('https://invalid.invalid/')),
     /resource pack/,
   );
 });

@@ -33,8 +33,6 @@ pub struct Layout {
     #[serde(default)]
     pub java_title: bool,
     #[serde(default)]
-    pub alpine: bool,
-    #[serde(default)]
     pub stock: bool,
     #[serde(default)]
     pub stock_pause: bool,
@@ -342,7 +340,7 @@ mod tests {
         assert_eq!(w.color, 0);
         assert_eq!(w.text, 0xffffffff);
         assert!(layout.java_title && layout.stock && layout.stock_pause && layout.panorama);
-        assert!(!layout.winter && !layout.alpine);
+        assert!(!layout.winter);
     }
     #[test]
     fn reject_invalid_imports() {
@@ -369,7 +367,6 @@ mod tests {
             "stock_pause",
             "classic",
             "java_title",
-            "alpine",
             "panorama",
             "images",
             "volume",
@@ -383,9 +380,6 @@ mod tests {
         let read = |v: &serde_json::Value| parse(&serde_json::to_vec(v).unwrap());
         assert!(!read(&v).unwrap().stock);
         assert!(!read(&v).unwrap().java_title);
-        assert!(!read(&v).unwrap().alpine);
-        v["alpine"] = true.into();
-        assert!(read(&v).unwrap().alpine);
         let mut item = v["title"][0].clone();
         item["id"] = "button-next".into();
         item["action"] = "submenu".into();

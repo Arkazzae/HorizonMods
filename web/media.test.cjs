@@ -9,7 +9,7 @@ before(async () => {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
   page = await browser.newPage({ offline: true });
   if (process.env.FROST_EDITOR) await page.goto(pathToFileURL(process.env.FROST_EDITOR).href);
-  else await page.addScriptTag({ path: path.join(__dirname, 'media.js') });
+  else for (const file of ['api.js', 'media.js']) await page.addScriptTag({ path: path.join(__dirname, file) });
 });
 after(async () => browser?.close());
 
@@ -24,7 +24,7 @@ test('portrait image becomes one centred 16:9 RGBA frame', async () => {
     c.clearRect(150, 170, 20, 20);
     const png = await new Promise((resolve) => canvas.toBlob(resolve));
     const progress = [];
-    const bytes = await frostMedia.convert(png, 'video', (n) => progress.push(n));
+    const bytes = await FrostUI.media.convert(png, 'video', (n) => progress.push(n));
     return [
       bytes.length,
       ...bytes.slice(0, 4),
@@ -50,11 +50,11 @@ test('transparent layers preserve the whole image and sparse image-slot assignme
     const assets = {};
     for (let i = 0; i < 4; i++) {
       const key = 'image' + i;
-      assets[key] = await frostMedia.convert(source, key);
+      assets[key] = await FrostUI.media.convert(source, key);
       assets[key][4] = i;
     }
     const layout = { version: 1, video: 0, volume: 0, hover: false, click: false, images: 10 };
-    const read = await frostMedia.unpack(frostMedia.pack(layout, assets));
+    const read = await FrostUI.media.unpack(FrostUI.media.pack(layout, assets));
     const b = read.assets.image3;
     return [
       Object.keys(read.assets),
@@ -117,7 +117,7 @@ test('WebM conversion samples moving pictures and releases object URLs', async (
       original.call(URL, url);
     };
     try {
-      const bytes = await frostMedia.convert(clip, 'video', (n) => progress.push(n));
+      const bytes = await FrostUI.media.convert(clip, 'video', (n) => progress.push(n));
       const frames = bytes.length / (320 * 180 * 4);
       const red = bytes[0] > 170 && bytes[2] < 100;
       const blue = bytes.at(-4) < 100 && bytes.at(-2) > 170;
@@ -164,7 +164,7 @@ test('local WAV downmix, resampling, five-second trim and signed preview gain', 
     }
     const progress = [];
     const clip = new File([buffer], 'signal.wav', { type: 'audio/wav' });
-    const bytes = await frostMedia.convert(clip, 'hover', (n) => progress.push(n));
+    const bytes = await FrostUI.media.convert(clip, 'hover', (n) => progress.push(n));
     const pcm = new DataView(bytes.buffer);
     // Inspect the preview without playing a signal on the developer's device.
     const start = AudioBufferSourceNode.prototype.start;
@@ -173,8 +173,8 @@ test('local WAV downmix, resampling, five-second trim and signed preview gain', 
       preview.push(this.buffer.sampleRate, this.buffer.getChannelData(0)[60000]);
     };
     try {
-      frostMedia.play(bytes, 0);
-      frostMedia.play(bytes, 50);
+      FrostUI.media.play(bytes, 0);
+      FrostUI.media.play(bytes, 50);
     } finally {
       AudioBufferSourceNode.prototype.start = start;
     }
@@ -196,8 +196,8 @@ test('stored archives round trip UTF-8 layouts, partial parts and maximum sizes'
         assets.video = new Uint8Array(320 * 180 * 4 * video);
         for (let i = 0; i < video; i++) assets.video.fill(i + 1, i * 230400, (i + 1) * 230400);
       }
-      const zip = frostMedia.pack(layout, assets);
-      const read = await frostMedia.unpack(zip);
+      const zip = FrostUI.media.pack(layout, assets);
+      const read = await FrostUI.media.unpack(zip);
       const equal =
         JSON.stringify(read.layout) === JSON.stringify(layout) &&
         read.assets.hover[1] === 6 &&
@@ -216,7 +216,7 @@ test('reject invalid resources, corrupt ZIP records, extra files and path change
   const failed = await page.evaluate(async () => {
     const layout = { version: 1, video: 0, click: true, hover: false, volume: 100 };
     const assets = { click: new Uint8Array([15, 16, 17, 18]) };
-    const valid = frostMedia.pack(layout, assets);
+    const valid = FrostUI.media.pack(layout, assets);
     const invalid = [];
     async function rejects(name, fn) {
       try {
@@ -238,13 +238,13 @@ test('reject invalid resources, corrupt ZIP records, extra files and path change
       { label: 'ó'.repeat(33000) },
     ])
       await rejects('layout ' + Object.keys(patch)[0], () =>
-        frostMedia.pack({ ...layout, ...patch }, assets),
+        FrostUI.media.pack({ ...layout, ...patch }, assets),
       );
     await rejects('wrong layer size', () =>
-      frostMedia.pack({ ...layout, images: 8 }, { ...assets, image3: new Uint8Array(100) }),
+      FrostUI.media.pack({ ...layout, images: 8 }, { ...assets, image3: new Uint8Array(100) }),
     );
     for (const n of [0, 1, 240002])
-      await rejects('PCM size ' + n, () => frostMedia.pack(layout, { click: new Uint8Array(n) }));
+      await rejects('PCM size ' + n, () => FrostUI.media.pack(layout, { click: new Uint8Array(n) }));
     const bytes = new Uint8Array(await valid.arrayBuffer());
     const first = 41 + new DataView(bytes.buffer).getUint32(18, true);
     for (const [name, position] of [
@@ -259,14 +259,14 @@ test('reject invalid resources, corrupt ZIP records, extra files and path change
     ]) {
       const edited = bytes.slice();
       edited[position] ^= 1;
-      await rejects(name, () => frostMedia.unpack(new Blob([edited])));
+      await rejects(name, () => FrostUI.media.unpack(new Blob([edited])));
     }
     bytes.set(new TextEncoder().encode('../xx.pcm'), first + 30);
-    await rejects('path', () => frostMedia.unpack(new Blob([bytes])));
-    await rejects('extra data', () => frostMedia.unpack(new Blob([valid, valid])));
-    await rejects('truncated', () => frostMedia.unpack(valid.slice(0, first)));
-    await rejects('bad video', () => frostMedia.convert(new Blob(['bad file']), 'video'));
-    await rejects('empty audio', () => frostMedia.convert(new Blob(), 'click'));
+    await rejects('path', () => FrostUI.media.unpack(new Blob([bytes])));
+    await rejects('extra data', () => FrostUI.media.unpack(new Blob([valid, valid])));
+    await rejects('truncated', () => FrostUI.media.unpack(valid.slice(0, first)));
+    await rejects('bad video', () => FrostUI.media.convert(new Blob(['bad file']), 'video'));
+    await rejects('empty audio', () => FrostUI.media.convert(new Blob(), 'click'));
     return invalid;
   });
   assert.deepEqual(failed, []);

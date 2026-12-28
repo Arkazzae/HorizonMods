@@ -2,84 +2,79 @@
 
 A client-only menu and HUD mod for the [pinned Horizon version](../../README.md#install).
 New installations start with Vanilla. Existing layout files stay intact.
-Choose **Winter snow** in either theme to enable interactive snowfall.
+Turn on **Snow** for interactive snowfall.
 
 ## Start in the editor
 
-For a live Vanilla title, run this from the repository root on Linux.
+Open [web/index.html](../../web/index.html) in Chrome, Edge or Firefox.
+`tools/frostui pack` also makes a single portable file,
+`dist/frostui-editor.html`.
+
+A new project starts as Vanilla with the textures of Minecraft 26.3: its
+panorama, logo, buttons, icons, letters, hotbar and inventory. They belong to
+Mojang, so neither this repository nor the editor file contains them. The
+browser reads them from Mojang's servers, about 9 MB on the first visit, and
+keeps the interface textures for later. The panorama stays in the browser's
+ordinary cache. No project data is sent. Offline, or if the servers do not
+answer, plain shapes and a mountain view take their place and a note below the
+canvas says so. **Load a resource pack** puts a pack ZIP on top of those textures. The
+game's own client JAR works there too, without its panorama. Packs stay in the
+tab and never enter a project.
+
+- Pick a screen above the canvas. Drag a layer, pull its grips, or type its
+  position. The arrow keys move by one unit, with Shift by ten. Edges meet
+  edges and centres meet centres. Hold Alt to move freely.
+- The bar below the canvas and the keys **1** to **5** add text, a panel, a
+  button, an image or a splash. An image file can also be dropped on the window.
+- In **Layers**, select covered elements, hide them with the eye and drag them
+  or use the arrows to change stacking. **Snow**, **Background** and **Button
+  sounds** are in the same list.
+- **Captions in** changes the language of the preview. The **PL** and **EN**
+  button changes the language of the editor.
+- **Restore the original** returns one built-in layer to its first appearance,
+  position and action. The arrow next to the project name starts over from
+  Vanilla. Undo covers both.
+- **Test menu** hides the tools. Buttons react and move between screens. They
+  never join a server, open a world or run commands.
+- An untouched Vanilla title or pause menu stays with the game, marked
+  **Original**. After an edit Frost UI draws it with Horizon's current resource
+  pack and font. Horizon's edition sprite says Rust Edition, so the Java Edition
+  subtitle uses the game font. The version follows the host. Language and
+  Accessibility open settings. Friends and Realms return to the original menu
+  because Horizon has no direct actions for those pages.
+- Editing the **Submenu** adds a **More** link to the title if needed. **Back**
+  and **Esc** return to the title.
+- A splash can show the game's own line or yours. Extra lines join a random
+  choice whenever the menu opens. **Pulse** gently changes its size.
+- Standard labels can use the game's translations. For your own, English and
+  Polish always have a field. Pick another language above the canvas to add it.
+  Missing translations fall back to English.
+
+## Live Java preview
+
+Studio is the same editor with a real Minecraft behind the title menu. Run it
+from the repository root on Linux.
 
 ```sh
 tools/frostui studio
 ```
 
-Open [the local editor](http://127.0.0.1:18634/) in one tab. Use
-`tools/frostui studio --port 0` to print a free port instead. The studio
-requires Node.js 24+ and a local PrismLauncher installation of Minecraft Java 26.3 with
-its libraries and assets, JDK 25, Python 3, bubblewrap, Xvfb, xauth,
-xdotool and FFmpeg. It runs a separate, muted Java client in a temporary
-profile with networking disabled. Wait for **Java 26.3** below the canvas.
-The browser sends layout edits and custom image or video data to the
-loopback server. The game renders the controls, panorama, logos and splash.
-Complete frames return as lossless PNGs. Closing the server with Ctrl+C
-removes its temporary profile. It also exits after 30 minutes of inactivity.
-
-For standalone editing, open the portable `dist/frostui-editor.html`. To
-use [web/index.html](../../web/index.html) directly after a fresh checkout,
-run `node mods/frostui/design/theme.mjs --web` once first. The offline Vanilla preview uses Frost UI's
-own panorama, icons and pixel lettering in the Java layout. Studio renders
-the actual game resources. **Load pack ZIP** can supply custom button sprites, icons, logos,
-an ASCII font sheet and six panorama faces in the standard resource pack
-directory structure. In Studio, **Widget pack ZIP** overrides only matching
-widgets and keeps the Java panorama. Pack previews stay in the tab.
-They are excluded from the project and the mod. To change one layer in
-the exported design, select **Replace image**. **Restore original**
-removes the override without resetting the position or button action.
-
-The editor starts in English. **PL** switches the tools to Polish. The
-language selector above the canvas changes only the preview labels.
-
-- **Vanilla** opens with separate layers for the title, edition, splash,
-  buttons, icons, version and credits. Edits keep the live renderer active.
-  **1:1** displays the 1440 × 810 preview at one source pixel per display
-  pixel. Scroll to inspect the edges and choose **Fit** for the whole frame.
-- An untouched Vanilla export delegates the title to Horizon 26.4.1.
-  After editing, Frost UI uses Horizon's current resource pack and font.
-  Its edition sprite says Rust Edition, so the Java Edition subtitle
-  uses the game font. The version follows the host. Language and
-  Accessibility open settings. Friends and Realms return to the original
-  menu because Horizon has no direct actions for those pages.
-- **Frost Alpine** uses a custom wordmark, slate buttons, three icons and
-  a rotating cubemap rendered from a single voxel landscape. Open
-  [Alpine directly in Studio](http://127.0.0.1:18634/#alpine) for a separate
-  local draft. The editor uses a custom ASCII sheet. The mod uses the
-  in-game font for labels so installed language support remains available.
-- **Reset layer** restores one built-in widget, including its appearance,
-  position and action. The inventory panel sets the blur radius
-  from 0 to 10. Zero leaves Horizon's setting alone.
-- Pick a screen and drag a layer or move it with the arrow keys. Shift
-  moves ten units. Hold Alt to bypass snapping. Use the bottom-right handle
-  or size fields to resize. In the layers list, select covered elements,
-  toggle visibility with the eye or use the arrows to change stacking.
-- The **+** button adds text, a panel, an image, a button or a splash.
-  Pick a button's action from the list. Editing **Submenu** adds a **More**
-  link to the title if needed. **Back** and **Esc** return to the title.
-  Test the link in **Preview**. Browser previews never join a server,
-  open a world or run commands.
-- Select a splash and enable **Use game splash** to display the game's
-  chosen line and respect its visibility preference. Disable it for your
-  own text. Optional extra lines join the random selection whenever the
-  menu opens. **Pulse** adds a gentle change in size to the tilted lettering.
-- Standard menu labels can use Horizon's translations. Disable **Use game
-  translation** for custom labels. English and Polish always have edit
-  fields. Select German, French, Spanish or Japanese above the canvas to
-  add that translation. Missing custom translations fall back to English.
+Open [the local editor](http://127.0.0.1:18634/) in one tab, or use
+`tools/frostui studio --port 0` to print a free port. Studio needs a
+local PrismLauncher installation of Minecraft Java 26.3 with its libraries and
+assets, JDK 25, Python 3, bubblewrap, Xvfb, xauth, xdotool and FFmpeg. It
+runs a separate, muted client in a temporary profile with networking disabled.
+The editor works at once and switches over when **Drawn by Java 26.3** appears.
+A resource pack then covers only the widgets it has. Closing the server with
+Ctrl+C removes the temporary profile. It also exits after 30 minutes without use.
 
 ## Media and export
 
-Use **Media** to add a title background, separate click and hover sounds
-and a shared volume. Add movable images from **Layers → + → Image**.
-Files are converted locally using the browser's decoders. Use a short
-WebM or MP4 that plays in the browser, a PNG or JPEG, and WAV clips.
+**Background** takes an image or a clip, and **Button sounds** a click and a
+hover sound with a shared volume. **Draw an image instead** replaces the look of
+one layer and keeps its position and action. Files are converted locally with
+the browser's decoders. Use a short WebM or MP4 that plays in the browser, a PNG
+or JPEG, and WAV clips.
 
 | Input | Result in game |
 | --- | --- |
@@ -90,8 +85,7 @@ WebM or MP4 that plays in the browser, a PNG or JPEG, and WAV clips.
 
 1. Select **Export**. A layout without files downloads as `layout.json`.
    A project with media downloads as `frostui.zip`. Save the ZIP before
-   closing the tab. Browser storage retains the most recent text-only
-   draft when available. Undo and redo cover the current session.
+   closing the tab. The browser keeps only the latest draft without media.
 2. Place the JSON or extract the ZIP contents directly in the instance's
    `config/frostui/` folder. Check that `config/frostui/layout.json` exists
    alongside any binary files. The archive is also the editable project.
@@ -125,6 +119,49 @@ remaining travel on each axis. Colours are `#RRGGBB` or `#AARRGGBB`.
 The limits are 32 widgets per screen, 64 characters per label, 32 extra
 lines per splash and 64 KiB for the JSON.
 
+### JavaScript API
+
+[web/api.js](../../web/api.js) reads, checks and changes layouts. It needs no
+page, so scripts can use it in Node.js as well.
+
+```js
+require('./web/api.js');
+require('./web/defaults.js');
+
+const project = FrostUI.create('vanilla');
+project.move('title/worlds', 20, 60);
+const ref = project.add('title', { type: 'text', text: { en_us: 'Hello', pl_pl: 'Cześć' } });
+project.update(ref, { ink: '#ffcc00', scale: 2 });
+project.configure({ snow: true, flakes: 200 });
+require('node:fs').writeFileSync('layout.json', JSON.stringify(project));
+```
+
+| Call | Purpose |
+| --- | --- |
+| `FrostUI.create(preset)`, `await FrostUI.open(file)` | A new `Project` from a preset or layout, or from an exported JSON or ZIP |
+| `FrostUI.validate(layout)` | Every problem as `{ path, code, … }`. `FrostUI.explain(problem, 'pl')` puts one into words |
+| `widgets(screen)`, `widget(ref)`, `settings`, `media` | Read the project |
+| `add`, `update`, `move`, `resize`, `align`, `reorder`, `duplicate`, `remove`, `restore` | Change widgets, named like `title/worlds` |
+| `configure`, `attach`, `detach`, `replaceImage` | Change the snow, background, sounds and images |
+| `undo`, `redo`, `gesture()` | History. A gesture joins many changes into one step |
+| `on('change', listener)`, `export()` | Follow changes and get the file to install |
+
+A refused change throws `FrostError` with a `code` and leaves the project as it
+was. In a page, `new FrostUI.Stage(element, project)` draws a screen without the
+editing tools. In the open editor, `FrostUI.editor.project` is the live project.
+
+### Studio HTTP API
+
+Studio listens on the loopback address only and refuses requests from other
+sites. Errors are JSON: `{"error": {"code", "message", "path"}}`.
+
+| Request | Purpose |
+| --- | --- |
+| `GET /api/v1/status` | State of the game, its version, the frame number and stored media |
+| `GET /api/v1/frame?after=N` | The next PNG frame that differs from frame N. Waits up to 10 seconds, then answers 204 |
+| `PUT /api/v1/scene` | What to draw, as JSON from `project.scene('title')` |
+| `PUT`, `DELETE /api/v1/media/{image0…image3,video}` | Raw RGBA pixels of an image or the background |
+
 Edit [the shared presets](../../web/defaults.js) to change defaults.
 The build embeds the Vanilla layout as Rust source. The landscape is shared
 by the editor and native GUI. To redraw it run
@@ -138,19 +175,18 @@ tools/frostui test
 
 Packaging produces `dist/frostui.hmod` and `dist/frostui-editor.html`. Only
 the mod archive belongs in the instance's `horizon-native-mods` folder.
-Import `dist/frostui-alpine.json` as a layout or install it as
-`config/frostui/layout.json`. The optional `dist/frostui-alpine.zip` contains
-the 14 original PNGs for **Load pack ZIP**. It is an artwork archive,
-separate from project ZIPs. The mod already includes the Alpine sprites.
-Regenerate the embedded artwork with `node mods/frostui/design/theme.mjs --render`
-and run `tools/frostui pack` after changing the generators.
+After changing `alphabet.mjs`, run `node mods/frostui/design/font.mjs` to rebuild
+the editor's typeface.
 
-With Playwright and Chromium installed, run the browser checks from the
-repository root. Set `CHROMIUM` to use a specific browser executable.
+`tools/frostui test` covers the mod and both APIs. With Playwright and Chromium
+installed, run the browser checks from the repository root. Set `CHROMIUM` to
+use a specific browser executable.
 
 ```sh
 node --test web/*.test.cjs
 FROST_EDITOR=dist/frostui-editor.html node --test web/*.test.cjs
+# Check that Mojang still serves the textures named in web/minecraft.js
+FROST_MINECRAFT=1 node --test web/editor.test.cjs
 # With Studio running and its browser tab closed
 FROST_STUDIO=http://127.0.0.1:18634/ node --test web/editor.test.cjs
 ```

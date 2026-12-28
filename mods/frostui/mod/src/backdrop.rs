@@ -1,9 +1,7 @@
 //! Draw behind the menu so snow never captures a click or covers a label.
 use crate::layout::Layout;
-use mod_api::{ClientHost, DrawContext};
+use mod_api::DrawContext;
 use std::{cell::RefCell, time::Instant};
-
-mod panorama;
 
 const BINS: usize = 160;
 const LIMIT: f32 = 12.;
@@ -108,13 +106,7 @@ impl Snow {
 
 thread_local! { static STORM:RefCell<Option<Snow>>=const{RefCell::new(None)}; }
 
-pub fn draw(
-    host: &dyn ClientHost,
-    draw: &mut dyn DrawContext,
-    cfg: &Layout,
-    mouse: [f32; 2],
-    paused: bool,
-) {
+pub fn draw(draw: &mut dyn DrawContext, cfg: &Layout, mouse: [f32; 2], paused: bool) {
     let [w, h] = draw.size();
     if w < 1. || h < 1. {
         return;
@@ -122,25 +114,21 @@ pub fn draw(
     let screen = [0., 0., w, h];
     if paused {
         draw.fill(screen, 0x92101c30);
-    } else if !crate::media::draw(draw) {
-        if cfg.panorama && cfg.alpine {
-            panorama::draw(host, draw, [w, h]);
-        } else if !cfg.panorama {
-            draw.fill(screen, cfg.background | 0xff000000);
-            if cfg.landscape {
-                let s = (w / 480.).max(h / 270.);
-                draw.sprite(
-                    "frostui:range",
-                    [0., 0., 480., 270.],
-                    [
-                        (w - 480. * s) * 0.5,
-                        (h - 270. * s) * 0.5,
-                        480. * s,
-                        270. * s,
-                    ],
-                    None,
-                );
-            }
+    } else if !crate::media::draw(draw) && !cfg.panorama {
+        draw.fill(screen, cfg.background | 0xff000000);
+        if cfg.landscape {
+            let s = (w / 480.).max(h / 270.);
+            draw.sprite(
+                "frostui:range",
+                [0., 0., 480., 270.],
+                [
+                    (w - 480. * s) * 0.5,
+                    (h - 270. * s) * 0.5,
+                    480. * s,
+                    270. * s,
+                ],
+                None,
+            );
         }
     }
     if !cfg.winter || cfg.snow == 0 {

@@ -8,7 +8,10 @@ case ${1:-pack} in
   *) echo "usage: tools/frostui [test|pack|studio]" >&2; exit 2 ;;
 esac
 node mods/frostui/design/defaults.mjs
-node mods/frostui/design/theme.mjs "--${1:-pack}"
+if [[ ${1:-pack} == test ]]; then
+  node --test web/api.test.cjs
+  (cd mods/frostui/design && python3 -B studio_test.py)
+fi
 cd mods/frostui/mod
 mkdir -p assets/frostui/textures/gui/sprites
 cp "$repo/web/range.png" assets/frostui/textures/gui/sprites/

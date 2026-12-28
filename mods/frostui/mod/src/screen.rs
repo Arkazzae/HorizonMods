@@ -295,10 +295,8 @@ pub fn draw(host: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow
         crate::media::sound(host, true);
     }
     let draw = &mut *event.draw;
-    crate::backdrop::draw(host, draw, &cfg, screen.mouse, page == Page::Pause);
-    let style = if cfg.alpine {
-        Style::Alpine
-    } else if page == Page::Title && cfg.java_title {
+    crate::backdrop::draw(draw, &cfg, screen.mouse, page == Page::Pause);
+    let style = if page == Page::Title && cfg.java_title {
         Style::Java
     } else if cfg.classic {
         Style::Classic
@@ -341,7 +339,7 @@ pub fn draw(host: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow
     }
     if let Some(i) = hovered {
         let widget = &page.widgets(&cfg)[i];
-        if let Some((_, fallback)) = title_icon(widget, style) {
+        if let Some((_, fallback)) = title_icon(widget) {
             let tooltip = widget
                 .native_label(host)
                 .unwrap_or_else(|| fallback.to_owned());
@@ -416,7 +414,6 @@ enum Style {
     Flat,
     Classic,
     Java,
-    Alpine,
 }
 
 fn outline(draw: &mut dyn DrawContext, [x, y, w, h]: [f32; 4], unit: f32) {
@@ -445,28 +442,16 @@ fn override_art(draw: &mut dyn DrawContext, widget: &Widget, selected: bool) -> 
     true
 }
 
-fn title_icon(widget: &Widget, style: Style) -> Option<(&'static str, &'static str)> {
+fn title_icon(widget: &Widget) -> Option<(&'static str, &'static str)> {
     if !widget.label.is_empty() || !widget.en.is_empty() {
         return None;
     }
-    let (native, alpine, fallback) = match widget.id.as_str() {
-        "friends" => ("friends/friends", "frostui:alpine/friends", "Friends"),
-        "language" => ("icon/language", "frostui:alpine/language", "Language"),
-        "accessibility" => (
-            "icon/accessibility",
-            "frostui:alpine/accessibility",
-            "Accessibility",
-        ),
-        _ => return None,
-    };
-    Some((
-        if style == Style::Alpine {
-            alpine
-        } else {
-            native
-        },
-        fallback,
-    ))
+    match widget.id.as_str() {
+        "friends" => Some(("friends/friends", "Friends")),
+        "language" => Some(("icon/language", "Language")),
+        "accessibility" => Some(("icon/accessibility", "Accessibility")),
+        _ => None,
+    }
 }
 
 // Normalized UVs keep the active resource pack's resolution independent
@@ -478,40 +463,6 @@ fn sprite(draw: &mut dyn DrawContext, id: &str, [x, y, w, h]: [f32; 4], bottom: 
         [[0., 0.], [1., 0.], [1., bottom], [0., bottom]],
         None,
     )
-}
-
-// Keep the three-pixel corners square on short buttons and on icon buttons.
-fn alpine_button(draw: &mut dyn DrawContext, rect: [f32; 4], unit: f32, selected: bool) -> bool {
-    let id = if selected {
-        "frostui:alpine/active"
-    } else {
-        "frostui:alpine/button"
-    };
-    let [x, y, w, h] = rect;
-    if w == 200. * unit && h == 20. * unit {
-        return sprite(draw, id, rect, 1.);
-    }
-    let edge = 3. * unit;
-    let xs = [x, x + edge, x + w - edge, x + w];
-    let ys = [y, y + edge, y + h - edge, y + h];
-    let us = [0., 3. / 200., 197. / 200., 1.];
-    let vs = [0., 3. / 20., 17. / 20., 1.];
-    let corners = |x: &[f32; 4], y: &[f32; 4], i: usize, j: usize| {
-        [
-            [x[i], y[j]],
-            [x[i + 1], y[j]],
-            [x[i + 1], y[j + 1]],
-            [x[i], y[j + 1]],
-        ]
-    };
-    for j in 0..3 {
-        for i in 0..3 {
-            if !draw.sprite_quad(id, corners(&xs, &ys, i, j), corners(&us, &vs, i, j), None) {
-                return false;
-            }
-        }
-    }
-    true
 }
 
 fn paint(
@@ -527,15 +478,13 @@ fn paint(
     let unit = layout::scale(size);
     let rect @ [x, y, w, h] = widget.rect(size);
     if classic && button && widget.color == 0xff808080 {
-        if style != Style::Alpine || !alpine_button(draw, rect, unit, selected) {
-            // Ask the game to use the active resource pack's own button.
-            let sprite = if selected {
-                "gui/sprites/widget/button_highlighted"
-            } else {
-                "gui/sprites/widget/button"
-            };
-            draw.gui_nine_slice(sprite, rect, u32::MAX);
-        }
+        // Ask the game to use the active resource pack's own button.
+        let sprite = if selected {
+            "gui/sprites/widget/button_highlighted"
+        } else {
+            "gui/sprites/widget/button"
+        };
+        draw.gui_nine_slice(sprite, rect, u32::MAX);
     } else {
         draw.fill(rect, widget.color);
         if button {
@@ -555,18 +504,14 @@ fn paint(
     // The title logo occupies the top 44 rows of its 64-row texture.
     // Horizon's edition sprite says "RUST EDITION", so leave a custom
     // "JAVA EDITION" subtitle in the selected font.
-    let logo = match (style, widget.id.as_str(), label) {
-        (Style::Alpine, "heading", "FROST UI") => Some(("frostui:alpine/heading", 1.)),
-        (Style::Alpine, "subtitle", "ALPINE EDITION") => Some(("frostui:alpine/subtitle", 1.)),
-        (Style::Java, "heading", "Minecraft") => Some(("gui/title/minecraft", 44. / 64.)),
-        _ => None,
-    };
-    if let Some((id, bottom)) = logo
-        && sprite(draw, id, rect, bottom)
+    if style == Style::Java
+        && widget.id == "heading"
+        && label == "Minecraft"
+        && sprite(draw, "gui/title/minecraft", rect, 44. / 64.)
     {
         return;
     }
-    let label = if let Some((id, fallback)) = title_icon(widget, style) {
+    let label = if let Some((id, fallback)) = title_icon(widget) {
         let side = w.min(h) * 0.75;
         let icon = [x + (w - side) * 0.5, y + (h - side) * 0.5, side, side];
         if sprite(draw, id, icon, 1.0) {
@@ -811,7 +756,6 @@ mod tests {
         sprite: String,
         label: String,
         loaded: bool,
-        quads: Vec<[[f32; 2]; 4]>,
     }
 
     impl DrawContext for Atlas {
@@ -823,12 +767,11 @@ mod tests {
         fn sprite_quad(
             &mut self,
             id: &str,
-            corners: [[f32; 2]; 4],
+            _: [[f32; 2]; 4],
             _: [[f32; 2]; 4],
             _: Option<u32>,
         ) -> bool {
             self.sprite = id.into();
-            self.quads.push(corners);
             self.loaded
         }
         fn text_width(&self, _: &str) -> f32 {
@@ -836,49 +779,6 @@ mod tests {
         }
         fn text_scaled(&mut self, label: &str, _: [f32; 2], _: u32, _: bool, _: f32) {
             self.label = label.into();
-        }
-    }
-
-    #[test]
-    fn alpine_button_resizes_its_middle_and_preserves_corners() {
-        let mut atlas = Atlas {
-            loaded: true,
-            ..Atlas::default()
-        };
-        assert!(alpine_button(&mut atlas, [0., 0., 200., 20.], 1., false));
-        assert_eq!(atlas.sprite, "frostui:alpine/button");
-        assert_eq!(atlas.quads.len(), 1);
-        atlas.quads.clear();
-        assert!(alpine_button(&mut atlas, [10., 20., 40., 40.], 2., true));
-        assert_eq!(atlas.sprite, "frostui:alpine/active");
-        assert_eq!(atlas.quads.len(), 9);
-        assert_eq!(atlas.quads[0][2], [16., 26.]);
-        assert_eq!(atlas.quads[4][2], [44., 54.]);
-        assert_eq!(atlas.quads[8][2], [50., 60.]);
-    }
-
-    #[test]
-    fn alpine_logos_follow_labels_and_icons_use_the_theme() {
-        let mut widget = fixture().title.remove(0);
-        let mut atlas = Atlas {
-            loaded: true,
-            ..Atlas::default()
-        };
-        for (id, label) in [("heading", "FROST UI"), ("subtitle", "ALPINE EDITION")] {
-            widget.id = id.into();
-            paint(&mut atlas, &widget, label, false, false, Style::Alpine);
-            assert_eq!(atlas.sprite, format!("frostui:alpine/{id}"));
-            atlas.sprite.clear();
-            paint(&mut atlas, &widget, "Custom", false, false, Style::Alpine);
-            assert!(atlas.sprite.is_empty());
-            assert_eq!(atlas.label, "Custom");
-        }
-        widget.en.clear();
-        widget.label.clear();
-        for id in ["language", "accessibility", "friends"] {
-            widget.id = id.into();
-            paint(&mut atlas, &widget, "", true, true, Style::Alpine);
-            assert_eq!(atlas.sprite, format!("frostui:alpine/{id}"));
         }
     }
 
@@ -912,7 +812,7 @@ mod tests {
         paint(&mut atlas, &widget, "", true, false, Style::Java);
         assert_eq!(atlas.label, "Accessibility");
         widget.en = "Custom".into();
-        assert_eq!(title_icon(&widget, Style::Java), None);
+        assert_eq!(title_icon(&widget), None);
     }
 
     #[test]

@@ -1,8 +1,5 @@
-// Alpine. Most bowls have clipped outside corners and a square stem join.
+// Letters of Frost Pixel. Most bowls have clipped outside corners and a square stem join.
 // The baseline is row 7. Row 8 is reserved for tails and punctuation.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
-import { encodePng } from '../../furnitureanddecor/design/lib/png.mjs';
 
 const marks = {
   A: '..#.. .#.#. #...# #...# ##### #...# #...#',
@@ -106,38 +103,6 @@ const marks = {
 
 export function glyph(char) {
   const pattern = marks[char];
-  if (!Object.hasOwn(marks, char)) throw new RangeError(`Missing Alpine glyph ${char}`);
+  if (!Object.hasOwn(marks, char)) throw new RangeError(`Missing glyph ${char}`);
   return pattern.replaceAll('.', '0').replaceAll('#', '1').split(' ');
-}
-
-function atlas() {
-  const rgba = new Uint8Array(128 * 128 * 4);
-  for (let code = 33; code <= 126; code++) {
-    const rows = glyph(String.fromCharCode(code));
-    const width = rows[0].length;
-    if (
-      rows.length < 7 ||
-      rows.length > 8 ||
-      width > 8 ||
-      rows.some((row) => row.length !== width || !/^[01]+$/.test(row)) ||
-      [...rows[0]].some((_, x) => rows.every((row) => row[x] === '0'))
-    ) {
-      throw new Error(`Invalid Alpine cell ${code}`);
-    }
-    const left = (code % 16) * 8;
-    const top = Math.floor(code / 16) * 8;
-    rows.forEach((row, y) => {
-      for (let x = 0; x < width; x++) {
-        const offset = ((top + y) * 128 + left + x) * 4;
-        if (row[x] === '1') rgba.fill(255, offset, offset + 4);
-      }
-    });
-  }
-  return encodePng(128, 128, rgba);
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const folder = new URL('../../../web/alpine/', import.meta.url);
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(new URL('font.png', folder), atlas());
 }
