@@ -4,7 +4,7 @@ Sixteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-25-0342a42`**.
 
-[Build from source](#build-from-source) · [Install](#install) · [Settings](#settings) · [Contribute](CONTRIBUTING.md)
+[Screenshots](#screenshots) · [Build from source](#build-from-source) · [Install](#install) · [Settings](#settings) · [Contribute](CONTRIBUTING.md)
 
 ## Client only
 
@@ -103,6 +103,72 @@ values such as `"#f4efe2"`.
 - Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 - Press **H** for the [Voxtrail mixer](mods/voxtrail#controls). The host sets the [voice port](mods/voxtrail#voice-port) separately.
 - [Trailbound](mods/trailbound) stores chalk preferences in Horizon.
+
+## Screenshots
+
+### [Skyreach](mods/skyreach)
+
+![Skyreach at sunset on a forest shore](docs/skyreach.webp)
+
+### [Weatherfront](mods/weatherfront)
+
+![Warming up by a campfire during snowfall in a village, with two wetness drops beside the hotbar](docs/weatherfront.webp)
+
+### [Wardrobe](mods/wardrobe)
+
+![A player wearing Santa’s outfit on fresh snow](docs/wardrobe.webp)
+
+### [Voxtrail](mods/voxtrail)
+
+![Voxtrail sound settings with separate voice and world reverb](docs/voxtrail.webp)
+
+### [Sightline](mods/sightline)
+
+![A bee above a cherry grove with its name, health and ID](docs/sightline.webp)
+
+### [Snowbound](mods/snowbound)
+
+![A reindeer facing four huskies harnessed to a sled on a snowy shore](docs/snowbound.webp)
+
+### [Friends & Foes](mods/friendsandfoes)
+
+![Two penguins facing each other beside a seal on the sea ice](docs/friendsandfoes.webp)
+
+### [Angler](mods/angler)
+
+![Fishing from a lantern-lit dock beside the Angler workbench at sunrise](docs/angler.webp)
+
+### [Trailbound](mods/trailbound)
+
+![A lantern and a caver's backpack beneath a chalk map at a mountain camp](docs/trailbound-skyreach.webp)
+
+### [Lifeline](mods/lifeline)
+
+![A teammate waiting for help and a heart on the locator bar](docs/lifeline.webp)
+
+### [Furniture & Decor](mods/furnitureanddecor)
+
+![A Christmas tree and presents between a glowing fireplace and a table set for six](docs/furnitureanddecor.webp)
+
+### [Food & Festivities](mods/foodandfestivities)
+
+![A pot of borscht simmering beside the bread oven, kitchen table and griddle](docs/foodandfestivities.webp)
+
+### [Better Perspective](mods/betterperspective)
+
+![Third-person view of a player drinking hot cocoa by the fireplace](docs/betterperspective.webp)
+
+### [Toys & Gadgets](mods/toysandgadgets)
+
+![First-person musket with and without animated hands, shown side by side](docs/toysandgadgets.webp)
+
+### [He Knocks Twice](mods/heknockstwice)
+
+![The Postman tilts his head and smiles through a cabin window at midnight](docs/heknockstwice.webp)
+
+### [Pulse](mods/pulse)
+
+![Pulse 0.1.0 CPU timings, pregeneration and profiler commands, HUD and shader support](docs/pulse.webp)
 
 ## License
 
