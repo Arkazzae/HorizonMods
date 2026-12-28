@@ -4,10 +4,11 @@ Run [the automated tests](README.md#build-on-linux) first. Use a disposable
 world for the scenes below. Several commands replace large areas of terrain.
 Run shell commands from the repository root unless a scene says otherwise.
 
-- [Coast and ice](#test-scene), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
+- [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
-- [Lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
+- [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
 - [Stained glass](#stained-glass), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
+- [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
 
@@ -31,6 +32,57 @@ View a lava stream from the front and from above. The folds should move
 downhill and continue into the pool. Check both faces of an outside
 corner, then watch the crust turn on the level surface. Place magma blocks
 and a campfire nearby to check that neither takes on the flowing pattern.
+
+### Sand at the waterline
+
+Use a disposable creative Overworld with the native mod. Hide the HUD,
+empty both hands and set a 70° vertical field of view at 1280 × 720.
+This raised beach checks water contact well above sea level.
+
+```mcfunction
+gamerule minecraft:advance_time false
+time set 9300
+weather clear
+fill -23 124 -18 23 126 22 stone
+fill -23 127 -18 23 127 22 sand
+fill -23 128 -18 -1 128 22 water
+fill 0 128 -18 22 128 22 sand
+fill 23 128 -18 23 128 22 stone
+fill 4 129 -18 20 129 22 sand
+fill 5 130 -18 20 130 22 sand
+fill 6 131 -18 20 131 22 sand
+fill 7 132 -18 20 132 22 sand
+fill 11 133 -18 14 133 22 red_sand
+fill 12 134 -18 14 134 22 red_sand
+fill 13 135 -18 14 135 22 red_sand
+fill 1 129 1 2 129 3 sand
+fill 1 129 8 3 129 10 sand
+fill 0 129 11 2 129 16 sandstone
+tp @s 2.5 129 -5.5 0 15
+```
+
+Wait for chunk meshes and exposure to settle. Take PNG screenshots from
+these camera poses, then repeat with ray tracing enabled after restarting.
+
+| File | X | Y | Z | Yaw | Pitch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| shore.png | 1.5 | 133 | -3 | 0 | 90 |
+| offset.png | 1.75 | 133 | -3 | 0 | 90 |
+| step.png | 0.1 | 132 | -3 | -48 | 24 |
+| red.png | 8.5 | 133.6 | -3 | -46 | 17 |
+| coast.png | 1.5 | 130.6 | -4 | 0 | 12 |
+| mirror.png | -4 | 129.5 | -4 | -38 | 4 |
+
+```sh
+python3 mods/skyreach/shaders/tools/check_sand.py /path/to/screenshots
+```
+
+The check compares the wet edge to the dry beach, aligns both overhead
+views and checks for dark cracks at the end of the first mound. Inspect
+the red slope and the boundary with sandstone. Different materials keep
+a vertical edge. Switch to rain at the coast and wait ten seconds. Check
+the transition to darker sand and the reflection from the water, then
+restore clear weather. Remove the near mound and check the skirt disappears.
 
 ### Snow banks
 
@@ -103,6 +155,63 @@ fill -4 172 1 3 172 4 minecraft:snow_block
 
 Both treads should catch snow. Clear the last fill with air and check
 that both treads are bare again.
+
+### Weather on sheltered stone and snow banks
+
+Use a fresh disposable Overworld on seed `318692349366415` with Skyreach
+and Weatherfront, default graphics, Creative mode, a hidden HUD and a
+70° vertical field of view. Capture 960 × 620 frames after the weather settles.
+Keep the shaft behind the camera open so the viewer receives some skylight.
+
+```mcfunction
+gamerule minecraft:advance_time false
+gamerule minecraft:advance_weather false
+time set 11400
+weather rain
+fill -1 57 -28 -1 68 -28 minecraft:air
+fill -1 57 -28 2 58 -28 minecraft:air
+fill 2 48 -28 2 57 -28 minecraft:air
+fill 2 48 -28 12 49 -28 minecraft:air
+tp @s 2.3 48 -27.567 -84.9 11.4
+```
+
+Save `tunnel.png`. The ceiling should stay dark towards the back without
+bright rings. Run `tp @s -0.7 57 -27.5 -90 0` and save `granite.png`.
+This upper passage receives sideways daylight almost as bright as the
+sky. The granite ceiling and right wall should stay dry. To check that
+exposed surfaces still reflect rain, return to the first camera position
+and remove the roof with `fill 2 50 -28 12 95 -28 minecraft:air`.
+
+```mcfunction
+time set 3000
+gamerule minecraft:random_tick_speed 0
+gamerule minecraft:max_snow_accumulation_height 3
+fill -11 140 -11 11 140 11 minecraft:spruce_planks
+fillbiome -12 132 -12 11 163 11 minecraft:snowy_plains
+fill -11 141 -11 11 141 11 minecraft:snow[layers=3]
+tp @s -10.0 141.25 -6.4 180 52
+```
+
+Save `snow.png` during snowfall. The outer strip of snow should meet the
+flat layers without a vertical line through the centre of the frame.
+
+For `concrete.png`, keep ambient occlusion on. Centre the camera between
+two identical walls under an open shaft. Wait for rain to settle. Both
+walls should darken smoothly at the far corners without a diagonal stripe
+where the upper and lower blocks meet.
+
+```mcfunction
+time set 11400
+weather rain
+fill -2 56 -29 16 59 -27 minecraft:light_gray_concrete
+fill -1 57 -28 -1 68 -28 minecraft:air
+fill -1 57 -28 2 58 -28 minecraft:air
+tp @s -0.5 57 -27.5 -90 0
+```
+
+```sh
+python3 mods/skyreach/shaders/tools/check_weather_surfaces.py /path/to/screenshots
+```
 
 ### Dimension changes
 
@@ -431,6 +540,75 @@ Remove the roof with `fill -14 157 -14 14 157 14 minecraft:air`.
 Run `python3 mods/skyreach/shaders/tools/check_pool.py /path/to/shots`
 with Pillow installed. A closed room should look alike at noon and midnight.
 The last shot checks that sunlight still reaches open water.
+
+### Hand lighting and camera motion
+
+Use a disposable creative Overworld on seed `318692349366415` at 960 × 540
+and FOV 70 with default Skyreach settings. Stand at `15.65 80 -27.7` and
+wait for terrain to load. Cut a tunnel with a shaft at the west end and
+a recessed torch at the east end.
+
+```mcfunction
+time set 11400
+gamerule minecraft:advance_time false
+fill -1 57 -28 17 58 -28 air
+fill -1 59 -28 -1 90 -28 air
+fill 18 57 -28 19 57 -28 air
+setblock 16 56 -28 torch
+setblock 17 56 -28 air
+tp @s 15.658 57 -27.70 91.35 6.60
+give @s torch
+```
+
+Allow one second to settle before each capture. Start with **Dynamic lights**
+off in **Video Settings → Quality**. Hold the torch and save `disabled.png`.
+Enable the setting and save `held.png`. Select an empty slot for `empty.png`,
+put a torch in the offhand for `offhand.png`, then clear it for `removed.png`.
+Keep the placed torch in the floor throughout the test.
+
+With both hands empty, use `horizon-ctl camera pose X 58.62 -27.7 91.35 6.60 --fov 70`
+at X = 15.99 and 16.01. Save `15.99.png` and `16.01.png`. Move back across
+X = 16 and check that the far wall stays steady as the light grid shifts.
+Repeat with ray tracing on and off in separate folders.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_held_light.py /path/to/shots
+```
+
+#### Moving shadows at a partition
+
+Keep the same resolution and world, enable **Dynamic lights**, hide the HUD
+and clear the offhand. Build a test room with an opening on one side.
+
+```mcfunction
+time set 18000
+fill -8 170 -7 8 177 6 white_concrete
+fill -7 171 -6 7 176 5 air
+fill -7 171 0 0 176 0 white_concrete
+tp @s 1.5 171 -2.5 0 0
+```
+
+Set `horizon-ctl camera pose 0.5 173.5 1.5 0 10 --fov 70` and leave the
+camera there while the player moves. Wait seven seconds for the ambient
+light to settle after leaving the tunnel, then a second after each change.
+Save `dark.png` with empty hands and `gap.png` with a torch in the main hand.
+Keep holding the torch. Run `fill 1 171 0 7 176 0 BLOCK` with each of
+`white_concrete`, `glass` and `red_stained_glass`, saving `closed.png`,
+`glass.png` and `red.png` respectively. Reopen the gap with `air`.
+
+Move the player with `tp @s X 171 -2.5 0 0` for X = 0.49, 0.51, 0.99,
+1.01, 1.37, 1.41, 1.49 and 1.51. Name each shot after X, e.g. `1.37.png`.
+The shadow should move smoothly across the rear wall.
+
+Return the player to X = 1.5 and seal the gap with white concrete.
+Use `setblock -4 171 4 BLOCK` for `torch`, `soul_lantern` and
+`redstone_torch`. For each block, take `BLOCK-off.png` with empty hands
+and `BLOCK-on.png` holding the torch. The lamp on the camera side of
+the wall should look the same in both shots. Repeat with RT on and off.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_moving_shadows.py /path/to/shots
+```
 
 ### Lamp regression
 

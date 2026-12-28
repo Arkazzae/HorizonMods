@@ -13,6 +13,7 @@ struct States {
     full: BlockState,
     powder: BlockState,
     layers: [BlockState; 8],
+    sand: [Option<BlockState>; 2],
     soil: HashMap<BlockState, u8>,
     stairs: HashMap<BlockState, u8>,
     narrow: HashSet<BlockState>,
@@ -102,6 +103,7 @@ pub fn setup(host: &dyn ClientHost) {
         full,
         powder,
         layers,
+        sand: ["minecraft:sand", "minecraft:red_sand"].map(|name| host.block_state_id(name)),
     });
 }
 
@@ -299,9 +301,34 @@ impl SectionGeometry for Banks {
                         continue;
                     }
 
-                    let Some(heights) = states.patch(base, stair.map(|_| upper), |dx, dy, dz| {
-                        level.block_state([x + dx, y + dy, z + dz])
-                    }) else {
+                    let at = |dx, dy, dz| level.block_state([x + dx, y + dy, z + dz]);
+                    // Snow takes priority. Sand only fills open air above the
+                    // same kind of sand and stays inside one section cell.
+                    let (heights, sand) = if let Some(patch) =
+                        states.patch(base, stair.map(|_| upper), at)
+                    {
+                        (patch, None)
+                    } else if upper
+                        && y >= oy
+                        && let Some(index) = states.sand.iter().position(|&id| id == Some(support))
+                    {
+                        let Some(patch) = drifts::sand_patch(|dx, dz| {
+                            let next = at(dx, 0, dz);
+                            if next == support {
+                                8
+                            } else if next == states.air && at(dx, -1, dz) == support {
+                                0
+                            } else {
+                                DROP
+                            }
+                        }) else {
+                            continue;
+                        };
+                        (
+                            patch,
+                            Some(["minecraft:block/sand", "minecraft:block/red_sand"][index]),
+                        )
+                    } else {
                         continue;
                     };
                     if y < oy
@@ -337,7 +364,8 @@ impl SectionGeometry for Banks {
                         let centre = |axis: usize| (face[0].0[axis] + face[2].0[axis]) * 0.5;
                         let (lamp, fraction) = drifts::lamplight(&lamps, centre(0), centre(2));
                         let wall = face[0].0[0] == face[3].0[0] && face[0].0[2] == face[3].0[2];
-                        let fringe = !wall
+                        let fringe = sand.is_none()
+                            && !wall
                             && (stair.is_some()
                                 || base == 0
                                 || base == POST && states.soil.contains_key(&support))
@@ -347,15 +375,17 @@ impl SectionGeometry for Banks {
                                 .any(|(p, _)| p[1] < if lower { 0.64 } else { 0.14 });
                         let green = if fringe { 250 - drop } else { 250 };
                         context.add(
-                            "minecraft:block/snow",
+                            sand.unwrap_or("minecraft:block/snow"),
                             SectionQuad {
                                 positions: face.map(|(p, _)| {
                                     std::array::from_fn(|i| (pos[i] - origin[i]) as f32 + p[i])
                                 }),
                                 uvs: face.map(|(_, uv)| uv),
-                                // Frost tint identifies our smooth normals in snow.wgsl.
+                                // Reverse the frost tint for warm sand banks.
                                 color: if wall {
                                     0xffffffff
+                                } else if sand.is_some() {
+                                    0xfffffae0 | u32::from(fraction)
                                 } else {
                                     0xffe000ff
                                         | (u32::from(fraction) << 16)
@@ -367,7 +397,9 @@ impl SectionGeometry for Banks {
                             },
                         );
                     };
-                    if let Some(&mask) = stair {
+                    if sand.is_some() {
+                        drifts::sand_banks(heights, [x, z], emit);
+                    } else if let Some(&mask) = stair {
                         drifts::tread(heights, mask, upper, emit);
                     } else {
                         drifts::banks(heights, [x, z], |face| {

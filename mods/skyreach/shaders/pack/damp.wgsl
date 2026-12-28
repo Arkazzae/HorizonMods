@@ -2,14 +2,18 @@
 // the walls and the ceiling. The mod says where the surface of the water is, see `C_DAMP`.
 
 // How wet the rock is, 0-1: all along the water, and in streaks where it seeps through.
-fn wetness(at: vec3<f32>, normal: vec3<f32>, distance: f32) -> f32 {
+fn wetness(at: vec3<f32>, sky: f32, normal_y: f32, distance: f32) -> f32 {
     let most = climate[C_DAMP].z * smoothstep(56.0, 30.0, distance);
-    if most <= 0.0 { return 0.0; }
+    // Direct skylight stays at level 15 down a shaft. Even one lateral
+    // step drops to 14. Fade across that last step at the edge of a roof.
+    // Rain cannot reach an underside, but river banks can still get wet.
+    let exposed = smoothstep(14.0 / 15.0, 1.0, sky) * step(-0.01, normal_y);
+    if most <= 0.0 || (exposed <= 0.0 && climate[C_DAMP].y <= 0.0) { return 0.0; }
     let flat_noise = textureSampleLevel(noise, noise_sampler, (at.xz + at.yy * vec2<f32>(0.31, 0.17)) / 19.0, 0.0);
     let height = at.y - climate[C_DAMP].x;
     let bank = climate[C_DAMP].y * smoothstep(2.0, 0.2, height + 2.6 * (flat_noise.r - 0.35)) * step(-0.2, height);
     let seep = smoothstep(0.56, 0.80, flat_noise.r * 0.7 + flat_noise.g * 0.4);
-    return most * max(bank, seep * 0.7);
+    return most * max(bank, seep * 0.7 * exposed);
 }
 
 // The pattern of light above the water: what a mirror that ripples would throw at a wall, 0 between the lines.

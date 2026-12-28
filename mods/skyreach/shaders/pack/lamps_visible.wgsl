@@ -108,6 +108,54 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
     return vec4<f32>(0.0);
 }
 
+// A single ray to a moving flame switches an entire cell on or off
+// as it grazes a corner. Interpolate visibility from fixed cell centres.
+// Ignore solid endpoints so walking beside a wall doesn't dim the flame.
+fn moving_beam(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec3<f32> {
+    let base = vec3<i32>(floor(way));
+    let part = fract(way);
+    var sum = vec3<f32>(0.0);
+    var weights = 0.0;
+    for (var i = 0u; i < 8u; i++) {
+        let corner = vec3<i32>((vec3<u32>(i) >> vec3<u32>(0u, 1u, 2u)) & vec3<u32>(1u));
+        let blend = select(1.0 - part, part, corner != vec3<i32>(0));
+        let w = blend.x * blend.y * blend.z;
+        if w <= 0.0 { continue; }
+        let delta = base + corner;
+        if occupancy(block_at(start + delta)) == 255u { continue; }
+        weights += w;
+        if all(delta == vec3<i32>(0)) {
+            sum += vec3<f32>(w);
+        } else {
+            let beam = transmission(start, vec3<f32>(delta), first);
+            sum += mix(vec3<f32>(1.0), beam.rgb, colored_lamps) * (w * beam.a);
+        }
+    }
+    return sum / max(weights, 0.001);
+}
+
+// Keep both the filtered power and what Horizon supplied before shadows.
+// Neither value enters the history of stationary emitters.
+fn moving_light(start: vec3<i32>, first: GridBlock) -> vec4<f32> {
+    let center = block_corner(start) + 0.5;
+    var light = vec4<f32>(0.0);
+    for (var i = 0u; i < frame.dynamic_light_count; i++) {
+        let source = frame.dynamic_lights[i];
+        let way = source.xyz - center;
+        let level = source.w - length(way);
+        if level <= 0.0 { continue; }
+        // As with block light, overlapping sources take the brightest
+        // level. Dropping a stack of torches cannot blow out the room.
+        let power = lamp_falloff(level / 15.0, 0.0);
+        // Visibility can only reduce each channel. Skip all eight rays
+        // if even an unobstructed source cannot change this cell.
+        if all(light.rgb >= vec3<f32>(power)) { continue; }
+        let beam = moving_beam(start, way, first);
+        light = max(light, vec4<f32>(beam, 1.0) * power);
+    }
+    return light;
+}
+
 // Project a partial block onto the footprint of one sky slice.
 // A closed panel covers its whole face even when the sun is oblique.
 fn sky_open(mask: u32, slope: vec3<f32>) -> f32 {
@@ -235,6 +283,10 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
     let power = lamp_falloff(0.84 * sqrt(min(light.a, 1.0)), 0.0);
     let incident = horizon_decode(light.rgb / weight) * power * transmitted;
     let scattered = previous_bounce(old, 600);
+    // When a passage closes, cells in shadow can keep feeding each other
+    // stale light for dozens of frames. Limit that feedback smoothly as
+    // the last direct lamp fades out, keeping lit cells at full reach.
+    let transfer = mix(0.92, 0.975, smoothstep(0.0, 0.01, light.a));
     var result = vec3<f32>(0.0);
     for (var axis = 0u; axis < 3u; axis++) {
         for (var signum = -1; signum <= 1; signum += 2) {
@@ -251,7 +303,7 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
                 if stained(block.material) {
                     incoming *= mix(vec3<f32>(1.0), GLASS_TINT[block.material - M_STAINED], colored_lamps);
                 }
-                result += area * incoming * 0.975;
+                result += area * incoming * transfer;
             }
         }
     }
@@ -388,6 +440,11 @@ fn compute(input: ComputeInput) {
     var bounce = vec3<f32>(0.0);
     let first = block_at(start);
     let mask = occupancy(first);
+    if frame.dynamic_light_count > 0u {
+        var moving = vec4<f32>(0.0);
+        if mask != 255u { moving = moving_light(start, first); }
+        textureStore(local_light, texel + vec2<i32>(0, DYNAMIC_ROW), moving);
+    }
     var absorbed = vec3<f32>(0.0);
     if atomicLoad(&local_sources[base]) != 0u && mask != 255u {
         for (var i = 0u; i < BIN_LIMIT; i++) {

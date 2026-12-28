@@ -253,21 +253,36 @@ fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
     return f32((rgb.r << 16u) | (rgb.g << 10u) | (rgb.b << 4u) | level);
 }
 
-fn material(input: MaterialInput) -> Surface {
-    // Keep the normal texture cutouts when the pack shapes a falling jet.
-    if input.albedo.a < select(0.5, 0.01, input.translucent) { discard; }
+fn material(raw: MaterialInput) -> Surface {
+    var input = raw;
     let id = looks_like(input.material);
+    let sand = id == M_SAND;
+    let bank = (id == M_SNOW && snow_bank(input.shaded_tint.rgb))
+        || (sand && snow_bank(input.shaded_tint.bgr));
+    var normal = input.normal;
+    var texel = input.albedo;
+    if bank {
+        // Banks encode their smooth normal in the UVs. Recover the top face's
+        // sprite coordinates so the same texture continues across the foot of the slope.
+        normal = bank_normal(input);
+        texel = block_texture(fract(world(input.position).xz));
+    }
+    // Keep the normal texture cutouts when the pack shapes a falling jet.
+    if texel.a < select(0.5, 0.01, input.translucent) { discard; }
+    let filtered = filter_moving(input.position, normal, input.light.x, input.colored_light);
+    input.light.x = filtered.a;
+    input.colored_light = filtered.rgb;
     if input.fluid == 1u { return Surface(water(input)); }
 
-    let normal = input.normal;
     // The tint with ambient occlusion, without the shade of the face.
-    let tint = min(input.shaded_tint.rgb / vanilla_shade(normal), vec3<f32>(1.0));
+    // Bank tint carries lamp intensity and drop, not a dye or occlusion.
+    let tint = select(min(input.shaded_tint.rgb / vanilla_shade(normal), vec3<f32>(1.0)), vec3<f32>(1.0), bank);
     let occlusion = max(tint.r, max(tint.g, tint.b));
-    var albedo = input.albedo.rgb * tint / max(occlusion, 1e-3);
+    var albedo = texel.rgb * tint / max(occlusion, 1e-3);
 
     let distance = length(input.position);
     let view = -input.position / max(distance, 1e-3);
-    var alpha = input.albedo.a;
+    var alpha = texel.a;
     // Camera exposure changes as the player walks indoors. Snow belongs to the surface.
     let ice_sky = smoothstep(0.56, 0.95, input.light.y);
     let sheet = id == M_ICE && normal.y > 0.5;
@@ -279,22 +294,28 @@ fn material(input: MaterialInput) -> Surface {
     }
 
     // Snowy grass shares its sprite with dirt. On ice, follow the drift mask down to the cracks.
-    let cover = select(ice.snow, smoothstep(0.45, 0.75, luma(input.albedo.rgb)), id == M_SNOW);
+    let cover = select(ice.snow, smoothstep(0.45, 0.75, luma(texel.rgb)), id == M_SNOW);
     var soft = 0.45 * cover;
     if id == M_PLANT || id == M_LEAVES || id == M_GLOW_PLANT { soft = 0.7; }
     var leaning = normal;
     var ridge = 0.5;
     var levels = input.light;
-    let bank = id == M_SNOW && snow_bank(input.shaded_tint.rgb);
+    if bank {
+        let channel = select(input.shaded_tint.r, input.shaded_tint.b, sand);
+        let encoded = round(pow(channel, 1.0 / 2.2) * 255.0);
+        levels.x = saturate(levels.x + clamp(encoded - 224.0, 0.0, 15.0) / 240.0);
+    }
+    if sand && (normal.y > 0.99 || bank) && distance < 40.0 {
+        let grains = sand_surface(input, normal, view, distance, bank);
+        leaning = normalize(normal + grains.xyz);
+        albedo *= grains.w;
+    }
     if id == M_SNOW && (normal.y > 0.99 || bank) {
         let drift = drifted(input.position);
         leaning = drift.xyz;
         ridge = drift.w;
         if bank {
-            let red = round(pow(input.shaded_tint.r, 1.0 / 2.2) * 255.0);
-            levels.x = saturate(levels.x + clamp(red - 224.0, 0.0, 15.0) / 240.0);
-            leaning = normalize(bank_normal(input) + drift.xyz - vec3<f32>(0.0, 1.0, 0.0));
-            albedo = vec3<f32>(0.90, 0.94, 0.98);
+            leaning = normalize(normal + drift.xyz - vec3<f32>(0.0, 1.0, 0.0));
             if input.translucent {
                 let p = world(input.position);
                 let fringe = snow_noise(p.xz * 0.64).g;
@@ -304,7 +325,7 @@ fn material(input: MaterialInput) -> Surface {
         }
     }
     if cover > 0.0 && snow_relief > 0.0 {
-        let powder = snow_surface(input, select(normal, leaning, bank), view, distance, cover);
+        let powder = snow_surface(input, normal, view, distance, cover);
         if id == M_SNOW {
             let hollow = min(0.52, 1.0 - saturate(leaning.y));
             albedo *= mix(vec3<f32>(1.0), vec3<f32>(0.79, 0.89, 1.0) - hollow * vec3<f32>(0.45, 0.37, 0.23), cover * min(snow_relief, 1.0));
@@ -312,7 +333,10 @@ fn material(input: MaterialInput) -> Surface {
         leaning = normalize(leaning + powder.tilt);
         albedo *= powder.tint;
     }
-    let light = lit_relief(input.position, select(normal, leaning, bank), leaning, levels, occlusion, soft, input.screen, 0.0);
+    // On tinted surfaces the vertex brightness also carries the dye.
+    let block_face = (id == 0u || (sand && !bank)) && !input.translucent && all(tint == vec3<f32>(occlusion))
+        && any(abs(normal) > vec3<f32>(0.999));
+    let light = lit_relief(input.position, normal, leaning, levels, occlusion, soft, input.screen, 0.0, block_face);
     var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
     if id == M_ICE && !sheet {
         if normal.y < -0.5 {
@@ -358,7 +382,7 @@ fn material(input: MaterialInput) -> Surface {
     var slanted = normal;
     if water_quality > 0u && climate[C_DAMP].y + climate[C_DAMP].z > 0.01 && id == 0u && !input.translucent && input.emission <= 0.0 && frame.eye_in == 0u {
         let at = world(input.position);
-        wet = wetness(at, normal, distance);
+        wet = wetness(at, levels.y, normal.y, distance);
         total += (total * 1.1 + climate[C_AMBIENT].rgb * 0.5) * climate[C_WATER_TINT].rgb * shimmer(at, normal, distance);
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
@@ -502,7 +526,7 @@ fn material(input: MaterialInput) -> Surface {
     if input.fluid == 2u && abs(input.normal.y) < 0.35 {
         set_surface(input.normal, 0.063, shining);
     } else {
-        set_surface(select(slanted, leaning, bank), smooth_as, shining);
+        set_surface(slanted, smooth_as, shining);
     }
 
     var surface = fogged_lamp(color, glow, input.position);

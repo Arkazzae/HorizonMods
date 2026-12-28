@@ -71,6 +71,20 @@ fn compute(input: ComputeInput) {
             if lo != id && looks_like(lo) == M_ICE { surface |= 1u << axis; }
             if hi != id && looks_like(hi) == M_ICE { surface |= 8u << axis; }
         }
+    } else if id == M_SAND {
+        // Store the shoreline once per block in the same word as mineral
+        // seams. Bit 9 marks submerged sand, bits 0..8 the water footprints.
+        let cell = origin + pos;
+        let above = block_at(cell + vec3<i32>(0, 1, 0));
+        if above.fluid == BLOCK_FLUID_WATER {
+            surface = 512u;
+        } else if !above.filled {
+            for (var i = 0u; i < 9u; i++) {
+                if i == 4u { continue; }
+                let offset = vec3<i32>(i32(i % 3u) - 1, 0, i32(i / 3u) - 1);
+                if block_at(cell + offset).fluid == BLOCK_FLUID_WATER { surface |= 1u << i; }
+            }
+        }
     } else if id == M_ICICLE {
         surface = icicle_run(origin + pos, -1) | (icicle_run(origin + pos, 1) << 4u);
     }

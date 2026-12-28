@@ -18,8 +18,19 @@ ice shader. Veins blend into icy walls, with frost along the edges of
 nearby calcite underground. Crystal cores cast a cool light at level 11.
 Frost plants use the foliage shader.
 
+Dry sand and red sand show fine grains and shallow wind ripples. The
+grains soften and darken near water and in exposed rain. The native mod
+rounds steps between blocks of matching sand, including with shaders off.
+The slopes are visual. Falling blocks, targeting and collision boxes
+still follow the original blocks.
+
 ## Settings
 
+- **Dynamic lights** in **Options → Video Settings → Quality → Lighting**
+  lets a torch in either hand light nearby surfaces. Horizon also supplies
+  dropped light sources and burning entities. Skyreach checks for walls
+  and stained glass between each source and the surface. Moving lights
+  affect rendering only. They do not change where mobs can spawn.
 - **Adaptive distant terrain** uses Horizon's LOD renderer. With the toggle on,
   a zero slider selects automatic range. A positive slider or a server limit
   caps it. The range grows immediately and shrinks after ten seconds.

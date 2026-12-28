@@ -284,7 +284,31 @@ fn resolution(height: i8) -> usize {
     }
 }
 
-pub fn banks(tiles: Patch, pos: [i32; 2], mut emit: impl FnMut([Vertex; 4])) {
+// A diagonal crest needs at least one path around the corner. Use
+// ordinary floor (0) on sand. A DROP can be water, so it must not
+// switch the slope to the straight profile of a descending snow run.
+pub fn sand_patch(sample: impl Fn(i32, i32) -> i8) -> Option<Patch> {
+    let mut tiles: Patch =
+        std::array::from_fn(|z| std::array::from_fn(|x| sample(x as i32 - 1, z as i32 - 1)));
+    for z in [0, 2] {
+        for x in [0, 2] {
+            if tiles[1][x] == DROP && tiles[z][1] == DROP {
+                tiles[z][x] = DROP;
+            }
+        }
+    }
+    tiles.iter().flatten().any(|&h| h == 8).then_some(tiles)
+}
+
+pub fn sand_banks(tiles: Patch, pos: [i32; 2], emit: impl FnMut([Vertex; 4])) {
+    mesh(tiles, pos, 4, emit);
+}
+
+pub fn banks(tiles: Patch, pos: [i32; 2], emit: impl FnMut([Vertex; 4])) {
+    mesh(tiles, pos, N, emit);
+}
+
+fn mesh(tiles: Patch, pos: [i32; 2], limit: usize, mut emit: impl FnMut([Vertex; 4])) {
     let base = f32::from(tiles[1][1].max(0)) / 8.;
     let density = |i: usize, j: usize| {
         let mut high = 0;
@@ -295,7 +319,7 @@ pub fn banks(tiles: Patch, pos: [i32; 2], mut emit: impl FnMut([Vertex; 4])) {
                 }
             }
         }
-        resolution(high)
+        resolution(high).min(limit)
     };
     let n = density(1, 1);
     let mut grid = Grid::default();
@@ -521,6 +545,68 @@ pub fn lamplight(samples: &[[f32; 3]; 3], x: f32, z: f32) -> (u8, u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sand_needs_a_connected_step() {
+        assert!(sand_patch(|_, _| 0).is_none());
+        assert!(sand_patch(|x, _| if x == 0 { 0 } else { DROP }).is_none());
+        assert!(
+            sand_patch(|x, z| match (x, z) {
+                (1, 1) => 8,
+                (1, 0) | (0, 1) => DROP,
+                _ => 0,
+            })
+            .is_none()
+        );
+        assert!(sand_patch(|x, z| if (x, z) == (1, 1) { 8 } else { 0 }).is_some());
+    }
+
+    #[test]
+    fn sand_at_the_end_of_a_waterfront_step_has_no_crack() {
+        let edge = |z: i32, side| {
+            let tiles = sand_patch(|dx, dz| match dx {
+                -1 => DROP,
+                1 if z + dz >= 0 => 8,
+                _ => 0,
+            })
+            .unwrap();
+            let mut seam = [None; 5];
+            sand_banks(tiles, [0, z], |face| {
+                for (p, _) in face {
+                    if p[2] == side {
+                        seam[(4.0 * p[0]) as usize] = Some(p[1]);
+                    }
+                }
+            });
+            seam
+        };
+        assert_eq!(edge(-1, 1.0), edge(0, 0.0));
+    }
+
+    #[test]
+    fn sandy_slopes_agree_across_sections() {
+        let tiles = sand_patch(|x, _| if x == 1 { 8 } else { 0 }).unwrap();
+        let boundary = |z, edge| {
+            let mut seam = [None; 5];
+            let mut count = 0;
+            sand_banks(tiles, [-1, z], |face| {
+                count += 1;
+                for (p, uv) in face {
+                    assert!(p.iter().all(|v| (0.0..=1.0).contains(v)));
+                    if p[2] == edge {
+                        seam[(4.0 * p[0]) as usize] = Some((p[1], uv));
+                    }
+                }
+            });
+            assert_eq!(count, 16);
+            seam.map(Option::unwrap)
+        };
+        let edge = boundary(-1, 1.0);
+        assert_eq!(edge, boundary(0, 0.0));
+        assert_eq!(edge[0].0, 0.0);
+        assert_eq!(edge[4].0, 1.0);
+        assert!(edge.windows(2).all(|p| p[0].0 < p[1].0));
+    }
 
     #[test]
     fn snow_wraps_the_foot_of_a_lantern() {

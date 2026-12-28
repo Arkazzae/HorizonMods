@@ -57,8 +57,8 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 // directions and the weight that solid blocks intercepted. The other
 // planes hold the nearest emitter, reflected lamp light with flame
 // variation in alpha, absorbed lamp RGB with open-cell weight in alpha,
-// direct sky absorption and diffuse light from stained glass. The last
-// plane pairs reflected daylight with partial redstone torch occlusion.
+// direct sky absorption, diffuse light from stained glass, reflected
+// daylight with partial redstone torch occlusion, and moving lights.
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
@@ -70,10 +70,55 @@ fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
 }
 
 fn local_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
-    let at = position + (frame.camera_position - local_corner()) + normal * 0.5 - 0.5;
-    let edge = min(at, vec3<f32>(39.0) - at);
-    let fade = smoothstep(0.0, 5.0, min(edge.x, min(edge.y, edge.z)));
+    let offset = position + normal * 0.5;
+    let at = offset + (frame.camera_position - local_corner()) - 0.5;
+    // The grid jumps eight blocks at a time. Fade inside the region
+    // shared by both grids, leaving half a cell for interpolation.
+    let extent = abs(offset);
+    let fade = 1.0 - smoothstep(10.5, 15.5, max(extent.x, max(extent.y, extent.z)));
     return vec4<f32>(at, fade);
+}
+
+fn moving_lamps(probe: vec4<f32>) -> vec3<f32> {
+    if frame.dynamic_light_count == 0u || probe.w <= 0.0 { return vec3<f32>(0.0); }
+    let sample = local_sample(probe.xyz, f32(DYNAMIC_ROW));
+    return FLAME * sample.rgb * (probe.w * lamp_strength(0.0));
+}
+
+// Horizon has already mixed the unshadowed dynamic level into each
+// vertex (max with block light) and added its colour to the visual lights.
+// Filter both inputs before they can leak through a wall or enter the
+// room history. Keep a stronger block level and locally visible lamps.
+fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f32>) -> vec4<f32> {
+    let original = vec4<f32>(color, level);
+    if frame.dynamic_light_count == 0u { return original; }
+    let probe = local_probe(position, face);
+    if probe.w <= 0.0 { return original; }
+    let sample = local_sample(probe.xyz, f32(DYNAMIC_ROW));
+    if sample.a <= 0.0 || all(sample.rgb >= vec3<f32>(sample.a)) { return original; }
+    let through = mix(vec3<f32>(1.0), sample.rgb / sample.a, probe.w);
+    var radial = 0.0;
+    for (var i = 0u; i < frame.dynamic_light_count; i++) {
+        let source = frame.dynamic_lights[i];
+        radial = max(radial, source.w - distance(source.xyz, position));
+    }
+    // Interpolated vertex levels can straddle the edge of a light pool.
+    let overlap = 1.0 - smoothstep(0.0, 1.0, level * 15.0 - radial);
+    var visible = 0.84 * sqrt(local_sample(probe.xyz, 0.0).a);
+    // Redstone torches have separate visibility bits. Reconstruct their
+    // block level along the grid axes for the distance check in source_of.
+    if visible == 0.0 {
+        let local = local_emitters(position + face * 0.05);
+        var open = select(0u, u32(local.y), local.w < 0.0);
+        while open != 0u {
+            let torch = torch_center(u32(local.x), firstTrailingBit(open));
+            let steps = dot(abs(torch - position - face * 0.5), vec3<f32>(1.0));
+            visible = max(visible, (local_reach(M_RED_TORCH) - steps) / 15.0);
+            open &= open - 1u;
+        }
+    }
+    let loss = 1.0 - min(through.r, min(through.g, through.b));
+    return vec4<f32>(color * through, mix(level, min(level, visible), overlap * loss));
 }
 
 fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source, mapped: bool) -> Source {
@@ -258,7 +303,8 @@ fn lamp_strength(flicker: f32) -> f32 {
 }
 
 fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
-    return lamp_light_of(position, level, no_source()) * lamp_strength(0.0);
+    let fixed = lamp_light_of(position, level, no_source()) * lamp_strength(0.0);
+    return max(fixed, moving_lamps(local_probe(position, vec3<f32>(0.0))));
 }
 
 fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<f32> {
@@ -407,18 +453,26 @@ struct Lit {
 
 // `soft` lets light creep around the edge, as it does in snow and leaves. `occlusion` is ambient occlusion.
 fn lit_surface(position: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>) -> Lit {
-    return lit_relief(position, normal, normal, levels, occlusion, soft, screen, 0.0);
+    return lit_relief(position, normal, normal, levels, occlusion, soft, screen, 0.0, false);
 }
 
 // The same for a face with a relief: light falls on `normal`, shadows on the flat `face`.
-fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlusion: f32, soft: f32, screen: vec2<f32>, sun_offset: f32) -> Lit {
+fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, vertex_ao: f32, soft: f32, screen: vec2<f32>, sun_offset: f32, block_face: bool) -> Lit {
     let shade = vibe_shade(normal);
     let cell = local_probe(position, face);
     var absorption = vec4<f32>(0.0);
-    if cell.w > 0.0 && colored_lamps > 0.0 && (lamp_relief || levels.y > 0.0) {
+    var occlusion = vertex_ao;
+    if cell.w > 0.0 && (block_face || (colored_lamps > 0.0 && (lamp_relief || levels.y > 0.0))) {
         absorption = local_sample(cell.xyz, 800.0);
+        // Opposite faces of a narrow passage can disagree on vertex AO.
+        // A full face probes the centre plane of the adjacent cell. Its
+        // open fraction varies continuously at corners and across quads.
+        if block_face && abs(dot(cell.xyz - round(cell.xyz), face)) < 0.001 {
+            occlusion = mix(vertex_ao, mix(0.16, 1.0, absorption.a), cell.w);
+        }
     }
-    let lamps = lamps_on(position, face, normal, levels.x, soft, shade, screen, cell, absorption.rgb) * mix(occlusion, 1.0, 0.35);
+    let fixed = lamps_on(position, face, normal, levels.x, soft, shade, screen, cell, absorption.rgb);
+    let lamps = max(fixed, moving_lamps(cell)) * mix(occlusion, 1.0, 0.35);
     // Daylight drowns lamps in the street, not in a room or under a deep roof.
     let boost = (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
     var total = lamps * (1.0 + 0.9 * boost);

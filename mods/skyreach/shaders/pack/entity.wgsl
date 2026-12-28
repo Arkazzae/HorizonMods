@@ -1,6 +1,11 @@
 // Mobs, items, particles and the hand, lit as the terrain is.
 
-fn entity(input: EntityInput) -> Surface {
+fn entity(raw: EntityInput) -> Surface {
+    var input = raw;
+    let face = select(input.normal, vec3<f32>(0.0), input.kind == 4u);
+    let filtered = filter_moving(input.position, face, input.light.x, input.colored_light);
+    input.light.x = filtered.a;
+    input.colored_light = filtered.rgb;
     let base = input.albedo.rgb * input.tint.rgb;
     let alpha = input.albedo.a * input.tint.a;
     // The game lays its flash (a hurt mob, TNT) over the surface in its gamma, before the light.
@@ -24,7 +29,7 @@ fn entity(input: EntityInput) -> Surface {
         // stay the same distance from the hand as the sun moves.
         let hand = input.kind == 3u;
         let light = lit_relief(input.position, input.normal, input.normal, input.light,
-            1.0, select(0.25, 0.6, hand), input.screen, select(0.0, 2.0, hand));
+            1.0, select(0.25, 0.6, hand), input.screen, select(0.0, 2.0, hand), false);
         color = flashed * (light.total * select(1.0, 1.15, hand) + input.colored_light * 1.2);
     }
 

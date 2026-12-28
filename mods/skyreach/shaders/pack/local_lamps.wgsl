@@ -8,8 +8,10 @@ fn bin_start(bin: vec3<i32>) -> u32 {
     return u32(bin.x + 5 * bin.y + 25 * bin.z) * BIN_SIZE;
 }
 
+const DYNAMIC_ROW: i32 = 1600;
+
 fn torch_texel(bin: u32, slot: u32) -> vec2<i32> {
-    return vec2<i32>(i32(bin), 1600 + i32(slot));
+    return vec2<i32>(i32(bin), DYNAMIC_ROW + 200 + i32(slot));
 }
 
 fn source_cell(item: u32) -> vec3<i32> {
@@ -39,6 +41,8 @@ fn local_tint(id: u32) -> vec3<f32> {
 fn local_texel(pos: vec3<i32>) -> vec2<i32> {
     return pos.xz + vec2<i32>(pos.y % 8, pos.y / 8) * 40;
 }
+
+const M_SAND: u32 = 55u;
 
 fn surface_index(cell: vec3<i32>) -> u32 {
     return u32(cell.x + 72 * (cell.y + 72 * cell.z));

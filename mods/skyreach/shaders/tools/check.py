@@ -54,6 +54,9 @@ def check_materials():
 
         assert material("sea_lantern") == 25
         assert material("calcite") == 52
+        assert material("sand") == material("red_sand") == 55
+        for solid in ("sandstone", "red_sandstone", "soul_sand", "suspicious_sand"):
+            assert material(solid) != 55
         for part in ("base", "frustum", "middle", "side", "tip", "tip_merge", "top"):
             assert material("icicle_" + part) == 53, part
         assert material("ice_crystal") == 54
