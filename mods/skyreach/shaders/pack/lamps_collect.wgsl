@@ -46,18 +46,34 @@ fn compute(input: ComputeInput) {
     if block.fluid == BLOCK_FLUID_LAVA {
         lava = lava_surface(origin + pos, block.fluid_level);
     }
-    lava_cells[lava_index(at)] = lava;
     let id = block.material;
+    // At most six grid reads per mineral block, independent of screen size.
+    // The low three seam bits face -XYZ, the next three face +XYZ.
+    var seams = 0u;
+    if id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_CALCITE {
+        for (var axis = 0u; axis < 3u; axis++) {
+            var step = vec3<i32>(0);
+            step[axis] = 1;
+            let lo = block_at(origin + pos - step).material;
+            let hi = block_at(origin + pos + step).material;
+            if lo != id && looks_like(lo) == M_ICE { seams |= 1u << axis; }
+            if hi != id && looks_like(hi) == M_ICE { seams |= 8u << axis; }
+        }
+    }
+    surface_cells[surface_index(at)] = lava | (seams << 20u);
     if stained(id) { atomicStore(&local_sources[GLASS_FLAG], 1u); }
     let weak = id == M_RED_TORCH;
-    if !weak && (id < M_LANTERN || id > M_TORCH) { return; }
+    if !weak && id != M_ICE_LAMP && (id < M_LANTERN || id > M_TORCH) { return; }
     // A redstone torch's radial falloff extends beyond its vanilla level.
     let range = select(i32(local_reach(id)), 9, weak);
     let offset = select(0u, BIN_LIMIT, weak);
     let slots = select(BIN_LIMIT, RED_SLOTS, weak);
     let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));
     let last = min((pos + range) / 8, vec3<i32>(4));
-    let key = u32(at.x | (at.y << 7u) | (at.z << 14u)) | (select(id - M_LANTERN, 0u, weak) << 21u);
+    // Only two type bits fit below the distance key. Both cyan lights share
+    // a slot code. The receiver reads the exact material at the source.
+    let slot_id = select(id, M_SEA_LANTERN, id == M_ICE_LAMP);
+    let key = u32(at.x | (at.y << 7u) | (at.z << 14u)) | (select(slot_id - M_LANTERN, 0u, weak) << 21u);
     for (var y = first.y; y <= last.y; y++) {
         for (var z = first.z; z <= last.z; z++) {
             for (var x = first.x; x <= last.x; x++) {

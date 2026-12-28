@@ -142,3 +142,53 @@ fn ice_sheet(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, sky: f32)
     ice.slope = bump * 0.020;
     return ice;
 }
+
+fn surface_data(cell: vec3<f32>) -> u32 {
+    let grid = vec3<i32>(cell - local_corner()) + 16;
+    if any(grid < vec3<i32>(0)) || any(grid >= vec3<i32>(72)) { return 0u; }
+    return surface_cells[surface_index(grid)];
+}
+
+// Only fade at a seam to another kind of ice. Ignore the axis normal to
+// this face so that solid backing ice cannot wash out the whole face.
+fn seam_depth(mask: u32, at: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let axis = vec3<u32>(1u, 2u, 4u);
+    let far = vec3<f32>(1.0);
+    let lo = select(far, at, (axis & vec3<u32>(mask)) != vec3<u32>(0u));
+    let hi = select(far, far - at, (axis & vec3<u32>(mask >> 3u)) != vec3<u32>(0u));
+    let gap = max(abs(normal), min(lo, hi));
+    return smoothstep(0.0, 0.28, min(gap.x, min(gap.y, gap.z)));
+}
+
+// World-space bands run across adjoining faces. The sprite supplies the fine
+// structure while the same ice as the surrounding wall shows through it.
+// Alpha carries the emissive fraction for the lamp.
+fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) -> vec4<f32> {
+    let p = world(input.position);
+    let cell = floor(p - input.normal * 0.01);
+    let seams = surface_data(cell) >> 20u;
+    let edge = seam_depth(seams, p - cell, input.normal);
+    let near = 1.0 - smoothstep(18.0, 28.0, distance);
+    let q = (floor(p * 16.0) + 0.5) / 16.0;
+    let plane = vec2<f32>(q.x - q.z * 0.77, q.y + q.x * 0.36 + q.z * 0.42);
+    let strata = snow_noise(plane * vec2<f32>(0.12, 0.26)).rg;
+    let detail = 1.0 - smoothstep(12.0, 34.0, distance);
+    let band = smoothstep(0.35, 0.68, strata.g * 0.7 + strata.r * 0.3);
+    if input.material == M_CALCITE {
+        // Only a calcite face that meets ice picks up a frosted margin.
+        let frost = (1.0 - edge) * (0.62 + 0.35 * band) * near;
+        return vec4<f32>(mix(base, vec3<f32>(0.10, 0.28, 0.39), frost), 0.0);
+    }
+    let depth = mix(1.0, edge, near) * (1.0 - snow);
+    let value = luma(input.albedo.rgb);
+    if input.material == M_ECHO_ICE {
+        let line = smoothstep(0.026, 0.105, value) * detail;
+        let dark = base * vec3<f32>(0.33, 0.46, 0.67);
+        let vein = mix(dark, base * vec3<f32>(1.25, 1.32, 1.4), line);
+        return vec4<f32>(mix(base, vein, depth * (0.50 + 0.46 * band)), 0.0);
+    }
+    let shard = mix(0.48, smoothstep(0.24, 0.86, value), detail);
+    let core = depth * (0.20 + 0.80 * band) * (0.26 + 0.74 * shard);
+    let mineral = mix(base, vec3<f32>(0.54, 0.83, 0.92), core * 0.64);
+    return vec4<f32>(mineral, core);
+}

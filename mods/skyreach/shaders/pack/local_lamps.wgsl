@@ -22,6 +22,7 @@ fn local_corner() -> vec3<f32> {
 
 fn local_reach(id: u32) -> f32 {
     if id == M_SOUL_LANTERN { return 10.0; }
+    if id == M_ICE_LAMP { return 11.0; }
     if id == M_TORCH { return 14.0; }
     if id == M_RED_TORCH { return 7.0; }
     return 15.0;
@@ -31,7 +32,7 @@ fn local_tint(id: u32) -> vec3<f32> {
     if id == M_RED_TORCH { return vec3<f32>(1.0, 0.2, 0.14); }
     if id == M_TORCH { return vec3<f32>(1.0, 0.71, 0.38); }
     if id == M_SOUL_LANTERN { return vec3<f32>(0.36, 0.86, 1.0); }
-    if id == M_SEA_LANTERN { return vec3<f32>(0.62, 0.95, 1.0); }
+    if id == M_SEA_LANTERN || id == M_ICE_LAMP { return vec3<f32>(0.62, 0.95, 1.0); }
     return vec3<f32>(1.0, 0.84, 0.57);
 }
 
@@ -39,6 +40,6 @@ fn local_texel(pos: vec3<i32>) -> vec2<i32> {
     return pos.xz + vec2<i32>(pos.y % 8, pos.y / 8) * 40;
 }
 
-fn lava_index(cell: vec3<i32>) -> u32 {
+fn surface_index(cell: vec3<i32>) -> u32 {
     return u32(cell.x + 72 * (cell.y + 72 * cell.z));
 }

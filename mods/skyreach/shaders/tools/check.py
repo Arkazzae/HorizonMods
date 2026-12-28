@@ -43,10 +43,7 @@ def check_materials():
     for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
         manifest = tomllib.loads(text)
         rules = manifest["materials"]
-        ice = manifest["tags"][4]
-        assert ice["id"] == "deepwild_ice"
-        assert set(ice["sprites"]) == {"deepwild:block/echo_ice", "deepwild:block/ice_crystal_lamp"}
-        for sprite, expected in (("echo_ice", 2), ("ice_crystal_lamp", 25), ("ice_fern", 8),
+        for sprite, expected in (("echo_ice", 50), ("ice_crystal_lamp", 51), ("ice_fern", 8),
                                  ("frost_moss", 8), ("frost_flower", 8)):
             assert next(r["id"] for r in rules if "deepwild:block/" + sprite in r["sprites"]) == expected
         assert any("deepwild:ice_crystal_lamp" in light["blocks"] for light in manifest["lights"])
@@ -54,6 +51,11 @@ def check_materials():
         def material(name):
             return next((rule["id"] for rule in rules
                          if any(fnmatchcase("block/" + name, pattern) for pattern in rule.get("sprites", []))), 0)
+
+        assert material("sea_lantern") == 25
+        assert material("calcite") == 52
+        for ice in ("ice", "packed_ice", "blue_ice"):
+            assert material(ice) == 2
 
         dyes = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
                 "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
@@ -108,9 +110,9 @@ def check_fall_grid():
     assert start >= nearest + limit + 1, "waterfalls overlap the lamp cutoff"
     assert buffer >= (start + 10 * area + 6) * 4, "no room for waterfall history and spray bounds"
     scan = next(p for p in manifest["before_world"] if p["file"] == "lamps_collect.wgsl")
-    lava = next(r for r in manifest["resource"] if r["name"] == "lava_cells")
-    assert scan["dispatch"] == [72, 72, 72] and lava["buffer"] == 4 * 72**3, "one lava word per scanned cell"
-    assert "lava_cells" in scan["writes"] and "lava_cells" in manifest["material"]["reads"]
+    surfaces = next(r for r in manifest["resource"] if r["name"] == "surface_cells")
+    assert scan["dispatch"] == [72, 72, 72] and surfaces["buffer"] == 4 * 72**3, "one surface word per scanned cell"
+    assert "surface_cells" in scan["writes"] and "surface_cells" in manifest["material"]["reads"]
     stages = {p["file"]: i for i, p in enumerate(manifest["post"])}
     clear = stages["post/fall_clear.wgsl"]
     assert clear < stages["post/lamp_seen.wgsl"] < stages["post/lamp_spread.wgsl"] < stages["post/mist.wgsl"]

@@ -8,8 +8,9 @@ It leaves world generation, game rules and server saves alone.
 Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 
 With [Deepwild](../deepwild), echo ice and ice crystal lamps share the
-ice shader. The dark vein stays visible under the reflections. Lamps
-cast a cool light and frost plants use the foliage shader.
+ice shader. Veins blend into icy walls, with frost along the edges of
+nearby calcite underground. Crystal cores cast a cool light at level 11.
+Frost plants use the foliage shader.
 
 ## Settings
 

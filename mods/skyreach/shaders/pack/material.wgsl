@@ -152,9 +152,7 @@ fn lava_edge(q: vec2<f32>, shape: u32, radius: f32) -> f32 {
 }
 
 fn lava_shape(cell: vec3<f32>) -> u32 {
-    let grid = vec3<i32>(cell - local_corner()) + 16;
-    if any(grid < vec3<i32>(0)) || any(grid >= vec3<i32>(72)) { return 0u; }
-    return lava_cells[lava_index(grid)];
+    return surface_data(cell) & 0xfffffu;
 }
 
 // Carry one surface sample from the exposed pool up the vertical wall.
@@ -258,8 +256,7 @@ fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
 fn material(input: MaterialInput) -> Surface {
     // Keep the normal texture cutouts when the pack shapes a falling jet.
     if input.albedo.a < select(0.5, 0.01, input.translucent) { discard; }
-    let deepwild_ice = (input.tags & 16u) != 0u;
-    let id = select(looks_like(input.material), M_ICE, deepwild_ice);
+    let id = looks_like(input.material);
     if input.fluid == 1u { return Surface(water(input)); }
 
     let normal = input.normal;
@@ -328,10 +325,12 @@ fn material(input: MaterialInput) -> Surface {
         total = max(total - light.direct * vec3<f32>(0.84, 0.72, 0.62), light.total * 0.1);
     }
 
-    if deepwild_ice {
-        // Keep the vein dark and the facets luminous under the same cracks and reflections.
-        let original = input.albedo.rgb * tint / max(occlusion, 1e-3);
-        albedo = mix(albedo, original, select(0.78, 0.63, input.emission > 0.0) * (1.0 - ice.snow));
+    var core = 0.0;
+    if input.material == M_ECHO_ICE || input.material == M_ICE_LAMP ||
+       (input.material == M_CALCITE && distance < 28.0 && levels.y < 0.5) {
+        let mineral = mineral_ice(input, albedo, ice.snow, distance);
+        albedo = mineral.rgb;
+        core = mineral.a;
     }
 
     if id == M_LEAVES || id == M_PLANT || id == M_GLOW_PLANT {
@@ -421,7 +420,9 @@ fn material(input: MaterialInput) -> Surface {
     // ---- Things that shine by themselves ----
     var glow = vec3<f32>(0.0);
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
-    if id == M_CRYSTAL {
+    if input.material == M_ICE_LAMP {
+        glow = albedo * core * strength * input.emission * 0.36;
+    } else if id == M_CRYSTAL {
         let mask = 0.22 + 0.78 * glow_mask(input, 0.35);
         // Deep facets look darker and richer than edges.
         let rim = pow(1.0 - saturate(dot(view, normal)), 2.0);

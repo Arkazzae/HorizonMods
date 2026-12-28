@@ -101,9 +101,9 @@ buffer = 20004
 element = "atomic<u32>"
 keep = "world"
 
-# One word per cell of the 72-cubed block scan.
+# Surface data in the 72-cubed scan. Bits 0–19 hold lava, 20–25 mark ice seams.
 [[resource]]
-name = "lava_cells"
+name = "surface_cells"
 buffer = 1492992
 element = "u32"
 keep = "world"
@@ -126,7 +126,7 @@ file = "lamps_collect.wgsl"
 files = ["local_lamps.wgsl"]
 dispatch = [72, 72, 72]
 workgroup = [8, 4, 4]
-writes = ["local_sources", "lava_cells"]
+writes = ["local_sources", "surface_cells"]
 
 [[before_world]]
 file = "lamps_visible.wgsl"
@@ -141,7 +141,7 @@ coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "lava_cells", "showers"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -761,7 +761,7 @@ sprites = ["block/*amethyst*", "block/ice_crystal"]
 
 [[materials]]
 id = 2
-sprites = ["block/ice", "block/packed_ice", "block/blue_ice", "block/frosted_ice_*", "deepwild:block/echo_ice"]
+sprites = ["block/ice", "block/packed_ice", "block/blue_ice", "block/frosted_ice_*"]
 
 [[materials]]
 id = 1
@@ -817,10 +817,17 @@ sprites = ["block/redstone_torch"]
 id = "powder"
 sprites = ["block/powder_snow"]
 
-# Use the ice surface without losing either the tapping vein or the lamp's light grid entry.
-[[tags]]
-id = "deepwild_ice"
-sprites = ["deepwild:block/echo_ice", "deepwild:block/ice_crystal_lamp"]
+[[materials]]
+id = 50
+sprites = ["deepwild:block/echo_ice"]
+
+[[materials]]
+id = 51
+sprites = ["deepwild:block/ice_crystal_lamp"]
+
+[[materials]]
+id = 52
+sprites = ["block/calcite"]
 
 [[materials]]
 id = 22
@@ -900,7 +907,7 @@ sprites = ["block/soul_lantern", "block/soul_torch"]
 
 [[materials]]
 id = 25
-sprites = ["block/sea_lantern", "deepwild:block/ice_crystal_lamp"]
+sprites = ["block/sea_lantern"]
 
 [[materials]]
 id = 26
@@ -924,7 +931,7 @@ sprites = ["block/green_concrete", "block/green_wool", "block/green_terracotta"]
 
 [[materials]]
 id = 31
-sprites = ["block/white_concrete", "block/white_wool", "block/quartz_block_*", "block/calcite"]
+sprites = ["block/white_concrete", "block/white_wool", "block/quartz_block_*"]
 
 [[materials]]
 id = 32

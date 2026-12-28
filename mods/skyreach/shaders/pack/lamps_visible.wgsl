@@ -8,7 +8,7 @@ fn occupancy(block: GridBlock) -> u32 {
     // Neighbouring emitters form a single luminous panel. Otherwise
     // sampling through a clear window can draw their cell boundaries.
     let id = block.material;
-    let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_LEAVES || id == M_PLANT ||
+    let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_LEAVES || id == M_PLANT ||
         id == M_PLANT_TOP || id == M_VINE_STILL || id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP;
     return select(255u, 0u, clear);
@@ -195,7 +195,7 @@ fn wall_reflectance(id: u32) -> vec3<f32> {
     if id == M_RED_WALL { return vec3<f32>(0.52, 0.045, 0.028); }
     if id == M_BLUE_WALL { return vec3<f32>(0.04, 0.08, 0.5); }
     if id == M_GREEN_WALL || id == M_MOSS { return vec3<f32>(0.12, 0.32, 0.04); }
-    if id == M_WHITE_WALL || id == M_SNOW { return vec3<f32>(0.82); }
+    if id == M_WHITE_WALL || id == M_CALCITE || id == M_SNOW { return vec3<f32>(0.82); }
     if id == M_WOOD || (id & 0xc0u) == 0xc0u { return vec3<f32>(0.42, 0.25, 0.12); }
     return vec3<f32>(0.45);
 }
@@ -393,7 +393,10 @@ fn compute(input: ComputeInput) {
             let item = atomicLoad(&local_sources[base + i]);
             if item == 0u { break; }
             let delta = source_cell(item) - pos;
-            let id = ((item >> 21u) & 3u) + M_LANTERN;
+            var id = ((item >> 21u) & 3u) + M_LANTERN;
+            if id == M_SEA_LANTERN && block_at(start + delta).material == M_ICE_LAMP {
+                id = M_ICE_LAMP;
+            }
             let reach = local_reach(id);
             let d = length(vec3<f32>(delta));
             if d >= reach { continue; }
