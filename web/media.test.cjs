@@ -89,6 +89,9 @@ test('WebM conversion samples moving pictures and releases object URLs', async (
     canvas.width = 64;
     canvas.height = 36;
     const ctx = canvas.getContext('2d');
+    // Chromium can capture the first frame as soon as the track is created.
+    ctx.fillStyle = '#ee1122';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     const stream = canvas.captureStream(24);
     const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
     const chunks = [];

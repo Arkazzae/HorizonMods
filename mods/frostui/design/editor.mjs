@@ -1,4 +1,5 @@
 // Bundle the offline editor with no server, package manager or asset directory.
+import './theme.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const web = new URL('../../../web/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, web), 'utf8');

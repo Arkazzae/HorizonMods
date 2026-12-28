@@ -305,5 +305,5 @@
     return { layout, assets };
   }
 
-  globalThis.frostMedia = { convert, pack, unpack, play };
+  globalThis.frostMedia = { convert, pack, unpack, play, archive };
 })();

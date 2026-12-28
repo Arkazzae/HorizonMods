@@ -1,7 +1,7 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const defs = globalThis.vanillaDefaults;
-const winter = globalThis.frostDefaults;
+const alpine = globalThis.alpineDefaults;
 const locales = {
   en_us: 'English',
   pl_pl: 'Polski',
@@ -14,18 +14,22 @@ const localeKeys = Object.keys(locales);
 const words = globalThis.frostWords;
 const titleActions = ['worlds', 'servers', 'create', 'options', 'quit', 'mods', 'vanilla', 'submenu'];
 const actions = {
-  title: titleActions,
+  title: [...titleActions, 'realms', 'friends', 'language', 'accessibility'],
   submenu: [...titleActions.slice(0, -1), 'back'],
   pause: ['resume', 'vanilla', 'disconnect'],
   hud: [],
 };
-const flags = ['classic', 'stock', 'stock_pause', 'panorama', 'click', 'hover'];
+const flags = ['alpine', 'java_title', 'classic', 'stock', 'stock_pause', 'panorama', 'click', 'hover'];
 const image = (w) => /^image[0-3]$/.test(w.id),
   splash = (w) => w.id.startsWith('splash-');
 const menu = () => ['title', 'submenu', 'pause'].includes(page);
 const imageMask = (layout) =>
   pages.reduce(
-    (mask, p) => layout[p].reduce((m, w) => (image(w) ? m | (1 << Number(w.id.at(-1))) : m), mask),
+    (mask, p) =>
+      layout[p].reduce(
+        (m, w) => m | (image(w) ? 1 << Number(w.id.at(-1)) : 0) | (w.art === undefined ? 0 : 1 << w.art),
+        mask,
+      ),
     0,
   );
 const needsFiles = () => Boolean(data.video || data.images || data.click || data.hover);
@@ -34,7 +38,9 @@ let locale = 'en_us',
   assets = {},
   pending = false;
 
-const cache = 'frostui/layout/v1';
+// The direct theme link uses its own draft so opening a demo never overwrites a project.
+const showAlpine = location.hash === '#alpine';
+const cache = showAlpine ? 'frostui/alpine/v1' : 'frostui/layout/v1';
 const icons = {
   undo: 'M9 5 3 10l6 5 M4 10h10a6 6 0 0 1 0 12h-2',
   redo: 'M15 5l6 5-6 5m5-5H10a6 6 0 0 0 0 12h2',
@@ -99,19 +105,24 @@ const label = (w) => {
   return w.translations?.[locale] || w.en || w.label;
 };
 const isText = (w) =>
-  ['heading', 'subtitle'].includes(w.id) || w.id.startsWith('text-') || splash(w) || image(w);
+  ['heading', 'subtitle', 'version', 'copyright'].includes(w.id) ||
+  w.id.startsWith('text-') ||
+  splash(w) ||
+  image(w);
 const fixed = (w) => ['chat', 'boss'].includes(w.id);
 const color = (hex) => (hex.length === 9 ? '#' + hex.slice(3) + hex.slice(1, 3) : hex);
 const opaque = (hex) => '#' + hex.slice(-6);
 const alpha = (hex) => (hex.length === 9 ? parseInt(hex.slice(1, 3), 16) : 255);
 const pages = ['title', 'pause', 'hud', 'submenu'];
-const attributes = ['game_label', 'action', 'motion', 'splashes', 'translations', 'game_splash'];
+const attributes = ['art', 'game_label', 'action', 'motion', 'splashes', 'translations', 'game_splash'];
 const safe = (str) =>
   typeof str === 'string' && Array.from(str).length <= 64 && !/[\x00-\x1f\x7f-\x9f]/.test(str);
 function upgrade(layout) {
   // Before the media editor, version 1 had no stock flags or submenu.
   return {
-    submenu: clone(winter.submenu),
+    alpine: false,
+    java_title: false,
+    submenu: clone(defs.submenu),
     classic: false,
     stock: false,
     stock_pause: false,
@@ -122,6 +133,12 @@ function upgrade(layout) {
     hover: false,
     volume: 50,
     ...layout,
+    ...(layout?.stock === true &&
+    layout.java_title === undefined &&
+    Array.isArray(layout.title) &&
+    layout.title.some((w) => w?.id === 'worlds')
+      ? { title: clone(defs.title), java_title: true }
+      : {}),
   };
 }
 function valid(data) {
@@ -159,10 +176,12 @@ function valid(data) {
             w.id.startsWith('text-') ||
             (p === 'hud'
               ? defs.hud.some((a) => a.id === w.id)
-              : ['heading', 'subtitle', ...actions[p]].includes(w.id) ||
+              : (p === 'title' && ['version', 'copyright'].includes(w.id)) ||
+                ['heading', 'subtitle', ...actions[p]].includes(w.id) ||
                 splash(w) ||
                 w.id.startsWith('button-'))
           ) ||
+          ('art' in w && (fixed(w) || image(w) || !number(w.art, 0, 3))) ||
           (w.action !== undefined && typeof w.action !== 'string') ||
           (w.action && (isText(w) || !actions[p].includes(w.action))) ||
           (w.id.startsWith('button-') && !w.action) ||
@@ -185,7 +204,7 @@ function valid(data) {
           if (w.w !== def.w || w.h !== def.h || (w.id === 'chat' && !w.visible)) return false;
         }
         return (
-          Object.keys(w).every((k) => Object.hasOwn(winter.title[0], k) || attributes.includes(k)) &&
+          Object.keys(w).every((k) => Object.hasOwn(defs.title[0], k) || attributes.includes(k)) &&
           safe(w.en) &&
           safe(w.label) &&
           number(w.w, 8, 480) &&
@@ -203,7 +222,10 @@ function valid(data) {
     }) && imageMask(data) === data.images
   );
 }
-let data = clone(defs);
+let data = clone(showAlpine ? alpine : defs);
+const studio = titleStudio({ $, t, render, renderScene, warn: (msg) => dialog('Resource pack', msg, 'OK') });
+const layerName = (w) =>
+  w.game_splash ? t('Hasło z gry', 'Game splash') : label(w) || words[w.id]?.[lang ? 0 : 1] || w.id;
 const layers = () => data[page] || [],
   active = () => layers().find((w) => w.id === selected);
 const past = [],
@@ -223,14 +245,20 @@ function remember(before, previous = assets, auto = true) {
         'click',
         'hover',
         'volume',
-        ...(p === 'title' ? ['video', 'panorama', 'landscape', 'background'] : []),
+        ...(p === 'title' ? ['video', 'panorama', 'landscape', 'background', 'submenu'] : []),
       ];
-      if (affects.some((k) => JSON.stringify(before[k]) !== JSON.stringify(data[k]))) data[flag] = false;
+      if (affects.some((k) => JSON.stringify(before[k]) !== JSON.stringify(data[k]))) {
+        // Restoring the last changed layer also restores native screen ownership.
+        data[flag] =
+          data.java_title &&
+          !data.alpine &&
+          affects.every((k) => JSON.stringify(data[k]) === JSON.stringify(defs[k]));
+      }
     }
     if (JSON.stringify(before.submenu) !== JSON.stringify(data.submenu)) {
       let entry = data.title.find((w) => (w.action || w.id) === 'submenu');
       if (!entry && data.title.length < 32) {
-        entry = clone(winter.title.find((w) => w.id === 'submenu'));
+        entry = clone(defs.title.find((w) => w.id === 'submenu'));
         if (data.title.some((w) => w.id === entry.id))
           Object.assign(entry, { id: 'button-' + Date.now(), action: 'submenu' });
         data.title.push(entry);
@@ -286,14 +314,8 @@ function historyStep(a, b) {
 }
 try {
   const saved = upgrade(JSON.parse(localStorage.getItem(cache)));
-  // Older releases persisted their first-run winter template as a draft.
-  const initial = clone(winter);
-  initial.title = initial.title.filter((w) => w.id !== 'submenu');
-  const untouched = Object.keys(initial).every(
-    (key) => JSON.stringify(saved[key]) === JSON.stringify(initial[key]),
-  );
-  if (!untouched && valid(saved) && !(saved.video || saved.click || saved.hover || saved.images))
-    data = saved;
+  // Preserve custom projects made with older versions of the editor.
+  if (valid(saved) && !(saved.video || saved.click || saved.hover || saved.images)) data = saved;
 } catch {}
 function choose(next) {
   filesOpen = false;
@@ -316,7 +338,7 @@ function action(id) {
   // The preview never joins a server, launches a world or quits the browser.
   if (id === 'resume') choose('hud');
   else if (id === 'disconnect') choose('title');
-  else $('hint').textContent = t('Akcja w grze · ', 'In-game action · ') + label(w);
+  else $('hint').textContent = t('Akcja w grze · ', 'In-game action · ') + layerName(w);
 }
 function button(title, icon, fn, show = true) {
   const el = document.createElement('button');
@@ -334,6 +356,8 @@ function button(title, icon, fn, show = true) {
 function render() {
   document.documentElement.lang = t('pl', 'en');
   $('language').textContent = t('EN', 'PL');
+  $('openStudio').hidden = !!window.frostStudio || page !== 'title';
+  $('openStudio').textContent = t('Podgląd Java', 'Java preview');
   $('language').title = t('English', 'Polski');
   document.querySelectorAll('button[data-icon]').forEach((b) => {
     const name = b.id === 'preview' && preview ? t('Edytuj', 'Edit') : word(b.id);
@@ -349,7 +373,7 @@ function render() {
     $('theme'),
     {
       vanilla: 'Vanilla',
-      winter: t('Zimowy Frost', 'Frost winter'),
+      alpine: 'Frost Alpine',
       custom: t('Własny układ', 'Custom layout'),
     },
     theme,
@@ -387,8 +411,8 @@ function render() {
               'Przeciągnij element lub użyj strzałek. Shift przyspiesza.',
               'Drag an element or use arrow keys. Hold Shift to move faster.',
             );
-  renderLayers();
   renderScene();
+  renderLayers();
   inspector();
 }
 function renderLayers() {
@@ -401,13 +425,14 @@ function renderLayers() {
     .map((w) => {
       const row = document.createElement('div');
       row.className = 'layer' + (w.id === selected ? ' active' : '') + (!w.visible ? ' hidden' : '');
-      const pick = button(label(w) || w.id, isText(w) ? 'type' : 'action', () => {
+      const name = layerName(w);
+      const pick = button(name, isText(w) ? 'type' : 'action', () => {
         preview = false;
         select(w.id);
       });
       const icon = w.visible ? 'visible' : 'off';
       const toggle = button(
-        word(icon) + ' · ' + (label(w) || w.id),
+        word(icon) + ' · ' + name,
         icon,
         () =>
           change(() => {
@@ -445,13 +470,16 @@ function position(node, w) {
 function renderScene() {
   const inventory = page === 'inventory',
     scene = $('frame');
+  const javaTitle = page === 'title' && data.java_title;
+  const alpineMenu = data.alpine && menu();
+  studio.begin(javaTitle || alpineMenu, data, assets, page);
   scene.classList.toggle('grid', grid && !preview && !inventory);
   scene.classList.toggle('preview', preview);
   const title = page === 'title' || page === 'submenu';
   scene.classList.toggle('classic', data.classic && menu());
   scene.classList.toggle('panorama', title && data.panorama);
-  $('sky').style.backgroundImage = !title || data.landscape || data.panorama ? 'url("range.png")' : 'none';
-  $('movie').hidden = !(title && data.video && assets.video);
+  $('sky').style.backgroundImage = !title || data.landscape ? 'url("range.png")' : 'none';
+  $('movie').hidden = studio.live || !(title && data.video && assets.video);
   paintFrame();
 
   $('sky').style.backgroundColor = opaque(data.background);
@@ -472,11 +500,17 @@ function renderScene() {
           'piece' + (isText(w) || page === 'hud' ? '' : ' action') + (w.id === 'heading' ? ' logo' : '');
         box.dataset.id = w.id;
         const caption = document.createElement('span');
-        if (image(w)) {
-          const bitmap = document.createElement('canvas');
-          bitmap.width = bitmap.height = 256;
-          drawPixels(bitmap, assets[w.id], 0);
-          box.append(bitmap);
+        box.setAttribute('aria-label', layerName(w));
+        if (image(w) || w.art !== undefined) {
+          const slot = image(w) ? Number(w.id.at(-1)) : w.art;
+          if (studio.live) studio.paint(box, w, '', !isText(w), slot + 1);
+          else {
+            box.classList.add('rendered');
+            const bitmap = document.createElement('canvas');
+            bitmap.width = bitmap.height = 256;
+            drawPixels(bitmap, assets[image(w) ? w.id : 'image' + w.art], 0);
+            box.append(bitmap);
+          }
         } else {
           caption.textContent = label(w);
           if (splash(w)) {
@@ -487,11 +521,13 @@ function renderScene() {
                 Math.floor(Math.random() * (w.splashes.length + 1))
               ];
           }
-          if (preview && data.hover && box.classList.contains('action'))
-            box.onpointerenter = () => play('hover');
 
           box.append(caption);
+          if (javaTitle || alpineMenu) studio.paint(box, w, caption.textContent, !isText(w));
+          if (!caption.textContent && !isText(w)) caption.textContent = layerName(w);
         }
+        if (preview && data.hover && box.classList.contains('action'))
+          box.onpointerenter = () => play('hover');
         position(box, w);
         if (selected === w.id && !preview) {
           box.classList.add('selected');
@@ -504,6 +540,7 @@ function renderScene() {
         return box;
       }),
   );
+  studio.update();
   $('coords').textContent = active() && !preview ? 'X ' + active().x + '   Y ' + active().y : '';
 }
 function section(parent, title) {
@@ -646,14 +683,11 @@ function inspector() {
         if (w.game_splash)
           note(
             p,
-            t(
-              'W edytorze widać przykład. Gra wybiera własne hasło.',
-              'This is a sample. The game picks the actual splash.',
-            ),
+            t('Hasło wybiera gra przy otwieraniu menu.', 'The game chooses the splash when the title opens.'),
           );
         else splashLines(p, w);
       }
-      if (w.id === 'heading' && page === 'pause')
+      if ((w.id === 'heading' && page === 'pause') || ['version', 'copyright'].includes(w.id))
         input(p, w, 'game_label', t('Tłumaczenie z gry', 'Use game translation'), 'checkbox');
       if (!w.game_splash && !w.game_label) {
         input(p, w, 'en', t('Tekst EN', 'English label'), 'text');
@@ -678,6 +712,33 @@ function inspector() {
           clock: t('Czas w świecie gry', 'In-game time'),
         }[w.id],
       );
+    if (!fixed(w) && !image(w)) {
+      const row = document.createElement('div');
+      row.className = 'row file-row';
+      const slot = w.art ?? [0, 1, 2, 3].find((i) => !(data.images & (1 << i)));
+      const replace = button(t('Zastąp grafikę', 'Replace image'), 'import', () =>
+        pickFile('image' + slot, w),
+      );
+      replace.id = 'replaceArt';
+      replace.disabled = slot === undefined;
+      row.append(replace);
+      if (w.art !== undefined) {
+        const reset = button(
+          t('Przywróć oryginał', 'Restore original'),
+          'reset',
+          () =>
+            change(() => {
+              delete w.art;
+              pruneImages();
+            }),
+          false,
+        );
+        reset.id = 'removeArt';
+        row.append(reset);
+      }
+      p.append(row);
+      if (slot === undefined) note(p, t('Wykorzystano 4 obrazy.', 'All 4 image slots are in use.'));
+    }
     const group = document.createElement('div');
     group.className = 'pair';
     p.append(group);
@@ -699,17 +760,24 @@ function inspector() {
       }),
     );
     rowActions.append(center);
+    const original = (data.alpine ? alpine : defs)[page]?.find((item) => item.id === w.id);
+    if (original && (data.java_title || data.alpine)) {
+      const reset = button(t('Przywróć warstwę', 'Reset layer'), 'reset', () =>
+        change(() => {
+          layers()[layers().indexOf(w)] = clone(original);
+          if (w.art !== undefined) pruneImages();
+        }),
+      );
+      reset.id = 'resetLayer';
+      rowActions.append(reset);
+    }
     if (/^(text-|button-|splash-|image)/.test(w.id)) {
       const remove = document.createElement('button');
       remove.textContent = t('Usuń', 'Delete');
       remove.onclick = () =>
         change(() => {
           layers().splice(layers().indexOf(w), 1);
-          if (image(w)) {
-            data.images = imageMask(data);
-            assets = { ...assets };
-            if (!(data.images & (1 << Number(w.id.at(-1))))) delete assets[w.id];
-          }
+          pruneImages();
           selected = null;
         });
       rowActions.append(remove);
@@ -748,7 +816,21 @@ function inspector() {
   f.hidden = !menu();
   if (f.hidden) return;
   section(f, t('Sceneria', 'Scene'));
-  if ((page === 'title' && data.stock) || (page === 'pause' && data.stock_pause)) {
+  if (page === 'title' && (data.java_title || data.alpine)) {
+    if (!studio.live && !studio.pack && !data.alpine)
+      note(
+        f,
+        t(
+          'Offline używa grafik Frost UI. Oryginalny wygląd Minecrafta zobaczysz w Podglądzie Java.',
+          'Offline uses Frost UI artwork. Open Java preview to see the original game resources.',
+        ),
+      );
+    if (['realms', 'friends'].includes(w?.action || w?.id))
+      note(
+        f,
+        t('W Horizon ten przycisk otwiera menu gry.', 'In Horizon this button opens the original menu.'),
+      );
+  } else if (page === 'pause' && data.stock_pause) {
     note(
       f,
       t(
@@ -766,9 +848,16 @@ function inspector() {
         : t('Dodaj w menu przycisk Więcej.', 'Link a More button on the title menu.'),
     );
   }
-  input(f, data, 'classic', t('Klasyczne przyciski', 'Classic buttons'), 'checkbox');
+  if (!data.alpine && (!data.java_title || page !== 'title'))
+    input(f, data, 'classic', t('Klasyczne przyciski', 'Classic buttons'), 'checkbox');
   if (page !== 'pause' && !data.video) {
-    input(f, data, 'panorama', t('Panorama gry', 'Game panorama'), 'checkbox');
+    input(
+      f,
+      data,
+      'panorama',
+      data.alpine ? t('Panorama alpejska', 'Alpine panorama') : t('Panorama gry', 'Game panorama'),
+      'checkbox',
+    );
     if (!data.panorama) input(f, data, 'landscape', t('Górski krajobraz', 'Mountain landscape'), 'checkbox');
     if (!data.panorama && !data.landscape)
       input(f, data, 'background', t('Tło menu', 'Menu background'), 'color');
@@ -854,6 +943,19 @@ function endDrag(e) {
   render();
 }
 stage.onlostpointercapture = stage.onpointercancel = stage.onpointerup = endDrag;
+$('openStudio').onclick = () => {
+  $('confirm').querySelector('code').textContent = 'tools/frostui studio';
+  dialog(
+    'Java 26.3',
+    t(
+      'Uruchom to polecenie w katalogu HorizonMods, potem otwórz lokalny edytor. Własny projekt przeniesiesz przez Eksport i Import.',
+      'Run this command in HorizonMods, then open the local editor. Use Export and Import to move a project between editors.',
+    ),
+    t('Otwórz edytor', 'Open Studio'),
+    () => window.open('http://127.0.0.1:18634/', '_blank', 'noopener,noreferrer'),
+    true,
+  );
+};
 $('language').onclick = () => {
   lang = 1 - lang;
   storeLayout();
@@ -947,14 +1049,15 @@ function themeName() {
   const matches = (preset) =>
     Object.keys(preset).every((key) => JSON.stringify(data[key]) === JSON.stringify(preset[key]));
   if (matches(defs)) return 'vanilla';
-  return matches(winter) ? 'winter' : 'custom';
+  if (matches(alpine)) return 'alpine';
+  return 'custom';
 }
 function updatePreset() {
   $('theme').value = themeName();
 }
 function restore(layout, media = {}) {
   change(() => {
-    data = clone(layout);
+    data = upgrade(clone(layout));
     assets = media;
     page = 'title';
     selected = 'worlds';
@@ -962,7 +1065,7 @@ function restore(layout, media = {}) {
     filesOpen = false;
   }, false);
 }
-$('theme').onchange = () => restore($('theme').value === 'winter' ? winter : defs);
+$('theme').onchange = () => restore($('theme').value === 'alpine' ? alpine : defs);
 $('locale').onchange = () => {
   locale = $('locale').value;
   render();
@@ -1082,7 +1185,12 @@ function play(kind) {
     dialog(t('Brak dźwięku', 'No audio'), t('Sprawdź urządzenie audio.', 'Check your audio output.'), 'OK');
   }
 }
-function pickFile(kind) {
+function pruneImages() {
+  data.images = imageMask(data);
+  assets = { ...assets };
+  for (let i = 0; i < 4; i++) if (!(data.images & (1 << i))) delete assets['image' + i];
+}
+function pickFile(kind, target) {
   const isImage = kind.startsWith('image');
   const input = document.createElement('input');
   input.type = 'file';
@@ -1106,7 +1214,10 @@ function pickFile(kind) {
       const bytes = await frostMedia.convert(file, kind, (n) => (bar.value = n));
       change(() => {
         assets = { ...assets, [kind]: bytes };
-        if (isImage) {
+        if (target) {
+          target.art = Number(kind.at(-1));
+          pruneImages();
+        } else if (isImage) {
           const w = Math.max(8, Math.round(128 * Math.min(1, ratio))),
             h = Math.max(8, Math.round(128 / Math.max(1, ratio)));
           insert({
@@ -1199,8 +1310,8 @@ function renderFiles() {
   note(
     parent,
     t(
-      'Pliki pozostają w tej karcie. Przed zamknięciem wyeksportuj ZIP. Aby wrócić do pracy, wczytaj ZIP przez Importuj.',
-      'Files stay in this tab. Export a ZIP before closing and import it to resume editing.',
+      'Pliki pozostają na komputerze. Przed zamknięciem wyeksportuj ZIP. Aby wrócić do pracy, wczytaj ZIP przez Importuj.',
+      'Files stay local. Export a ZIP before closing and import it to resume editing.',
     ),
   );
 }

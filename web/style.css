@@ -676,6 +676,7 @@ textarea {
   resize: vertical;
   margin-top: 4px;
 }
+#frame #client,
 #frame #movie {
   position: absolute;
   width: 100%;
@@ -753,4 +754,92 @@ textarea {
     gap: 2px;
     padding: 8px 4px;
   }
+}
+.stage.actual {
+  overflow: auto;
+  padding: 0;
+  place-items: safe center;
+  grid-template-rows: max-content;
+  grid-template-columns: max-content;
+  place-content: safe center;
+}
+.actual #frame {
+  box-shadow: none;
+}
+.foot button {
+  font-size: 12px;
+  padding: 0 6px;
+  color: var(--ice);
+}
+.tools {
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+.tools button {
+  flex: none;
+}
+@media (max-width: 1100px) {
+  .dimensions,
+  .tools strong,
+  .foot output {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .foot {
+    display: flex;
+    min-height: 32px;
+  }
+  .foot #hint {
+    display: none;
+  }
+  .tools #preview span {
+    display: none;
+  }
+  .tools #locale {
+    flex-shrink: 0;
+  }
+  .stage.actual {
+    touch-action: pan-x pan-y;
+  }
+}
+
+#frame .piece.rendered {
+  background: transparent !important;
+  box-shadow: none;
+}
+.rendered span {
+  display: none;
+}
+.piece.splash canvas {
+  transform: rotate(-16deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .splash.motion canvas {
+    animation: bounce 500ms ease-in-out infinite alternate;
+  }
+}
+#source,
+.foot button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#source {
+  color: var(--ice);
+}
+#hint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#frame .piece.action canvas.slate {
+  filter: saturate(0.24);
+}
+#frame .piece.action:hover canvas.slate {
+  filter: saturate(0.65);
+}
+#properties .row:has(#resetLayer) {
+  flex-wrap: wrap;
 }

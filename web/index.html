@@ -30,6 +30,8 @@
       <strong id="screenName"></strong>
       <span class="dimensions">480 × 270</span>
       <div class="grow"></div>
+      <button id="openStudio" hidden></button>
+      <button id="zoom" aria-pressed="false">1:1</button>
       <select id="locale"></select><button id="grid" data-icon="grid" aria-pressed="false"></button>
       <button id="snap" data-icon="snap" aria-pressed="true"></button>
       <button id="preview" data-icon="play" aria-pressed="false"></button>
@@ -37,12 +39,15 @@
     <div class="stage">
       <div id="frame">
         <div id="sky"></div>
-        <canvas id="movie" width="320" height="180" hidden></canvas><canvas id="flakes" width="960" height="540"></canvas>
+        <canvas id="movie" width="320" height="180" hidden></canvas>
+        <canvas id="client" width="1440" height="810" hidden></canvas>
+        <canvas id="flakes" width="960" height="540"></canvas>
         <div id="mock"></div><div id="guides"></div><div id="widgets"></div>
         <div id="guideX" hidden></div><div id="guideY" hidden></div>
       </div>
     </div>
-    <div class="row foot"><span id="hint"></span><span class="grow"></span><output id="coords"></output></div>
+    <div class="row foot"><button id="resources"></button><span id="source" role="status"></span>
+      <input id="resourceFile" type="file" accept=".zip" hidden><span id="hint"></span><span class="grow"></span><output id="coords"></output></div>
   </section>
   <aside class="right">
     <div id="tabs" class="row"><button id="layoutTab"></button><button id="mediaTab"></button></div><section id="files" hidden></section><div id="properties"></div>
@@ -57,6 +62,9 @@
 <script src="defaults.js"></script>
 <script src="snow.js"></script>
 <script src="media.js"></script>
+<script src="alpine.js"></script>
+<script src="pack.js"></script>
+<script src="studio.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>
