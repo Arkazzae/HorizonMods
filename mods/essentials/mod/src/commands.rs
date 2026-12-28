@@ -90,6 +90,7 @@ pub fn dispatch(plugin: &Essentials, h: &mut dyn ServerHost, e: &RunModCommandEv
     Flow::Cancel
 }
 pub(super) enum Edit {
+    EnableSleep(i32),
     Home {
         old: Profile,
         new: Profile,
@@ -136,6 +137,7 @@ impl Session {
                 edit,
             },
         );
+        panel::confirm(h, a, msg, token);
         let cmd = format!("/essentials apply {token}");
         let mut t = Text::literal(format!("{msg}\n{cmd}"));
         t = t.append(button(a.lang.t("Apply", "Zastosuj"), cmd));
@@ -143,12 +145,17 @@ impl Session {
         Ok(())
     }
     fn apply(&mut self, h: &mut dyn ServerHost, a: Actor, code: &str) -> Result {
+        if code == "cancel" {
+            self.drafts.remove(&a.id());
+            return Ok(());
+        }
         let token = code.parse::<u64>().map_err(|_| INVALID)?;
         let id = a.id();
         let draft = self.drafts.get(&id).ok_or(store::STALE)?;
         draft.verify(token, self.store.revision())?;
         let draft = self.drafts.remove(&id).ok_or(store::STALE)?;
         match draft.edit {
+            Edit::EnableSleep(old) => self.enable_sleep(h, a, old)?,
             Edit::Home {
                 old,
                 new,
@@ -166,9 +173,7 @@ impl Session {
                 permission,
                 summary,
             } => {
-                a.require(h, self.cfg(), &permission)?;
-                self.store
-                    .apply(draft.revision, *settings, a.label(h), summary)?;
+                self.commit_rules(h, a, draft.revision, *settings, permission, summary)?;
             }
         }
         reply(h, a.lang.t("Applied.", "Zastosowano."));
@@ -181,6 +186,7 @@ impl Session {
             _ => Err(INVALID),
         };
         match k {
+            "admin" | "access" | "history" | "config" => return self.admin(h, a, k, args),
             "help" => {
                 let mut lines = vec!["Essentials · /essentials lang en|pl · /qol".into()];
                 for &key in ACTIONS.iter().chain(OPTIONS) {

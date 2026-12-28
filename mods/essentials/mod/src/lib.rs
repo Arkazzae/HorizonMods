@@ -1,6 +1,8 @@
 //! Essentials for Horizon. All authority and persistent state live on the host.
+mod admin;
 mod commands;
 mod config;
+mod panel;
 mod store;
 mod travel;
 use commands::Pending;
@@ -62,6 +64,13 @@ impl Actor {
         )
     }
     fn allows(self, h: &dyn ServerHost, c: &Settings, k: &str) -> bool {
+        if matches!(k, "config" | "access" | "history")
+            && self
+                .player
+                .is_some_and(|p| p.is_singleplayer_owner(h) || p.permission_level(h) == Some(4))
+        {
+            return true;
+        }
         self.player.map_or_else(
             || c.commands.get(k).is_none_or(|r| r.enabled),
             |p| c.allows(p.uuid(), base(h, p), k),
