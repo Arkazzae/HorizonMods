@@ -64,6 +64,7 @@ pub struct Record {
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Book {
+    world: String,
     version: u32,
     revision: u64,
     settings: Settings,
@@ -73,6 +74,14 @@ impl Default for Book {
     fn default() -> Self {
         Self {
             version: 1,
+            world: format!(
+                "{:x}-{:x}",
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos(),
+                std::process::id()
+            ),
             revision: 0,
             settings: Settings::default(),
             history: vec![],
@@ -90,7 +99,14 @@ impl Store {
             return Err(IO);
         }
         book.settings.validate()?;
+        let file = dir.join("settings.json");
+        if !file.try_exists().map_err(|_| IO)? {
+            write(&file, &book)?;
+        }
         Ok(Self { dir, book })
+    }
+    pub fn world(&self) -> &str {
+        &self.book.world
     }
     pub fn settings(&self) -> &Settings {
         &self.book.settings

@@ -90,6 +90,7 @@ pub fn dispatch(plugin: &Essentials, h: &mut dyn ServerHost, e: &RunModCommandEv
     Flow::Cancel
 }
 pub(super) enum Edit {
+    Restore(Box<inventory::Restore>),
     EnableSleep(i32),
     Home {
         old: Profile,
@@ -141,7 +142,11 @@ impl Session {
         let cmd = format!("/essentials apply {token}");
         let mut t = Text::literal(format!("{msg}\n{cmd}"));
         t = t.append(button(a.lang.t("Apply", "Zastosuj"), cmd));
-        let _ = h.commands().feedback(t);
+        if let Some(p) = a.player {
+            let _ = p.tell(h, t);
+        } else {
+            let _ = h.commands().feedback(t);
+        }
         Ok(())
     }
     fn apply(&mut self, h: &mut dyn ServerHost, a: Actor, code: &str) -> Result {
@@ -155,6 +160,7 @@ impl Session {
         draft.verify(token, self.store.revision())?;
         let draft = self.drafts.remove(&id).ok_or(store::STALE)?;
         match draft.edit {
+            Edit::Restore(plan) => return self.restore(h, a, plan),
             Edit::EnableSleep(old) => self.enable_sleep(h, a, old)?,
             Edit::Home {
                 old,
@@ -186,6 +192,7 @@ impl Session {
             _ => Err(INVALID),
         };
         match k {
+            "inv" => return self.inventory(h, a, args),
             "admin" | "access" | "history" | "config" => return self.admin(h, a, k, args),
             "help" => {
                 let mut lines = vec!["Essentials · /essentials lang en|pl · /qol".into()];

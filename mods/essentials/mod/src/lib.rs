@@ -2,6 +2,7 @@
 mod admin;
 mod commands;
 mod config;
+mod inventory;
 mod panel;
 mod store;
 mod travel;
@@ -89,6 +90,8 @@ impl Actor {
 }
 
 struct Session {
+    jobs: Vec<inventory::Job>,
+    automatic: Vec<u128>,
     travel: Travel,
     languages: HashMap<u128, Lang>,
     drafts: HashMap<Option<u128>, Pending>,
@@ -102,6 +105,8 @@ impl Session {
         let dir = h.world_dir().ok_or(store::IO)?.join("essentials");
         Ok(Self {
             store: Store::open(dir)?,
+            jobs: vec![],
+            automatic: vec![],
             travel: Travel::default(),
             languages: HashMap::new(),
             drafts: HashMap::new(),
@@ -152,6 +157,7 @@ impl Essentials {
             && let Some(s) = lock.as_mut()
         {
             s.travel.leave(h, id);
+            s.jobs.retain(|j| !j.involves(id));
             s.drafts.remove(&Some(id));
             s.languages.remove(&id);
         }
@@ -218,6 +224,7 @@ impl Hooks for Essentials {
         let Some(s) = lock.as_mut() else { return };
         let hurt = std::mem::take(&mut *self.hurt.lock().unwrap());
         s.tick = s.tick.wrapping_add(1);
+        s.inventory_tick(h);
         s.travel.tick(h, s.store.settings(), &hurt, &s.languages);
         if s.tick.is_multiple_of(20) {
             s.drafts.retain(|_, d| d.until > Instant::now());

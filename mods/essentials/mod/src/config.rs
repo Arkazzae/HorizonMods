@@ -368,8 +368,10 @@ mod tests {
     }
     #[test]
     fn overrides_and_closed_worlds() {
-        let mut c = Settings::default();
-        c.nether = Gate::Restricted;
+        let mut c = Settings {
+            nether: Gate::Restricted,
+            ..Default::default()
+        };
         change(
             c.roles.entry("moderator".into()).or_default(),
             "nether",
