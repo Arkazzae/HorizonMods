@@ -27,10 +27,11 @@ pub enum Key {
     Window,
 }
 
-/// None of them does anything in the ordinary game, in Horizon or while riding.
+/// None of them does anything in the ordinary game, in Horizon or while riding. They work on screens as well, where R
+/// repeats a recipe or a trade; B is the emote wheel and Z the zoom.
 const KEYS: [(Key, &str, &str); 5] = [
     (Key::Talk, "voice_talk", "key.keyboard.v"),
-    (Key::Whisper, "voice_whisper", "key.keyboard.r"),
+    (Key::Whisper, "voice_whisper", "key.keyboard.grave.accent"),
     (Key::Mute, "voice_mute", "key.keyboard.m"),
     (Key::Deafen, "voice_deafen", "key.keyboard.n"),
     (Key::Window, "voice_window", "key.keyboard.h"),

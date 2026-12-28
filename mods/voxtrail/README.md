@@ -46,7 +46,7 @@ Change the bindings in **Options → Mods → Voxtrail → Config**. Press **H**
 | --- | --- |
 | H | Mixer, device selection, mic test and individual player volumes |
 | V | Hold to talk |
-| R | Hold to whisper |
+| ` (left of 1) | Hold to whisper |
 | M | Toggle microphone mute |
 | N | Toggle deafen and mute |
 
