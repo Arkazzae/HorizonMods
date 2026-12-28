@@ -363,6 +363,7 @@ fn material(input: MaterialInput) -> Surface {
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
     }
+    if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
     var color = albedo * total;
     if wet > 0.01 {
         // Every texel of a rock leans its own way. Water that stands in a hollow is nearly flat.
@@ -426,6 +427,8 @@ fn material(input: MaterialInput) -> Surface {
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
     if input.material == M_ICE_LAMP {
         glow = albedo * core * strength * input.emission * 0.36;
+    } else if input.material == M_ICE_CRYSTAL {
+        glow = crystal_glint(albedo, input.emission);
     } else if id == M_CRYSTAL {
         let mask = 0.22 + 0.78 * glow_mask(input, 0.35);
         // Deep facets look darker and richer than edges.

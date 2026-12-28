@@ -179,6 +179,18 @@ fn ice_point(id: u32, position: vec3<f32>, normal: vec3<f32>, tangent: vec4<f32>
     return mix(base, tip, 0.24 * detail + 0.76 * smoothstep(0.08, 0.84, progress));
 }
 
+// A crossed crystal catches the warm light on both diagonal faces.
+// Keep the blue of the ice while retaining the brightness of that light.
+fn crystal_light(light: vec3<f32>) -> vec3<f32> {
+    let warm = smoothstep(0.0, 0.05, light.r - light.b);
+    return mix(light, vec3<f32>(luma(light)), 0.9 * warm);
+}
+
+fn crystal_glint(albedo: vec3<f32>, emission: f32) -> vec3<f32> {
+    let tip = smoothstep(0.23, 0.65, luma(albedo));
+    return albedo * tip * emission * climate[C_LOW_SHAPE].z * 0.12;
+}
+
 // Only fade at a seam to another kind of ice. Ignore the axis normal to
 // this face so that solid backing ice cannot wash out the whole face.
 fn seam_depth(mask: u32, at: vec3<f32>, normal: vec3<f32>) -> f32 {

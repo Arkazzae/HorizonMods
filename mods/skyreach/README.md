@@ -10,6 +10,8 @@ Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs
 Vanilla icicles and ice crystals pick up the colour of the surrounding
 ice at the base. The tips keep their pale facets. The shading follows
 the length of each icicle, including those growing up from the floor.
+Small ice crystals stay dark at the base in shadow. Only their lightest
+tips have a glint of their own, including in ray-traced reflections.
 
 With [Deepwild](../deepwild), echo ice and ice crystal lamps share the
 ice shader. Veins blend into icy walls, with frost along the edges of

@@ -5,6 +5,7 @@
 fn mirrored_glow(hit: RayHit, id: u32, albedo: vec3<f32>) -> vec3<f32> {
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
     if hit.material == M_ICE_LAMP { return albedo * strength * 0.24 * hit.emission; }
+    if hit.material == M_ICE_CRYSTAL { return crystal_glint(albedo, hit.emission); }
     if id == M_CRYSTAL { return albedo * strength * 0.45 * hit.emission; }
     if id == M_MOLTEN || hit.fluid == 2u { return albedo * strength; }
     if id == M_GLOW_PLANT { return albedo * strength * 0.25 * hit.emission; }
@@ -37,7 +38,8 @@ fn ray_mirror(origin: vec3<f32>, direction: vec3<f32>, screen: vec2<f32>, worth:
     if id == M_PLANT || id == M_LEAVES || id == M_GLOW_PLANT { soft = 0.7; }
     if hit.entity { soft = 0.25; }
     lamps_quick(smoothstep(0.05, 0.10, worth));
-    let light = lit_surface(hit.position, hit.normal, hit.light, 1.0, soft, screen).total;
+    var light = lit_surface(hit.position, hit.normal, hit.light, 1.0, soft, screen).total;
+    if hit.material == M_ICE_CRYSTAL { light = crystal_light(light); }
     lamps_exact();
     var color = albedo * light;
     if hit.fluid == 1u {
