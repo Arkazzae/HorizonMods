@@ -162,7 +162,7 @@ const ends = [
 ];
 solidTile('ice_crystal_lamp_end',lamp,ends);
 
-// Each shell uses the same atlas in every pose. Tile 11 is the eye overlay.
+// A single full-bright face shared by all three shells. The hidden pose omits it.
 const eyes = [
   '...110....011...',
   '.01222111122210.',
@@ -173,6 +173,7 @@ const eyes = [
   '................'
 ];
 const iris = {0:'243f66',1:'102747',2:'05142c',a:'26d9fb',b:'8dfaff',c:'e5ffff'};
+sprite('entity/icicle_lurker_eyes',16,16,(x,y)=>iris[eyes[y]?.[x]]);
 const packed = ['5575ac','6589c2','789bce','89abdb','9bbce7','b2ceef','cadffb','f1faff'];
 const blue = ['4365ad','5779c7','658bde','79a1ef','8bb8f9','a4caff','c3e3ff','ecfaff'];
 const dark = [...echo.map(c=>c.slice(0,6)),'b6d6f4'];
@@ -190,7 +191,7 @@ for (const [suffix,palette] of [['',packed],['_blue',blue],['_echo',dark]]) {
   sprite('entity/icicle_lurker'+suffix,64,48,(u,v)=>{
     const part = (v>>4)*4 + (u>>4);
     const x=u%16, y=v%16;
-    if (part===11) return iris[eyes[y]?.[x]];
+    if (part===11) return;
     const patch=shard[part];
     if (patch) {
       // Extend the edge into unused texels to keep the narrow spines solid at distance.

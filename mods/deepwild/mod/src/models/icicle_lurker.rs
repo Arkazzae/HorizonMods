@@ -31,7 +31,7 @@ pub static ICICLE_LURKER: Model = Model {
         Paint { tile: Some(8), game: None, glow: Glow::Never },
         Paint { tile: Some(9), game: None, glow: Glow::Never },
         Paint { tile: Some(10), game: None, glow: Glow::Never },
-        Paint { tile: Some(11), game: None, glow: Glow::Never },
+        Paint { tile: None, game: Some(("deepwild:entity/icicle_lurker_eyes", 0xffffffff)), glow: Glow::Game },
     ],
     faces: &[
         Face { paint: 0, cut: Cut::Window([0.0, 0.0, 12.0, 6.0]) }, // ff_art118

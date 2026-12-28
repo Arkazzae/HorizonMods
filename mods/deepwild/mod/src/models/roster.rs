@@ -24,6 +24,13 @@ fn lurker_has_all_skins_and_clips() {
             .exists()
         );
     }
+    for paint in model.paints {
+        if let Some((sprite, _)) = paint.game
+            && let Some(path) = sprite.strip_prefix("deepwild:")
+        {
+            assert!(std::path::Path::new(&format!("assets/deepwild/textures/{path}.png")).exists());
+        }
+    }
     for i in 0..model.skins.len() {
         assert!(
             std::path::Path::new(&format!(
