@@ -57,7 +57,7 @@ fn edit(files: &mut Files, path: &str, expected: u64, apply: fn(&str) -> Option<
 
 const SKYREACH_MIST: u64 = 0x8fded8ed5c2f6de0;
 
-fn specialize(
+pub(crate) fn specialize(
     id: &str,
     version: &str,
     files: &mut Files,
@@ -73,35 +73,43 @@ fn specialize(
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // Keep the vertex revision paired with its weather and snow helpers.
+        // Skyreach now uses no_source() and no_rays() on all backends.
+        ("skyreach", 0x349a876f8b5951b9) => {
+            (0x0e11856e5298e931, SKYREACH_MIST, None, 0x43655ae2bf3c436a)
+        }
         ("skyreach", 0xb2fe167607caa763) => (
             0x0e11856e5298e931,
             SKYREACH_MIST,
-            0x3ce7e3e59b9dde69,
+            Some(0x3ce7e3e59b9dde69),
             0x43655ae2bf3c436a,
         ),
         ("skyreach", 0x19d7d50215fc927b) => (
             0x048e911db8509523,
             0x6360680e01e1c32b,
-            0xd9c05064f4e9b61f,
+            Some(0xd9c05064f4e9b61f),
             0x7a2585be5026d7c0,
         ),
         ("skyreach", 0xb69e93bcc19b8b65) => (
             0x92554cb5ecad7c9d,
             0x6360680e01e1c32b,
-            0xd9c05064f4e9b61f,
+            Some(0xd9c05064f4e9b61f),
             0x7a2585be5026d7c0,
         ),
         ("merry_christmas_craft", 0x0e759b54704c47c3) => (
             0x1dc8e5daadcf4388,
             0x729f72c48f0f97f8,
-            0xadf0a0a38b89c2b8,
+            Some(0xadf0a0a38b89c2b8),
             0x7a2585be5026d7c0,
         ),
         _ => return 0,
     };
     let mut count = 0;
     // Keep Metal compatibility independent of the optional optimizations.
-    if metal && inline_initializers(files, light).is_some() {
+    if metal
+        && light
+            .and_then(|rev| inline_initializers(files, rev))
+            .is_some()
+    {
         count += 2;
     }
     if enabled {

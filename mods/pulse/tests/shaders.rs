@@ -67,13 +67,39 @@ fn preserve_local_edits_and_both_sides_of_an_incomplete_metal_pair() {
 }
 
 #[test]
+fn current_skyreach_keeps_native_lighting_helpers_on_metal() {
+    let original = skyreach();
+    let mut files = original.clone();
+    for (enabled, expected) in [(false, 0), (true, 7)] {
+        assert_eq!(
+            shaders::specialize(
+                "skyreach",
+                "0.1.0",
+                &mut files,
+                Some([8, 8, 1]),
+                enabled,
+                true
+            ),
+            expected
+        );
+        if !enabled {
+            assert!(files == original);
+        }
+        for name in ["light.wgsl", "lamp_rays.wgsl"] {
+            assert!(files[name] == original[name], "{name}");
+            let text = std::str::from_utf8(&files[name]).unwrap();
+            assert!(text.contains("no_rays()"));
+            assert!(!text.contains("NO_RAYS"));
+            assert!(!text.contains("NO_SOURCE"));
+        }
+    }
+}
+
+#[test]
 fn specialize_once_with_identical_filter_order_and_animation_limits() {
     let mut files = skyreach();
     let original = files.clone();
-    assert_eq!(
-        run(&mut files),
-        if cfg!(target_os = "macos") { 9 } else { 7 }
-    );
+    assert_eq!(run(&mut files), 7);
     assert_eq!(run(&mut files), 0);
     assert!(files["horizon-shaders.toml"] == original["horizon-shaders.toml"]);
     let text = |file: &str| std::str::from_utf8(&files[file]).unwrap();
@@ -112,12 +138,6 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
     let mirror = text("post/mirror.wgsl");
     assert!(mirror.find("far >= 70.0").unwrap() < mirror.find("surface_at(").unwrap());
     assert!(mirror.contains("smoothstep(70.0, 40.0, far)"));
-    if cfg!(target_os = "macos") {
-        for name in ["light.wgsl", "lamp_rays.wgsl"] {
-            assert!(!text(name).contains("NO_RAYS"));
-            assert!(!text(name).contains("NO_SOURCE"));
-        }
-    }
 }
 
 #[test]
