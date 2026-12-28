@@ -31,7 +31,7 @@ listen for a passage behind it.
 ## Ice Crystal Lamp
 
 Small clusters also grow on the ceilings of ordinary Ice Caves. Each lamp
-emits light level 15. Break it for 2–4 vanilla ice crystals. Fortune improves
+emits light level 11. Break it for 2–4 vanilla ice crystals. Fortune improves
 the yield up to four. Silk Touch gives the whole block. Four ice crystals
 in a 2 × 2 square make one lamp.
 
@@ -88,7 +88,8 @@ A chunk without a chamber can receive a cluster of 3–7 lamps.
 
 [Skyreach](../skyreach) is optional. Its ice shader keeps the dark pattern
 of echo ice and the bright facets of ice crystal lamps visible under
-reflections, cracks and snow. The lamps cast a cool light.
+reflections, cracks and snow. Bands of colour cross neighbouring blocks.
+The veins fade into the surrounding ice and only the crystal cores glow.
 
 The lamp uses an original 16 × 16 texture. Echo ice and the plants use
 artwork from [Arkazzae/merrychristmascraft](https://github.com/Arkazzae/merrychristmascraft).

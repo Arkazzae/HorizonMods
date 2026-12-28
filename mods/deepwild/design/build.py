@@ -51,7 +51,7 @@ for name in NAMES:
             'minecraft:tool/can_silk_touch',
             {'type': 'minecraft:match_tool', 'predicate': {'items': '#minecraft:pickaxes'}}]}
     elif name == 'ice_crystal_lamp':
-        definition = {'template': 'minecraft:glowstone', 'properties': {'light': 15, 'hardness': 0.3}}
+        definition = {'template': 'minecraft:glowstone', 'properties': {'light': 11, 'hardness': 0.3}}
         pools = crystal_loot()
     else:
         definition = {
