@@ -145,11 +145,15 @@ pub fn dies(host: &mut dyn ServerHost, event: &LivingDeathEvent<'_>) -> Flow {
 
 fn lay(host: &mut dyn ServerHost, player: PlayerRef, down: Lies) {
     mark(host, &RESCUE, player.uuid(), true);
+    // A backpack request can already be queued for this tick. Publish the
+    // fallen player's status before any mod processes its pending actions.
+    publish_status(host, Holder::Player(player.uuid()), down.state, rules());
     lock(&SAFE).insert(player.entity().id(), i64::MAX);
     lock(&DOWN).insert(player.uuid(), down);
 }
 fn clear(host: &mut dyn ServerHost, player: PlayerRef) {
     mark(host, &RESCUE, player.uuid(), false);
+    let _ = STATUS.remove(host, Holder::Player(player.uuid()));
     lock(&DOWN).remove(&player.uuid());
     lock(&SAFE).remove(&player.entity().id());
 }
@@ -356,26 +360,34 @@ fn one(
             if let Some(saved) = saved {
                 let _ = FALLEN.set(host, holder, saved);
             }
-            let shown = Status {
-                seconds: state.remaining.div_ceil(20),
-                percent: (state.remaining * 100).div_ceil(state.whole),
-                progress: state.help.map_or(0, |h| h.done * 100 / r.revive),
-                by: state
-                    .help
-                    .and_then(|h| host.player(h.by))
-                    .map(|p| p.entity().id()),
-                reach: r.reach,
-            };
-            if STATUS.get_existing(host, holder).ok().flatten().as_ref() != Some(&shown) {
-                let _ = STATUS.set(host, holder, shown);
-            }
+            publish_status(host, holder, state, r);
         }
+    }
+}
+
+fn publish_status(
+    host: &mut dyn ServerHost,
+    holder: Holder,
+    state: Downed,
+    r: crate::config::Rules,
+) {
+    let shown = Status {
+        seconds: state.remaining.div_ceil(20),
+        percent: (state.remaining * 100).div_ceil(state.whole),
+        progress: state.help.map_or(0, |h| h.done * 100 / r.revive),
+        by: state
+            .help
+            .and_then(|h| host.player(h.by))
+            .map(|p| p.entity().id()),
+        reach: r.reach,
+    };
+    if STATUS.get_existing(host, holder).ok().flatten().as_ref() != Some(&shown) {
+        let _ = STATUS.set(host, holder, shown);
     }
 }
 
 fn rise(host: &mut dyn ServerHost, player: PlayerRef, up_at: i64) {
     clear(host, player);
-    let _ = STATUS.remove(host, Holder::Player(player.uuid()));
     crawl(host, LivingRef::new(player.entity()), false);
     let _ = FALLEN.set(
         host,
@@ -497,4 +509,38 @@ pub fn closed() {
     lock(&LAST).clear();
     lock(&HURT).clear();
     wire::clear();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mod_api::{prelude::PlayersHost, testing::FakeHost};
+
+    #[test]
+    fn fallen_status_is_visible_before_the_first_tick_and_removed_on_clear() {
+        let mut host = FakeHost::new();
+        host.players.join(7, 37, host.level.level());
+        let player = host.player(7).unwrap();
+        let down = Lies {
+            state: Downed::fall(None, rules()),
+            cause: "minecraft:fall".into(),
+            by: None,
+            settled: false,
+            gives_up: false,
+        };
+        lay(&mut host, player, down);
+        let holder = Holder::Player(player.uuid());
+        assert!(
+            host.attachments
+                .holds(holder, "lifeline", "status")
+                .unwrap()
+        );
+        clear(&mut host, player);
+        assert!(
+            !host
+                .attachments
+                .holds(holder, "lifeline", "status")
+                .unwrap()
+        );
+    }
 }

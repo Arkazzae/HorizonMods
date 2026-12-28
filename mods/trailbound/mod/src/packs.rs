@@ -392,7 +392,21 @@ pub fn put_on(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, han
     }
 }
 
+// Lifeline sends a status only for the fallen player. Its active_rescue
+// marker also covers helpers, who can still use their pack.
+pub fn shortcut_available(host: &mut dyn Host, player: u128) -> bool {
+    !host.is_loaded("lifeline")
+        || host
+            .attachments()
+            .holds(Holder::Player(player), "lifeline", "status")
+            != Ok(true)
+}
+
 pub fn access(host: &mut dyn ServerHost, player: PlayerRef) {
+    // The player may have fallen since the client sent this request.
+    if !shortcut_available(host, player.uuid()) {
+        return;
+    }
     let holder = Holder::Player(player.uuid());
     let Some((pack, stack)) = worn(host, holder) else {
         say(host, player, "no_pack", vec![]);
@@ -588,6 +602,40 @@ impl EntityRenderLayer for Straps {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server_activity::{RESCUE, mark};
+    use mod_api::{prelude::PlayersHost, testing::FakeHost};
+
+    #[test]
+    fn pack_shortcut_yields_only_for_the_fallen_player() {
+        let mut host = FakeHost::new();
+        let status = AttachmentType {
+            namespace: "lifeline",
+            name: "status",
+            default: || (),
+            codec: None,
+            sync: false,
+            copy_on_death: false,
+        };
+        host.players.join(7, 37, host.level.level());
+        let player = host.player(7).unwrap();
+        assert!(shortcut_available(&mut host, 7));
+        host.registries.loaded("lifeline");
+        assert!(shortcut_available(&mut host, 7));
+        // A helper shares the rescue marker and has no fallen status.
+        mark(&mut host, &RESCUE, 7, true);
+        assert!(shortcut_available(&mut host, 7));
+        mark(&mut host, &status, 7, true);
+        assert!(!shortcut_available(&mut host, 7));
+        // A queued shortcut must not even send the missing-pack message.
+        access(&mut host, player);
+        assert!(host.players.get(7).unwrap().action_bar.is_empty());
+        mark(&mut host, &status, 7, false);
+        mark(&mut host, &RESCUE, 7, false);
+        assert!(shortcut_available(&mut host, 7));
+        access(&mut host, player);
+        assert_eq!(host.players.get(7).unwrap().action_bar.len(), 1);
+    }
+
     #[test]
     fn storage_limits() {
         for pack in Pack::ALL {

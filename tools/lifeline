@@ -7,7 +7,7 @@ cp shared/client_config.rs mods/lifeline/mod/src/
 cd mods/lifeline/mod
 case ${1:-pack} in
   test)
-    cargo +1.99.1 test --lib --locked
+    cargo +1.99.1 test --lib --locked --features horizon-mod-api/testing
     ;;
   pack)
     cargo +1.99.1 horizon-mod build

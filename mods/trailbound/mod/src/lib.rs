@@ -302,6 +302,8 @@ impl Hooks for Trailbound {
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         if h.consume_click(MOD_ID, "pack")
             && h.current_screen().is_none()
+            && let Some(player) = h.local_player()
+            && packs::shortcut_available(h, player.uuid())
             && let Some(up) = PACK.get()
         {
             let _ = up.send(h, &OpenPack { key: 1 });
