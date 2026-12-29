@@ -353,7 +353,10 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
     var light = vec3<f32>(0.0);
     var traced = rays.share;
     var indirect = lamp_hue(rays.around, 1.0) * lamp_pool(mix(level, rays.radial, 0.92));
-    if traced < 1.0 || rays.missed > 0.0 || (level > 0.0 && all(rays.direct == vec3<f32>(0.0))) {
+    // What a hidden lamp sends round the corner fades out as another one comes into view. Dropping it at the first glimpse
+    // of a weak lamp draws the edge of that lamp's light on a pale wall, darker inside than outside.
+    let faint = 1.0 - smoothstep(0.0, 0.15, max(rays.direct.r, max(rays.direct.g, rays.direct.b)));
+    if traced < 1.0 || rays.missed > 0.0 || faint > 0.0 {
         // A face turned to the lamp gets more of its light than one it only brushes.
         let source = source_of(position, normal, level, soft);
         // A hidden panel can fill both the ray budget and Horizon's 24 slots
@@ -363,7 +366,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
         // the block underneath it hides the flame.
         let local = lamp_hue(source.color, 1.0) * lamp_pool(source.level);
         let fill = smoothstep(0.10, 0.34, source.level) * (1.0 - smoothstep(0.45, 0.75, source.level));
-        indirect = mix(indirect, local * (1.0 + 0.75 * fill), source.share);
+        indirect = mix(indirect, local * (1.0 + 0.75 * fill), source.share * faint);
         light = lamp_light_of(position, level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, source.share);
     }
     if traced > 0.0 {

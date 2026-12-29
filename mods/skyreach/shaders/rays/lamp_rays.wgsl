@@ -303,12 +303,16 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         direct = hue.rgb / hue.a * MOST * (1.0 - exp(-1.3 * energy / MOST));
     }
     // Light that no lamp in the list explains comes from lava or from something the mod draws. It has no shadow.
-    let explained = 1.0 - smoothstep(0.12, 0.35, level - strongest);
+    // At the end of the last lamp's reach the rays hand over to the plain light bit by bit.
+    let explained = (1.0 - smoothstep(0.12, 0.35, level - strongest)) * smoothstep(0.0, 0.2, strongest);
     radial = mix(level, sqrt(min(radial, 1.0)), smoothstep(0.001, 0.008, whole));
     let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
     let bounce = select(indirect, visible / max(hue.a, 1e-4), whole > 0.0);
     // Where a visible torch just enters the list, blend out the screen
     // estimate gradually. A hard switch draws the cutoff across the wall.
-    let missed = f32(list.y > budget && !found) * (1.0 - smoothstep(cutoff, max(2.0 * cutoff, 0.001), peak));
+    // A list that is not full holds every light in reach, so no more can be missing than the lights without a ray.
+    let untraced = smoothstep(0.0, 0.5, (total_weight - sampled) / max(total_weight, 0.001));
+    let gap = select(untraced, 1.0, list.y >= 24u);
+    let missed = f32(list.y > budget && !found) * gap * (1.0 - smoothstep(cutoff, max(2.0 * cutoff, 0.03), peak));
     return Traced(direct, bounce, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)), missed, radial);
 }
