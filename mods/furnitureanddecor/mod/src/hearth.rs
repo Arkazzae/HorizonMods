@@ -1,6 +1,7 @@
 //! Campfires, candle flames and indoor smoke.
 use std::sync::OnceLock;
 
+use crate::interactive::WICKS;
 use mod_api::{
     BlockAnimateTickEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost, EquipmentSlot,
     Hand, HostBlockStates, Identifier, InteractionResult, ItemStack, LevelHost, LevelRef,
@@ -165,8 +166,18 @@ fn is_shovel(host: &dyn ServerHost, stack: &ItemStack) -> bool {
     tag.and_then(|tag| host.tags().is_in_tag(stack.item(), tag)) == Some(true)
 }
 
-/// Play the extinguishing sound once for the wreath, with one puff per wick.
+/// The tips of the candles on a block, if it has any.
+fn wicks(state: &str) -> Option<&'static [[f64; 3]]> {
+    let (id, properties) = state.split_once('[')?;
+    let (_, sides) = WICKS.iter().find(|(name, _)| *name == id)?;
+    let facing = properties.split_once("facing=")?.1;
+    let side = SIDES.iter().position(|dir| facing.starts_with(dir))?;
+    Some(sides[side])
+}
+
+/// Play the extinguishing sound once for a group of candles, with one puff per wick.
 pub fn snuff(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], state: &str) {
+    let Some(wicks) = wicks(state) else { return };
     let [x, y, z] = pos.map(f64::from);
     level.play_sound(
         host,
@@ -179,15 +190,8 @@ pub fn snuff(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], state: &
     let Some(particles) = PARTICLES.get() else {
         return;
     };
-    let facing = state
-        .split_once("facing=")
-        .map(|(_, rest)| rest)
-        .unwrap_or("");
-    let Some(side) = SIDES.iter().position(|dir| facing.starts_with(dir)) else {
-        return;
-    };
     let smoke = ParticleOptions::simple(particles.smoke);
-    for [dx, dy, dz] in crate::interactive::WICKS[side] {
+    for [dx, dy, dz] in wicks {
         level.send_particles(
             host,
             &smoke,
@@ -201,24 +205,27 @@ pub fn snuff(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], state: &
 }
 
 // As with fireplaces, only resolve block names once. Each orientation has
-// different wick heights at the four corners of the wreath.
+// its own wicks, at different heights around a wreath.
 fn candles(host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
-    static LIT_CANDLES: OnceLock<[Option<BlockState>; 4]> = OnceLock::new();
-    let states = LIT_CANDLES.get_or_init(|| {
-        SIDES.map(|side| {
-            host.block_state_id(&format!(
-                "furnitureanddecor:advent_candles[alternate=false,facing={side}]"
-            ))
-        })
+    static LIT_CANDLES: OnceLock<Vec<(BlockState, &[[f64; 3]])>> = OnceLock::new();
+    let lit = LIT_CANDLES.get_or_init(|| {
+        let mut lit = Vec::new();
+        for (id, sides) in WICKS {
+            for (side, wicks) in SIDES.iter().zip(sides) {
+                let key = format!("{id}[alternate=false,facing={side}]");
+                lit.extend(host.block_state_id(&key).map(|state| (state, *wicks)));
+            }
+        }
+        lit
     });
-    let Some(side) = states.iter().position(|&s| s == Some(event.state)) else {
+    let Some(&(_, wicks)) = lit.iter().find(|(state, _)| *state == event.state) else {
         return;
     };
     let Some(particles) = PARTICLES.get() else {
         return;
     };
     let [x, y, z] = event.pos.map(f64::from);
-    for [dx, dy, dz] in crate::interactive::WICKS[side] {
+    for [dx, dy, dz] in wicks {
         let tip = [x + dx, y + dy, z + dz];
         host.add_particle(&ParticleOptions::simple(particles.candle), tip, [0.0; 3]);
         let chance = event.random.next_float();

@@ -1,14 +1,27 @@
+mod advent;
+mod carpentry;
+mod clocks;
 mod companions;
+mod exhibits;
 mod footprint;
 mod furniture;
+mod garland;
+mod gramophone;
 mod hearth;
-mod presents;
 mod hooks;
+mod household;
 mod interactive;
+mod larders;
 mod lights;
+mod ornaments;
+mod presents;
 mod rope;
 mod seats;
+mod serving;
+mod sink;
+mod slots;
 
+use interactive::PARTS;
 use mod_api::*;
 
 #[derive(Default)]
@@ -21,13 +34,24 @@ impl Hooks for FurnitureAndDecor {
     }
     fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
         lights::declare(event);
+        clocks::declare(event);
+        gramophone::declare(event);
+        event
+            .models
+            .extend(PARTS.iter().map(|part| part.to_string()));
     }
     fn client_level_load(&self, _host: &mut dyn ClientHost, _event: &mut ClientLevelLoadEvent<'_>) {
         hooks::reset_preview();
     }
+    fn client_level_unload(&self, _: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {
+        household::reset();
+    }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         companions::setup(host, "furnitureanddecor");
         lights::load(host);
+        clocks::load(host);
+        gramophone::load(host);
+        household::load(host, PARTS);
     }
     fn client_resources_reloaded(
         &self,
@@ -35,6 +59,9 @@ impl Hooks for FurnitureAndDecor {
         _: &mut ClientResourcesReloadedEvent,
     ) {
         lights::load(host);
+        clocks::load(host);
+        gramophone::load(host);
+        household::load(host, PARTS);
     }
     fn add_section_geometry(
         &self,
@@ -55,12 +82,14 @@ impl Hooks for FurnitureAndDecor {
 
     fn block_animate_tick(&self, host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
         hearth::animate(host, event);
+        ornaments::animate(host, event);
     }
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = host {
             footprint::tick(host, event.level);
             hooks::expire(host, event.level);
             seats::tick(host, event.level);
+            gramophone::tick(host, event.level);
         }
     }
     fn entity_join_level(
@@ -70,6 +99,24 @@ impl Hooks for FurnitureAndDecor {
     ) -> Flow {
         seats::joins(host, event);
         Flow::Continue
+    }
+    fn use_item_on_block(&self, host: HostSide<'_>, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
+        match host {
+            HostSide::Client(host) => {
+                for predict in [
+                    serving::predict,
+                    exhibits::predict,
+                    gramophone::predict,
+                    sink::predict,
+                ] {
+                    if predict(host, event) == Flow::Cancel {
+                        return Flow::Cancel;
+                    }
+                }
+                Flow::Continue
+            }
+            HostSide::Server(_) => Flow::Continue,
+        }
     }
     fn player_container_open(
         &self,
@@ -89,15 +136,27 @@ impl Hooks for FurnitureAndDecor {
             furniture::lid(host, e.dimension, pos, e.player, false);
         }
     }
+    /// The water in the sink has the colour of its biome.
+    fn register_block_tint_sources(
+        &self,
+        _: &RegistrationContext,
+        event: &mut RegisterBlockTintSourcesEvent<'_>,
+    ) {
+        let sink = "furnitureanddecor:kitchen_sink".into();
+        event
+            .sources
+            .register(vec![VanillaTint::Water.into()], vec![sink]);
+    }
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
         footprint::loaded(host, event);
-        presents::generate(host,event);
+        presents::generate(host, event);
     }
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
         furniture::load(host);
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         seats::close();
+        gramophone::close();
         hooks::close();
         footprint::close();
     }
@@ -108,6 +167,15 @@ impl Hooks for FurnitureAndDecor {
         hooks::register(registrar);
         seats::register(registrar);
         furniture::register(registrar);
+        serving::register(registrar);
+        exhibits::register(registrar);
+        gramophone::register(registrar);
+        garland::register(registrar);
+        advent::register(registrar);
+        ornaments::register(registrar);
+        clocks::register(registrar);
+        carpentry::register(registrar);
+        sink::register(registrar);
         for id in interactive::TOGGLES {
             let key = registrar.block_key(&format!("furnitureanddecor:{id}"));
             registrar.block_part(key, Switch);
@@ -153,9 +221,7 @@ impl BlockPart for Switch {
                 BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
             )
             .ok()?;
-        if current.starts_with("furnitureanddecor:advent_candles[")
-            && current.contains("alternate=false")
-        {
+        if current.contains("alternate=false") {
             hearth::snuff(host, level, click.pos, &current);
         }
         Some(InteractionResult::SuccessServer)

@@ -1,12 +1,12 @@
 //! A single rendered model, with a pickable block in every occupied cell.
-use crate::interactive::WIDE;
+use crate::interactive::{DISPLAYS, WALL_PIECES, WIDE};
 use mod_api::*;
 use std::sync::Mutex;
 
 type Pos = [i32; 3];
 type Layout = &'static [(&'static str, Pos)];
 
-fn rotate([x, y, z]: Pos, facing: &str) -> Pos {
+pub fn rotate([x, y, z]: Pos, facing: &str) -> Pos {
     match facing {
         "west" => [-z, y, x],
         "north" => [-x, y, -z],
@@ -60,6 +60,13 @@ pub fn center(state: &str, pos: Pos) -> Option<Pos> {
     Some(piece(state, pos)?.center)
 }
 
+/// Every block of the piece that has one of its parts here.
+pub fn segments(state: &str, pos: Pos) -> Option<Vec<Pos>> {
+    let p = piece(state, pos)?;
+    let of = |&(_, offset): &(&str, Pos)| shift(p.center, rotate(offset, p.facing), 1);
+    Some(p.layout.iter().map(of).collect())
+}
+
 pub fn sofa_seat(state: &str, pos: Pos) -> Option<(Pos, i32)> {
     let p = piece(state, pos)?;
     if p.id != "furnitureanddecor:spruce_sofa" {
@@ -76,11 +83,18 @@ pub fn sofa_seat(state: &str, pos: Pos) -> Option<(Pos, i32)> {
 pub fn register(r: &mut dyn Registrar) {
     for &(id, layout) in WIDE {
         let key = r.block_key(id);
-        r.block_part(key, Wide(layout));
+        let wall = WALL_PIECES.contains(&id);
+        // The doors of a cabinet open with its menu.
+        let menu = DISPLAYS.iter().any(|d| id.ends_with(d.0));
+        r.block_part(key, Wide { layout, wall, menu });
     }
 }
 
-struct Wide(Layout);
+struct Wide {
+    layout: Layout,
+    wall: bool,
+    menu: bool,
+}
 
 #[mod_api::horizon_part]
 impl BlockPart for Wide {
@@ -92,10 +106,11 @@ impl BlockPart for Wide {
         let at = event.context.pos;
         let pos = [at.x, at.y, at.z];
         let facing = match event.context.source {
+            _ if self.wall => crate::ornaments::front(&event.context)?,
             PlacementSource::Player { yaw, .. } => crate::hearth::opposite(yaw),
             _ => level.state_property(event.state, "facing")?,
         };
-        for &(_, offset) in &self.0[1..] {
+        for &(_, offset) in &self.layout[1..] {
             let target = shift(pos, rotate(offset, facing), 1);
             if !level
                 .block_state(target)
@@ -117,7 +132,7 @@ impl BlockPart for Wide {
         event: &mut UseWithoutItemEvent<'_>,
     ) -> Option<InteractionResult> {
         let click = event.click;
-        if click.hand != Hand::Main || click.stack.is_some() {
+        if self.menu || click.hand != Hand::Main || click.stack.is_some() {
             return None;
         }
         let level = host.player(click.player)?.entity().level(host)?;
@@ -143,7 +158,7 @@ impl BlockPart for Wide {
     }
 
     // Writes are not allowed inside this notification. Finish them after the
-    // level tick. Only changes of identity matter, not setting or clearing plates.
+    // level tick. Only changes of identity matter, not drawing the curtains.
     fn on_block_state_change(&self, side: LevelSide, e: &mut OnBlockStateChangeEvent) {
         let LevelSide::Server(level) = side else {
             return;
@@ -337,7 +352,7 @@ mod tests {
 
     #[test]
     fn restore_only_a_missing_table_edge() {
-        let state = "furnitureanddecor:table_feast[alternate=true,facing=south,segment=left]";
+        let state = "furnitureanddecor:table_feast[facing=south,segment=left]";
         assert_eq!(
             table_edge(state, [0, 100, 4], [0, 100, 5]),
             Some(state.replace("=left", "=front_left"))

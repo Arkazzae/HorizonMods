@@ -20,12 +20,12 @@ A99A98 9AA8 89AA99
 `;
 
 const variants = [
-  ['cranberry', '681520 87202a a5252a b82d30 c93735 e24c3d 86431a ae601f d3892c f3ac38 ffce55 ffe28a'],
-  ['fir', '0b2a25 123d30 1b503b 226046 2e7151 458859 836345 ac895d caac7b e7cea2 f9e5bc fff6da'],
+  ['cranberry', '5a0f10 7a1816 9a2421 ac2922 b8342c cb4538 8a5a16 b9791f cc8e27 f5ba27 f5cc27 ffe048'],
+  ['fir', '16281a 1c3020 294a2c 315737 38623a 4d7d4b 8f9a9c a8b0b1 c7d3d3 e0e5e5 efefef ffffff'],
   ['frost', '15243b 203856 2a4d75 336595 417eab 659bc2 496281 6685a1 90adc7 b7d6e5 dcf1f2 f4ffff'],
-  ['vanilla', '8e6545 af8761 caa67c dec196 eed6ae ffebc8 691923 8f1e28 ab2830 c93636 e04c42 f17258'],
+  ['vanilla', '8e6545 af8761 caa67c dec196 eed6ae ffebc8 5a0f10 7a1816 9a2421 ac2922 bf3b33 d84a3a'],
   ['plum', '2e1b31 462440 5a2e54 713862 874675 a45d86 84411e a95d25 c48336 e6a74e f7ca70 ffe499'],
-  ['ginger', '704023 8d5229 a76837 be7e43 d29251 eba965 102e26 164534 215e41 2e774c 41945d 69af73'],
+  ['ginger', '704023 8d5229 a76837 be7e43 d29251 eba965 16281a 294a2c 38623a 42703f 4d7d4b 659a5e'],
 ];
 
 // The lid rests behind the open box. Cut the lining and the folded

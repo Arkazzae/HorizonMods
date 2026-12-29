@@ -1,4 +1,5 @@
-use crate::interactive::{CONTAINERS, PAPERS};
+use crate::interactive::{CONTAINERS, DISPLAYS, PAPERS};
+use crate::{household, larders};
 use mod_api::*;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -15,6 +16,10 @@ pub fn load(host: &dyn ServerHost) {
     });
 }
 
+pub fn public_id(stack: &ItemStack) -> Option<&'static str> {
+    Some(ITEMS.get()?.get(&stack.item())?.as_str())
+}
+
 const SINGLE: &str = "furnitureanddecor:single";
 pub fn register(r: &mut dyn Registrar) {
     let desk = r.block_key("furnitureanddecor:spruce_desk");
@@ -26,6 +31,9 @@ pub fn register(r: &mut dyn Registrar) {
         if slots == 1 {
             r.block_entity_part(&kind, Single(name))
                 .expect("registered one-slot storage");
+        } else if let Some(piece) = larders::piece(name) {
+            r.block_entity_part(&kind, larders::Larder(piece))
+                .expect("registered larder");
         }
         let indices: Vec<_> = (0..slots).collect();
         let menu = match slots {
@@ -87,12 +95,11 @@ impl BlockEntityPart for Single {
             .items
             .first()
             .and_then(Option::as_ref)
-            .and_then(|stack| ITEMS.get()?.get(&stack.item()))
-            .cloned()
+            .and_then(public_id)
             .unwrap_or_default();
         Some(Compound::from([(
             "display_item".into(),
-            Tag::String(item.as_str().into()),
+            Tag::String(item.into()),
         )]))
     }
     fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
@@ -109,26 +116,22 @@ impl BlockEntityPart for Single {
         else {
             return;
         };
-        let shelf = self.0 == "spruce_shelf";
+        // The front of an item looks north in this view, as in an item frame.
         let angle = match event
             .state
             .property(&host.block_states(), "facing")
             .ok()
             .flatten()
         {
-            Some("west") => -90.,
-            Some("north") => 180.,
-            Some("east") => 90.,
-            _ => 0.,
+            Some("west") => 90.,
+            Some("north") => 0.,
+            Some("east") => -90.,
+            _ => 180.,
         };
         let draw = &mut event.draw;
         draw.push();
         draw.rotate_about([0., 1., 0.], angle, [0.5, 0., 0.5]);
-        draw.translate(if shelf {
-            [0.5, 1.08, 0.27]
-        } else {
-            [0.5, 1.22, 0.5]
-        });
+        draw.translate([0.5, 1.08, 0.73]);
         draw.scale([0.6; 3]);
         draw.item(&ItemStack::of(key), ItemDisplayContext::Fixed, None, 0);
         draw.pop();
@@ -284,26 +287,15 @@ pub fn lid(host: &mut dyn ServerHost, dimension: &str, pos: [i32; 3], uuid: u128
         return;
     };
     let name = block.split('[').next().unwrap_or_default();
-    if !CONTAINERS.iter().any(|&(id, slots)| slots > 1 && id == name) {
+    let mut chests = CONTAINERS.iter().chain(DISPLAYS);
+    if !chests.any(|&(id, slots)| slots > 1 && id == name) {
         return;
     }
-    if !open
-        && let Some(viewers) = host
-            .block_entity(level, pos)
-            .and_then(|be| be.viewers(host))
-        && viewers.into_iter().any(|p| Some(p) != host.player(uuid))
-    {
+    let Some(swung) = household::follow(host, level, pos, uuid, open) else {
         return;
-    }
-    let changed = if open {
-        state.replace("alternate=false", "alternate=true")
-    } else {
-        state.replace("alternate=true", "alternate=false")
     };
-    if state != changed
-        && let Some(next) = host.block_state_id(&changed)
-        && level.set_block(host, pos, next, BlockUpdateFlags::CLIENTS) == Ok(true)
-    {
+    // Open shelves have nothing that moves, but they can be heard.
+    if swung || !state.contains("alternate=") {
         let sound = if open {
             "minecraft:block.chest.open"
         } else {

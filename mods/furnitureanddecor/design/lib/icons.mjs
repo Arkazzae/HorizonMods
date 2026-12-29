@@ -1,11 +1,12 @@
-import {rotationMatrix,round} from './model.mjs';
+import {extent,rotationMatrix,round} from './model.mjs';
 
 // Center the projected vertices, not the placement cell. A wide model can
 // extend into adjacent cells and a bed's origin is at its foot.
-function framing(elements,rotation,size){
+export function framing(elements,rotation,size){
   const axes=rotationMatrix(rotation).slice(0,2);
   const lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
-  for(const {from,to} of elements){
+  for(const e of elements){
+    const box=extent(e),from=box.slice(0,3),to=box.slice(3);
     for(const [i,axis] of axes.entries()){
       let a=0,b=0;
       for(let j=0;j<3;j++){
@@ -25,7 +26,7 @@ function framing(elements,rotation,size){
 export function inventoryModel(id,model){
   const ref='furnitureanddecor:block/'+id;
   if(id.endsWith('_pane'))return {parent:'minecraft:item/generated',textures:{layer0:ref}};
-  if(id.startsWith('strand_')||id.startsWith('curtain_')){
+  if(/^(strand_|curtain_|simple_wreath)/.test(id)){
     return {parent:'minecraft:item/generated',textures:{layer0:'furnitureanddecor:item/'+id}};
   }
   const {elements}=model(id);
@@ -34,10 +35,12 @@ export function inventoryModel(id,model){
     const gui={rotation:[30,225,0],translation:[0,0,0],scale:[.625,.625,.625]};
     return {parent:ref,display:{gui}};
   }
-  if(id.startsWith('stocking_')||id==='simple_wreath'){
+  if(/^(stocking_|painting_|wall_clock|mirror)/.test(id)){
     return {parent:ref,gui_light:'front',display:{gui:framing(elements,[0,0,0],16)}};
   }
   if(id==='advent_candles')rotation=[22,24,0];
+  if(/^(wall_cupboard|kitchen_sink|kitchen_island)$/.test(id))rotation=[22,28,0];
+  if(/_clock$|^(candelabra|wall_sconce|carpentry_table|book_stack|desk_globe)$/.test(id))rotation=[18,28,0];
   if(id.startsWith('brick_')&&id!=='brick_chimney')rotation=[17,27,0];
   if(id.startsWith('bauble_')){
     rotation=[10,18,0];

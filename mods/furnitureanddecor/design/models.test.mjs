@@ -2,15 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {decodePng} from './lib/png.mjs';
-import {bounds,rotationMatrix} from './lib/model.mjs';
+import {bounds,extent,rotationMatrix} from './lib/model.mjs';
 import {catalog} from './catalog.mjs';
+import {clocks,skies} from './lib/clock-models.mjs';
+import {footprint,soft} from './lib/footprint.mjs';
+import {further,states as own} from './lib/states.mjs';
+import {exhibits,placesOf,slotsOf} from './exhibits.mjs';
+import {tabs} from './recipes.mjs';
+import {bodies,pieces} from './moving.mjs';
+import {clashes} from './lib/planes.mjs';
 
 const root=new URL('../mod/',import.meta.url);
 const assets='assets/furnitureanddecor', data='data/furnitureanddecor';
 const read=path=>readFileSync(new URL(path,root));
 const json=path=>JSON.parse(read(path+'.json'));
 const list=dir=>readdirSync(new URL(dir,root)).map(file=>file.split('.')[0]).sort();
-const modelIds=catalog.flatMap(item=>item.id==='spruce_chair'?[item.id,'spruce_chair_near','spruce_chair_deep']:item.alt?[item.id,item.alt]:[item.id]).sort();
+const modelIds=catalog.flatMap(item=>item.id==='spruce_chair'?[item.id,'spruce_chair_near','spruce_chair_deep']:[item.id,...item.alt?[item.alt]:[],...further(item)]).sort();
 
 test('the Creative tab, both languages, inventory models and drops agree',()=>{
   const keys=catalog.map(({id})=>'furnitureanddecor:'+id);
@@ -40,12 +47,12 @@ test('axes break wood and pickaxes break brick and metal',()=>{
 
 test('each placement and alternate state resolves to its model and an outline',()=>{
   assert.deepEqual(list(assets+'/models/block'),modelIds);
-  for(const {id,alt} of catalog){
+  for(const {id,alt,moves} of catalog){
     const block=json(data+'/horizon/block/'+id);
     const states=json(assets+'/blockstates/'+id).variants;
     const strand=id.startsWith('strand_');
     const fire=block.template==='minecraft:campfire';
-    assert.equal(!!block.state_properties?.alternate,!fire&&(!!alt||strand));
+    assert.equal(!!block.state_properties?.alternate,!fire&&(!!alt||strand||!!moves));
     for(const dir of ['north','south','west','east']){
       if(id==='spruce_bed'){
         assert.equal(block.template,'minecraft:white_bed');
@@ -74,8 +81,28 @@ test('each placement and alternate state resolves to its model and an outline',(
         continue;
       }
       const wide=!!block.state_properties?.segment;
-      for(const box of block.shapes.values[dir+(wide?',center':strand?',row':id.startsWith('gift_')?',false':'')]){
+      const outlines=Object.entries(block.shapes.values).filter(([key])=>key.startsWith(dir));
+      assert.ok(outlines.length,id);
+      for(const box of outlines.flatMap(([,boxes])=>boxes)){
         assert.ok([0,1,2].every(i=>0<=box[i]&&box[i]<box[i+3]&&box[i+3]<=1),id);
+      }
+      if(own[id]){
+        for(const [name,value] of Object.entries(own[id].start))assert.equal(block.default_state[name],value,id);
+        for(const [look,model] of own[id].looks){
+          const key='facing='+dir+(wide?',segment=center':'')+','+look;
+          assert.equal(states[key].model,'furnitureanddecor:block/'+model);
+        }
+        continue;
+      }
+      if(clocks[id]){
+        const key='facing='+dir+(wide?',segment=center':'');
+        assert.equal(states[key].model,'furnitureanddecor:hanging/'+id+'_case');
+        continue;
+      }
+      if(bodies[id]){
+        // The rest of it moves, so the mod draws it.
+        for(const open of [true,false])assert.equal(states['facing='+dir+',alternate='+open].model,'furnitureanddecor:hanging/'+bodies[id]);
+        continue;
       }
       for(const model of alt?[id,alt]:[id]){
         const key='facing='+dir+(wide?',segment=center':'')+(fire?',lit='+(model===id):alt?',alternate='+(model===alt):'');
@@ -146,6 +173,17 @@ test('table corners collide and each half of a curtain can be clicked in every o
   }
 });
 
+test('dishes rest on the very top of each table',()=>{
+  const tables=catalog.filter(item=>item.serves);
+  assert.ok(tables.length);
+  for(const {id,alt,slots} of tables){
+    assert.ok(!alt&&!slots,id);
+    for(const boxes of Object.values(json(data+'/horizon/block/'+id).shapes.values)){
+      assert.equal(Math.max(...boxes.map(box=>box[4])),1,id);
+    }
+  }
+});
+
 test('sofa arms and cushions have solid sides in every direction',()=>{
   const block=json(data+'/horizon/block/spruce_sofa');
   assert.deepEqual(block.state_properties.segment.values,['center','left','right']);
@@ -163,15 +201,16 @@ test('sofa arms and cushions have solid sides in every direction',()=>{
 
 test('geometry, UVs and 16 × 16 textures are self-contained',()=>{
   const images=new Map();
-  for(const id of modelIds){
-    const m=json(assets+'/models/block/'+id);
-    assert.ok(m.elements.length,id);
+  const hanging=list(assets+'/models/hanging').map(id=>'hanging/'+id);
+  for(const path of [...modelIds.map(id=>'block/'+id),...hanging]){
+    const m=json(assets+'/models/'+path),id=path.split('/')[1];
+    assert.ok(m.elements.length||path.startsWith('hanging/'),id);
     for(const {from,to,faces} of m.elements){
       assert.ok([0,1,2].every(i=>-16<=from[i]&&from[i]<=to[i]&&to[i]<=32),id);
       for(const face of Object.values(faces)){
         assert.ok(face.uv.length===4&&face.uv.every(v=>v>=0&&v<=16),id);
         const key=m.textures[face.texture.slice(1)];
-        if(['minecraft:block/campfire_fire','minecraft:block/spruce_planks','minecraft:block/stripped_spruce_log','minecraft:block/dark_oak_planks'].includes(key))continue;
+        if(/^minecraft:block\/(campfire_(fire|log(_lit)?)|bricks|deepslate_bricks|terracotta|spruce_planks|stripped_spruce_log|dark_oak_planks|(red_)?candle(_lit)?|packed_ice|water_(still|flow))$/.test(key))continue;
         assert.match(key,/^furnitureanddecor:block\/[a-z_]+$/);
         if(!images.has(key)){
           const png=decodePng(read(assets+'/textures/'+key.split(':')[1]+'.png'),key);
@@ -194,16 +233,13 @@ test('both fireplaces use the game campfire and keep their surround when extingu
     assert.equal(block.template,'minecraft:campfire');
     assert.deepEqual(block.state_light.values,{true:15,false:0});
     const hot=json(assets+'/models/block/'+id),cold=json(assets+'/models/block/'+id+'_unlit');
-    assert.equal(hot.textures.fire,'minecraft:block/campfire_fire');
-    assert.equal(cold.textures.fire,undefined);
-    const wood=hot.elements.filter(e=>!e.light_emission);
+    assert.equal(hot.textures.campfire_fire,'minecraft:block/campfire_fire');
+    assert.equal(cold.textures.campfire_fire,undefined);
+    const still=hot.elements.filter(e=>!e.light_emission);
     const geometry=parts=>parts.map(({from,to})=>[from,to]);
-    assert.deepEqual(geometry(wood),geometry(cold.elements));
-    assert.ok(wood.every(e=>Object.values(e.faces).every(f=>f.texture==='#skin')));
-    const glows=parts=>parts.filter(e=>Object.values(e.faces).some(f=>
-      ['0,11,10,14','0,14,10,16'].includes(f.uv.join(','))));
-    assert.equal(glows(wood).length,3);
-    assert.equal(glows(cold.elements).length,0);
+    assert.deepEqual(geometry(still),geometry(cold.elements));
+    const glowing=m=>Object.values(m.textures).includes('minecraft:block/campfire_log_lit');
+    assert.ok(glowing(hot)&&!glowing(cold));
     assert.deepEqual(hot.elements.filter(e=>e.light_emission).map(e=>e.rotation.angle),[-45,45]);
   }
 });
@@ -297,7 +333,7 @@ test('moving pendants do not share side faces with the cable at their joints',()
 test('inventory models keep the placed model in hand and fit inside one slot',()=>{
   const keys=catalog.map(item=>item.id).sort();
   assert.deepEqual(list(assets+'/models/item'),keys);
-  const sprites=keys.filter(id=>/^(strand_|curtain_)/.test(id));
+  const sprites=keys.filter(id=>/^(strand_|curtain_|simple_wreath)/.test(id));
   assert.deepEqual(list(assets+'/textures/item'),sprites);
   const unique=new Set();
   for(const id of keys){
@@ -323,8 +359,8 @@ test('inventory models keep the placed model in hand and fit inside one slot',()
     const {rotation,translation,scale}=item.display.gui;
     const {elements}=json(assets+'/models/block/'+id);
     for(const [i,axis] of rotationMatrix(rotation).slice(0,2).entries()){
-      const positions=elements.flatMap(({from,to})=>{
-        const coords=[];
+      const positions=elements.flatMap(e=>{
+        const box=extent(e),from=box.slice(0,3),to=box.slice(3),coords=[];
         for(const x of [from[0],to[0]])for(const y of [from[1],to[1]])for(const z of [from[2],to[2]]){
           coords.push([x,y,z].reduce((v,c,j)=>v+axis[j]*(c-8)*scale[j],translation[i]));
         }
@@ -337,58 +373,179 @@ test('inventory models keep the placed model in hand and fit inside one slot',()
   assert.equal(unique.size,keys.length);
 });
 
-test('candle particles stay on the tips of the four lit wicks for every facing',()=>{
-  const id='advent_candles';
-  const light=json(data+'/horizon/block/'+id).state_light;
-  assert.deepEqual(light.values,{false:13,true:0});
-  const base=json(assets+'/models/block/'+id+'_unlit').elements;
-  const wax=base.filter(({from,to})=>from[1]===4&&to[1]-from[1]>=4);
-  assert.equal(wax.length,4);
+test('candles are those of the game and their flames burn above each wick for every facing',()=>{
   const generated=read('src/interactive.rs').toString();
-  const wicks=JSON.parse(generated.match(/pub const WICKS: .* = (.*);/)[1]);
-  assert.equal(wicks.length,4);
-  for(const {from,to} of wax){
-    const [x,,z]=from;
-    assert.equal(to[0]-x,2);
-    assert.equal(to[2]-z,2);
-    let u=(x+1)/16,v=(z+1)/16;
-    for(const row of wicks){
-      assert.deepEqual(row.find(([a,,b])=>a===u&&b===v),[u,(to[1]+1.25)/16,v]);
-      [u,v]=[1-v,u];
+  for(const [id,texture] of [['advent_candles','red_candle'],['candelabra','candle'],['wall_sconce','candle']]){
+    const lit=json(assets+'/models/block/'+id),cold=json(assets+'/models/block/'+id+'_unlit');
+    assert.equal(lit.textures[texture+'_lit'],'minecraft:block/'+texture+'_lit');
+    assert.equal(cold.textures[texture],'minecraft:block/'+texture);
+    assert.ok(!cold.elements.some(e=>e.light_emission),id);
+    assert.deepEqual(json(data+'/horizon/block/'+id).state_light.values.true,0);
+    const wax=lit.elements.filter(e=>!e.light_emission&&Object.values(e.faces).some(f=>f.texture==='#'+texture+'_lit'));
+    const wicks=JSON.parse(generated.match(new RegExp('"furnitureanddecor:'+id+'", (.*)\\),'))[1].replaceAll('&',''));
+    assert.equal(wicks.length,4);
+    assert.ok(wax.length&&wicks.every(row=>row.length===wax.length),id);
+    for(const {from,to} of wax){
+      let u=(from[0]+to[0])/32,v=(from[2]+to[2])/32;
+      for(const row of wicks){
+        // A wick is one pixel long and the flame starts one above it.
+        assert.ok(row.some(([a,y,b])=>a===u&&b===v&&y===(to[1]+2)/16),id);
+        [u,v]=[1-v,u];
+      }
     }
   }
 });
 
-test('Advent decorations have a solid base, four glowing wick tips and a detachable bow',()=>{
-  for(const [id,suffix] of [['advent_candles','_unlit'],['simple_wreath','_plain']]){
-    const path=assets+'/models/block/'+id;
-    const {elements}=json(path);
-    const base=json(path+suffix).elements;
-    assert.deepEqual(elements.slice(0,base.length),base);
-    assert.ok(!base.some(e=>e.light_emission));
-    const details=elements.slice(base.length);
-    assert.ok(details.length>0);
-    if(id==='advent_candles'){
-      const flames=new Set();
-      for(const {from,to,light_emission} of details){
-        assert.equal(light_emission,15);
-        flames.add([from[0]+to[0],from[2]+to[2]].join(','));
-      }
-      assert.equal(flames.size,4);
-    }else{
-      assert.ok(details.every(e=>e.from[2]>=3&&!e.light_emission));
-      assert.ok(!base.some(e=>e.from[0]<10&&e.to[0]>6&&e.from[1]<10&&e.to[1]>6));
-    }
-    for(const [i,a] of elements.entries()){
-      const attached=elements.some(b=>{
-        const spans=a.from.map((v,k)=>Math.min(a.to[k],b.to[k])-Math.max(v,b.from[k]));
-        return spans.every(v=>v>=0)&&spans.filter(v=>v===0).length===1;
-      });
-      assert.ok(attached,id+' floating element '+i);
-      assert.ok(a.from.every((v,k)=>v>=0&&a.to[k]<=16));
-      for(const [j,b] of elements.slice(0,i).entries()){
-        assert.ok(a.from.some((v,k)=>v>=b.to[k]||a.to[k]<=b.from[k]),id+' '+i+' overlaps '+j);
-      }
+test('trees stand in their own cell with a solid pot and crown',()=>{
+  for(const {id} of catalog.filter(({id})=>id.startsWith('tree_'))){
+    const {shapes,collision_shapes}=json(data+'/horizon/block/'+id);
+    for(const dir of ['north','south','west','east']){
+      const boxes=collision_shapes.values[dir];
+      assert.ok(boxes.length>1,id);
+      assert.deepEqual(shapes.values[dir],[bounds(boxes)]);
     }
   }
+});
+
+test('the wreath is flat on its wall and its bow comes off',()=>{
+  const path=assets+'/models/block/simple_wreath';
+  const {elements}=json(path),plain=json(path+'_plain').elements;
+  assert.ok(elements.length>plain.length&&plain.length>0);
+  assert.deepEqual(elements.slice(0,plain.length),plain);
+  let last=0;
+  for(const {from,to,faces} of elements){
+    assert.equal(from[2],to[2]);
+    assert.ok(from[2]>0&&from[2]>=last&&from[2]<4,'the layers go from the wall to the front');
+    assert.deepEqual(Object.keys(faces).sort(),['north','south']);
+    last=from[2];
+  }
+});
+
+test('a clock shows its case in the world and the whole piece in the hand',()=>{
+  const at=e=>e.from.map((v,i)=>[v,e.to[i]]);
+  const drawn=Array.from({length:skies},(_,i)=>{
+    const {elements:[{faces:{south:{texture,uv}}}],textures}=json(assets+'/models/hanging/sky_'+i);
+    const key=textures[texture.slice(1)].split(':')[1];
+    const image=decodePng(read(assets+'/textures/'+key+'.png'),key);
+    return Array.from({length:32},(_,p)=>image.at(uv[0]+p%8,uv[1]+(p>>3)));
+  });
+  assert.equal(new Set(drawn.map(p=>p.join())).size,skies);
+  // Every sky fills the same window, so nothing jumps while the day goes by.
+  assert.equal(new Set(drawn.map(p=>p.map(c=>!!c).join())).size,1);
+  for(const [id,{sky,pendulum,cuckoo}] of Object.entries(clocks)){
+    const still=json(assets+'/models/hanging/'+id+'_case').elements;
+    const whole=json(assets+'/models/block/'+id).elements;
+    assert.deepEqual(whole.slice(0,still.length),still);
+    const [window,...swinging]=whole.slice(still.length);
+    assert.deepEqual(window.from.slice(0,2),sky.slice(0,2));
+    assert.ok(window.from[2]>sky[2]);
+    assert.equal(swinging.length>0,!!pendulum);
+    for(const part of still)assert.ok(!at(part).every(([a,b],i)=>i===2
+      ?b>window.from[2]:Math.min(b,window.to[i])>Math.max(a,window.from[i])),id+' hides its sky');
+    assert.equal(!!json(data+'/horizon/block/'+id).state_properties?.call,!!cuckoo);
+  }
+});
+
+test('every cell of a wide piece can be aimed at and only loose things let you through',()=>{
+  for(const {id} of catalog){
+    const block=json(data+'/horizon/block/'+id),parts=block.state_properties?.segment?.values;
+    if(!parts)continue;
+    for(const dir of ['north','south','west','east'])for(const part of parts){
+      const key=dir+','+part;
+      assert.ok(block.shapes.values[key].length,id+' '+key);
+      assert.equal(block.collision_shapes.values[key].length===0,soft(id),id+' '+key);
+    }
+  }
+});
+
+test('the carpentry table makes everything but itself and each recipe fits the grid',()=>{
+  const made=tabs.flatMap(tab=>tab.recipes.map(recipe=>recipe.id));
+  assert.deepEqual([...made].sort(),catalog.map(({id})=>id).filter(id=>id!=='carpentry_table').sort());
+  for(const {icon,recipes} of tabs){
+    assert.ok(recipes.some(({id})=>id===icon));
+    assert.ok(recipes.length<=27,'three rows of nine');
+    for(const {id,slots,count} of recipes){
+      assert.equal(slots.length,9,id);
+      assert.ok(count>=1&&slots.some(items=>items.length),id);
+      for(const item of slots.flat())assert.match(item,/^minecraft:[a-z_]+$/,id);
+    }
+  }
+  const {pattern,key,result}=json(data+'/recipe/carpentry_table');
+  assert.equal(result.id,'furnitureanddecor:carpentry_table');
+  assert.deepEqual([...new Set(pattern.join('').replaceAll(' ',''))].sort(),Object.keys(key).sort());
+});
+
+test('everything on show has its place, its storage and a tag that exists',()=>{
+  const generated=read('src/interactive.rs').toString();
+  for(const {id,state={},...rest} of exhibits){
+    const block=json(data+'/horizon/block/'+id);
+    for(const [name,value] of Object.entries(state))assert.ok(block.state_properties[name].values.includes(value),id);
+    const places=placesOf(rest);
+    assert.ok(places.length&&places.length<=slotsOf(id),id);
+    for(const [,at,scale] of places)assert.ok(at.every(v=>v>=0&&v<=16)&&scale>0&&scale<=1,id);
+    assert.ok(generated.includes('("'+id+'", '+slotsOf(id)+')'),id);
+  }
+  const code=readdirSync(new URL('src',root)).map(file=>read('src/'+file)).join('');
+  const tags=new Set(code.match(/slots::is_in\([^"]*"furnitureanddecor:\w+"/g).map(call=>call.match(/:(\w+)"/)[1]));
+  assert.ok(tags.size);
+  for(const tag of tags)assert.ok(json(data+'/tags/item/'+tag).values.length,tag);
+});
+
+test('a garland has bows at its free ends only and lamps that go out',()=>{
+  const {looks}=own.fir_garland;
+  const parts=({mount,left,right,off})=>{
+    const [,name]=looks.find(([look])=>look==='alternate='+off+',left='+left+',mount='+mount+',right='+right);
+    return json(assets+'/models/block/'+name).elements;
+  };
+  for(const mount of ['wall','top'])for(const off of [true,false]){
+    const run=parts({mount,off,left:true,right:true}).length;
+    const start=parts({mount,off,left:false,right:true}).length,end=parts({mount,off,left:true,right:false}).length;
+    assert.ok(start>run&&start===end);
+    assert.equal(parts({mount,off,left:false,right:false}).length-run,2*(start-run));
+    assert.equal(parts({mount,off,left:true,right:true}).some(e=>e.light_emission),!off);
+  }
+});
+
+test('an Advent calendar opens one more window each day and never closes them',()=>{
+  const id='advent_calendar',block=json(data+'/horizon/block/'+id),{light}=own[id];
+  const steps=own[id].looks.map(([,name])=>json(assets+'/models/block/'+name).elements);
+  assert.equal(steps.length,25);
+  const shining=steps.map(parts=>parts.filter(e=>e.light_emission).length);
+  for(const [i,count] of shining.slice(1).entries())assert.ok(count>shining[i],'window '+(i+1));
+  assert.deepEqual(block.state_light,light);
+  assert.ok(light.values[24]>light.values[1]&&light.values[0]===0);
+  const [entry]=json(data+'/loot_table/blocks/'+id).pools[0].entries;
+  assert.deepEqual(entry.modifier[0].properties,['opened']);
+  for(const table of ['advent','advent_last']){
+    const [pool]=json(data+'/loot_table/'+table).pools;
+    assert.equal(pool.rolls,1);
+    for(const {type,items} of pool.entries){
+      if(type==='minecraft:tag')assert.ok(json(data+'/tags/item/'+items.split(':')[1]).values.length);
+    }
+  }
+});
+
+test('no two faces of the kitchen lie in one plane and flicker',()=>{
+  const {recipes}=tabs.find(({id})=>id==='kitchen');
+  for(const {id:piece} of recipes)for(const id of [piece,catalog.find(item=>item.id===piece).alt].filter(Boolean)){
+    assert.deepEqual(clashes(json(assets+'/models/block/'+id).elements),[],id);
+  }
+});
+
+test('a shut cupboard looks the same in the hand and in the world',()=>{
+  const places=elements=>elements.map(({from,to})=>[from,to].join()).sort();
+  for(const [id,{leaves=[],spots,hides}] of Object.entries(pieces)){
+    const part=name=>json(assets+'/models/hanging/'+id+'_'+name).elements;
+    if(leaves.length){
+      assert.deepEqual(places(['body',...leaves.map(leaf=>leaf.part)].flatMap(part)),places(json(assets+'/models/block/'+id).elements),id);
+    }
+    // Things may only hide behind something that opens.
+    assert.equal(!!hides,leaves.length>0,id);
+    for(const {at,leaf} of spots)assert.ok(at.every(v=>v>=0&&v<=16)&&(leaf==null||leaves[leaf]),id);
+  }
+});
+
+test('kitchens can cook from every cupboard',()=>{
+  const {values}=json('data/c/tags/block/kitchen_storage');
+  for(const id of Object.keys(pieces))assert.ok(values.includes('furnitureanddecor:'+id),id);
 });

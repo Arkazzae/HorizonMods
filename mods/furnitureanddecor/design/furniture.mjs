@@ -6,7 +6,10 @@ import { lounge } from './lib/lounge.mjs';
 import { rugs } from './lib/rug.mjs';
 import { gifts } from './lib/gift-models.mjs';
 import { adventModels } from './lib/advent-models.mjs';
-import { hearthModels, campfireModel } from './lib/hearth-models.mjs';
+import { hearths } from './lib/hearth-models.mjs';
+import { festiveModels } from './lib/festive-models.mjs';
+import { householdModels } from './lib/household-models.mjs';
+import { kitchenModels } from './lib/kitchen-models.mjs';
 import { windows } from './lib/window-models.mjs';
 import { diningTables } from './lib/table-models.mjs';
 import { bells } from './lib/bell-models.mjs';
@@ -14,22 +17,26 @@ import { stockings } from './lib/stocking-models.mjs';
 import { trees } from './lib/tree-models.mjs';
 import { curtains } from './lib/curtain-models.mjs';
 import { baubles } from './lib/bauble-models.mjs';
+import { paintingModels } from './lib/painting-models.mjs';
+import { clockModels } from './lib/clock-models.mjs';
+import { ornamentModels } from './lib/ornament-models.mjs';
 import { bounds, display } from './lib/model.mjs';
 import { texturePng } from './lib/png.mjs';
 
 const root = new URL('../mod/',import.meta.url);
 const assets = 'assets/furnitureanddecor/';
-for (const dir of ['models', 'textures']) mkdirSync(new URL(assets+dir+'/block/',root),{recursive:true});
+for (const dir of ['models/block', 'models/hanging', 'textures/block']) mkdirSync(new URL(assets+dir+'/',root),{recursive:true});
 
 const palette = {};
 function ramp(keys, hex) {
   hex.split(' ').forEach((v,i)=>palette[keys[i]]='#'+v);
 }
-ramp('0123456789','291b13 392516 48311c 573a22 674829 765431 835e37 906b41 a37b4c b68b58');
-ramp('abcd','601c1b 8b2422 ab302a c54031');
-ramp('efgh','17382d 285139 396a43 508048');
-ramp('iIjJ','29272a 464246 716861 938575');
-ramp('+*xo','b87427 f3b849 fbe8bc d6b581');
+// The spruce planks, wool, spruce leaves, iron and gold of the game.
+ramp('0123456789','33210f 442d17 4c341b 553a1f 614b2e 70522e 7a5a34 82613a 886539 977247');
+ramp('abcd','6b1213 902120 a92b22 bb3932');
+ramp('efgh','233d27 315737 38623a 42703f');
+ramp('iIjJ','353535 4b4b4b 6e6e6e 8a8a8a');
+ramp('+*xo','cc8e27 f5cc27 efefef c7d3d3');
 // Each face starts at (u,v) in its own sheet. Its dimensions follow the cuboid.
 const box = (x,y,z,w,h,d,side,top=side,ends=side,bottom=top) => {
   const faces = {};
@@ -67,18 +74,12 @@ function piece(id, grid, elements, colours=palette, variant={}) {
   }
   const writeModel = (suffix, value) =>
     writeFileSync(new URL(assets+'models/block/'+id+suffix+'.json',root),JSON.stringify(value,null,2)+'\n');
-  writeModel('',variant.fire?campfireModel(model,variant.base,true):model);
+  writeModel('',model);
   writeFileSync(new URL(assets+'textures/block/'+id+'.png',root),png);
   if(variant.opened){
     writeModel('_open',{...model,elements:variant.opened});
-  }else if(variant.dishes){
-    writeModel('_set',{...model,elements:[...elements,...variant.dishes]});
   }else if(variant.parcel){
     writeModel('_filled',{...model,elements:[...elements,variant.parcel]});
-  }else if(variant.fire){
-    writeModel('_unlit',campfireModel(model,variant.base,false));
-  }else if(id==='simple_wreath'||id==='advent_candles'){
-    writeModel(id==='advent_candles'?'_unlit':'_plain',{...model,elements:variant.base});
   }else if(id==='spruce_chair'){
     for(const [pose,distance] of Object.entries(slides)){
       if(distance)writeModel('_'+pose,pushChair(model,distance));
@@ -90,12 +91,12 @@ function piece(id, grid, elements, colours=palette, variant={}) {
 piece('spruce_chair',`
 877888777887 8652
 7abbbbbbbba6 6532
-6bddccddcdb5 7542
-7bccccbcccb5 6532
-6bccbccccdb5 7642
-6bdccccbccb6 7542
-7bccbcccccb5 6542
-6bcccccbccb5 6532
+6bcccdddccb5 7542
+7bccdddcccb5 6532
+6bcccccccbb5 7642
+6bccccccccb6 7542
+7bcddcccccb5 6542
+6bcccccbbbb5 6532
 6abbbbbbbba5 5321
 544455445443 4321
 876778877678 5432
@@ -113,17 +114,17 @@ piece('spruce_chair',`
 
 // Mirror the four quarters. The runner continues down the front and back.
 piece('spruce_table',`
-88788bco 88767678
-65566cdb 6j555655
+88788ooo 88767678
+65566bcc 6j555655
 56665bco 3i233343
 43344boc 66543211
 77776bco 54321332
-65556cob 76543754
-56665bxo 75463654
-34443bcb 65453754
-87776bcb 65553754
-6j655cdb 65463654
-3i333abo 65463643
+65556bcc 76543754
+56665bco 75463654
+34443boo 65453754
+87776bcc 65553754
+6j655bco 65463654
+3i333oxo 65463643
 76656655 75453754
 55566555 65443654
 44334333 54322654
@@ -135,18 +136,18 @@ piece('spruce_table',`
 ]);
 
 piece('spruce_stool',`
-effffffffe 753643
-fhhhggghgf 754643
-fhggggghgf 754643
-fggfgghggf 654643
-fggggggfgf 654753
-fhghgggggf 754643
-fggggfgghf 754643
-fggghggggf 654643
-fggggggggf 543532
-effffffffe 322321
-ghggghhggg 754643
-fggggggggf 754643
+fggggggggf 753643
+gghhhhhggg 754643
+ghhhhhhhgg 754643
+ghhhggggfg 654643
+gghggggffg 654753
+gggggggggg 754643
+gggggghhgg 754643
+gfgggghhhg 654643
+gffggggggf 543532
+ffffffffff 322321
+ggghhhhhhg 754643
+eeffffffee 754643
 4333343334 654643
 7j665666j6 765543
 5i454455i4 654432
@@ -243,14 +244,13 @@ function backed(part, u, v) {
   return part;
 }
 
-ramp('klmn','1b303a 294452 406173 658d96');
-ramp('pqrt','8c5a30 b77c40 d39c54 e6bb78');
-ramp('wz','fff7df d4caaf');
+ramp('klmn','202b61 2c3b85 3a4da5 455abe');
+ramp('pqrt','8a5a16 b9791f cc8e27 f5cc27');
+ramp('wz','ffffff c7d3d3');
 
-// Wool, from the deepest seam to the light catching the piping.
-ramp('ABCDEFGH','52141c 6b1821 832128 97232b ab2f33 bd3d3b cd5044 d9634c');
-ramp('UVWXYZ','112e27 143f33 1b503f 24624b 317458 438461');
-ramp('KLMNOP','9c7753 b69670 d0b592 e0cdae f0e2c7 fff5dd');
+// Wool, from the deepest seam to the light on a fold.
+ramp('ABCDEFGH','5a0f10 6b1213 851a1a 902120 a22722 ac2922 b53129 bf3b33');
+ramp('KLMNOP','8f9a9c a8b0b1 c7d3d3 e0e5e5 efefef ffffff');
 
 // Twin drawer banks and a letter with a wax seal.
 piece('spruce_desk',`
@@ -358,22 +358,22 @@ pttrttrttrtp 5432
   ...pair(3,8,z=>box(3,22,z,10,5,5,[1,1],[1,0,false,z===8])),
   box(4,27,4,8,2,8,[2,0],[2,0]),
   box(7,29,7,2,1,2,[13,12],[13,12]),
-]);
+],{...palette,o:'#f2dda6',x:'#fbeec4',w:'#fffbe8',t:'#cc8e27',r:'#b9791f'});
 
 // A mortised frame, a separate mattress and a turned-down wool blanket.
 piece('spruce_bed',`
-DFEEEFFEF NNNN 865
-EFFFFEEFF OPPO 754
-DEEFEEEFE NOPP 654
-DEEEFFEEE NOOO 643
-DEFEFEEEE OOOP 753
-DEEEEEFFE MNNN 654
-CEEDDEEED 7654 654
-BDDDDEDDD 5433 643
-ABBBCBBBB 4332 432
-NOOOOPPOOPOOONON
-MNNNONNNNNOONNNM
-LMMMLMMMMMMLMMML
+FEEEEFFFF NOON 865
+EEEFFFFEE OPPO 754
+EEFFFEEEE OPPO 654
+EFFEEEEFF OPPO 643
+DEEEEFFFF OOPO 753
+DEEFFFFEE MNNM 654
+DEFFFEEEE 7654 654
+CCDDDEDDD 5433 643
+ABBBBABBB 4332 432
+NOOOOPPPPPOOOOON
+MNNNNNOOOONNNNNM
+LMMMMMMMMMMMMMML
 8877677888777678
 6555666556555655
 5665544555665554
@@ -396,17 +396,26 @@ LMMMLMMMMMMLMMML
   box(0,9,1,16,3,3,[0,9],[0,9]),
 ]);
 
-rugs(piece);
 gifts(box,piece);
-baubles(box,piece);
 curtains(box,piece);
-trees(piece);
-hearthModels(piece);
 stockings(box,piece);
-bells(box,piece);
-diningTables(piece);
 windows(box,piece);
 lightModels(piece);
 
-lounge(new URL(assets,root));
-adventModels(piece);
+
+const writeModel=dir=>(id,model)=>writeFileSync(new URL(assets+'models/'+dir+'/'+id+'.json',root),JSON.stringify(model,null,2)+'\n');
+const writeSkin=(id,pixels)=>writeFileSync(new URL(assets+'textures/block/'+id+'.png',root),texturePng([pixels]));
+paintingModels(writeModel('block'),writeSkin);
+clockModels(writeModel('block'),writeModel('hanging'),writeSkin);
+ornamentModels(writeModel('block'),writeSkin);
+lounge(writeModel('block'),writeSkin);
+rugs(writeModel('block'),writeSkin);
+diningTables(writeModel('block'),writeSkin);
+hearths(writeModel('block'),writeSkin);
+baubles(writeModel('block'),writeSkin);
+bells(writeModel('block'),writeSkin);
+trees(writeModel('block'),writeSkin);
+adventModels(writeModel('block'),writeSkin);
+festiveModels(writeModel('block'),writeSkin);
+householdModels(writeModel('block'),writeModel('hanging'),writeSkin);
+kitchenModels(writeModel('block'),writeModel('hanging'),writeSkin);

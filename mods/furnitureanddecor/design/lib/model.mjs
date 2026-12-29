@@ -5,6 +5,27 @@ export function bounds(boxes) {
   return [...lo, ...hi];
 }
 
+/** Turns a point as the game does: around one axis, or around x, then y, then z. */
+export function spin(point, { axis, angle, x = 0, y = 0, z = 0, origin }) {
+  const p = [...point];
+  for (const [i, j, degrees] of axis ? [[...{ x: [1, 2], y: [2, 0], z: [0, 1] }[axis], angle]] : [[1, 2, x], [2, 0, y], [0, 1, z]]) {
+    const [s, c] = [Math.sin(degrees * Math.PI / 180), Math.cos(degrees * Math.PI / 180)], [a, b] = [p[i] - origin[i], p[j] - origin[j]];
+    p[i] = origin[i] + a * c - b * s;
+    p[j] = origin[j] + a * s + b * c;
+  }
+  return p;
+}
+/** The box around an element of a model, also when the element is turned. */
+export function extent({ from, to, rotation }) {
+  if (!rotation) return [...from, ...to];
+  const corners = [];
+  for (const x of [from[0], to[0]]) for (const y of [from[1], to[1]]) for (const z of [from[2], to[2]]) {
+    const p = spin([x, y, z], rotation).map(round);
+    corners.push([...p, ...p]);
+  }
+  return bounds(corners);
+}
+
 export function turn(boxes, n) {
   let out = boxes;
   for (let k = 0; k < ((n % 4) + 4) % 4; k++) out = out.map(b => [16 - b[5], b[1], b[0], 16 - b[2], b[4], b[3], ...b.slice(6)]);

@@ -1,118 +1,59 @@
-// The two arrangements use the same fir, ribbon and brass palette.
-const palette={
-  0:'#0b2a25',1:'#103e2d',2:'#195238',3:'#266e42',4:'#38884b',5:'#61a653',
-  a:'#621425',b:'#8e1925',c:'#b4252e',d:'#d53732',e:'#ef5038',f:'#ff8055',
-  g:'#82431f',h:'#bc7423',i:'#eda331',j:'#ffda66',k:'#fff0a4',
-  w:'#fffbd1',o:'#ff8224',t:'#3c2427'
+// The wreath and the Advent ring: flat drawings of fir, like vines and ladders in the game.
+import {overlay,ring as circle,shadow} from './greenery.mjs';
+import {block,cross,drawing,flat,mat,plain,publish,sheet} from './paint.mjs';
+import {candle} from './candle.mjs';
+
+/** Three layers of sprigs, from the wall to the front. `scale` fits the ring to its canvas. */
+function layers(size,scale){
+  const top=circle(size,scale,[9,0,1],[['long',9,5.9,2,1]],5);
+  const middle=shadow(circle(size,scale,[4.6,6.6,0],[['long',12,6.6,1,0],['short',9,4.6,5,0]],2),top);
+  return [shadow(circle(size,scale,[4,7.4,0],[['long',16,7.4,1,-1],['short',10,3.9,4,-1]],1),middle),middle,top];
+}
+const red=drawing('r','43.','332','.21'),gold=drawing('b','32.','221','.10'),berries=drawing('r','4.','34','.3'),cone=drawing('j','.43.','3241','2312','1210','.10.');
+const bow=drawing('r','.333....333.','334432234433','322143341223','.3221331223.','..32233223..','..321..123..','.332....233.','.21......12.');
+const small={
+  red:drawing('r','43','21'),gold:drawing('b','32','10'),
+  bow:drawing('r','.33..33.','32433423','31244213','.32..23.','.21..12.','32....23'),
 };
-const fir=[
-  '23423432','35223453','24234232','32345213',
-  '13233124','23412332','32123341','21312231',
-];
-const ribbon=[
-  'eddcceec','decceedb','cdebddcb','bddccdba',
-  'bcddbcba','acdeccba','bbdeccbd','acdccbcd',
-];
-const wax=[
-  'feeffefe','dfeebede','ddedccde','ccfdcdcd',
-  'cdedcccd','ccddbbcc','bcdbbccb','abbbabbb',
-];
-function atlas(red){
-  return [...fir.map((row,i)=>row+red[i]),
-    'ijkiedcbefeetooo','jhihcbacfdefokjo','iihgbdcbefdfojwo','hgggacbaefeeojko',
-    '3423243412323421','2314322341232313','1223213133221221','0101121212110101',
-  ].join('\n');
-}
 
-// Coordinates are in sixteenths of a block. Keep texture regions separate
-// when a branch changes length or a candle changes height.
-function block(x,y,z,w,h,d,side,top=side,end=side){
-  const faces={};
-  for(const name of ['north','south','west','east','up','down']){
-    const uv=name==='up'||name==='down'?top:name==='west'||name==='east'?end:side;
-    faces[name]={texture:'#skin',uv};
-  }
-  return {from:[x,y,z],to:[x+w,y+h,z+d],faces};
-}
-const brass=[0,8,4,12],berry=[4,8,6,10],wick=[12,8,13,9];
-function branch(x,y,z,w,h,d){
-  const u=(x+y)%3,v=(z+y)%3;
-  const needles=[u,v,Math.min(8,u+w),Math.min(8,v+h)];
-  const tips=[0,12,Math.min(w,16),16];
-  return block(x,y,z,w,h,d,needles,tips,[u,12,u+d,16]);
-}
+// The ring lies flat. Its sprigs stand up like small flowers.
+const ring=drawing('f',
+  '.....3.4.3......','...3.32323.33...','..23321232321.3.','.33212.12.21233.','..312......2132.','.321........1233',
+  '4323........213.','.321.........123','332..........324','.312........123.','.3213.......2123','..3213.....3213.',
+  '.33.2123.321233.','...33212321233..','....33.3323.3...','......3..4......');
+const shade=()=>ring().map(row=>row.map(p=>p&&'f'+Math.max(0,p[1]-2)));
+const sprig=drawing('f','..3..3..','3.24.2.3','.32323T.','.T21232.','..1212..','...01...');
+const twig=drawing('f','...4..','.3.3.3','.2322.','3.1213','.2012.');
 
-function wreath(){
-  const ring=[
-    branch(5,12,0,6,3,3),branch(5,1,0,6,3,3),
-    ...[1,11].flatMap(x=>[
-      branch(x,5,0,4,6,3),
-      branch(x===1?2:11,3,0,3,2,3),branch(x===1?2:11,11,0,3,2,3),
+export function adventModels(emit,skin){
+  // The wreath is a little wider than its block, and every layer is cut to fit the textures.
+  const hang=(picture,x,y,z)=>[0,16].flatMap(j=>[0,16].flatMap(i=>{
+    const part=picture.slice(j,j+16).map(row=>row.slice(i,i+16));
+    return part[0]?.length&&part.flat().some(Boolean)?[sheet(x+i,y-j-part.length,z,()=>part)]:[];
+  }));
+  const [back,middle,top]=layers(20,1),blank=back.map(row=>row.map(()=>null));
+  const wreath=[
+    ...hang(back,-2,18,.3),...hang(middle,-2,18,1.4),...hang(top,-2,18,2.5),
+    ...hang(overlay(blank,[red(),3,4],[gold(),13,3],[cone(),1,10],[cone(),15,9],[berries(),8,2],[berries(),16,6]),-2,18,3.1),
+  ];
+  const tapers=lit=>[[5,5,8],[11,5,6],[5,11,4],[11,11,5]].flatMap(([x,z,height])=>candle(x,3,z,height,'red_candle',lit));
+  const holder=[
+    mat(0,.3,0,shade),mat(0,1.3,0,ring),
+    ...[[5,5],[11,5],[5,11],[11,11]].flatMap(([x,z])=>[
+      block(x-1,0,z-1,2,2,2,flat('b0'),{up:null}),block(x-2,2,z-2,4,1,4,(side,w,h)=>side==='up'?drawing('b','3222','2112','2112','2221')():flat('b1')(side,w,h),{down:flat('b0')}),
     ]),
+    ...[[2.5,8],[13.5,8],[8,13.5],[8,2.5]].flatMap(([x,z])=>cross(x,0,z,sprig)),
+    ...[[3,3],[13,3],[3,13],[13,13]].flatMap(([x,z])=>cross(x,0,z,twig)),
   ];
-  for(const x of [5,10]){
-    ring.push(branch(x,10,0,1,2,3),branch(x,4,0,1,2,3));
-  }
-  ring.push(branch(6,11,0,4,1,3),branch(6,4,0,4,1,3));
-  // Stagger the outer tips and the raised tufts, leaving the center open.
-  for(const [x,y,w,h] of [
-    [4,13,1,1],[11,13,1,1],[0,7,1,2],[15,7,1,2],[4,2,1,1],[11,2,1,1],
-  ])ring.push(branch(x,y,0,w,h,2));
-  for(const [x,y,w,h] of [
-    [4,11,3,3],[8,12,3,3],[10,10,4,2],[12,6,3,3],
-    [10,4,3,2],[3,4,3,2],[1,6,3,3],[2,9,3,2],
-  ])ring.push(branch(x,y,3,w,h,1));
-  for(const [x,y,z] of [[5,12,4],[6,11,4],[12,10,4],[13,11,4],[2,7,4],[3,6,4]]){
-    ring.push(block(x,y,z,1,1,1,berry));
-  }
-  for(const [x,y,z] of [[8,13,4],[3,10,4],[13,7,4]])ring.push(block(x,y,z,1,1,1,brass));
-  const bow=[
-    block(5,1,3,2,2,1,[10,4,12,6]),block(9,1,3,2,2,1,[12,4,14,6]),
-    block(4,0,3,2,1,1,[9,6,11,7]),block(10,0,3,2,1,1,[13,6,15,7]),
-    block(3,2,4,3,4,2,[8,0,11,4]),block(6,3,4,1,2,2,[10,1,11,3]),
-    block(10,2,4,3,4,2,[11,0,8,4]),block(9,3,4,1,2,2,[11,1,10,3]),
-    block(7,3,4,2,2,3,brass),
-  ];
-  return {base:ring,details:bow};
+  publish('fir',{
+    simple_wreath:[...wreath,...hang(bow(),2,6,3.7)],simple_wreath_plain:wreath,
+    advent_candles:[...holder,...tapers(true)],advent_candles_unlit:[...holder,...tapers(false)],
+  },emit,skin);
 }
 
-function candles(){
-  const base=[
-    branch(4,0,1,8,3,4),branch(4,0,11,8,3,4),
-    branch(1,0,5,4,3,6),branch(11,0,5,4,3,6),
-    branch(0,1,7,1,2,3),branch(15,1,7,1,2,3),
-  ];
-  for(const x of [2,12])for(const z of [3,11])base.push(branch(x,0,z,2,3,2));
-  for(const x of [5,9]){
-    base.push(branch(x,1,0,2,2,1),branch(x,1,15,2,2,1));
-  }
-  for(const [x,z] of [[0,7],[14,7],[7,1],[7,12]])base.push(branch(x,3,z,2,1,3));
-  for(const [x,z] of [[1,5],[13,10],[5,14],[9,0]])base.push(branch(x,3,z,2,1,2));
-  for(const [x,z] of [[7,14],[8,13],[1,7],[14,8],[7,2],[8,1]]){
-    base.push(block(x,4,z,1,1,1,berry));
-  }
-  for(const [x,z] of [[4,14],[11,14],[2,4],[13,4]])base.push(block(x,3,z,1,1,1,brass));
-  const details=[];
-  // Two-pixel tapers with a pale rim, a dark wick and a tiny glowing
-  // ember. The moving part of the flame is a particle, not a solid block.
-  for(const [x,z,height,u] of [[5,5,8,8],[11,5,6,12],[5,11,4,10],[11,11,5,8]]){
-    const y=4+height;
-    base.push(
-      block(x-1.5,3,z-1.5,3,1,3,[0,9,3,10],[0,8,3,11]),
-      block(x-1,4,z-1,2,height,2,[u,0,u+2,height],[8,8,10,10],[14,0,16,height]),
-      block(x-.375,y,z-.375,.75,.75,.75,wick),
-    );
-    const ember=block(x-.375,y+.75,z-.375,.75,.5,.75,[13,9,14,10],[14,9,15,10]);
-    details.push({...ember,light_emission:15,shade:false});
-  }
-  return {base,details};
-}
-
-export function adventModels(emit){
-  for(const [id,{base,details},red] of [
-    ['advent_candles',candles(),wax],
-    ['simple_wreath',wreath(),ribbon],
-  ]){
-    emit(id,atlas(red),[...base,...details],palette,{base});
-  }
+/** The wreath with its bow as one picture for the inventory. */
+export function wreathSprite(){
+  const [back,middle,top]=layers(16,.8);
+  const picture=overlay(back,[middle],[top],[small.red(),2,3],[small.gold(),11,2],[small.red(),12,7],[small.gold(),1,8],[small.bow(),4,10]);
+  return picture.flat().map(p=>plain(p??null));
 }

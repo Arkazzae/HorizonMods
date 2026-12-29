@@ -1,7 +1,7 @@
 id = "furnitureanddecor"
 name = "Furniture & Decor"
 version = "0.1.0"
-description = "Furniture, table settings, lights, ornaments and decorative glass."
+description = "Furniture, tables for your food, lights, ornaments and decorative glass."
 authors = ["Arkazzae"]
 api = "0.2"
 side = "both"

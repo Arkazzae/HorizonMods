@@ -1,74 +1,42 @@
-// The first twelve columns follow the stepped shell from the crown to the lip.
-// The right strip and lower rows hold the loop, clapper, and ribbon.
-const sheet=`
-111135431111 3452
-111356543111 2531
-113454443211 1521
-113564443211 1420
-113554443211 1420
-113443332211 1420
-123565444321 1420
-112333332211 1420
-345665554443 3542
-122333333221 2331
-345555544433 abdc
-234444443332 bcba
-122333332221 9aba
-011222222110 8988
-dccba89abccd dcba
-ab9988899baa 9889
-`;
+// Hand bells with a ribbon. Like the bell of the game they are a few solid boxes, with the light
+// in upright bands and the hollow painted on the underside.
+import {block,cross,publish,sheet} from './paint.mjs';
 
-const metals=[
-  ['brass','532613 864015 ae6018 d58a21 f5b932 ffdb61 fff2ab','671722 8e1c28 b3222b d33736 f55242 ff8462'],
-  ['silver','293349 42536b 657891 889fb5 b4cee1 e1f4ff ffffff','192853 203779 2a519e 3d70c6 5a96e3 8bbef6'],
-  ['copper','4a211c 773525 9b452e bf603a e38654 ffaa72 ffdfac','102e2a 154435 1c6241 2b8553 50aa68 85cf86'],
-];
+// The hollow, its rim, four tones of the metal and the shine.
+const metals={
+  brass:'7b5e0d a8741c d39632 f2bb4a fed639 fff68d',
+  silver:'4e5559 7d858a a3abaf c1c1c1 dcdcdc f7f7f7',
+  copper:'5c2a1c 84412b 9a5038 b26247 c87456 e99a7c',
+};
+const ribbons={
+  brass:'6b1213 902120 ac2922 bf3b33 ed302c',
+  silver:'202b61 2c3b85 35479a 3f53b3 5a78cf',
+  copper:'1c3020 294a2c 38623a 4d7d4b 659a5e',
+};
+const body=['34543323','35544332','34544332','34544332','34543322','23433221'];
+const lip=['4555444433','2333322221'];
+const shoulder=['345432','344332'],crown=['345433','455443','354432','344332','334322','232221'];
+// From above: the ledge around the body, light along two sides.
+const ledge=['4444444443','4333333332','4333333332','4333333332','4333333332','4333333332','4333333332','4333333332','4333333332','3222222221'];
+const top=['44444443','43333332','43333332','43333332','43333332','43333332','43333332','32222221'];
+const under=['2333333332','3111111113','3100000013','3100000013','3100000013','3100000013','3100000013','3100000013','3111111113','2333333332'];
+const bow=['.33..33.','32433423','31244213','.32..23.','.21..12.','32....23'];
 
-export function bells(box,emit){
-  const parts=[];
-  // Open underside. Four separate walls leave clearance for the striker.
-  for(const [y,height,width,cut] of [[2,2,12,2],[4,2,10,2],[6,4,8,1]]){
-    const edge=(16-width)/2, mid=width-2*cut;
-    const v=12-y-height;
-    for(const z of [edge,16-edge-2]){
-      const wall=box(edge+cut,y,z,mid,height,2,[edge+cut-2,v],[cut,10],[0,v],[0,12]);
-      wall.faces[z===edge?'south':'north'].uv=[0,12,mid,14];
-      parts.push(wall);
-    }
-    for(const x of [edge,16-edge-2]){
-      const wall=box(x,y,edge+2,2,height,width-4,[0,v],[4,2],[edge,v],[0,2]);
-      wall.faces[x===edge?'east':'west'].uv=[0,12,width-4,14];
-      parts.push(wall);
-    }
-    if(cut===1)for(const x of [edge,15-edge])for(const z of [edge+1,14-edge]){
-      parts.push(box(x,y,z,1,height,1,[2,v],[0,10]));
-    }
+export function bells(emit,skin){
+  const models={};
+  for(const key of Object.keys(metals)){
+    const [metal,ribbon]=[metals,ribbons].map(set=>set[key].split(' ').map(c=>'#'+c));
+    const paint=(tones,rows)=>()=>rows.map(row=>[...row].map(c=>c==='.'?null:tones[c]));
+    const m=rows=>paint(metal,rows);
+    models['bell_'+key]=[
+      block(3,3,3,10,2,10,m(lip),{up:m(ledge),down:m(under)}),
+      block(4,5,4,8,6,8,m(body),{up:m(top),down:null}),
+      block(5,11,5,6,2,6,m(shoulder),{up:m(crown),down:null}),
+      // The clapper hangs out below the rim.
+      block(7,1,7,2,2,2,m(['43','21']),{down:m(['11','11']),up:null}),
+      ...cross(8,13,8,m(['.43.','4..2','3..2'])),
+      sheet(4,7,12.4,paint(ribbon,bow)),
+    ];
   }
-  parts.push(
-    box(5,10,5,6,1,6,[3,1],[2,2],[3,1],[2,4]),
-    box(6,11,6,4,1,4,[4,0],[4,2]),
-    // A metal loop reaches the underside of the block above.
-    box(6,12,7,1,3,2,[12,0],[12,0]),
-    box(9,12,7,1,3,2,[14,0],[14,0]),
-    box(6,15,7,4,1,2,[12,0],[12,0]),
-    box(7,11,10,2,2,2,[13,10],[12,10]),
-  );
-  for(const x of [4,9]){
-    const flip=x>8;
-    parts.push(
-      box(x,11,10,3,3,1,[12,10,flip],[12,10],[12,10]),
-      box(flip?9:5,10,11,2,1,1,[12,11,flip]),
-      box(flip?9:5,9,12,2,2,1,[12,11,flip],[12,10]),
-    );
-  }
-  parts.push(
-    box(7.5,2,7.5,1,8,1,[15,0]),
-    box(6.5,0,6.5,3,2,3,[12,8],[12,6]),
-  );
-  for(const [key,metal,ribbon] of metals){
-    const tones=(metal+' '+ribbon).split(' ');
-    const palette=Object.fromEntries([...'012345689abcd'].map((k,i)=>[k,'#'+tones[i]]));
-    emit('bell_'+key,sheet,parts,palette);
-  }
+  publish('bell',models,emit,skin);
 }

@@ -1,84 +1,88 @@
-// The glass follows the two diameters already used in the village.
-// A single atlas holds the front, the top, the bottom and the brass fitting.
-const colours = [
-  ['red', '5c1221 891827 b3212b d82b2c f44132 ff7551 ffa07a fff0cd'],
-  ['gold', '8a3816 b85a12 df7c13 f49f1e ffc137 ffda62 ffe999 fffbe1'],
-  ['green', '073436 095142 0e704b 159952 2bb962 65da85 a0f1a0 efffd8'],
-  ['blue', '12265f 193989 2055b6 2c77de 4399f6 76c7ff a4e5ff efffff'],
-  ['purple', '35154e 542174 76309b 9843c0 b65be1 d28ef2 edb7ff fff3ff'],
-  ['silver', '465571 617493 8394af a5b6cc c4d4e5 dceaf8 ecf8ff ffffff'],
-];
-const large = `
-1234444321 344443
-2345555442 455544
-3457754443 454444
-4576543333 444434
-4564433332 433333
-3443333322 333232
-3333322221 111111
-2322222111 112211
-1211111121 122211
-0110001110 111111
-aabbaa9888 111011
-bcccba9998 110011
-cabaa98888 bccbaa
-acba998888 abba99
-9988888888 988888
-8888888888 888888
-`;
-const small = `
-234442 3443 1121 ba
-347543 4544 1221 cb
-375433 4433 1110 ab
-443322 3332 1011 99
-232212 2111 1110 98
-111011 1101 1110 88
-bcaa9988 34443321
-ab998888 45444332
-99888888 34433222
-88888888 23332211
-23444221 12321111
-34754332 23444221
-37543322 34754332
-44332221 37543322
-23221211 44332221
-11101110 23221211
-`;
+// Christmas baubles: a ball of a few plain boxes like the lamps of the game, with its roundness
+// painted in a few hard tones, under a gold cap with a loop.
+import {block,cross,drawing,publish} from './paint.mjs';
 
-// Stepped shoulders and clipped corners. UVs continue around each step.
-function glass(box, diameter, bottom, steps) {
-  const edge=8-diameter/2;
-  return steps.flatMap(([offset,height,width,cut])=>{
-    const margin=(diameter-width)/2, middle=width-2*cut;
-    const v=diameter-offset-height;
-    function slice(x,z,w,d){
-      const top=offset+height===diameter ? [diameter,0] : [x,z];
-      const under=offset===0 ? (diameter===10?[10,6]:[10,0]) : [x,z];
-      return box(edge+x,bottom+offset,edge+z,w,height,d,[x,v],top,[z,v],under);
-    }
-    const parts=[slice(margin,margin+cut,width,middle)];
-    if(cut) for(const z of [margin,margin+width-cut]) parts.push(slice(margin+cut,z,middle,cut));
-    return parts;
+// Dark rim, three tones of the glass, a light one, the shine and its brightest pixel.
+const glass={
+  red:'5e0f12 851518 a01f1f b92b27 d03a2f e8705a f9b8a0',
+  gold:'8c5a12 b97a1c d39632 f0b52a fed639 fff68d feffbd',
+  green:'123a1c 1a5226 236b31 2f843c 45a04f 82c983 c6ecc0',
+  blue:'14265e 1c3a86 2450a4 2f66bd 477fd2 86b2ec c9e0fb',
+  purple:'331552 4a2374 633296 7a45b0 935fc6 bd95e2 e4d0f7',
+  silver:'6c757c 8e979d adb5b9 c4cacd dadedf f2f2f2 ffffff',
+};
+// The front of the balls with their corners cut off. Every side looks the same.
+const large=[
+  '..344443..',
+  '.35554433.',
+  '3566544433',
+  '4565444332',
+  '4454443332',
+  '4444433322',
+  '3444333221',
+  '3333322211',
+  '.22222111.',
+  '..111100..',
+];
+const small=[
+  '.3443.',
+  '356433',
+  '465332',
+  '443322',
+  '332221',
+  '.2110.',
+];
+// What is painted on the large ones: A and B in the light, a and b in the shade. The first number is the row it starts in.
+const patterns={
+  teeth:[4,'aA..AA..aa','AAAAAAAAaa','aA..AA..aa'],
+  beads:[3,'AAAAAAAAaa','AAAAAAAAaa','.B.BB.BB.b','AAAAAAAAaa'],
+  stripes:[4,'AAAAAAAAaa','..........','AAAAAAAAaa'],
+  snow:[0,'BBBBBBBBBB','BBBBBBBBBB','BBBBBBBBBB','BBABBBBABA','B..BB.A..A','...A......'],
+  star:[3,'....Aa....','...AAAa...','..AABAaa..','...AAaa...','....Aa....'],
+  flake:[2,'....AA....','..A.AA.a..','...AAAa...','.AAA..aaa.','...AAAa...','..A.AA.a..','....AA....'],
+};
+const painted={
+  red:['teeth','fee048 d39632'],gold:['stripes','ac2922 851a1a'],green:['stripes','fee048 d39632'],
+  blue:['snow','dfe9ea b9cccf f7fbfb dfe9ea'],purple:['star','fee048 d39632 feffbd'],silver:['flake','4a6db4 385593'],
+};
+
+/** Rounds a ball: every box shows the part of the drawing that lies in front of it. */
+function ball(size,y,boxes,picture,crown){
+  const edge=8-size/2;
+  return boxes.map(([w,h,d])=>{
+    const [x0,y0,z0]=[8-w/2,y+(size-h)/2,8-d/2];
+    return block(x0,y0,z0,w,h,d,(side,fw,fh)=>{
+      const across=side==='east'||side==='west'?z0-edge:x0-edge;
+      if(side==='up'||side==='down')return crown[side](fw,fh);
+      const top=y+size-y0-h;
+      return Array.from({length:fh},(_,j)=>Array.from({length:fw},(_,i)=>picture[top+j][across+i]??picture[top+j][across+(i?i-1:i+1)]));
+    });
   });
 }
-export function baubles(box, emit) {
-  const big=[
-    ...glass(box,10,2,[[0,1,6,0],[1,1,8,1],[2,6,10,2],[8,1,8,1],[9,1,6,0]]),
-    box(6,12,6,4,1,4,[0,12],[0,10]),
-    ...[6.5,8.5].map(x=>box(x,13,7.5,1,2,1,[1,11])),
-    box(6.5,15,7.5,3,1,1,[0,10]),
-  ];
-  const little=[
-    ...glass(box,6,7,[[0,1,4,0],[1,4,6,1],[5,1,4,0]]),
-    box(7,13,7,2,1,2,[0,7],[0,6]),
-    ...[7,8.5].map(x=>box(x,14,7.75,.5,1.5,.5,[14,0])),
-    box(7,15.5,7.75,2,.5,.5,[0,6]),
-  ];
-  for(const [key,tones] of colours) {
-    const ramp=tones+' 613516 9d591c d38721 f7bc3e ffe28a';
-    const palette=Object.fromEntries(ramp.split(' ').map((hex,i)=>[i.toString(16),'#'+hex]));
-    for(const [size,grid,parts] of [['large',large,big],['small',small,little]]) {
-      emit('bauble_'+size+'_'+key,grid,parts,palette);
-    }
+
+export function baubles(emit,skin){
+  const cap=(side,w,h)=>side==='up'?drawing('b',...['3332','3221','3221','2110'].slice(0,h).map(r=>r.slice(0,w)))():drawing('b','3132'.slice(0,w))();
+  const loop=drawing('b','.32.','3..1','2..1'),ring=drawing('b','332','3.1');
+  const models={};
+  for(const [key,text] of Object.entries(glass)){
+    const tone=text.split(' ').map(c=>'#'+c);
+    const paint=rows=>rows.map(row=>[...row].map(c=>c==='.'?undefined:tone[c]));
+    const [name,colours]=painted[key],[A,a,B=A,b=a]=colours.split(' ').map(c=>'#'+c),ink={A,a,B,b};
+    const dressed=paint(large),[from,...rows]=patterns[name];
+    rows.forEach((row,j)=>[...row].forEach((c,i)=>{if(ink[c]&&dressed[j+from][i])dressed[j+from][i]=ink[c];}));
+    // From above the light falls on the upper left, below is the shade.
+    const crown={
+      up:(w,h)=>Array.from({length:h},(_,j)=>Array.from({length:w},(_,i)=>tone[i+j<2?5:i+j<w?4:i+j>w+h-4?2:3])),
+      down:(w,h)=>Array.from({length:h},(_,j)=>Array.from({length:w},(_,i)=>tone[i&&j&&i<w-1&&j<h-1?1:0])),
+    };
+    models['bauble_large_'+key]=[
+      ...ball(10,2,[[8,8,8],[10,6,8],[8,6,10],[6,10,6]],dressed,name==='snow'?{...crown,up:(w,h)=>crown.up(w,h).map(row=>row.map((_,i)=>i?B:b))}:crown),
+      block(6,12,6,4,1,4,cap,{down:null}),...cross(8,13,8,loop),
+    ];
+    models['bauble_small_'+key]=[
+      ...ball(6,7,[[6,4,4],[4,4,6],[4,6,4]],paint(small),crown),
+      block(7,13,7,2,1,2,cap,{down:null}),...cross(8,14,8,ring),
+    ];
   }
+  publish('bauble',models,emit,skin);
 }

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/companions.rs mods/furnitureanddecor/mod/src/
+cp shared/{companions,household}.rs mods/furnitureanddecor/mod/src/
 cd mods/furnitureanddecor
 case ${1:-pack} in
   pack|test|models) ;;

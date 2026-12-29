@@ -1,27 +1,28 @@
 // One half of the drape, mirrored at the centre seam. Rows 14–15 are the rod.
+// The folds run straight down, since the cloth is longer than its drawing.
 const weave = `
+12104310034210 aa
+23215421145321 bc
+23215421145321 a9
+23215421145321 89
 23215421145321 aa
-34326532256432 bc
-33215421145321 a9
-34325421145321 89
-33315421145322 aa
-34325521145321 cb
-33315421145321 a9
-33315421145321 89
-34325421145321 aa
-33315521145321 bc
-33325421145322 a9
-34315421145321 89
-baa9cb988bbaa9 aa
-22104310034210 cb
+23215421145321 cb
+23215421145321 a9
+23214421144321 89
+23214421144321 aa
+23214421144321 bc
+23215421145321 a9
+23215421145321 89
+a99ababaaba99a aa
+12104310034210 cb
 deefedeeffeede 98
 deddedeeddedef 88
 `;
 const colours=[
-  ['cranberry','570f1d 78151f 96212b b72a2c d93a32 ef5340 f56750'],
-  ['spruce','0b2a25 153d30 1b503b 246949 328157 49a065 63ad73'],
-  ['midnight','111a36 19294b 223b66 2c5082 396497 4b7fb6 5a8bb5'],
-  ['cream','796147 987e5b b29972 cdb48c e7d1a5 f9e8c2 fff2dc']
+  ['cranberry','5a0f10 6b1213 851a1a 9a2421 ac2922 bb3932 c8463c'],
+  ['spruce','16281a 1c3020 294a2c 315737 38623a 45744a 558a52'],
+  ['midnight','141c42 1a2454 202b61 27357a 2c3b85 3a4da5 455abe'],
+  ['cream','9d8456 b39a6c c4ad80 d3bf94 e2d0a6 efe1c0 f7edd3']
 ];
 
 // Keep the same topology in both poses so every fold can slide along the rod.
@@ -66,7 +67,7 @@ function panels(box,open){
 export function curtains(box,emit){
   const closed=panels(box,false), opened=panels(box,true);
   for(const [key,tones] of colours){
-    const ramp=tones+' 55331e 73411c a26224 d99637 f5bf56 ffe8a6 412716 634025 895b33';
+    const ramp=tones+' 5a3a10 8a5a16 cc8e27 f5cc27 ffe048 fffd90 3a2411 492f17 5e4124';
     const palette=Object.fromEntries(ramp.split(' ').map((hex,i)=>[i.toString(16),'#'+hex]));
     emit('curtain_'+key,weave,closed,palette,{opened});
   }

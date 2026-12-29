@@ -428,8 +428,7 @@ mod tests {
             ("north", false),
             ("south", false),
         ] {
-            let feast =
-                format!("furnitureanddecor:table_feast[alternate=true,facing={facing},segment=front]");
+            let feast = format!("furnitureanddecor:table_feast[facing={facing},segment=front]");
             assert!(at_half_edge(&feast, along_x));
             assert!(!at_half_edge(&feast, !along_x));
             let dining = feast

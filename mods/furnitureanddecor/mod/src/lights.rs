@@ -36,7 +36,9 @@ fn names() -> impl Iterator<Item = String> {
         .chain(STRANDS.iter().flat_map(|&(id, count)| {
             (0..count).map(move |i| format!("furnitureanddecor:hanging/{id}_{i}"))
         }))
-        .chain(std::iter::once("furnitureanddecor:hanging/hook".to_string()))
+        .chain(std::iter::once(
+            "furnitureanddecor:hanging/hook".to_string(),
+        ))
 }
 
 pub fn declare(event: &mut StandaloneModelsEvent<'_>) {
@@ -49,8 +51,9 @@ pub fn load(host: &dyn ClientHost) {
         for (style, (id, _)) in STRANDS.iter().enumerate() {
             for (turn, dir) in ["south", "west", "north", "east"].iter().enumerate() {
                 for touched in [false, true] {
-                    let key =
-                        format!("furnitureanddecor:{id}[alternate={touched},facing={dir},mount=row]");
+                    let key = format!(
+                        "furnitureanddecor:{id}[alternate={touched},facing={dir},mount=row]"
+                    );
                     if let Some(state) = host.block_state_id(&key) {
                         states.insert(
                             state,

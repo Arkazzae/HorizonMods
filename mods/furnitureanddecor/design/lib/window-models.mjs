@@ -1,10 +1,12 @@
 // One 16px cutout per design, shared by a thin pane and a full block.
 const palette={
   '.':null,i:'#75b6ce',s:'#bce9f4',w:'#eeffff',a:'#5185a6',
-  b:'#4b2c21',c:'#875031',d:'#b17141',e:'#ecad61',f:'#ffebbe',
-  g:'#165338',h:'#328350',j:'#77ad5d',r:'#bd2424',t:'#f04937',
+  b:'#4c341b',c:'#70522e',d:'#886539',e:'#cc8e27',f:'#fff0cc',
+  g:'#294a2c',h:'#3f7935',j:'#5b9c51',r:'#ac2922',t:'#ed302c',
   k:'#40364b',l:'#776487',v:'#8366cb',p:'#d883c7',o:'#e58a38',y:'#ffda66',
 };
+
+const dough={...palette,b:'#6b3c1a',c:'#9a5f28',d:'#c6813c',e:'#dc9f58'};
 
 function paint(style){
   const grid=Array.from({length:16},()=>Array(16).fill('.'));
@@ -86,7 +88,7 @@ export function windows(box,emit){
         part.faces.east.uv=part.faces.west.uv=[0,0,1,16];
         part.faces.up.uv=part.faces.down.uv=[0,0,16,1];
       }
-      emit('glass_'+style+(pane?'_pane':''),sheet,[part],palette);
+      emit('glass_'+style+(pane?'_pane':''),sheet,[part],style==='gingerbread'?dough:palette);
     }
   }
 }

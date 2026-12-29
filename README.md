@@ -84,7 +84,7 @@ Kitchen stations, crops, a food journal, appetite and extra hearts for a varied 
 <tr>
 <td width="50%" valign="top">
 <a href="mods/furnitureanddecor"><img src="docs/banners/furnitureanddecor.png" alt="Furniture &amp; Decor"></a><br>
-79 interactive furniture and decoration blocks for Creative<br>
+117 pieces of furniture, kitchen fittings, paintings, clocks and ornaments with a carpentry table to craft them<br>
 <code>tools/furnitureanddecor pack</code>
 </td>
 <td width="50%" valign="top">

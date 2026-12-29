@@ -1,7 +1,7 @@
 // Wall-mounted stockings. The front follows the pixel grid of the block.
 // The remaining space on the 16 x 16 sheet holds the side seams and parcel.
 const patterns=[
-  ['snowflake','681825 96212b c33233 e44639','215742 39855d 5baa69',[
+  ['snowflake','5a0f10 902120 ac2922 bf3b33','294a2c 38623a 4d7d4b',[
     '1111111',
     '3x2x2x1',
     '32xxx21',
@@ -10,7 +10,7 @@ const patterns=[
     '3x2x2x1',
     '3222221',
   ]],
-  ['fir','103634 155043 237054 389067','9b232b ce3834 f5593e',[
+  ['fir','16281a 294a2c 38623a 4d7d4b','902120 bf3b33 ed302c',[
     '111y111',
     '322x221',
     '322x221',
@@ -19,7 +19,7 @@ const patterns=[
     '3xxxxx1',
     '322y221',
   ]],
-  ['diamond','142741 223c60 345780 527da1','984323 d76d2f ee9641',[
+  ['diamond','141c42 27357a 3a4da5 5070c0','8a5a16 cc8e27 f5cc27',[
     '1111111',
     'x2xxx2x',
     '2x232x2',
@@ -33,7 +33,7 @@ const patterns=[
 export function stockings(box,emit){
   for(const [key,knit,wrap,motif] of patterns){
     const colours={};
-    const palette=(knit+' '+wrap+' 95765e c4a986 e1d2b2 f7edcf fff7df d58c32 ffc956 311f22').split(' ');
+    const palette=(knit+' '+wrap+' 8f9a9c c7d3d3 e0e5e5 efefef ffffff cc8e27 f5cc27 2a1a14').split(' ');
     [...'0123abcopqxuwyt'].forEach((k,i)=>colours[k]='#'+palette[i]);
     const grid=[
       'ccycb 2222222 3221',
