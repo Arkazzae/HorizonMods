@@ -1,5 +1,5 @@
 use super::larder::{self, Larder};
-use super::{ID, Recipe, generated::RECIPES};
+use super::{ID, Recipe, achievements::earn, generated::RECIPES};
 use mod_api::*;
 use std::collections::HashMap;
 
@@ -359,6 +359,10 @@ pub fn craft(
         0.8,
         1.05,
     );
+    earn(host, player, "foodandfestivities:cook");
+    if r.output == "foodandfestivities:borscht" {
+        earn(host, player, "foodandfestivities:borscht");
+    }
     Some(())
 }
 #[cfg(test)]

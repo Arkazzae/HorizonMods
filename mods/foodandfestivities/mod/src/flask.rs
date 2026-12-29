@@ -1,5 +1,5 @@
 //! The flask travels with the stack, including inside Trailbound packs.
-use super::kitchen;
+use super::{achievements::earn, kitchen};
 use mod_api::*;
 
 const EMPTY: &str = "foodandfestivities:expedition_flask";
@@ -83,7 +83,8 @@ pub fn fill(h: &mut dyn ServerHost, e: &UseItemOnEvent<'_>) -> Option<Interactio
         Ok::<_, ()>(())
     });
     if result.is_ok() {
-        show(h, p, true, 4)
+        show(h, p, true, 4);
+        earn(h, p, "foodandfestivities:flask");
     }
     used
 }

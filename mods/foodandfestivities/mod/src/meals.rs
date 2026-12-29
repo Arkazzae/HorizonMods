@@ -1,6 +1,6 @@
 //! The server records only completed uses. The owner sees a copy of the
 //! journal and the rules that affected it, never another player's meals.
-use crate::{ID, diet::Diet};
+use crate::{ID, achievements::step, diet::Diet};
 use mod_api::*;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -224,6 +224,24 @@ fn apply_rewards(h: &mut dyn ServerHost, p: PlayerRef, profile: &Profile) {
     }
 }
 
+/// `id` is food number `count` in the journal.
+fn tasted(h: &mut dyn ServerHost, p: PlayerRef, id: &str, count: usize) {
+    step(h, p, "foodandfestivities:polar", id);
+    for goal in ["foodandfestivities:heart", "foodandfestivities:everything"] {
+        step(h, p, goal, &count.to_string());
+    }
+}
+
+/// Players who kept a journal before these achievements existed get them from it.
+pub fn welcome(h: &mut dyn ServerHost, uuid: u128) {
+    let Some(p) = h.player(uuid) else { return };
+    if let Ok(Some(profile)) = JOURNAL.get_existing(h, uuid) {
+        for (i, id) in profile.diet.tasted.iter().enumerate() {
+            tasted(h, p, id, i + 1);
+        }
+    }
+}
+
 impl Server {
     pub fn start(&self, h: &dyn ServerHost) {
         *self.rules.lock().unwrap() = Rules::load(h);
@@ -317,6 +335,7 @@ impl Server {
         if profile.diet.hearts() != hearts {
             apply_rewards(h, p, &profile);
         }
+        tasted(h, p, &id, profile.diet.tasted.len());
     }
 }
 

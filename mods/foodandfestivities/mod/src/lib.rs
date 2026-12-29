@@ -1,6 +1,7 @@
 use mod_api::*;
 use std::sync::OnceLock;
 
+mod achievements;
 mod block_timers;
 mod companions;
 mod diet;
@@ -38,6 +39,9 @@ struct FoodAndFestivities {
 
 #[mod_api::horizon_mod]
 impl Hooks for FoodAndFestivities {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, ID);
         garden::register(r);
@@ -103,6 +107,7 @@ impl Hooks for FoodAndFestivities {
     }
     fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         self.server.restore(h, e.player);
+        meals::welcome(h, e.player);
     }
     fn player_respawned(&self, h: &mut dyn ServerHost, e: &mut PlayerRespawnedEvent<'_>) {
         self.server.restore(h, e.player);
