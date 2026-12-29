@@ -6,7 +6,7 @@ These scripts draw the plants, mobs and items of the [Fern Gardens](../../README
 | --- | --- |
 | `plants.mjs` | Textures, models, block definitions, icons and loot of the seven plants |
 | `trees.mjs` | The shapes of the willow and the azalea from `trees.json`, as Rust data for the generator |
-| `harvest.mjs` | Ingredients, the campfire skewer with its recipes, and both spawn eggs |
+| `harvest.mjs` | Ingredients, the campfire skewer with its recipes, and both spawn eggs, in the shape of `../egg.png` |
 | `snail.mjs` | The Moss Snail: model, skins, clips and loot |
 | `snatcher.mjs` | The Vine Snatcher, standing and hanging, with the jaws that close over the screen, clips and loot |
 
@@ -40,7 +40,3 @@ The models use the tools in `shared/mobs/rig.mjs`. The snail has a skin for glow
 ## The garden
 
 `mod/src/garden/layout.rs` draws a garden from a seed: halls, river, brooks, waterfalls, trees and plants. The structure `deepwild:fern_gardens` places it, one piece per chunk. `mod/src/claims.rs` then sets the biome inside, and `garden::mend` paints over pale veins and clay that neighbouring chunks spilled into the walls. The tests draw 40 gardens and check that you can walk from hall to hall, all water belongs to one river and stays as it is drawn, and every plant has something to hold on to.
-
-## 3D mushrooms
-
-`node mods/deepwild/design/fern-gardens/fungi.cjs` writes the optional `dist/DeepwildFungi` resource pack. It provides 3D models for the red and brown mushrooms and the crimson and warped fungi, including their potted forms.

@@ -9,8 +9,10 @@ use std::{collections::BTreeMap, sync::Mutex};
 pub const ID: &str = "deepwild:moss_snail";
 const SETTLER: Settler = Settler {
     id: ID,
+    biome: crate::garden::ID,
     size: [0.9, 0.95],
     apart: 14.,
+    most: 1,
 };
 /// Followed by the game time at which the mushrooms are back.
 const BARE: &str = "deepwild_bare_";
@@ -183,10 +185,7 @@ impl State {
         let mob = h.mob(e)?;
         let health = LivingRef::new(e).health(h)?;
         let hit = health < std::mem::replace(&mut self.health, health);
-        // Different for every snail and every step, and the same on a second look.
-        let mix = (now as u32 ^ e.id().rotate_left(11))
-            .wrapping_mul(0x9E37_79B9)
-            .rotate_left(9);
+        let mix = mobs::mix(e, now);
         let scared = hit
             || players.iter().any(|p| {
                 distance(p.pos, pos) < SCARES && !p.quiet && p.entity.is_sprinting(h) == Some(true)

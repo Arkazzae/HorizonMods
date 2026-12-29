@@ -2,6 +2,7 @@
 /mod/assets/deepwild/models/
 /mod/assets/deepwild/items/
 /mod/assets/deepwild/blockstates/
+/mod/assets/deepwild/resourcepacks/
 /mod/src/block_timers.rs
 
 # Shared mob sources copied by tools/deepwild

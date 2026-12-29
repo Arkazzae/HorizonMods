@@ -17,8 +17,10 @@ const FRUIT: &str = "deepwild:snatcher_fruit";
 const SPROUTS: i64 = 65;
 const SETTLER: Settler = Settler {
     id: ID,
+    biome: crate::garden::ID,
     size: [1.2, 3.],
     apart: 20.,
+    most: 1,
 };
 /// Open blocks under a ceiling from which the vines still reach a player.
 const LOW: std::ops::RangeInclusive<i32> = 5..=7;

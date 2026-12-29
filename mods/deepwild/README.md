@@ -2,10 +2,11 @@
 
 **Deep Freeze** adds branching tunnels, deep fissures and three natural
 chambers to Ice Caves. **Fern Gardens** are river halls hidden in Lush
-Caves, home to the Vine Snatcher and the Moss Snail. **Hot Springs** are
-warm caves under snowy land, with a geyser below a chimney that is open to
-the sky. Install Deepwild on the **host and all players**. It works on its own. Explore new terrain to
-see the changes.
+Caves, home to the Vine Snatcher and the Moss Snail. **Mushroom Halls** lie
+under dark forests, with dancing Caplings and mold that grows in the dark.
+**Hot Springs** are warm caves under snowy land, with a geyser below a
+chimney that is open to the sky. Install Deepwild on the **host and all
+players**. It works on its own. Explore new terrain to see the changes.
 
 ![A Frost Garden lit by lamps in the ice](../../docs/deepwild.webp)
 
@@ -249,6 +250,86 @@ kitchen from [Food & Festivities](../foodandfestivities).
 | Snatcher Juice | Vine Snatchers take you for a plant for 2 min and leave you alone. |
 | Stuffed Glowcap | Mobs within 24 blocks glow through walls for 10 s. |
 
+## Mushroom Halls
+
+![A player in the forager's outfit with a row of eight Caplings behind, among small mushrooms and under giant ones](../../docs/deepwild-halls.webp)
+
+*A walk with the hat on.* We staged this walk in a generated hall near
+(−262, −20, 1121) on seed `21`. The screenshot uses [Skyreach](../skyreach)
+with ray tracing, 10% brightness and no night vision. The outfit comes from
+[Wardrobe](../wardrobe).
+
+Giant mushrooms stand on terraces of mycelium and podzol. Shelf mushrooms
+make stairs up a cliff at one end. Nothing here attacks you. The danger is the
+mold in the dark corners. Halls generate in new chunks under dark forests
+and mushroom fields. With cheats enabled, use
+`/locate structure deepwild:mushroom_halls`. The command gives no height.
+
+| Mushroom | What it gives |
+| --- | --- |
+| Chanterelle | Light level 5. Food, better roasted. |
+| Oyster Mushroom | Grows on walls. Food, better roasted. |
+| Inkcap | One makes an ink sac. |
+| Coral Fungus | One makes pink dye. |
+| Lion's Mane | Grows on walls. An ingredient for soup. |
+| Hanging Hyphae | Sometimes drops string. Shears take the whole plant. |
+| Giant mushrooms | Up to two small mushrooms per block, or the block itself with Silk Touch. That includes the gills below their hats. Glowcap Gills have light level 14, the block of a chanterelle 7. |
+
+Chanterelles, inkcaps and coral fungus spread slowly, like the mushrooms of
+the game.
+
+Deepwild also gives the game's own red and brown mushrooms, crimson fungus and
+warped fungus a 3D shape, in the halls, everywhere else and in flower pots.
+The look comes from a built-in resource pack that is always on. A resource
+pack of yours that changes how these blocks are built stays above it.
+
+### Mold
+
+![A lantern at the edge of the den. Mold frays into the soil around it, and yellow ripe heads stand further away.](../../docs/deepwild-mold.webp)
+
+Mold grows on the ground in three stages: a thin film, fuzz, and ripe mold
+with yellow heads. Only the last one is dangerous, and it grows only in the
+middle of a patch. A step on it lets the spores out, and so does breaking
+it. They poison you for five seconds and make you dizzy for ten. Poison
+never kills. A blind gallery at the end of the hall is full of it.
+
+- Sneak. Ripe mold doesn't burst under quiet feet.
+- Bring a light. Mold withers from light level 7 and grows back on mycelium
+  and podzol only at level 2 or less.
+- Push a Pill Bug through it.
+- Eat Forager's Soup first. The spores do nothing to you for three minutes.
+
+Shears or Silk Touch take the mold with you.
+
+### Caplings
+
+Small mushrooms on legs, in seven kinds. They walk in a row behind the one
+with the glowing hat. Every three minutes they gather in the fairy ring and
+dance. If you run near them or hit one, they pull their hats down to the
+ground. Spores make them sneeze. Each leaves one or two mushrooms of its
+kind.
+
+Put on the Toadstool Hat from [Wardrobe](../wardrobe) and they take you for
+one of them. They no longer hide from you and walk behind you in a row.
+
+### Pill Bug
+
+It eats mold and sometimes leaves bone meal behind. Push it with an empty
+hand and it rolls up and away, clearing the mold in its path. The rolled-up
+shell stops 85% of the damage.
+
+### Food from the halls
+
+Roast chanterelles and oyster mushrooms on a campfire, in a smoker or in a
+furnace. The dishes need the kitchen from
+[Food & Festivities](../foodandfestivities).
+
+| Dish | Effect |
+| --- | --- |
+| Forager's Soup | Spores do nothing to you for 3 min. |
+| Black Pasta | For 2 min, whoever hits you gets a cloud of ink in the face. It slows them down, and mobs lose sight of you. |
+| Eggs with Chanterelles | No effect, but very filling. |
+
 ## Hot Springs
 
 ![Two Springbacks at a pool of turquoise water, with horsetails of different heights on the shore](../../docs/deepwild-springs.webp)
@@ -332,6 +413,10 @@ at 2880 × 1800. Only the cleft interior uses Night Vision.
 Fern Gardens has its own [design notes](design/fern-gardens). To see the
 garden from the pictures, create a world with seed `20261228` and go to
 `58 -7 -10` in spectator mode.
+
+Mushroom Halls has [design notes](design/mushroom-halls) too. To see the hall
+from the pictures, create a world with seed `21` and go to `-262 -18 1121` in
+spectator mode. The moldy gallery ends at `-312 -22 1087`.
 
 Hot Springs has [design notes](design/hot-springs) as well. To see the cave
 from the pictures, create a world with seed `77` and go to `1040 33 703` in

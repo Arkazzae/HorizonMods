@@ -13,7 +13,6 @@ pub enum Tile {
     Air,
     /// Plain rock. The world's own rock and ores may stay in its place.
     Stone,
-    Deepslate,
     Tuff,
     Cobble,
     Moss,
@@ -57,7 +56,7 @@ use Tile::*;
 
 impl Tile {
     pub fn plain(self) -> bool {
-        matches!(self, Stone | Deepslate | Tuff)
+        matches!(self, Stone | Tuff)
     }
     pub fn rock(self) -> bool {
         self.plain() || matches!(self, Cobble | Moss | Mud | Clay)
@@ -74,7 +73,6 @@ impl Tile {
         [
             Air,
             Stone,
-            Deepslate,
             Tuff,
             Cobble,
             Moss,

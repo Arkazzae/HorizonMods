@@ -1,14 +1,20 @@
 #[rustfmt::skip]
+mod capling;
+#[rustfmt::skip]
 mod icicle_lurker;
 #[rustfmt::skip]
 mod moss_snail;
 #[rustfmt::skip]
+mod pill_bug;
+#[rustfmt::skip]
 mod vine_snatcher;
 #[rustfmt::skip]
 mod vine_snatcher_ground;
-pub static MODELS: [&Model; 3] = [
+pub static MODELS: [&Model; 5] = [
     &icicle_lurker::ICICLE_LURKER,
+    &capling::CAPLING,
     &moss_snail::MOSS_SNAIL,
+    &pill_bug::PILL_BUG,
     &vine_snatcher::VINE_SNATCHER,
 ];
 
@@ -52,7 +58,9 @@ fn every_model_has_its_files() {
 
 #[test]
 fn mobs_have_the_clips_they_ask_for() {
-    let needs: [(&str, &[&str]); 3] = [
+    let needs: [(&str, &[&str]); 5] = [
+        (crate::capling::ID, &["idle", "walk", "hide", "dance", "sneeze"]),
+        (crate::pill_bug::ID, &["idle", "walk", "graze", "curl", "roll", "uncurl"]),
         (
             crate::lurker::ID,
             &["idle", "hide", "reveal", "land", "attack", "walk", "die"],

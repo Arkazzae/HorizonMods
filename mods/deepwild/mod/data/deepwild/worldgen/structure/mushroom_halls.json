@@ -1,0 +1,9 @@
+{
+  "type": "deepwild:mushroom_halls",
+  "biomes": [
+    "minecraft:dark_forest",
+    "minecraft:mushroom_fields"
+  ],
+  "step": "top_layer_modification",
+  "spawn_overrides": {}
+}

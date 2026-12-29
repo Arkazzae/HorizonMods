@@ -1,4 +1,4 @@
-//! What the mobs of Fern Gardens share.
+//! What the mobs of Fern Gardens and Mushroom Halls share.
 use crate::{Pos, meals, mob_models, mob_rates::Rates};
 use mod_api::*;
 
@@ -43,6 +43,11 @@ pub fn players(h: &mut dyn ServerHost, l: LevelRef) -> Vec<Player> {
         });
     }
     players
+}
+
+/// Dice for a mob: different for every one and every step, and the same on a second look.
+pub fn mix(e: EntityRef, now: i64) -> u32 {
+    (now as u32 ^ e.id().rotate_left(11)).wrapping_mul(0x9E37_79B9).rotate_left(9)
 }
 
 /// Starts a clip. An empty name leaves the choice to the model.
@@ -94,16 +99,18 @@ pub fn name(h: &dyn ServerHost, l: LevelRef, pos: Pos) -> Option<String> {
     Some(l.block(h, pos)?.id(h).to_string())
 }
 
-/// How a kind of mob settles in the garden.
+/// How a kind of mob settles in its biome.
 pub struct Settler {
     pub id: &'static str,
+    pub biome: &'static str,
     /// Width and height.
     pub size: [f64; 2],
-    /// No other one lives this close.
+    /// So many of them live within this distance.
     pub apart: f64,
+    pub most: usize,
 }
 
-/// Looks for a place out of sight in the gardens around the players, never loading a chunk.
+/// Looks for a place out of sight in the caves around the players, never loading a chunk.
 /// `seat` says where in the open part of a column, from its floor to its ceiling, the mob belongs.
 pub fn settle(
     h: &mut dyn ServerHost,
@@ -143,7 +150,7 @@ fn place(
                 [cx + angle.cos() * away, cz + angle.sin() * away].map(|n| n.floor() as i32);
             let base = cy.floor() as i32;
             if !l.is_loaded(h, [x, base, z])
-                || l.biome_at(h, [x, base, z]).as_deref() != Some(crate::garden::ID)
+                || l.biome_at(h, [x, base, z]).as_deref() != Some(settler.biome)
             {
                 continue;
             }
@@ -157,12 +164,12 @@ fn place(
                 let Some(at) = seat(h, [x, open, z], y) else {
                     continue;
                 };
-                let crowded = |range: f64, kind: Option<&str>| {
+                let crowded = |range: f64, kind: Option<&str>, most: usize| {
                     let near = l.entities_in(h, at.map(|n| n - range), at.map(|n| n + range));
-                    near.is_none_or(|near| {
-                        near.iter()
-                            .any(|e| kind.is_none_or(|id| e.kind(h).is_some_and(|k| k.id(h) == id)))
-                    })
+                    let own = |e: &&EntityRef| {
+                        kind.is_none_or(|id| e.kind(h).is_some_and(|k| k.id(h) == id))
+                    };
+                    near.is_none_or(|near| near.iter().filter(own).count() >= most)
                 };
                 let [half, high] = [settler.size[0] / 2., settler.size[1] - 0.001];
                 let body = [
@@ -175,8 +182,8 @@ fn place(
                 ];
                 if l.has_collisions(h, body) != Some(false)
                     || players.iter().any(|p| distance(p.pos, at) < 22.)
-                    || crowded(settler.apart, Some(settler.id))
-                    || crowded(1.5, None)
+                    || crowded(settler.apart, Some(settler.id), settler.most)
+                    || crowded(1.5, None, 1)
                 {
                     continue;
                 }

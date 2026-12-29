@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grzybowe Hale</title>
+<style>
+html,body{margin:0;height:100%;background:#14131a;overflow:hidden}
+body{display:flex;flex-direction:column;color:#efe5d2;font:16px/1.45 system-ui,sans-serif}
+.view{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.spores{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 38%,#8d9a2d66 72%,#4c5a22cc 100%)}
+.label{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:14px;text-shadow:0 1px 2px #000,0 0 6px #000}
+.panel{background:#1d1a24;border-top:2px solid #7a6a72;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.about{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:48px}
+.about p{margin:0;flex:1 1 420px;max-width:85ch}
+button{flex:none;font:600 14px/1 system-ui,sans-serif;color:#efe5d2;background:#352f3e;border:0;border-bottom:2px solid #100e15;padding:0 14px;height:42px;cursor:pointer}
+button:hover{background:#463e51}
+button[aria-pressed=true]{background:#2f9891;color:#04211f;border-color:#0f4a4d}
+.acts button{background:#b06a1c;color:#fff4da;border-color:#5b320a}
+.acts button:hover{background:#c67c28}
+button:focus-visible{outline:2px solid #f8cd63;outline-offset:1px}
+</style>
+<div class="view"><canvas id="c" role="img" aria-label="Podziemna hala z wielkimi grzybami. Przeciągnij, żeby obrócić widok, użyj kółka lub dwóch palców, żeby zbliżyć."></canvas><div class="spores"></div></div>
+<noscript>Ten podgląd potrzebuje JavaScriptu.</noscript>
+<script>addEventListener('unhandledrejection', (e) => document.getElementById('c').replaceWith('Podgląd nie działa w tej przeglądarce: ' + e.reason.message));</script>
+<script>const DATA = /*DATA*/null;</script>
+<script>/*ENGINE*/</script>
+<script>/*MAIN*/</script>
+</html>

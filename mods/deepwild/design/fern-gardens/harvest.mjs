@@ -6,8 +6,9 @@ import { polarTiles } from '../../../foodandfestivities/design/food/polar.mjs';
 import { swatch } from '../../../foodandfestivities/design/food/swatches.mjs';
 import { artPalette } from '../../../foodandfestivities/design/food/vanilla-art.mjs';
 import { vanillaModels } from '../../../foodandfestivities/design/food/export-vanilla.mjs';
-import { decodePng, texturePng } from '../../../furnitureanddecor/design/lib/png.mjs';
+import { texturePng } from '../../../furnitureanddecor/design/lib/png.mjs';
 import { put } from '../../../../shared/mobs/rig.mjs';
+import { spawnEgg } from '../eggs.mjs';
 
 const mod = new URL('../../mod/', import.meta.url);
 const assets = new URL('assets/deepwild/', mod);
@@ -198,17 +199,5 @@ for (const [fire, cookingtime] of [['campfire_cooking', 600], ['smoking', 100], 
 
 /* ------------------------------------------------------------ spawn eggs */
 
-// Both recolour the plain egg in egg.png. In turn: rim, shell, light and spots.
-const EGG = ['#455b66', '#a5d9f2', '#d3ffff', '#2d6f9f'];
-const EGGS = {
-  vine_snatcher: ['#101a0e', '#22381a', '#30501f', '#b9508f'],
-  moss_snail: ['#2b4636', '#6fa77c', '#9fd0a0', '#2a8f8c'],
-};
-const shape = decodePng(readFileSync(new URL('egg.png', import.meta.url)));
-for (const [mob, colors] of Object.entries(EGGS)) {
-  const pixels = Array.from({ length: 256 }, (_, i) => {
-    const color = shape.at(i % 16, i >> 4);
-    return colors[EGG.indexOf(color)] ?? color;
-  });
-  put(assets, `textures/item/${mob}_spawn_egg.png`, texturePng([pixels]));
-}
+spawnEgg('vine_snatcher', ['#101a0e', '#22381a', '#30501f', '#b9508f']);
+spawnEgg('moss_snail', ['#2b4636', '#6fa77c', '#9fd0a0', '#2a8f8c']);

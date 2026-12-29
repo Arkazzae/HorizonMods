@@ -1,0 +1,12 @@
+{
+  "textures": [
+    "deepwild:ink_drop_0"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 40,
+    "size": [
+      0.08,
+      0.1
+    ]
+  }
+}

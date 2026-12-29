@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.6,
+  "height": 0.95,
+  "attributes": {
+    "minecraft:max_health": 8,
+    "minecraft:movement_speed": 0.2,
+    "minecraft:follow_range": 24,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.capling.hurt",
+    "death": "deepwild:entity.capling.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.35,
+  "allowed_in_peaceful": true
+}

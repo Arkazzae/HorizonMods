@@ -1,0 +1,205 @@
+//! A big cave of this mod as a structure of the game. It is drawn from a seed, placed one piece per chunk, and joined
+//! with the caves around it.
+use crate::{
+    Pos,
+    ground::{Old, old},
+    place::{Drawn, Place, Site, deep},
+};
+use mod_api::*;
+use std::{
+    collections::{BTreeMap, HashMap},
+    fmt,
+    hash::Hash,
+    marker::PhantomData,
+    sync::Arc,
+};
+
+/// A block and its properties.
+pub type Block = (&'static str, Vec<(&'static str, &'static str)>);
+type Keys = Arc<BTreeMap<&'static str, BlockKey>>;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    Air,
+    /// Rock of the world may stay in its place.
+    Plain,
+    Other,
+}
+
+/// The drawing of a cave.
+pub trait Cave: Sized + Send + Sync + 'static {
+    type Tile: Copy + Eq + Hash;
+    const SITE: Site;
+    fn draw(seed: u64) -> Self;
+    fn drawn() -> &'static Drawn<Self>;
+    /// `None` is the world outside, which stays as it is.
+    fn tile(&self, at: Pos) -> Option<Self::Tile>;
+    /// Every column of the cave with its lowest and its highest block.
+    fn outline(&self) -> Vec<([i32; 2], [i32; 2])>;
+    /// Whether a cave of the world may break through this block.
+    fn loose(&self, at: Pos) -> bool;
+    /// At least one tile for every block.
+    fn every() -> Vec<Self::Tile>;
+    fn kind(tile: Self::Tile) -> Kind;
+    /// `deep` is whether rock is deepslate here.
+    fn block(tile: Self::Tile, deep: bool, place: Place) -> Block;
+    /// What a vein that a neighbouring chunk spilled over this tile becomes.
+    fn mended(tile: Self::Tile) -> Option<Self::Tile>;
+}
+
+/// Veins and pools of the world that would stand out as patches in the walls.
+const PALE: [&str; 7] = [
+    "minecraft:granite",
+    "minecraft:diorite",
+    "minecraft:andesite",
+    "minecraft:calcite",
+    "minecraft:smooth_basalt",
+    "minecraft:dirt",
+    "minecraft:clay",
+];
+
+pub fn register<C: Cave>(r: &mut dyn Registrar, id: &str) {
+    let place = Place { seed: 0, origin: [0; 3], turn: 0 };
+    let keys = C::every().into_iter().flat_map(|tile| [false, true].map(|deep| C::block(tile, deep, place).0));
+    let keys = keys.map(|name| (name, r.block_key(name))).collect();
+    r.register_structure_type(id, Caves::<C>(Arc::new(keys), PhantomData));
+}
+
+struct Caves<C>(Keys, PhantomData<C>);
+
+impl<C: Cave> Caves<C> {
+    fn piece(&self, place: Place, bounds: BoundingBox) -> Arc<dyn StructurePiece> {
+        Arc::new(Piece::<C> { place, bounds, keys: self.0.clone(), cave: PhantomData })
+    }
+}
+
+impl<C: Cave> StructureType for Caves<C> {
+    fn find_generation_point(&self, context: &mut dyn GenerationContext) -> Option<FoundStructure> {
+        let place = Place::search(context, &C::SITE, |_, _| true)?;
+        let cave = C::drawn().get(place.seed);
+        let cave = cave.get_or_init(|| C::draw(place.seed as u64));
+        // One piece for each chunk, so that their boxes follow the outline of the cave.
+        let mut boxes = BTreeMap::<[i32; 2], BoundingBox>::new();
+        for ([x, z], [low, high]) in cave.outline() {
+            let low = place.world([x, low, z]);
+            let column = BoundingBox::new(low, place.world([x, high, z]));
+            boxes.entry([low[0] >> 4, low[2] >> 4]).and_modify(|b| b.encapsulate(&column)).or_insert(column);
+        }
+        Some(FoundStructure {
+            position: place.world(C::SITE.middle),
+            pieces: boxes.into_values().map(|bounds| self.piece(place, bounds)).collect(),
+        })
+    }
+
+    fn load_piece(&self, _: &dyn BlockMetadata, tag: &Compound) -> Result<Arc<dyn StructurePiece>, StructureError> {
+        let sides = match tag.get(&"BB".into()) {
+            Some(Tag::IntArray(sides)) => sides.as_slice(),
+            _ => &[],
+        };
+        let (Some(place), &[a, b, c, d, e, f]) = (Place::read(tag), sides) else {
+            return Err(StructureError("a cave has no place".into()));
+        };
+        Ok(self.piece(place, BoundingBox::new([a, b, c], [d, e, f])))
+    }
+}
+
+/// Chunks beside a cave are decorated after it and spill their veins over its walls. Paints them over in the part of a
+/// saved piece between `min` and `max`. Only for chunks nobody has been to.
+pub fn mend<C: Cave>(h: &mut dyn ServerHost, l: LevelRef, piece: &Compound, [min, max]: [Pos; 2]) {
+    let spilled = PALE.map(|name| h.block_state_id(name));
+    let Some(place) = Place::read(piece) else { return };
+    let cave = C::drawn().get(place.seed);
+    let cave = cave.get_or_init(|| C::draw(place.seed as u64));
+    for x in min[0]..max[0] {
+        for z in min[2]..max[2] {
+            for y in min[1]..max[1] {
+                let pos = [x, y, z];
+                let Some(tile) = cave.tile(place.local(pos)).and_then(C::mended) else { continue };
+                let found = l.block_state(h, pos);
+                if found.is_some()
+                    && spilled.contains(&found)
+                    && let Some(state) = h.block_state_id(C::block(tile, deep(pos), place).0)
+                {
+                    let _ = l.set_block(h, pos, state, BlockUpdateFlags::CLIENTS);
+                }
+            }
+        }
+    }
+}
+
+struct Piece<C> {
+    place: Place,
+    bounds: BoundingBox,
+    keys: Keys,
+    cave: PhantomData<C>,
+}
+
+impl<C> fmt::Debug for Piece<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?} {:?}", self.place, self.bounds)
+    }
+}
+
+impl<C: Cave> StructurePiece for Piece<C> {
+    fn bounding_box(&self) -> BoundingBox {
+        self.bounds
+    }
+
+    fn post_process(&self, context: &mut dyn PieceContext) -> Result<(), StructureError> {
+        let cave = C::drawn().get(self.place.seed);
+        let cave = cave.get_or_init(|| C::draw(self.place.seed as u64));
+        let mut states = HashMap::new();
+        let mut olds = HashMap::new();
+        let (clip, own) = (context.chunk_box(), self.bounds);
+        let range = |i: usize| clip.min[i].max(own.min[i])..=clip.max[i].min(own.max[i]);
+        for x in range(0) {
+            for z in range(2) {
+                for y in range(1) {
+                    let pos = [x, y, z];
+                    let local = self.place.local(pos);
+                    let Some(tile) = cave.tile(local) else { continue };
+                    let Some(state) = context.block(pos) else { continue };
+                    let (old, pale) = *olds.entry(state).or_insert_with(|| {
+                        let name = context.metadata().name(state.block());
+                        (old(context, state), name.is_ok_and(|n| PALE.contains(&n)))
+                    });
+                    let stays = match old {
+                        Old::Built => true,
+                        Old::Rock => C::kind(tile) == Kind::Plain && !pale,
+                        // Caves of the world open into this one wherever its rock carries nothing.
+                        Old::Air => C::kind(tile) == Kind::Air || cave.loose(local),
+                        Old::Plant => cave.loose(local),
+                        Old::Fluid | Old::Heap => false,
+                    };
+                    if stays {
+                        continue;
+                    }
+                    let deep = deep(pos);
+                    let state = *states.entry((tile, deep)).or_insert_with(|| {
+                        let (name, properties) = C::block(tile, deep, self.place);
+                        context.state_with(self.keys[name], &properties)
+                    });
+                    context.set_block(pos, state);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn add_additional_save_data(&self, tag: &mut Compound) {
+        self.place.save(tag);
+    }
+}
+
+/// The game looks for the starts of a chunk within eight chunks.
+#[cfg(test)]
+pub fn stays_near_its_start<C: Cave>() {
+    let outline = C::draw(5).outline();
+    for turn in 0..8 {
+        let place = Place::around([24, 0, 24], C::SITE.middle, 5, turn);
+        for ([x, z], _) in &outline {
+            let [x, _, z] = place.world([*x, 0, *z]);
+            assert!((x >> 4).abs().max((z >> 4).abs()) <= 8, "{x} {z}");
+        }
+    }
+}

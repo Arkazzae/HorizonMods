@@ -1,0 +1,14 @@
+{
+  "textures": [
+    "deepwild:spore_0",
+    "deepwild:spore_1",
+    "deepwild:spore_2"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 90,
+    "size": [
+      0.05,
+      0.09
+    ]
+  }
+}

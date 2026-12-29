@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "deepwild:mushroom_halls",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 40917263,
+    "spacing": 16,
+    "separation": 10
+  }
+}

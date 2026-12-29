@@ -4,10 +4,12 @@ use mod_api::*;
 use std::sync::Mutex;
 
 const DIMENSION: &str = "minecraft:overworld";
-/// A structure and the biome of its pieces.
-const CLAIMS: [(&str, &str); 2] = [
-    (crate::garden::ID, crate::garden::ID),
-    (crate::springs::ID, crate::springs::ID),
+type Mend = fn(&mut dyn ServerHost, LevelRef, &Compound, [[i32; 3]; 2]);
+/// The structures, which share their names with their biomes, and what cleans up after the chunks around them.
+const CLAIMS: [(&str, Option<Mend>); 3] = [
+    (crate::garden::ID, Some(crate::garden::mend)),
+    (crate::halls::ID, Some(crate::halls::mend)),
+    (crate::springs::ID, None),
 ];
 static LOADED: Mutex<Vec<[i32; 2]>> = Mutex::new(Vec::new());
 
@@ -31,15 +33,20 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     let chunks = std::mem::take(&mut *LOADED.lock().unwrap());
     for chunk in chunks {
         for start in l.structure_starts(h, chunk).unwrap_or_default() {
-            let Some((_, biome)) = CLAIMS.iter().find(|(id, _)| *id == start.structure) else {
+            let Some((biome, mend)) = CLAIMS.iter().find(|(id, _)| *id == start.structure) else {
                 continue;
             };
+            if *biome == crate::halls::ID {
+                crate::halls::found(&start.pieces);
+            }
             for piece in &start.pieces {
                 if let Some([min, max]) = share(piece, chunk) {
                     // Refused only for a chunk that has left again. It is checked when it comes back.
                     let changed = l.fill_biome(h, min, max, biome).unwrap_or(0);
-                    if changed > 0 && *biome == crate::garden::ID {
-                        crate::garden::mend(h, l, piece, [min, max]);
+                    if changed > 0
+                        && let Some(mend) = mend
+                    {
+                        mend(h, l, piece, [min, max]);
                     }
                 }
             }

@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.9,
+  "height": 0.7,
+  "attributes": {
+    "minecraft:max_health": 16,
+    "minecraft:movement_speed": 0.14,
+    "minecraft:follow_range": 16,
+    "minecraft:knockback_resistance": 0.4,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.pill_bug.hurt",
+    "death": "deepwild:entity.pill_bug.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.5,
+  "allowed_in_peaceful": true
+}

@@ -1,0 +1,14 @@
+{
+  "textures": [
+    "deepwild:gleam_0",
+    "deepwild:gleam_1",
+    "deepwild:gleam_2"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 110,
+    "size": [
+      0.04,
+      0.07
+    ]
+  }
+}

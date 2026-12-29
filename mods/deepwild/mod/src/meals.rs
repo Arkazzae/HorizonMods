@@ -1,7 +1,7 @@
 use crate::mobs;
 use mod_api::*;
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 pub const LISTEN: &str = "deepwild:tea";
 const GRIP: &str = "deepwild:grip";
@@ -10,21 +10,34 @@ const FAN: &str = "deepwild:soft_landing";
 pub const QUIET: &str = "deepwild:quiet_step";
 /// A Vine Snatcher takes whoever has it for a plant.
 pub const DISGUISE: &str = "deepwild:disguise";
+/// Spores do nothing to whoever has it.
+pub const FILTER: &str = "deepwild:spore_filter";
+/// Whoever hits a player who has it gets a cloud of ink in the face.
+const INK: &str = "deepwild:ink_cloud";
+/// One cloud in so many ticks, and how long it holds the attacker back.
+const INK_REST: &str = "deepwild:ink_rest";
+const INK_RESTS: i32 = 30;
+const INKED: i32 = 80;
 /// How far a stuffed cap reaches, and for how many ticks mobs glow.
 const LIGHTS_UP: f64 = 24.;
 const GLOWS: i32 = 200;
 
 // The damage callback has no player host. Keep only the current entity IDs
-// for players with the landing bonus, refreshed from the server cooldown.
-static LANDINGS: Mutex<BTreeMap<u128, u32>> = Mutex::new(BTreeMap::new());
+// for players with these bonuses, refreshed from the server cooldown.
+static GUARDED: Mutex<BTreeMap<(&str, u128), u32>> = Mutex::new(BTreeMap::new());
+/// Entity IDs of players with ink and of those who hit them, until the next tick of the player.
+static HITS: Mutex<Vec<[u32; 2]>> = Mutex::new(Vec::new());
+static CLOUD: OnceLock<ParticleKey> = OnceLock::new();
 
+pub fn register(r: &mut dyn Registrar) {
+    let _ = CLOUD.set(r.particle_key("minecraft:squid_ink"));
+}
 pub fn clear(who: Option<u128>) {
-    let mut ids = LANDINGS.lock().unwrap();
-    if let Some(id) = who {
-        ids.remove(&id);
-    } else {
-        ids.clear()
-    }
+    HITS.lock().unwrap().clear();
+    GUARDED.lock().unwrap().retain(|(_, id), _| who.is_some_and(|who| *id != who));
+}
+fn guarded(bonus: &str, entity: i32) -> bool {
+    GUARDED.lock().unwrap().iter().any(|((has, _), id)| *has == bonus && *id == entity as u32)
 }
 
 pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) {
@@ -37,6 +50,8 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) {
         "foodandfestivities:candied_fan" => (FAN, 900),
         "foodandfestivities:fern_rolls" => (QUIET, 2400),
         "foodandfestivities:snatcher_juice" => (DISGUISE, 2400),
+        "foodandfestivities:foragers_soup" => (FILTER, 3600),
+        "foodandfestivities:ink_pasta" => (INK, 2400),
         "foodandfestivities:stuffed_cap" => {
             light_up(h);
             return;
@@ -63,24 +78,62 @@ fn light_up(h: &mut dyn ServerHost) -> Option<()> {
     Some(())
 }
 
+/// A cloud of ink around the head of whoever hit the player: it slows them down and hides the player for a moment.
+fn squirt(h: &mut dyn ServerHost, p: PlayerRef, from: u32) -> Option<()> {
+    let e = h.entity(from).filter(|e| e.is_alive(h) == Some(true))?;
+    if e == p.entity() || p.has_item_cooldown(h, INK_REST) == Some(true) {
+        return None;
+    }
+    p.set_item_cooldown(h, INK_REST, INK_RESTS);
+    let l = e.level(h)?;
+    let [x, y, z] = e.position(h)?;
+    let head = [x, y + 1., z];
+    if let Some(cloud) = CLOUD.get() {
+        l.send_particles(h, &ParticleOptions::simple(*cloud), None, head, [0.25; 3], 0.04, 12);
+    }
+    l.play_sound(h, "minecraft:entity.squid.squirt", head, SoundSource::Players, 1., 1.);
+    if let Some(mob) = h.mob(e) {
+        mob.set_target(h, None);
+    } else {
+        mobs::effect(h, e, "minecraft:blindness", INKED);
+    }
+    let slowness = h.effect_key("minecraft:slowness")?;
+    LivingRef::new(e).add_effect(h, &ActiveEffect::new(slowness, INKED, 2, false, true, true));
+    Some(())
+}
+
 pub fn damage(e: &mut LivingIncomingDamageEvent<'_>) {
-    if e.kind == "minecraft:player"
-        && e.source.damage_type == "minecraft:fall"
-        && LANDINGS
-            .lock()
-            .unwrap()
-            .values()
-            .any(|&id| id == e.entity as u32)
-    {
+    if e.kind != "minecraft:player" {
+        return;
+    }
+    if e.source.damage_type == "minecraft:fall" && guarded(FAN, e.entity) {
         e.container.set_new_damage(e.container.new_damage() * 0.5);
+    }
+    if e.source.causing > 0 && guarded(INK, e.entity) {
+        HITS.lock().unwrap().push([e.entity, e.source.causing].map(|id| id as u32));
     }
 }
 pub fn tick(h: &mut dyn ServerHost, p: PlayerRef) {
     let e = p.entity();
-    if p.has_item_cooldown(h, FAN) == Some(true) {
-        LANDINGS.lock().unwrap().insert(p.uuid(), e.id());
-    } else {
-        clear(Some(p.uuid()))
+    for bonus in [FAN, INK] {
+        let has = p.has_item_cooldown(h, bonus) == Some(true);
+        let mut guarded = GUARDED.lock().unwrap();
+        if has {
+            guarded.insert((bonus, p.uuid()), e.id());
+        } else {
+            guarded.remove(&(bonus, p.uuid()));
+        }
+    }
+    let mut hits = Vec::new();
+    HITS.lock().unwrap().retain(|[who, from]| {
+        let own = *who == e.id();
+        if own {
+            hits.push(*from);
+        }
+        !own
+    });
+    for from in hits {
+        squirt(h, p, from);
     }
     let living = LivingRef::new(e);
     let id = Identifier::parse(GRIP).unwrap();
