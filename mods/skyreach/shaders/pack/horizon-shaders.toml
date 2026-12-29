@@ -84,6 +84,21 @@ workgroup = [8, 8, 1]
 reads = ["climate", "weather_map", "cloud_view_previous", "showers"]
 writes = ["cloud_view"]
 
+# What the light of a sun prism meets, for its rainbow at noon.
+[[resource]]
+name = "prism_map"
+buffer = 524288
+element = "f32"
+keep = "world"
+
+[[before_world]]
+file = "prism_map.wgsl"
+files = ["climate_layout.wgsl"]
+dispatch = [512, 256, 1]
+workgroup = [8, 8, 1]
+reads = ["climate"]
+writes = ["prism_map"]
+
 [sky]
 file = "sky.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
@@ -141,8 +156,8 @@ writes = ["local_sources", "local_light"]
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -159,6 +174,10 @@ biomes = ["deepwild:mushroom_halls"]
 [[biomes]]
 key = 3
 biomes = ["deepwild:brood_warrens"]
+
+[[biomes]]
+key = 4
+biomes = ["deepwild:crystal_caves"]
 
 [entity]
 file = "entity.wgsl"
@@ -772,6 +791,31 @@ sprites = ["block/tinted_glass"]
 id = 3
 sprites = ["block/*amethyst*"]
 
+# Blocks of crystal colour the light like stained glass.
+[[materials]]
+id = 75
+sprites = ["deepwild:block/violet_crystal*"]
+
+[[materials]]
+id = 76
+sprites = ["deepwild:block/rose_crystal*"]
+
+[[materials]]
+id = 77
+sprites = ["deepwild:block/honey_crystal*"]
+
+[[materials]]
+id = 78
+sprites = ["deepwild:block/sun_prism"]
+
+[[materials]]
+id = 80
+sprites = ["deepwild:block/violet_prism", "deepwild:block/rose_prism", "deepwild:block/honey_prism"]
+
+[[materials]]
+id = 79
+sprites = ["deepwild:block/violet_log*", "deepwild:block/rose_log*", "deepwild:block/honey_log*"]
+
 [[materials]]
 id = 2
 sprites = ["block/ice", "block/packed_ice", "block/blue_ice", "block/frosted_ice_*", "deepwild:block/ice_crystal_lamp"]
@@ -1124,3 +1168,20 @@ blocks = ["deepwild:chanterelle", "deepwild:chanterelle_block"]
 [[lights]]
 color = [0.94, 1.0, 0.72]
 blocks = ["deepwild:acid", "deepwild:acid_gland", "deepwild:brood_*"]
+
+# The Crystal Caves have hundreds of them, so their light stays pale.
+[[lights]]
+color = [0.80, 0.68, 1.0]
+blocks = ["deepwild:violet_crystal*"]
+
+[[lights]]
+color = [1.0, 0.72, 0.77]
+blocks = ["deepwild:rose_crystal*"]
+
+[[lights]]
+color = [1.0, 0.82, 0.55]
+blocks = ["deepwild:honey_crystal*"]
+
+[[lights]]
+color = [1.0, 0.98, 0.94]
+blocks = ["deepwild:sun_prism"]

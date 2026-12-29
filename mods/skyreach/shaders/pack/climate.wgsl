@@ -67,6 +67,25 @@ fn cloud_history() {
     climate[C_CLOUD_HISTORY] = vec4<f32>(frames, f32(padded & 65535u), f32(padded >> 16u), samples);
 }
 
+// The mod sends the place of the nearest sun prism modulo 256 blocks. Only one such place is near the camera.
+fn noon_rainbow(h: Heavens) {
+    let word = select(0.0, frame.mods[7].y, frame.dimension == 0);
+    var prism = vec4<f32>(0.0);
+    if word > 0.5 {
+        let bytes = (vec3<u32>(u32(word) - 1u) >> vec3<u32>(0u, 8u, 16u)) & vec3<u32>(255u);
+        let way = vec3<f32>(bytes) + 0.5 - frame.camera_position;
+        let place = way - 256.0 * round(way / 256.0);
+        let open = 1.0 - h.clouds;
+        let noon = smoothstep(14.0, 5.0, 90.0 - h.altitude) * open * open;
+        prism = vec4<f32>(place, noon * smoothstep(64.0, 52.0, length(place)));
+    }
+    // The map goes stale while there is no rainbow.
+    let shown = select(0.0, word, prism.w > 0.0 && block_grid.w > 0.0);
+    let old = climate[C_PRISM_MAP].x;
+    climate[C_PRISM] = prism;
+    climate[C_PRISM_MAP] = vec4<f32>(shown, select(0.0, 1.0, shown != old), 0.0, 0.0);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
@@ -144,6 +163,13 @@ fn compute(input: ComputeInput) {
     ambient = mix(ambient, vec3<f32>(0.068, 0.082, 0.086), halls);
     exposure = mix(exposure, 1.05, halls);
     fog = mix(fog, vec4<f32>(0.010, 0.017, 0.020, 0.015), halls);
+    // The Crystal Caves are wide. A dim violet shows how far their walls are.
+    let crystals = mix(climate[C_CRYSTALS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 4u), adapted);
+    climate[C_CRYSTALS] = vec4<f32>(crystals, 0.0, 0.0, 0.0);
+    noon_rainbow(h);
+    ambient = mix(ambient, vec3<f32>(0.21, 0.19, 0.25), crystals);
+    exposure = mix(exposure, 1.05, crystals);
+    fog = mix(fog, vec4<f32>(0.036, 0.029, 0.052, 0.011), crystals);
 
     // ---- Under water ----
     let wet = select(frame.in_water, 1.0, frame.eye_in == 1u);
@@ -258,6 +284,6 @@ fn compute(input: ComputeInput) {
     let lamps = mix(mix(2.4, 0.75, h.daylight), 1.78, indoors);
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
-    climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(mix(1.5, lamps, open), 0.52, ice_cave), 0.95, halls));
+    climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(mix(mix(1.5, lamps, open), 0.52, ice_cave), 0.95, halls), 1.35, crystals));
     climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * 0.65, select(fog.w, p.clear, sky));
 }

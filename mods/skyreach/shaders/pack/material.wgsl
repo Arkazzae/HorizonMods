@@ -405,6 +405,9 @@ fn material(raw: MaterialInput) -> Surface {
         total *= 1.0 + beat * (0.22 + 0.48 * smoothstep(0.04, 0.16, luma(texel.rgb)));
     }
     if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
+    total += rainbow_light(input.position, normal) * 1.2;
+    // The lamps are the crystals themselves. Most of that light passes through them instead of lighting their faces.
+    if gem(input.material) || input.material == M_DROP { total *= 0.55; }
     var color = albedo * total;
     if wet > 0.01 {
         // Every texel of a rock leans its own way. Water that stands in a hollow is nearly flat.
@@ -472,12 +475,23 @@ fn material(raw: MaterialInput) -> Surface {
         glow = albedo * vein * strength * input.emission * 0.42;
     } else if input.material == M_ICE_CRYSTAL {
         glow = crystal_glint(albedo, input.emission);
+    } else if gem(input.material) {
+        // Whole walls and crowns are made of these crystals. A weak light of their own keeps the facets and what is behind.
+        let edge = pow(1.0 - saturate(dot(view, normal)), 2.0);
+        glow = albedo * (0.35 + 0.65 * glow_mask(input, 0.45)) * (0.7 + 0.6 * edge) * strength * input.emission * 0.10;
+        // The sun in the prism makes the tree around it shimmer from within.
+        let sunlit = in_rainbow(input.position);
+        if sunlit > 0.0 {
+            let film = 0.5 + 0.5 * cos(6.2831853 * (dot(world(input.position), vec3<f32>(0.045, 0.06, 0.03)) - frame.time * 0.07 + vec3<f32>(0.0, 0.33, 0.67)));
+            glow += film * film * sunlit * 0.10;
+        }
     } else if id == M_CRYSTAL {
         let mask = 0.22 + 0.78 * glow_mask(input, 0.35);
         // Deep facets look darker and richer than edges.
         let rim = pow(1.0 - saturate(dot(view, normal)), 2.0);
         var own = albedo * (0.75 + 0.9 * rim);
-        glow = own * mask * strength * input.emission * 0.50;
+        // Thousands of drops hang in the Crystal Caves, so each of them shines less than amethyst.
+        glow = own * mask * strength * input.emission * select(0.50, 0.13, input.material == M_DROP);
     } else if id == M_GLOW_PLANT {
         let pulse = 0.85 + 0.15 * sin(frame.time * 0.9 + dot(floor(world(input.position)), vec3<f32>(0.9, 1.7, 1.3)));
         glow = albedo * glow_mask(input, 0.34) * strength * input.emission * 0.50 * pulse;
@@ -566,7 +580,7 @@ fn material(raw: MaterialInput) -> Surface {
     if input.translucent && stained(input.material) {
         // Alpha blending alone adds the dye colour over bright scenery.
         // Filter part of the background and leave room for other translucent layers.
-        let transmitted = behind_at(input.screen).color * GLASS_TINT[input.material - M_STAINED];
+        let transmitted = behind_at(input.screen).color * glass_tint(input.material);
         let share = (1.0 - alpha) * 0.72;
         surface = (surface * alpha + transmitted * share) / (alpha + share);
         alpha += share;

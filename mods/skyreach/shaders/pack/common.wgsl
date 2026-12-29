@@ -48,11 +48,15 @@ const M_ACID: u32 = 71u;
 const M_GLAND: u32 = 72u;
 const M_BROOD_BIT: u32 = 73u;
 const M_CHITIN: u32 = 74u;
+const M_GEM: u32 = 75u;
+const M_PRISM: u32 = 78u;
+const M_TRUNK: u32 = 79u;
+const M_DROP: u32 = 80u;
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
 // of one dye share an entry.
-const GLASS_TINT = array<vec3<f32>, 16>(
+const GLASS_TINT = array<vec3<f32>, 19>(
     vec3<f32>(0.84, 0.86, 0.88), // white
     vec3<f32>(0.99, 0.31, 0.045), // orange
     vec3<f32>(0.95, 0.09, 0.69), // magenta
@@ -69,10 +73,22 @@ const GLASS_TINT = array<vec3<f32>, 16>(
     vec3<f32>(0.15, 0.55, 0.055), // green
     vec3<f32>(0.99, 0.048, 0.035), // red
     vec3<f32>(0.115, 0.12, 0.14), // black
+    // The crystals of the Crystal Caves are paler: light passes through several of them.
+    vec3<f32>(0.62, 0.42, 0.96), // violet
+    vec3<f32>(0.97, 0.52, 0.62), // rose
+    vec3<f32>(0.98, 0.74, 0.30), // honey
 );
 
+fn gem(id: u32) -> bool {
+    return id >= M_GEM && id < M_PRISM;
+}
+
 fn stained(id: u32) -> bool {
-    return id >= M_STAINED && id < M_STAINED + 16u;
+    return (id >= M_STAINED && id < M_STAINED + 16u) || gem(id);
+}
+
+fn glass_tint(id: u32) -> vec3<f32> {
+    return GLASS_TINT[select(id - M_STAINED, id - M_GEM + 16u, gem(id))];
 }
 
 // A bank has a blue tint. Its green byte carries the drop to the
@@ -87,15 +103,16 @@ fn snow_drop(green: f32) -> f32 {
 
 // The number whose look a surface has. Moss blocks are plain ground, they only must not be taken for leaves.
 fn looks_like(material: u32) -> u32 {
+    if gem(material) { return M_CRYSTAL; }
     if stained(material) { return 0u; }
     switch material {
         case M_ECHO_ICE, M_ICE_LAMP: { return M_ICE; }
-        case M_ICICLE, M_ICE_CRYSTAL: { return M_CRYSTAL; }
+        case M_ICICLE, M_ICE_CRYSTAL, M_PRISM, M_DROP: { return M_CRYSTAL; }
         case M_GLOW_HANGING, M_GLOW_STILL: { return M_GLOW_PLANT; }
         case M_PLANT_TOP: { return M_PLANT; }
         case M_VINE_STILL: { return M_LEAVES; }
         case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH, M_RED_TORCH: { return M_LAMP; }
-        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT, M_RIPE_MOLD, M_GILLS, M_BROOD, M_BROOD_SINEW, M_BROOD_VEIN, M_GLAND, M_BROOD_BIT, M_CHITIN: { return 0u; }
+        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT, M_RIPE_MOLD, M_GILLS, M_BROOD, M_BROOD_SINEW, M_BROOD_VEIN, M_GLAND, M_BROOD_BIT, M_CHITIN, M_TRUNK: { return 0u; }
         default: { return material; }
     }
 }

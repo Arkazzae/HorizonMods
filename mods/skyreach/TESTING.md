@@ -7,7 +7,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 - [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
-- [Stained glass](#stained-glass), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
+- [Stained glass](#stained-glass), [sun prism](#rainbow-of-a-sun-prism), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
@@ -1484,6 +1484,46 @@ to `0.5 172.8 -1 0 19 --fov 70` and save `base.png`.
 Run `python3 mods/skyreach/shaders/tools/check_glass_motion.py /path/to/shots`
 on both sets. The check tracks colour at the foot of the pillar across
 a lighting grid boundary and measures seven patches as the sun moves.
+
+### Rainbow of a sun prism
+
+This scene needs Deepwild as well. Use a disposable creative Overworld and
+stand at (-298, 126, -298), so that the chunks load. These commands build a
+plain of calcite under a prism, with a wall across it, and a dark room with
+a lantern behind three crystals.
+
+```mcfunction
+gamerule minecraft:advance_time false
+time set 6000
+weather clear
+fill -360 120 -310 -320 120 -270 minecraft:calcite
+fill -330 121 -300 -330 130 -280 minecraft:stone_bricks
+setblock -340 134 -290 deepwild:sun_prism
+fill -310 120 -310 -286 131 -286 minecraft:deepslate_tiles hollow
+fill -309 121 -301 -287 130 -301 minecraft:calcite
+fill -309 121 -293 -287 130 -293 minecraft:tuff
+fill -301 122 -293 -300 125 -293 deepwild:violet_crystal[lit=false]
+fill -299 122 -293 -298 125 -293 deepwild:rose_crystal[lit=false]
+fill -297 122 -293 -296 125 -293 deepwild:honey_crystal[lit=false]
+setblock -298 123 -290 minecraft:lantern
+```
+
+| View | X | Y | Z | Yaw | Pitch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Plain | -357 | 130 | -266 | -144 | 16 |
+| Behind the wall | -326 | 124 | -270 | 174 | 6 |
+| Room | -291 | 124.5 | -294.5 | 124 | 5 |
+
+- The ring lies on the plain under the prism with violet on the inside. It
+  climbs the wall without a break, and a pale second ring runs above it.
+- Behind the wall the ring stops. No colour comes through the bricks.
+- The rainbow fades out by 4600 and 7400, in rain, and as soon as a block
+  covers the prism from above.
+- The calcite wall of the room is amber opposite the honey crystals and
+  rose next to that.
+
+Repeat with ray tracing on and off. Both versions share one map of what
+stands around the prism.
 
 ### Daylight in a tunnel
 

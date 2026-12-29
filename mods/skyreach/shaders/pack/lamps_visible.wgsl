@@ -9,7 +9,7 @@ fn occupancy(block: GridBlock) -> u32 {
     // sampling through a clear window can draw their cell boundaries.
     let id = block.material;
     let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_LEAVES || id == M_PLANT ||
-        id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PLANT_TOP || id == M_VINE_STILL ||
+        id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PRISM || id == M_DROP || id == M_PLANT_TOP || id == M_VINE_STILL ||
         id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT;
     return select(255u, 0u, clear);
@@ -71,7 +71,7 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
         // of travel. Their combined attenuation should equal one full cell.
         let fraction = saturate((exit - entry) * extent);
         if stained(block.material) {
-            tint *= pow(GLASS_TINT[block.material - M_STAINED], vec3<f32>(fraction));
+            tint *= pow(glass_tint(block.material), vec3<f32>(fraction));
         }
         if mask == 255u { return vec4<f32>(0.0); }
         if mask > 255u {
@@ -184,7 +184,7 @@ struct SkySample {
 fn sky_texel(at: vec3<i32>, slope: vec3<f32>) -> SkySample {
     let block = block_at(at);
     if stained(block.material) {
-        return SkySample(vec4<f32>(GLASS_TINT[block.material - M_STAINED], 1.0), 1.0);
+        return SkySample(vec4<f32>(glass_tint(block.material), 1.0), 1.0);
     }
     let mask = occupancy(block);
     return SkySample(vec4<f32>(sky_open(mask, slope)), f32(mask != 255u));
@@ -213,7 +213,7 @@ fn sky_filter(start: vec3<i32>, id: u32, mask: u32) -> SkySample {
     up[v] = 1;
     var ray = vec4<f32>(1.0);
     var window = 1.0;
-    if stained(id) { ray = vec4<f32>(sqrt(GLASS_TINT[id - M_STAINED]), 1.0); }
+    if stained(id) { ray = vec4<f32>(sqrt(glass_tint(id)), 1.0); }
     // A probe in the same cell as a panel can sit behind its outer face.
     if mask > 255u && (mask & 32u) != 0u && ((mask >> 8u) & 3u) == axis {
         ray *= open_boundary(mask, axis, i32(stride[axis]));
@@ -301,7 +301,7 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
             if area > 0.0 {
                 var incoming = previous_bounce(old + step, 600);
                 if stained(block.material) {
-                    incoming *= mix(vec3<f32>(1.0), GLASS_TINT[block.material - M_STAINED], colored_lamps);
+                    incoming *= mix(vec3<f32>(1.0), glass_tint(block.material), colored_lamps);
                 }
                 result += area * incoming * transfer;
             }
@@ -384,7 +384,7 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
             if area <= 0.0 || any(at < vec3<i32>(0)) || any(at >= vec3<i32>(40)) { continue; }
             var reflected = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1400), 0).rgb;
             if stained(neighbour.material) {
-                reflected *= GLASS_TINT[neighbour.material - M_STAINED];
+                reflected *= glass_tint(neighbour.material);
             }
             bounce += reflected * (0.96 * area);
             // A side window has glass or a frame along its width.
@@ -400,7 +400,7 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
                 if lateral || shutter || (axis == 1u && side > 0 && access >= 1.0) {
                     let outside = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1000), 0).a;
                     let sky = select(smoothstep(0.90, 1.0, outside), smoothstep(0.08, 0.5, outside), shutter);
-                    seed = max(seed, (1.0 - GLASS_TINT[id - M_STAINED]) * sky * area);
+                    seed = max(seed, (1.0 - glass_tint(id)) * sky * area);
                 }
             }
             let incoming = textureLoad(local_light_previous, local_texel(at) + vec2<i32>(0, 1200), 0).rgb * area;

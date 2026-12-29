@@ -502,6 +502,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
         color = mix(color, curved, edge);
         alpha = mix(alpha, select(0.99, 0.97, turn.landing), edge);
     }
+    // A lake holds a rainbow on its surface.
+    if lying { color += rainbow_light(input.position, vec3<f32>(0.0, 1.0, 0.0)) * 0.085; }
     // Keep adjoining strands sealed. Only thin the two free ends.
     let fringe = turn.fringe * (1.0 - turn.roundness) * tracked * smoothstep(0.5, 5.0, plunge);
     alpha *= 1.0 - fringe * (1.0 - smoothstep(0.22, 0.76, white));

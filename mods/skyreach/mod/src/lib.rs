@@ -3,6 +3,7 @@ mod companions;
 mod drifts;
 mod lod;
 mod pack;
+mod prism;
 mod shape;
 mod snow;
 
@@ -11,7 +12,8 @@ pub use snow::take_bank_updates;
 
 use mod_api::{
     ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks,
-    Identifier, PackType, Registrar, RegistrationContext, SettingSpec, ShaderParamsEvent,
+    Identifier, LevelRef, LightLayer, PackType, Registrar, RegistrationContext, SettingSpec,
+    ShaderParamsEvent,
 };
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
@@ -27,6 +29,25 @@ fn sight() -> MutexGuard<'static, lod::Sight> {
 
 pub fn distance(slider: u32, offer: Option<u32>) -> u32 {
     sight().distance(slider, offer)
+}
+
+/// Where a sun prism stands that the noon sun can reach.
+fn rainbow(host: &dyn ClientHost, level: LevelRef) -> f32 {
+    let Some(eye) = host
+        .local_player()
+        .and_then(|player| player.entity().eye_position(host))
+    else {
+        return 0.;
+    };
+    prism::word(eye, |[x, y, z]| {
+        level
+            .block_state(host, [x, y, z])
+            .is_some_and(snow::is_prism)
+            && level
+                .brightness(host, LightLayer::Sky, [x, y + 1, z])
+                // Light that comes in from the side has lost a level.
+                == Some(15)
+    })
 }
 
 fn settings() -> Vec<SettingSpec> {
@@ -105,6 +126,8 @@ impl Hooks for Skyreach {
         }
     }
 
+    // Weatherfront writes the whole of row 7, so the place of the prism goes in after it.
+    #[listener(priority = -100)]
     fn shader_params(&self, host: &dyn ClientHost, event: &mut ShaderParamsEvent<'_>) {
         let session = host.client_session();
         let Some(level) = session.client_level() else {
@@ -113,12 +136,13 @@ impl Hooks for Skyreach {
         let Some(id) = level.dimension().id(host) else {
             return;
         };
+        if id == "minecraft:overworld" {
+            event.params[7][1] = rainbow(host, level);
+            return;
+        }
         // Horizon groups all extra dimensions under one shader ID. The End
         // has skylight too, so it takes the skybox to tell them apart.
-        if matches!(
-            id.as_str(),
-            "minecraft:overworld" | "minecraft:the_nether" | "minecraft:the_end"
-        ) {
+        if matches!(id.as_str(), "minecraft:the_nether" | "minecraft:the_end") {
             return;
         }
         if let Some(ty) = level.dimension_type(host) {
@@ -140,5 +164,6 @@ impl Hooks for Skyreach {
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
         *sight() = lod::Sight::default();
+        prism::forget();
     }
 }
