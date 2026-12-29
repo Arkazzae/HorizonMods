@@ -42,6 +42,10 @@ pub fn find(id: &str) -> Option<&'static Garment> {
         .map(|index| &GARMENTS[index])
 }
 
+pub fn all() -> &'static [Garment] {
+    &GARMENTS
+}
+
 pub fn number(id: &str) -> Option<u8> {
     u8::try_from(GARMENTS.binary_search_by(|g| g.id.cmp(id)).ok()? + 1).ok()
 }

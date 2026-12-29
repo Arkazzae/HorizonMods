@@ -2,6 +2,7 @@
 use crate::{
     MOD_ID, lock,
     model::{self, Fit, Garment},
+    outfits,
     slots::{COUNT, Slot, WORN},
 };
 use mod_api::*;
@@ -72,6 +73,22 @@ pub fn refresh(h: &mut dyn ServerHost, p: PlayerRef) {
         } else {
             let _ = STYLE.set(h, holder, ids);
         }
+        award(h, p, &ids);
+    }
+}
+
+fn award(h: &mut dyn ServerHost, p: PlayerRef, ids: &[u8; 8]) {
+    let clothes: Vec<_> = ids[..COUNT]
+        .iter()
+        .filter_map(|&n| Some(model::by_number(n)?.id))
+        .collect();
+    outfits::award(h, p, &clothes);
+}
+
+/// Players who dressed up before these achievements existed get them too.
+pub fn welcome(h: &mut dyn ServerHost, p: PlayerRef) {
+    if let Ok(Some(ids)) = STYLE.get_existing(h, Holder::Player(p.uuid())) {
+        award(h, p, &ids);
     }
 }
 

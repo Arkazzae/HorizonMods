@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/companions.rs mods/wardrobe/mod/src/
+cp shared/{achievements,companions}.rs mods/wardrobe/mod/src/
 case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/wardrobe [test|pack]" >&2; exit 2 ;;
@@ -11,6 +11,7 @@ node mods/wardrobe/design/fisher.mjs
 node mods/wardrobe/design/forager.mjs
 node mods/wardrobe/design/sloth.mjs
 python3 mods/wardrobe/design/build.py
+node shared/achievements/write.mjs wardrobe
 cd mods/wardrobe/mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/wardrobe.hmod

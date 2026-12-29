@@ -1,8 +1,10 @@
 //! Wardrobe is cosmetic. Weatherfront can read the equipped places when present.
+mod achievements;
 mod companions;
 mod creative;
 mod look;
 mod model;
+mod outfits;
 mod slots;
 
 use mod_api::*;
@@ -31,6 +33,9 @@ fn queue(id: u128, action: Action) {
 struct Wardrobe;
 #[mod_api::horizon_mod]
 impl Hooks for Wardrobe {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         slots::register(r, cx.mods().get("trailbound").is_some());
         creative::register(r);
@@ -83,6 +88,11 @@ impl Hooks for Wardrobe {
         }
         for player in players {
             look::refresh(h, player)
+        }
+    }
+    fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
+        if let Some(p) = h.player(e.player) {
+            look::welcome(h, p);
         }
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
