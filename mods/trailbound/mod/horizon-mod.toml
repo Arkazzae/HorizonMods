@@ -1,8 +1,13 @@
 id = "trailbound"
 name = "Trailbound"
 version = "0.1.0"
-description = "Trail signs, freehand chalk, backpacks, sleeping bags and signals."
+description = "Pack a backpack, draw trail markers and sleep under the stars. Travel between signs with a Return Crystal."
 authors = ["Arkazzae"]
+credits = "HorizonMods"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/trailbound"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

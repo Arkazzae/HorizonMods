@@ -1,8 +1,13 @@
 id = "wardrobe"
 name = "Wardrobe"
 version = "0.1.0"
-description = "Headwear, complete outfits and back accessories. Optional weather protection with Weatherfront."
+description = "Wear hats and complete outfits over armor. Share the back slot with Trailbound and stay warm with Weatherfront."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski · Winter clothing from MerryChristmasCraft"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/wardrobe"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

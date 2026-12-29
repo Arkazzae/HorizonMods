@@ -1,8 +1,13 @@
 id = "frostui"
 name = "Frost UI"
 version = "0.1.0"
-description = "Edit menus and HUD widgets, sweep snow with the cursor and blur inventory backgrounds."
+description = "Customize menus and HUD widgets, blur inventory backgrounds and brush snow away with your cursor."
 authors = ["Arkazzae"]
+credits = "HorizonMods"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/frostui"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "client"
 capabilities = ["registries"]

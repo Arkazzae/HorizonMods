@@ -1,8 +1,13 @@
 id = "pulse"
 name = "Pulse"
 version = "0.1.0"
-description = "Client and server optimizations, profiling and chunk pregeneration."
+description = "Optimize rendering and server ticks, track performance and pregenerate terrain."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Horizon contributors"
+license = "MIT AND LGPL-3.0-or-later"
+license_url = "https://github.com/Arkazzae/HorizonMods#license"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/pulse"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

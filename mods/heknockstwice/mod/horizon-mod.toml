@@ -1,8 +1,13 @@
 id = "heknockstwice"
 name = "He Knocks Twice"
 version = "0.1.0"
-description = "Two knocks on the glass. Seven minutes to find your way home."
+description = "The Postman is watching through your window. Listen for two knocks and find your way home in seven minutes."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/heknockstwice"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

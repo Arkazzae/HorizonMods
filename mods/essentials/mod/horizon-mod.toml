@@ -1,8 +1,13 @@
 id = "essentials"
 name = "Essentials"
 version = "0.1.0"
-description = "World settings, mob spawning, permissions, safe travel and inventory recovery for server hosts."
+description = "Manage travel, permissions, sleep, mob spawning and inventory backups for each world."
 authors = ["Arkazzae"]
+credits = "HorizonMods"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/essentials"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "server"
 capabilities = ["registries"]

@@ -1,8 +1,13 @@
 id = "toysandgadgets"
 name = "Toys & Gadgets"
 version = "0.1.0"
-description = "Grapple, glide, skate and bounce with eight mechanical gadgets."
+description = "Craft eight gadgets including grappling hooks, a glider, ice skates and a handheld sonar."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/toysandgadgets"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

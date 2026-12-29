@@ -1,8 +1,13 @@
 id = "sightline"
 name = "Sightline"
 version = "0.1.0"
-description = "Customizable labels and discovery for blocks and mobs under your crosshair."
+description = "Identify blocks and creatures under the crosshair and customize the labels that appear."
 authors = ["Arkazzae"]
+credits = "HorizonMods"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/sightline"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "client"
 capabilities = ["registries"]

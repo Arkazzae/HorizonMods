@@ -1,8 +1,13 @@
 id = "angler"
 name = "Angler"
 version = "0.1.0"
-description = "Catch fish in water, lava and the End void. Upgrade rods, fill a field guide and compete for records."
+description = "Catch fish in water, lava and the End void. Upgrade your rod, fill the album and compete for records."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/angler"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

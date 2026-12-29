@@ -1,8 +1,13 @@
 id = "snowbound"
 name = "Snowbound"
 version = "0.1.0"
-description = "Sleds, husky teams and reindeer husbandry."
+description = "Race downhill on a sled, train a team of huskies or ride a reindeer across the snow."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/snowbound"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

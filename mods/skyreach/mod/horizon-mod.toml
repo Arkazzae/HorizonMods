@@ -1,8 +1,13 @@
 id = "skyreach"
 name = "Skyreach"
 version = "0.1.0"
-description = "Atmospheric shaders and adaptive distant terrain."
+description = "Watch distant mountains fade into mist with atmospheric shaders and adaptive terrain detail."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/skyreach"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "client"
 capabilities = ["registries"]

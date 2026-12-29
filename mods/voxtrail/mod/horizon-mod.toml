@@ -1,8 +1,13 @@
 id = "voxtrail"
 name = "Voxtrail"
 version = "0.1.0"
-description = "Proximity voice chat and room acoustics for Minecraft sounds."
+description = "Talk to nearby players. Hear voices fade with distance and sounds echo through rooms."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski · Opus and nnnoiseless"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/voxtrail"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

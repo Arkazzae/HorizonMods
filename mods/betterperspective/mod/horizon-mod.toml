@@ -1,8 +1,13 @@
 id = "betterperspective"
 name = "Better Perspective"
 version = "0.1.0"
-description = "Orbit the player and see every blow, tool and meal animated in both perspectives."
+description = "Orbit your character and see hands, tools and meals animate in first and third person."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/betterperspective"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "client"
 capabilities = ["registries"]

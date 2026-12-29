@@ -1,8 +1,13 @@
 id = "deepwild"
 name = "Deepwild"
 version = "0.1.0"
-description = "Deep Freeze adds branching tunnels, hidden chambers, crystal clusters and echo ice to Ice Caves. Fern Gardens hide a hunting plant and mushroom snails in Lush Caves. Mushroom Halls lie under Dark Forests, with dancing mushrooms and mold that grows in the dark. A Hidden Oasis waits under the desert, lit by glass that lightning made. Hot Springs warm you under the snow and a geyser throws you back out."
+description = "Explore hidden oases, crystal forests and hot springs. Brave the Brood Warrens and face the Brood Mother."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/deepwild"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

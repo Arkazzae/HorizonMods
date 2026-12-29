@@ -1,8 +1,13 @@
 id = "friendsandfoes"
 name = "Friends & Foes"
 version = "0.1.0"
-description = "Wild animals and foes across all three vanilla dimensions."
+description = "Meet wild animals and new enemies across three dimensions. Tame a raptor or climb walls in centipede boots."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/friendsandfoes"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

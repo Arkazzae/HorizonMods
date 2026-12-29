@@ -1,8 +1,13 @@
 id = "weatherfront"
 name = "Weatherfront"
 version = "0.1.0"
-description = "Local weather, physical snowfall and cold survival."
+description = "Watch local storms blanket the ground in snow. Stay dry and find shelter to keep warm."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/weatherfront"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

@@ -1,8 +1,13 @@
 id = "furnitureanddecor"
 name = "Furniture & Decor"
 version = "0.1.0"
-description = "Furniture, tables for your food, lights, ornaments and decorative glass."
+description = "Furnish your home with working fireplaces, lamps and cabinets. Set the table and display your trophies."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/furnitureanddecor"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]

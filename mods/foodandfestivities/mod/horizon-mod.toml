@@ -1,8 +1,13 @@
 id = "foodandfestivities"
 name = "Food & Festivities"
 version = "0.1.0"
-description = "Grow crops, gather ingredients, cook meals and bake sweets."
+description = "Grow crops, gather ingredients and cook meals and sweets at dedicated kitchen stations."
 authors = ["Arkazzae"]
+credits = "HorizonMods · Bartłomiej Jeżewski"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/foodandfestivities"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
