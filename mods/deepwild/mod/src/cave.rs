@@ -4,6 +4,7 @@ use crate::{
     Pos,
     ground::{Old, old},
     place::{Drawn, Place, Site, deep},
+    springs::OUTSIDE,
 };
 use mod_api::*;
 use std::{
@@ -30,6 +31,10 @@ pub enum Kind {
 pub trait Cave: Sized + Send + Sync + 'static {
     type Tile: Copy + Eq + Hash;
     const SITE: Site;
+    /// What is higher than this only leads outside. It keeps the biome of the land and ends where the ground ends.
+    const INSIDE: i32 = i32::MAX;
+    /// More blocks that spill over from the chunks around it, see `mend`.
+    const SPILLED: &[&str] = &[];
     fn draw(seed: u64) -> Self;
     fn drawn() -> &'static Drawn<Self>;
     /// `None` is the world outside, which stays as it is.
@@ -45,6 +50,18 @@ pub trait Cave: Sized + Send + Sync + 'static {
     fn block(tile: Self::Tile, deep: bool, place: Place) -> Block;
     /// What a vein that a neighbouring chunk spilled over this tile becomes.
     fn mended(tile: Self::Tile) -> Option<Self::Tile>;
+    /// A last look at a place that has the right biome.
+    fn fits(_: &mut dyn GenerationContext, _: Place) -> bool {
+        true
+    }
+    /// The way from what a block grows on to the block.
+    fn grows(_: Self::Tile) -> Option<Pos> {
+        None
+    }
+    /// The contents of a block that has any.
+    fn saved(_: Self::Tile) -> Option<Compound> {
+        None
+    }
 }
 
 /// Veins and pools of the world that would stand out as patches in the walls.
@@ -68,26 +85,32 @@ pub fn register<C: Cave>(r: &mut dyn Registrar, id: &str) {
 struct Caves<C>(Keys, PhantomData<C>);
 
 impl<C: Cave> Caves<C> {
-    fn piece(&self, place: Place, bounds: BoundingBox) -> Arc<dyn StructurePiece> {
-        Arc::new(Piece::<C> { place, bounds, keys: self.0.clone(), cave: PhantomData })
+    fn piece(&self, place: Place, bounds: BoundingBox, outside: bool) -> Arc<dyn StructurePiece> {
+        Arc::new(Piece::<C> { place, bounds, outside, keys: self.0.clone(), cave: PhantomData })
     }
 }
 
 impl<C: Cave> StructureType for Caves<C> {
     fn find_generation_point(&self, context: &mut dyn GenerationContext) -> Option<FoundStructure> {
-        let place = Place::search(context, &C::SITE, |_, _| true)?;
+        let place = Place::search(context, &C::SITE, C::fits)?;
         let cave = C::drawn().get(place.seed);
         let cave = cave.get_or_init(|| C::draw(place.seed as u64));
         // One piece for each chunk, so that their boxes follow the outline of the cave.
-        let mut boxes = BTreeMap::<[i32; 2], BoundingBox>::new();
+        let mut boxes = BTreeMap::<([i32; 2], bool), BoundingBox>::new();
         for ([x, z], [low, high]) in cave.outline() {
-            let low = place.world([x, low, z]);
-            let column = BoundingBox::new(low, place.world([x, high, z]));
-            boxes.entry([low[0] >> 4, low[2] >> 4]).and_modify(|b| b.encapsulate(&column)).or_insert(column);
+            for (outside, low, high) in [(false, low, high.min(C::INSIDE)), (true, low.max(C::INSIDE.saturating_add(1)), high)] {
+                if low > high {
+                    continue;
+                }
+                let low = place.world([x, low, z]);
+                let column = BoundingBox::new(low, place.world([x, high, z]));
+                let chunk = [low[0] >> 4, low[2] >> 4];
+                boxes.entry((chunk, outside)).and_modify(|b| b.encapsulate(&column)).or_insert(column);
+            }
         }
         Some(FoundStructure {
             position: place.world(C::SITE.middle),
-            pieces: boxes.into_values().map(|bounds| self.piece(place, bounds)).collect(),
+            pieces: boxes.into_iter().map(|((_, outside), bounds)| self.piece(place, bounds, outside)).collect(),
         })
     }
 
@@ -99,14 +122,15 @@ impl<C: Cave> StructureType for Caves<C> {
         let (Some(place), &[a, b, c, d, e, f]) = (Place::read(tag), sides) else {
             return Err(StructureError("a cave has no place".into()));
         };
-        Ok(self.piece(place, BoundingBox::new([a, b, c], [d, e, f])))
+        let outside = tag.get(&OUTSIDE.into()).is_some();
+        Ok(self.piece(place, BoundingBox::new([a, b, c], [d, e, f]), outside))
     }
 }
 
 /// Chunks beside a cave are decorated after it and spill their veins over its walls. Paints them over in the part of a
 /// saved piece between `min` and `max`. Only for chunks nobody has been to.
 pub fn mend<C: Cave>(h: &mut dyn ServerHost, l: LevelRef, piece: &Compound, [min, max]: [Pos; 2]) {
-    let spilled = PALE.map(|name| h.block_state_id(name));
+    let mut spilled = HashMap::new();
     let Some(place) = Place::read(piece) else { return };
     let cave = C::drawn().get(place.seed);
     let cave = cave.get_or_init(|| C::draw(place.seed as u64));
@@ -115,10 +139,13 @@ pub fn mend<C: Cave>(h: &mut dyn ServerHost, l: LevelRef, piece: &Compound, [min
             for y in min[1]..max[1] {
                 let pos = [x, y, z];
                 let Some(tile) = cave.tile(place.local(pos)).and_then(C::mended) else { continue };
-                let found = l.block_state(h, pos);
-                if found.is_some()
-                    && spilled.contains(&found)
-                    && let Some(state) = h.block_state_id(C::block(tile, deep(pos), place).0)
+                let Some(found) = l.block_state(h, pos) else { continue };
+                let foreign = *spilled.entry(found).or_insert_with(|| {
+                    let name = l.block(h, pos).map(|block| block.id(h).to_string()).unwrap_or_default();
+                    PALE.contains(&name.as_str()) || C::SPILLED.contains(&name.as_str())
+                });
+                if foreign
+                    && let Some(state) = h.block_state_id(&written(&C::block(tile, deep(pos), place)))
                 {
                     let _ = l.set_block(h, pos, state, BlockUpdateFlags::CLIENTS);
                 }
@@ -127,9 +154,16 @@ pub fn mend<C: Cave>(h: &mut dyn ServerHost, l: LevelRef, piece: &Compound, [min
     }
 }
 
+/// A block state as text.
+fn written((name, properties): &Block) -> String {
+    let properties: Vec<_> = properties.iter().map(|(key, value)| format!("{key}={value}")).collect();
+    format!("{name}[{}]", properties.join(","))
+}
+
 struct Piece<C> {
     place: Place,
     bounds: BoundingBox,
+    outside: bool,
     keys: Keys,
     cave: PhantomData<C>,
 }
@@ -151,6 +185,7 @@ impl<C: Cave> StructurePiece for Piece<C> {
         let mut states = HashMap::new();
         let mut olds = HashMap::new();
         let (clip, own) = (context.chunk_box(), self.bounds);
+        let empty = |context: &mut dyn PieceContext, pos| context.block(pos).is_some_and(|state| context.is_air(state));
         let range = |i: usize| clip.min[i].max(own.min[i])..=clip.max[i].min(own.max[i]);
         for x in range(0) {
             for z in range(2) {
@@ -167,11 +202,13 @@ impl<C: Cave> StructurePiece for Piece<C> {
                         Old::Built => true,
                         Old::Rock => C::kind(tile) == Kind::Plain && !pale,
                         // Caves of the world open into this one wherever its rock carries nothing.
-                        Old::Air => C::kind(tile) == Kind::Air || cave.loose(local),
+                        Old::Air => self.outside || C::kind(tile) == Kind::Air || cave.loose(local),
+                        Old::Plant if self.outside => C::kind(tile) != Kind::Air,
                         Old::Plant => cave.loose(local),
                         Old::Fluid | Old::Heap => false,
                     };
-                    if stays {
+                    let foot = |way: Pos| self.place.world(std::array::from_fn(|i| local[i] - way[i]));
+                    if stays || self.outside && C::grows(tile).is_some_and(|way| empty(context, foot(way))) {
                         continue;
                     }
                     let deep = deep(pos);
@@ -180,6 +217,9 @@ impl<C: Cave> StructurePiece for Piece<C> {
                         context.state_with(self.keys[name], &properties)
                     });
                     context.set_block(pos, state);
+                    if let Some(saved) = C::saved(tile) {
+                        context.block_entity(pos, saved);
+                    }
                 }
             }
         }
@@ -188,6 +228,9 @@ impl<C: Cave> StructurePiece for Piece<C> {
 
     fn add_additional_save_data(&self, tag: &mut Compound) {
         self.place.save(tag);
+        if self.outside {
+            tag.insert(OUTSIDE.into(), Tag::Byte(1));
+        }
     }
 }
 

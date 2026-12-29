@@ -208,6 +208,65 @@
     ],
     "subtitle": "subtitles.deepwild.entity.moss_snail.death"
   },
+  "entity.crystal_sloth.brush": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.armadillo.brush",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_sloth.brush"
+  },
+  "entity.crystal_sloth.shed": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_cluster.break",
+        "type": "event",
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_sloth.shed"
+  },
+  "entity.crystal_sloth.eat": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.panda.eat",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_sloth.eat"
+  },
+  "entity.crystal_sloth.grow": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_sloth.grow"
+  },
+  "entity.crystal_sloth.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.panda.hurt",
+        "type": "event",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_sloth.hurt"
+  },
+  "entity.crystal_sloth.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.panda.death",
+        "type": "event",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_sloth.death"
+  },
   "block.horsetail.whistle": {
     "sounds": [
       {

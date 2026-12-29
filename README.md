@@ -65,7 +65,7 @@ Rod upgrades, a fishing minigame and a 33-species album<br>
 </td>
 <td width="50%" valign="top">
 <a href="mods/deepwild"><img src="docs/banners/deepwild.png" alt="Deepwild"></a><br>
-Ice caves and frost gardens, river halls full of ferns, giant mushrooms with walking Caplings, hot springs, the Icicle Lurker and the Vine Snatcher<br>
+Ice caves and frost gardens, river halls full of ferns, giant mushrooms with walking Caplings, crystal trees over a rainbow lake, hot springs, the Icicle Lurker and the Vine Snatcher<br>
 <code>tools/deepwild pack</code>
 </td>
 </tr>
@@ -225,6 +225,10 @@ names missing companions once, soon after you join a world.
 ![A player in the forager's outfit with a row of eight Caplings behind, under giant mushrooms](docs/deepwild-halls.webp)
 
 [A walk with the hat on](mods/deepwild#mushroom-halls) · Staged in a Mushroom Hall with Skyreach and ray tracing.
+
+![Violet, rose and honey crystal trees hanging over a lake with a ring of rainbow light on it](docs/deepwild-crystals.webp)
+
+[Noon at the lake](mods/deepwild#crystal-caves) · A naturally generated Crystal Cave with Skyreach and ray tracing.
 
 ![Two Springbacks at a pool of hot water in a cave, with horsetails of different heights](docs/deepwild-springs.webp)
 

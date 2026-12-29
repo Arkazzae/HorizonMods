@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "deepwild:honey_shard"
+  },
+  "result": {
+    "id": "deepwild:honey_crystal"
+  }
+}

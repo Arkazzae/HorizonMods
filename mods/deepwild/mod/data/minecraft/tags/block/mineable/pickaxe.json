@@ -12,6 +12,25 @@
     "deepwild:gizzard_stone",
     "deepwild:chitin",
     "deepwild:chitin_rib",
-    "deepwild:chitin_bricks"
+    "deepwild:chitin_bricks",
+    "deepwild:violet_crystal",
+    "deepwild:rose_crystal",
+    "deepwild:honey_crystal",
+    "deepwild:violet_crystal_log",
+    "deepwild:rose_crystal_log",
+    "deepwild:honey_crystal_log",
+    "deepwild:violet_crystal_cluster",
+    "deepwild:violet_crystal_bud",
+    "deepwild:violet_crystal_drops",
+    "deepwild:violet_crystal_spear",
+    "deepwild:rose_crystal_cluster",
+    "deepwild:rose_crystal_bud",
+    "deepwild:rose_crystal_drops",
+    "deepwild:rose_crystal_spear",
+    "deepwild:honey_crystal_cluster",
+    "deepwild:honey_crystal_bud",
+    "deepwild:honey_crystal_drops",
+    "deepwild:honey_crystal_spear",
+    "deepwild:sun_prism"
   ]
 }

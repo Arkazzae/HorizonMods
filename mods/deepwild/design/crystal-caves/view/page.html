@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kryształowe jaskinie</title>
+<style>
+html,body{margin:0;height:100%;background:#120f1c;overflow:hidden}
+body{display:flex;flex-direction:column;color:#efe5d2;font:16px/1.45 system-ui,sans-serif}
+.view{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.label{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:14px;text-shadow:0 1px 2px #000,0 0 6px #000}
+.clock{left:16px;top:12px;font:600 22px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.panel{background:#1b1826;border-top:2px solid #6d5f8f;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.about{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:48px}
+.about p{margin:0;flex:1 1 420px;min-width:0;max-width:85ch}
+.acts{flex-wrap:wrap;min-width:0}
+button{flex:none;font:600 14px/1 system-ui,sans-serif;color:#efe5d2;background:#332d48;border:0;border-bottom:2px solid #100e15;padding:0 14px;height:42px;cursor:pointer}
+button:hover{background:#453d60}
+button[aria-pressed=true]{background:#e27c92;color:#2b0914;border-color:#8c2b4e}
+.acts button{background:#b06a1c;color:#fff4da;border-color:#5b320a}
+.acts button:hover{background:#c67c28}
+.acts .slot{width:46px;padding:0;background:#8b8b8b;border:2px solid;border-color:#3b3b3b #f2f2f2 #f2f2f2 #3b3b3b;display:grid;place-items:center}
+.acts .slot:hover{background:#a5a5a5}
+.slot img{width:32px;height:32px;image-rendering:pixelated}
+.slot[aria-pressed=false] img{opacity:.28;filter:grayscale(1)}
+button:focus-visible{outline:2px solid #f8cd63;outline-offset:1px}
+</style>
+<div class="view"><canvas id="c" role="img" aria-label="Wielka jaskinia z jeziorem i kryształowymi drzewami, które rosną ze stropu. Przeciągnij, żeby obrócić widok, użyj kółka lub dwóch palców, żeby zbliżyć."></canvas></div>
+<noscript>Ten podgląd potrzebuje JavaScriptu.</noscript>
+<script>addEventListener('unhandledrejection', (e) => document.getElementById('c').replaceWith('Podgląd nie działa w tej przeglądarce: ' + e.reason.message));</script>
+<script>const DATA = /*DATA*/null;</script>
+<script>/*ENGINE*/</script>
+<script>/*MAIN*/</script>
+</html>

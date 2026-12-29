@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "deepwild:rose_shard"
+  },
+  "result": {
+    "id": "deepwild:rose_crystal"
+  }
+}

@@ -4,6 +4,7 @@ mod capling;
 mod cave;
 mod claims;
 mod companions;
+mod crystal;
 mod echo;
 mod flora;
 mod garden;
@@ -16,9 +17,11 @@ pub mod mob_rates;
 mod mobs;
 mod models;
 mod nbt;
+mod ore_sight;
 mod pill_bug;
 mod place;
 pub mod server_activity;
+mod sloth;
 mod snail;
 mod snatcher;
 mod springs;
@@ -45,7 +48,9 @@ impl Hooks for Deepwild {
         flora::register(r);
         garden::register(r);
         halls::register(r);
+        crystal::register(r);
         meals::register(r);
+        ore_sight::register(r);
         springs::register(r);
         warrens::register(r);
         for name in flora::ALL {
@@ -66,7 +71,7 @@ impl Hooks for Deepwild {
         r.register_feature_type("deep_freeze", vec![], freeze);
     }
     fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
-        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID].contains(&&*e.kind) || warrens::bug(&e.kind) {
+        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID].contains(&&*e.kind) || warrens::bug(&e.kind) {
             Flow::Cancel
         } else {
             Flow::Continue
@@ -79,6 +84,7 @@ impl Hooks for Deepwild {
         capling::join(e.entity, e.kind);
         pill_bug::join(e.entity, e.kind);
         warrens::join(e.entity, e.kind);
+        sloth::join(e.entity, e.kind);
         Flow::Continue
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
@@ -88,6 +94,7 @@ impl Hooks for Deepwild {
         capling::leave(e.entity);
         pill_bug::leave(e.entity);
         warrens::leave(e.entity);
+        sloth::leave(e.entity);
     }
     fn projectile_impact(&self, h: &mut dyn ServerHost, e: &mut ProjectileImpactEvent<'_>) -> Flow {
         lurker::impact(h, e);
@@ -100,6 +107,7 @@ impl Hooks for Deepwild {
         capling::drops(h, e);
         pill_bug::drops(h, e);
         warrens::drops(h, e);
+        sloth::drops(h, e);
         Flow::Continue
     }
     fn living_experience_drop(&self, _: &mut dyn ServerHost, e: &mut LivingExperienceDropEvent<'_>) -> Flow {
@@ -116,6 +124,7 @@ impl Hooks for Deepwild {
             .or_else(|| snail::interact(h, e))
             .or_else(|| pill_bug::interact(h, e))
             .or_else(|| warrens::interact(h, e))
+            .or_else(|| sloth::interact(h, e))
     }
     fn add_pack_finders(&self, _: HostSide<'_>, e: &mut AddPackFindersEvent<'_>) {
         halls::solid::offer(e.packs);
@@ -161,6 +170,7 @@ impl Hooks for Deepwild {
         mob_models::client_tick(host);
         snatcher::swallow::client_tick(host);
         halls::spores::client_tick(host);
+        ore_sight::client_tick(host);
         companions::tick(host, ID)
     }
     fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
@@ -189,7 +199,11 @@ impl Hooks for Deepwild {
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
         halls::spores::reset();
-        snatcher::swallow::reset()
+        snatcher::swallow::reset();
+        ore_sight::reset()
+    }
+    fn render_level_stage(&self, _: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
+        ore_sight::draw(e)
     }
     fn chunk_load(&self, _: &mut dyn ServerHost, e: &mut ChunkLoadEvent<'_>) {
         claims::loaded(e)
@@ -208,6 +222,7 @@ impl Hooks for Deepwild {
             capling::tick(h, e.level);
             pill_bug::tick(h, e.level);
             warrens::tick(h, e.level);
+            sloth::tick(h, e.level);
             block_timers::tick(h, e.level, |state| flora::advance(state).or_else(|| warrens::advance(state)));
         }
     }
@@ -240,7 +255,7 @@ impl Hooks for Deepwild {
         if e.kind == lurker::ID && e.source.damage_type == "minecraft:fall" {
             return Flow::Cancel;
         }
-        if springs::soft_landing(e) {
+        if springs::soft_landing(e) || sloth::unharmed(e) {
             return Flow::Cancel;
         }
         meals::damage(e);
@@ -293,6 +308,7 @@ impl Hooks for Deepwild {
         capling::clear();
         pill_bug::clear();
         warrens::clear();
+        sloth::clear();
         meals::clear(None)
     }
 }

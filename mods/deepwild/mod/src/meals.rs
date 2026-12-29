@@ -1,4 +1,4 @@
-use crate::mobs;
+use crate::{mobs, ore_sight};
 use mod_api::*;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
@@ -60,6 +60,12 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) {
         "foodandfestivities:sour_jelly" => (ACIDPROOF, 600),
         "foodandfestivities:stuffed_cap" => {
             light_up(h);
+            return;
+        }
+        "foodandfestivities:geode_cookie" => {
+            if let Some(p) = h.players().acting_player() {
+                ore_sight::give(h, p);
+            }
             return;
         }
         _ => return,

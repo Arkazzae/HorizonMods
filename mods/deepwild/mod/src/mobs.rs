@@ -1,4 +1,4 @@
-//! What the mobs of the biomes below the ground share.
+//! What the mobs of the caves share.
 use crate::{Pos, meals, mob_models, mob_rates::Rates};
 use mod_api::*;
 use std::borrow::Borrow;
@@ -106,6 +106,8 @@ pub struct Settler {
     /// So many of them live within this distance.
     pub apart: f64,
     pub most: usize,
+    /// How far above the players it settles.
+    pub above: i32,
 }
 
 /// Looks for a place in its biome around the players but out of their sight, never loading a chunk.
@@ -153,7 +155,7 @@ fn place(
                 continue;
             }
             let mut floor = None;
-            for y in base - 12..=base + 12 {
+            for y in base - 12..=base + settler.above {
                 if free(h, l, [x, y, z]) {
                     floor = floor.or(Some(y));
                     continue;

@@ -166,8 +166,11 @@ export function clip(rig, loop, keys) {
  * from {@link clip}. `options` are parts that can be taken off, `{ name: [bones] }`. `code` and `assets` are the folders
  * for the Rust file and for the textures and clips, and `source` is named in the Rust file.
  */
-/** `scale` is the size of the whole mob in the game, `pace` the blocks a second at which its walk goes as it was drawn. */
-export function save({ id, rig, skins, clips, code, assets, source, options = {}, scale = 1, pace = 2 }) {
+/**
+ * `scale` is the size of the whole mob in the game, `pace` the blocks a second at which its walk goes as it was drawn, and
+ * `lift` how many blocks the model is raised, for a mob that hangs.
+ */
+export function save({ id, rig, skins, clips, code, assets, source, options = {}, scale = 1, pace = 2, lift = 0 }) {
   const sheet = new Sheet();
   const glow = new Sheet();
   const twins = new Map();
@@ -213,7 +216,7 @@ export function save({ id, rig, skins, clips, code, assets, source, options = {}
     'use super::*;',
     `pub static ${id.toUpperCase()}: Model = Model {`,
     `    id: "${id}",`,
-    `    scale: ${number(scale)}, lift: 0.0, pace: ${number(pace)},`,
+    `    scale: ${number(scale)}, lift: ${number(lift)}, pace: ${number(pace)},`,
     `    atlas: [${sheet.size.join(', ')}], glow_atlas: ${glow.tiles.length ? `Some([${glow.size.join(', ')}])` : 'None'},`,
     `    skins: &${JSON.stringify(names)}, quads: ${quads},`,
     `    options: &[${choices.join(', ')}],`,

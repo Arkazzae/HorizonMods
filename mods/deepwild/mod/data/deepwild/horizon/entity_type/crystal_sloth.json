@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.9,
+  "height": 1.3,
+  "attributes": {
+    "minecraft:max_health": 16,
+    "minecraft:movement_speed": 0.05,
+    "minecraft:follow_range": 10,
+    "minecraft:knockback_resistance": 1.0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.crystal_sloth.hurt",
+    "death": "deepwild:entity.crystal_sloth.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.4,
+  "allowed_in_peaceful": true
+}

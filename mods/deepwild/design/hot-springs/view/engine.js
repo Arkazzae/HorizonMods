@@ -83,12 +83,12 @@ const SIDES = [[1, 1, 0, 2], [1, 0, 0, 2], [0, 1, 2, 1], [0, 0, 2, 1], [2, 1, 0,
 const STRIDE = 16;
 
 class Stage {
-  constructor(canvas) {
+  constructor(canvas, frag = FRAG) {
     const gl = (this.gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true, alpha: false }));
     if (!gl) throw Error('no WebGL2');
     this.canvas = canvas;
     const program = (this.program = gl.createProgram());
-    for (const [kind, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+    for (const [kind, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]]) {
       const s = gl.createShader(kind);
       gl.shaderSource(s, text);
       gl.compileShader(s);
@@ -98,7 +98,7 @@ class Stage {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    this.at = Object.fromEntries(['view', 'lens', 'bones', 'time', 'kind', 'base', 'shine', 'ambient', 'fog', 'far', 'mark', 'loop', 'heart'].map((n) => [n, gl.getUniformLocation(program, n)]));
+    this.at = Object.fromEntries(Array.from({ length: gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) }, (_, i) => gl.getActiveUniform(program, i).name.replace('[0]', '')).map((n) => [n, gl.getUniformLocation(program, n)]));
     gl.uniform1i(this.at.shine, 1);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -160,10 +160,10 @@ class Stage {
     gl.uniform2fv(this.at.loop, loop);
     gl.uniform4fv(this.at.heart, heart);
   }
-  draw(mesh, kind, base, { shine, bones, add = false, ambient } = {}) {
+  draw(mesh, kind, base, { shine, bones, add = false, ambient, mark = 0, power = 1 } = {}) {
     const { gl } = this;
     gl.uniform1i(this.at.kind, kind);
-    gl.uniform3fv(this.at.mark, [add ? 0 : 1, 0, 0]);
+    gl.uniform3fv(this.at.mark, [add ? 0 : 1, mark, power]);
     if (ambient) gl.uniform3fv(this.at.ambient, ambient);
     gl.uniformMatrix4fv(this.at.bones, false, bones ?? this.still);
     gl.activeTexture(gl.TEXTURE1);

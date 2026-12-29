@@ -6,9 +6,10 @@ Caves, home to the Vine Snatcher and the Moss Snail. **Mushroom Halls** lie
 under dark forests, with dancing Caplings and mold that grows in the dark.
 **Hot Springs** are warm caves under snowy land, with a geyser below a
 chimney that is open to the sky. **Brood Warrens** are a nest of bugs as deep
-as the Deep Dark, with lakes of acid and a mother asleep among her eggs.
-Install Deepwild on the **host and all players**. It works on its own.
-Explore new terrain to see the changes.
+as the Deep Dark, with lakes of acid and a mother asleep among her eggs. In
+**Crystal Caves**, trees of clear crystal hang from the roof over a lake, and at
+noon a prism turns the sun into a rainbow. Install Deepwild on the **host and
+all players**. It works on its own. Explore new terrain to see the changes.
 
 ![A Frost Garden lit by lamps in the ice](../../docs/deepwild.webp)
 
@@ -332,6 +333,63 @@ furnace. The dishes need the kitchen from
 | Black Pasta | For 2 min, whoever hits you gets a cloud of ink in the face. It slows them down, and mobs lose sight of you. |
 | Eggs with Chanterelles | No effect, but very filling. |
 
+## Crystal Caves
+
+![Violet, rose and honey crystal trees hanging over a lake with a ring of rainbow light on it](../../docs/deepwild-crystals.webp)
+
+*Noon at the lake.* The hall is as the game generated it, near
+(−240, −4, −234) on seed `77`. The screenshot uses [Skyreach](../skyreach)
+with ray tracing, 10% brightness and no night vision.
+
+Trees of clear crystal hang upside down from the roof over an underground
+lake. The hall is violet on one side and honey on the other, with a great
+rose tree over the middle. Nothing here attacks you. Halls generate in new
+chunks under dripstone caves. A narrow shaft leads up to the surface, and
+the crystals on its walls glow at night. With cheats enabled, use
+`/locate structure deepwild:crystal_caves`.
+
+### The sun prism
+
+A prism sits in a cloud of the great tree, right below the shaft. In clear
+weather the sun looks down the shaft around noon. With
+[Skyreach](../skyreach) the prism then lays a rainbow on the lake and small
+ones on the walls. It lasts a little over two minutes.
+
+Craft a prism from a violet, a rose and a honey crystal in a row with a
+diamond below the middle one. It works anywhere with open sky above it, and
+walls stop its light. Without Skyreach it is a lamp.
+
+### Crystals
+
+| Block | What it gives |
+| --- | --- |
+| Violet, Rose and Honey Crystal | 2–3 shards, up to four with Fortune. Silk Touch takes the block. Four shards make one again. Sometimes drops a sapling. |
+| Crystal Drops, Clusters, Spears and Buds | 1–4 shards, more with Fortune. |
+| Crystal Logs | Building blocks. |
+| Crystal Saplings | Plant them under a roof. They grow downwards into a tree 8–17 blocks long if there is room, or at once with some bone meal. |
+
+You can see through the crystals. Three big ones on the shore grew around
+something: diamond ore, an old skeleton, and barrels with a block of gold.
+
+### Crystal Sloth
+
+![A Crystal Sloth under a honey tree waves at a player dressed as a sloth](../../docs/wardrobe-sloth.webp)
+
+*An old friend.* We staged this meeting in the same hall and took down a few
+crystals in front of the camera. The outfit comes from [Wardrobe](../wardrobe).
+
+It hangs under the trees, eats crystals and is never in a hurry. The crystals
+on its back have the colour of what it ate.
+
+- Brush it for 2–3 shards. After five minutes new ones grow, once it has
+  eaten.
+- Feed it a shard of another colour to change the colour of its back.
+- Wear the whole [sloth outfit](../wardrobe#sloth-outfit) and it waves at you.
+
+The shards also go into the Geode Cookie of
+[Food & Festivities](../foodandfestivities). It lets you see ores through
+walls for ten seconds, up to 12 blocks away.
+
 ## Hot Springs
 
 ![Two Springbacks at a pool of turquoise water, with horsetails of different heights on the shore](../../docs/deepwild-springs.webp)
@@ -499,6 +557,10 @@ spectator mode.
 Brood Warrens has [design notes](design/brood-warrens) too. To see the hall
 from the pictures, create a world with seed `318692349366415` and go to
 `-1237 -36 3062` in spectator mode.
+
+Crystal Caves has [design notes](design/crystal-caves) as well. To see the hall
+from the pictures, create a world with seed `77`, use `/time set noon` and go
+to `-219 -5 -206` in spectator mode. Look north-west.
 
 For a controlled check, use `/give @s deepwild:echo_ice` and place it on
 a thick stone wall. Leave one solid layer behind the ice. Compare a 2 × 2 × 2

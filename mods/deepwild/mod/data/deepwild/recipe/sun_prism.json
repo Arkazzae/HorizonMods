@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "VRH",
+    " D "
+  ],
+  "key": {
+    "V": "deepwild:violet_crystal",
+    "R": "deepwild:rose_crystal",
+    "H": "deepwild:honey_crystal",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "deepwild:sun_prism"
+  }
+}

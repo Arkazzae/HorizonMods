@@ -13,6 +13,7 @@ const SETTLER: Settler = Settler {
     size: [0.9, 0.95],
     apart: 14.,
     most: 1,
+    above: 12,
 };
 /// Followed by the game time at which the mushrooms are back.
 const BARE: &str = "deepwild_bare_";

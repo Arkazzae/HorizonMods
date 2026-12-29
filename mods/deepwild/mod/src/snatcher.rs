@@ -21,6 +21,7 @@ const SETTLER: Settler = Settler {
     size: [1.2, 3.],
     apart: 20.,
     most: 1,
+    above: 12,
 };
 /// Open blocks under a ceiling from which the vines still reach a player.
 const LOW: std::ops::RangeInclusive<i32> = 5..=7;
