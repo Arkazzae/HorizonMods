@@ -60,7 +60,7 @@ fn arrows(draw: &mut dyn DrawContext, x: f32, y: f32, rising: bool, vertical: bo
 }
 
 fn bar(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32, time: f32) {
-    let critical = b.warmth <= 0.25;
+    let critical = b.critical();
     let dark = 0xb810131c;
     let edge = if !critical {
         dark
@@ -115,7 +115,7 @@ fn bar(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32, time: f32) {
 }
 
 fn thermometer(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32, time: f32) {
-    let critical = b.warmth <= 0.25;
+    let critical = b.critical();
     let outline = if critical && time % 0.8 < 0.4 {
         0xffff6a58
     } else {
@@ -198,7 +198,7 @@ fn bars(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32) {
         "weatherfront:exposure/snowflake"
     };
     draw.sprite(icon, [0., 0., 11., 11.], [x + 3., y + 3., 11., 11.], None);
-    let color = if b.warmth <= 0.25 {
+    let color = if b.critical() {
         0xffff6558
     } else if b.warmth < 0.5 {
         0xff94d8ff

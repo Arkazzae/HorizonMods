@@ -1,4 +1,6 @@
 use super::{PlayerRef, REPORT, ServerHost};
+use crate::achievements::earn;
+use crate::weather::Climate;
 use mod_api::{LivingEntityUseItemFinishEvent, Tag};
 
 const REGULAR: &str = "weatherfront:pierogi";
@@ -46,7 +48,8 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) ->
         p.set_item_cooldown(h, start, ticks);
         return Some(());
     }
-    let (dish, hot) = if let Some(dish) = meal.strip_prefix("flask_") {
+    let flask = meal.strip_prefix("flask_");
+    let (dish, hot) = if let Some(dish) = flask {
         let Tag::Compound(data) = e
             .stack
             .components()?
@@ -63,9 +66,22 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) ->
         (meal, true)
     };
     let delta = warmth(dish, hot)?;
+    if flask.is_some() && hot && delta > 0. && freezes(h, p) {
+        earn(h, p, "weatherfront:soup");
+    }
     let mut report = REPORT.get_existing(h, p.uuid()).ok()?.unwrap_or_default();
     report.body.warmth = (report.body.warmth + delta).clamp(0., 1.);
     REPORT.set(h, p.uuid(), report).ok()
+}
+
+/// Whether the player stands in a cold biome.
+fn freezes(h: &dyn ServerHost, p: PlayerRef) -> bool {
+    let climate = || {
+        let entity = p.entity();
+        let eye = entity.eye_position(h)?.map(|n| n.floor() as i32);
+        Some(crate::conditions(h, entity.level(h)?, eye, 0)?.1)
+    };
+    climate() == Some(Climate::Cold)
 }
 
 #[test]

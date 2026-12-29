@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{client_config,companions,server_activity}.rs mods/weatherfront/mod/src/
+cp shared/{achievements,client_config,companions,server_activity}.rs mods/weatherfront/mod/src/
+node shared/achievements/write.mjs weatherfront
 src=$repo/mods/weatherfront/mod
 case ${1:-pack} in
   test)

@@ -1,3 +1,4 @@
+mod deeds;
 mod ground;
 mod layers;
 pub mod meals;
@@ -46,7 +47,13 @@ pub fn local_settings(host: &dyn ClientHost) {
     );
 }
 
+/// The player left the world.
+pub fn left(player: u128) {
+    deeds::forget(player);
+}
+
 pub fn stop() {
+    deeds::stop();
     DOWN.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clear();
@@ -126,16 +133,18 @@ pub fn report(host: &mut dyn ClientHost) -> Option<Report> {
 
 fn step(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, tick: i64, rules: u8) {
     let entity = player.entity();
+    let holder = player.uuid();
     if entity.is_alive(host) != Some(true) {
+        deeds::forget(holder);
         return;
     }
-    let holder = player.uuid();
     let Ok(previous) = REPORT.get_existing(host, holder) else {
         return;
     };
     let mut current = previous.unwrap_or_default();
     current.physical_snow = rules & PHYSICAL != 0;
     if player.is_spectator(host) != Some(false) {
+        deeds::forget(holder);
         current.body = Body::default();
         if previous != Some(current) {
             let _ = REPORT.set(host, holder, current);
@@ -166,6 +175,7 @@ fn step(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, tick: i64
         current.body.helped_up();
     }
     current.body.step(conditions);
+    deeds::step(host, player, current.body, conditions);
     if previous != Some(current) && REPORT.set(host, holder, current).is_err() {
         return;
     }

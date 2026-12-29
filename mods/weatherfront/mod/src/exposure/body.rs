@@ -13,9 +13,17 @@ pub struct Protection {
     boots: u8,
 }
 
+/// The most that clothes keep of the heat, in percent.
+const WARMEST: u8 = 65;
+
 impl Protection {
+    /// Whether no other clothes are warmer.
+    pub fn warmest(self) -> bool {
+        self.insulation >= WARMEST
+    }
+
     pub fn layer(&mut self, warmth: u8, water: u8, boots: bool) {
-        self.insulation = self.insulation.saturating_add(warmth).min(65);
+        self.insulation = self.insulation.saturating_add(warmth).min(WARMEST);
         self.precipitation = self.precipitation.saturating_add(water).min(60);
         if boots {
             self.boots = water.min(60);
@@ -60,6 +68,11 @@ impl Default for Body {
 impl Body {
     pub fn drops(self) -> usize {
         (self.wetness * 3.).ceil() as usize
+    }
+
+    /// The gauge is red.
+    pub fn critical(self) -> bool {
+        self.warmth <= 0.25
     }
 
     pub fn changing(self) -> bool {
@@ -332,7 +345,10 @@ mod tests {
             warming: false,
         };
         let mut clothing = Protection::default();
-        clothing.layer(65, 60, false);
+        clothing.layer(64, 60, false);
+        assert!(!clothing.warmest());
+        clothing.layer(1, 0, false);
+        assert!(clothing.warmest());
         let cold = Conditions {
             cold: true,
             ..Default::default()

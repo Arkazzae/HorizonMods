@@ -1,3 +1,4 @@
+mod achievements;
 mod air;
 mod client_config;
 mod companions;
@@ -10,8 +11,8 @@ pub use snow::changed_sections;
 
 use mod_api::{
     BiomePrecipitation, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent,
-    ClientTickPostEvent, FogType, Hooks, ItemTooltipEvent, Registrar, RegistrationContext,
-    RenderFogEvent, SettingSpec, ShaderParamsEvent,
+    ClientTickPostEvent, DataPackFilesEvent, FogType, Hooks, ItemTooltipEvent, Registrar,
+    RegistrationContext, RenderFogEvent, ServerHost, SettingSpec, ShaderParamsEvent,
 };
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use weather::{Climate, Weather};
@@ -88,6 +89,9 @@ fn settings() -> Vec<SettingSpec> {
 
 #[mod_api::horizon_mod]
 impl Hooks for Weatherfront {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
         let snow = registrar.block_key("minecraft:snow");
         registrar.block_part(snow, PlacedSnow);
@@ -149,6 +153,14 @@ impl Hooks for Weatherfront {
         if let mod_api::HostSide::Server(host) = host {
             server::tick(host, event.level);
         }
+    }
+
+    fn player_logged_out(
+        &self,
+        _: &mut dyn ServerHost,
+        event: &mut mod_api::PlayerLoggedOutEvent<'_>,
+    ) {
+        server::left(event.player);
     }
 
     fn server_stopped(&self, _: &mut dyn mod_api::ServerHost, _: &mut mod_api::ServerStoppedEvent) {
