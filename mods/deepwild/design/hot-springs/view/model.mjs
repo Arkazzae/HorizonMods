@@ -30,6 +30,9 @@ export function readModel(id, dir) {
   const clips = Object.fromEntries(
     [...rust.matchAll(/Clip \{ name: "([^"]+)"/g)].map(([, name]) => [name, JSON.parse(file(`neoforge/animations/entity/${id}/${name}.json`))]),
   );
+  // A clip counts height downwards, the preview upwards.
+  for (const { animations } of Object.values(clips))
+    for (const { target, keyframes } of animations) if (target === 'position') for (const k of keyframes) k.target[1] = 0 - k.target[1];
   const glows = rust.match(/glow_atlas: Some\((\[.*?\])\)/);
   return {
     id,

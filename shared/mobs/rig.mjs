@@ -141,7 +141,10 @@ const place = (u, v, s, from, to) => {
   return s < 4 ? [s === 2 ? to[0] : from[0], y, from[2] + u + 0.5] : [from[0] + u + 0.5, y, s === 4 ? to[2] : from[2]];
 };
 
-/** Keyframes for a clip: `keys` are `[seconds, { turn, size, move }]`, each with a vector for every bone it moves. */
+/**
+ * Keyframes for a clip: `keys` are `[seconds, { turn, size, move }]`, each with a vector for every bone it moves. Up is
+ * positive in `move`, as in the model. The game counts it downwards in a clip, so the file has the other sign.
+ */
 export function clip(rig, loop, keys) {
   const animations = [];
   for (const [target, kind] of [['rotation', 'turn'], ['scale', 'size'], ['position', 'move']])
@@ -149,7 +152,11 @@ export function clip(rig, loop, keys) {
       animations.push({
         bone,
         target,
-        keyframes: keys.map(([timestamp, p]) => ({ timestamp, target: p[kind][bone].map((v) => +v.toFixed(3)), interpolation: 'linear' })),
+        keyframes: keys.map(([timestamp, p]) => ({
+          timestamp,
+          target: p[kind][bone].map((v, i) => +(kind === 'move' && i === 1 ? 0 - v : v).toFixed(3)),
+          interpolation: 'linear',
+        })),
       });
   return { length: keys.at(-1)[0], loop, animations };
 }
