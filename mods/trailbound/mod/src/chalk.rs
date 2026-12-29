@@ -1,5 +1,6 @@
 //! Draw on the clicked support, without placing a block in the adjacent cell.
 //! Coordinates, dimension and revision belong to the server's edit session.
+use crate::achievements::earn;
 use crate::stroke::Style;
 use crate::{Deed, MOD_ID, Pos, distance, editor, lock, ours, queue, say, sound, symbols::MASKS};
 use mod_api::*;
@@ -306,6 +307,74 @@ static MARKS: AttachmentType<Vec<Mark>> = AttachmentType {
         },
     }),
 };
+/// Who drew each mark first: the block, the face and the player.
+static AUTHORS: AttachmentType<Vec<(Pos, u8, u128)>> = AttachmentType {
+    namespace: MOD_ID,
+    name: "chalk_authors",
+    copy_on_death: false,
+    sync: false,
+    default: Vec::new,
+    codec: Some(AttachmentCodec {
+        encode: |all| {
+            let mut bytes = Vec::new();
+            for (pos, face, who) in all {
+                bytes.extend(pos.iter().flat_map(|n| n.to_le_bytes()));
+                bytes.push(*face);
+                bytes.extend(who.to_le_bytes());
+            }
+            Ok(Compound::from([("v1".into(), Tag::ByteArray(bytes))]))
+        },
+        decode: |data| {
+            let Some(Tag::ByteArray(bytes)) = data.get(&"v1".into()) else {
+                return Err(AttachmentError::Decode);
+            };
+            let n = |b: &[u8; 29], i: usize| i32::from_le_bytes(b[i..i + 4].try_into().unwrap());
+            let (all, rest) = bytes.as_chunks::<29>();
+            if !rest.is_empty() {
+                return Err(AttachmentError::Decode);
+            }
+            Ok(all
+                .iter()
+                .map(|b| {
+                    let who = u128::from_le_bytes(b[13..].try_into().unwrap());
+                    ([n(b, 0), n(b, 4), n(b, 8)], b[12], who)
+                })
+                .collect())
+        },
+    }),
+};
+/// Remembers who began a drawing. Marks that are gone lose their entry.
+fn drawn(h: &mut dyn ServerHost, p: PlayerRef, site: &Surface, old: Option<&Page>, page: &Page) {
+    earn(h, p, "trailbound:chalk");
+    let holder = site.holder();
+    let Ok(authors) = AUTHORS.get_existing(h, holder) else {
+        return;
+    };
+    let mut authors = authors.unwrap_or_default();
+    if let Some(old) = old {
+        let begun = |a: &(Pos, u8, u128)| (a.0, a.1) == (site.pos, site.face) && a.2 != p.uuid();
+        if adds_to(old, page) && authors.iter().any(begun) {
+            earn(h, p, "trailbound:together");
+        }
+        return;
+    }
+    let Ok(Some(marks)) = MARKS.get_existing(h, holder) else {
+        return;
+    };
+    authors.retain(|&(pos, face, _)| {
+        (pos, face) != (site.pos, site.face)
+            && marks
+                .iter()
+                .any(|m| (m.site.pos, m.site.face) == (pos, face))
+    });
+    authors.push((site.pos, site.face, p.uuid()));
+    let _ = AUTHORS.set(h, holder, authors);
+}
+/// New strokes next to something that stays.
+fn adds_to(old: &Page, new: &Page) -> bool {
+    let mut pairs = old.pixels.iter().zip(&new.pixels);
+    pairs.clone().any(|(a, b)| a == b && *a > 0) && pairs.any(|(a, b)| a != b && *b > 0)
+}
 fn surface_turn(kind: u8, yaw: f32) -> u8 {
     let quarter = ((yaw / 90.).round() as i32).rem_euclid(4) as u8;
     match kind {
@@ -441,7 +510,8 @@ fn commit(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, site: Surface, mut 
         return;
     };
     let mut all = old.unwrap_or_default();
-    all.retain(|m| m.site != site);
+    let old = all.extract_if(.., |m| m.site == site).last();
+    let old = old.map(|m| m.page);
     let at = site.center();
     page.serial = 0;
     if page.pixels.iter().any(|v| *v > 0) {
@@ -449,9 +519,15 @@ fn commit(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, site: Surface, mut 
             say(h, p, "full", vec![]);
             return;
         }
-        all.push(Mark { site, page });
+        all.push(Mark {
+            site: site.clone(),
+            page: page.clone(),
+        });
     }
     if store(h, holder, all) {
+        if page.pixels.iter().any(|v| *v > 0) {
+            drawn(h, p, &site, old.as_ref(), &page);
+        }
         refresh_sites(h, l);
         sound(h, l, at, "minecraft:item.book.page_turn")
     } else {
@@ -898,6 +974,18 @@ mod tests {
         assert_eq!(edit_changed(&page, Some(&old), &[4]), Some(true));
         assert_eq!(edit_changed(&page, None, &[4]), Some(false));
     }
+    #[test]
+    fn joining_in_needs_new_strokes_next_to_old_ones() {
+        let mut old = Page::blank(0, 1);
+        old.pixels[0] = 1;
+        let mut new = old.clone();
+        assert!(!adds_to(&old, &new));
+        new.pixels[5] = 2;
+        assert!(adds_to(&old, &new));
+        new.pixels[0] = 0;
+        assert!(!adds_to(&old, &new), "a new drawing in its place");
+    }
+
     #[test]
     fn cycles_rotates_and_rejects_bad_pixels() {
         for kind in 0..=5 {

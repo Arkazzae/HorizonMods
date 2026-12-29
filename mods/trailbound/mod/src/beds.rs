@@ -2,6 +2,7 @@
 use super::{Deed, lock, queue, say, sound};
 use crate::{
     MOD_ID,
+    achievements::earn,
     bag::{self, Bag, Claim, Point},
 };
 use mod_api::*;
@@ -429,6 +430,19 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, here: &[PlayerRef]) {
         remove(host, level, old, pos, true);
         if old.head {
             gone(host, level, pos);
+        }
+    }
+}
+
+/// The night passed. Whoever sleeps in a bag at this moment slept through it.
+pub fn morning(host: &mut dyn ServerHost, dimension: &str) {
+    let Some(level) = host.level(dimension) else {
+        return;
+    };
+    for player in level.online_players(host).unwrap_or_default() {
+        let bed = LivingRef::new(player.entity()).sleeping_pos(host);
+        if bed.is_some_and(|pos| at(host, level, pos).is_some()) {
+            earn(host, player, "trailbound:sleep");
         }
     }
 }

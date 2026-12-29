@@ -1,5 +1,6 @@
 //! Shared travel, safe landing and payment for both kinds of crystal.
 mod book;
+use crate::achievements::{earn, step};
 use crate::landing::{is_air, landing_offset};
 use crate::server_activity::{CRYSTAL as CHARGING, fallen, mark};
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
@@ -293,6 +294,9 @@ pub fn activate(
         {
             sound(h, l, center, "minecraft:block.amethyst_block.chime");
             say(h, p, "linked", feedback);
+            for n in 1..=book.signs.len().min(10) {
+                step(h, p, "trailbound:ten", &n.to_string());
+            }
         } else {
             say(h, p, "unavailable", vec![]);
         }
@@ -479,9 +483,11 @@ impl Return {
             let theirs = Text::literal(other.name(h).unwrap_or_default());
             let mine = Text::literal(p.name(h).unwrap_or_default());
             say(h, p, "meeting_arrival", vec![theirs]);
+            earn(h, p, "trailbound:visit");
             say(h, other, "meeting_visitor", vec![mine]);
         } else if let Destination::Sign(at) = &self.target {
             say(h, p, "returned", vec![at.name()]);
+            earn(h, p, "trailbound:return");
         }
         Ok(true)
     }

@@ -2,13 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{landing,server_activity}.rs mods/trailbound/mod/src/
+cp shared/{achievements,landing,server_activity}.rs mods/trailbound/mod/src/
 cd mods/trailbound
 case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/trailbound [test|pack]" >&2; exit 2 ;;
 esac
 python3 design/build.py
+node ../../shared/achievements/write.mjs trailbound
 cd mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/trailbound.hmod

@@ -1,5 +1,5 @@
 //! Item-backed menus use the same transaction for the pack and its contents.
-use crate::{MOD_ID, lock, ours, say, sound};
+use crate::{MOD_ID, achievements::earn, lock, ours, say, sound};
 use mod_api::*;
 use std::sync::{Arc, Mutex};
 pub(crate) mod ground;
@@ -524,6 +524,14 @@ pub fn refresh(host: &mut dyn ServerHost, p: PlayerRef) {
         .map_or(0, |i| i as u8 + 1);
     if LOOK.get_existing(host, h).ok().flatten().unwrap_or(0) != n {
         let _ = LOOK.set(host, h, n);
+        welcome(host, p);
+    }
+}
+
+/// Also for players who wore one before this achievement existed.
+pub fn welcome(host: &mut dyn ServerHost, p: PlayerRef) {
+    if worn(host, Holder::Player(p.uuid())).is_some() {
+        earn(host, p, "trailbound:pack");
     }
 }
 static DISPLAY: Mutex<Vec<(u32, Pack, bool)>> = Mutex::new(Vec::new());

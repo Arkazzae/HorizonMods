@@ -1,4 +1,5 @@
 //! Trailbound for Horizon 26.4.1.
+mod achievements;
 mod bag;
 mod beds;
 mod chalk;
@@ -137,6 +138,9 @@ impl BlockPart for Milestone {
 struct Trailbound;
 #[mod_api::horizon_mod]
 impl Hooks for Trailbound {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         beds::register(r);
         packs::register(r);
@@ -276,8 +280,17 @@ impl Hooks for Trailbound {
     fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         if let Some(p) = h.player(e.player) {
             beds::joined(h, p);
-            packs::refresh(h, p)
+            packs::refresh(h, p);
+            packs::welcome(h, p)
         }
+    }
+    fn sleep_finished_time(
+        &self,
+        h: &mut dyn ServerHost,
+        e: &mut SleepFinishedTimeEvent<'_>,
+    ) -> Flow {
+        beds::morning(h, e.dimension);
+        Flow::Continue
     }
     fn player_logged_out(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         lock(&ACTIONS).retain(|(who, _)| *who != e.player);
