@@ -1,5 +1,9 @@
+use super::larder::{self, Larder};
 use super::{ID, Recipe, generated::RECIPES};
 use mod_api::*;
+use std::collections::HashMap;
+
+pub const FUEL: &[&str] = &["minecraft:coal", "minecraft:charcoal"];
 
 pub struct Bench(pub &'static str);
 
@@ -26,7 +30,12 @@ impl Bench {
         let key = *host.menu_keys().get(usize::try_from(index).ok()?)?;
         let title = Text::translate(format!("block.{ID}.{}", self.0), vec![]);
         let data = pos.into_iter().flat_map(i32::to_le_bytes).collect();
-        let _ = player.open_mod_menu(host, key, title, data, Some(pos), MenuReplace::CloseFirst);
+        let opened =
+            player.open_mod_menu(host, key, title, data, Some(pos), MenuReplace::CloseFirst);
+        if let (Ok(Some(_)), Some(level)) = (opened, player.entity().level(host)) {
+            let around = larder::look(host, level, pos);
+            larder::send(host, player, around);
+        }
         Some(InteractionResult::SuccessServer)
     }
 }
@@ -86,48 +95,86 @@ pub fn stack(host: &dyn Host, id: &str) -> Option<ItemStack> {
     }
     Some(stack)
 }
-fn matches(host: &dyn Host, s: &ItemStack, id: &str) -> bool {
-    let name = s.item().id(host).to_string();
-    if let Some(expected) = potion(id) {
-        if name != "minecraft:potion" {
-            return false;
-        }
-        let Some(Tag::Compound(data)) = s
-            .components()
-            .and_then(|c| c.as_nbt().get(&"minecraft:potion_contents".into()))
-        else {
-            return false;
-        };
-        let Some(Tag::String(actual)) = data.get(&"potion".into()) else {
-            return false;
-        };
-        let actual = actual.to_string_lossy();
-        return actual == expected
-            || (expected == "minecraft:fire_resistance"
-                && actual == "minecraft:long_fire_resistance");
+/// The name of a stack in the recipes. They tell some potions apart.
+pub fn known_as(host: &dyn Host, stack: &ItemStack) -> String {
+    let name = stack.item().id(host).to_string();
+    if name != "minecraft:potion" {
+        return name;
     }
-    name == id
+    let potion = stack
+        .components()
+        .and_then(|c| c.as_nbt().get(&"minecraft:potion_contents".into()))
+        .and_then(|data| match data {
+            Tag::Compound(data) => data.get(&"potion".into()),
+            _ => None,
+        });
+    let Some(Tag::String(potion)) = potion else {
+        return name;
+    };
+    match &*potion.to_string_lossy() {
+        "minecraft:water" => "minecraft:water_bottle".into(),
+        "minecraft:fire_resistance" | "minecraft:long_fire_resistance" => {
+            "minecraft:fire_resistance".into()
+        }
+        _ => name,
+    }
 }
 type Inventory = Vec<Option<ItemStack>>;
 
-fn take(host: &dyn Host, slots: &mut Inventory, ids: &[&str]) -> Option<ItemStack> {
-    for id in ids {
-        let Some(slot) = slots
-            .iter_mut()
-            .find(|s| s.as_ref().is_some_and(|s| matches(host, s, id)))
-        else {
-            continue;
-        };
-        let stack = slot.as_mut()?;
-        let one = stack.clone();
-        if stack.count() == 1 {
-            *slot = None
-        } else {
-            stack.set_count(stack.count() - 1).ok()?
+/// An ingredient for one slot of the grid, from the bag or from the furniture nearby.
+pub struct Found {
+    pub stack: ItemStack,
+    pub nearby: bool,
+}
+/// Everything at hand. The bag goes first.
+struct Stock {
+    bag: Inventory,
+    names: Vec<Option<String>>,
+    larder: Larder,
+    fetched: Vec<&'static str>,
+}
+impl Stock {
+    fn new(host: &dyn Host, bag: Inventory, larder: Larder) -> Self {
+        let name = |stack: &Option<ItemStack>| Some(known_as(host, stack.as_ref()?));
+        Self {
+            names: bag.iter().map(name).collect(),
+            bag,
+            larder,
+            fetched: vec![],
         }
-        return Some(one);
     }
-    None
+    fn take(&mut self, host: &dyn Host, ids: &[&'static str]) -> Option<Found> {
+        for id in ids {
+            let mut places = self.bag.iter_mut().zip(&self.names);
+            let Some((slot, _)) =
+                places.find(|(slot, name)| slot.is_some() && name.as_deref() == Some(id))
+            else {
+                continue;
+            };
+            let stack = slot.as_mut()?;
+            let one = stack.clone();
+            if stack.count() == 1 {
+                *slot = None
+            } else {
+                stack.set_count(stack.count() - 1).ok()?
+            }
+            return Some(Found {
+                stack: one,
+                nearby: false,
+            });
+        }
+        for id in ids {
+            if let Some(left) = self.larder.get_mut(*id).filter(|left| **left > 0) {
+                *left -= 1;
+                self.fetched.push(id);
+                return Some(Found {
+                    stack: stack(host, id)?,
+                    nearby: true,
+                });
+            }
+        }
+        None
+    }
 }
 fn insert(host: &dyn Host, slots: &mut Inventory, id: &str, mut count: u32) -> Option<()> {
     let base = stack(host, id)?;
@@ -155,9 +202,11 @@ fn insert(host: &dyn Host, slots: &mut Inventory, id: &str, mut count: u32) -> O
     None
 }
 pub struct Plan {
-    pub grid: [Option<ItemStack>; 9],
+    pub grid: [Option<Found>; 9],
     pub enough: bool,
     pub has_fuel: bool,
+    /// What comes from the furniture, one by one.
+    fetched: Vec<&'static str>,
     after: Option<Inventory>,
 }
 impl Plan {
@@ -171,18 +220,18 @@ impl Plan {
         }
     }
 }
-pub fn plan(host: &dyn Host, mut slots: Inventory, r: &Recipe, remaining: u8) -> Plan {
+pub fn plan(host: &dyn Host, bag: Inventory, larder: Larder, r: &Recipe, remaining: u8) -> Plan {
     let mut enough = true;
+    let mut stock = Stock::new(host, bag, larder);
     let grid = r.slots.map(|choices| {
-        let got = take(host, &mut slots, choices);
+        let got = stock.take(host, choices);
         if !choices.is_empty() && got.is_none() {
             enough = false
         }
         got
     });
-    let has_fuel = !uses_heat(r.station)
-        || remaining > 0
-        || take(host, &mut slots, &["minecraft:coal", "minecraft:charcoal"]).is_some();
+    let has_fuel = !uses_heat(r.station) || remaining > 0 || stock.take(host, FUEL).is_some();
+    let mut slots = stock.bag;
     let after = (enough
         && has_fuel
         && insert(host, &mut slots, r.output, r.count).is_some()
@@ -194,8 +243,31 @@ pub fn plan(host: &dyn Host, mut slots: Inventory, r: &Recipe, remaining: u8) ->
         grid,
         enough,
         has_fuel,
+        fetched: stock.fetched,
         after,
     }
+}
+/// How many of each ingredient there are at hand, in the bag and nearby.
+pub fn at_hand(host: &dyn Host, bag: &Inventory, larder: &Larder) -> Larder {
+    let mut all = larder.clone();
+    for stack in bag.iter().flatten() {
+        *all.entry(known_as(host, stack)).or_default() += stack.count();
+    }
+    all
+}
+/// Whether that is enough for a recipe. Cheap enough to ask for a whole menu every frame.
+pub fn covers(all: &Larder, r: &Recipe, remaining: u8) -> bool {
+    let mut used: HashMap<&str, u32> = HashMap::new();
+    let mut take = |ids: &[&'static str]| {
+        ids.iter().any(|id| {
+            let used = used.entry(id).or_default();
+            let left = all.get(*id).is_some_and(|n| n > used);
+            *used += u32::from(left);
+            left
+        })
+    };
+    r.slots.iter().all(|ids| ids.is_empty() || take(ids))
+        && (!uses_heat(r.station) || remaining > 0 || take(FUEL))
 }
 pub fn nearby(eye: [f64; 3], pos: [i32; 3]) -> bool {
     (0..3)
@@ -240,7 +312,11 @@ pub fn craft(
             *place = Some(s)
         }
     }
-    let Some(after) = plan(host, before.clone(), r, heat(&current)).after else {
+    // Somebody else may have changed the furniture, so look again.
+    let around = larder::look(host, level, pos);
+    let plan = plan(host, before.clone(), around.clone(), r, heat(&current));
+    let Some(after) = plan.after else {
+        larder::send(host, player, around);
         return Some(());
     };
     let next = if uses_heat(station) {
@@ -249,7 +325,8 @@ pub fn craft(
         None
     };
     // Plan all stacks, including empty containers, before touching the world.
-    host.transaction(|host, _| {
+    host.transaction(|host, tx| {
+        larder::fetch(host, tx, level, pos, &plan.fetched).ok_or(())?;
         for (i, (old, new)) in before.iter().zip(after).enumerate() {
             if old == &new {
                 continue;
@@ -267,6 +344,8 @@ pub fn craft(
         Ok(())
     })
     .ok()?;
+    let around = larder::look(host, level, pos);
+    larder::send(host, player, around);
     let sound = if !uses_heat(station) {
         "minecraft:block.wood.place"
     } else {
@@ -297,6 +376,25 @@ mod tests {
             assert!(state.contains("dish=hot_cocoa,facing=north"));
             assert_eq!(heat(&state), left);
         }
+    }
+    #[test]
+    fn a_recipe_needs_as_many_as_it_has_slots() {
+        let recipe = RECIPES
+            .iter()
+            .find(|r| r.output.ends_with(":borscht"))
+            .unwrap();
+        let mut all = Larder::from([
+            ("minecraft:beetroot".into(), 2),
+            ("minecraft:carrot".into(), 1),
+            ("minecraft:bowl".into(), 1),
+        ]);
+        assert!(!covers(&all, recipe, 1));
+        all.insert("minecraft:beetroot".into(), 3);
+        assert!(covers(&all, recipe, 1));
+        // A cold stove takes a piece of coal as well.
+        assert!(!covers(&all, recipe, 0));
+        all.insert("minecraft:charcoal".into(), 1);
+        assert!(covers(&all, recipe, 0));
     }
     #[test]
     fn reach_is_measured_to_center() {

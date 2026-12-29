@@ -2,13 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{block_timers,companions}.rs mods/foodandfestivities/mod/src/
+cp shared/{block_timers,companions,household}.rs mods/foodandfestivities/mod/src/
 cd mods/foodandfestivities
 case ${1:-pack} in
   models) node design/build.mjs; exit ;;
   pack|test) ;;
   *) echo "usage: tools/foodandfestivities [test|pack|models]" >&2; exit 2 ;;
 esac
+node design/native.mjs
 node --test design/*.test.mjs
 cd mod
 cargo +1.99.1 horizon-mod build

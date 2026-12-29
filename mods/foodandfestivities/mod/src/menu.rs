@@ -1,4 +1,4 @@
-use super::{ID, generated::RECIPES, kitchen::*};
+use super::{ID, generated::RECIPES, kitchen::*, larder};
 use mod_api::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -63,6 +63,14 @@ fn panel(
 fn slot(d: &mut dyn DrawContext, x: f32, y: f32, color: u32) {
     panel(d, [x, y], 18., 18., color, 0xff373737, 0xffffffff);
 }
+/// Marks an ingredient that comes from a cupboard nearby.
+fn shelf(d: &mut dyn DrawContext, x: f32, y: f32) {
+    d.fill([x, y, 7., 6.], 0xff3a2411);
+    for row in [1., 3.] {
+        d.fill([x + 1., y + row, 5., 1.], 0xffb8945f);
+    }
+    d.fill([x + 1., y + 4., 5., 1.], 0xff82613a);
+}
 #[mod_api::horizon_part]
 impl MenuPart for Panel {
     fn menu_screen(&self, _: &dyn ClientHost, _: &mut MenuScreenEvent<'_>) -> Option<Screen> {
@@ -83,16 +91,11 @@ impl MenuPart for Panel {
         let pick = selected(host, self.0);
         let recipe = &RECIPES[pick];
         let h = fuel(host);
-        let preview = plan(
-            host,
-            host.local_inventory()
-                .unwrap_or_default()
-                .into_iter()
-                .take(36)
-                .collect(),
-            recipe,
-            h,
-        );
+        let bag = host.local_inventory().unwrap_or_default();
+        let bag: Vec<_> = bag.into_iter().take(36).collect();
+        let around = larder::seen();
+        let all = at_hand(host, &bag, &around);
+        let preview = plan(host, bag, around, recipe, h);
         let can = preview.status() == "cook";
         d.fill([x - 1., y - 1., 178., 225.], 0xff181818);
         panel(d, [x, y], 176., 223., 0xffc6c6c6, 0xffffffff, 0xff555555);
@@ -115,7 +118,10 @@ impl MenuPart for Panel {
                 },
             );
             if let Some(s) = stack(host, RECIPES[index].output) {
-                d.item_stack(&s, [l + 1., y + 19.], 16.);
+                // Dishes that are still missing something fade into their slot.
+                let ready = covers(&all, &RECIPES[index], h);
+                let tint = if ready { u32::MAX } else { 0x70ffffff };
+                d.gui_draw_item_tinted(&s, [l + 1., y + 19.], Some(""), tint);
                 if stars {
                     crate::journal::recipe_star(d, RECIPES[index].output, l + 13., y + 18.);
                 }
@@ -132,12 +138,13 @@ impl MenuPart for Panel {
                 y + v,
                 if missing { 0xffa55c54 } else { 0xff8b8b8b },
             );
-            if let Some(mut s) = got
-                .clone()
-                .or_else(|| ids.iter().find_map(|id| stack(host, id)))
-            {
+            let shown = got.as_ref().map(|got| got.stack.clone());
+            if let Some(mut s) = shown.or_else(|| ids.iter().find_map(|id| stack(host, id))) {
                 let _ = s.set_count(1);
                 d.item_stack(&s, [x + u + 1., y + v + 1.], 16.);
+            }
+            if got.as_ref().is_some_and(|got| got.nearby) {
+                shelf(d, x + u + 10., y + v + 11.);
             }
         }
         d.text("->", [x + 71., y + 56.], 0xff474747, false);
@@ -221,9 +228,17 @@ impl MenuPart for Panel {
     }
     fn menu_screen_tooltip(&self, host: &dyn ClientHost, e: &mut MenuScreenTooltipEvent<'_>) {
         let r = &RECIPES[selected(host, self.0)];
-        let mut tip = |id: &str| {
+        let tip = |e: &mut MenuScreenTooltipEvent<'_>, id: &str| {
             if let Some(s) = stack(host, id) {
                 e.lines.push(host.hover_name(&s))
+            }
+        };
+        let around = larder::seen();
+        let near = |e: &mut MenuScreenTooltipEvent<'_>, ids: &[&str]| {
+            let count: u32 = ids.iter().filter_map(|id| around.get(*id)).sum();
+            if count > 0 {
+                let line = text(host, "near").replace("%s", &count.to_string());
+                e.lines.push(line);
             }
         };
         for (i, index) in choices(host, self.0).enumerate() {
@@ -234,7 +249,7 @@ impl MenuPart for Panel {
                 18.,
                 18.,
             ) {
-                tip(RECIPES[index].output);
+                tip(e, RECIPES[index].output);
             }
         }
         let mut extra = 0;
@@ -242,17 +257,20 @@ impl MenuPart for Panel {
             let [x, y] = cell(i);
             if at(e.at, x, y + 20., 18., 18.) {
                 for id in *ids {
-                    tip(id)
+                    tip(e, id);
                 }
+                near(e, ids);
                 extra = ids.iter().filter(|id| id.starts_with("angler:")).count();
             }
         }
         if at(e.at, 100., 65., 28., 28.) {
-            tip(r.output)
+            tip(e, r.output);
         }
         if uses_heat(self.0) && at(e.at, 144., 65., 18., 18.) {
-            tip("minecraft:coal");
-            tip("minecraft:charcoal");
+            for id in FUEL {
+                tip(e, id);
+            }
+            near(e, FUEL);
         }
         if extra > 0 && !host.is_loaded("angler") {
             e.lines

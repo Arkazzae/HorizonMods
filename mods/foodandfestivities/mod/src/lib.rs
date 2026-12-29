@@ -7,10 +7,18 @@ mod diet;
 mod flask;
 mod garden;
 mod generated;
+mod household;
 mod journal;
 mod kitchen;
+mod larder;
 mod meals;
 mod menu;
+mod pantry;
+mod pantry_parts;
+mod stores;
+mod swing;
+
+use pantry_parts::PARTS;
 
 const ID: &str = "foodandfestivities";
 static SMOKE: OnceLock<(ParticleKey, Vec<BlockKey>)> = OnceLock::new();
@@ -30,13 +38,13 @@ struct FoodAndFestivities {
 
 #[mod_api::horizon_mod]
 impl Hooks for FoodAndFestivities {
-    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
-        companions::setup(host, ID);
-    }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, ID);
         garden::register(r);
         journal::register(r);
+        larder::register(r);
+        stores::register(r);
+        pantry::register(r);
         let mut heated = Vec::new();
         for &station in generated::STATIONS {
             let id = format!("{ID}:{station}");
@@ -49,8 +57,49 @@ impl Hooks for FoodAndFestivities {
         }
         let _ = SMOKE.set((r.particle_key("minecraft:smoke"), heated));
     }
+    fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
+        e.models.extend(PARTS.iter().map(|part| part.to_string()));
+    }
+    fn client_setup(&self, h: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(h, ID);
+        household::load(h, PARTS);
+    }
+    fn client_resources_reloaded(
+        &self,
+        h: &mut dyn ClientHost,
+        _: &mut ClientResourcesReloadedEvent,
+    ) {
+        household::load(h, PARTS);
+    }
     fn server_started(&self, h: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
         self.server.start(h);
+    }
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
+        stores::close();
+        pantry::close();
+    }
+    fn use_item_on_block(&self, side: HostSide<'_>, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
+        match side {
+            HostSide::Client(h) => stores::predict(h, e),
+            HostSide::Server(_) => Flow::Continue,
+        }
+    }
+    fn break_block(&self, h: &mut dyn ServerHost, e: &mut BreakBlockEvent<'_>) -> Flow {
+        stores::breaks(h, e).unwrap_or(Flow::Continue)
+    }
+    fn player_container_open(&self, h: &mut dyn ServerHost, e: &mut PlayerContainerOpenEvent<'_>) {
+        if let Some(pos) = e.pos {
+            pantry::lid(h, e.dimension, pos, e.player, true);
+        }
+    }
+    fn player_container_close(
+        &self,
+        h: &mut dyn ServerHost,
+        e: &mut PlayerContainerCloseEvent<'_>,
+    ) {
+        if let Some(pos) = e.pos {
+            pantry::lid(h, e.dimension, pos, e.player, false);
+        }
     }
     fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         self.server.restore(h, e.player);
@@ -68,6 +117,8 @@ impl Hooks for FoodAndFestivities {
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = side {
             self.server.check_rewards(h, e.level);
+            pantry::tick(h, e.level);
+            stores::tick(h, e.level);
             block_timers::tick(h, e.level, |state| {
                 (state.starts_with("foodandfestivities:") && state.contains("warm=hot"))
                     .then(|| (state.replace("warm=hot", "warm=cold"), 0))
@@ -108,6 +159,9 @@ impl Hooks for FoodAndFestivities {
     }
     fn client_level_unload(&self, _: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {
         journal::reset();
+        larder::reset();
+        household::reset();
+        swing::reset();
     }
     fn item_tooltip(&self, h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
         journal::tooltip(h, e);

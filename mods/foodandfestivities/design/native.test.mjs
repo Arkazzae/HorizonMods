@@ -2,12 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {execFileSync} from 'node:child_process';
 import {book,kitchenStations,heatedStations} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
 import {blocks,liquids} from './blocks.mjs';
+import {pantry} from './pantry.mjs';
 
-execFileSync(process.execPath,[fileURLToPath(new URL('native.mjs',import.meta.url))]);
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
 const ns='foodandfestivities';
 const data=root+'data/'+ns+'/',assets=root+'assets/'+ns+'/';
@@ -71,10 +70,10 @@ test('native foods have translated names, edible components, icons and held mode
 });
 
 test('all generated models resolve their local textures',()=>{
-  for(const folder of ['item','block']){
+  for(const folder of ['item','block','pantry']){
     for(const file of readdirSync(assets+'models/'+folder)){
       const mesh=model(folder+'/'+file.slice(0,-5));
-      for(const path of Object.values(mesh.textures)){
+      for(const path of Object.values(mesh.textures??{})){
         if(!path.startsWith(ns+':'))continue;
         const png=readFileSync(assets+'textures/'+local(path)+'.png');
         assert.equal(png.toString('ascii',1,4),'PNG',file);
@@ -85,7 +84,8 @@ test('all generated models resolve their local textures',()=>{
 
 test('wooden, stone and leafy blocks break faster with the right tool',()=>{
   const tag=tool=>json(root+'data/minecraft/tags/block/mineable/'+tool).values.map(local).sort();
-  assert.deepEqual(tag('axe'),['table','trunk']);
+  const wooden=pantry.filter(({sounds})=>sounds==='spruce_planks').map(({id})=>id);
+  assert.deepEqual(tag('axe'),['table','trunk',...wooden].sort());
   assert.deepEqual(tag('pickaxe'),['hotplate','oven','stove']);
   assert.deepEqual(tag('hoe'),['leaves']);
 });
@@ -157,13 +157,36 @@ test('polar dishes keep their portions, cookware, hunger and shelf height',()=>{
     const {components}=json(data+'horizon/item/'+id);
     assert.equal(components['minecraft:food'].nutrition,nutrition);
     assert.equal(components['minecraft:use_remainder']?.id.split(':')[1]??null,remainder);
-    const mesh=model('item/'+id+'_held');
-    const {scale,translation}=mesh.display.fixed;
-    const bottom=Math.min(...mesh.elements.map(e=>e.from[1]));
-    const height=1.08+.6*((bottom-8)*scale[1]+translation[1])/16;
-    assert.ok(height>=.875&&height<.88,id);
   }
   for(const station of kitchenStations)assert.ok(rows.filter(r=>r.includes('station:"'+station+'"')).length<=16);
+});
+
+test('dishes rest on the tables and shelves of Furniture & Decor',()=>{
+  const standing=json(root+'data/c/tags/item/stands_upright').values.map(id=>id.split(':')[1]);
+  assert.ok(standing.includes('borscht')&&!standing.includes('gingerbread_cookie'));
+  let flat=0;
+  for(const file of readdirSync(assets+'items')){
+    const id=file.slice(0,-5),{model:shown}=json(assets+'items/'+id);
+    const held=shown.fallback?.model.split(':')[1];
+    if(!held?.startsWith('item/')||kitchenStations.includes(id))continue;
+    const {elements,display:{fixed:{rotation,scale,translation}}}=model(held);
+    assert.deepEqual(rotation,[0,180,0],id);
+    // Turned half around, east becomes west and the back faces south.
+    const at=([x,y,z])=>[(8-x)*scale[0],(y-8)*scale[1],(8-z)*scale[2]].map((v,i)=>v+translation[i]);
+    const ends=elements.flatMap(e=>[at(e.from),at(e.to)]);
+    const [low,high]=[Math.min,Math.max].map(pick=>[0,1,2].map(i=>pick(...ends.map(p=>p[i]))));
+    const height=1.08+.6*low[1]/16;
+    assert.ok(height>=.875&&height<.88,id);
+    assert.ok(Math.max(...high.map((v,i)=>v-low[i]))<=12.5,id);
+    assert.ok(Math.abs(low[0]+high[0])<.01,id);
+    if(standing.includes(id)){
+      assert.ok(Math.abs(low[2]+high[2])<.01,id);
+    }else{
+      flat++;
+      assert.ok(Math.abs(high[2]-.5)<.01,id);
+    }
+  }
+  assert.ok(flat);
 });
 
 test('filled flasks hold one stack and never duplicate dishes or bowls on a sip',()=>{

@@ -1,9 +1,9 @@
 # ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
 The native Horizon mod adds 40 foods and drinks, four kitchen stations,
-wooden plates, crops and a date palm. Install it on the host and each
-player's client. Open **Food & Festivities** in the creative
-inventory or craft the equipment in survival. Worlds made with the old
+a pantry with six kinds of storage, wooden plates, crops and a date palm.
+Install it on the host and each player's client. Open **Food & Festivities**
+in the creative inventory or craft the equipment in survival. Worlds made with the old
 `christmasfestivities` mod ID do not migrate. Keep them on their original build.
 
 ![A pot of borscht simmering beside the bread oven, kitchen table and griddle](../../docs/foodandfestivities.webp)
@@ -112,7 +112,8 @@ mimosa seeds.
 
 Use a station to open its recipes. Select a dish from the top rows.
 The grid shows what the station will take from your inventory. Red
-slots indicate missing ingredients. **Prepare** makes one batch and
+slots indicate missing ingredients. Dishes you can make now are bright
+and the others are faded. **Prepare** makes one batch and
 returns any empty containers. Leave room for the result in your bag.
 
 - The kitchen table handles dumplings, spreads, sweets and other cold dishes.
@@ -122,6 +123,48 @@ returns any empty containers. Leave room for the result in your bag.
 - Each heated station gets eight batches per coal or charcoal. The
   remaining heat belongs to that block. The pot shows the last recipe
   cooked in it and starts with red borscht.
+
+### Cooking from the cupboards
+
+A station also uses ingredients and fuel from kitchen storage up to eight
+blocks away on each side and four above or below. Your bag goes first, then the
+nearest cupboard. A small shelf marks ingredients that come from the furniture.
+Hover over one to see how many are left there. Finished dishes and empty containers
+go to your bag.
+
+That covers the pantry below and the counters, drawers, shelves and wall cupboards
+of [Furniture & Decor](../furnitureanddecor#fitting-out-a-kitchen). The stations
+leave ordinary chests and barrels alone.
+
+Another mod can add its storage with the `c:kitchen_storage` block tag. The block
+needs a block entity and the standard `ITEMS` capability.
+
+### Stocking the pantry
+
+Six pieces keep up to 1,024 of each kind of food:
+
+| Piece | Kinds | What it takes |
+| --- | --- | --- |
+| Ice box | 8 | Meat, fish, eggs, milk, cooked meals and drinks |
+| Bread box | 4 | Bread and cakes |
+| Storage jars | 3 | Wheat, honey, syrup and sweets |
+| Spice rack | 8 | Sugar, cocoa beans, seeds and spices |
+| Herb rack | 3 | Mint, small flowers, mushrooms, ferns and kelp |
+| Vegetable crate | 6 | Vegetables and fruit |
+
+Right-click with food in your hand to put the whole stack in. Right-click with
+anything else to see what is inside. Click a place in the menu to take a stack
+and right-click it to take half. Hold Shift to send a stack straight to your bag
+or back. **Put everything in** stores all the food in your bag that belongs there.
+Hoppers can fill and empty these pieces.
+
+Doors, lids and drawers open with the menu. You can see what a piece keeps: jars
+fill up, vegetables pile up in the crate and herbs hang from their hooks. They sway
+when you walk through them. The ice box is two blocks tall.
+
+A piece you break keeps its contents, like a shulker box. Its tooltip lists them.
+
+### Growing ingredients
 
 Plant pineapples and sunflower seeds on farmland. Use bone meal or
 wait for growth. Leave a second block free above sunflowers. Craft the
@@ -143,13 +186,22 @@ The game uses standard eating and drinking motions with 3D items.
 Install [Better Perspective](../betterperspective) for the free camera,
 food animations and 3D vanilla food. Angler provides the held fish models.
 
+Right-click a table from [Furniture & Decor](../furnitureanddecor) with a dish to
+set it down there in 3D. An empty hand takes it back.
+
 ## Adding food or a kitchen station
 
 Use the `foodandfestivities:` namespace for new ingredients, meals and kitchen
 blocks. Add foods to [the catalog](design/catalog.mjs), their English names
 and nutrition to [the native generator](design/native.mjs) and preparation
-steps to [the recipe list](design/recipes.mjs). The generator uses the
+steps to [the recipe list](design/recipes.mjs). The generator also sets the size
+of each dish on a table and lists those with a base in the shared
+`c:stands_upright` item tag. The others lie flat. The generator uses the
 registered IDs to distinguish local ingredients from vanilla ingredients.
+
+[The pantry list](design/pantry.mjs) says what each piece of storage takes. Give a
+new food a place there, so that players can keep it. Other mods can add theirs to
+the `foodandfestivities:kept_in/<piece>` item tags, such as `kept_in/spice_rack`.
 
 [The crafting module](design/crafting.mjs) lists `kitchenStations` and
 `heatedStations`. The build uses these lists for block states, menu
@@ -170,7 +222,8 @@ tools/foodandfestivities test
 Both commands generate resources and Rust recipe data, test the designs,
 check the package and run the native tests. The pack command writes
 `dist/foodandfestivities.hmod`. Edit the sources in `design/` and `mod/src/`.
-The build regenerates the resource directories and `mod/src/generated.rs`.
+The build regenerates the resource directories, `mod/src/generated.rs` and
+`mod/src/pantry_parts.rs`.
 
 To compare food IDs and timings with a local Minecraft 26.4.1 registry, run
 `HORIZON_ITEMS=/path/to/items.json node --test mods/foodandfestivities/design/vanilla.test.mjs`.
