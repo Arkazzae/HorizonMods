@@ -182,6 +182,16 @@ the native code during installation.
 2. Copy the selected `.hmod` files from `dist/` into the instance's `horizon-native-mods` folder.
 3. Enable the mods in the launcher, build native mods and start the game. Rebuild native mods after replacing an archive.
 
+For a dedicated server, build the [Voxtrail relay](mods/voxtrail#build-and-test)
+with `tools/voxtrail server` and use `dist/server/voxtrail.hmod` in the server
+export. Keep `dist/voxtrail.hmod` on clients and LAN hosts. Both packages
+have the same mod ID, so install only one per instance.
+
+To share native mods, include the `horizon-native-mods` folder and
+`horizon-mods.txt` from a clean instance. The pinned launcher's instance
+export omits native archives. Extract the files directly into a fresh
+instance and build native mods before connecting.
+
 ## Settings
 
 For [Essentials](mods/essentials), open `/essentials admin` in the world.
