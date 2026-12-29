@@ -3,8 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
 export PATH="$PATH:$repo/.horizon/bin"
-cp shared/client_config.rs mods/pulse/mod/src/
+if [[ ${1:-pack} != shaders ]]; then cp shared/client_config.rs mods/pulse/mod/src/; fi
 cd mods/pulse/mod
+
+shader_tests() {
+  mkdir -p target
+  rustc +1.99.1 --edition 2024 --test ../tests/shaders.rs -o target/shader-tests
+  target/shader-tests
+}
 
 package() {
   local file=target/horizon-mod/pulse.hmod
@@ -26,10 +32,9 @@ case ${1:-pack} in
   test)
     if [[ ! -f .horizon/sdk/build ]]; then package; fi
     cargo +1.99.1 test --lib --locked
-    mkdir -p target
-    rustc +1.99.1 --edition 2024 --test ../tests/shaders.rs -o target/shader-tests
-    target/shader-tests
+    shader_tests
     ;;
+  shaders) shader_tests ;;
   pack) package ;;
   bench) python3 ../engine/compare.py "${2:?supply the pinned Horizon source checkout}" ;;
   native)
@@ -40,5 +45,5 @@ case ${1:-pack} in
     python3 -m zipfile -e "$repo/dist/pulse.hmod" "$stage/pulse"
     "${HORIZON_LAUNCHER:-horizon-launcher}" native-build "$stage" --version nightly-2026-12-28-a397cae --profile optimized --trust-native-code
     ;;
-  *) echo "usage: tools/pulse [test|pack|bench CHECKOUT|native]" >&2; exit 2 ;;
+  *) echo "usage: tools/pulse [test|shaders|pack|bench CHECKOUT|native]" >&2; exit 2 ;;
 esac

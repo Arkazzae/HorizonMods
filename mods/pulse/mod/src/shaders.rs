@@ -74,6 +74,9 @@ pub(crate) fn specialize(
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // Keep the vertex revision paired with its weather and snow helpers.
         // Skyreach now uses no_source() and no_rays() on all backends.
+        ("skyreach", 0xec783a7152efe746) => {
+            (0xcc47805808970032, SKYREACH_MIST, None, 0x43655ae2bf3c436a)
+        }
         ("skyreach", 0x349a876f8b5951b9) => {
             (0x0e11856e5298e931, SKYREACH_MIST, None, 0x43655ae2bf3c436a)
         }
@@ -187,11 +190,23 @@ fn compute(input: ComputeInput) {
 // Water and foliage retain the original displacement and distance tests.
 fn weather(text: &str) -> Option<String> {
     let body = once(text, "    let h = heavens();\n", "")?;
-    let body = once(
-        &body,
-        "        let high = swell(",
-        "        let h = heavens();\n        let high = swell(",
-    )?;
+    // Water and floating plants now call the same helper after different distance checks.
+    let rise = "        let rise = water_rise(";
+    let body = if body.contains(rise) {
+        if body.matches(rise).count() != 2 {
+            return None;
+        }
+        body.replace(
+            rise,
+            "        let h = heavens();\n        let rise = water_rise(",
+        )
+    } else {
+        once(
+            &body,
+            "        let high = swell(",
+            "        let h = heavens();\n        let high = swell(",
+        )?
+    };
     once(
         &body,
         "    let outside = smoothstep(",

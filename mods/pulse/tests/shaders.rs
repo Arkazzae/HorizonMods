@@ -129,7 +129,17 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
         .0;
     assert!(v.starts_with(snow));
     let (water, foliage) = v.split_once("    let id = input.material;").unwrap();
-    for (part, gate) in [(water, "away > 120.0"), (foliage, "away > 90.0")] {
+    let (afloat, foliage) = foliage.split_once("    let rooted =").unwrap();
+    for part in [water, afloat] {
+        assert!(
+            part.find("let h = heavens();").unwrap() < part.find("let rise = water_rise(").unwrap()
+        );
+    }
+    for (part, gate) in [
+        (water, "away > 120.0"),
+        (afloat, "away > 120.0"),
+        (foliage, "away > 90.0"),
+    ] {
         assert!(part.find(gate).unwrap() < part.find("let h = heavens();").unwrap());
     }
     let mist = text("post/mist.wgsl");

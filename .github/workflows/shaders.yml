@@ -1,0 +1,22 @@
+name: Pulse and Skyreach shaders
+on:
+  push:
+    paths: &shader_paths
+      - 'mods/skyreach/shaders/**'
+      - 'mods/pulse/mod/src/shaders.rs'
+      - 'mods/pulse/tests/shaders.rs'
+      - 'tools/pulse'
+      - '.github/workflows/shaders.yml'
+  pull_request:
+    paths: *shader_paths
+permissions:
+  contents: read
+jobs:
+  shaders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.1 --profile minimal
+      - run: tools/pulse shaders

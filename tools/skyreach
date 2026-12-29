@@ -14,6 +14,7 @@ case ${1:-pack} in
     done
     rustc -O --edition 2024 --test -D warnings shared/tests/snow_sections.rs -o target/skyreach-snow-sections
     target/skyreach-snow-sections
+    tools/pulse shaders
     exec python3 "$src/shaders/tools/check.py" "${HORIZON_SHADER:-horizon-shader}" ;;
   pack|native) ;;
   *) echo "usage: tools/skyreach [test|pack|native]" >&2; exit 2 ;;
