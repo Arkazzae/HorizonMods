@@ -1,25 +1,16 @@
-//! What the clothes on a player earn.
+//! Keep achievement IDs stable for worlds from the seven-slot version.
 use crate::{
     achievements::{earn, step},
     model,
-    slots::COUNT,
+    slots::Slot,
 };
 use mod_api::{PlayerRef, ServerHost};
-use std::collections::BTreeSet;
 
-/// Eight Careers must stay possible without Deepwild.
-const GUESTS: [&str; 2] = ["exterminator", "larva"];
-
-/// The outfit a garment belongs to: `wardrobe:miner_hat` to `miner`. A piece that goes with
-/// nothing else has none.
-fn outfit(id: &str) -> Option<&str> {
-    let name = |id: &'static str| id.strip_prefix("wardrobe:")?.split('_').next();
-    let own = model::all().iter().find(|g| g.id == id)?;
-    let first = name(own.id)?;
-    model::all()
-        .iter()
-        .any(|g| g.slot != own.slot && name(g.id) == Some(first))
-        .then_some(first)
+fn family(id: &str) -> Option<&str> {
+    let name = id.strip_prefix("wardrobe:")?;
+    let (family, _) = name.split_once('_')?;
+    // The antler headband belongs to the shearling outfit.
+    Some(family)
 }
 
 pub fn award(h: &mut dyn ServerHost, p: PlayerRef, clothes: &[&str]) {
@@ -27,64 +18,50 @@ pub fn award(h: &mut dyn ServerHost, p: PlayerRef, clothes: &[&str]) {
         return;
     }
     earn(h, p, "wardrobe:dress");
-    if clothes.len() < COUNT {
+    let mut garments = clothes.iter().filter_map(|id| model::find(id));
+    let Some(hat) = garments.clone().find(|g| g.slot == Slot::Hat) else {
         return;
-    }
+    };
+    let Some(body) = garments.find(|g| !g.layers.is_empty()) else {
+        return;
+    };
     earn(h, p, "wardrobe:seven");
-    let outfits: BTreeSet<_> = clothes.iter().map(|id| outfit(id)).collect();
-    match outfits.first() {
-        Some(Some(one)) if outfits.len() == 1 => {
-            earn(h, p, "wardrobe:set");
-            if !GUESTS.contains(one) {
-                step(h, p, "wardrobe:careers", &format!("wardrobe:{one}_hat"));
-            }
+    if family(hat.id) == family(body.id) {
+        earn(h, p, "wardrobe:set");
+        if body.layer(Slot::Ornament).is_some() {
+            step(h, p, "wardrobe:careers", hat.id);
         }
-        // Pieces without an outfit sort first.
-        Some(Some(_)) if outfits.len() == COUNT => earn(h, p, "wardrobe:disaster"),
-        _ => {}
+    } else {
+        earn(h, p, "wardrobe:disaster");
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
-    fn a_garment_knows_its_outfit() {
-        assert_eq!(outfit("wardrobe:miner_ornament"), Some("miner"));
-        assert_eq!(outfit("wardrobe:green_striped_scarf"), Some("green"));
-        assert_eq!(outfit("wardrobe:earmuffs"), None);
-        assert_eq!(outfit("minecraft:stone"), None);
-    }
-
-    #[test]
-    fn both_guest_outfits_fill_all_slots() {
-        for name in GUESTS {
-            for slot in crate::slots::Slot::ALL {
-                assert!(model::all().iter().any(|g| g.slot == slot && outfit(g.id) == Some(name)));
-            }
-        }
-    }
-
-    /// The achievement lists every other outfit that fills all seven places.
-    #[test]
-    fn careers_are_the_full_outfits() {
-        let full: BTreeSet<_> = model::all()
-            .iter()
-            .filter_map(|g| outfit(g.id))
-            .filter(|name| !GUESTS.contains(name))
-            .filter(|name| {
-                model::all()
-                    .iter()
-                    .filter(|g| outfit(g.id) == Some(name))
-                    .count()
-                    == COUNT
-            })
-            .map(|name| format!("\"wardrobe:{name}_hat\""))
-            .collect();
+    fn complete_outfits_have_one_model_for_each_body_layer() {
         let json = include_str!("../data/wardrobe/advancement/careers.json");
         let (_, criteria) = json.split_once("\"criteria\"").unwrap();
-        assert_eq!(criteria.matches("_hat\"").count(), full.len());
-        assert!(full.iter().all(|hat| criteria.contains(hat)), "{full:?}");
+        let mut careers = 0;
+        for g in model::all().iter().filter(|g| !g.layers.is_empty()) {
+            assert_eq!(g.layer(Slot::Hat), None);
+            for slot in [
+                Slot::Scarf,
+                Slot::Sweater,
+                Slot::Pants,
+                Slot::Boots,
+                Slot::Mittens,
+            ] {
+                assert!(g.layer(slot).is_some(), "{} {slot:?}", g.id);
+            }
+            if g.layer(Slot::Ornament).is_some() {
+                let hat = format!("wardrobe:{}_hat", family(g.id).unwrap());
+                assert!(model::find(&hat).is_some());
+                assert!(criteria.contains(&format!("\"{hat}\"")));
+                careers += 1;
+            }
+        }
+        assert_eq!(careers, criteria.matches("_hat\"").count());
     }
 }

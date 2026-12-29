@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 repo=$PWD
 cp shared/{achievements,client_config,companions,server_activity}.rs mods/weatherfront/mod/src/
 node shared/achievements/write.mjs weatherfront
+python3 mods/weatherfront/design/outfits.py
 src=$repo/mods/weatherfront/mod
 case ${1:-pack} in
   test)

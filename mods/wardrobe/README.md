@@ -1,7 +1,7 @@
 # ![Wardrobe](../../docs/banners/wardrobe.png)
 
 Wear a feathered hat, a scarf or a whole winter outfit over your skin and
-armor. Mix 125 pieces across seven slots. Recipes use vanilla materials. Only
+armor. Choose a hat, an outfit and something for your back. Most recipes use vanilla materials. Only
 the exterminator's outfit, the larva costume and the rose and honey pieces of the
 sloth outfit need [Deepwild](../deepwild).
 Wardrobe runs on its own on the **host and all players**.
@@ -26,7 +26,7 @@ A toadstool hat, a kerchief, a moss cardigan, patched trousers, wellies, fingerl
 
 A shaggy hood with a sleepy face, a fur collar, a coat with crystals on its back, trousers, clawed boots, clawed mittens and a baby sloth that clings to you. The hood, collar and coat start violet with the game's amethyst shards. Craft them again with a rose or honey shard from [Deepwild](../deepwild#crystal-caves) to change the colour, or with an amethyst shard to change it back.
 
-Wear everything but the baby, in any colours, and the Crystal Sloths of Deepwild wave at you.
+Combine a collar and coat of the same colour with the trousers, boots and mittens. Wear the outfit and a sloth hood of any colour to make Crystal Sloths wave. The baby is an optional back accessory.
 
 ![A Crystal Sloth waves at a player in the violet sloth outfit by an underground lake](../../docs/wardrobe-sloth.webp)
 
@@ -50,24 +50,32 @@ from the Brood Warrens. The bugs aren't fooled by the costume.
 
 ## Getting dressed
 
-- Use a garment in your hand to put it on. In Survival, the previous piece
-  comes back to your hand.
-- In the Survival inventory, drag an item to its slot or Shift-click it.
-  In Creative, open the player inventory tab and click a slot with an item
-  from the Wardrobe tab. Click with an empty cursor to take it off.
-- The seven slots hold headwear, neckwear, tops, trousers, boots, gloves and
-  an ornament. Each slot stores one item. Equipped clothes persist through
-  death and rejoining a world.
-- Armor stays equipped and keeps its usual protection. Clothing adds no
-  armor points, movement bonuses or flight. A miner's lamp casts no light.
+The three slots next to the player hold headwear, an outfit and a back
+accessory. The shield slot stays below them. Armor keeps its own slots and
+protection. Clothes add no armor points, movement bonuses or flight.
 
-![Iron armor, seven clothes slots and the separate Trailbound pack slot](../../docs/wardrobe-inventory.webp)
+- Craft an outfit in any order with its scarf, top, trousers, boots and
+  gloves. The eight career outfits also need their matching belt. For
+  example, the fishing outfit combines the harbour scarf, oilskin jacket,
+  waders, deck boots, deck gloves and tackle belt. The hat stays separate.
+- Use an outfit in your hand to wear it. In Survival, the previous outfit
+  comes back to your hand. A loose body piece can also occupy this slot.
+  Drag or Shift-click items in the inventory to equip them.
+- In Creative, use the player inventory tab. Click a slot with a garment
+  from the Wardrobe tab or click with an empty cursor to take it off.
+- On first login after upgrading, matching unmodified pieces combine into
+  one outfit. Loose pieces that no longer fit return to the inventory.
+  If it is full, free some space and rejoin to collect the rest.
+
+![Headwear, a fishing outfit and a pack above the shield slot](../../docs/wardrobe-inventory.webp)
 
 ## Other mods
 
-[Trailbound](../trailbound) owns the backpack slot. With Trailbound loaded,
-the top moves to the right of the crafting grid. A worn pack hides the Life
-Ring, End Wings, Acid Tank or Larva Tail without removing the ornament.
+With [Trailbound](../trailbound), a backpack occupies the same slot as
+wings, a tank, a tail or another accessory. In Survival, use the accessory
+to swap it with a worn pack. Sneak and use the pack in the air to swap back.
+The pack keeps its contents. A career outfit includes its belt, so you can
+wear a pack with the fishing outfit.
 
 [Weatherfront](../weatherfront) reads only worn pieces. With its Wardrobe
 integration, insulation reduces heat loss by up to 65% and clothing blocks
@@ -96,10 +104,10 @@ to `dist/wardrobe.hmod`. The two Weatherfront commands are optional.
 Install the selected packages in `horizon-native-mods` and rebuild native
 mods in the launcher.
 
-For a quick check, craft mittens from two red wool and one leather. Put
-on iron boots and try `/give @s wardrobe:gardener_boots` with
-`/give @s wardrobe:polar_pants`. Changing either piece should leave the
-other and the iron boots in place. Rejoin to check persistence.
+For a quick check, equip iron boots, then use `/give @s wardrobe:fisher_hat`
+and `/give @s wardrobe:fisher_outfit`. Put on both items and try
+`/give @s wardrobe:end_wings`. Check that the armor remains in place and
+that removing the outfit returns one item. Rejoin to check persistence.
 
 ## Art and recipes
 

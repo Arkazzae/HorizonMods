@@ -102,7 +102,7 @@ impl InventorySlot for Back {
         Some(ModPlace::new(BACK, player.entity().id().into()))
     }
     fn may_place(&self, host: &dyn Host, _: PlayerRef, stack: &ItemStack) -> bool {
-        holds_only_its_own(host, stack)
+        Storage::Worn.accepts(host, stack)
     }
 }
 
@@ -121,7 +121,16 @@ enum Target {
     InHand(ItemPlace),
 }
 impl Storage {
+    fn accepts(&self, host: &dyn Host, stack: &ItemStack) -> bool {
+        stack.count() == 1
+            && (holds_only_its_own(host, stack)
+                || (matches!(self, Self::Worn) && accessory(host, stack)))
+    }
+
     fn target(&self, host: &dyn ServerHost, key: u64) -> Option<Target> {
+        if !matches!(self, Self::Held) && key > u64::from(u32::MAX) {
+            return None;
+        }
         let player = host
             .players()
             .server_players()
@@ -161,10 +170,7 @@ impl PlaceProvider for Storage {
         amount: u32,
     ) -> u32 {
         // Enforce restrictions on the entire replacement stack for every menu.
-        if !what
-            .to_stack(1)
-            .is_some_and(|pack| holds_only_its_own(host, &pack))
-        {
+        if amount == 0 || !self.accepts(host, what.as_stack()) {
             return 0;
         }
         match self.target(host, key) {
@@ -194,6 +200,19 @@ impl PlaceProvider for Storage {
             None => 0,
         }
     }
+}
+
+/// Only the player's back is shared. An accessory cannot become a container
+/// through a component patch, even while a pack menu is still bound.
+fn accessory(host: &dyn Host, stack: &ItemStack) -> bool {
+    host.is_loaded("wardrobe")
+        && stack.item().id(host).starts_with("wardrobe:")
+        && tagged(host, stack, "wardrobe:back_accessories")
+        && !stack.components().is_some_and(|patch| {
+            ["minecraft:container", "minecraft:bundle_contents"]
+                .iter()
+                .any(|id| patch.as_nbt().contains_key(&(*id).into()))
+        })
 }
 
 /// Whether a stack is a pack with nothing in it that doesn't belong there.
@@ -365,35 +384,48 @@ fn name(pack: Pack) -> Text {
 
 /// Puts the pack from this hand on the player's back.
 pub fn put_on(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, hand: Hand) {
-    let living = LivingRef::new(player.entity());
-    let Some(stack) = living.hand_item(host, hand) else {
+    let place = ItemPlace::PlayerHand { player: player.uuid(), hand };
+    let Some(stack) = place.stack(host) else {
         return;
     };
-    if ours(host, &stack)
-        .and_then(|id| Pack::from_id(&id))
-        .is_none()
-    {
+    if stack.count() != 1 || !holds_only_its_own(host, &stack) {
         return;
     }
-    let holder = Holder::Player(player.uuid());
-    if worn(host, holder).is_some() {
+    let back = slot(Holder::Player(player.uuid()));
+    let previous = back.resource(host, 0);
+    if previous.as_ref().is_some_and(|old| !accessory(host, old.as_stack())) {
         say(host, player, "already", Vec::new());
         return;
     }
-    let result = host.transaction(|host, _| {
-        if living.set_hand_item(host, hand, None) != Ok(true)
-            || !set_worn(host, holder, Some(stack))
+    if exchange(host, &place, back, previous, &ItemResource::of(&stack)).is_ok()
+        && let Some(at) = player.entity().position(host)
+    {
+        sound(host, level, at, "minecraft:item.armor.equip_leather");
+    }
+}
+
+// Free the hand before returning the accessory, even with no inventory space.
+fn exchange(
+    host: &mut dyn ServerHost,
+    place: &ItemPlace,
+    back: AttachedItems,
+    previous: Option<ItemResource>,
+    pack: &ItemResource,
+) -> Result<(), ()> {
+    host.transaction(|host, tx| {
+        if place.extract(host, tx, pack, 1) != 1 {
+            return Err(());
+        }
+        if let Some(old) = previous
+            && (back.extract(host, tx, 0, &old, 1) != 1 || place.insert(host, tx, &old, 1) != 1)
         {
             return Err(());
         }
+        if back.insert(host, tx, 0, pack, 1) != 1 {
+            return Err(());
+        }
         Ok(())
-    });
-    if result.is_err() {
-        return;
-    }
-    if let Some(at) = player.entity().position(host) {
-        sound(host, level, at, "minecraft:item.armor.equip_leather");
-    }
+    })
 }
 
 pub fn shortcut_available(host: &mut dyn Host, player: u128) -> bool {
@@ -609,7 +641,48 @@ impl EntityRenderLayer for Straps {
 mod tests {
     use super::*;
     use crate::server_activity::{RESCUE, mark};
-    use mod_api::{prelude::PlayersHost, testing::FakeHost};
+    use mod_api::{prelude::{ItemsHost, PlayersHost}, testing::FakeHost};
+
+    #[test]
+    fn back_slot_keeps_accessories_out_of_pack_menus_and_swaps_without_spare_space() {
+        let mut host = FakeHost::new();
+        let pack = Identifier::parse("trailbound:traveler_backpack").unwrap();
+        let ring = Identifier::parse("wardrobe:life_ring").unwrap();
+        host.registries.resolve_items([pack.clone(), ring.clone()]).unwrap();
+        let pack = ItemStack::of(host.item_key(&pack).unwrap());
+        let ring = ItemStack::of(host.item_key(&ring).unwrap());
+        let player = host.players.join(7, 37, host.level.level());
+        for i in 0..36 {
+            player.slots.insert(i, pack.clone());
+        }
+        let player = host.player(7).unwrap();
+        assert!(Back.may_place(&host, player, &pack));
+        let mut two = pack.clone();
+        two.set_count(2).unwrap();
+        assert!(!Back.may_place(&host, player, &two));
+        assert!(!Back.may_place(&host, player, &ring));
+        host.registries.loaded("wardrobe");
+        assert!(!Storage::Ground.accepts(&host, &ring));
+        assert!(!Storage::Held.accepts(&host, &ring));
+        // The fake tag registry is empty. Restore a saved ring to exercise removal.
+        assert!(!Storage::Worn.accepts(&host, &ring));
+        let holder = Holder::Player(7);
+        assert!(set_worn(&mut host, holder, Some(ring.clone())));
+        assert_eq!(Storage::Worn.stack(&mut host, 37), Some(ring.clone()));
+        assert!(worn(&mut host, holder).is_none());
+        access(&mut host, player);
+        assert_eq!(host.players.get(7).unwrap().action_bar.len(), 1);
+        let hand = ItemPlace::PlayerHand { player: 7, hand: Hand::Main };
+        let new = ItemResource::of(&pack);
+        // A stale click must roll the hand back if the old item has changed.
+        assert!(exchange(&mut host, &hand, slot(holder), None, &new).is_err());
+        assert_eq!(hand.stack(&mut host), Some(pack.clone()));
+        assert_eq!(Storage::Worn.stack(&mut host, 37), Some(ring.clone()));
+        exchange(&mut host, &hand, slot(holder), Some(ItemResource::of(&ring)), &new).unwrap();
+        assert_eq!(hand.stack(&mut host), Some(ring));
+        assert_eq!(Storage::Worn.stack(&mut host, 37), Some(pack));
+        assert!(host.players.get(7).unwrap().given.is_empty());
+    }
 
     #[test]
     fn pack_shortcut_yields_only_for_the_fallen_player() {

@@ -8,7 +8,7 @@ mod outfits;
 mod slots;
 
 use mod_api::*;
-use slots::Slot;
+use slots::Place;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const MOD_ID: &str = "wardrobe";
@@ -19,7 +19,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 enum Action {
     Equip(Hand),
-    Creative(Slot, Option<&'static str>),
+    Creative(Place, Option<&'static str>),
 }
 static ACTIONS: Mutex<Vec<(u128, Action)>> = Mutex::new(Vec::new());
 fn queue(id: u128, action: Action) {
@@ -45,10 +45,26 @@ impl Hooks for Wardrobe {
         companions::setup(h, MOD_ID)
     }
     fn item_tooltip(&self, h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
-        // Weatherfront lists the values itself. Ornaments and antlers have none.
+        let id = e.stack.item().id(h).to_string();
+        let Some(garment) = model::find(&id) else {
+            return;
+        };
+        // An assembled outfit deliberately shares its jacket's inventory icon.
+        let hint = if !garment.layers.is_empty() {
+            "tooltip.wardrobe.outfit"
+        } else if garment.slot.equipped() == Place::Outfit {
+            "tooltip.wardrobe.piece"
+        } else if garment.slot.equipped() == Place::Back && h.is_loaded("trailbound") {
+            "tooltip.wardrobe.back"
+        } else {
+            ""
+        };
+        if !hint.is_empty() {
+            e.lines.push((Text::translate(hint, vec![]), 0xffaaaaaa));
+        }
         if !h.is_loaded("weatherfront")
-            && slots::identify(h, e.stack).is_some_and(|slot| slot != Slot::Ornament)
-            && e.stack.item().id(h).to_string() != "wardrobe:reindeer_antlers"
+            && garment.slot.equipped() != Place::Back
+            && id != "wardrobe:reindeer_antlers"
         {
             let text = Text::translate("tooltip.wardrobe.weatherfront", vec![]);
             e.lines.push((text, 0xffaaaaaa));
@@ -92,6 +108,7 @@ impl Hooks for Wardrobe {
     }
     fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         if let Some(p) = h.player(e.player) {
+            slots::migrate(h, p);
             look::welcome(h, p);
         }
     }

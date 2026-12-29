@@ -172,7 +172,7 @@ Giving someone your crystal only lets them travel if they have permission.
 
 Packs hold 9, 18 or 27 stacks. The miner's frame takes stone and
 minerals. The stove pack takes food and fuel. Packs cannot go inside
-each other.
+each other. In either hand you see the full 3D pack.
 
 | Control | Action |
 | --- | --- |
@@ -188,6 +188,12 @@ each other.
 Change **Open or remove backpack** in Controls to rebind **U**.
 While [Lifeline](../lifeline) has you downed, the backpack shortcut is
 disabled so you can hold **U** to give up. It works again after revival.
+
+With [Wardrobe](../wardrobe), packs and accessories worn on your back share
+one slot. Sneak and right-click in the air with a pack to exchange it for
+the accessory you are wearing. The accessory returns to the same hand.
+**U** and **Shift + U** only work on backpacks. To take off an accessory,
+drag it out of the slot in Survival.
 
 ![The backpack slot above the offhand slot in the Survival inventory](../../docs/trailbound-inventory.webp)
 

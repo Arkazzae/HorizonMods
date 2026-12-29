@@ -716,6 +716,7 @@ impl Actor {
         let quick = now - self.acted[0] < 5.;
         match self.kind(Hand::Main) {
             Kind::Block
+            | Kind::Backpack
             | Kind::Bucket
             | Kind::Thrown
             | Kind::Igniter

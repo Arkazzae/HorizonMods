@@ -75,12 +75,12 @@ export const mods = [
   {
     id: 'wardrobe', name: 'Wardrobe', zone: 'trunk', list: [
       a('dress', '', 'task', 'wardrobe:bobble_hat', ['Metka jeszcze wisi', 'Fresh Threads'], ['Załóż dowolną część garderoby', 'Put on any piece of clothing']),
-      a('seven', 'dress', 'task', 'wardrobe:nordic_sweater', ['Od stóp do głów', 'Head to Toe'], ['Zapełnij wszystkie siedem miejsc na ubrania', 'Fill all seven clothing slots']),
-      a('set', 'seven', 'goal', 'wardrobe:captain_hat', ['Od kompletu', 'Matching Set'], ['Załóż wszystkie siedem części jednego stroju', 'Wear all seven pieces of one outfit']),
+      a('seven', 'dress', 'task', 'wardrobe:nordic_sweater', ['Od stóp do głów', 'Head to Toe'], ['Załóż nakrycie głowy i kompletny strój', 'Wear headwear and a complete outfit']),
+      a('set', 'seven', 'goal', 'wardrobe:captain_hat', ['Od kompletu', 'Matching Set'], ['Dopasuj nakrycie głowy do stroju', 'Wear matching headwear and an outfit']),
       a('careers', 'set', 'challenge', 'wardrobe:mage_hat', ['Osiem zawodów', 'Eight Careers'], ['Skompletuj stroje ośmiu zawodów', 'Complete the outfits of eight careers'], {
         each: ['fisher', 'forager', 'captain', 'gardener', 'mage', 'mechanic', 'miner', 'ranger'].map((x) => `wardrobe:${x}_hat`),
       }),
-      a('disaster', 'dress', 'task', 'wardrobe:reindeer_antlers', ['Kto cię tak ubrał?', 'Fashion Disaster'], ['Załóż naraz części siedmiu różnych strojów', 'Wear pieces of seven different outfits at once']),
+      a('disaster', 'dress', 'task', 'wardrobe:reindeer_antlers', ['Kto cię tak ubrał?', 'Fashion Disaster'], ['Połącz strój z nakryciem głowy z innego zestawu', 'Wear an outfit with mismatched headwear']),
       a('fisher', 'disaster', 'goal', 'wardrobe:fisher_hat', ['Wędkarz z żurnala', 'Catch of the Day'], ['Złów rybę w pełnym stroju rybaka', 'Catch a fish in the full fishing outfit'], { needs: ['angler'] }),
     ],
   },

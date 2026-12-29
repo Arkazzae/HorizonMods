@@ -204,8 +204,8 @@ const LINKS: &[Link] = &[
     link(
         "wardrobe",
         "trailbound",
-        "Adds backpacks with a slot of their own.",
-        "Dodaje plecaki z osobnym miejscem w ekwipunku.",
+        "Share the back slot between a backpack and an accessory.",
+        "Pozwala nosić plecak zamiast ozdoby na plecach.",
     ),
     link(
         "wardrobe",

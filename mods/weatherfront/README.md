@@ -20,9 +20,11 @@ With [Wardrobe](../wardrobe), equipped clothing reduces heat loss by
 up to 65% and blocks up to 60% of rain and snow before drying is applied.
 Only boots slow soaking in shallow water. Diving still takes four seconds
 to soak you. Clothes never restore lost heat or remove existing wetness.
-The full fishing outfit blocks 60% of precipitation and cuts heat loss by
-40%. Its deck boots slow soaking while wading by 20%. The tackle belt is
-cosmetic. Weatherfront runs independently when Wardrobe is absent.
+The tooltip for an outfit adds up its layers and applies both limits.
+The fishing outfit blocks 60% of precipitation and cuts heat loss by 36%.
+Wear the oilskin hat too and heat loss falls by 40% in total. The deck boots
+slow soaking while wading by 20%. The tackle belt is cosmetic.
+Weatherfront runs independently when Wardrobe is absent.
 
 Get under a roof to stay out of the wind and stop getting wetter. A roof
 alone can still be cold. Move close to a lit campfire or furnace to dry out
@@ -93,7 +95,8 @@ melting and block updates still apply.
 
 ## Build and test
 
-Use the [pinned Horizon mod CLI](../../README.md#build-from-source) and Rust 1.99.1.
+Use the [pinned Horizon mod CLI](../../README.md#build-from-source), Rust 1.99.1
+and Python 3 to read the Wardrobe outfit recipes at build time.
 From the repository root, run
 
 ```sh

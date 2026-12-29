@@ -143,9 +143,25 @@ fn add(total: &mut Protection, provider: &str, item: &str) {
     }
 }
 
+include!("outfits.rs");
+
+// Only the tooltip needs to unpack an outfit. On the server Wardrobe already
+// exposes each piece through its own inventory place.
+fn tooltip(item: &str) -> Option<(u8, u8)> {
+    item.strip_prefix("wardrobe:")?;
+    if let Some((_, layers)) = OUTFITS.iter().find(|(id, _)| *id == item) {
+        let mut total = Protection::default();
+        for (&slot, &piece) in SLOTS[1..].iter().zip(layers) {
+            add(&mut total, slot, piece);
+        }
+        return Some(total.percentages());
+    }
+    SLOTS.iter().find_map(|slot| values(slot, item))
+}
+
 pub fn clothing_tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
     let item = event.stack.item().id(host).to_string();
-    let Some((warmth, water)) = SLOTS.iter().find_map(|slot| values(slot, &item)) else {
+    let Some((warmth, water)) = tooltip(&item) else {
         return;
     };
     for (key, percent) in [("warmth", warmth), ("water", water)] {
@@ -160,6 +176,32 @@ pub fn clothing_tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_outfit_matches_its_worn_body_layers() {
+        assert!(!OUTFITS.is_empty());
+        for &(id, layers) in OUTFITS {
+            let mut worn = Protection::default();
+            for (&slot, item) in SLOTS[1..].iter().zip(layers) {
+                assert!(values(slot, item).is_some(), "{id}: {item} in {slot}");
+                add(&mut worn, slot, item);
+            }
+            assert_eq!(tooltip(id), Some(worn.percentages()), "{id}");
+            assert!(values("wardrobe:sweater", id).is_none());
+        }
+    }
+
+    #[test]
+    fn outfit_tooltips_apply_the_caps_and_leave_room_for_a_separate_hat() {
+        assert_eq!(tooltip("wardrobe:fisher_outfit"), Some((36, 60)));
+        assert_eq!(tooltip("wardrobe:santa_outfit"), Some((65, 35)));
+        for colour in ["", "_rose", "_honey"] {
+            assert_eq!(tooltip(&format!("wardrobe:sloth_outfit{colour}")), Some((65, 31)));
+        }
+        assert_eq!(tooltip("wardrobe:fisher_hat"), Some((4, 12)));
+        assert_eq!(tooltip("wardrobe:fisher_ornament"), None);
+        assert_eq!(tooltip("minecraft:fisher_outfit"), None);
+    }
 
     #[test]
     fn unrelated_items_and_wrong_slots_have_no_effect() {

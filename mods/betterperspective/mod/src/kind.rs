@@ -34,7 +34,9 @@ pub enum Kind {
     Shield,
     Spyglass,
     Brush,
-    /// Also saddles, packs and whatever else is too large for a fist.
+    /// Gripped by the side pocket of an upright bag.
+    Backpack,
+    /// Also saddles and whatever else is too large for a fist.
     Block,
     Thing,
     /// The game or another mod draws it best: maps, and shields of other mods.
@@ -59,6 +61,9 @@ fn named(id: &str) -> Kind {
         | "experience_bottle" | "splash_potion" | "lingering_potion" | "wind_charge" => {
             return Thrown;
         }
+        "sailcloth_sack" | "miner_pack_frame" | "diver_pack" | "caver_backpack"
+        | "rescue_backpack" | "stove_backpack" | "traveler_backpack"
+            if id.starts_with("trailbound:") => return Backpack,
         _ if id.starts_with("angler:") && ends("rod") => return Rod,
         _ => {}
     }
@@ -402,24 +407,39 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
     // Sprites are laid along the pose. A modelled shape keeps the angle its author gave it.
     let cut_out = look.cut_out(kind);
     let natural = !(look.flat || cut_out || matches!(kind, Trident | Empty | Lantern | Shield));
-    if natural && kind == Block && !look.thin() {
+    if natural && (kind == Backpack || (kind == Block && !look.thin())) {
         // Held by its side, or the block would hide the hand.
         let scale = look.sides[0].scale[0] / 16.;
         let out = 0.5 * look.width() * scale;
         let low = look.base[1] + (0.5 * look.size[1]).min(4.);
         let grip = |side: &Display, x: f32| {
+            if kind == Backpack {
+                // A bag can be twice as wide as it is deep. Follow its turned
+                // side seam so the fist stays clear of the front pockets.
+                return side.point([
+                    look.base[0] + x * 0.41 * look.size[0],
+                    look.base[1] + 0.44 * look.size[1],
+                    look.base[2],
+                ]);
+            }
             let middle = side.point([look.base[0], low, look.base[2]]);
             add(middle, [x * out, 0., 0.5 * out])
         };
+        // The tall bag needs clearance above the hotbar at the default FOV.
+        let origin = if kind == Backpack {
+            sub([0.76, -0.10, -1.38], look.sides[0].offset)
+        } else {
+            [0.45, -0.40, -0.88]
+        };
         let rest = Pose::new(
-            add(grip(&look.sides[0], 1.), [0.45, -0.40, -0.88]),
+            add(grip(&look.sides[0], 1.), origin),
             rest.tip,
             rest.edge,
         );
         let [right, left] = &look.sides;
         let mounts = [(right, 1.), (left, -1.)].map(|(side, x)| Mount {
             grip: grip(side, x),
-            size: look.fit(0.40),
+            size: look.fit(if kind == Backpack { 1.0 } else { 0.40 }),
             frame: Turn::NONE,
             natural,
         });
@@ -429,7 +449,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
     let size = match kind {
         Shield => 0.62,
         Bucket | Igniter | Shears => 0.85,
-        Thrown | Thing | Chalk | Rocket | Crystal if look.flat && !look.handheld => 0.72,
+        Thrown | Thing | Chalk | Rocket | Crystal | Backpack if look.flat && !look.handheld => 0.72,
         // As long as the game's own tools.
         _ if cut_out => 0.68 / look.sides[0].scale[0],
         _ => 1.,
@@ -581,7 +601,7 @@ impl Kind {
             Mace | Shield => 1.5,
             Axe | Trident => 1.2,
             Sword | Pickaxe | Shovel | Hoe | Spear | Crossbow => 1.,
-            Block | Bucket | Lantern => 0.8,
+            Block | Backpack | Bucket | Lantern => 0.8,
             _ => 0.7,
         }
     }
@@ -716,6 +736,25 @@ pub(crate) mod tests {
             .turn(&rest, &rest)
             .apply(look.sides[0].way([1., 1., 0.]));
         assert!(dot(tip, rest.tip) > 0.999);
+    }
+    #[test]
+    fn trailbound_bags_are_gripped_at_the_outer_seam_in_either_hand() {
+        for name in [
+            "sailcloth_sack", "miner_pack_frame", "diver_pack", "caver_backpack",
+            "rescue_backpack", "stove_backpack", "traveler_backpack",
+        ] {
+            assert_eq!(named(&format!("trailbound:{name}")), Backpack);
+        }
+        assert_eq!(named("other:diver_pack"), Thing);
+        let mut bag = shape([14., 16., 6.], 1.);
+        bag.sides[0].offset = [0.125, 0.25, -0.5];
+        bag.sides[0].turn = [0., -25., 0.];
+        bag.sides[1] = bag.sides[0].mirrored();
+        let ([right, left], _) = hold(Backpack, &bag);
+        assert!(right.grip[0] > 0.3 && right.grip[2] > -0.5);
+        assert_eq!([right.size, left.size], [1., 1.]);
+        assert_eq!(left.grip, [-right.grip[0], right.grip[1], right.grip[2]]);
+        assert!(!hold(Backpack, &plain()).0[0].natural);
     }
     #[test]
     fn signs_stand_in_the_fist_and_blocks_beside_it() {

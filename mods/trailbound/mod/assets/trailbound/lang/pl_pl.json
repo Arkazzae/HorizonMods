@@ -62,7 +62,7 @@
   "setting.trailbound.grid": "Siatka rysowania",
   "setting.trailbound.hints": "Podpowiedzi przy rysowaniu",
   "key.trailbound.pack": "Otwórz lub zdejmij plecak",
-  "message.trailbound.already": "Najpierw zdejmij plecak przez Shift + K",
+  "message.trailbound.already": "Najpierw zdejmij plecak przez Shift + U",
   "message.trailbound.no_pack": "Załóż plecak",
   "message.trailbound.bag.gone": "Przywrócono poprzedni punkt odrodzenia",
   "message.trailbound.bag.no_room": "Kołdra potrzebuje miejsca 4 × 2 bloki",

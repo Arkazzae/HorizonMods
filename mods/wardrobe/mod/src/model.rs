@@ -6,7 +6,21 @@ use std::sync::{LazyLock, OnceLock};
 pub struct Garment {
     pub id: &'static str,
     pub slot: Slot,
+    /// An outfit refers to the original models, including all their poses and animations.
+    pub layers: &'static [&'static str],
     parts: Vec<Piece>,
+}
+
+impl Garment {
+    pub fn layer(&self, slot: Slot) -> Option<&'static str> {
+        if self.layers.is_empty() {
+            return (self.slot == slot).then_some(self.id);
+        }
+        self.layers
+            .iter()
+            .copied()
+            .find(|id| find(id).is_some_and(|g| g.slot == slot))
+    }
 }
 
 struct Cuboid([f32; 3], [f32; 3], f32, [[u16; 4]; 5]);

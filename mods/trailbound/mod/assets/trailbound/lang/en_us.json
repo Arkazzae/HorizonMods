@@ -62,7 +62,7 @@
   "setting.trailbound.grid": "Drawing grid",
   "setting.trailbound.hints": "Drawing tips",
   "key.trailbound.pack": "Open or remove backpack",
-  "message.trailbound.already": "Remove your pack with Shift + K first",
+  "message.trailbound.already": "Remove your pack with Shift + U first",
   "message.trailbound.no_pack": "Equip a backpack first",
   "message.trailbound.bag.gone": "Previous spawn restored",
   "message.trailbound.bag.no_room": "The quilt needs four by two clear blocks",

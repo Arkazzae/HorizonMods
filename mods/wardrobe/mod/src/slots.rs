@@ -1,4 +1,4 @@
-//! The server owns the seven clothing places. The keys are live entity IDs,
+//! The server owns the equipment. The keys are live entity IDs,
 //! while persistence follows the player's UUID across sessions and respawns.
 use crate::{MOD_ID, model};
 use mod_api::*;
@@ -40,50 +40,95 @@ impl Slot {
             "wardrobe:ornament",
         ][self as usize]
     }
-    pub fn name(self) -> &'static str {
-        self.provider().split_once(':').unwrap().1
+    pub fn equipped(self) -> Place {
+        match self {
+            Self::Hat => Place::Head,
+            Self::Ornament => Place::Back,
+            _ => Place::Outfit,
+        }
     }
-    fn survival(self, trailbound: bool) -> [i16; 2] {
-        let chest = if trailbound { [152, 8] } else { [77, 44] };
-        [
-            [77, 8],
-            [77, 26],
-            chest,
-            [134, 44],
-            [134, 62],
-            [152, 62],
-            [134, 8],
-        ][self as usize]
+}
+
+// Reuse the old hat, torso and accessory indices so saved items never change owners.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Place {
+    Head = Slot::Hat as u8,
+    Outfit = Slot::Sweater as u8,
+    Back = Slot::Ornament as u8,
+}
+
+const PACK: &str = "trailbound:worn_pack";
+
+impl Place {
+    pub const ALL: [Self; 3] = [Self::Head, Self::Outfit, Self::Back];
+    pub fn provider(self) -> &'static str {
+        match self {
+            Self::Head => "wardrobe:hat",
+            Self::Outfit => "wardrobe:outfit",
+            Self::Back => "wardrobe:back",
+        }
+    }
+    pub fn sprite(self) -> &'static str {
+        Slot::ALL[self as usize]
+            .provider()
+            .split_once(':')
+            .unwrap()
+            .1
+    }
+    fn survival(self) -> [i16; 2] {
+        match self {
+            Self::Head => [77, 8],
+            Self::Outfit => [77, 26],
+            Self::Back => [77, 44],
+        }
     }
     pub fn creative(self) -> [i16; 2] {
-        [
-            [127, 6],
-            [145, 6],
-            [163, 6],
-            [127, 33],
-            [145, 33],
-            [163, 33],
-            [17, 20],
-        ][self as usize]
+        match self {
+            Self::Head => [127, 6],
+            Self::Outfit => [145, 6],
+            Self::Back => [163, 6],
+        }
+    }
+    pub fn at(self, host: &dyn Host, p: PlayerRef) -> ItemPlace {
+        let provider = if self == Self::Back && host.is_loaded("trailbound") {
+            PACK
+        } else {
+            self.provider()
+        };
+        ItemPlace::Mod {
+            provider,
+            key: p.entity().id().into(),
+        }
     }
     fn accepts(self, host: &dyn Host, stack: &ItemStack) -> bool {
         stack.count() == 1 && identify(host, stack) == Some(self)
     }
 }
 
-pub fn identify(host: &dyn Host, stack: &ItemStack) -> Option<Slot> {
-    Some(model::find(&stack.item().id(host).to_string())?.slot)
+pub fn identify(host: &dyn Host, stack: &ItemStack) -> Option<Place> {
+    Some(
+        model::find(&stack.item().id(host).to_string())?
+            .slot
+            .equipped(),
+    )
 }
 
 pub fn register(r: &mut dyn Registrar, trailbound: bool) {
-    for slot in Slot::ALL {
+    for part in Slot::ALL.into_iter().skip(1) {
+        r.place_provider(part.provider(), Arc::new(Layer(part)));
+    }
+    for slot in Place::ALL {
+        if trailbound && slot == Place::Back {
+            continue;
+        }
         let behavior = Arc::new(slot);
         r.place_provider(slot.provider(), behavior.clone());
         r.inventory_slot(
             slot.provider(),
             InventorySlotDefinition::new(behavior)
-                .with_position(slot.survival(trailbound))
-                .with_empty_sprite(format!("wardrobe:slot/{}", slot.name())),
+                .with_position(slot.survival())
+                .with_empty_sprite(format!("wardrobe:slot/{}", slot.sprite())),
         )
         .expect("register Wardrobe slot");
     }
@@ -109,7 +154,7 @@ fn resolve(host: &mut dyn ServerHost, key: u64) -> Option<AttachedItems> {
     (player.entity() == entity).then(|| storage(player))
 }
 
-impl InventorySlot for Slot {
+impl InventorySlot for Place {
     fn place(&self, _: &mut dyn ServerHost, p: PlayerRef) -> Option<ModPlace> {
         Some(ModPlace::new(self.provider(), p.entity().id().into()))
     }
@@ -118,7 +163,7 @@ impl InventorySlot for Slot {
     }
 }
 
-impl PlaceProvider for Slot {
+impl PlaceProvider for Place {
     fn stack(&self, host: &mut dyn ServerHost, key: u64) -> Option<ItemStack> {
         resolve(host, key)?
             .resource(host, *self as usize)?
@@ -149,6 +194,133 @@ impl PlaceProvider for Slot {
     }
 }
 
+// Older consumers ask about individual parts. These views are read-only: taking a
+// pair of boots from an outfit must never produce a second physical item.
+struct Layer(Slot);
+impl PlaceProvider for Layer {
+    fn stack(&self, host: &mut dyn ServerHost, key: u64) -> Option<ItemStack> {
+        let body = resolve(host, key)?.resource(host, Place::Outfit as usize);
+        if let Some(item) = body {
+            let garment = model::find(&item.item().id(host).to_string())?;
+            if let Some(id) = garment.layer(self.0) {
+                if garment.layers.is_empty() {
+                    return item.to_stack(1);
+                }
+                return Some(ItemStack::of(host.item_key(&Identifier::parse(id).ok()?)?));
+            }
+        }
+        if self.0 != Slot::Ornament {
+            return None;
+        }
+        let provider = if host.is_loaded("trailbound") {
+            PACK
+        } else {
+            Place::Back.provider()
+        };
+        let accessory = ItemPlace::Mod { provider, key }.stack(host)?;
+        (identify(host, &accessory) == Some(Place::Back)).then_some(accessory)
+    }
+    fn insert(
+        &self,
+        _: &mut dyn ServerHost,
+        _: &Transaction,
+        _: u64,
+        _: &ItemResource,
+        _: u32,
+    ) -> u32 {
+        0
+    }
+    fn extract(
+        &self,
+        _: &mut dyn ServerHost,
+        _: &Transaction,
+        _: u64,
+        _: &ItemResource,
+        _: u32,
+    ) -> u32 {
+        0
+    }
+}
+
+// A full inventory leaves an unmatched legacy piece in its original attachment.
+// Never drop gear, strip custom components or replace a Trailbound pack on login.
+fn return_to_inventory(
+    h: &mut dyn ServerHost,
+    tx: &Transaction,
+    p: PlayerRef,
+    what: &ItemResource,
+) -> Result<(), ()> {
+    for slot in 0..36 {
+        let at = ItemPlace::Strict(Box::new(ItemPlace::PlayerSlot {
+            player: p.uuid(),
+            slot,
+        }));
+        if at.stack(h).is_none() && at.insert(h, tx, what, 1) == 1 {
+            return Ok(());
+        }
+    }
+    Err(())
+}
+
+fn matching_set(ids: &[Option<&str>; COUNT]) -> Option<&'static model::Garment> {
+    model::all().iter().find(|g| {
+        !g.layers.is_empty()
+            && g.layers
+                .iter()
+                .all(|id| model::find(id).is_some_and(|part| ids[part.slot as usize] == Some(*id)))
+    })
+}
+
+pub fn migrate(host: &mut dyn ServerHost, p: PlayerRef) {
+    let list = storage(p);
+    let ids = Slot::ALL.map(|s| {
+        let item = list.resource(host, s as usize)?;
+        if !item.matches(&ItemStack::of(item.item())) {
+            return None;
+        }
+        Some(model::find(&item.item().id(host).to_string())?.id)
+    });
+    if let Some(set) = matching_set(&ids)
+        && let Some(key) = Identifier::parse(set.id)
+            .ok()
+            .and_then(|id| host.item_key(&id))
+    {
+        let _ = host.transaction(|h, tx| {
+            for id in set.layers {
+                let index = model::find(id).ok_or(())?.slot as usize;
+                let old = list.resource(h, index).ok_or(())?;
+                if list.extract(h, tx, index, &old, 1) != 1 {
+                    return Err(());
+                }
+            }
+            let new = ItemResource::of(&ItemStack::of(key));
+            (list.insert(h, tx, Place::Outfit as usize, &new, 1) == 1)
+                .then_some(())
+                .ok_or(())
+        });
+    }
+    for part in Slot::ALL {
+        let index = part as usize;
+        let dest = part.equipped();
+        if index == dest as usize && !(dest == Place::Back && host.is_loaded("trailbound")) {
+            continue;
+        }
+        let Some(old) = list.resource(host, index) else {
+            continue;
+        };
+        let target = dest.at(host, p);
+        let _ = host.transaction(|h, tx| {
+            if list.extract(h, tx, index, &old, 1) != 1 {
+                return Err(());
+            }
+            if target.stack(h).is_none() && target.insert(h, tx, &old, 1) == 1 {
+                return Ok(());
+            }
+            return_to_inventory(h, tx, p, &old)
+        });
+    }
+}
+
 // One transaction for both ends of a swap. Re-read the hand after item use
 // so a hotbar change cannot turn a queued click into a free item.
 pub fn equip(host: &mut dyn ServerHost, p: PlayerRef, hand: Hand) {
@@ -166,19 +338,18 @@ pub fn equip(host: &mut dyn ServerHost, p: PlayerRef, hand: Hand) {
         return;
     }
     let new = ItemResource::of(&held);
-    let list = storage(p);
-    let index = slot as usize;
+    let target = slot.at(host, p);
+    let old = target.stack(host).as_ref().map(ItemResource::of);
     let _ = host.transaction(|h, tx| {
-        let old = list.resource(h, index);
         if place.extract(h, tx, &new, 1) != 1 {
             return Err(());
         }
         if let Some(old) = old
-            && (list.extract(h, tx, index, &old, 1) != 1 || place.insert(h, tx, &old, 1) != 1)
+            && (target.extract(h, tx, &old, 1) != 1 || place.insert(h, tx, &old, 1) != 1)
         {
             return Err(());
         }
-        if list.insert(h, tx, index, &new, 1) != 1 {
+        if target.insert(h, tx, &new, 1) != 1 {
             return Err(());
         }
         Ok(())
@@ -187,12 +358,12 @@ pub fn equip(host: &mut dyn ServerHost, p: PlayerRef, hand: Hand) {
 
 // A Creative cursor is client-only. Only a verified Creative player may copy
 // a catalog entry here. Never deserialize a client-supplied stack.
-pub fn creative(host: &mut dyn ServerHost, p: PlayerRef, slot: Slot, desired: Option<&str>) {
+pub fn creative(host: &mut dyn ServerHost, p: PlayerRef, slot: Place, desired: Option<&str>) {
     if p.is_creative(host) != Some(true) {
         return;
     }
     let new = if let Some(id) = desired {
-        if model::find(id).is_none_or(|g| g.slot != slot) {
+        if model::find(id).is_none_or(|g| g.slot.equipped() != slot) {
             return;
         }
         let Some(item) = Identifier::parse(id).ok().and_then(|id| host.item_key(&id)) else {
@@ -202,18 +373,21 @@ pub fn creative(host: &mut dyn ServerHost, p: PlayerRef, slot: Slot, desired: Op
     } else {
         None
     };
-    let list = storage(p);
-    let index = slot as usize;
+    let target = slot.at(host, p);
+    let old = target.stack(host);
+    // Creative cannot replace a backpack and its contents with a copied item.
+    if old.as_ref().is_some_and(|stack| !slot.accepts(host, stack)) {
+        return;
+    }
     let _ = host.transaction(|h, tx| {
-        if let Some(old) = list.resource(h, index) {
-            if list.extract(h, tx, index, &old, 1) != 1 {
+        if let Some(old) = old.as_ref().map(ItemResource::of) {
+            if target.extract(h, tx, &old, 1) != 1 {
                 return Err(());
             }
-            p.give_stack(h, old.to_stack(1).ok_or(())?)
-                .map_err(|_| ())?;
+            return_to_inventory(h, tx, p, &old)?;
         }
         if let Some(new) = new
-            && list.insert(h, tx, index, &new, 1) != 1
+            && target.insert(h, tx, &new, 1) != 1
         {
             return Err(());
         }
@@ -224,6 +398,15 @@ pub fn creative(host: &mut dyn ServerHost, p: PlayerRef, slot: Slot, desired: Op
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn migration_only_combines_matching_parts() {
+        for set in model::all().iter().filter(|g| !g.layers.is_empty()) {
+            let mut ids = Slot::ALL.map(|slot| set.layer(slot));
+            assert_eq!(matching_set(&ids).unwrap().id, set.id);
+            ids[Slot::Boots as usize] = None;
+            assert!(matching_set(&ids).is_none());
+        }
+    }
     #[test]
     fn slots_fit_around_inventory_and_pack() {
         for (creative, pack) in [(false, false), (false, true), (true, false)] {
@@ -243,6 +426,7 @@ mod tests {
                     [7, 7, 25, 79],
                     [76, 61, 94, 79],
                     [153, 27, 171, 45],
+                    [97, 4, 168, 16], // Crafting label
                     [97, 17, 133, 53],
                     [104, 61, 124, 79],
                     [135, 29, 151, 42],
@@ -253,13 +437,11 @@ mod tests {
             if pack {
                 occupied.push([76, 43, 94, 61]);
             }
-            for (i, s) in Slot::ALL.into_iter().enumerate() {
-                assert_eq!(i, s as usize);
-                let [x, y] = if creative {
-                    s.creative()
-                } else {
-                    s.survival(pack)
-                };
+            for s in Place::ALL {
+                if pack && s == Place::Back {
+                    continue;
+                }
+                let [x, y] = if creative { s.creative() } else { s.survival() };
                 let [w, h] = if creative { [195, 136] } else { [176, 166] };
                 assert!(x >= 5 && y >= 5 && x + 17 <= w - 4 && y + 17 <= h - 4);
                 for &[l, t, r, b] in &occupied {

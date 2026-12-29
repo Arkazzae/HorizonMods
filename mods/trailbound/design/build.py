@@ -1,6 +1,6 @@
 """Generate Horizon content from the model collection and vanilla ingredients."""
 import json
-from packs import placed
+from packs import pack_texture, placed
 from pathlib import Path
 from shutil import rmtree
 
@@ -65,6 +65,7 @@ def content():
     for path in (DATA, ASSETS/'items', ASSETS/'blockstates'):
         if path.is_dir():
             rmtree(path)
+    pack_texture()
     entries = []
     recipes = set()
     # A template's tags do not carry over, so each block names the tool that breaks it.
@@ -110,7 +111,7 @@ def content():
             item = model('block/'+name)
         else:
             item = model('item/'+name)
-            if name not in PACKS and not name.endswith('_crystal'):
+            if not name.endswith('_crystal'):
                 item = {'type': MC+'select', 'property': MC+'display_context',
                         'cases': [{'when':'gui','model':item}],
                         'fallback': model('item/'+name+('_rolled' if name in BEDS else '_model'))}
@@ -191,6 +192,18 @@ def verify(entries):
         for key in entries:
             assert any(kind+'.trailbound.'+key in lang for kind in ('item','block')), key
     assert languages[0] == languages[1]
+    for name in PACKS:
+        item = json.loads((ASSETS/'items'/(name+'.json')).read_text())['model']
+        assert item['property'] == MC+'display_context'
+        assert item['cases'] == [{'when': 'gui', 'model': model('item/'+name)}]
+        assert item['fallback'] == model('item/'+name+'_model')
+        held = json.loads((ASSETS/'models/item'/(name+'_model.json')).read_text())
+        assert held['elements']
+        for box in held['elements']:
+            assert all(0 <= a < b <= 16 for a,b in zip(box['from'], box['to'])), name
+            assert len(box['faces']) == 6
+            for face in box['faces'].values():
+                assert all(0 <= t <= 16 for t in face['uv']), name
     for name in BEDS:
         states=variants(name)
         assert len(states)==(64 if name=='crew_quilt' else 16)

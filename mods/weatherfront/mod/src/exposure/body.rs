@@ -17,6 +17,10 @@ pub struct Protection {
 const WARMEST: u8 = 65;
 
 impl Protection {
+    pub fn percentages(self) -> (u8, u8) {
+        (self.insulation, self.precipitation)
+    }
+
     /// Whether no other clothes are warmer.
     pub fn warmest(self) -> bool {
         self.insulation >= WARMEST

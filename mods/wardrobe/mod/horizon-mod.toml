@@ -1,7 +1,7 @@
 id = "wardrobe"
 name = "Wardrobe"
 version = "0.1.0"
-description = "Seven cosmetic clothing slots, from hats to boots. Optional weather protection with Weatherfront."
+description = "Headwear, complete outfits and back accessories. Optional weather protection with Weatherfront."
 authors = ["Arkazzae"]
 api = "0.2"
 side = "both"

@@ -3,13 +3,13 @@ use crate::{
     MOD_ID, lock,
     model::{self, Fit, Garment},
     outfits,
-    slots::{COUNT, Slot, WORN},
+    slots::{COUNT, Place, Slot, WORN},
 };
 use mod_api::*;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
-// One catalog index per slot and a flag for back ornaments obscured by a pack.
+// Keep the old wire width. The last byte tells Creative when a pack occupies the back.
 static STYLE: AttachmentType<[u8; 8]> = AttachmentType {
     namespace: MOD_ID,
     name: "appearance",
@@ -30,39 +30,32 @@ static STYLE: AttachmentType<[u8; 8]> = AttachmentType {
     }),
 };
 
-fn on_back(id: &str) -> bool {
-    matches!(
-        id,
-        "wardrobe:life_ring"
-            | "wardrobe:end_wings"
-            | "wardrobe:exterminator_ornament"
-            | "wardrobe:larva_ornament"
-    )
-}
-
-/// What the player has on, as the catalog numbers of this build, and the flag for the pack.
+// A player has only one back slot. When Trailbound is present its provider owns it.
 fn dressed(h: &mut dyn ServerHost, p: PlayerRef) -> Option<[u8; 8]> {
-    let items = WORN.get_existing(h, Holder::Player(p.uuid())).ok()?;
+    let items = WORN
+        .get_existing(h, Holder::Player(p.uuid()))
+        .ok()?
+        .unwrap_or_default();
     let mut ids = [0; 8];
-    for (slot, item) in Slot::ALL
-        .into_iter()
-        .zip(items.as_deref().unwrap_or_default())
-    {
-        let Some(stack) = item.as_ref().and_then(|(what, _)| what.to_stack(1)) else {
-            continue;
+    let shared = h.is_loaded("trailbound");
+    for place in Place::ALL {
+        let index = place as usize;
+        let stack = if place == Place::Back && shared {
+            place.at(h, p).stack(h)
+        } else {
+            items
+                .get(index)
+                .and_then(Option::as_ref)
+                .and_then(|(what, _)| what.to_stack(1))
         };
+        let Some(stack) = stack else { continue };
         let id = stack.item().id(h).to_string();
         if let Some(n) = model::number(&id)
-            && model::by_number(n).is_some_and(|g| g.slot == slot)
+            && model::by_number(n).is_some_and(|g| g.slot.equipped() == place)
         {
-            ids[slot as usize] = n;
-            if on_back(&id) {
-                let pack = ItemPlace::Mod {
-                    provider: "trailbound:worn_pack",
-                    key: p.entity().id().into(),
-                };
-                ids[COUNT] = u8::from(pack.stack(h).is_some());
-            }
+            ids[index] = n;
+        } else if place == Place::Back && id.starts_with("trailbound:") {
+            ids[COUNT] = 1;
         }
     }
     Some(ids)
@@ -105,9 +98,10 @@ pub fn welcome(h: &mut dyn ServerHost, p: PlayerRef) {
 
 #[derive(Clone, Copy, Default)]
 pub struct Look {
-    pub clothes: [Option<&'static Garment>; COUNT],
+    pub equipped: [Option<&'static Garment>; COUNT],
+    clothes: [Option<&'static Garment>; COUNT + 1],
     fit: Fit,
-    pack: bool,
+    pub pack: bool,
 }
 impl Look {
     fn draw(
@@ -119,9 +113,6 @@ impl Look {
         time: f32,
     ) {
         for garment in self.clothes.iter().flatten() {
-            if self.pack && on_back(garment.id) {
-                continue;
-            }
             garment.draw(d, bone, fit, stride, time);
         }
     }
@@ -148,8 +139,36 @@ pub fn client(h: &dyn ClientHost) {
             if p.is_spectator(h) == Some(true) {
                 continue;
             }
-            let clothes =
-                Slot::ALL.map(|s| model::by_number(row.value[s as usize]).filter(|g| g.slot == s));
+            let mut equipped = [None; COUNT];
+            for place in Place::ALL {
+                let i = place as usize;
+                equipped[i] = model::by_number(row.value[i]).filter(|g| g.slot.equipped() == place);
+            }
+            let mut clothes = [None; COUNT + 1];
+            if let Some(body) = equipped[Place::Outfit as usize] {
+                if body.layers.is_empty() {
+                    clothes[body.slot as usize] = Some(body);
+                } else {
+                    for &id in body.layers {
+                        if let Some(part) = model::find(id) {
+                            clothes[part.slot as usize] = Some(part);
+                        }
+                    }
+                }
+            }
+            clothes[Slot::Hat as usize] = equipped[Place::Head as usize];
+            if let Some(back) = equipped[Place::Back as usize] {
+                // A back accessory can sit over a built-in belt. Two belts would overlap.
+                let layer = match back.id {
+                    "wardrobe:end_wings"
+                    | "wardrobe:life_ring"
+                    | "wardrobe:sloth_ornament"
+                    | "wardrobe:exterminator_ornament"
+                    | "wardrobe:larva_ornament" => COUNT,
+                    _ => Slot::Ornament as usize,
+                };
+                clothes[layer] = Some(back);
+            }
             let living = LivingRef::new(p.entity());
             let worn = |slot| living.equipment(h, slot).is_some();
             let fit = Fit {
@@ -171,6 +190,7 @@ pub fn client(h: &dyn ClientHost) {
             next.insert(
                 p.entity().id(),
                 Look {
+                    equipped,
                     clothes,
                     fit,
                     pack: row.value[COUNT] != 0,
