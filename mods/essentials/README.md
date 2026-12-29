@@ -36,6 +36,18 @@ Use 1–24 ASCII letters, digits, underscores or hyphens for home names, warp na
 
 Travel normally takes three seconds. Movement or damage cancels the countdown. Essentials checks the border and looks for solid ground with two blocks of clear space nearby. On snow-covered ground it measures clearance from where your feet rest on the snow layers. Powder snow is unsafe. Essentials waits up to ten seconds for terrain and charges the 30-second cooldown only after observing arrival. Direct admin teleports default to zero delay and cooldown. Homes and requests start in the same dimension. Spawn and direct travel can cross dimensions.
 
+**New worlds with Trailbound.** When Essentials first creates settings with Trailbound installed, `/home` has a 600-second cooldown. Only admins can send `/tpa` and `/tpahere` requests by default. Everyone can still respond. Use the Travel and Access panels to change these rules. Installing or removing a mod later keeps your saved settings.
+
+To apply the same rules to an existing world, preview and confirm each command separately. Individual player overrides still take priority.
+
+```text
+/essentials config home.cooldown 600
+/essentials access role player tpa deny
+/essentials access role player tpahere deny
+/essentials access role moderator tpa deny
+/essentials access role moderator tpahere deny
+```
+
 **Vanilla commands.** By default, Minecraft handles `/tp` and `/teleport`. A dedicated server can enable `takeover` to replace both with Essentials syntax. Review existing command blocks, functions and automation first. Essentials accepts player names and absolute coordinates. It rejects selectors, relative coordinates, command blocks, function sources and player impersonation through `execute as`. LAN and single player keep vanilla commands. Dimension rules apply separately to player entry.
 
 ## Live settings

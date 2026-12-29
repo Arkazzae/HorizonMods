@@ -204,6 +204,18 @@ impl Default for Settings {
 }
 
 impl Settings {
+    // Seed ordinary editable rules once. Installing or removing a companion
+    // must never overwrite a host's choices, including explicit role grants.
+    pub fn trailbound_defaults(&mut self) {
+        self.commands.get_mut("home").unwrap().cooldown = 600;
+        for role in ["player", "moderator"] {
+            let grants = self.roles.entry(role.into()).or_default();
+            for key in ["tpa", "tpahere"] {
+                grants.insert(key.into(), false);
+            }
+        }
+    }
+
     pub fn validate(&self) -> Result {
         if ACTIONS
             .iter()

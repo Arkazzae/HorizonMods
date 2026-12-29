@@ -112,7 +112,7 @@ impl Session {
     fn open(h: &dyn ServerHost) -> Result<Self> {
         let dir = h.world_dir().ok_or(store::IO)?.join("essentials");
         Ok(Self {
-            store: Store::open(dir)?,
+            store: Store::open_world(dir, h.is_loaded("trailbound"))?,
             recovery: Default::default(),
             lifeline: h.is_loaded("lifeline"),
             jobs: vec![],

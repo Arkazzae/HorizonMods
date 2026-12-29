@@ -93,14 +93,22 @@ pub struct Store {
     book: Book,
 }
 impl Store {
+    #[cfg(test)]
     pub fn open(dir: PathBuf) -> Result<Self> {
-        let book: Book = read(&dir.join("settings.json"))?;
+        Self::open_world(dir, false)
+    }
+    pub fn open_world(dir: PathBuf, trailbound: bool) -> Result<Self> {
+        let file = dir.join("settings.json");
+        let mut book: Book = read(&file)?;
         if book.version != 1 {
             return Err(IO);
         }
+        let new_world = !file.try_exists().map_err(|_| IO)?;
+        if new_world && trailbound {
+            book.settings.trailbound_defaults();
+        }
         book.settings.validate()?;
-        let file = dir.join("settings.json");
-        if !file.try_exists().map_err(|_| IO)? {
+        if new_world {
             write(&file, &book)?;
         }
         Ok(Self { dir, book })
@@ -174,6 +182,44 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn crystal_travel_defaults_only_apply_when_creating_settings() {
+        let dir = std::env::temp_dir().join(format!(
+            "essentials-travel-{}-{}",
+            std::process::id(),
+            now()
+        ));
+        let plain = dir.join("plain");
+        let paired = dir.join("paired");
+        Store::open(plain.clone()).unwrap();
+        let db = Store::open_world(plain, true).unwrap();
+        assert_eq!(db.settings(), &Settings::default());
+
+        let mut db = Store::open_world(paired.clone(), true).unwrap();
+        let mut rules = db.settings().clone();
+        assert_eq!(rules.commands["home"].cooldown, 600);
+        assert!(rules.allows(1, "player", "home"));
+        for key in ["tpa", "tpahere"] {
+            assert!(rules.allows(1, "admin", key));
+            assert!(!rules.allows(1, "player", key));
+            assert!(!rules.allows(1, "moderator", key));
+        }
+        assert!(rules.allows(1, "player", "tpaccept"));
+        rules.edit("home.cooldown", "45").unwrap();
+        rules
+            .roles
+            .get_mut("player")
+            .unwrap()
+            .insert("tpa".into(), true);
+        db.apply(0, rules.clone(), "host".into(), "custom".into())
+            .unwrap();
+        for installed in [true, false] {
+            let reopened = Store::open_world(paired.clone(), installed).unwrap();
+            assert_eq!(reopened.settings(), &rules);
+            assert!(reopened.settings().allows(1, "player", "tpa"));
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn conflicts_failed_writes_and_world_reopen() {
         let dir = std::env::temp_dir().join(format!("essentials-{}-{}", std::process::id(), now()));
