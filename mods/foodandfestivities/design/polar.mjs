@@ -14,10 +14,14 @@ export const meals = {
   foragers_soup: ["Forager's Soup",'Zupa grzybiarza','bowl','bowl_soup',9,10.8],
   ink_pasta: ['Black Pasta','Czarny makaron','plate','pierog',8,9.6],
   chanterelle_scramble: ['Eggs with Chanterelles','Jajecznica z kurkami','plate','pierog',11,13.2],
+  crispy_larvae: ['Crispy Larvae','Chrupiące larwy','plate','pierog',8,9.6],
+  sour_jelly: ['Sour Jellies','Kwaśne żelki','candy','mint_candy_drop',2,.4],
+  burrower_broth: ['Burrower Broth','Rosół z Ryjca','bowl','bowl_soup',8,9.6,'haste',60],
+  brood_omelette: ['Brood Egg Omelette','Omlet z jaja robala','plate','pierog',14,16.8],
 };
 export const fillings=['glacier_chowder','hot_cocoa','borscht','burbot_soup','dried_fruit_compote','sulfur_tea'];
 export const foods=Object.entries(meals).map(([id,[,,style,part]])=>({
-  id,style,part,kind:style==='mug'||['glacier_chowder','foragers_soup'].includes(id)?'drink':'eat',seconds:style==='plate'?2.4:1.6,
+  id,style,part,kind:style==='mug'||['glacier_chowder','foragers_soup','burrower_broth'].includes(id)?'drink':'eat',seconds:style==='plate'?2.4:1.6,
 }));
 export const equipment={
   expedition_flask:['Expedition Flask','Termos wyprawowy'],
@@ -45,4 +49,8 @@ export function addPolarRecipes(add,loose){
   dish('foragers_soup','stove',['deepwild:chanterelle','deepwild:oyster_mushroom','deepwild:lions_mane','carrot','bowl']);
   dish('ink_pasta','stove',['deepwild:inkcap','deepwild:inkcap','wheat','wheat','deepwild:oyster_mushroom','wooden_plate']);
   dish('chanterelle_scramble','hotplate',['egg','egg','deepwild:chanterelle','deepwild:chanterelle','wooden_plate']);
+  dish('crispy_larvae','hotplate',['deepwild:raw_larva','deepwild:raw_larva','wheat','wooden_plate']);
+  dish('sour_jelly','table',['deepwild:acid_bucket','sugar','sugar'],4);
+  dish('burrower_broth','stove',['deepwild:burrower_claw','carrot','water_bottle','bowl']);
+  dish('brood_omelette','hotplate',['deepwild:brood_eggs','milk_bucket','wooden_plate']);
 }

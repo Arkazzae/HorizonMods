@@ -149,6 +149,10 @@ test('polar dishes keep their portions, cookware, hunger and shelf height',()=>{
     ['foragers_soup',9,1,'bowl',[]],
     ['ink_pasta',8,1,'wooden_plate',[]],
     ['chanterelle_scramble',11,1,'wooden_plate',[]],
+    ['crispy_larvae',8,1,'wooden_plate',[]],
+    ['sour_jelly',2,4,null,['bucket']],
+    ['burrower_broth',8,1,'bowl',['glass_bottle']],
+    ['brood_omelette',14,1,'wooden_plate',['bucket']],
   ];
   for(const [id,nutrition,count,remainder,returns] of coldDishes){
     const row=rows.find(s=>s.includes('output:"foodandfestivities:'+id+'",count:'+count+','));

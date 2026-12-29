@@ -128,6 +128,7 @@ export const fills={
   'foodandfestivities:raspberry_candy_drop':fill('sweets','8d1c4e b93470 de5f98 f7a4c6'),
   'foodandfestivities:toffee_candy_drop':fill('sweets','6e3a12 95551e bd7a33 e3aa5f'),
   'foodandfestivities:echo_candy':fill('sweets','0f4a5a 1b7386 35a5b4 86e0e2'),
+  'foodandfestivities:sour_jelly':fill('sweets','5c7a10 8dac1a b8d62c e3f27c'),
   'minecraft:sugar':fill('grain','b9c2c4 d3dbdd eaeff0 ffffff'),
   'minecraft:cocoa_beans':fill('grain','3f1f0f 5e3118 854a28 ab6d40'),
   'minecraft:blaze_powder':fill('grain','b3560a dd8413 f8b52b ffe678'),

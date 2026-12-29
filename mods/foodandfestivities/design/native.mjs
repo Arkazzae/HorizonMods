@@ -160,7 +160,7 @@ function station(id){
     definition.properties.light=9;
   }
   const variants={};
-  if(id==='stove')Object.assign(liquids,{glacier_chowder:'broth',echo_blossom_tea:'compote',candied_fan:'syrup',snatcher_juice:'compote',foragers_soup:'broth',ink_pasta:'broth'});
+  if(id==='stove')Object.assign(liquids,{glacier_chowder:'broth',echo_blossom_tea:'compote',candied_fan:'syrup',snatcher_juice:'compote',foragers_soup:'broth',ink_pasta:'broth',burrower_broth:'broth'});
   if(id==='stove'){
     definition.state_properties.dish={type:'enum',values:Object.keys(liquids)};
     definition.default_state.dish='borscht';

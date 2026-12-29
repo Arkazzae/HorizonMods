@@ -14,9 +14,9 @@ export const pantry=[
   {id:'ice_box',en:'Ice Box',pl:'Lodówka',keeps:8,sounds:'spruce_planks',outline:[0,0,0,16,32,15],tall:true,opens:true,
     recipe:['PIP','nCn','PiP'],caption:['Meat, fish, dairy and meals','Mięso, ryby, nabiał i dania'],items:[
       ...game('#meat','#fishes','#eggs','milk_bucket','potion','mushroom_stew','rabbit_stew','beetroot_soup','ice','packed_ice','snowball'),
-      ...own('baked_fish','carp_feast','pierogi','polar_pierogi','fern_rolls','stuffed_cap','syrup_pancakes','ice_pancakes','borscht','burbot_soup','glacier_chowder','polar_sorbet','foragers_soup','ink_pasta','chanterelle_scramble',
+      ...own('baked_fish','carp_feast','pierogi','polar_pierogi','fern_rolls','stuffed_cap','syrup_pancakes','ice_pancakes','borscht','burbot_soup','glacier_chowder','polar_sorbet','foragers_soup','ink_pasta','chanterelle_scramble','crispy_larvae','burrower_broth','brood_omelette',
         'hot_cocoa','dried_fruit_compote','sulfur_tea','echo_blossom_tea','cactus_juice','snatcher_juice','fish_treat','husky_ration'),
-      ...wild('roasted_chanterelle','roasted_oyster_mushroom')]},
+      ...wild('roasted_chanterelle','roasted_oyster_mushroom','raw_larva','brood_eggs','burrower_claw')]},
   {id:'bread_box',en:'Bread Box',pl:'Chlebak',keeps:4,sounds:'spruce_planks',outline:[1,0,3,15,8,13],opens:true,
     recipe:[' S ','SgS','SSS'],caption:['Bread and cakes','Pieczywo i ciasta'],items:[
       ...game('bread','cookie','cake','pumpkin_pie'),
@@ -24,7 +24,7 @@ export const pantry=[
   {id:'storage_jars',en:'Storage Jars',pl:'Słoje',keeps:3,sounds:'glass',outline:[.5,0,4,15.5,8,12],opens:true,
     recipe:['SSS','GGG','GGG'],caption:['Wheat, preserves and sweets','Zboże, przetwory i słodycze'],items:[
       ...game('wheat','honey_bottle'),
-      ...own('syrup_bottle','dates','gummies','honeyberry','candied_fan','cream_candy_drop','mint_candy_drop','raspberry_candy_drop','toffee_candy_drop','echo_candy')]},
+      ...own('syrup_bottle','dates','gummies','honeyberry','candied_fan','cream_candy_drop','mint_candy_drop','raspberry_candy_drop','toffee_candy_drop','echo_candy','sour_jelly')]},
   {id:'spice_rack',en:'Spice Rack',pl:'Półka z przyprawami',keeps:8,sounds:'spruce_planks',outline:[0,2,0,16,15,5],wall:true,opens:true,
     recipe:['SSS','BBB','SSS'],caption:['Sugar, seeds and spices','Cukier, nasiona i przyprawy'],items:[
       ...game('sugar','cocoa_beans','blaze_powder','nether_wart','wheat_seeds','beetroot_seeds','pumpkin_seeds','melon_seeds','torchflower_seeds'),

@@ -1,6 +1,6 @@
 # ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
-The native Horizon mod adds 40 foods and drinks, four kitchen stations,
+The native Horizon mod adds 44 foods and drinks, four kitchen stations,
 a pantry with six kinds of storage, wooden plates, crops and a date palm.
 Install it on the host and each player's client. Open **Food & Festivities**
 in the creative inventory or craft the equipment in survival. Worlds made with the old
@@ -82,10 +82,15 @@ Angler fish in the chowder, pierogi and husky ration.
 | Forager's Soup | Pot | Chanterelle, oyster mushroom, lion's mane, carrot, bowl | Mold spores do nothing to you for 3 min |
 | Black Pasta | Pot | 2 inkcaps, 2 wheat, oyster mushroom, wooden plate | Ink in the face of whoever hits you, for 2 min |
 | Eggs with Chanterelles | Griddle | 2 eggs, 2 chanterelles, wooden plate | Very filling |
+| Crispy Larvae | Griddle | 2 raw larvae, wheat, wooden plate | You take on half as much scent for 2 min |
+| 4 Sour Jellies | Table | Acid bucket, 2 sugar | Acid doesn't hurt you for 30 s |
+| Burrower Broth | Pot | Burrower claw, carrot, water bottle, bowl | Haste I for 60 s |
+| Brood Egg Omelette | Griddle | Brood eggs, milk, wooden plate | The most filling dish of all |
 
 Fern Rolls, Snatcher Juice and Stuffed Glowcap use ingredients from
-Deepwild's [Fern Gardens](../deepwild#fern-gardens). The last three use the
-mushrooms of its [Mushroom Halls](../deepwild#mushroom-halls).
+Deepwild's [Fern Gardens](../deepwild#fern-gardens). The next three use the
+mushrooms of its [Mushroom Halls](../deepwild#mushroom-halls), and the last
+four come from its [Brood Warrens](../deepwild#brood-warrens).
 
 Craft an Expedition Flask with an iron ingot above two copper ingots
 and leather beside the upper copper ingot. Combine the empty flask and

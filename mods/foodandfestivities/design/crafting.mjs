@@ -28,7 +28,7 @@ export const heatedStations=[...kitchenStations.filter(id=>id!=='table'),'furnac
 export function add(group,id,station,slots,source,count=1,method='shaped'){
   const returns=[];
   for(const slot of slots){
-    if(slot==='milk_bucket')returns.push('bucket');
+    if(slot==='milk_bucket'||slot==='deepwild:acid_bucket')returns.push('bucket');
     if(slot==='syrup_bottle'||slot==='honey_bottle'||slot==='fire_resistance'||(slot==='water_bottle'&&id!=='syrup_bottle'))returns.push('glass_bottle');
   }
   book.push({group,id,station,slots,source,count,method,returns});

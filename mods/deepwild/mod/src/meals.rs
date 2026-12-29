@@ -18,6 +18,10 @@ const INK: &str = "deepwild:ink_cloud";
 const INK_REST: &str = "deepwild:ink_rest";
 const INK_RESTS: i32 = 30;
 const INKED: i32 = 80;
+/// Whoever has it takes on only half of the scent of a brood nest.
+pub const FAINT: &str = "deepwild:faint_scent";
+/// Acid doesn't hurt whoever has it.
+pub const ACIDPROOF: &str = "deepwild:acidproof";
 /// How far a stuffed cap reaches, and for how many ticks mobs glow.
 const LIGHTS_UP: f64 = 24.;
 const GLOWS: i32 = 200;
@@ -52,6 +56,8 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) {
         "foodandfestivities:snatcher_juice" => (DISGUISE, 2400),
         "foodandfestivities:foragers_soup" => (FILTER, 3600),
         "foodandfestivities:ink_pasta" => (INK, 2400),
+        "foodandfestivities:crispy_larvae" => (FAINT, 2400),
+        "foodandfestivities:sour_jelly" => (ACIDPROOF, 600),
         "foodandfestivities:stuffed_cap" => {
             light_up(h);
             return;

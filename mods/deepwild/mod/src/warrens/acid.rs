@@ -1,7 +1,7 @@
 //! Acid. The game swims only in water and lava, so how it carries whoever is in it is written here, with the numbers of
 //! water. It hurts through armour, eats the armour, and dissolves gizzard stones.
 use super::scent;
-use crate::{Pos, mobs::stack};
+use crate::{Pos, meals, mobs::stack};
 use mod_api::*;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
@@ -125,10 +125,13 @@ pub fn burn(h: &mut dyn ServerHost, who: PlayerRef) -> Option<()> {
         return None;
     }
     let pos = e.position(h)?;
-    if e.is_alive(h) == Some(true) && inside(h, l, pos) && e.hurt(h, DAMAGE, BITE, None, None) == Some(true) {
-        eat(h, LivingRef::new(e));
+    let safe = who.has_item_cooldown(h, meals::ACIDPROOF) == Some(true);
+    if e.is_alive(h) == Some(true) && inside(h, l, pos) && (safe || e.hurt(h, DAMAGE, BITE, None, None) == Some(true)) {
+        if !safe {
+            eat(h, LivingRef::new(e));
+            e.play_sound(h, "minecraft:block.fire.extinguish", 0.4, 1.8);
+        }
         scent::wash(h, e);
-        e.play_sound(h, "minecraft:block.fire.extinguish", 0.4, 1.8);
     }
     dissolve(h, l, pos, now)
 }

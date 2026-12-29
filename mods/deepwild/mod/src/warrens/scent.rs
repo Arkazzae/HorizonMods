@@ -2,7 +2,7 @@
 //! wakes: first larvae come, then the keeper leaves its gate, then the mother wakes. The scent is an effect that fades by
 //! itself, and acid washes it off.
 use super::bugs;
-use crate::mobs;
+use crate::{meals, mobs};
 use mod_api::*;
 
 const EFFECT: &str = "deepwild:scent";
@@ -36,8 +36,14 @@ fn set(h: &mut dyn ServerHost, who: EntityRef, ticks: i32) {
         living.add_effect(h, &ActiveEffect::new(key, ticks, i32::from(stage(ticks)) - 1, false, false, true));
     }
 }
+/// Whether somebody has eaten what the nest smells of itself.
+fn faint(h: &mut dyn ServerHost, who: EntityRef) -> bool {
+    let players = who.level(h).and_then(|l| l.online_players(h)).unwrap_or_default();
+    players.iter().any(|p| p.entity().id() == who.id() && p.has_item_cooldown(h, meals::FAINT) == Some(true))
+}
 pub fn add(h: &mut dyn ServerHost, who: EntityRef, ticks: i32) {
     let now = left(h, who);
+    let ticks = if ticks > 0 && faint(h, who) { ticks / 2 } else { ticks };
     let next = (now + ticks).clamp(0, MOST);
     if next != now {
         set(h, who, next);

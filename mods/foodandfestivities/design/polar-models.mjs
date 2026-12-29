@@ -7,6 +7,7 @@ import {swatch} from './food/swatches.mjs';
 import {polarItems, polarTiles} from './food/polar.mjs';
 import './food/ferns.mjs';
 import './food/mushrooms.mjs';
+import './food/brood.mjs';
 
 // Standalone art export. These designs do not register items or recipes.
 const layered = new Set([
@@ -72,7 +73,7 @@ export function polarAssets() {
       firstperson_righthand: {rotation: [12, 20, -8], translation: [1, 3, 1], scale: [0.64, 0.64, 0.64]},
       thirdperson_righthand: {rotation: [30, 5, 0], translation: [0, 3, 1], scale: [0.55, 0.55, 0.55]},
     };
-    if (id === 'glacier_chowder' || id === 'foragers_soup') {
+    if (['glacier_chowder', 'foragers_soup', 'burrower_broth'].includes(id)) {
       model.display.firstperson_righthand = bowl;
       model.display.firstperson_lefthand = bowl;
     }
