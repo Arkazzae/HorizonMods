@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/companions.rs mods/voxtrail/mod/src/
+cp shared/{achievements,companions}.rs mods/voxtrail/mod/src/
+node shared/achievements/write.mjs voxtrail
 cd mods/voxtrail/mod
 case ${1:-pack} in
   test)

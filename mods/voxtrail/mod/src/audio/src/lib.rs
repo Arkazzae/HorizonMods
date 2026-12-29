@@ -4,6 +4,7 @@
 //! frame of sound allocates nothing after it was made.
 
 pub mod acoustics;
+pub mod deeds;
 pub mod detector;
 pub mod dsp;
 mod hiss;

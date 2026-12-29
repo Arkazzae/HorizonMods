@@ -12,8 +12,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
-use crate::MOD_ID;
+use crate::{MOD_ID, achievements::earn};
 use mod_api::{ConfigFileError, ConfigPath, Dist, LevelRef, PlayerRef, ServerHost};
+use voxtrail_audio::deeds::Deeds;
 use voxtrail_audio::line::{Place, Port, Reply, game_address, game_port};
 use voxtrail_audio::packet::{Facing, Header, Heard, Hello, Kind, LONGEST, Limit, Spoken, Waiting, Window, unpack};
 use voxtrail_audio::reach::{Person, hears};
@@ -97,6 +98,7 @@ struct Seat {
     person: Option<Person>,
     /// The [`State::version`] the player was told.
     knows: u32,
+    deeds: Deeds,
 }
 
 struct Session {
@@ -136,6 +138,7 @@ impl Seat {
             name: String::new(),
             person: None,
             knows: 0,
+            deeds: Deeds::default(),
         }
     }
 }
@@ -175,9 +178,11 @@ impl State {
         let (speaker, number) = (*speaker, *number);
         let range = self.place.as_ref().map_or(1.0, |place| place.range);
         let others = self.seats.iter_mut().filter(|(player, _)| **player != from);
-        others
+        let mut farthest: Option<f64> = None;
+        let letters = others
             .filter_map(|(_, seat)| {
-                let heard = hears(seat.person.as_ref()?, &speaker, spoken.effort, range).map(|contact| Heard {
+                let listener = seat.person.as_ref()?;
+                let heard = hears(listener, &speaker, spoken.effort, range).map(|contact| Heard {
                     speaker: number,
                     seq: spoken.seq,
                     effort: spoken.effort,
@@ -189,9 +194,18 @@ impl State {
                     facing: speaker.facing,
                     opus: spoken.opus,
                 });
-                seat.session.as_mut()?.follow(number, spoken.seq, heard)
+                let session = seat.session.as_mut()?;
+                if heard.is_some() {
+                    let away: f64 = (0..3).map(|i| (listener.at[i] - speaker.at[i]).powi(2)).sum();
+                    farthest = Some(away.sqrt().max(farthest.unwrap_or_default()));
+                }
+                session.follow(number, spoken.seq, heard)
             })
-            .collect()
+            .collect();
+        if let (Some(blocks), Some(seat)) = (farthest, self.seats.get_mut(&from)) {
+            seat.deeds.heard(spoken.effort, blocks);
+        }
+        letters
     }
 
     /// New keys and a new number for everybody, after the port has changed.
@@ -591,10 +605,17 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
     let messages: Vec<_> = {
         let Some(mut state) = try_state() else { return };
         here.into_iter()
-            .map(|(player, name, person)| (player, state.bring(player.uuid(), player.entity().id(), name, person)))
+            .map(|(player, name, person)| {
+                let messages = state.bring(player.uuid(), player.entity().id(), name, person);
+                let deeds = state.seats.get_mut(&player.uuid()).map(|seat| std::mem::take(&mut seat.deeds.done));
+                (player, messages, deeds.unwrap_or_default())
+            })
             .collect()
     };
-    for (player, messages) in messages {
+    for (player, messages, deeds) in messages {
+        for id in deeds {
+            earn(host, player, id);
+        }
         for message in messages {
             if !super::link::tell(host, player, &message) {
                 state().missed(player.uuid(), &message);

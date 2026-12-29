@@ -6,6 +6,7 @@ authors = ["Arkazzae"]
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
+namespaces = ["voxtrail_achievements"]
 
 [native]
 game = "26.4.1"

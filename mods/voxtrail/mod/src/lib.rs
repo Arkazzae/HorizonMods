@@ -1,3 +1,4 @@
+mod achievements;
 mod companions;
 mod voice;
 
@@ -10,6 +11,9 @@ struct Voxtrail;
 
 #[mod_api::horizon_mod]
 impl Hooks for Voxtrail {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         companions::setup(host, MOD_ID);
     }
