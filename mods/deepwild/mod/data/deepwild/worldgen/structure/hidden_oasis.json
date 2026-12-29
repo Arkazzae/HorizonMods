@@ -1,0 +1,12 @@
+{
+  "type": "deepwild:hidden_oasis",
+  "biomes": [
+    "minecraft:desert",
+    "minecraft:badlands",
+    "minecraft:eroded_badlands",
+    "minecraft:wooded_badlands",
+    "minecraft:river"
+  ],
+  "step": "top_layer_modification",
+  "spawn_overrides": {}
+}

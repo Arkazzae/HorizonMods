@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:zombie",
+  "width": 0.98,
+  "height": 0.8,
+  "attributes": {
+    "minecraft:max_health": 26,
+    "minecraft:movement_speed": 0.12,
+    "minecraft:follow_range": 12,
+    "minecraft:knockback_resistance": 0.8,
+    "minecraft:attack_damage": 6
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.antlion.hurt",
+    "death": "deepwild:entity.antlion.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.6,
+  "allowed_in_peaceful": false
+}

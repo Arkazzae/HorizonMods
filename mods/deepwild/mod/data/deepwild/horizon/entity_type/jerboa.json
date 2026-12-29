@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.45,
+  "height": 0.6,
+  "attributes": {
+    "minecraft:max_health": 5,
+    "minecraft:movement_speed": 0.32,
+    "minecraft:follow_range": 16,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.jerboa.hurt",
+    "death": "deepwild:entity.jerboa.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.25,
+  "allowed_in_peaceful": true
+}

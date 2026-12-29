@@ -8,8 +8,10 @@ under dark forests, with dancing Caplings and mold that grows in the dark.
 chimney that is open to the sky. **Brood Warrens** are a nest of bugs as deep
 as the Deep Dark, with lakes of acid and a mother asleep among her eggs. In
 **Crystal Caves**, trees of clear crystal hang from the roof over a lake, and at
-noon a prism turns the sun into a rainbow. Install Deepwild on the **host and
-all players**. It works on its own. Explore new terrain to see the changes.
+noon a prism turns the sun into a rainbow. A **Hidden Oasis** lies deep under
+the desert, where glass made by lightning brings down the light of the day.
+Install Deepwild on the **host and all players**. It works on its own. Explore
+new terrain to see the changes.
 
 ![A Frost Garden lit by lamps in the ice](../../docs/deepwild.webp)
 
@@ -390,6 +392,81 @@ The shards also go into the Geode Cookie of
 [Food & Festivities](../foodandfestivities). It lets you see ores through
 walls for ten seconds, up to 12 blocks away.
 
+## Hidden Oasis
+
+![Three sandgrouse at a turquoise pool between date palms, papyrus and prickly pears, with daylight falling from the roof](../../docs/deepwild-oasis.webp)
+
+*Midday, ninety blocks below the desert.* The cave is as the game generated it,
+near (2136, −22, −2088) on seed `5`. We only called the birds. The screenshot
+uses [Skyreach](../skyreach) with ray tracing, 10% brightness and no night
+vision. The date palms come from [Food & Festivities](../foodandfestivities).
+Without it, palms with trunks of jungle wood grow here.
+
+Caves with a pool in the middle lie under deserts and badlands. They generate in
+new chunks, usually a few hundred blocks apart. Look for a canyon in the sand,
+or for sticks of pale glass that stand out of the ground. The canyon leads down
+to six rooms on two loops, so you can walk through all but one of them and never
+turn back. With cheats enabled, use `/locate structure deepwild:hidden_oasis`.
+
+| Room | What is there |
+| --- | --- |
+| Hourglass | Sand runs from the roof onto a dune. Jump onto it to get down, and take the ledge along the wall to get out. |
+| Glass Forest | The most fulgurite of all rooms. |
+| Oasis | Water, date palms, and most of the plants and animals. |
+| Cistern | A still pool with stepping stones, below an old well. The well is a short way in, if you dare to jump. |
+| Funnels | Antlions, and a path between them. |
+| Lost Caravan | A dead end with barrels, and with suspicious sand to brush. |
+
+### Fulgurite
+
+Lightning melted the sand into tubes of glass. A tube that touches the open sky
+passes the light on to all the glass it is joined with, however far down it goes,
+and the light falls out of the lower ends. It is as bright as the sky above:
+level 15 by day, 8 at night, and it flashes when lightning strikes nearby.
+
+Use it to bring daylight into your base. Put a tube under the open sky, build down
+from it, and leave the last one hanging from the ceiling.
+
+- A tube gives 1–3 shards, up to four with Fortune. Silk Touch takes the block.
+  Four shards make a new one.
+- If you break a line, both ends look for each other within eight blocks and grow
+  together again, also through sand and rock. A block of new glass takes
+  30 seconds. Right after lightning struck within 96 blocks it takes a moment.
+- Use a honeycomb on a torn end and it stays as it is.
+- Crops grow in its light by day. At night it is too dim for them, and they can
+  fall out of the soil when a block next to them changes, so give them a lamp too.
+
+### Plants
+
+![The same pool at night, with large white flowers open on the shore](../../docs/deepwild-oasis-night.webp)
+
+*The same place at midnight.* The Queens of the Night open after dark.
+
+| Plant | What it does |
+| --- | --- |
+| Papyrus | Grows up to four blocks high on wet sand or mud, and on sand or soil right next to water. Three make three sheets of paper. |
+| Prickly Pear | Pick the fruit and it grows back. Eat it, or make magenta dye from it. |
+| Queen of the Night | A cactus that opens at night and shines with light level 9. |
+
+### Animals
+
+| Animal | What it does |
+| --- | --- |
+| Sandgrouse | Drinks at the pool, soaks its feathers and carries the water away over the dunes. If you are lost, its trail of drops leads back to the water. |
+| Jerboa | Sleeps by day. At night it buries seeds in wet sand, and papyrus or a prickly pear comes up. Give it seeds and it digs up something for you: fulgurite, gold nuggets, a fruit, and once in a while an emerald or a pottery sherd. |
+| Antlion | Waits at the bottom of a funnel of loose sand. Whoever steps in slides down to its jaws. |
+| Antlion Lacewing | A grown antlion. It harms nobody. At night it flies over the water and visits prickly pears, whose fruit ripens then. |
+
+### Antlion
+
+![A player slides down a funnel of loose sand towards the jaws of an antlion](../../docs/deepwild-antlion.webp)
+
+*One step too far.* We staged this in the Funnels of the same caves.
+
+It bites for two and a half hearts and rests for a moment after that, which is
+your chance to climb out. Sneak and the sand doesn't move. Throw it three pieces
+of meat and it turns into a lacewing. It does not hunt on Peaceful.
+
 ## Hot Springs
 
 ![Two Springbacks at a pool of turquoise water, with horsetails of different heights on the shore](../../docs/deepwild-springs.webp)
@@ -562,6 +639,10 @@ from the pictures, create a world with seed `318692349366415` and go to
 Crystal Caves has [design notes](design/crystal-caves) as well. To see the hall
 from the pictures, create a world with seed `77`, use `/time set noon` and go
 to `-219 -5 -206` in spectator mode. Look north-west.
+
+Hidden Oasis has [design notes](design/hidden-oasis) too. To see the oasis from the
+pictures, create a world with seed `5` and go to `2148 -19 -2077` in spectator
+mode. Look north-west. The funnels are around `2146 -14 -2010`.
 
 For a controlled check, use `/give @s deepwild:echo_ice` and place it on
 a thick stone wall. Leave one solid layer behind the ice. Compare a 2 × 2 × 2

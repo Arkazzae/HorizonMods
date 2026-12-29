@@ -18,6 +18,7 @@ pub mod mob_rates;
 mod mobs;
 mod models;
 mod nbt;
+mod oasis;
 mod ore_sight;
 mod pill_bug;
 mod place;
@@ -54,6 +55,7 @@ impl Hooks for Deepwild {
         halls::register(r);
         crystal::register(r);
         meals::register(r);
+        oasis::register(r, cx);
         ore_sight::register(r);
         springs::register(r);
         warrens::register(r);
@@ -75,7 +77,10 @@ impl Hooks for Deepwild {
         r.register_feature_type("deep_freeze", vec![], freeze);
     }
     fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
-        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID].contains(&&*e.kind) || warrens::bug(&e.kind) {
+        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID].contains(&&*e.kind)
+            || warrens::bug(&e.kind)
+            || oasis::fauna::is_own(&e.kind)
+        {
             Flow::Cancel
         } else {
             Flow::Continue
@@ -89,6 +94,7 @@ impl Hooks for Deepwild {
         pill_bug::join(e.entity, e.kind);
         warrens::join(e.entity, e.kind);
         sloth::join(e.entity, e.kind);
+        oasis::fauna::joined(e.entity, e.kind);
         Flow::Continue
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
@@ -99,6 +105,11 @@ impl Hooks for Deepwild {
         pill_bug::leave(e.entity);
         warrens::leave(e.entity);
         sloth::leave(e.entity);
+        oasis::fauna::left(e.entity);
+    }
+    fn lightning_strike(&self, h: &mut dyn ServerHost, e: &mut LightningStrikeEvent<'_>) -> Flow {
+        oasis::strike(h, e);
+        Flow::Continue
     }
     fn projectile_impact(&self, h: &mut dyn ServerHost, e: &mut ProjectileImpactEvent<'_>) -> Flow {
         lurker::impact(h, e);
@@ -112,6 +123,7 @@ impl Hooks for Deepwild {
         pill_bug::drops(h, e);
         warrens::drops(h, e);
         sloth::drops(h, e);
+        oasis::fauna::drops(h, e);
         Flow::Continue
     }
     fn living_experience_drop(&self, _: &mut dyn ServerHost, e: &mut LivingExperienceDropEvent<'_>) -> Flow {
@@ -129,6 +141,7 @@ impl Hooks for Deepwild {
             .or_else(|| pill_bug::interact(h, e))
             .or_else(|| warrens::interact(h, e))
             .or_else(|| sloth::interact(h, e))
+            .or_else(|| oasis::fauna::interact(h, e))
     }
     fn add_pack_finders(&self, _: HostSide<'_>, e: &mut AddPackFindersEvent<'_>) {
         halls::solid::offer(e.packs);
@@ -220,6 +233,7 @@ impl Hooks for Deepwild {
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = side {
             claims::tick(h, e.level);
+            oasis::tick(h, e.level);
             lurker::tick(h, e.level);
             snatcher::tick(h, e.level);
             snail::tick(h, e.level);
@@ -257,6 +271,9 @@ impl Hooks for Deepwild {
         e: &mut LivingIncomingDamageEvent<'_>,
     ) -> Flow {
         if e.kind == lurker::ID && e.source.damage_type == "minecraft:fall" {
+            return Flow::Cancel;
+        }
+        if oasis::fauna::floats(e.kind, &e.source.damage_type) {
             return Flow::Cancel;
         }
         if springs::soft_landing(e) || sloth::unharmed(e) {
@@ -305,6 +322,7 @@ impl Hooks for Deepwild {
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         claims::clear();
         halls::clear();
+        oasis::clear();
         springs::clear();
         lurker::clear();
         snatcher::clear();

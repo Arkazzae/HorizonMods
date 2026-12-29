@@ -6,10 +6,11 @@ use std::sync::Mutex;
 const DIMENSION: &str = "minecraft:overworld";
 type Mend = fn(&mut dyn ServerHost, LevelRef, &Compound, [[i32; 3]; 2]);
 /// The structures, which share their names with their biomes, and what cleans up after the chunks around them.
-const CLAIMS: [(&str, Option<Mend>); 5] = [
+const CLAIMS: [(&str, Option<Mend>); 6] = [
     (crate::garden::ID, Some(crate::garden::mend)),
     (crate::halls::ID, Some(crate::halls::mend)),
     (crate::crystal::ID, Some(crate::crystal::mend)),
+    (crate::oasis::ID, Some(crate::oasis::mend)),
     (crate::springs::ID, None),
     (crate::warrens::ID, None),
 ];
@@ -40,6 +41,9 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
             };
             if *biome == crate::halls::ID {
                 crate::halls::found(&start.pieces);
+            }
+            if *biome == crate::oasis::ID {
+                crate::oasis::found(h, l, &start.pieces, chunk);
             }
             for piece in &start.pieces {
                 if let Some([min, max]) = share(piece, chunk) {

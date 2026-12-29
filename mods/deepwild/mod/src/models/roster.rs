@@ -1,4 +1,6 @@
 #[rustfmt::skip]
+mod antlion;
+#[rustfmt::skip]
 mod brood_burrower;
 #[rustfmt::skip]
 mod brood_keeper;
@@ -17,19 +19,29 @@ mod crystal_sloth;
 #[rustfmt::skip]
 mod icicle_lurker;
 #[rustfmt::skip]
+mod jerboa;
+#[rustfmt::skip]
+mod lacewing;
+#[rustfmt::skip]
 mod moss_snail;
 #[rustfmt::skip]
 mod pill_bug;
 #[rustfmt::skip]
+mod sandgrouse;
+#[rustfmt::skip]
 mod vine_snatcher;
 #[rustfmt::skip]
 mod vine_snatcher_ground;
-pub static MODELS: [&Model; 12] = [
+pub static MODELS: [&Model; 16] = [
     &icicle_lurker::ICICLE_LURKER,
+    &antlion::ANTLION,
     &capling::CAPLING,
     &crystal_sloth::CRYSTAL_SLOTH,
+    &jerboa::JERBOA,
+    &lacewing::LACEWING,
     &moss_snail::MOSS_SNAIL,
     &pill_bug::PILL_BUG,
+    &sandgrouse::SANDGROUSE,
     &vine_snatcher::VINE_SNATCHER,
     &brood_larva::BROOD_LARVA,
     &brood_spitter::BROOD_SPITTER,
@@ -79,9 +91,13 @@ fn every_model_has_its_files() {
 
 #[test]
 fn mobs_have_the_clips_they_ask_for() {
-    let needs: [(&str, &[&str]); 12] = [
+    let needs: [(&str, &[&str]); 16] = [
         (crate::capling::ID, &["idle", "walk", "hide", "dance", "sneeze"]),
         (crate::pill_bug::ID, &["idle", "walk", "graze", "curl", "roll", "uncurl"]),
+        (crate::oasis::SANDGROUSE, &["idle", "walk", "drink", "soak", "fly", "glide"]),
+        (crate::oasis::JERBOA, &["idle", "walk", "dig", "sleep"]),
+        (crate::oasis::ANTLION, &["idle", "walk", "lurk", "toss", "bite"]),
+        (crate::oasis::LACEWING, &["idle", "fly"]),
         (
             crate::lurker::ID,
             &["idle", "hide", "reveal", "land", "attack", "walk", "die"],

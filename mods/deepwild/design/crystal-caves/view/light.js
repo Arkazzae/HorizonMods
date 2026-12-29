@@ -8,7 +8,7 @@ const vec = (v) => `vec3(${v.map((n) => n.toFixed(4)).join()})`;
 
 const LIT = `#version 300 es
 precision highp float; precision highp int; precision highp usampler3D;
-in vec3 N, W, G; in vec2 T; in vec4 C; in float D; out vec4 o;
+in vec3 N, W, G; centroid in vec2 T; in vec4 C; in float D; out vec4 o;
 uniform sampler2D base, shine, rainbow; uniform usampler3D grid;
 uniform int kind; uniform float time, dim, sea; uniform vec3 ambient, fog, mark, sun; uniform vec2 far, noon; uniform vec4 lamp;
 const vec3 PRISM = ${vec(PRISM)};

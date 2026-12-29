@@ -36,18 +36,19 @@ const VERT = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in vec4 tint;
 layout(location=4) in float bone; layout(location=5) in vec3 guv;
 uniform mat4 view, lens, bones[40]; uniform float time; uniform int kind;
-out vec3 N, W, G; out vec2 T; out vec4 C; out float D;
+out vec3 N, W, G; centroid out vec2 T; out vec4 C; out float D, B;
 void main(){
   vec4 w = bones[int(bone)] * vec4(p, 1.);
   if(kind==2) w.y += sin(time*1.6 + w.x*.09 + w.z*.07)*.22;
   W=w.xyz; N=mat3(bones[int(bone)])*n; T=uv; C=tint; G=guv;
-  vec4 v = view*w; D=-v.z; gl_Position = lens*v;
+  vec4 v = view*w; D=-v.z; B=dot(mat3(view)*N, v.xyz); gl_Position = lens*v;
 }`;
-// kind: 0 a mob, 1 blocks with baked light, 2 water, 3 light and steam
+// kind: 0 a mob, 1 blocks with baked light, 2 water, 3 light and steam. Blocks and water can hold how much of the lights
+// `sky`, `lamp` and `core` reaches them in `guv`, for a scene where these change.
 const FRAG = `#version 300 es
 precision highp float; precision highp int;
-in vec3 N, W, G; in vec2 T; in vec4 C; in float D; out vec4 o;
-uniform sampler2D base, shine; uniform vec2 loop; uniform vec4 heart; uniform int kind; uniform float time; uniform vec3 ambient, fog, mark; uniform vec2 far;
+in vec3 N, W, G; centroid in vec2 T; in vec4 C; in float D, B; out vec4 o;
+uniform sampler2D base, shine; uniform vec2 loop; uniform vec4 heart; uniform int kind; uniform float time; uniform vec3 ambient, fog, mark, sky, lamp, core; uniform vec4 pool[4]; uniform vec2 far;
 // An atlas can have a row for every step of a loop. The loop runs outwards from the heart: heart.w steps later per pixel.
 vec4 pick(vec2 t){
   if(loop.x < 1.5) return texture(base, t);
@@ -56,6 +57,15 @@ vec4 pick(vec2 t){
   return mix(texture(base, vec2(t.x, (t.y + a)/loop.x)), texture(base, vec2(t.x, (t.y + mod(a + 1., loop.x))/loop.x)), k - a);
 }
 float h(vec2 q){ return fract(sin(dot(q, vec2(12.9898,78.233)))*43758.5453); }
+// The net of light that water throws at a wall, as in pool_light.wgsl of Skyreach.
+float net(vec2 a){
+  float t = time;
+  vec2 p = a + .45*sin(a.yx*vec2(.9,1.1)+t*vec2(.31,-.27)) + .22*sin(a.yx*vec2(2.3,1.9)+t*vec2(-.43,.39));
+  float f = dot(sin(vec3(1.35*p.x+.55*p.y+t*.5, 1.9*p.y-.8*p.x-t*.62+1.3, 3.1*p.x+1.7*p.y+t*.9)), vec3(1.,.55,.25));
+  float g = dot(sin(vec3(1.45*p.y-.5*p.x-t*.45+2.1, 2.*p.x+.9*p.y+t*.57+4., 2.6*p.y-2.3*p.x-t*.8)), vec3(1.,.55,.25));
+  vec2 l = 1./(1.+10.*vec2(f*f, g*g));
+  return max((.42*(l.x+l.y)+.75*l.x*l.y)*(.75+.25*sin(a.x*.7-a.y*.5+t*.2))-.04, 0.);
+}
 void main(){
   vec4 c;
   if(kind==3){ c = pick(T) * C; if(c.a<.004) discard; o = vec4(c.rgb*c.a, c.a*mark.x); return; }
@@ -66,13 +76,23 @@ void main(){
     vec3 lit = c.rgb*l*ambient*C.rgb;
     if(G.z>0.){ vec4 g = texture(shine, G.xy); if(g.a>.1) lit = max(lit, g.rgb*(.35+.65*G.z)); }
     c = vec4(lit, 1.);
-  } else if(kind==1){ c = vec4(c.rgb*C.rgb, 1.); }
+  } else if(kind==1){
+    if(mark.y>.5 && B>0.) discard;
+    vec3 l = C.rgb + G.x*sky + G.y*lamp + G.z*core;
+    if(N.y<.5) for(int i=0;i<4;i++) if(pool[i].w>0.){
+      vec3 way = (floor(W+N*.01+.001)+.5-pool[i].xyz)/16.;
+      float near = (1. - smoothstep(pool[i].w*.02, pool[i].w/16., length(way*vec3(1.,.75,1.)))) * step(0., way.y);
+      if(near>0.) l += sky*vec3(.78,1.05,1.)*near*(.03+.62*net((way.xz+N.xz*way.y*.8)/(way.y*.035+.55)));
+    }
+    c = vec4(c.rgb*l, 1.);
+  }
   else {
     vec2 q = floor(W.xz);
     float t = time*.8;
     float a = sin(q.x*.42+t)+sin(q.y*.5-t*.8)+sin((q.x+q.y)*.31+t*1.3);
     float s = step(abs(a - .7), .07) * step(.35, h(q)) * step(.4, N.y);
-    c = vec4(c.rgb*C.rgb*(1. + s*.5), C.a*c.a + s*.16);
+    vec3 l = G.z>0. ? vec3(.2) + G.x*sky + G.y*lamp : vec3(1.);
+    c = vec4(c.rgb*C.rgb*l*(1. + s*.5), C.a*c.a + s*.16);
   }
   float f = clamp((D-far.x)/(far.y-far.x),0.,1.);
   c.rgb = mix(c.rgb, fog, f*f*.92);
@@ -140,7 +160,7 @@ class Stage {
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
   }
-  begin({ eye, at, fov = 40, area, time = 0, ambient = [1, 1, 1], fog = [0.07, 0.08, 0.1], far = [1e5, 2e5], loop = [1, 0], heart = [0, 0, 0, 0], clear = true }) {
+  begin({ eye, at, fov = 40, area, time = 0, ambient = [1, 1, 1], fog = [0.07, 0.08, 0.1], far = [1e5, 2e5], range = [2, 4000], loop = [1, 0], heart = [0, 0, 0, 0], clear = true }) {
     const { gl, canvas } = this;
     const [x, y, w, h] = area ?? [0, 0, canvas.width, canvas.height];
     gl.viewport(x, y, w, h);
@@ -152,7 +172,7 @@ class Stage {
     }
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.at.view, false, M.look(eye, at));
-    gl.uniformMatrix4fv(this.at.lens, false, M.lens(fov, w / h, 2, 4000));
+    gl.uniformMatrix4fv(this.at.lens, false, M.lens(fov, w / h, ...range));
     gl.uniform1f(this.at.time, time);
     gl.uniform3fv(this.at.ambient, ambient);
     gl.uniform3fv(this.at.fog, fog);
@@ -160,7 +180,12 @@ class Stage {
     gl.uniform2fv(this.at.loop, loop);
     gl.uniform4fv(this.at.heart, heart);
   }
-  draw(mesh, kind, base, { shine, bones, add = false, ambient, mark = 0, power = 1 } = {}) {
+  /** The three lights that blocks and water share. `pools` are the middles of water that throws light around, and how far. Up to four. */
+  lights({ sky, lamp, core, pools = [] }) {
+    this.gl.uniform4fv(this.at.pool, Array.from({ length: 4 }, (_, i) => pools[i] ?? [0, 0, 0, 0]).flat());
+    for (const [name, colour] of Object.entries({ sky, lamp, core })) this.gl.uniform3fv(this.at[name], colour);
+  }
+  draw(mesh, kind, base, { shine, bones, add = false, open = false, ambient, mark = open ? 1 : 0, power = 1 } = {}) {
     const { gl } = this;
     gl.uniform1i(this.at.kind, kind);
     gl.uniform3fv(this.at.mark, [add ? 0 : 1, mark, power]);
