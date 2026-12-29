@@ -1,5 +1,6 @@
 mod boots;
 mod burrow;
+mod companions;
 mod compat;
 mod crawl;
 mod family;
@@ -23,7 +24,8 @@ const MOD_ID: &str = "friendsandfoes";
 struct FriendsAndFoes;
 #[mod_api::horizon_mod]
 impl Hooks for FriendsAndFoes {
-    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
+        companions::register(r, cx, MOD_ID);
         family::register(r);
     }
     fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
@@ -140,6 +142,7 @@ impl Hooks for FriendsAndFoes {
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         stalk::setup();
+        companions::setup(host, MOD_ID);
         boots::load(host);
         mob_models::load_clips(host)
     }
@@ -160,6 +163,7 @@ impl Hooks for FriendsAndFoes {
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         family::client_tick(host);
+        companions::tick(host, MOD_ID);
         mob_models::client_tick(host)
     }
 }

@@ -1,3 +1,4 @@
+mod companions;
 mod footprint;
 mod furniture;
 mod hearth;
@@ -15,6 +16,9 @@ struct FurnitureAndDecor;
 
 #[mod_api::horizon_mod]
 impl Hooks for FurnitureAndDecor {
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        companions::tick(host, "furnitureanddecor");
+    }
     fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
         lights::declare(event);
     }
@@ -22,6 +26,7 @@ impl Hooks for FurnitureAndDecor {
         hooks::reset_preview();
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(host, "furnitureanddecor");
         lights::load(host);
     }
     fn client_resources_reloaded(
@@ -96,7 +101,8 @@ impl Hooks for FurnitureAndDecor {
         hooks::close();
         footprint::close();
     }
-    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
+        companions::register(registrar, cx, "furnitureanddecor");
         footprint::register(registrar);
         hearth::register(registrar);
         hooks::register(registrar);

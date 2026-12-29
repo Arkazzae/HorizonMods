@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{arm_pose,carry,server_activity}.rs mods/toysandgadgets/mod/src/
+cp shared/{arm_pose,carry,companions,server_activity}.rs mods/toysandgadgets/mod/src/
 cd mods/toysandgadgets
 case ${1:-pack} in
   pack|test) ;;

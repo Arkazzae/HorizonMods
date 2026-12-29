@@ -20,6 +20,9 @@ git config --local core.hooksPath .githooks
 | `docs/` | Screenshots, banners and supporting data for the guides |
 | `dist/` | Local build output ignored by Git |
 
+When a mod gains something from another one, add the pair to `shared/companions.rs`
+in both languages. The game lists it under **Works with** and in the pop-up.
+
 ## Before opening a PR
 
 - Edit the generator or its inputs. Check the mod's `.gitignore` for files

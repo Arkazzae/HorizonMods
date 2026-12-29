@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+cp shared/companions.rs mods/betterperspective/mod/src/
 case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/betterperspective [test|pack]" >&2; exit 2 ;;

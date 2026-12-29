@@ -1,3 +1,4 @@
+mod companions;
 mod voice;
 
 use mod_api::*;
@@ -9,8 +10,13 @@ struct Voxtrail;
 
 #[mod_api::horizon_mod]
 impl Hooks for Voxtrail {
-    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(host, MOD_ID);
+    }
+
+    fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
         voice::register(registrar);
+        companions::register(registrar, cx, MOD_ID);
     }
 
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
@@ -93,6 +99,7 @@ impl Hooks for Voxtrail {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         voice::client_tick(host);
+        companions::tick(host, MOD_ID);
     }
 
     fn client_player_logging_out(&self, host: &mut dyn ClientHost, _: &mut ClientPlayerLoggingOutEvent) {

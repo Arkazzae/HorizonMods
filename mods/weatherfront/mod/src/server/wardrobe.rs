@@ -1,7 +1,7 @@
 //! Optional, server-side clothing. Only read registered inventory places, never
 //! a saved attachment that may belong to a mod absent from this world.
 use crate::exposure::body::Protection;
-use mod_api::{ItemPlace, PlayerRef, ServerHost};
+use mod_api::{ClientHost, ItemPlace, ItemTooltipEvent, PlayerRef, ServerHost, Text};
 
 pub(super) fn worn(host: &mut dyn ServerHost, player: PlayerRef) -> Protection {
     let mut protection = Protection::default();
@@ -29,11 +29,9 @@ const SLOTS: [&str; 6] = [
 ];
 
 // Percentages of heat loss and incoming precipitation blocked by this piece.
-fn add(total: &mut Protection, provider: &str, item: &str) {
-    let Some(id) = item.strip_prefix("wardrobe:") else {
-        return;
-    };
-    let (warmth, water) = match (provider, id) {
+fn values(provider: &str, item: &str) -> Option<(u8, u8)> {
+    let id = item.strip_prefix("wardrobe:")?;
+    Some(match (provider, id) {
         (
             "wardrobe:hat",
             "bobble_hat" | "green_bobble_hat" | "navy_bobble_hat" | "cream_bobble_hat"
@@ -111,9 +109,28 @@ fn add(total: &mut Protection, provider: &str, item: &str) {
         ("wardrobe:mittens", "mage_mittens") => (5, 3),
         ("wardrobe:mittens", "fisher_mittens") => (5, 5),
 
-        _ => return,
+        _ => return None,
+    })
+}
+
+fn add(total: &mut Protection, provider: &str, item: &str) {
+    if let Some((warmth, water)) = values(provider, item) {
+        total.layer(warmth, water, provider == "wardrobe:boots");
+    }
+}
+
+pub fn clothing_tooltip(host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
+    let item = event.stack.item().id(host).to_string();
+    let Some((warmth, water)) = SLOTS.iter().find_map(|slot| values(slot, &item)) else {
+        return;
     };
-    total.layer(warmth, water, provider == "wardrobe:boots");
+    for (key, percent) in [("warmth", warmth), ("water", water)] {
+        let text = Text::translate(
+            format!("tooltip.weatherfront.{key}"),
+            vec![Text::literal(percent.to_string())],
+        );
+        event.lines.push((text, 0xff7fb2ff));
+    }
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/block_timers.rs mods/foodandfestivities/mod/src/
+cp shared/{block_timers,companions}.rs mods/foodandfestivities/mod/src/
 cd mods/foodandfestivities
 case ${1:-pack} in
   models) node design/build.mjs; exit ;;

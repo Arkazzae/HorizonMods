@@ -1,4 +1,5 @@
 //! Wardrobe is cosmetic. Weatherfront can read the equipped places when present.
+mod companions;
 mod creative;
 mod look;
 mod model;
@@ -33,6 +34,20 @@ impl Hooks for Wardrobe {
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         slots::register(r, cx.mods().get("trailbound").is_some());
         creative::register(r);
+        companions::register(r, cx, MOD_ID);
+    }
+    fn client_setup(&self, h: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(h, MOD_ID)
+    }
+    fn item_tooltip(&self, h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
+        // Weatherfront lists the values itself. Ornaments and antlers have none.
+        if !h.is_loaded("weatherfront")
+            && slots::identify(h, e.stack).is_some_and(|slot| slot != Slot::Ornament)
+            && e.stack.item().id(h).to_string() != "wardrobe:reindeer_antlers"
+        {
+            let text = Text::translate("tooltip.wardrobe.weatherfront", vec![]);
+            e.lines.push((text, 0xffaaaaaa));
+        }
     }
     fn right_click_item(&self, side: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
         let (h, server): (&dyn Host, bool) = match side {
@@ -79,6 +94,7 @@ impl Hooks for Wardrobe {
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         creative::send(h);
         look::client(h);
+        companions::tick(h, MOD_ID);
     }
     fn client_player_logging_out(
         &self,

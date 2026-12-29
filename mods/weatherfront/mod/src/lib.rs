@@ -1,5 +1,6 @@
 mod air;
 mod client_config;
+mod companions;
 mod exposure;
 mod server;
 pub mod server_activity;
@@ -8,8 +9,9 @@ mod weather;
 pub use snow::changed_sections;
 
 use mod_api::{
-    BiomePrecipitation, ClientHost, ClientPlayerLoggingOutEvent, ClientTickPostEvent, FogType,
-    Hooks, Registrar, RegistrationContext, RenderFogEvent, SettingSpec, ShaderParamsEvent,
+    BiomePrecipitation, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent,
+    ClientTickPostEvent, FogType, Hooks, ItemTooltipEvent, Registrar, RegistrationContext,
+    RenderFogEvent, SettingSpec, ShaderParamsEvent,
 };
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use weather::{Climate, Weather};
@@ -86,12 +88,21 @@ fn settings() -> Vec<SettingSpec> {
 
 #[mod_api::horizon_mod]
 impl Hooks for Weatherfront {
-    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
         let snow = registrar.block_key("minecraft:snow");
         registrar.block_part(snow, PlacedSnow);
         for spec in settings() {
             let _ = registrar.register_setting(spec);
         }
+        companions::register(registrar, cx, "weatherfront");
+    }
+
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(host, "weatherfront");
+    }
+
+    fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
+        server::clothing_tooltip(host, event);
     }
 
     fn setting_changed(
@@ -154,6 +165,7 @@ impl Hooks for Weatherfront {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         client_config::init(host, "weatherfront", settings);
+        companions::tick(host, "weatherfront");
         server::local_settings(host);
         let report = server::report(host);
         let mut state = view();

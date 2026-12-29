@@ -9,6 +9,7 @@ mod arm_pose;
 mod bobber;
 mod carry;
 mod client;
+mod companions;
 mod fight;
 mod fish;
 mod habitat;
@@ -74,7 +75,8 @@ impl Hooks for Angler {
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         album::load(host);
         hold::load(host);
-        mob_models::load_clips(host)
+        mob_models::load_clips(host);
+        companions::setup(host, MOD_ID)
     }
     fn client_resources_reloaded(
         &self,
@@ -93,7 +95,8 @@ impl Hooks for Angler {
         mob_models::register(e)
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
-        mob_models::client_tick(host)
+        mob_models::client_tick(host);
+        companions::tick(host, MOD_ID)
     }
     fn player_tick_pre(&self, side: HostSide<'_>, e: &mut PlayerTickPreEvent) {
         if let HostSide::Client(h) = side
@@ -137,7 +140,8 @@ impl Hooks for Angler {
     fn item_tooltip(&self, h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
         client::tooltip(h, e)
     }
-    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
+        companions::register(r, cx, MOD_ID);
         server::register(r);
         plaque::register(r);
         hold::register(r);
