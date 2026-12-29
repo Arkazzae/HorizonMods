@@ -47,6 +47,9 @@ up to 60% of incoming rain and snow. Boots also slow soaking when wading.
 Diving still soaks you in four seconds. Ornaments are always cosmetic.
 Wardrobe has no temperature or wetness simulation of its own.
 
+[Furniture & Decor](../furnitureanddecor) has a coat rack for every garment.
+The `c:hats` and `c:clothes` item tags tell it which ones go on top.
+
 ## Build and test
 
 Use Node.js 24 or later, Rust 1.99.1 and Horizon nightly-2026-12-28-a397cae for Minecraft 26.4.1.

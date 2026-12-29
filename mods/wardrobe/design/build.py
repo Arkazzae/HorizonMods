@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 MOD = ROOT.parent / 'mod'
 ART = MOD / 'assets/wardrobe'
 DATA = MOD / 'data/wardrobe'
+SHARED = MOD / 'data/c'
 SLOTS = {
     'hat': ('Head', 'Głowa'), 'scarf': ('Neck', 'Szyja'),
     'sweater': ('Torso', 'Tułów'), 'pants': ('Trousers', 'Spodnie'),
@@ -79,7 +80,7 @@ def build():
     for slot in SLOTS:
         assert (ART / f'textures/gui/sprites/slot/{slot}.png').is_file()
     assert (ART / 'textures/entity/cloth.png').is_file()
-    for folder in (DATA, ART/'items', ART/'models', ART/'lang'):
+    for folder in (DATA, SHARED, ART/'items', ART/'models', ART/'lang'):
         if folder.is_dir():
             rmtree(folder)
     locales = ('en_us', 'pl_pl')
@@ -93,6 +94,11 @@ def build():
         save(ART, 'lang/' + lang, names)
     save(DATA, 'horizon/creative_tab/wardrobe', {
         'title': 'itemGroup.wardrobe', 'icon': 'wardrobe:ranger_hat', 'items': ids})
+    # Coat racks and other furniture ask these tags how to hold a garment.
+    hats = {row['id'] for row in rows if row['slot'] == 'hat'}
+    for tag, chosen in (('hats', True), ('clothes', False)):
+        save(SHARED, 'tags/item/' + tag, {'replace': False, 'values': [
+            'wardrobe:' + row['id'] for row in rows if (row['id'] in hats) == chosen]})
     recipes = set()
     source = ['// Generated from design/garments.csv and design/patterns.json.',
               'static GARMENTS: LazyLock<Vec<Garment>> = LazyLock::new(|| vec![']
