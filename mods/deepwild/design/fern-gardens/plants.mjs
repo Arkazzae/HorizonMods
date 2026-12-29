@@ -100,7 +100,7 @@ class Shape {
     const box = [cut[0], pic.h - part[1], cut[1], pic.h - part[0]];
     const size = [left + cut[0], left + cut[1], part[1] - part[0]];
     const faces = { south: { pic, box }, north: { pic, box: [box[2], box[1], box[0], box[3]] } };
-    this.add(at, m, [size[0], 0, 0], [size[1], size[2], 0], faces, { shade: false, ...(glow && { light_emission: glow }) });
+    this.add(at, m, [size[0], 0, 0], [size[1], size[2], 0], faces, { shade_direction_override: 'up', ...(glow && { light_emission: glow }) });
   }
   /** `pics` gives a picture for up, down and side; a face without one is left out. `glow` can differ by face. */
   box(at, m, from, to, pics, glow = {}) {
