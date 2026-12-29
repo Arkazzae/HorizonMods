@@ -4,8 +4,9 @@ Proximity voice chat and world acoustics for Horizon. Voices fade with distance.
 Walls muffle sound, and rooms reflect it at both the source and the listener.
 Adjust voice and world reverb independently in **H → Sound**.
 
-[Build the mod](#build-and-test)
-and follow the [installation steps](../../README.md#install) on the host and each player's client.
+[Build the mod](#build-and-test) and follow the [installation steps](../../README.md#install).
+Use the client build for each player, including the host of a LAN world.
+Use the dedicated server build on a standalone server.
 
 ![Voxtrail sound settings with separate voice and world reverb](../../docs/voxtrail.webp)
 
@@ -77,15 +78,27 @@ Microphone tests do not supply speech.
 
 ## Build and test
 
-Use the [pinned Horizon tools](../../README.md#build-from-source). Linux builds need pkg-config and
-the ALSA development headers. Run from the repository root.
+Use the [pinned Horizon tools](../../README.md#build-from-source). On Linux,
+the client build needs pkg-config and the ALSA development headers. Run
+the commands from the repository root.
 
 ```sh
 tools/voxtrail test
 tools/voxtrail pack
+tools/voxtrail server
 ```
 
-The archive is written to `dist/voxtrail.hmod`. For a two-player check, have
+| Command | Archive | Install on |
+| --- | --- | --- |
+| `tools/voxtrail pack` | `dist/voxtrail.hmod` | Players' clients and LAN hosts |
+| `tools/voxtrail server` | `dist/server/voxtrail.hmod` | Dedicated servers |
+
+Install one archive per instance. Both builds use the same mod ID, version,
+voice protocol and achievements. The dedicated server forwards voice packets
+without opening audio devices or linking ALSA. This avoids a conflict with
+the Linux server build's audio dependencies.
+
+For a two-player check, have
 the speaker hold V three blocks away. Add a stone wall, remove it, then move
 the listener 93 blocks away. Verify the player indicator and audio at each
 position. Check both players can mute, then disconnect and confirm capture

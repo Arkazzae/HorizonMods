@@ -11,12 +11,37 @@ case ${1:-pack} in
     cargo +1.99.1 test --manifest-path src/audio/Cargo.toml --locked \
       --target-dir "$repo/target/voxtrail-audio" -- --include-ignored
     ;;
-  pack)
+  pack|server)
+    out="$repo/dist"
+    if [[ ${1:-pack} == server ]]; then
+      out="$out/server"
+      mkdir -p "$repo/target"
+      stage=$(mktemp -d "$repo/target/voxtrail-server.XXXXXXXX")
+      trap 'rm -r "$stage"' EXIT
+      mkdir -p "$stage/src/voice" "$stage/src/audio"
+      cp -R assets data "$stage/"
+      cp -R src/audio/{Cargo.toml,src} "$stage/src/audio/"
+      cp horizon-mod.toml icon.png Cargo.lock "$stage/"
+      # Use the same package and pins, with just the relay's dependencies.
+      awk '/^\[dependencies\]/ {deps=1; print; next}
+           !deps || /^(horizon-mod-api|voxtrail_audio|chacha20poly1305) *=/' Cargo.toml > "$stage/Cargo.toml"
+      cp ../server/lib.rs src/achievements.rs "$stage/src/"
+      cp src/voice/{crypt,protocol,server}.rs "$stage/src/voice/"
+      cd "$stage"
+      # The CLI fetches the pinned SDK before Cargo can resolve its path.
+      # Resolve here too so the final archive carries the server's lockfile.
+      cargo +1.99.1 horizon-mod build
+      cargo +1.99.1 tree --depth 1
+      if grep -Eq '^name = "(alsa|alsa-sys|cpal|rusty-opus)"' Cargo.lock; then
+        echo "Voxtrail server still depends on client audio" >&2
+        exit 1
+      fi
+    fi
     cargo +1.99.1 horizon-mod build
     file=target/horizon-mod/voxtrail.hmod
     cargo +1.99.1 horizon-mod check "$file"
-    mkdir -p "$repo/dist"
-    cp "$file" "$repo/dist/"
+    mkdir -p "$out"
+    cp "$file" "$out/"
     ;;
-  *) echo "usage: tools/voxtrail [test|pack]" >&2; exit 2 ;;
+  *) echo "usage: tools/voxtrail [test|pack|server]" >&2; exit 2 ;;
 esac

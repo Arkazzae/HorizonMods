@@ -21,7 +21,7 @@ use voxtrail_audio::reach::{Person, hears};
 use voxtrail_audio::tuning::{RANGE, TUNNEL_WAITS};
 
 use super::crypt::{Key, random};
-use super::link::{FromClient, FromServer, Someone, Welcome};
+use super::protocol::{FromClient, FromServer, Someone, Welcome};
 use voxtrail_audio::state::Condition;
 
 const SETTINGS: &str = "voice-server.toml";
@@ -592,7 +592,7 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
         .filter(|p| p.entity().level(host) == Some(level))
         .filter_map(|p| {
             let condition = Condition::NONE.with(Condition::UNDER_WATER, p.entity().is_under_water(host) == Some(true));
-            let at = super::mouth(host, p)?;
+            let at = p.entity().eye_position(host).map(|[x, y, z]| [x, y - 0.15, z])?;
             let spectator = p.is_spectator(host) == Some(true);
             let facing = p.entity().rotation(host).map_or(Facing::SOUTH, |[yaw, pitch]| Facing::new(yaw, pitch));
             let person = Person { at, facing, dimension, condition, spectator };
@@ -617,7 +617,7 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
             earn(host, player, id);
         }
         for message in messages {
-            if !super::link::tell(host, player, &message) {
+            if !super::protocol::tell(host, player, &message) {
                 state().missed(player.uuid(), &message);
             }
         }

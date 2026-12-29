@@ -19,6 +19,7 @@ pub mod keys;
 pub mod link;
 pub mod mic;
 mod mimic;
+mod protocol;
 pub mod room;
 pub mod server;
 pub mod settings;
@@ -26,7 +27,7 @@ pub mod sounds;
 pub mod speaker;
 pub mod window;
 
-use mod_api::{ClientHost, PlayerRef, Registrar};
+use mod_api::{ClientHost, Registrar};
 
 pub fn register(registrar: &mut dyn Registrar) {
     let _ = registrar.register_setting(
@@ -34,7 +35,7 @@ pub fn register(registrar: &mut dyn Registrar) {
             .tooltip("setting.voxtrail.postman_echo.tip"),
     );
     keys::register(registrar);
-    link::register(registrar);
+    protocol::register(registrar, link::receive);
 }
 
 pub fn client_tick(host: &mut dyn ClientHost) {
@@ -62,9 +63,4 @@ pub fn client_left() {
     speaker::closed();
     room::closed();
     hud::closed();
-}
-
-/// Where a player's mouth is.
-pub fn mouth(host: &dyn mod_api::Host, player: PlayerRef) -> Option<[f64; 3]> {
-    player.entity().eye_position(host).map(|[x, y, z]| [x, y - 0.15, z])
 }
