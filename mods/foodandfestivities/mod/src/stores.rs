@@ -1,6 +1,7 @@
 //! The stores of the pantry. Each one keeps a lot of a few kinds of things: bread,
 //! spices, vegetables. Their contents are open to anything that moves items, so a
 //! kitchen can cook from them.
+use crate::generated::STATIONS;
 use crate::household::is_in;
 use crate::pantry;
 use crate::pantry_parts::{STORE_LIMIT, STORES};
@@ -276,15 +277,17 @@ impl ResourceHandler<ItemResource> for Store {
 }
 
 /// The blocks act on the server alone. End the click here on the client, so
-/// nobody eats or plants what goes into a store.
+/// nobody eats or plants what goes into a store or empties a bucket over a
+/// kitchen station.
 pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
     let click = event.click;
     let hit = || {
         let level = host.player(click.player)?.entity().level(host)?;
         let state = host.block_state_string(level.block_state(host, click.pos)?)?;
-        name_of(&state)
+        let id = state.strip_prefix("foodandfestivities:")?.split('[').next()?;
+        Some(STATIONS.contains(&id) || name_of(&state).is_some())
     };
-    if event.phase != UsePhase::Block || hit().is_none() {
+    if event.phase != UsePhase::Block || hit() != Some(true) {
         return Flow::Continue;
     }
     *event.cancellation_result = InteractionResult::Consume;
