@@ -214,7 +214,7 @@ names missing companions once, soon after you join a world.
 
 ### [Deepwild](mods/deepwild)
 
-![An Icicle Lurker facing a lantern on the ice bridge, with Echo Blossom on the wall](docs/deepwild-ambush.webp)
+![A dark Icicle Lurker with amber eyes on the ice bridge, next to an open Echo Blossom and a lantern](docs/deepwild-ambush.webp)
 
 [Ambush on the bridge](mods/deepwild#icicle-lurker) · Staged in an Ice Rift with Skyreach and ray tracing.
 
@@ -226,7 +226,7 @@ names missing companions once, soon after you join a world.
 
 [Hot Springs](mods/deepwild#hot-springs) · Staged in a naturally generated cave without shaders.
 
-![Ice ferns beneath an arch of luminous crystals and echo ice in a naturally generated Frost Garden, with Skyreach shaders](docs/deepwild.webp)
+![Ice ferns beneath an arch of lamps and echo ice in a naturally generated Frost Garden, with Skyreach shaders](docs/deepwild.webp)
 
 ### [Wardrobe](mods/wardrobe)
 
