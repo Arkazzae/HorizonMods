@@ -77,6 +77,8 @@ export function heldItem(o, id, geometry = model(o)) {
     }
   const k = Number((8 / Math.max(w, h, depth * grid)).toFixed(3));
   const hand = { rotation: [0, 28, 12], translation: [0, 2, 0], scale: [k, k, k] };
+  // In an item frame and on a trophy board it hangs flat, as large as any other item.
+  const hung = { rotation: [0, 180, 0], scale: Array(3).fill(Number((k * 1.875).toFixed(3))) };
   const floor = { scale: [k * 0.65, k * 0.65, k * 0.65] };
   const factor = ['bait', 'line', 'hook', 'reel'].includes(id) ? 0.6 : 0.81;
   const first =
@@ -88,7 +90,7 @@ export function heldItem(o, id, geometry = model(o)) {
     firstperson_lefthand: first,
     thirdperson_righthand: hand,
     thirdperson_lefthand: hand,
-    fixed: hand,
+    fixed: hung,
     ground: floor,
   };
   if (!elements.length || !samples.some(Boolean)) throw Error(id);
