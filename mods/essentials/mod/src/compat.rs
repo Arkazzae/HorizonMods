@@ -11,6 +11,10 @@ pub const GRAVE: Bad = Bad(
     "Recover the gear in Lifeline first.",
     "Najpierw odbierz przedmioty z ciała w Lifeline.",
 );
+const GRAVE_INDEX: Bad = Bad(
+    "Could not check the Lifeline recovery records. Check the world folder.",
+    "Nie można sprawdzić rejestru ciał Lifeline. Sprawdź katalog świata.",
+);
 pub const WORN: Bad = Bad(
     "An item of this type is equipped in Trailbound or Wardrobe. Check the extra slots first.",
     "Przedmiot tego typu jest założony w Trailbound lub Wardrobe. Sprawdź dodatkowe sloty.",
@@ -139,11 +143,23 @@ impl Recovery {
             }
         }
     }
-    pub fn check(&self, id: u128) -> Result {
+    pub fn check(&self, h: &dyn ServerHost, id: u128) -> Result {
         if self.by_level.values().any(|ids| ids.contains(&id)) {
             return Err(GRAVE);
         }
-        Ok(())
+        // A missing entity in a level query can mean the chunk was unloaded.
+        // Lifeline keeps one marker per body, independent of dimension and session.
+        let world = h.world_dir().ok_or(GRAVE_INDEX)?;
+        let dir = world.join(format!("lifeline/recovery/{id:032x}"));
+        match std::fs::read_dir(dir) {
+            Ok(mut entries) => match entries.next() {
+                Some(Ok(_)) => Err(GRAVE),
+                Some(Err(_)) => Err(GRAVE_INDEX),
+                None => Ok(()),
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(GRAVE_INDEX),
+        }
     }
 }
 
@@ -163,12 +179,44 @@ mod tests {
     }
     #[test]
     fn loaded_graves_in_another_level_still_block_recovery() {
+        let mut h = FakeHost::new();
+        h.world_dir = Some(std::env::temp_dir().join(format!("ess-empty-{}", std::process::id())));
         let mut index = Recovery::default();
         index.by_level.insert(NETHER.into(), HashSet::from([1, 2]));
         index.by_level.insert(END.into(), HashSet::from([2]));
         index.unload(NETHER);
-        assert!(index.check(1).is_ok());
-        assert_eq!(index.check(2), Err(GRAVE));
+        assert!(index.check(&h, 1).is_ok());
+        assert_eq!(index.check(&h, 2), Err(GRAVE));
+    }
+
+    #[test]
+    fn recovery_checks_each_body_again_after_unload_and_restart() {
+        let world = std::env::temp_dir().join(format!("ess-graves-{}", std::process::id()));
+        let mut h = FakeHost::new();
+        h.world_dir = Some(world.clone());
+        let dir = world.join(format!("lifeline/recovery/{:032x}", u128::MAX));
+        std::fs::create_dir_all(&dir).unwrap();
+        let grave = |id: u128| dir.join(format!("{id:032x}"));
+        let mut index = Recovery::default();
+        assert_eq!(index.check(&h, u128::MAX), Ok(()));
+        for id in [1, 2] {
+            std::fs::File::create(grave(id)).unwrap();
+        }
+        index.unload(NETHER);
+        assert_eq!(index.check(&h, u128::MAX), Err(GRAVE));
+        assert_eq!(index.check(&h, 7), Ok(()));
+        std::fs::remove_file(grave(2)).unwrap();
+        let restarted = Recovery::default();
+        assert_eq!(restarted.check(&h, u128::MAX), Err(GRAVE));
+        h.world_dir = Some(world.join("other"));
+        assert_eq!(restarted.check(&h, u128::MAX), Ok(()));
+        h.world_dir = Some(world.clone());
+        std::fs::remove_file(grave(1)).unwrap();
+        assert_eq!(restarted.check(&h, u128::MAX), Ok(()));
+        std::fs::remove_dir(&dir).unwrap();
+        std::fs::File::create(&dir).unwrap();
+        assert_eq!(restarted.check(&h, u128::MAX), Err(GRAVE_INDEX));
+        std::fs::remove_dir_all(world).unwrap();
     }
     #[test]
     fn private_realms_are_never_valid_homes_or_travel_targets() {

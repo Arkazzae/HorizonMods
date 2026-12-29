@@ -408,7 +408,7 @@ impl Session {
                 let worn = compat::worn(h, id)?;
                 let safeguard = self
                     .recovery
-                    .check(id)
+                    .check(h, id)
                     .and_then(|_| protect_worn(&worn, &before, &copy.slots));
                 let mut info = format!(
                     "{name} #{n} · {} · {} · {}\n{}",
@@ -464,7 +464,7 @@ impl Session {
                 if archive.get(n)? != &plan.snapshot || capture(h, p)? != plan.before {
                     return Err(STALE);
                 }
-                self.recovery.check(id)?;
+                self.recovery.check(h, id)?;
                 protect_worn(&compat::worn(h, id)?, &plan.before, &plan.snapshot.slots)?;
                 let items = decode(h, &plan.snapshot.slots)?;
                 let backup = archive.append(

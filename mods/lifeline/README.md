@@ -46,6 +46,12 @@ The pose depends on the cause of death and the surroundings. A fall leaves the b
 
 A body holds **54 stacks** with their item components intact. Extra stacks drop normally. Lifeline respects `keep_inventory` and leaves XP and other mods' private inventories alone.
 
+[Essentials](../essentials) blocks inventory restores until all your bodies are
+empty, even in unloaded chunks and after a restart. Lifeline keeps one empty
+file per body in `<world>/lifeline/recovery/<owner UUID>/`. The file name is the
+body's UUID. Back up this directory with the world. Bodies from older saves
+enter the index the first time their chunks load after the update.
+
 ## Player settings
 
 Open **Options → Mods → Lifeline → Config**. Changes apply to your own HUD and are saved in `config/lifeline/client.toml`. By default, there's no marker above the player.

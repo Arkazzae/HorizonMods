@@ -8,7 +8,8 @@ use crate::{
     pose::{self, Pose},
 };
 use mod_api::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 
 pub const BODY: &str = "lifeline:body";
@@ -73,7 +74,8 @@ pub static WHOSE: AttachmentType<Whose> = AttachmentType {
 
 type Location = (LevelRef, [f64; 3]);
 static FIRM: LazyLock<Mutex<HashMap<u128, Location>>> = LazyLock::new(Default::default);
-static KNOWN: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(Default::default);
+// The runtime ID lasts only until unload. The marker uses the body's saved UUID.
+static KNOWN: LazyLock<Mutex<HashMap<u32, Option<PathBuf>>>> = LazyLock::new(Default::default);
 /// How much lay in a body when its owner looked into it.
 static SEEN: LazyLock<Mutex<HashMap<u32, u32>>> = LazyLock::new(Default::default);
 
@@ -84,11 +86,49 @@ pub fn register(registrar: &mut dyn Registrar) {
         Some(Box::new(items) as Box<dyn ResourceHandler<ItemResource>>)
     });
 }
-pub fn joins(id: u32) {
-    lock(&KNOWN).insert(id);
+pub fn joins(host: &mut dyn ServerHost, id: u32) {
+    lock(&KNOWN).entry(id).or_default();
+    // Older saves have no markers. A fresh summon gets its owner later in drops().
+    if let Ok(Some(owner)) = WHOSE.get_existing(host, Holder::Entity(id)) {
+        track(host, id, owner.owner);
+    }
 }
-pub fn leaves(id: u32) {
-    lock(&KNOWN).remove(&id);
+
+fn track(host: &mut dyn ServerHost, id: u32, owner: u128) {
+    let holder = Holder::Entity(id);
+    if RECOVERY.has(host, holder) == Ok(false) {
+        let _ = RECOVERY.set(host, holder, owner);
+    }
+    if lock(&KNOWN).entry(id).or_default().is_some() {
+        return;
+    }
+    let Some(uuid) = host.entity(id).and_then(|body| body.uuid(host)) else { return };
+    let Some(world) = host.world_dir() else { return };
+    // One file per body so taking one cache cannot release another. Essentials
+    // checks this directory even while the owner's original dimension is closed.
+    let dir = world.join(format!("lifeline/recovery/{owner:032x}"));
+    let file = dir.join(format!("{uuid:032x}"));
+    let saved = std::fs::create_dir_all(&dir).and_then(|_| match std::fs::File::create_new(&file) {
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        result => result.map(drop),
+    });
+    if let Err(e) = saved {
+        // Keep the gear in the body and retry on its next maintenance tick.
+        eprintln!("{MOD_ID}: cannot mark body {uuid:032x} for inventory recovery: {e}");
+        return;
+    }
+    lock(&KNOWN).insert(id, Some(file));
+}
+
+pub fn leaves(id: u32, reason: LeaveReason) {
+    let marker = lock(&KNOWN).remove(&id).flatten();
+    if reason.should_destroy()
+        && let Some(file) = marker
+        && let Err(e) = std::fs::remove_file(&file)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        eprintln!("{MOD_ID}: cannot clear recovery marker {}: {e}", file.display());
+    }
     lock(&SEEN).remove(&id);
 }
 pub fn left(who: u128) {
@@ -172,9 +212,8 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
         body.discard(host);
         return;
     }
-    let _ = RECOVERY.set(host, holder, who);
+    track(host, body.id(), who);
     event.drops.drain(..count);
-    joins(body.id());
     if let Some(p) = host.player(who) {
         let [x, y, z] = at.map(|n| Text::literal(format!("{}", n.floor() as i64)));
         let dim = level
@@ -281,7 +320,7 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[Player
         feel_ground(host, level, now, here);
     }
     let ids: Vec<_> = lock(&KNOWN)
-        .iter()
+        .keys()
         .copied()
         .filter(|id| (now + i64::from(*id)) % 20 == 0)
         .collect();
@@ -293,6 +332,7 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[Player
         let Ok(Some(mut owner)) = WHOSE.get_existing(host, holder) else {
             continue;
         };
+        track(host, id, owner.owner);
         // Decode errors must never be treated as an empty inventory.
         let Ok(items) = THINGS.get_existing(host, holder) else {
             continue;
@@ -308,9 +348,6 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[Player
             let _ = RECOVERY.remove(host, holder);
             body.discard(host);
             continue;
-        }
-        if RECOVERY.has(host, holder) == Ok(false) {
-            let _ = RECOVERY.set(host, holder, owner.owner);
         }
         let next = owner
             .stage
@@ -440,6 +477,33 @@ pub fn use_body(host: &mut dyn ServerHost, player: PlayerRef, id: u32) {
         lock(&SEEN).insert(id, count(items.as_deref()));
     }
     let _ = player.action_bar(host, message("take_all", vec![]));
+}
+
+#[test]
+fn each_body_blocks_recovery_until_removed_even_across_reloads() {
+    let world = std::env::temp_dir().join(format!("lifeline-graves-{}", std::process::id()));
+    let mut host = mod_api::testing::FakeHost::new();
+    host.world_dir = Some(world.clone());
+    let owner = u128::MAX;
+    let marker = |uuid: u128| world.join(format!("lifeline/recovery/{owner:032x}/{uuid:032x}"));
+    let mut load = |id, uuid| {
+        host.level.entity(id, BODY).uuid = uuid;
+        WHOSE.set(&mut host as &mut dyn ServerHost, Holder::Entity(id), Whose { owner, ..Default::default() }).unwrap();
+        joins(&mut host, id);
+    };
+    load(7, 1000);
+    load(9, 1001);
+    leaves(7, LeaveReason::UnloadedToChunk);
+    leaves(9, LeaveReason::ChangedDimension);
+    closed();
+    assert!(marker(1000).exists() && marker(1001).exists());
+    load(11, 1000);
+    leaves(11, LeaveReason::Discarded);
+    assert!(!marker(1000).exists() && marker(1001).exists());
+    load(12, 1001);
+    leaves(12, LeaveReason::Killed);
+    assert!(!marker(1001).exists());
+    std::fs::remove_dir_all(world).unwrap();
 }
 
 #[test]

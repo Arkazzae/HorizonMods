@@ -114,7 +114,7 @@ Open **Integrations** for installed mod IDs. Build and install matching versions
 
 | Mod | Interaction |
 | --- | --- |
-| [Lifeline](../lifeline) | Travel and inventory actions wait for a rescue to finish. A loaded body with gear blocks recovery for its owner. The index follows loaded levels and may need a tick cycle to refresh. Always check unloaded graves and items taken by another player before restoring. |
+| [Lifeline](../lifeline) | Travel and inventory actions wait for a rescue to finish. A body with gear blocks its owner's inventory restore even after chunk unload or a restart. Bodies from older saves enter the index when first loaded after the update. Check older graves and items other players took before restoring. |
 | [Trailbound](../trailbound) | A crystal charge blocks concurrent Essentials travel and inventory operations. TPA leaves Meeting Crystal grants and costs untouched. Standard slots preserve backpack components. |
 | [Wardrobe](../wardrobe) | Preview shows equipped item IDs. Essentials leaves clothing and Trailbound's worn pack in their own slots and refuses to recreate an extra item of a worn type. |
 | [Snowbound](../snowbound) | Dismount before travel or inventory recovery. Active drivers keep their sled and team together. [Mob rates](#mob-spawning) cover huskies and reindeer. |

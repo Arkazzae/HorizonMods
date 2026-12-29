@@ -81,16 +81,18 @@ impl Hooks for Lifeline {
     }
     fn entity_join_level(
         &self,
-        _: &mut dyn ServerHost,
+        host: &mut dyn ServerHost,
         event: &mut EntityJoinLevelEvent<'_>,
     ) -> Flow {
         if event.kind == body::BODY {
-            body::joins(event.entity);
+            body::joins(host, event.entity);
         }
         Flow::Continue
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
-        body::leaves(event.entity);
+        if event.kind == body::BODY {
+            body::leaves(event.entity, event.reason);
+        }
     }
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
         downed::dies(host, event)
