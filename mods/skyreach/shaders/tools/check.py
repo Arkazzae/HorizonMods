@@ -65,7 +65,8 @@ def check_materials():
 
         decor, food = "furnitureanddecor:", "foodandfestivities:"
         for fire in (food + "stove", food + "oven", food + "hotplate",
-                     decor + "brick_fireplace", decor + "brick_hearth", decor + "advent_candles"):
+                     decor + "brick_fireplace", decor + "brick_hearth", decor + "advent_candles",
+                     decor + "candelabra", decor + "wall_sconce"):
             assert glow(fire) == glow("campfire"), fire
         for lamp in ("spruce_floor_lamp", "tree_small", "tree_medium", "tree_large", "strand_lantern",
                      "strand_house", "strand_globe", "strand_star", "strand_bulbs", "strand_stocking",

@@ -999,7 +999,8 @@ blocks = ["soul_*"]
 color = [1.0, 0.71, 0.38]
 blocks = ["torch", "wall_torch", "campfire", "fire", "*candle*", "furnace", "smoker", "blast_furnace", "jack_o_lantern",
     "foodandfestivities:stove", "foodandfestivities:oven", "foodandfestivities:hotplate",
-    "furnitureanddecor:brick_fireplace", "furnitureanddecor:brick_hearth", "furnitureanddecor:advent_candles"]
+    "furnitureanddecor:brick_fireplace", "furnitureanddecor:brick_hearth", "furnitureanddecor:advent_candles",
+    "furnitureanddecor:candelabra", "furnitureanddecor:wall_sconce"]
 
 [[lights]]
 color = [1.0, 0.84, 0.57]
