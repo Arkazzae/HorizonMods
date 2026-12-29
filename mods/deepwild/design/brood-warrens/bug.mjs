@@ -18,6 +18,8 @@ const finer = (ramp) => {
 const LAST = Object.fromEntries(Object.entries(COMMON).map(([name, ramp]) => [name, (ramp.split(' ').length - 1) * FINE]));
 /** A colour of a ramp; `step` may lie between two of them. */
 export const ink = (ramp, step, glow = 0) => tone(ramp, clamp(Math.round(step * FINE), 0, LAST[ramp]), glow);
+/** The same colour for pictures that other mods draw with these paints. */
+export const hex = ({ ramp, step }) => '#' + finer(COMMON[ramp]).split(' ')[step];
 
 const LIGHT = { up: 0.6, down: -1.5, left: -0.1, right: -0.1, front: 0.05, back: -0.35 };
 const upright = (side) => side !== 'up' && side !== 'down';

@@ -21,6 +21,7 @@ mod seats;
 mod serving;
 mod sink;
 mod slots;
+mod trophy;
 
 use interactive::PARTS;
 use mod_api::*;
@@ -104,6 +105,21 @@ impl Hooks for FurnitureAndDecor {
         seats::joins(host, event);
         Flow::Continue
     }
+    fn server_tick(&self, _: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        if matches!(event.phase, ServerTickPhase::ServerTickEnd { .. }) {
+            trophy::clear();
+        }
+    }
+    fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
+        trophy::broken(level, event);
+        Flow::Continue
+    }
+    // Deepwild replaces the entire loot list at normal priority.
+    #[listener(priority = -100)]
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Flow {
+        trophy::drops(host, event);
+        Flow::Continue
+    }
     fn use_item_on_block(&self, host: HostSide<'_>, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
         match host {
             HostSide::Client(host) => {
@@ -167,6 +183,7 @@ impl Hooks for FurnitureAndDecor {
         gramophone::close();
         hooks::close();
         footprint::close();
+        trophy::clear();
     }
     fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(registrar, cx, "furnitureanddecor");

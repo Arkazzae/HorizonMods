@@ -10,6 +10,8 @@ esac
 node mods/wardrobe/design/fisher.mjs
 node mods/wardrobe/design/forager.mjs
 node mods/wardrobe/design/sloth.mjs
+node mods/wardrobe/design/exterminator.mjs
+node mods/wardrobe/design/larva.mjs
 python3 mods/wardrobe/design/build.py
 node shared/achievements/write.mjs wardrobe
 cd mods/wardrobe/mod

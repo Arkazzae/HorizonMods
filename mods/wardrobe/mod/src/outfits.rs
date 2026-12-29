@@ -7,6 +7,9 @@ use crate::{
 use mod_api::{PlayerRef, ServerHost};
 use std::collections::BTreeSet;
 
+/// Eight Careers must stay possible without Deepwild.
+const GUESTS: [&str; 2] = ["exterminator", "larva"];
+
 /// The outfit a garment belongs to: `wardrobe:miner_hat` to `miner`. A piece that goes with
 /// nothing else has none.
 fn outfit(id: &str) -> Option<&str> {
@@ -32,7 +35,9 @@ pub fn award(h: &mut dyn ServerHost, p: PlayerRef, clothes: &[&str]) {
     match outfits.first() {
         Some(Some(one)) if outfits.len() == 1 => {
             earn(h, p, "wardrobe:set");
-            step(h, p, "wardrobe:careers", &format!("wardrobe:{one}_hat"));
+            if !GUESTS.contains(one) {
+                step(h, p, "wardrobe:careers", &format!("wardrobe:{one}_hat"));
+            }
         }
         // Pieces without an outfit sort first.
         Some(Some(_)) if outfits.len() == COUNT => earn(h, p, "wardrobe:disaster"),
@@ -52,12 +57,22 @@ mod tests {
         assert_eq!(outfit("minecraft:stone"), None);
     }
 
-    /// The achievement lists every outfit that fills all seven places.
+    #[test]
+    fn both_guest_outfits_fill_all_slots() {
+        for name in GUESTS {
+            for slot in crate::slots::Slot::ALL {
+                assert!(model::all().iter().any(|g| g.slot == slot && outfit(g.id) == Some(name)));
+            }
+        }
+    }
+
+    /// The achievement lists every other outfit that fills all seven places.
     #[test]
     fn careers_are_the_full_outfits() {
         let full: BTreeSet<_> = model::all()
             .iter()
             .filter_map(|g| outfit(g.id))
+            .filter(|name| !GUESTS.contains(name))
             .filter(|name| {
                 model::all()
                     .iter()

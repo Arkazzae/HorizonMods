@@ -1,8 +1,9 @@
 # ![Wardrobe](../../docs/banners/wardrobe.png)
 
 Wear a feathered hat, a scarf or a whole winter outfit over your skin and
-armor. Mix 111 pieces across seven slots. Recipes use vanilla materials. Only
-the rose and honey pieces of the sloth outfit need [Deepwild](../deepwild).
+armor. Mix 125 pieces across seven slots. Recipes use vanilla materials. Only
+the exterminator's outfit, the larva costume and the rose and honey pieces of the
+sloth outfit need [Deepwild](../deepwild).
 Wardrobe runs on its own on the **host and all players**.
 
 ![A player in a Santa hat, scarf, sweater, trousers, boots, mittens and a bell belt](../../docs/wardrobe.webp)
@@ -29,6 +30,24 @@ Wear everything but the baby, in any colours, and the Crystal Sloths of Deepwild
 
 ![A Crystal Sloth waves at a player in the violet sloth outfit by an underground lake](../../docs/wardrobe-sloth.webp)
 
+## Exterminator's outfit
+
+A net hangs from the brim of the straw hat. The rest of the outfit includes a
+kerchief, a jacket and trousers with plates of chitin, rubber boots and gloves,
+and a tank of acid. Bubbles rise in the tank and the nozzle swings as you walk.
+The recipes use Chitin Plates from the [Brood Warrens](../deepwild#brood-warrens)
+of Deepwild or, for the tank, an Acid Gland. The outfit doesn't protect you from acid.
+
+![An exterminator with a tank of acid on the back in front of the sleeping Brood Mother](../../docs/wardrobe-exterminator.webp)
+
+## Larva costume
+
+Wear a striped onesie in two parts, slippers, mitts, a collar with soft pincers,
+a tail and a headband with twitching feelers. The recipes use feelers and fringe
+from the Brood Warrens. The bugs aren't fooled by the costume.
+
+![A player dressed as a larva among eggs, with the Brood Mother asleep behind](../../docs/wardrobe-larva.webp)
+
 ## Getting dressed
 
 - Use a garment in your hand to put it on. In Survival, the previous piece
@@ -48,7 +67,7 @@ Wear everything but the baby, in any colours, and the Crystal Sloths of Deepwild
 
 [Trailbound](../trailbound) owns the backpack slot. With Trailbound loaded,
 the top moves to the right of the crafting grid. A worn pack hides the Life
-Ring or End Wings without removing the ornament.
+Ring, End Wings, Acid Tank or Larva Tail without removing the ornament.
 
 [Weatherfront](../weatherfront) reads only worn pieces. With its Wardrobe
 integration, insulation reduces heat loss by up to 65% and clothing blocks
@@ -84,7 +103,7 @@ other and the iron boots in place. Rejoin to check persistence.
 
 ## Art and recipes
 
-Edit `design/fisher.mjs` to change the fishing outfit, `design/forager.mjs` to change the forager's and `design/sloth.mjs` to change the sloth's. All three use the tools in `design/outfit.mjs`. The build refreshes their patterns, icons and separate fabric atlases.
+Edit `design/fisher.mjs` or `design/forager.mjs` to change the fishing or the forager's outfit. Both use the tools in `design/outfit.mjs`. The outfits in `design/sloth.mjs`, `design/exterminator.mjs` and `design/larva.mjs` are drawn like mobs with `design/tailor.mjs`. The build refreshes their patterns, icons and separate fabric atlases.
 
 Edit `design/garments.csv` for names and ingredients. The geometry in
 `design/patterns.json` uses skin pixels with the feet at Y=0, front along

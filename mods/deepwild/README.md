@@ -571,7 +571,7 @@ and leaves about twice as much ore as a pickaxe gets out of it. With
 | Spitter | Keeps its distance, shoots acid in an arc and hops back when you come close. | Acid Gland, slimeballs |
 | Burrower | Hides in the floor with only its feelers out and bursts from it under your feet. Sneak past the feelers. | Burrower Claws, Chitin Plates |
 | Keeper | Shuts the way into the hall with its plate, which stops 85% of the damage from the front. Make it charge and strike while the plate hangs down, or hit it from behind. | 6–9 Chitin Plates |
-| Brood Mother | 110 hearts. Sleeps until somebody hits her or reeks of her brood. She cuts with her scythes, shakes the floor and lays larvae. Jump when the scythes come down on the floor. | Mother's Scythe, 2–3 Royal Jelly, 8–12 Chitin Plates |
+| Brood Mother | 110 hearts. Sleeps until somebody hits her or reeks of her brood. She cuts with her scythes, shakes the floor and lays larvae. Jump when the scythes come down on the floor. | Mother's Scythe, 2–3 Royal Jelly, 8–12 Chitin Plates, and her head with [Furniture & Decor](../furnitureanddecor#the-head-of-the-brood-mother) |
 
 Every nest has one Keeper and one mother, and they don't come back. With
 [Essentials](../essentials) you can set how often the other three appear. No
@@ -592,6 +592,9 @@ bug attacks on Peaceful.
 The Tame Larva follows you and eats cobblestone and cobbled deepslate from the
 floor or from your hand. Now and then it spits out nuggets, coal, redstone or
 raw ore, and very rarely a diamond. Use an empty hand to tell it to stay.
+
+With [Wardrobe](../wardrobe#exterminators-outfit) you can dress up as an exterminator
+or as a larva. Bugs don't fall for the costume. For that you need the mask.
 
 ## Build and test
 

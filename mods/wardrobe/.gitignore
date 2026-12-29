@@ -7,9 +7,15 @@
 /design/fisher.json
 /design/forager.json
 /design/sloth.json
+/design/exterminator.json
+/design/larva.json
 /mod/assets/wardrobe/textures/entity/fisher.png
 /mod/assets/wardrobe/textures/entity/forager.png
 /mod/assets/wardrobe/textures/entity/sloth.png
+/mod/assets/wardrobe/textures/entity/exterminator.png
+/mod/assets/wardrobe/textures/entity/larva.png
 /mod/assets/wardrobe/textures/item/fisher_*.png
 /mod/assets/wardrobe/textures/item/forager_*.png
 /mod/assets/wardrobe/textures/item/sloth_*.png
+/mod/assets/wardrobe/textures/item/exterminator_*.png
+/mod/assets/wardrobe/textures/item/larva_*.png

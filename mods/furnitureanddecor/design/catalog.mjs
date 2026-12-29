@@ -105,6 +105,7 @@ add('mirror','Mirror','Lustro');
 add('gramophone','Gramophone','Gramofon');
 add('flower_box','Flower Box','Skrzynka na kwiaty');
 add('trophy_board','Trophy Board','Tablica na trofea');
+add('trophy_brood_mother','Head of the Brood Mother','Głowa Matki robali','trophy_brood_mother_awake');
 add('display_stand','Display Stand','Stojak na broń i gadżety');
 add('weapon_rack','Weapon Rack','Ścienny stojak na broń');
 add('snow_globe','Snow Globe','Kula śnieżna');

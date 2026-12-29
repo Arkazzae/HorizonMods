@@ -145,7 +145,8 @@ impl BlockPart for Wide {
         if !p.owns(&root, p.center) {
             return None;
         }
-        let next = host.block_state_id(&crate::toggle(&root)?)?;
+        let turned = crate::toggle(&root)?;
+        let next = host.block_state_id(&turned)?;
         level
             .set_block(
                 host,
@@ -154,6 +155,7 @@ impl BlockPart for Wide {
                 BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS,
             )
             .ok()?;
+        crate::trophy::voice(host, level, click.pos, &turned);
         Some(InteractionResult::SuccessServer)
     }
 

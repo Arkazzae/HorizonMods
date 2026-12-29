@@ -110,3 +110,17 @@ sloth_pants,pants,Shaggy Trousers,Kudłate spodnie,brown_wool*4 string*3
 sloth_boots,boots,Clawed Boots,Buty z pazurami,brown_wool*2 leather bone*2
 sloth_mittens,mittens,Clawed Mittens,Rękawice z pazurami,brown_wool*2 string bone*2
 sloth_ornament,ornament,Clinging Baby Sloth,Wtulone młode,brown_wool*2 string*2 bone
+exterminator_hat,hat,Exterminator's Hat,Kapelusz tępiciela,leather*2 string*3 deepwild:chitin_plate
+exterminator_scarf,scarf,Exterminator's Kerchief,Chusta tępiciela,yellow_wool*2 deepwild:chitin_plate
+exterminator_sweater,sweater,Exterminator's Jacket,Kurtka tępiciela,brown_wool*4 leather*2 deepwild:chitin_plate*2
+exterminator_pants,pants,Exterminator's Trousers,Spodnie tępiciela,brown_wool*4 leather deepwild:chitin_plate*2
+exterminator_boots,boots,Exterminator's Rubber Boots,Gumowce tępiciela,leather*3 slime_ball deepwild:chitin_plate
+exterminator_mittens,mittens,Exterminator's Rubber Gloves,Gumowe rękawice tępiciela,leather*2 slime_ball deepwild:chitin_plate
+exterminator_ornament,ornament,Acid Tank,Butla z kwasem,iron_ingot*3 glass string deepwild:acid_gland
+larva_hat,hat,Feeler Headband,Opaska z czułkami,pink_wool string deepwild:brood_feelers*2
+larva_scarf,scarf,Pincer Collar,Kołnierz ze szczypcami,purple_wool*2 bone deepwild:brood_fringe
+larva_sweater,sweater,Larva Onesie Top,Góra przebrania larwy,white_wool*4 purple_wool*2 deepwild:brood_fringe
+larva_pants,pants,Larva Onesie Bottoms,Dół przebrania larwy,white_wool*3 purple_wool*2 deepwild:brood_fringe
+larva_boots,boots,Larva Slippers,Kapcie larwy,white_wool*2 leather deepwild:brood_fringe
+larva_mittens,mittens,Larva Mitts,Łapki larwy,white_wool*2 string deepwild:brood_fringe
+larva_ornament,ornament,Larva Tail,Ogon larwy,white_wool*2 purple_wool deepwild:brood_fringe

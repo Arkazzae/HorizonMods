@@ -2,7 +2,7 @@
 
 Furnish a room with spruce cabinets, tables and chairs. Fit out a kitchen, hang
 paintings and clocks, light the fireplace or decorate for Christmas. This standalone
-Horizon mod adds 117 blocks with English and Polish names and a carpentry table to craft them.
+Horizon mod adds 118 blocks with English and Polish names and a carpentry table to craft them.
 The host and all players need the mod.
 
 ![A Christmas tree and presents between a glowing fireplace and a table set for six](../../docs/furnitureanddecor.webp)
@@ -45,6 +45,7 @@ Press **Craft** for one batch or hold Shift for up to a full stack.
 | Coat rack | Hang up two garments and put two hats on top. |
 | Weapon rack and display stand | Show three weapons or tools on a wall, or one on a stand. |
 | Trophy board | Mount a fish. Its name appears on the brass plate. |
+| Head of the Brood Mother | Wake it up or put it back to sleep. |
 | Flower box | Plant three small flowers, saplings or mushrooms on a sill or under it. |
 | Gramophone | Play a music disc. |
 | Shelf | Store a stack and display the item. The display uses the base item model. |
@@ -89,6 +90,15 @@ painting, mirror, sconce, wall clock or cuckoo clock flat against it. The block 
 aim at becomes the lower left corner. The 3 × 2 painting is centered on
 it instead. Larger pieces need free cells next to and above that block. The grandfather
 clock is two blocks tall. You can walk through anything that hangs on a wall.
+
+### The head of the Brood Mother
+
+The Brood Mother of [Deepwild](../deepwild#brood-warrens) drops her head. There is
+no recipe for it. It hangs on a wall, one block wide and two blocks tall, and sleeps.
+Click it with an empty hand and it opens its eyes and jaws and screams. Click it
+again to put it back to sleep.
+
+![Two heads of the Brood Mother above a bench, one asleep and one awake with yellow eyes and open jaws](../../docs/furnitureanddecor-brood-mother.webp)
 
 ### Setting a table
 
@@ -232,8 +242,8 @@ Set `seat` for the sitting height in sixteenths of a block, `slots` for
 storage capacity (1, 9 or 27), `larder` to let kitchens cook from that storage,
 `moves` for doors and drawers, `serves` for a table that holds dishes or `pitch`
 for the sound of a bell. Rust uses the same entries to register those interactions.
-Give each new block a row in [the recipes](design/recipes.mjs). The tests fail
-when one is missing.
+Give each new block a row in [the recipes](design/recipes.mjs), unless a mob drops it.
+The tests fail when one is missing.
 
 [Exhibits](design/exhibits.mjs) list where a piece holds things and in which pose.
 [Moving parts](design/moving.mjs) list the hinges and slides of the kitchen pieces and

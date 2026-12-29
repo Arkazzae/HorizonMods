@@ -185,6 +185,7 @@ const still={
 const named=Object.fromEntries(catalog.map(item=>[item.id,item]));
 const groups=tabs.map(({pl,recipes})=>[pl,recipes.map(({id})=>id)]);
 groups[0][1].push('carpentry_table');
+groups[tabs.findIndex(({id})=>id==='ornaments')][1].push('trophy_brood_mother');
 // The newest group comes first.
 groups.unshift(...groups.splice(tabs.findIndex(({id})=>id==='kitchen'),1));
 const moving=id=>bodies[id]||stored[id]&&sets[kitchen];

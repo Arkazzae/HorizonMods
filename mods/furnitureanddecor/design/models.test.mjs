@@ -458,9 +458,9 @@ test('every cell of a wide piece can be aimed at and only loose things let you t
   }
 });
 
-test('the carpentry table makes everything but itself and each recipe fits the grid',()=>{
+test('the carpentry table makes everything but itself and the head of a mob, and each recipe fits the grid',()=>{
   const made=tabs.flatMap(tab=>tab.recipes.map(recipe=>recipe.id));
-  assert.deepEqual([...made].sort(),catalog.map(({id})=>id).filter(id=>id!=='carpentry_table').sort());
+  assert.deepEqual([...made].sort(),catalog.map(({id})=>id).filter(id=>!['carpentry_table','trophy_brood_mother'].includes(id)).sort());
   for(const {icon,recipes} of tabs){
     assert.ok(recipes.some(({id})=>id===icon));
     assert.ok(recipes.length<=27,'three rows of nine');

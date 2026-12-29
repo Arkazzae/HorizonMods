@@ -1,9 +1,8 @@
 // The Sloth Outfit, sewn from the fur, the claws and the crystals of the Crystal Sloth. It is drawn like a mob: the body has
 // the measures of a player in skin pixels, with the feet at y = 0 and the front towards +z.
-import { writeFileSync } from 'node:fs';
-import { Rig, clamp, fromRows, hash, ink } from '../../../shared/mobs/rig.mjs';
+import { hash, ink } from '../../../shared/mobs/rig.mjs';
 import { babyFace, cropped, face, fringe, horn, muzzle, pale, skins } from '../../deepwild/design/crystal-caves/fur.mjs';
-import { encodePng, texturePng } from '../../furnitureanddecor/design/lib/png.mjs';
+import { Tailor, icon, player } from './tailor.mjs';
 
 /** The bones of every piece. What hangs on them belongs to it as well. */
 export const PIECES = {
@@ -48,14 +47,7 @@ const cuff = (seed, tone, line) => (u, v, w, h, side) => (side === 'up' || side 
 /* --------------------------------------------------------------- bones */
 
 function outfit() {
-  const rig = new Rig();
-  rig.bone('root', null, [0, 0, 0]);
-  rig.bone('body', 'root', [0, 12, 0]);
-  rig.bone('head', 'body', [0, 24, 0]);
-  rig.bone('arm_l', 'body', [5, 22, 0]);
-  rig.bone('arm_r', 'body', [-5, 22, 0]);
-  rig.bone('leg_l', 'root', [2, 12, 0]);
-  rig.bone('leg_r', 'root', [-2, 12, 0]);
+  const rig = player();
   const spike = (name, parent, [x, y, z], w, l, turn) =>
     rig
       .bone(name, parent, [x, y, z], turn)
@@ -130,82 +122,15 @@ const ICONS = {
 };
 const LETTERS = { k: ['dark', 0], d: ['dark', 2], s: ['fur', 1], b: ['fur', 2], l: ['fur', 3], h: ['fur', 4], m: ['mask', 1], c: ['mask', 2], C: ['mask', 3], y: ['claw', 0], Y: ['claw', 1], v: ['gem', 1], V: ['gem', 3], w: ['gem', 5], W: ['gem', 7] };
 /** The inventory pictures by hue and piece, as sixteen rows of `#rrggbb` or null. */
-export const icons = (hue) =>
-  Object.fromEntries(
-    Object.entries(ICONS).map(([name, rows]) => {
-      if (rows.length !== 16 || rows.some((row) => row.length !== 16)) throw Error('The icon of ' + name + ' is not 16 pixels wide and high');
-      return [name, rows.flatMap((row) => [...row].map((c) => (c === '.' ? null : '#' + skins[hue][LETTERS[c][0]][LETTERS[c][1]].toString(16).padStart(6, '0'))))];
-    }),
-  );
+export const icons = (hue) => Object.fromEntries(Object.entries(ICONS).map(([name, rows]) => [name, icon(name, rows, LETTERS, skins[hue])]));
 
 export const rig = outfit();
 
-/* -------------------------------------------------------------- output */
-
-const LIMBS = { head: 'Head', body: 'Body', arm_l: 'LeftArm', arm_r: 'RightArm', leg_l: 'LeftLeg', leg_r: 'RightLeg' };
-const SIZE = 256;
-const art = (path, data) => writeFileSync(new URL(`../mod/assets/wardrobe/textures/${path}.png`, import.meta.url), data);
-const atlas = Buffer.alloc(SIZE * SIZE * 4);
-// The first pixel stays empty, for faces that nobody sees.
-const shelf = { x: 1, y: 0, high: 1 };
-const places = new Map();
-/** Puts a picture on the atlas and returns its window. Equal pictures share a place. */
-function window(w, h, colours) {
-  const key = w + ' ' + colours.join();
-  if (places.has(key)) return places.get(key);
-  if (shelf.x + w > SIZE) Object.assign(shelf, { x: 0, y: shelf.y + shelf.high, high: 0 });
-  const at = [shelf.x, shelf.y, w, h];
-  shelf.x += w;
-  shelf.high = Math.max(shelf.high, h);
-  if (shelf.y + shelf.high > SIZE) throw Error('The atlas is full');
-  colours.forEach((c, i) => c !== null && atlas.writeUInt32BE(c * 256 + 255, ((at[1] + ((i / w) | 0)) * SIZE + at[0] + (i % w)) * 4));
-  places.set(key, at);
-  return at;
-}
-/** Which picture of a box goes on its front, back, sides, top and bottom, and whether it is seen in a mirror there. */
-const SEEN = [[4, 'front', 0, 0], [5, 'back', 1, 0], [3, 'right', 0, 0], [0, 'up', 0, 0], [1, 'down', 0, 1]];
-function cuboid({ from, to, paint }, ramp) {
-  const long = from.map((v, i) => clamp(Math.round(to[i] - v), 1, 16));
-  let glow = 0;
-  const windows = SEEN.map(([index, side, across, down]) => {
-    const picture = paint[index];
-    if (!picture) return [0, 0, 1, 1];
-    const [w, h] = { up: [long[0], long[2]], down: [long[0], long[2]], right: [long[2], long[1]] }[side] ?? [long[0], long[1]];
-    const inks = Array.from({ length: w * h }, (_, i) => {
-      const [u, v] = [i % w, (i / w) | 0];
-      return picture(across ? w - 1 - u : u, down ? h - 1 - v : v, w, h, side);
-    });
-    glow = Math.max(glow, ...inks.map((c) => c?.glow ?? 0));
-    return window(w, h, inks.map((c) => (c ? ramp[c.ramp][clamp(c.step, 0, ramp[c.ramp].length - 1)] : null)));
-  });
-  return { glow, box: [from, to, 0, ...windows] };
-}
-const chain = (bone) => (bone ? [...chain(rig.bones[bone.parent]), bone.name] : []);
-/** A piece in one colour as parts of the pattern. */
-function parts(roots, ramp) {
-  const bones = rig.bones.filter((b) => chain(b).some((name) => roots.includes(name)));
-  return bones.flatMap((b) => {
-    const cubes = b.cubes.map((cube) => cuboid(cube, ramp));
-    const limb = chain(b).findLast((name) => name in LIMBS);
-    const parent = bones.indexOf(rig.bones[b.parent]);
-    const glow = Math.max(...cubes.map((c) => c.glow));
-    // Buttons shine too little to light up the whole coat.
-    const shines = cubes.every((c) => c.glow);
-    return { bone: LIMBS[limb], ...(parent >= 0 && { parent }), pivot: b.pivot, rotation: b.turn, ...(b.name in SWAYS && { sway: SWAYS[b.name] }), ...(shines && { glow }), boxes: cubes.map((c) => c.box) };
-  });
-}
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const pattern = {};
+  const tailor = new Tailor('sloth', { rig, pieces: PIECES, sways: SWAYS });
   Object.entries(skins).forEach(([hue, ramp], i) => {
     const pictures = icons(hue);
-    for (const [slot, roots] of Object.entries(PIECES)) {
-      if (i > 0 && !COLOURED.includes(slot)) continue;
-      const name = `sloth_${slot}${i ? '_' + hue : ''}`;
-      pattern[name] = parts(roots, ramp);
-      art('item/' + name, texturePng([pictures[slot]]));
-    }
+    for (const slot of Object.keys(PIECES)) if (i === 0 || COLOURED.includes(slot)) tailor.sew(slot, ramp, pictures[slot], i ? hue : '');
   });
-  art('entity/sloth', encodePng(SIZE, SIZE, atlas));
-  writeFileSync(new URL('sloth.json', import.meta.url), JSON.stringify(pattern) + '\n');
-  console.log(`sloth outfit: ${Object.keys(pattern).length} garments, ${shelf.y + shelf.high} rows of the atlas`);
+  tailor.finish();
 }

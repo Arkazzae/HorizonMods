@@ -124,6 +124,13 @@ impl Hooks for Deepwild {
         warrens::drops(h, e);
         sloth::drops(h, e);
         oasis::fauna::drops(h, e);
+        // The game asks for drops even while the world has none.
+        if e.kind.starts_with("deepwild:")
+            && let Some(level) = h.entity(e.entity).and_then(|mob| mob.level(h))
+            && level.game_rule(h, "minecraft:mob_drops") == Ok(Some(GameRuleValue::Bool(false)))
+        {
+            e.drops.clear();
+        }
         Flow::Continue
     }
     fn living_experience_drop(&self, _: &mut dyn ServerHost, e: &mut LivingExperienceDropEvent<'_>) -> Flow {

@@ -18,6 +18,10 @@ enum Sway {
     Bell,
     Scarf,
     Ear,
+    /// A bubble that climbs through a tank and starts again at its foot.
+    Rise,
+    /// Never keeps still, even while the player does.
+    Feeler,
 }
 
 struct Piece {
@@ -75,15 +79,37 @@ fn joint(bone: HumanoidPart) -> [f32; 3] {
     }
 }
 
+/// How far a bubble has climbed, in skin pixels. Its pivot is where it starts.
+fn rise([x, y, _]: [f32; 3], time: f32) -> f32 {
+    const SURFACE: f32 = 19.4;
+    let way = SURFACE - y;
+    (time * (0.07 + 0.01 * x.abs()) + 0.15 * x * way).rem_euclid(way)
+}
+
+/// Two slow waves that seldom meet, so no two feelers move alike.
+fn twitch([x, y, z]: [f32; 3], time: f32) -> [f32; 2] {
+    let own = x * 0.9 + y * 0.35 + z * 0.2;
+    [
+        4. * (time * 0.11 + own).sin() + 2.5 * (time * 0.29 + own * 2.).sin(),
+        5. * (time * 0.083 + own * 1.7).sin(),
+    ]
+}
+
 fn delta(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     std::array::from_fn(|i| a[i] - b[i])
 }
 
 impl Piece {
     // Walking drives the hanging ends, while the parent bone follows vanilla.
-    fn apply(&self, draw: &mut dyn BlockEntityDrawContext, parts: &[Piece], stride: f32) {
+    fn apply(
+        &self,
+        draw: &mut dyn BlockEntityDrawContext,
+        parts: &[Piece],
+        stride: f32,
+        time: f32,
+    ) {
         let from = if let Some(index) = self.parent {
-            parts[index].apply(draw, parts, stride);
+            parts[index].apply(draw, parts, stride, time);
             parts[index].pivot
         } else {
             joint(self.bone)
@@ -96,8 +122,19 @@ impl Piece {
             Sway::Bell => [12., 12.],
             Sway::Scarf => [9., 3.],
             Sway::Ear => [3., 5.],
+            Sway::Rise => [0., 0.],
+            Sway::Feeler => [5., 4.],
         };
-        let [x, y, z] = self.rest;
+        let [mut x, y, mut z] = self.rest;
+        match self.sway {
+            Sway::Rise => draw.translate([0., rise(self.pivot, time) / 16., 0.]),
+            Sway::Feeler => {
+                let [nod, tilt] = twitch(self.pivot, time);
+                x += nod;
+                z += tilt;
+            }
+            _ => {}
+        }
         draw.rotate_about(Z, z + stride * roll, [0.; 3]);
         draw.rotate_about(Y, y, [0.; 3]);
         draw.rotate_about(
@@ -217,7 +254,7 @@ impl Garment {
         bone: HumanoidPart,
         fit: Fit,
         stride: f32,
-        tick: i64,
+        time: f32,
     ) {
         if self.parts.iter().all(|p| p.bone != bone) {
             return;
@@ -283,6 +320,8 @@ impl Garment {
             Some("fisher") => "wardrobe:entity/fisher",
             Some("forager") => "wardrobe:entity/forager",
             Some("sloth") => "wardrobe:entity/sloth",
+            Some("exterminator") => "wardrobe:entity/exterminator",
+            Some("larva") => "wardrobe:entity/larva",
             _ => "wardrobe:entity/cloth",
         };
         let place = draw.light();
@@ -293,8 +332,8 @@ impl Garment {
             }
             let model = p.models[variant].get_or_init(|| p.bake(self.slot, armor, over_boots));
             draw.push();
-            p.apply(draw, &self.parts, stride);
-            let lit = p.blink != 0 && (tick.div_euclid(10) + i64::from(p.blink)) % 2 == 0;
+            p.apply(draw, &self.parts, stride, time);
+            let lit = p.blink != 0 && ((time / 10.) as i64 + i64::from(p.blink)) % 2 == 0;
             if lit {
                 draw.unlit(true)
             }

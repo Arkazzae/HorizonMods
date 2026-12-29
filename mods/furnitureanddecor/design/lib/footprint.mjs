@@ -23,7 +23,7 @@ export function footprint(id){
   if(id==='table_feast')return feast;
   if(['painting_ship','china_cabinet','advent_calendar'].includes(id))return square;
   if(['painting_lake','painting_forest','kitchen_island'].includes(id))return pair;
-  if(['painting_birches','grandfather_clock'].includes(id))return tall;
+  if(['painting_birches','grandfather_clock','trophy_brood_mother'].includes(id))return tall;
 }
 
 // A ray only visits the cells it traverses. Each cell needs a local shape,

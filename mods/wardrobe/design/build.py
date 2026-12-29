@@ -80,7 +80,7 @@ def build():
     with (ROOT / 'garments.csv').open(encoding='utf8', newline='') as f:
         rows = list(csv.DictReader(f))
     patterns = json.loads((ROOT / 'patterns.json').read_text())
-    for outfit in ('fisher', 'forager', 'sloth'):
+    for outfit in ('fisher', 'forager', 'sloth', 'exterminator', 'larva'):
         patterns.update(json.loads((ROOT / f'{outfit}.json').read_text()))
         assert (ART / f'textures/entity/{outfit}.png').is_file()
     ids = ['wardrobe:' + row['id'] for row in rows]

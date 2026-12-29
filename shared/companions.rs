@@ -130,6 +130,12 @@ const LINKS: &[Link] = &[
         "Niektóre prezenty mogą Cię zaskoczyć.",
     ),
     link(
+        "furnitureanddecor",
+        "deepwild",
+        "Adds the Brood Mother, whose head you can hang on a wall.",
+        "Dodaje Matkę robali, której głowę powiesisz na ścianie.",
+    ),
+    link(
         "foodandfestivities",
         "betterperspective",
         "Animates your hands as you eat and drink holiday meals.",
@@ -274,6 +280,12 @@ const LINKS: &[Link] = &[
         "Dodaje kapelusz z muchomora, za którym chodzą Kapeluszki, i strój leniwca, do którego machają kryształowe leniwce.",
     ),
     link(
+        "deepwild",
+        "furnitureanddecor",
+        "Lets you hang the head of the Brood Mother on a wall.",
+        "Pozwala powiesić na ścianie głowę Matki robali.",
+    ),
+    link(
         "foodandfestivities",
         "deepwild",
         "Adds cave plants for more recipes with special effects.",
@@ -318,8 +330,8 @@ const LINKS: &[Link] = &[
     link(
         "wardrobe",
         "deepwild",
-        "Adds Caplings that follow a Toadstool Hat and crystal shards that recolour the sloth outfit.",
-        "Dodaje Kapeluszki, które chodzą za kapeluszem z muchomora, i odłamki kryształów, które zmieniają kolory stroju leniwca.",
+        "Adds Caplings that follow a Toadstool Hat and materials for the sloth, exterminator and larva outfits.",
+        "Dodaje Kapeluszki, które chodzą za kapeluszem z muchomora, i składniki strojów leniwca, tępiciela i larwy.",
     ),
     link(
         "weatherfront",

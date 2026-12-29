@@ -31,14 +31,18 @@ static STYLE: AttachmentType<[u8; 8]> = AttachmentType {
 };
 
 fn on_back(id: &str) -> bool {
-    matches!(id, "wardrobe:life_ring" | "wardrobe:end_wings")
+    matches!(
+        id,
+        "wardrobe:life_ring"
+            | "wardrobe:end_wings"
+            | "wardrobe:exterminator_ornament"
+            | "wardrobe:larva_ornament"
+    )
 }
 
-pub fn refresh(h: &mut dyn ServerHost, p: PlayerRef) {
-    let holder = Holder::Player(p.uuid());
-    let Ok(items) = WORN.get_existing(h, holder) else {
-        return;
-    };
+/// What the player has on, as the catalog numbers of this build, and the flag for the pack.
+fn dressed(h: &mut dyn ServerHost, p: PlayerRef) -> Option<[u8; 8]> {
+    let items = WORN.get_existing(h, Holder::Player(p.uuid())).ok()?;
     let mut ids = [0; 8];
     for (slot, item) in Slot::ALL
         .into_iter()
@@ -61,6 +65,12 @@ pub fn refresh(h: &mut dyn ServerHost, p: PlayerRef) {
             }
         }
     }
+    Some(ids)
+}
+
+pub fn refresh(h: &mut dyn ServerHost, p: PlayerRef) {
+    let holder = Holder::Player(p.uuid());
+    let Some(ids) = dressed(h, p) else { return };
     if STYLE
         .get_existing(h, holder)
         .ok()
@@ -85,9 +95,10 @@ fn award(h: &mut dyn ServerHost, p: PlayerRef, ids: &[u8; 8]) {
     outfits::award(h, p, &clothes);
 }
 
-/// Players who dressed up before these achievements existed get them too.
+/// Players who dressed up before these achievements existed get them too. The saved appearance may
+/// hold the numbers of an older catalog, so this looks at the clothes themselves.
 pub fn welcome(h: &mut dyn ServerHost, p: PlayerRef) {
-    if let Ok(Some(ids)) = STYLE.get_existing(h, Holder::Player(p.uuid())) {
+    if let Some(ids) = dressed(h, p) {
         award(h, p, &ids);
     }
 }
@@ -105,13 +116,13 @@ impl Look {
         bone: HumanoidPart,
         fit: Fit,
         stride: f32,
-        tick: i64,
+        time: f32,
     ) {
         for garment in self.clothes.iter().flatten() {
             if self.pack && on_back(garment.id) {
                 continue;
             }
-            garment.draw(d, bone, fit, stride, tick);
+            garment.draw(d, bone, fit, stride, time);
         }
     }
 }
@@ -213,7 +224,7 @@ impl EntityRenderLayer for Clothes {
             d.push();
             d.model_frame();
             model::pose(d, posed.pose);
-            look.draw(d, bone, fit, stride, e.age as i64);
+            look.draw(d, bone, fit, stride, e.age);
             d.pop();
         }
         Ok(())
@@ -256,7 +267,7 @@ pub fn arm(h: &dyn ClientHost, e: &mut RenderArmEvent<'_>) {
     };
     let mut p = pose;
     (p.x_rot, p.y_rot, p.z_rot) = (0., 0., if e.left { -0.1 } else { 0.1 });
-    let tick = e.draw.animation_time() as i64;
+    let time = e.draw.animation_time() as f32;
     e.draw.push();
     model::pose(e.draw, p);
     look.draw(
@@ -268,7 +279,7 @@ pub fn arm(h: &dyn ClientHost, e: &mut RenderArmEvent<'_>) {
             ..Fit::default()
         },
         0.,
-        tick,
+        time,
     );
     e.draw.pop();
 }
