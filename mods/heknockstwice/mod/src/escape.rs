@@ -1,3 +1,4 @@
+use crate::achievements::earn;
 use crate::server_activity::fallen;
 use crate::{MOD_ID, nbt, realm};
 use mod_api::{
@@ -97,6 +98,8 @@ static DOOMED: Mutex<Vec<Doom>> = Mutex::new(Vec::new());
 /// Ticks for the way home, and for the blow that waits there.
 const TRAVELS: u8 = 40;
 const LANDS: u8 = 200;
+/// Whoever still has two minutes was home early.
+const EARLY: i64 = 2 * 60 * 20;
 
 fn doomed(who: u128) -> Option<u8> {
     let list = DOOMED.lock().unwrap();
@@ -555,6 +558,10 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef, id: &str) {
         if at[0] < 8704. {
             if near(at, realm::mark("way_home"), 2.3) {
                 leave(host, p);
+                earn(host, p, "heknockstwice:home");
+                if remaining >= EARLY {
+                    earn(host, p, "heknockstwice:early");
+                }
             }
             continue;
         }

@@ -1,5 +1,5 @@
 //! A sighting belongs to a player. It has no entity, hitbox, or server-side sound.
-use crate::{MOD_ID, nbt};
+use crate::{MOD_ID, achievements::earn, hunt, nbt};
 use mod_api::*;
 use std::sync::Mutex;
 mod art;
@@ -454,25 +454,29 @@ pub fn start(
         )
     };
     if manual {
-        crate::hunt::stop(host, p);
+        hunt::stop(host, p);
     }
     if matches!(kind, Kind::Mimic | Kind::Logout) {
         echo(host, p, now, at);
     }
-    SCENE
-        .set(
-            host,
-            Holder::Player(p.uuid()),
-            Scene {
-                kind,
-                actor,
-                name,
-                start: now,
-                at,
-                normal,
-            },
-        )
-        .is_ok()
+    let scene = Scene {
+        kind,
+        actor,
+        name,
+        start: now,
+        at,
+        normal,
+    };
+    if SCENE.set(host, Holder::Player(p.uuid()), scene).is_err() {
+        return false;
+    }
+    if matches!(kind, Kind::Knock | Kind::Letter) {
+        hunt::knocked(host, l, p);
+    }
+    if kind == Kind::Letter {
+        earn(host, p, "heknockstwice:letter");
+    }
+    true
 }
 
 #[derive(Default)]

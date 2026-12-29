@@ -1,5 +1,5 @@
 //! Cooldowns follow the Overworld calendar, even when the player sleeps.
-use crate::{MOD_ID, nbt};
+use crate::{MOD_ID, achievements::earn, nbt};
 use mod_api::{
     AttachmentCodec, AttachmentType, Compound, Holder, LevelRef, PlayerRef, ServerHost, Tag,
 };
@@ -64,6 +64,47 @@ fn history(host: &mut dyn ServerHost, p: PlayerRef) -> [i64; 2] {
         .ok()
         .flatten()
         .unwrap_or([-1, 0])
+}
+
+// The morning after somebody was at the door. A death forgets it.
+static MORNING: AttachmentType<i64> = AttachmentType {
+    namespace: MOD_ID,
+    name: "knock_survived_at",
+    default: || 0,
+    copy_on_death: false,
+    sync: false,
+    codec: Some(AttachmentCodec {
+        encode: |n| Ok(Compound::from([("time".into(), Tag::Long(*n))])),
+        decode: |data| nbt::long(data, "time"),
+    }),
+};
+
+/// The first morning after this time of the calendar.
+fn morning(time: i64) -> i64 {
+    (time - 23000).div_euclid(24000) * 24000 + 47000
+}
+
+pub fn knocked(host: &mut dyn ServerHost, l: LevelRef, p: PlayerRef) {
+    if let Some(time) = l.day_time(host) {
+        let _ = MORNING.set(host, Holder::Player(p.uuid()), morning(time));
+    }
+}
+
+pub fn dawn(host: &mut dyn ServerHost, l: LevelRef, now: i64) {
+    if now % 100 != 0 {
+        return;
+    }
+    let Some(time) = l.day_time(host) else { return };
+    for p in host.players().server_players() {
+        let holder = Holder::Player(p.uuid());
+        if let Ok(Some(morning)) = MORNING.get_existing(host, holder)
+            && time >= morning
+            && p.entity().is_alive(host) == Some(true)
+        {
+            let _ = MORNING.remove(host, holder);
+            earn(host, p, "heknockstwice:knock");
+        }
+    }
 }
 
 fn pick(n: u64, stage: i64) -> &'static str {
@@ -208,6 +249,13 @@ mod tests {
                 ));
             }
         }
+    }
+    #[test]
+    fn a_night_ends_at_the_next_dawn() {
+        assert_eq!(morning(13500), 23000);
+        assert_eq!(morning(22999), 23000);
+        assert_eq!(morning(23000), 47000);
+        assert_eq!(morning(5 * 24000 + 18000), 5 * 24000 + 23000);
     }
     #[test]
     fn one_in_ten_rolls_is_dangerous() {

@@ -10,10 +10,11 @@ mod sack;
 mod sack_spider;
 mod walk;
 use mind::{Mind, Phase, distance};
-pub use night::{rest, wake};
+pub use night::{knocked, rest, wake};
 use route::{gaze, high};
 type Point = [f64; 3];
 use crate::{
+    achievements::earn,
     claws::Claws,
     escape,
     mob_models::{self, Crossing},
@@ -49,6 +50,12 @@ struct Carry {
     base: [f64; 3],
     heading: f32,
     home: [f64; 3],
+}
+impl Hunt {
+    /// The Postman is after a player who could still get away.
+    fn pursues(&self) -> bool {
+        self.postman && !self.inside && self.carrying.is_none() && self.mind.pursues()
+    }
 }
 static HUNTS: Mutex<Vec<Hunt>> = Mutex::new(Vec::new());
 static ARRIVALS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
@@ -394,6 +401,9 @@ fn advance(
         if step == wait + 16 {
             player.stop_riding(host);
             escape::enter(host, p, false, Some(carry.home));
+            if !h.postman {
+                earn(host, p, "heknockstwice:sack");
+            }
         }
         if step > wait + 18 {
             // The plane masks each bone as it crosses. Keep the centre of the seam still.
@@ -403,6 +413,15 @@ fn advance(
             e.teleport_to(host, position, Some([heading, 0.]));
         }
         return step < wait + 46;
+    }
+    if dist > 70.
+        && !down
+        && h.pursues()
+        && player.level(host) == Some(l)
+        && player.is_alive(host) == Some(true)
+        && p.is_creative(host) == Some(false)
+    {
+        earn(host, p, "heknockstwice:lost");
     }
     if down
         || dist > 70.
@@ -580,8 +599,12 @@ fn advance(
         return true;
     }
     let before = mind.phase;
+    let pursued = h.postman && !h.inside && mind.pursues();
     if !mind.tick(now, at, visible.then_some(target), noise, watching) {
         return false;
+    }
+    if pursued && mind.phase == Phase::Retreat && p.is_creative(host) == Some(false) {
+        earn(host, p, "heknockstwice:lost");
     }
     use Phase::*;
     let phase = mind.phase;
@@ -747,6 +770,7 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef, inside: bool) {
     }
     if !inside {
         night::roll(host, l, now);
+        night::dawn(host, l, now);
     }
     let mut list = std::mem::take(&mut *HUNTS.lock().unwrap());
     if list.is_empty() {

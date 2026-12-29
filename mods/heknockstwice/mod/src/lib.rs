@@ -1,3 +1,4 @@
+mod achievements;
 mod claws;
 mod companions;
 mod descent;
@@ -19,6 +20,9 @@ struct HeKnocksTwice;
 
 #[mod_api::horizon_mod]
 impl Hooks for HeKnocksTwice {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         realm::register(r);
         let _ = r.register_setting(SettingSpec::choice(

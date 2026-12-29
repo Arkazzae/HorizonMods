@@ -79,6 +79,10 @@ impl Mind {
             failures: 0,
         }
     }
+    /// Whether it runs after somebody or looks for them.
+    pub fn pursues(&self) -> bool {
+        matches!(self.phase, Chase | Investigate | Search)
+    }
     pub fn enter(&mut self, phase: Phase, now: i64) {
         self.phase = phase;
         self.goal = None;
