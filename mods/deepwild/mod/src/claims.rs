@@ -5,7 +5,10 @@ use std::sync::Mutex;
 
 const DIMENSION: &str = "minecraft:overworld";
 /// A structure and the biome of its pieces.
-const CLAIMS: [(&str, &str); 1] = [(crate::springs::ID, crate::springs::ID)];
+const CLAIMS: [(&str, &str); 2] = [
+    (crate::garden::ID, crate::garden::ID),
+    (crate::springs::ID, crate::springs::ID),
+];
 static LOADED: Mutex<Vec<[i32; 2]>> = Mutex::new(Vec::new());
 
 pub fn loaded(e: &ChunkLoadEvent<'_>) {
@@ -34,7 +37,10 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
             for piece in &start.pieces {
                 if let Some([min, max]) = share(piece, chunk) {
                     // Refused only for a chunk that has left again. It is checked when it comes back.
-                    let _ = l.fill_biome(h, min, max, biome);
+                    let changed = l.fill_biome(h, min, max, biome).unwrap_or(0);
+                    if changed > 0 && *biome == crate::garden::ID {
+                        crate::garden::mend(h, l, piece, [min, max]);
+                    }
                 }
             }
         }

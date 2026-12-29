@@ -1,4 +1,4 @@
-"""Compile Deep Freeze blocks for the pinned Horizon runtime."""
+"""Compile Deep Freeze blocks, the spawn eggs and the creative tab for the pinned Horizon runtime."""
 import json
 import flora
 from pathlib import Path
@@ -7,6 +7,10 @@ MOD = Path(__file__).resolve().parents[1] / 'mod'
 DATA = MOD / 'data/deepwild'
 ART = MOD / 'assets/deepwild'
 NAMES = ['echo_ice', 'frost_moss', 'frost_flower', 'ice_fern', 'ice_crystal_lamp']
+# Fern Gardens, written by the scripts in design/fern-gardens.
+GARDEN = ['river_fern', 'glowcaps', 'lamp_plant', 'glowing_vines', 'willow_leaves', 'willow_fronds',
+          'blooming_azalea_leaves', 'glowcap', 'raw_glowcap_skewer', 'glowcap_skewer', 'fern_shoot', 'snatcher_fruit']
+MOBS = ['icicle_lurker', 'vine_snatcher', 'moss_snail']
 
 
 def save(root, path, value):
@@ -85,15 +89,19 @@ for name in NAMES:
     save(ART, 'items/' + name, {'model': {'type': 'minecraft:model', 'model': item}})
 
 flora.build(save, DATA, ART, drop)
-egg = 'icicle_lurker_spawn_egg'
-save(DATA, 'horizon/item/' + egg, {
-    'template': 'minecraft:pig_spawn_egg',
-    'components': {'minecraft:entity_data': {'id': 'deepwild:icicle_lurker'}}})
-save(ART, 'items/' + egg, {'model': {'type': 'minecraft:model', 'model': 'deepwild:item/' + egg}})
-save(ART, 'models/item/' + egg, {'parent': 'minecraft:item/generated',
-                                 'textures': {'layer0': 'deepwild:item/' + egg}})
+for mob in MOBS:
+    egg = mob + '_spawn_egg'
+    assert (ART / 'textures/item' / (egg + '.png')).is_file()
+    save(DATA, 'horizon/item/' + egg, {
+        'template': 'minecraft:pig_spawn_egg',
+        'components': {'minecraft:entity_data': {'id': 'deepwild:' + mob}}})
+    save(ART, 'items/' + egg, {'model': {'type': 'minecraft:model', 'model': 'deepwild:item/' + egg}})
+    save(ART, 'models/item/' + egg, {'parent': 'minecraft:item/generated',
+                                     'textures': {'layer0': 'deepwild:item/' + egg}})
+tab = NAMES + flora.PLANTS + flora.HARVEST + GARDEN + [mob + '_spawn_egg' for mob in MOBS]
+assert all((ART / 'items' / (name + '.json')).is_file() for name in tab)
 save(DATA, 'horizon/creative_tab/deepwild', {'title': 'itemGroup.deepwild', 'icon': 'deepwild:echo_ice',
-                                           'items': ['deepwild:' + name for name in NAMES + flora.PLANTS + flora.HARVEST + [egg]]})
+                                           'items': ['deepwild:' + name for name in tab]})
 sounds = json.loads((ART / 'sounds.json').read_text(encoding='utf-8'))
 keys = {s['subtitle'] for s in sounds.values()} | {'message.deepwild.unknown', 'message.deepwild.unsupported'}
 for lang in ['en_us', 'pl_pl']:
@@ -103,6 +111,8 @@ for lang in ['en_us', 'pl_pl']:
 for sound in sounds.values():
     for path in sound['sounds']:
         if isinstance(path, dict):
+            if path.get('type') == 'event':
+                continue
             path = path['name']
         assert (ART / 'sounds' / (path.split(':')[1] + '.ogg')).read_bytes().startswith(b'OggS')
 

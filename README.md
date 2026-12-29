@@ -65,7 +65,7 @@ Rod upgrades, a fishing minigame and a 33-species album<br>
 </td>
 <td width="50%" valign="top">
 <a href="mods/deepwild"><img src="docs/banners/deepwild.png" alt="Deepwild"></a><br>
-Ice caves, harvestable frost gardens, hot springs and the Icicle Lurker<br>
+Ice caves and frost gardens, river halls full of ferns, hot springs, the Icicle Lurker and the Vine Snatcher<br>
 <code>tools/deepwild pack</code>
 </td>
 </tr>
@@ -213,6 +213,10 @@ values such as `"#f4efe2"`.
 ![An Icicle Lurker facing a lantern on the ice bridge, with Echo Blossom on the wall](docs/deepwild-ambush.webp)
 
 [Ambush on the bridge](mods/deepwild#icicle-lurker) · Staged in an Ice Rift with Skyreach and ray tracing.
+
+![A Vine Snatcher with open jaws under a glowing willow, next to a Moss Snail](docs/deepwild-snatcher.webp)
+
+[Under the willow](mods/deepwild#vine-snatcher) · Staged in a Fern Garden with Skyreach and ray tracing.
 
 ![Two Springbacks at a pool of hot water in a cave, with horsetails of different heights](docs/deepwild-springs.webp)
 

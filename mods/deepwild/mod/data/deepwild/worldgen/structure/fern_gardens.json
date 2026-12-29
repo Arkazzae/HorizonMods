@@ -1,0 +1,6 @@
+{
+  "type": "deepwild:fern_gardens",
+  "biomes": "minecraft:lush_caves",
+  "step": "top_layer_modification",
+  "spawn_overrides": {}
+}

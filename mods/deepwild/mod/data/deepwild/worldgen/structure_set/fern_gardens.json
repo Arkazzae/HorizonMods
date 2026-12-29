@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "deepwild:fern_gardens",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 58114207,
+    "spacing": 18,
+    "separation": 12
+  }
+}

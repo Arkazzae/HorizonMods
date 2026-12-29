@@ -1,9 +1,10 @@
 # ![Deepwild](../../docs/banners/deepwild.png)
 
 **Deep Freeze** adds branching tunnels, deep fissures and three natural
-chambers to Ice Caves. **Hot Springs** are warm caves under snowy land,
-with a geyser below a chimney that is open to the sky. Install Deepwild on
-the **host and all players**. It works on its own. Explore new terrain to
+chambers to Ice Caves. **Fern Gardens** are river halls hidden in Lush
+Caves, home to the Vine Snatcher and the Moss Snail. **Hot Springs** are
+warm caves under snowy land, with a geyser below a chimney that is open to
+the sky. Install Deepwild on the **host and all players**. It works on its own. Explore new terrain to
 see the changes.
 
 ![A Frost Garden lit by crystal clusters](../../docs/deepwild.webp)
@@ -173,6 +174,73 @@ and animations belong to Deepwild. Friends & Foes is optional. Update
 both together if installed. Back up existing worlds before upgrading,
 as old `friendsandfoes:icicle_lurker` entities and eggs have no ID remap.
 
+## Fern Gardens
+
+![A weeping willow with glowing vines over a river, surrounded by ferns, lamp plants and glowcaps](../../docs/deepwild-ferns.webp)
+
+A river runs through moss-covered halls under a weeping willow. It starts
+at a waterfall and leaves under a low arch. Two brooks fall from the side
+caves and join it over small steps, and stepping stones cross it in both
+halls. Turquoise bells and mushrooms give most of the light. Gardens
+generate in new chunks inside Lush Caves, usually a few hundred blocks
+apart. Every garden has its own layout. With cheats enabled, use
+`/locate structure deepwild:fern_gardens`. The command gives no height.
+Gardens lie anywhere between about Y −50 and 45.
+
+| Plant | How to use it |
+| --- | --- |
+| River Fern | Two or three blocks tall. Shears take one young shoot from a short fern and two from a tall one, and the fern stays. Shoots grow back in about nine minutes, or at once with bone meal. A planted fern has to grow its first shoots. |
+| Glowcaps | Light level 8. Break them for 1–3 caps, or use shears or Silk Touch to move the plant. |
+| Lamp Plant | Light level 10. |
+| Glowing Vines | Light level 8. They hang from ceilings and leaves. |
+| Willow Leaves, Willow Fronds and Blooming Azalea Leaves | Building blocks. Collect the leaves with shears or Silk Touch. |
+
+### Vine Snatcher
+
+![A Vine Snatcher with open jaws under the willow, next to a Moss Snail](../../docs/deepwild-snatcher.webp)
+
+*Under the willow.* We staged this encounter in the garden near
+(53, −12, −10) on seed `20261228` and cut a few vines in front of it. The
+screenshot uses [Skyreach](../skyreach) with ray tracing, 10% brightness
+and no night vision.
+
+A shut Vine Snatcher looks like a large bud with a glow berry on top. It
+grows on moss or hangs from low mossy ceilings. It wakes when you come
+within four blocks, opens like a flower and lashes out with its vines.
+Whoever it catches is pulled in and bitten on the head three times, with
+the jaws closing over the screen, and then spat out.
+
+- Sneak past. It notices quiet players only from less than two blocks.
+- Raise a shield towards it or get behind a wall before the vines land.
+- Deal 10 damage while it holds somebody and it lets go.
+- Use shears on it while it holds somebody. It drops **Snatcher Fruit**
+  and two vines, and stays shut for ten seconds.
+
+Killing it also gives a fruit, along with vines, bones and sometimes the
+valuables of an earlier visitor. It does not hunt on Peaceful.
+
+### Moss Snail
+
+The snail carries mushrooms on its shell: glowcaps, or more rarely red or
+brown mushrooms. Shears take two or three without frightening it. A bare
+hand gets one and sends the snail into its shell. The mushrooms grow back
+after five minutes. Running nearby also scares it. The shell blocks 80%
+of the damage while it hides.
+
+### Food from the garden
+
+Glowcaps, fern shoots and Snatcher Fruit can be eaten raw. Put three
+glowcaps on a stick and roast the skewer on a campfire, in a smoker or in
+a furnace for one minute of Night Vision. The other dishes need the
+kitchen from [Food & Festivities](../foodandfestivities).
+
+| Dish | Effect |
+| --- | --- |
+| Glowcap Skewer | Night Vision for 60 s. |
+| Fern Rolls | Quiet steps for 2 min. Vine Snatchers and Moss Snails treat you as if you were sneaking. |
+| Snatcher Juice | Vine Snatchers take you for a plant for 2 min and leave you alone. |
+| Stuffed Glowcap | Mobs within 24 blocks glow through walls for 10 s. |
+
 ## Hot Springs
 
 ![Two Springbacks at a pool of turquoise water, with horsetails of different heights on the shore](../../docs/deepwild-springs.webp)
@@ -253,7 +321,11 @@ at 2880 × 1800. Only the cleft interior uses Night Vision.
 | Icicles | `1946.25 -7.08 563.6` | Look east and slightly up at the ice above the ravine. |
 | Ice cleft | `2021.5 -14.88 639.75` | Look north towards the dry ledge at `2021 -15 636`. Follow the crack down two steps. |
 
-Hot Springs has [design notes](design/hot-springs). To see the cave
+Fern Gardens has its own [design notes](design/fern-gardens). To see the
+garden from the pictures, create a world with seed `20261228` and go to
+`58 -7 -10` in spectator mode.
+
+Hot Springs has [design notes](design/hot-springs) as well. To see the cave
 from the pictures, create a world with seed `77` and go to `1040 33 703` in
 spectator mode.
 

@@ -1,4 +1,7 @@
 {
   "replace": false,
-  "values": ["deepwild:hot_springs"]
+  "values": [
+    "deepwild:fern_gardens",
+    "deepwild:hot_springs"
+  ]
 }

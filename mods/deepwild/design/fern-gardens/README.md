@@ -1,57 +1,46 @@
 # Fern Gardens
 
-| In the game | In the design tools |
+These scripts draw the plants, mobs and items of the [Fern Gardens](../../README.md#fern-gardens) and write them into the mod. `tools/deepwild` runs them before every build. Edit the scripts, not the files they write.
+
+| Script | Writes |
 | --- | --- |
-| [Friends & Foes](../../../friendsandfoes) keeps the existing Vine Snatcher entity, egg, ground and hanging forms, and all three skin IDs. | The separate Deepwild scene shows the cave, its trees and river ferns. The Moss Snail, ingredients and dishes are art studies. |
+| `plants.mjs` | Textures, models, block definitions, icons and loot of the seven plants |
+| `trees.mjs` | The shapes of the willow and the azalea from `trees.json`, as Rust data for the generator |
+| `harvest.mjs` | Ingredients, the campfire skewer with its recipes, and both spawn eggs |
+| `snail.mjs` | The Moss Snail: model, skins, clips and loot |
+| `snatcher.mjs` | The Vine Snatcher, standing and hanging, with the jaws that close over the screen, clips and loot |
 
-## Vine Snatcher
+The three kitchen dishes belong to Food & Festivities, in `design/food/ferns.mjs`.
 
-| Resting on moss | Pulling a survival player towards the jaws |
-| --- | --- |
-| ![Four separate tendrils reaching into adjacent blocks](../../../../docs/deepwild/fern-gardens/vines.webp) | ![Tendrils around the player's head](../../../../docs/deepwild/fern-gardens/grip.webp) |
-
-The two outer tendrils hang over the neighbouring blocks. Two shorter ones reach forwards. Flat leaves break up the stem and the edges of each vine. The spread is visual and places no blocks.
-
-Summon `friendsandfoes:vine_snatcher` on moss, wait for the ground form to grow, then approach in Survival on Normal difficulty. The plant locks onto the player's eyes within a horizontal radius of two blocks and checks visibility again during the attack. At 0.75 seconds a shield can block contact. The first bite lands at 1.5 seconds and the second at 2.1 seconds if the head is still near the jaws. Use shears on the plant to interrupt the attack and harvest two vines.
-
-A ground-form test in Horizon 26.4.1 left the player at full health at 2.02 blocks. At exactly two blocks the two bites reduced health from 20 to 14. Cutting before the first bite preserved all 20 points. The hanging form shares the rig and has separate vertical reach checks.
-
-## Rebuild the models
-
-Run these commands at the repository root with Node.js 24 or later.
+Run this command at the repository root with Node.js 24 or later. It draws everything again and checks textures, models, block states and clips.
 
 ```sh
 node mods/deepwild/design/fern-gardens/verify.mjs
-tools/friendsandfoes pack
-tools/friendsandfoes test
 ```
 
-The first command exports to `dist/fern-gardens` and checks the art against the two live snatcher models. After editing the rig, pass `--sync-snatcher` to that command to update the tracked Friends & Foes meshes, textures and animations. Existing worlds keep a single entity ID.
+## Mobs
 
-The Moss Snail has three shell crops and a removable mushroom. The proposed Deepwild items are a harvested glowcap, fern shoot, snatcher fruit and campfire skewer. The Food & Festivities studies include fern rolls, snatcher juice and a stuffed cap. The dishes have 16 × 16 inventory sprites and separate held models. These exports do not register the snail, items or recipes.
+![A Moss Snail with glowing mushrooms on its shell](../../../../docs/deepwild/fern-gardens/snail.webp)
 
-## Isolated biome scene
+The models use the tools in `shared/mobs/rig.mjs`. The snail has a skin for glowing, red and brown mushrooms. Its `crop` option takes the mushrooms off and leaves the stumps. The Vine Snatcher has three colours, and its standing and hanging forms share their clips.
 
-![A river under the canopy in a Fern Gardens test chamber](../../../../docs/deepwild/fern-gardens/chamber.webp)
+## Plants
 
-The photo world uses the `deepwild:fern_gardens` biome with a river, waterfalls, branching passages, a firefly willow, a cliff azalea and two- and three-block ferns. The screenshot uses an experimental Skyreach lighting profile. The normal Deepwild build leaves the scene disabled.
+| Block | Look | Light |
+| --- | --- | --- |
+| `river_fern` | Two or three blocks tall, with fronds that bend outwards. The upper parts fall with the lowest one. | – |
+| `glowcaps` | Three groups of mushrooms with bright gills, in the colours of the Moss Snail's caps. | 8 |
+| `lamp_plant` | Round amber fruits on bent stalks above a rosette of leaves, in two shapes. | 10 |
+| `glowing_vines` | A vine with heart-shaped leaves and turquoise bells. Hangs from ceilings and from the willow. | 8 |
+| `willow_leaves`, `willow_fronds` | The crown of the willow and the strands under it. | – |
+| `blooming_azalea_leaves` | Azalea leaves covered in clusters of flowers. | – |
 
-**Use a new, disposable world only.** The feature writes a fixed layout in 35 chunks around X −128, Y 10, Z 400 on Overworld seed `318692349366415`. It can overwrite terrain, ores and structures. Other seeds have no chamber layout yet.
+`river_fern` has the properties `part`, `shoots` and `turn`. Only the lowest part shows whether the shoots are `grown` or `cut`. The hanging plants use `part=body` and `part=tip`.
 
-Set `MC` to the local Minecraft 26.4.1 `data/minecraft` directory and `MCC` to MerryChristmasCraft's `assets/merrychristmascraft` directory. The generator reads the vanilla lush cave settings, the existing lamp and vine resources, and the original willow leaf pattern locally.
+## The garden
 
-```sh
-tools/deepwild pack
-node mods/deepwild/design/fern-gardens/scene/build.cjs
-cd dist/fern-gardens/scene/deepwild
-cargo +1.99.1 horizon-mod build
-cargo +1.99.1 horizon-mod check target/horizon-mod/deepwild.hmod
-```
+`mod/src/garden/layout.rs` draws a garden from a seed: halls, river, brooks, waterfalls, trees and plants. The structure `deepwild:fern_gardens` places it, one piece per chunk. `mod/src/claims.rs` then sets the biome inside, and `garden::mend` paints over pale veins and clay that neighbouring chunks spilled into the walls. The tests draw 40 gardens and check that you can walk from hall to hall, all water belongs to one river and stays as it is drawn, and every plant has something to hold on to.
 
-Install that test package in a separate profile in place of the usual Deepwild package. Wrap the new world's original Overworld biome source in the following object, substituting its original source object for `BASE` before generating chunks.
+## 3D mushrooms
 
-```json
-{ "type": "deepwild:garden_belt", "base": "BASE", "config": {} }
-```
-
-The optional `dist/fern-gardens/scene/DeepwildFungi` resource pack provides 3D models for the red and brown mushrooms and the crimson and warped fungi, including their potted forms. It can be enabled independently.
+`node mods/deepwild/design/fern-gardens/fungi.cjs` writes the optional `dist/DeepwildFungi` resource pack. It provides 3D models for the red and brown mushrooms and the crimson and warped fungi, including their potted forms.

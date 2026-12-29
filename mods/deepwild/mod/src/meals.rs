@@ -1,3 +1,4 @@
+use crate::mobs;
 use mod_api::*;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -5,6 +6,13 @@ use std::sync::Mutex;
 pub const LISTEN: &str = "deepwild:tea";
 const GRIP: &str = "deepwild:grip";
 const FAN: &str = "deepwild:soft_landing";
+/// The mobs of Fern Gardens hear whoever has it as if they sneaked.
+pub const QUIET: &str = "deepwild:quiet_step";
+/// A Vine Snatcher takes whoever has it for a plant.
+pub const DISGUISE: &str = "deepwild:disguise";
+/// How far a stuffed cap reaches, and for how many ticks mobs glow.
+const LIGHTS_UP: f64 = 24.;
+const GLOWS: i32 = 200;
 
 // The damage callback has no player host. Keep only the current entity IDs
 // for players with the landing bonus, refreshed from the server cooldown.
@@ -27,11 +35,32 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) {
         "foodandfestivities:echo_blossom_tea" => (LISTEN, 2400),
         "foodandfestivities:ice_pancakes" => (GRIP, 1800),
         "foodandfestivities:candied_fan" => (FAN, 900),
+        "foodandfestivities:fern_rolls" => (QUIET, 2400),
+        "foodandfestivities:snatcher_juice" => (DISGUISE, 2400),
+        "foodandfestivities:stuffed_cap" => {
+            light_up(h);
+            return;
+        }
         _ => return,
     };
     if let Some(p) = h.players().acting_player() {
         p.set_item_cooldown(h, key, ticks);
     }
+}
+
+/// Shows every mob around the player through the walls.
+fn light_up(h: &mut dyn ServerHost) -> Option<()> {
+    let e = h.players().acting_player()?.entity();
+    let at = e.position(h)?;
+    let near = e
+        .level(h)?
+        .entities_in(h, at.map(|n| n - LIGHTS_UP), at.map(|n| n + LIGHTS_UP))?;
+    for mob in near {
+        if h.mob(mob).is_some() {
+            mobs::effect(h, mob, "minecraft:glowing", GLOWS);
+        }
+    }
+    Some(())
 }
 
 pub fn damage(e: &mut LivingIncomingDamageEvent<'_>) {

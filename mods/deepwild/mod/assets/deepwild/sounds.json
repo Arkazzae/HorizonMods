@@ -1,15 +1,21 @@
 {
   "echo.hollow": {
     "subtitle": "message.deepwild.hollow",
-    "sounds": ["deepwild:block/echo_hollow"]
+    "sounds": [
+      "deepwild:block/echo_hollow"
+    ]
   },
   "echo.water": {
     "subtitle": "message.deepwild.water",
-    "sounds": ["deepwild:block/echo_water"]
+    "sounds": [
+      "deepwild:block/echo_water"
+    ]
   },
   "echo.solid": {
     "subtitle": "message.deepwild.solid",
-    "sounds": ["deepwild:block/echo_solid"]
+    "sounds": [
+      "deepwild:block/echo_solid"
+    ]
   },
   "entity.icicle_lurker.death": {
     "sounds": [
@@ -87,6 +93,120 @@
       }
     ],
     "subtitle": "subtitles.deepwild.entity.icicle_lurker.step"
+  },
+  "entity.vine_snatcher.death": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/vine_snatcher/death"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.vine_snatcher.death"
+  },
+  "entity.vine_snatcher.digest": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/vine_snatcher/digest1"
+      },
+      {
+        "name": "deepwild:entity/vine_snatcher/digest2"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.vine_snatcher.digest"
+  },
+  "entity.vine_snatcher.hum": {
+    "sounds": [
+      {
+        "attenuation_distance": 14,
+        "name": "deepwild:entity/vine_snatcher/hum"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.vine_snatcher.hum"
+  },
+  "entity.vine_snatcher.hurt": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/vine_snatcher/hurt1"
+      },
+      {
+        "name": "deepwild:entity/vine_snatcher/hurt2"
+      },
+      {
+        "name": "deepwild:entity/vine_snatcher/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.vine_snatcher.hurt"
+  },
+  "entity.vine_snatcher.open": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/vine_snatcher/open1"
+      },
+      {
+        "name": "deepwild:entity/vine_snatcher/open2"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.vine_snatcher.open"
+  },
+  "entity.vine_snatcher.snatch": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/vine_snatcher/snatch1"
+      },
+      {
+        "name": "deepwild:entity/vine_snatcher/snatch2"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.vine_snatcher.snatch"
+  },
+  "entity.moss_snail.creep": {
+    "sounds": [
+      {
+        "name": "minecraft:block.honey_block.slide",
+        "type": "event",
+        "volume": 0.35,
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.moss_snail.creep"
+  },
+  "entity.moss_snail.hide": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.turtle.shamble_baby",
+        "type": "event",
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.moss_snail.hide"
+  },
+  "entity.moss_snail.harvest": {
+    "sounds": [
+      {
+        "name": "minecraft:block.cave_vines.pick_berries",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.moss_snail.harvest"
+  },
+  "entity.moss_snail.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.slime.hurt_small",
+        "type": "event",
+        "pitch": 0.8
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.moss_snail.hurt"
+  },
+  "entity.moss_snail.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.slime.death_small",
+        "type": "event",
+        "pitch": 0.7
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.moss_snail.death"
   },
   "block.horsetail.whistle": {
     "sounds": [

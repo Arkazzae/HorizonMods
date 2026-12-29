@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.9,
+  "height": 0.95,
+  "attributes": {
+    "minecraft:max_health": 14,
+    "minecraft:movement_speed": 0.07,
+    "minecraft:follow_range": 10,
+    "minecraft:knockback_resistance": 0.6,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.moss_snail.hurt",
+    "death": "deepwild:entity.moss_snail.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.5,
+  "allowed_in_peaceful": true
+}

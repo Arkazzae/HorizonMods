@@ -1,0 +1,1132 @@
+//! Draws one Fern Garden from a seed: two halls with side caves, a river, waterfalls, trees and plants.
+//! Nothing here knows about the game. y = 0 is the first block above the water, the river runs along z.
+use super::trees::{AZALEA, Part, WILLOW};
+use std::{f64::consts::TAU, ops::Range};
+
+pub const X: Range<i32> = -44..41;
+pub const Y: Range<i32> = -5..27;
+pub const Z: Range<i32> = -43..80;
+type At = [i32; 3];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Tile {
+    Air,
+    /// Plain rock. The world's own rock and ores may stay in its place.
+    Stone,
+    Deepslate,
+    Tuff,
+    Cobble,
+    Moss,
+    Mud,
+    Clay,
+    Water,
+    Falling,
+    /// Water that runs over a step of a brook.
+    Cascade,
+    Fern,
+    Grass,
+    Carpet,
+    Azalea,
+    LilyPad,
+    CaveVine {
+        tip: bool,
+        lit: bool,
+    },
+    GlowVine {
+        tip: bool,
+    },
+    Glowcaps,
+    Lamp,
+    RiverFern {
+        part: &'static str,
+        turn: u8,
+    },
+    WillowLeaves,
+    Strand {
+        tip: bool,
+    },
+    Leaves,
+    Flowering,
+    Blooming,
+    DarkLog,
+    DarkWood,
+    OakLog,
+    OakWood,
+}
+use Tile::*;
+
+impl Tile {
+    pub fn plain(self) -> bool {
+        matches!(self, Stone | Deepslate | Tuff)
+    }
+    pub fn rock(self) -> bool {
+        self.plain() || matches!(self, Cobble | Moss | Mud | Clay)
+    }
+    /// Every tile there is, with one stand-in for all ferns.
+    pub fn every() -> impl Iterator<Item = Self> {
+        let both = [false, true];
+        let vines = both
+            .into_iter()
+            .flat_map(move |tip| both.map(|lit| CaveVine { tip, lit }));
+        let strands = both
+            .into_iter()
+            .flat_map(|tip| [GlowVine { tip }, Strand { tip }]);
+        [
+            Air,
+            Stone,
+            Deepslate,
+            Tuff,
+            Cobble,
+            Moss,
+            Mud,
+            Clay,
+            Water,
+            Falling,
+            Cascade,
+            Fern,
+            Grass,
+            Carpet,
+            Azalea,
+            LilyPad,
+            Glowcaps,
+            Lamp,
+            WillowLeaves,
+            Leaves,
+            Flowering,
+            Blooming,
+            DarkLog,
+            DarkWood,
+            OakLog,
+            OakWood,
+            RiverFern {
+                part: "short_bottom",
+                turn: 0,
+            },
+        ]
+        .into_iter()
+        .chain(vines)
+        .chain(strands)
+    }
+    /// Whether a strand of light or leaves can hang from it.
+    fn carries(self) -> bool {
+        self.rock()
+            || matches!(self, WillowLeaves | Leaves | Flowering | Blooming)
+            || matches!(self, DarkLog | DarkWood | OakLog | OakWood)
+    }
+    fn hangs(self) -> bool {
+        matches!(self, Strand { .. } | GlowVine { .. })
+    }
+    fn end(self) -> Self {
+        match self {
+            Strand { .. } => Strand { tip: true },
+            GlowVine { .. } => GlowVine { tip: true },
+            other => other,
+        }
+    }
+}
+
+struct Dice(u32);
+impl Dice {
+    fn next(&mut self) -> f64 {
+        self.0 = self.0.wrapping_mul(1664525).wrapping_add(1013904223);
+        f64::from(self.0) / 4294967296.
+    }
+    fn below(&mut self, n: i32) -> i32 {
+        (self.next() * f64::from(n)) as i32
+    }
+    fn pick<const N: usize>(&mut self, from: [Tile; N]) -> Tile {
+        from[self.below(N as i32) as usize]
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Column {
+    /// The first open block and the first one of the ceiling.
+    floor: i32,
+    roof: i32,
+    /// The highest block that is water if it is open.
+    water: i32,
+    /// How far it is from the wall. Negative inside the rock.
+    deep: f64,
+}
+
+pub struct Layout {
+    columns: Vec<Option<Column>>,
+    tiles: Vec<Tile>,
+}
+
+fn floor(v: f64) -> i32 {
+    v.floor() as i32
+}
+fn far(x: f64, z: f64) -> f64 {
+    x.hypot(z)
+}
+fn over(x: i32, z: i32) -> usize {
+    ((z - Z.start) * (X.end - X.start) + x - X.start) as usize
+}
+
+/// The middle of the river.
+fn curve(z: f64) -> f64 {
+    2.1 * (z * 0.153 - 0.52).sin() + 1.3 * (z * 0.31).sin() + 0.03 * z + 2.7
+        - 5. * (-(z - 23.).powi(2) / 54.).exp()
+}
+/// Distance from the water, with the pools beside the river. Negative in it.
+fn bank(x: i32, z: i32) -> f64 {
+    let (x, z) = (f64::from(x), f64::from(z));
+    let river = (x - curve(z)).abs()
+        - (2.9
+            + 0.5 * (z * 0.47).cos()
+            + 0.3 * (z * 0.95).sin()
+            + 3.2 * (1. - far(x - 3., z - 3.) / 10.).max(0.)
+            + 2. * (1. - far(x + 2., z - 42.) / 12.).max(0.));
+    river
+        .min(far(x - 8., (z - 7.) * 1.3) - 4.5)
+        .min(far(x + 8., z - 38.) - 4.8)
+        .min((x + 4.).abs() - 1.9 + ((z - 40.).abs() - 1.).max(0.))
+}
+/// The path beside the river between the halls.
+fn path(z: i32) -> i32 {
+    curve(f64::from(z)).round() as i32 - 6
+}
+
+/// Brooks from the side caves to the river. Each starts two blocks above it and drops by one at both given x,
+/// always along x: only behind a straight edge does running water stay as it is drawn.
+type Brook = (&'static [[f64; 2]], [i32; 2]);
+const BROOKS: [Brook; 2] = [
+    (
+        &[
+            [-36., 14.],
+            [-30., 13.],
+            [-22., 10.],
+            [-13., 9.],
+            [-5., 9.],
+            [2., 6.],
+        ],
+        [-24, -14],
+    ),
+    (
+        &[
+            [32., 17.],
+            [28., 23.],
+            [22., 25.5],
+            [16., 27.],
+            [13., 33.],
+            [9., 38.],
+            [4., 40.],
+        ],
+        [19, 13],
+    ),
+];
+/// Distance from the nearest brook, negative in it, and the height of its water.
+fn brook(x: i32, z: i32) -> (f64, i32) {
+    let (fx, fz) = (f64::from(x), f64::from(z));
+    BROOKS
+        .iter()
+        .map(|(points, drops)| {
+            let line = points.windows(2).map(|pair| {
+                let [[a, b], [to_a, to_b]] = [pair[0], pair[1]];
+                let (u, v) = (to_a - a, to_b - b);
+                let t = (((fx - a) * u + (fz - b) * v) / (u * u + v * v)).clamp(0., 1.);
+                far(fx - a - t * u, fz - b - t * v)
+            });
+            let above = drops.iter().filter(|drop| (x < **drop) == (**drop < 0));
+            let wide = 1.7 + 0.4 * (fx * 0.7 + fz * 0.4).sin();
+            (
+                line.fold(f64::MAX, f64::min) - wide,
+                above.count() as i32 - 1,
+            )
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .unwrap()
+}
+
+/// Middle, half width, half length and height.
+const ROOMS: [[f64; 5]; 4] = [
+    [-1., 0., 21., 19., 19.],
+    [-1., 43., 20., 16., 18.],
+    [-28., 17., 11., 12., 11.],
+    [24., 18., 11., 11., 13.],
+];
+/// Kind, x, z and the height of the ground under it.
+const TREES: [(bool, i32, i32, i32); 5] = [
+    (true, -7, 0, 2),
+    (false, 11, 0, 2),
+    (false, -9, 45, 2),
+    (true, 11, 46, 2),
+    (false, 23, 19, 2),
+];
+type Way = (&'static [[f64; 2]], f64, f64);
+const WAYS: [Way; 4] = [
+    (
+        &[
+            [-10., -33.],
+            [-6., -27.],
+            [-7., -18.],
+            [-2., -10.],
+            [1., 0.],
+        ],
+        5.,
+        8.,
+    ),
+    (
+        &[
+            [-6., 1.],
+            [-12., 8.],
+            [-21., 9.],
+            [-27., 16.],
+            [-26., 24.],
+            [-17., 28.],
+            [-12., 35.],
+            [-9., 40.],
+        ],
+        4.6,
+        7.2,
+    ),
+    (
+        &[
+            [11., 4.],
+            [19., 10.],
+            [25., 15.],
+            [22., 23.],
+            [16., 26.],
+            [14., 34.],
+            [10., 42.],
+        ],
+        4.,
+        7.,
+    ),
+    (&[[0., 40.], [-2., 55.], [-10., 64.], [-10., 69.]], 5.2, 8.),
+];
+
+/// Steps along the ways and the river: x, z, half width and height.
+fn steps() -> Vec<[f64; 4]> {
+    let mut all = Vec::new();
+    let brooks = BROOKS.map(|(points, _)| (points, 4.2, 6.));
+    for (points, wide, high) in WAYS.into_iter().chain(brooks) {
+        for (i, pair) in points.windows(2).enumerate() {
+            let [[x, z], [to_x, to_z]] = [pair[0], pair[1]];
+            let long = far(to_x - x, to_z - z);
+            let mut j = 0.;
+            while j <= long {
+                all.push([
+                    x + (to_x - x) * j / long,
+                    z + (to_z - z) * j / long,
+                    wide + 0.6 * (j * 0.61 + i as f64).sin(),
+                    high + 0.8 * (j * 0.53 + i as f64).cos(),
+                ]);
+                j += 0.65;
+            }
+        }
+    }
+    all.extend((-32..=73).map(|z| {
+        let z = f64::from(z);
+        // At its end the river leaves under a low arch.
+        let arch = (z - 59.).max(0.) / 14.;
+        [
+            curve(z) - 1.2 * (1. - arch),
+            z,
+            7.2 + 0.8 * (z * 0.58).cos() - 3.8 * arch,
+            9. + 0.9 * (z * 0.89).sin() - 7.5 * arch,
+        ]
+    }));
+    all
+}
+
+/// Everything that is still being drawn.
+struct Draft {
+    garden: Layout,
+    dice: Dice,
+    /// Columns with a crown above them.
+    shaded: Vec<bool>,
+    /// Moves the ripples of the rock, so that no two gardens have the same walls.
+    ripple: [f64; 2],
+}
+
+impl Layout {
+    pub fn new(seed: u64) -> Self {
+        let mut dice = Dice((seed ^ (seed >> 32)) as u32);
+        for _ in 0..4 {
+            dice.next();
+        }
+        let ripple = [dice.next(), dice.next()].map(|v| v * 40. * TAU);
+        let size = ((X.end - X.start) * (Z.end - Z.start)) as usize;
+        let mut draft = Draft {
+            garden: Self {
+                columns: vec![None; size],
+                tiles: vec![Air; size * (Y.end - Y.start) as usize],
+            },
+            dice,
+            shaded: vec![false; size],
+            ripple,
+        };
+        draft.carve();
+        draft.springs();
+        draft.trees();
+        draft.plants();
+        draft.garden
+    }
+
+    fn slot([x, y, z]: At) -> Option<usize> {
+        (X.contains(&x) && Y.contains(&y) && Z.contains(&z))
+            .then(|| over(x, z) * (Y.end - Y.start) as usize + (y - Y.start) as usize)
+    }
+    fn column(&self, x: i32, z: i32) -> Option<Column> {
+        (X.contains(&x) && Z.contains(&z)).then(|| self.columns[over(x, z)])?
+    }
+    pub fn tile(&self, [x, y, z]: At) -> Option<Tile> {
+        self.column(x, z)?;
+        Some(self.tiles[Self::slot([x, y, z])?])
+    }
+    fn is(&self, at: At, tile: Tile) -> bool {
+        self.tile(at) == Some(tile)
+    }
+    fn set(&mut self, at: At, tile: Tile) {
+        if self.column(at[0], at[2]).is_some()
+            && let Some(slot) = Self::slot(at)
+        {
+            self.tiles[slot] = tile;
+        }
+    }
+    /// Every column that belongs to the garden, its walls included.
+    pub fn outline(&self) -> impl Iterator<Item = [i32; 2]> {
+        let known = |&[x, z]: &[i32; 2]| self.column(x, z).is_some();
+        Z.flat_map(|z| X.map(move |x| [x, z])).filter(known)
+    }
+    /// Rock that holds nothing up. A cave of the world may break through it.
+    pub fn loose(&self, at: At) -> bool {
+        let [x, y, z] = at;
+        let rock = |at| self.tile(at).is_none_or(Tile::rock);
+        let bare = |at| self.tile(at).is_none_or(|t| t.rock() || t == Air);
+        rock(at)
+            && rock([x, y + 1, z])
+            && rock([x, y + 2, z])
+            && [
+                [x - 1, y, z],
+                [x + 1, y, z],
+                [x, y - 1, z],
+                [x, y, z - 1],
+                [x, y, z + 1],
+            ]
+            .into_iter()
+            .all(bare)
+    }
+}
+
+impl Draft {
+    fn rock(&mut self, [x, y, z]: At) -> Tile {
+        let [x, y, z] = [
+            f64::from(x) + self.ripple[0],
+            f64::from(y),
+            f64::from(z) + self.ripple[1],
+        ];
+        let t = (0.38 * x + 0.23 * z + 0.53 * y).sin()
+            + (y * 0.94 + 0.22 * x - 0.41 * z).cos()
+            + (y * 0.34 + z * 0.13).sin()
+            + self.dice.next() * 0.45;
+        match t {
+            t if t < -0.24 => Tuff,
+            _ => Stone,
+        }
+    }
+
+    /// The face of the rock. Moss thins out over mossy cobblestone and tuff into bare rock,
+    /// in patches and not block by block. `damp` moves all of it towards moss.
+    fn face(&mut self, at: At, damp: f64) -> Tile {
+        let [x, y, z] = at.map(f64::from);
+        let (u, v) = (x + self.ripple[0], z + self.ripple[1]);
+        let t = (u * 0.41 + y * 0.33).sin()
+            + (v * 0.37 - y * 0.29).cos()
+            + 0.6 * (u * 0.77 - v * 0.69 + y * 0.56).sin()
+            + self.dice.next() * 0.4
+            + damp;
+        match t {
+            t if t > 0.6 => Moss,
+            t if t > 0. => Cobble,
+            t if t > -0.6 => Tuff,
+            _ => self.rock(at),
+        }
+    }
+
+    /// The bed of the river and its pools: mud, and tuff around some clay for the axolotls.
+    fn bed(&mut self, [u, v]: [f64; 2]) -> Tile {
+        let t = (u * 0.57 + v * 0.21).sin() + (v * 0.38 - u * 0.17).cos() + self.dice.next() * 0.3;
+        match t {
+            t if t > 1.45 => Clay,
+            t if t > 0.5 => Tuff,
+            _ => Mud,
+        }
+    }
+
+    fn carve(&mut self) {
+        let grow: [f64; 4] = std::array::from_fn(|_| 0.93 + self.dice.next() * 0.16);
+        let steps = steps();
+        for z in Z {
+            for x in X {
+                self.dig(x, z, &grow, &steps);
+            }
+        }
+    }
+
+    fn dig(&mut self, x: i32, z: i32, grow: &[f64; 4], steps: &[[f64; 4]]) {
+        let (fx, fz) = (f64::from(x), f64::from(z));
+        // The ripples, in their own place.
+        let (u, v) = (fx + self.ripple[0], fz + self.ripple[1]);
+        let (mut inside, mut high) = (-100_f64, -5_f64);
+        for ([a, b, w, l, h], grow) in ROOMS.into_iter().zip(grow) {
+            let f = far((fx - a) / (w * grow), (fz - b) / (l * grow));
+            inside = inside.max((1. - f) * w);
+            if f < 1.15 {
+                high = high.max(h * (1. - f * f * 0.83).max(0.02).sqrt());
+            }
+        }
+        for &[a, b, w, h] in steps {
+            let f = far(fx - a, fz - b);
+            inside = inside.max(w - f);
+            if f < w + 0.8 {
+                high = high.max(h * (1. - f * f / (w * w) * 0.83).max(0.1).sqrt());
+            }
+        }
+        let deep = inside
+            + 1.28 * (0.6 * u + 0.38 * v).sin()
+            + 0.61 * (0.91 * v - 0.22 * u).cos()
+            + self.dice.next() * 0.52;
+        if deep < -4. {
+            return;
+        }
+        let mut roof = floor(
+            high + 1.05 * (u * 0.49 + v * 0.54).sin()
+                + 1.2 * (v * 0.57 - u * 0.13).cos()
+                + 0.6 * (u * 1.14 - v * 0.42).sin()
+                + self.dice.next() * 0.9,
+        );
+        let shore = bank(x, z);
+        let hills = floor(
+            1.34 + 0.87 * (u * 0.42 + v * 0.47).sin()
+                + 0.64 * (u * 0.59 - v * 0.5).cos()
+                + 0.28 * (v * 1.3 + u * 0.67).sin()
+                + self.dice.next() * 0.45,
+        );
+        let mut ground = if shore < 0. {
+            -1 - floor((-shore * 0.59).min(1.8))
+        } else if shore < 1. {
+            floor(0.32 + 0.8 * self.dice.next())
+        } else {
+            hills.max(1)
+        };
+        if deep < 3.6 && shore > 1. {
+            ground += floor(((3. - deep) * (1. + 0.36 * (u * 0.5 + 0.51 * v).sin())).max(0.));
+        }
+        if deep < 0.8 {
+            roof -= floor((0.8 - deep) * 3.);
+        }
+        if deep <= 0. {
+            ground = 99;
+        }
+        for (_, tree_x, tree_z, base) in TREES {
+            let f = far(f64::from(tree_x) - fx, f64::from(tree_z) - fz);
+            if f < 7. && deep > 0. {
+                roof = roof.max(14 + floor(0.6 * (1.4 * v + u).sin()));
+            }
+            if f < 3.9 && deep > 0. {
+                ground = base;
+            }
+        }
+        if (13..=34).contains(&z) && (path(z)..=path(z) + 1).contains(&x) {
+            ground = 1;
+            roof = roof.max(6);
+        }
+        let mut water = -1;
+        if shore >= 0. && deep > 0. {
+            let (edge, level) = brook(x, z);
+            if edge < 0. {
+                (ground, water) = (level, level);
+                roof = roof.max(level + 4);
+            } else {
+                // The banks are higher than the water.
+                for (x, z) in [(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)] {
+                    let (edge, level) = brook(x, z);
+                    if edge < 0. && bank(x, z) >= 0. {
+                        ground = ground.max(level + 1);
+                    }
+                }
+            }
+        }
+        roof = roof.min(Y.end - 3);
+        self.garden.columns[over(x, z)] = Some(Column {
+            floor: ground,
+            roof,
+            water,
+            deep,
+        });
+        for y in Y {
+            let tile = self.layer([x, y, z], [u, v]);
+            self.garden.set([x, y, z], tile);
+        }
+    }
+
+    /// One block of a column before anything grows in it.
+    fn layer(&mut self, at: At, ripples: [f64; 2]) -> Tile {
+        let y = at[1];
+        let Some(Column {
+            floor: ground,
+            roof,
+            water,
+            deep,
+        }) = self.garden.column(at[0], at[2])
+        else {
+            return Air;
+        };
+        if y == ground - 1 {
+            return match ground {
+                _ if ground <= water => self.bed(ripples),
+                0 if self.dice.next() < 0.2 => Mud,
+                _ => Moss,
+            };
+        }
+        if (ground..roof).contains(&y) {
+            return if y <= water { Water } else { Air };
+        }
+        if y == roof && ground < roof {
+            return self.face(at, 0.4);
+        }
+        let skin = (ground - 3..ground - 1).contains(&y)
+            || (-1.65..1.25).contains(&deep)
+            || (roof + 1..=roof + 2).contains(&y);
+        if skin {
+            self.face(at, 0.2)
+        } else {
+            self.rock(at)
+        }
+    }
+
+    /// Water falls out of the wall in front of `x, z` into water at the height `foot`. Leaves hang over its edge and keep it from running sideways.
+    fn waterfall(&mut self, [x, z]: [i32; 2], [dx, dz]: [i32; 2], foot: i32, high: i32, wide: i32) {
+        for y in foot - 1..=high + 1 {
+            for side in -2..wide + 2 {
+                let falls = (0..wide).contains(&side);
+                let top = high - i32::from(side == 0);
+                for i in -1..4 {
+                    let at = [x + dz * side + dx * i, y, z - dx * side + dz * i];
+                    if i < 0 {
+                        if falls && y > foot {
+                            let lip = y == top || y == high;
+                            let leaves = self.dice.pick([Leaves, Flowering, Blooming]);
+                            self.garden.set(at, if lip { leaves } else { Air });
+                        }
+                    } else if i == 0 && falls {
+                        let tile = match y {
+                            _ if y <= foot || y == top => Water,
+                            _ if y < top => Falling,
+                            _ => Moss,
+                        };
+                        self.garden.set(at, tile);
+                    } else if y <= top {
+                        let tile = self.face(at, 0.5);
+                        self.garden.set(at, tile);
+                    } else if y == top + 1 {
+                        self.garden.set(at, Moss);
+                    }
+                }
+            }
+        }
+    }
+
+    fn springs(&mut self) {
+        // A mound around the spring of the first hall. The rock above the river stays open.
+        for z in 7..Z.end {
+            for x in 7..X.end {
+                let Some(column) = self.garden.column(x, z) else {
+                    continue;
+                };
+                let q = far(f64::from(x - 11) / 6.7, f64::from(z - 13) / 6.1);
+                if q > 1.3 {
+                    continue;
+                }
+                let bumps = 1.4 * (f64::from(x) * 0.85 + f64::from(z) * 0.61).sin();
+                let high = floor(15. * (1.34 - q * 0.94) + bumps).min(column.roof);
+                if high < 1 {
+                    continue;
+                }
+                for y in -2..high {
+                    let tile = if y == high - 1 {
+                        Moss
+                    } else {
+                        self.face([x, y, z], 0.5)
+                    };
+                    self.garden.set([x, y, z], tile);
+                }
+                if self.garden.is([x, high, z], Air) {
+                    let plant = self.dice.pick([Glowcaps, Fern, Fern, Lamp]);
+                    self.garden.set([x, high, z], plant);
+                }
+            }
+        }
+        self.brim();
+        self.ford(-10);
+        self.ford(53);
+        self.waterfall([9, 8], [0, 1], -1, 13, 3);
+        self.waterfall([-11, 37], [-1, 0], -1, 11, 3);
+        // The river and the brooks begin here.
+        self.waterfall([5, -34], [0, -1], -1, 8, 4);
+        self.waterfall([-37, 13], [-1, 0], 1, 8, 3);
+        self.waterfall([33, 18], [1, 0], 1, 8, 3);
+        // Steps of rock at the foot of the first waterfall.
+        for (x, z, high, plant) in [
+            (7, 7, 3, Lamp),
+            (8, 7, 6, Glowcaps),
+            (12, 7, 7, Fern),
+            (13, 7, 4, Fern),
+            (12, 6, 2, Glowcaps),
+            (8, 6, 2, Glowcaps),
+            (13, 6, 2, Glowcaps),
+        ] {
+            for y in -2..high {
+                let tile = match high - y {
+                    1 => Moss,
+                    2 => Cobble,
+                    _ => Tuff,
+                };
+                self.garden.set([x, y, z], tile);
+            }
+            self.garden.set([x, high, z], plant);
+        }
+        for (x, z, top) in [
+            (7, 7, 11),
+            (13, 7, 11),
+            (12, 7, 12),
+            (8, 7, 13),
+            (12, 8, 14),
+        ] {
+            self.strand([x, top, z], 3, GlowVine { tip: false });
+        }
+    }
+
+    /// Lets the brooks run over their steps.
+    fn brim(&mut self) {
+        for (x, z) in Z.flat_map(|z| X.map(move |x| (x, z))) {
+            for y in 0..3 {
+                let beside = [x - 1, x + 1].map(|x| self.garden.is([x, y, z], Water));
+                if beside != [false; 2]
+                    && self.garden.is([x, y, z], Air)
+                    && self.garden.is([x, y - 1, z], Water)
+                {
+                    self.garden.set([x, y, z], Cascade);
+                }
+            }
+        }
+    }
+
+    /// Stepping stones through the river near `z`.
+    fn ford(&mut self, z: i32) {
+        for x in X.step_by(2) {
+            let z = z + i32::from(self.dice.next() < 0.4);
+            if self.garden.is([x, -1, z], Water) && self.garden.is([x, 0, z], Air) {
+                for y in (Y.start..0).rev() {
+                    if self.garden.is([x, y, z], Water) {
+                        self.garden.set([x, y, z], Cobble);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Hangs up to `long` pieces from `at` downwards and ends them with a tip. There has to be something above.
+    fn strand(&mut self, [x, y, z]: At, long: i32, kind: Tile) {
+        if !self.garden.tile([x, y + 1, z]).is_some_and(Tile::carries) {
+            return;
+        }
+        let free = (0..long)
+            .take_while(|k| self.garden.is([x, y - k, z], Air))
+            .count() as i32;
+        for k in 0..free {
+            let tile = if k == free - 1 { kind.end() } else { kind };
+            self.garden.set([x, y - k, z], tile);
+        }
+    }
+
+    fn trees(&mut self) {
+        for (willow, x, z, y) in TREES {
+            let flip = self.dice.next() < 0.5;
+            let blocks: &[_] = if willow { &WILLOW } else { &AZALEA };
+            for &(a, up, b, part) in blocks {
+                let at = [
+                    x + if x > 0 { -a } else { a },
+                    y + up,
+                    z + if flip { -b } else { b },
+                ];
+                let tile = match part {
+                    Part::Log if willow => [DarkLog, DarkWood][usize::from(up > 2)],
+                    Part::Log => [OakLog, OakWood][usize::from(up > 2)],
+                    Part::Leaves if willow => WillowLeaves,
+                    Part::Leaves => Leaves,
+                    Part::Flowering => Flowering,
+                    Part::Blooming => self.dice.pick([Flowering, Blooming]),
+                    Part::Strand => Strand { tip: false },
+                    Part::Vine => GlowVine { tip: false },
+                };
+                if tile.hangs() && !self.garden.is(at, Air) {
+                    continue;
+                }
+                self.garden.set(at, tile);
+                if self.garden.column(at[0], at[2]).is_some() {
+                    self.shaded[over(at[0], at[2])] = true;
+                }
+            }
+            if willow {
+                self.curtain([x, y, z]);
+            }
+        }
+    }
+
+    /// Lets strands hang from the edge of a willow.
+    fn curtain(&mut self, [mid_x, base, mid_z]: At) {
+        for x in mid_x - 7..=mid_x + 7 {
+            for z in mid_z - 7..=mid_z + 7 {
+                for y in (base + 3..=base + 9).rev() {
+                    let leaf = self.garden.is([x, y, z], WillowLeaves);
+                    if !leaf || !self.garden.is([x, y - 1, z], Air) {
+                        continue;
+                    }
+                    let edge = far(f64::from(x - mid_x), f64::from(z - mid_z)) > 3.;
+                    if self.dice.next() > if edge { 0.62 } else { 0.2 } {
+                        continue;
+                    }
+                    let vine = self.dice.next() < 0.12;
+                    let kind = if vine {
+                        GlowVine { tip: false }
+                    } else {
+                        Strand { tip: false }
+                    };
+                    let long = 1 + self.dice.below(if edge { 5 } else { 2 });
+                    self.strand([x, y - 1, z], long.min(y - base - 2), kind);
+                }
+                // Strands of the tree itself have no ends yet, and some lost what they hung on.
+                for y in (base..base + 12).rev() {
+                    let Some(tile) = self.garden.tile([x, y, z]).filter(|t| t.hangs()) else {
+                        continue;
+                    };
+                    let above = self.garden.tile([x, y + 1, z]);
+                    if !above.is_some_and(|t| t.carries() || t.hangs()) {
+                        self.garden.set([x, y, z], Air);
+                    } else if !self.garden.tile([x, y - 1, z]).is_some_and(Tile::hangs) {
+                        self.garden.set([x, y, z], tile.end());
+                    }
+                }
+            }
+        }
+    }
+
+    fn fern(&mut self, [x, y, z]: At, tall: bool) {
+        let parts: &[_] = if tall {
+            &["tall_bottom", "tall_middle", "tall_top"]
+        } else {
+            &["short_bottom", "short_top"]
+        };
+        if (0..parts.len() as i32).all(|k| self.garden.is([x, y + k, z], Air)) {
+            let turn = self.dice.below(4) as u8;
+            for (k, &part) in (0..).zip(parts) {
+                self.garden.set([x, y + k, z], RiverFern { part, turn });
+            }
+        }
+    }
+
+    fn plants(&mut self) {
+        // Lamps lead along the path.
+        for z in (12..=34).step_by(6) {
+            let x = path(z) - 1;
+            if let Some(Column { floor: y, .. }) = self.garden.column(x, z)
+                && self.garden.is([x, y - 1, z], Moss)
+                && self.garden.is([x, y, z], Air)
+            {
+                self.garden.set([x, y, z], Lamp);
+            }
+        }
+        for z in Z {
+            for x in X {
+                if let Some(column) = self.garden.column(x, z)
+                    && column.floor < column.roof
+                    && column.deep >= 0.6
+                {
+                    self.ceiling([x, z], column);
+                    self.ground([x, z], column);
+                }
+            }
+        }
+        // The best places always have a fern.
+        for (x, z, tall) in [
+            (-4, -6, false),
+            (-5, -6, true),
+            (6, -4, false),
+            (5, -4, true),
+            (7, 15, false),
+        ] {
+            if let Some(Column {
+                floor: y @ 1..4, ..
+            }) = self.garden.column(x, z)
+                && self.garden.is([x, y - 1, z], Moss)
+            {
+                for k in 0..3 {
+                    self.garden.set([x, y + k, z], Air);
+                }
+                self.fern([x, y, z], tall);
+            }
+        }
+    }
+
+    fn ceiling(
+        &mut self,
+        [x, z]: [i32; 2],
+        Column {
+            floor: ground,
+            roof,
+            ..
+        }: Column,
+    ) {
+        let rock = self.garden.tile([x, roof, z]).is_some_and(Tile::rock);
+        if self.dice.next() >= 0.096
+            || roof - ground <= 4
+            || !rock
+            || !self.garden.is([x, roof - 1, z], Air)
+        {
+            return;
+        }
+        let high = f64::from(roof);
+        let mut long = 1 + floor(self.dice.next().powf(1.91) * (high * 0.65).min(8.));
+        long = long.min(roof - ground.max(0) - 3);
+        // Nothing hangs into the way or through a crown.
+        let river = (f64::from(x) - curve(f64::from(z))).abs() < 4.;
+        if river || self.shaded[over(x, z)] {
+            long = long.min(2);
+        }
+        // Turquoise light rules, berries and lamps are the warm spots in it.
+        let lit = self.dice.next() < 0.22;
+        if self.dice.next() < 0.5 {
+            self.strand([x, roof - 1, z], long, GlowVine { tip: false });
+            return;
+        }
+        for k in 1..=long {
+            let at = [x, roof - k, z];
+            if !self.garden.is(at, Air) {
+                break;
+            }
+            let tip = k == long || !self.garden.is([x, roof - k - 1, z], Air);
+            let lit = lit && (tip || self.dice.next() < 0.28);
+            self.garden.set(at, CaveVine { tip, lit });
+        }
+    }
+
+    fn ground(&mut self, [x, z]: [i32; 2], Column { floor: y, deep, .. }: Column) {
+        let at = [x, y, z];
+        let way = (13..35).contains(&z) && (path(z)..=path(z) + 1).contains(&x);
+        if y >= 0 && self.garden.is(at, Air) && self.garden.is([x, y - 1, z], Moss) && !way {
+            let roomy = deep > 1.3 && (deep < 4. || far(f64::from(x - 5), f64::from(z - 5)) > 4.);
+            match self.dice.next() {
+                v if v < 0.016 => self.garden.set(at, Lamp),
+                v if v < 0.066 => self.garden.set(at, Glowcaps),
+                v if v < 0.16 && roomy => {
+                    let tall = bank(x, z) >= 2. && self.dice.next() >= 0.62;
+                    self.fern(at, tall);
+                }
+                v if v < 0.35 => self.garden.set(at, Fern),
+                v if v < 0.56 => self.garden.set(at, Grass),
+                v if v < 0.67 => self.garden.set(at, Carpet),
+                v if v < 0.71 => self.garden.set(at, Azalea),
+                _ => {}
+            }
+        } else if y < 0
+            && self.garden.is([x, 0, z], Air)
+            && self.garden.is([x, -1, z], Water)
+            && self.dice.next() < 0.037
+        {
+            self.garden.set([x, 0, z], LilyPad);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn all() -> impl Iterator<Item = At> {
+        Z.flat_map(|z| X.flat_map(move |x| Y.map(move |y| [x, y, z])))
+    }
+    fn near([x, y, z]: At) -> [At; 6] {
+        [
+            [x + 1, y, z],
+            [x - 1, y, z],
+            [x, y + 1, z],
+            [x, y - 1, z],
+            [x, y, z + 1],
+            [x, y, z - 1],
+        ]
+    }
+    fn wet(tile: Tile) -> bool {
+        matches!(tile, Water | Falling | Cascade)
+    }
+    fn gardens() -> impl Iterator<Item = (u64, Layout)> {
+        (0..40)
+            .map(|i| i * 0x9E37_79B9_7F4A)
+            .map(|seed| (seed, Layout::new(seed)))
+    }
+
+    #[test]
+    fn the_same_seed_draws_the_same_garden() {
+        assert!(Layout::new(7).tiles == Layout::new(7).tiles);
+        assert!(Layout::new(7).tiles != Layout::new(8).tiles);
+    }
+
+    #[test]
+    fn water_stays_in_its_bed() {
+        for (seed, garden) in gardens() {
+            for at in all().filter(|at| garden.is(*at, Water)) {
+                for next in near(at).into_iter().filter(|n| n[1] <= at[1]) {
+                    let tile = garden.tile(next);
+                    // A column that is missing is the untouched rock around the garden.
+                    let holds = tile.is_none_or(|t| {
+                        t.rock() || wet(t) || matches!(t, Leaves | Flowering | Blooming)
+                    });
+                    assert!(holds, "{seed}: {at:?} runs into {next:?} {tile:?}");
+                    assert!(!garden.loose(next), "{seed}: {next:?} holds water");
+                }
+            }
+            // Running water that the game would leave as it is: it ends in water, and two still blocks
+            // beside it would make it still as well.
+            for at @ [x, y, z] in all() {
+                let Some(tile @ (Falling | Cascade)) = garden.tile(at) else {
+                    continue;
+                };
+                let still = near(at)
+                    .into_iter()
+                    .filter(|n| n[1] == y && garden.is(*n, Water));
+                let fed = garden.tile([x, y + 1, z]).is_some_and(wet);
+                assert!(
+                    garden.tile([x, y - 1, z]).is_some_and(wet),
+                    "{seed}: {at:?} runs on"
+                );
+                assert_eq!(fed, tile == Falling, "{seed}: {at:?}");
+                let count = still.count();
+                assert!(count < 2 && (fed || count == 1), "{seed}: {at:?} {count}");
+            }
+        }
+    }
+
+    #[test]
+    fn all_water_belongs_to_one_river() {
+        for (seed, garden) in gardens() {
+            let mut seen = std::collections::HashSet::new();
+            let mut todo = vec![[curve(24.).round() as i32, -1, 24]];
+            while let Some(at) = todo.pop() {
+                if garden.tile(at).is_some_and(wet) && seen.insert(at) {
+                    todo.extend(near(at));
+                }
+            }
+            for (points, _) in BROOKS {
+                let [x, z] = points[0].map(|v| v as i32);
+                assert!(
+                    seen.contains(&[x, 1, z]),
+                    "{seed}: the brook from {x}, {z} ends early"
+                );
+            }
+            for z in -33..64 {
+                let mut river = X.map(|x| [x, -1, z]);
+                assert!(river.any(|at| seen.contains(&at)), "{seed}: ends at {z}");
+                // With the stepping stones.
+                let bed = |x: &i32| garden.column(*x, z).is_some_and(|c| c.floor < 0);
+                let wide = X.filter(bed).count();
+                assert!(wide >= 4, "{seed}: {wide} blocks of river at {z}");
+            }
+        }
+    }
+
+    #[test]
+    fn plants_have_something_to_hold_on_to() {
+        for (seed, garden) in gardens() {
+            for at @ [x, y, z] in all() {
+                let Some(tile) = garden.tile(at) else {
+                    continue;
+                };
+                let (above, below) = (garden.tile([x, y + 1, z]), garden.tile([x, y - 1, z]));
+                let ok = match tile {
+                    Fern | Grass | Azalea | Glowcaps | Lamp => below == Some(Moss),
+                    LilyPad => below == Some(Water),
+                    RiverFern { part, turn } => {
+                        let under = |part| below == Some(RiverFern { part, turn });
+                        match part {
+                            "short_top" => under("short_bottom"),
+                            "tall_middle" => under("tall_bottom"),
+                            "tall_top" => under("tall_middle"),
+                            _ => below == Some(Moss),
+                        }
+                    }
+                    CaveVine { .. } => {
+                        above.is_some_and(|t| t.rock() || matches!(t, CaveVine { tip: false, .. }))
+                    }
+                    Strand { .. } | GlowVine { .. } => {
+                        above.is_some_and(|t| t.carries() || t.hangs() && t != t.end())
+                    }
+                    _ => true,
+                };
+                assert!(
+                    ok,
+                    "{seed}: {tile:?} at {at:?} between {above:?} and {below:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn you_can_walk_from_hall_to_hall() {
+        for (seed, garden) in gardens() {
+            let mut seen = std::collections::HashSet::from([[path(24), 1, 24]]);
+            let mut todo: Vec<At> = seen.iter().copied().collect();
+            let free = |at: At| {
+                garden.tile(at).is_some_and(|t| {
+                    !t.rock() && !matches!(t, DarkLog | DarkWood | OakLog | OakWood)
+                })
+            };
+            while let Some(at) = todo.pop() {
+                for next in near(at) {
+                    if free(next) && seen.insert(next) {
+                        todo.push(next);
+                    }
+                }
+            }
+            for [a, b, ..] in ROOMS {
+                assert!(
+                    (0..9).any(|y| seen.contains(&[a as i32, y, b as i32])),
+                    "{seed}: no way to {a}, {b}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_garden_has_all_its_plants() {
+        for (seed, garden) in gardens() {
+            let count = |test: fn(Tile) -> bool| {
+                all()
+                    .filter(|at| garden.tile(*at).is_some_and(test))
+                    .count()
+            };
+            assert!(
+                count(|t| matches!(
+                    t,
+                    RiverFern {
+                        part: "tall_top" | "short_top",
+                        ..
+                    }
+                )) > 100,
+                "{seed}"
+            );
+            assert!(
+                count(|t| t == Glowcaps) > 40 && count(|t| t == Lamp) > 40,
+                "{seed}"
+            );
+            assert!(
+                count(|t| matches!(t, GlowVine { tip: true })) > 40,
+                "{seed}"
+            );
+            assert!(count(|t| t == Falling) > 60, "{seed}");
+        }
+    }
+}

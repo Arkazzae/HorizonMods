@@ -10,6 +10,9 @@ case ${1:-pack} in
   *) echo "usage: tools/deepwild [test|pack]" >&2; exit 2 ;;
 esac
 node mods/deepwild/design/ice.mjs
+for part in trees plants harvest snail snatcher; do
+  node "mods/deepwild/design/fern-gardens/$part.mjs"
+done
 python3 mods/deepwild/design/build.py
 node mods/deepwild/design/hot-springs/export.mjs
 cd mods/deepwild/mod

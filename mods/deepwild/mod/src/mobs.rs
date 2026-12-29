@@ -1,5 +1,5 @@
-//! Small helpers for players, items and blocks.
-use crate::Pos;
+//! What the mobs of Fern Gardens share.
+use crate::{Pos, meals, mob_models};
 use mod_api::*;
 
 pub type Point = [f64; 3];
@@ -7,24 +7,168 @@ pub type Point = [f64; 3];
 pub struct Player {
     pub who: PlayerRef,
     pub entity: EntityRef,
+    pub pos: Point,
+    /// Whether a mob may hunt them.
+    pub prey: bool,
+    /// Whether they sneak, or walk as if they did.
+    pub quiet: bool,
+}
+
+pub fn distance(a: Point, b: Point) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
 }
 
 pub fn players(h: &mut dyn ServerHost, l: LevelRef) -> Vec<Player> {
+    let peaceful = l.difficulty(h) == Some("peaceful");
     let mut players = Vec::new();
     for who in l.online_players(h).unwrap_or_default() {
         let entity = who.entity();
         let gone = who.is_spectator(h) != Some(false) || entity.is_alive(h) != Some(true);
-        if !gone {
-            players.push(Player { who, entity });
-        }
+        let (false, Some(pos), Some(creative)) = (gone, entity.position(h), who.is_creative(h))
+        else {
+            continue;
+        };
+        let prey = !peaceful
+            && !creative
+            && !crate::server_activity::fallen(h, who.uuid())
+            && who.has_item_cooldown(h, meals::DISGUISE) != Some(true);
+        let quiet = entity.is_crouching(h) == Some(true)
+            || who.has_item_cooldown(h, meals::QUIET) == Some(true);
+        players.push(Player {
+            who,
+            entity,
+            pos,
+            prey,
+            quiet,
+        });
     }
     players
+}
+
+/// Starts a clip. An empty name leaves the choice to the model.
+pub fn animate(h: &mut dyn ServerHost, e: EntityRef, clip: &str, now: i64) {
+    let _ = mob_models::look(h, e, |look| {
+        if look.clip != clip || clip == "grab" {
+            look.clip = clip.into();
+            look.since = now;
+        }
+    });
+}
+
+pub fn face(h: &mut dyn ServerHost, e: EntityRef, pos: Point, to: Point) {
+    let yaw = (pos[0] - to[0]).atan2(to[2] - pos[2]).to_degrees() as f32;
+    e.set_rotation(h, yaw, 0.);
+    let _ = e.set_body_yaw(h, yaw);
+}
+
+pub fn effect(h: &mut dyn ServerHost, e: EntityRef, id: &str, ticks: i32) {
+    if let Some(key) = h.effect_key(id) {
+        let effect = ActiveEffect::new(key, ticks, 0, false, true, true);
+        LivingRef::new(e).add_effect(h, &effect);
+    }
 }
 
 pub fn stack(h: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {
     ItemStack::new(h.item_key(&Identifier::parse(id).ok()?)?, count)
 }
 
+/// Uses up shears.
+pub fn wear(h: &mut dyn ServerHost, who: PlayerRef, hand: Hand) {
+    let living = LivingRef::new(who.entity());
+    if who.is_creative(h) == Some(false)
+        && let Some(level) = who.entity().level(h)
+        && let Some(stack) = living.hand_item(h, hand)
+        && let Ok(next) = stack.hurt_and_break(h, level, 1, Some(who))
+    {
+        let _ = living.set_hand_item(h, hand, next);
+    }
+}
+
+pub fn free(h: &dyn ServerHost, l: LevelRef, pos: Pos) -> bool {
+    matches!(
+        name(h, l, pos).as_deref(),
+        Some("minecraft:air" | "minecraft:cave_air")
+    )
+}
 pub fn name(h: &dyn ServerHost, l: LevelRef, pos: Pos) -> Option<String> {
     Some(l.block(h, pos)?.id(h).to_string())
+}
+
+/// How a kind of mob settles in the garden.
+pub struct Settler {
+    pub id: &'static str,
+    /// Width and height.
+    pub size: [f64; 2],
+    /// No other one lives this close.
+    pub apart: f64,
+}
+
+/// Looks for a place out of sight in the gardens around the players, never loading a chunk.
+/// `seat` says where in the open part of a column, from its floor to its ceiling, the mob belongs.
+pub fn settle(
+    h: &mut dyn ServerHost,
+    l: LevelRef,
+    now: i64,
+    players: &[Player],
+    settler: &Settler,
+    seat: impl Fn(&dyn ServerHost, Pos, i32) -> Option<Point>,
+) -> Option<()> {
+    if l.game_rule(h, "minecraft:spawn_mobs") == Ok(Some(GameRuleValue::Bool(false))) {
+        return None;
+    }
+    let dimension = l.dimension().id(h)?.to_string();
+    for player in players {
+        let [cx, cy, cz] = player.pos;
+        for i in 0..10 {
+            // The golden angle spreads the probes evenly, others every time.
+            let angle =
+                ((now / 20) as f64 + f64::from(player.entity.id()) + f64::from(i) * 7.) * 2.399963;
+            let away = 25. + f64::from(i % 5) * 4.;
+            let [x, z] =
+                [cx + angle.cos() * away, cz + angle.sin() * away].map(|n| n.floor() as i32);
+            let base = cy.floor() as i32;
+            if !l.is_loaded(h, [x, base, z])
+                || l.biome_at(h, [x, base, z]).as_deref() != Some(crate::garden::ID)
+            {
+                continue;
+            }
+            let mut floor = None;
+            for y in base - 12..=base + 12 {
+                if free(h, l, [x, y, z]) {
+                    floor = floor.or(Some(y));
+                    continue;
+                }
+                let Some(open) = floor.take() else { continue };
+                let Some(at) = seat(h, [x, open, z], y) else {
+                    continue;
+                };
+                let crowded = |range: f64, kind: Option<&str>| {
+                    let near = l.entities_in(h, at.map(|n| n - range), at.map(|n| n + range));
+                    near.is_none_or(|near| {
+                        near.iter()
+                            .any(|e| kind.is_none_or(|id| e.kind(h).is_some_and(|k| k.id(h) == id)))
+                    })
+                };
+                let [half, high] = [settler.size[0] / 2., settler.size[1] - 0.001];
+                let body = [
+                    at[0] - half,
+                    at[1] + 0.001,
+                    at[2] - half,
+                    at[0] + half,
+                    at[1] + high,
+                    at[2] + half,
+                ];
+                if l.has_collisions(h, body) != Some(false)
+                    || players.iter().any(|p| distance(p.pos, at) < 22.)
+                    || crowded(settler.apart, Some(settler.id))
+                    || crowded(1.5, None)
+                {
+                    continue;
+                }
+                h.summon(&dimension, settler.id, at, Compound::new());
+                return Some(());
+            }
+        }
+    }
+    None
 }

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "deepwild:glowcap",
+    "deepwild:glowcap",
+    "deepwild:glowcap",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "deepwild:raw_glowcap_skewer"
+  }
+}

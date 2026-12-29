@@ -1,43 +1,80 @@
 #[rustfmt::skip]
 mod icicle_lurker;
-pub static MODELS: [&Model; 1] = [&icicle_lurker::ICICLE_LURKER];
+#[rustfmt::skip]
+mod moss_snail;
+#[rustfmt::skip]
+mod vine_snatcher;
+#[rustfmt::skip]
+mod vine_snatcher_ground;
+pub static MODELS: [&Model; 3] = [
+    &icicle_lurker::ICICLE_LURKER,
+    &moss_snail::MOSS_SNAIL,
+    &vine_snatcher::VINE_SNATCHER,
+];
 
 pub fn all() -> impl Iterator<Item = &'static Model> {
-    MODELS.into_iter()
+    MODELS
+        .into_iter()
+        .chain([&vine_snatcher_ground::VINE_SNATCHER_GROUND])
 }
 pub fn swims(_: &str) -> bool {
     false
 }
 
 #[test]
-fn lurker_has_all_skins_and_clips() {
-    let model = MODELS[0];
-    assert_eq!(model.mesh().len(), model.quads);
-    assert_eq!(format!("deepwild:{}", model.id), crate::lurker::ID);
-    for clip in ["idle", "hide", "reveal", "attack", "walk"] {
-        assert!(model.clip(clip).is_some());
+fn every_model_has_its_files() {
+    let exists = |path: String| {
         assert!(
-            std::path::Path::new(&format!(
-                "assets/deepwild/neoforge/animations/entity/{}/{clip}.json",
-                model.id
-            ))
-            .exists()
+            std::path::Path::new("assets/deepwild").join(&path).exists(),
+            "{path} is missing"
         );
-    }
-    for paint in model.paints {
-        if let Some((sprite, _)) = paint.game
-            && let Some(path) = sprite.strip_prefix("deepwild:")
-        {
-            assert!(std::path::Path::new(&format!("assets/deepwild/textures/{path}.png")).exists());
+    };
+    for model in all() {
+        assert_eq!(model.mesh().len(), model.quads);
+        for clip in model.clips {
+            exists(format!(
+                "neoforge/animations/entity/{}/{}.json",
+                model.id, clip.name
+            ));
+        }
+        for paint in model.paints {
+            if let Some((sprite, _)) = paint.game
+                && let Some(path) = sprite.strip_prefix("deepwild:")
+            {
+                exists(format!("textures/{path}.png"));
+            }
+        }
+        for skin in 0..model.skins.len() {
+            exists(format!("textures/{}.png", model.texture(skin, false)));
         }
     }
-    for i in 0..model.skins.len() {
-        assert!(
-            std::path::Path::new(&format!(
-                "assets/deepwild/textures/{}.png",
-                model.texture(i, false)
-            ))
-            .exists()
-        );
+}
+
+#[test]
+fn mobs_have_the_clips_they_ask_for() {
+    let needs: [(&str, &[&str]); 3] = [
+        (
+            crate::lurker::ID,
+            &["idle", "hide", "reveal", "attack", "walk"],
+        ),
+        (
+            crate::snail::ID,
+            &["idle", "walk", "graze", "hide", "peek", "harvest"],
+        ),
+        (
+            crate::snatcher::ID,
+            &[
+                "idle", "hide", "reveal", "grab", "reel", "chew", "spit", "grow", "die",
+            ],
+        ),
+    ];
+    for (id, clips) in needs {
+        let model = MODELS
+            .into_iter()
+            .find(|m| format!("deepwild:{}", m.id) == id)
+            .unwrap();
+        for clip in clips {
+            assert!(model.clip(clip).is_some(), "{id} has no {clip}");
+        }
     }
 }
