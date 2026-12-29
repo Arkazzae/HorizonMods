@@ -1022,8 +1022,7 @@ blocks = ["pearlescent_froglight", "end_rod"]
 [[lights]]
 color = [0.62, 0.95, 1.0]
 blocks = ["sea_lantern", "conduit", "beacon", "sea_pickle", "deepwild:ice_crystal_lamp",
-    "deepwild:winter_heart", "deepwild:cryococoon", "deepwild:glowcaps",
-    "deepwild:azure_film", "deepwild:snowmelt_lily",
+    "deepwild:winter_heart", "deepwild:cryococoon", "deepwild:azure_film", "deepwild:snowmelt_lily",
     "furnitureanddecor:strand_icicles"]
 
 [[lights]]
@@ -1064,5 +1063,5 @@ color = [0.86, 0.93, 1.0]
 blocks = ["furnitureanddecor:bauble_*_silver"]
 
 [[lights]]
-color = [0.92, 1.0, 0.5]
-blocks = ["deepwild:glowing_vines"]
+color = [0.62, 1.0, 0.97]
+blocks = ["deepwild:glowing_vines", "deepwild:glowcaps"]

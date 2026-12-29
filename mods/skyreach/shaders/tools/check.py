@@ -73,7 +73,7 @@ def check_materials():
                      "bauble_small_gold", "bauble_large_gold"):
             assert glow(decor + lamp) == glow("lantern"), lamp
         for cold in ("deepwild:ice_crystal_lamp", "deepwild:winter_heart", "deepwild:cryococoon",
-                     "deepwild:glowcaps", decor + "strand_icicles"):
+                     decor + "strand_icicles"):
             assert glow(cold) == glow("sea_lantern"), cold
         assert glow("deepwild:lamp_plant") == glow("cave_vines")
         # The hotter a spring, the bluer it shines. Its plants are warm.
@@ -84,7 +84,9 @@ def check_materials():
         tints = [glow(f"{decor}bauble_{size}_{dye}") for dye in ("red", "blue", "green", "purple", "silver")
                  for size in ("small", "large")]
         assert None not in tints and len(set(map(tuple, tints))) == 5
-        assert glow("deepwild:glowing_vines") and glow("stone") is None
+        # Fern Gardens shine turquoise.
+        assert glow("deepwild:glowing_vines") == glow("deepwild:glowcaps") == [0.62, 1.0, 0.97]
+        assert glow("stone") is None
 
         assert first(manifest["biomes"], "biomes", "minecraft:ice_caves", "key") == 1
         assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") != 1

@@ -136,6 +136,13 @@ fn lime_in(input: MaterialInput) -> f32 {
     return smoothstep(0.71, 0.82, input.shaded_tint.g / vanilla_shade(input.normal));
 }
 
+// How much of the turquoise of Fern Gardens the water has. No other biome tints water with as much blue as green and
+// next to no red: hot springs have more red, warm oceans more blue.
+fn garden_in(input: MaterialInput) -> f32 {
+    let tint = input.shaded_tint.rgb / max(input.shaded_tint.g, 1e-3);
+    return (1.0 - smoothstep(0.09, 0.15, tint.r)) * smoothstep(0.62, 0.80, tint.b) * (1.0 - smoothstep(1.02, 1.18, tint.b));
+}
+
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
 fn water_film(input: MaterialInput) -> vec4<f32> {
     let p = world(input.position);
@@ -265,10 +272,17 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let sun_light = climate[C_LIGHT].rgb * light.reach;
     // A lake inside a mountain gets its light from the opening or nearby lamps.
     let sky_access = smoothstep(0.0, 0.60, input.light.y);
-    let own = mix(vec3<f32>(0.010, 0.040, 0.056), climate[C_WATER].rgb, sky_access);
+    let garden = garden_in(input);
+    let own = mix(mix(vec3<f32>(0.010, 0.040, 0.056), vec3<f32>(0.010, 0.115, 0.108), garden), climate[C_WATER].rgb, sky_access);
     let murk = mix(0.075, 0.016, sky_access);
     let loss = climate[C_WATER_LOSS].rgb;
-    let body = own * (0.30 * sky_access + 1.5 * light.total);
+    // Turquoise water scatters the light of the lamps, so their shadows have no edges in it.
+    var glow = light.total;
+    if garden > 0.0 {
+        let soft = light.total - light.lamps + lamp_light(input.position, input.light.x);
+        glow = mix(glow, soft, 0.85 * garden);
+    }
+    let body = own * (0.30 * sky_access + 1.5 * glow);
 
     if under {
         // Exposed sides of the last loaded water column are not windows to the sky.
@@ -375,6 +389,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let lime = lime_in(input);
         if lime > 0.0 && lying {
             color = mix(color, light.total * vec3<f32>(0.075, 0.47, 0.45), lime * 0.52 * (1.0 - exp(-0.9 * path)));
+        }
+        // The river of a garden glows from within and is still clear at its banks.
+        if garden > 0.0 && lying {
+            color = mix(color, glow * vec3<f32>(0.030, 0.40, 0.37), garden * 0.50 * (1.0 - exp(-0.55 * path)));
         }
     }
 
