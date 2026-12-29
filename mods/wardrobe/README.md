@@ -1,7 +1,8 @@
 # ![Wardrobe](../../docs/banners/wardrobe.png)
 
 Wear a feathered hat, a scarf or a whole winter outfit over your skin and
-armor. Mix 98 pieces across seven slots. Every recipe uses vanilla materials.
+armor. Mix 111 pieces across seven slots. Recipes use vanilla materials. Only
+the rose and honey pieces of the sloth outfit need [Deepwild](../deepwild).
 Wardrobe runs on its own on the **host and all players**.
 
 ![A player in a Santa hat, scarf, sweater, trousers, boots, mittens and a bell belt](../../docs/wardrobe.webp)
@@ -19,6 +20,14 @@ The seven pieces include an oilskin hat, harbour scarf, oilskin jacket, waders, 
 A toadstool hat, a kerchief, a moss cardigan, patched trousers, wellies, fingerless gloves and a mushroom basket. In the Mushroom Halls of [Deepwild](../deepwild#mushroom-halls), Caplings take whoever wears the hat for one of their own. They don't hide and walk behind you in a row.
 
 ![The forager's outfit in a Mushroom Hall, with seven Caplings walking behind](../../docs/deepwild-halls.webp)
+
+## Sloth outfit
+
+A shaggy hood with a sleepy face, a fur collar, a coat with crystals on its back, trousers, clawed boots, clawed mittens and a baby sloth that clings to you. The hood, collar and coat start violet with the game's amethyst shards. Craft them again with a rose or honey shard from [Deepwild](../deepwild#crystal-caves) to change the colour, or with an amethyst shard to change it back.
+
+Wear everything but the baby, in any colours, and the Crystal Sloths of Deepwild wave at you.
+
+![A Crystal Sloth waves at a player in the violet sloth outfit by an underground lake](../../docs/wardrobe-sloth.webp)
 
 ## Getting dressed
 
@@ -75,7 +84,7 @@ other and the iron boots in place. Rejoin to check persistence.
 
 ## Art and recipes
 
-Edit `design/fisher.mjs` to change the fishing outfit and `design/forager.mjs` to change the forager's. Both use the tools in `design/outfit.mjs`. The build refreshes their patterns, icons and separate fabric atlases.
+Edit `design/fisher.mjs` to change the fishing outfit, `design/forager.mjs` to change the forager's and `design/sloth.mjs` to change the sloth's. All three use the tools in `design/outfit.mjs`. The build refreshes their patterns, icons and separate fabric atlases.
 
 Edit `design/garments.csv` for names and ingredients. The geometry in
 `design/patterns.json` uses skin pixels with the feet at Y=0, front along

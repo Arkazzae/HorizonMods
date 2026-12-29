@@ -9,6 +9,7 @@ case ${1:-pack} in
 esac
 node mods/wardrobe/design/fisher.mjs
 node mods/wardrobe/design/forager.mjs
+node mods/wardrobe/design/sloth.mjs
 python3 mods/wardrobe/design/build.py
 cd mods/wardrobe/mod
 cargo +1.99.1 horizon-mod build

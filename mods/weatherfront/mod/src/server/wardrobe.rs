@@ -48,6 +48,7 @@ fn values(provider: &str, item: &str) -> Option<(u8, u8)> {
         ("wardrobe:hat", "mage_hat") => (8, 9),
         ("wardrobe:hat", "fisher_hat") => (4, 12),
         ("wardrobe:hat", "forager_hat") => (3, 14),
+        ("wardrobe:hat", "sloth_hat" | "sloth_hat_rose" | "sloth_hat_honey") => (13, 6),
         (
             "wardrobe:scarf",
             "striped_scarf" | "green_striped_scarf" | "navy_striped_scarf" | "cream_striped_scarf",
@@ -61,6 +62,7 @@ fn values(provider: &str, item: &str) -> Option<(u8, u8)> {
         ("wardrobe:scarf", "mage_scarf") => (12, 4),
         ("wardrobe:scarf", "fisher_scarf") => (8, 2),
         ("wardrobe:scarf", "forager_scarf") => (6, 3),
+        ("wardrobe:scarf", "sloth_scarf" | "sloth_scarf_rose" | "sloth_scarf_honey") => (16, 3),
         ("wardrobe:sweater", "reindeer_sweater") => (30, 9),
         (
             "wardrobe:sweater",
@@ -75,6 +77,7 @@ fn values(provider: &str, item: &str) -> Option<(u8, u8)> {
         ("wardrobe:sweater", "mage_sweater") => (18, 12),
         ("wardrobe:sweater", "fisher_sweater") => (11, 22),
         ("wardrobe:sweater", "forager_sweater") => (15, 5),
+        ("wardrobe:sweater", "sloth_sweater" | "sloth_sweater_rose" | "sloth_sweater_honey") => (29, 9),
         ("wardrobe:pants", "ranger_pants") => (10, 12),
         ("wardrobe:pants", "miner_pants") => (9, 10),
         ("wardrobe:pants", "gardener_pants") => (5, 6),
@@ -83,6 +86,7 @@ fn values(provider: &str, item: &str) -> Option<(u8, u8)> {
         ("wardrobe:pants", "mage_pants") => (9, 8),
         ("wardrobe:pants", "fisher_pants") => (8, 14),
         ("wardrobe:pants", "forager_pants") => (9, 5),
+        ("wardrobe:pants", "sloth_pants") => (17, 7),
         ("wardrobe:pants", "polar_pants") => (17, 10),
         ("wardrobe:pants", "santa_pants") => (16, 7),
         ("wardrobe:pants", "elf_pants") => (12, 6),
@@ -97,6 +101,7 @@ fn values(provider: &str, item: &str) -> Option<(u8, u8)> {
         ("wardrobe:boots", "mage_boots") => (5, 8),
         ("wardrobe:boots", "fisher_boots") => (4, 20),
         ("wardrobe:boots", "forager_boots") => (4, 19),
+        ("wardrobe:boots", "sloth_boots") => (12, 9),
         ("wardrobe:boots", "polar_boots") => (12, 14),
         ("wardrobe:boots", "santa_boots") => (10, 13),
         ("wardrobe:boots", "elf_boots") => (7, 9),
@@ -114,6 +119,7 @@ fn values(provider: &str, item: &str) -> Option<(u8, u8)> {
         ("wardrobe:mittens", "mage_mittens") => (5, 3),
         ("wardrobe:mittens", "fisher_mittens") => (5, 5),
         ("wardrobe:mittens", "forager_mittens") => (3, 2),
+        ("wardrobe:mittens", "sloth_mittens") => (9, 3),
 
         _ => return None,
     })

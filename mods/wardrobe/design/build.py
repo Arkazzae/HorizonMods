@@ -39,13 +39,14 @@ def piece(parts, index):
     if parent is not None:
         assert 0 <= parent < index and parts[parent]['bone'] == bone
     pivot = part.get('pivot', BONES[bone])
+    glow = part.get('glow', 0)
     rest = part.get('rotation', [0, 0, 0])
     sway = part.get('sway', 'Still')
     blink = part.get('blink', 0)
-    assert blink in (0, 1, 2)
+    assert blink in (0, 1, 2) and 0 <= glow < 15
     result = [f'Piece {{ bone: HumanoidPart::{bone}, pivot: {vector(pivot)},',
               f'parent: {"None" if parent is None else f"Some({parent})"},',
-              f'rest: {vector(rest)}, sway: Sway::{sway}, blink: {blink},',
+              f'rest: {vector(rest)}, sway: Sway::{sway}, blink: {blink}, glow: {glow},',
               'models: Default::default(), boxes: &[']
     for lo, hi, grow, *uv in part['boxes']:
         assert all(b-a+2*grow > 0 for a,b in zip(lo,hi))
@@ -58,20 +59,28 @@ def piece(parts, index):
 
 
 def recipe(text):
+    """Things of the game need no namespace. `#` stands for a garment in any colour."""
     result = []
     for token in text.split():
         name, _, count = token.partition('*')
-        assert re.fullmatch('[a-z_]+', name)
-        result += ['minecraft:' + name] * int(count or 1)
+        assert re.fullmatch('(#?[a-z]+:)?[a-z_]+', name)
+        result += [name if ':' in name else 'minecraft:' + name] * int(count or 1)
     assert 1 <= len(result) <= 9
     return result
+
+
+def needs(ingredients):
+    """The recipe is only there with the mods that its ingredients come from."""
+    mods = {item.lstrip('#').split(':')[0] for item in ingredients} - {'minecraft', 'wardrobe'}
+    conditions = [{'type': 'neoforge:mod_loaded', 'modid': mod} for mod in sorted(mods)]
+    return {'neoforge:conditions': conditions} if conditions else {}
 
 
 def build():
     with (ROOT / 'garments.csv').open(encoding='utf8', newline='') as f:
         rows = list(csv.DictReader(f))
     patterns = json.loads((ROOT / 'patterns.json').read_text())
-    for outfit in ('fisher', 'forager'):
+    for outfit in ('fisher', 'forager', 'sloth'):
         patterns.update(json.loads((ROOT / f'{outfit}.json').read_text()))
         assert (ART / f'textures/entity/{outfit}.png').is_file()
     ids = ['wardrobe:' + row['id'] for row in rows]
@@ -106,15 +115,22 @@ def build():
         name, slot = row['id'], row['slot']
         assert re.fullmatch('[a-z_]+', name)
         assert (ART / f'textures/item/{name}.png').is_file()
-        ingredients = recipe(row['ingredients'])
-        signature = tuple(sorted(ingredients))
-        assert signature not in recipes, name
-        recipes.add(signature)
         save(DATA, 'horizon/item/' + name,
              {'template':'minecraft:feather', 'max_stack_size': 1})
-        save(DATA, 'recipe/' + name, {'type': 'minecraft:crafting_shapeless',
-             'category': 'equipment', 'ingredients': ingredients,
-             'result': {'id': 'wardrobe:' + name, 'count': 1}})
+        for index, text in enumerate(row['ingredients'].split('|')):
+            ingredients = recipe(text)
+            signature = tuple(sorted(ingredients))
+            assert signature not in recipes, name
+            recipes.add(signature)
+            save(DATA, f'recipe/{name}{"_again" * index}', {**needs(ingredients),
+                 'type': 'minecraft:crafting_shapeless',
+                 'category': 'equipment', 'ingredients': ingredients,
+                 'result': {'id': 'wardrobe:' + name, 'count': 1}})
+            for tag in {item for item in ingredients if item[0] == '#'}:
+                family = tag.removeprefix('#wardrobe:')
+                colours = [i for i in ids if re.fullmatch(f'wardrobe:{family}(_[a-z]+)?', i)]
+                assert len(colours) > 1
+                save(DATA, 'tags/item/' + family, {'values': colours})
         save(ART, 'models/item/' + name, {'parent': 'minecraft:item/generated',
              'textures': {'layer0': 'wardrobe:item/' + name}})
         save(ART, 'items/' + name, {'model': {'type': 'minecraft:model',

@@ -132,7 +132,7 @@ Proximity voice chat and room acoustics<br>
 <tr>
 <td width="50%" valign="top">
 <a href="mods/wardrobe"><img src="docs/banners/wardrobe.png" alt="Wardrobe"></a><br>
-98 pieces of clothing in seven slots over armor<br>
+111 pieces of clothing in seven slots over armor<br>
 <code>tools/wardrobe pack</code>
 </td>
 <td width="50%" valign="top">

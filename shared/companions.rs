@@ -270,8 +270,8 @@ const LINKS: &[Link] = &[
     link(
         "deepwild",
         "wardrobe",
-        "Adds a Toadstool Hat that Caplings follow.",
-        "Dodaje kapelusz z muchomora, za którym chodzą Kapeluszki.",
+        "Adds a Toadstool Hat that Caplings follow and a sloth outfit that Crystal Sloths wave at.",
+        "Dodaje kapelusz z muchomora, za którym chodzą Kapeluszki, i strój leniwca, do którego machają kryształowe leniwce.",
     ),
     link(
         "foodandfestivities",
@@ -318,8 +318,8 @@ const LINKS: &[Link] = &[
     link(
         "wardrobe",
         "deepwild",
-        "Adds Caplings that follow a Toadstool Hat.",
-        "Dodaje Kapeluszki, które chodzą za kapeluszem z muchomora.",
+        "Adds Caplings that follow a Toadstool Hat and crystal shards that recolour the sloth outfit.",
+        "Dodaje Kapeluszki, które chodzą za kapeluszem z muchomora, i odłamki kryształów, które zmieniają kolory stroju leniwca.",
     ),
     link(
         "weatherfront",

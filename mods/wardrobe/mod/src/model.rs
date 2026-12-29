@@ -27,6 +27,8 @@ struct Piece {
     rest: [f32; 3],
     sway: Sway,
     blink: u8,
+    /// Never darker than at this light level.
+    glow: u8,
     boxes: &'static [Cuboid],
     models: [OnceLock<ModelPart>; 4],
 }
@@ -276,8 +278,10 @@ impl Garment {
         let atlas = match self.id.trim_start_matches("wardrobe:").split('_').next() {
             Some("fisher") => "wardrobe:entity/fisher",
             Some("forager") => "wardrobe:entity/forager",
+            Some("sloth") => "wardrobe:entity/sloth",
             _ => "wardrobe:entity/cloth",
         };
+        let place = draw.light();
         for p in self.parts.iter().filter(|p| p.bone == bone) {
             // The dangling float leaves the belt while the player holds a rod.
             if fit.rod && self.id == "wardrobe:fisher_ornament" && matches!(p.sway, Sway::Bell) {
@@ -295,7 +299,9 @@ impl Garment {
             } else {
                 0xffffff
             };
+            draw.set_light(place & 0xff | (place >> 8).max(u32::from(p.glow) * 16) << 8);
             draw.model_part(model, atlas, tint);
+            draw.set_light(place);
             if lit {
                 draw.unlit(false)
             }

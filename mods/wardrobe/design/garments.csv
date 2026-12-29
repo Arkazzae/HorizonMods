@@ -97,3 +97,16 @@ forager_pants,pants,Patched Trousers,Łatane spodnie,brown_wool*3 red_wool leath
 forager_boots,boots,Forager's Wellies,Kalosze grzybiarza,green_wool*2 leather*2 honeycomb
 forager_mittens,mittens,Fingerless Gloves,Rękawiczki bez palców,brown_wool*2 leather*2 string
 forager_ornament,ornament,Mushroom Basket,Koszyk grzybiarza,leather stick*3 red_mushroom brown_mushroom
+sloth_hat,hat,Sloth Hood,Kaptur leniwca,brown_wool*3 string*2 amethyst_shard*2 | #wardrobe:sloth_hat amethyst_shard
+sloth_hat_rose,hat,Rose Sloth Hood,Różany kaptur leniwca,#wardrobe:sloth_hat deepwild:rose_shard
+sloth_hat_honey,hat,Honey Sloth Hood,Miodowy kaptur leniwca,#wardrobe:sloth_hat deepwild:honey_shard
+sloth_scarf,scarf,Fur Collar,Futrzany kołnierz,brown_wool*2 string amethyst_shard | #wardrobe:sloth_scarf amethyst_shard
+sloth_scarf_rose,scarf,Rose Fur Collar,Różany futrzany kołnierz,#wardrobe:sloth_scarf deepwild:rose_shard
+sloth_scarf_honey,scarf,Honey Fur Collar,Miodowy futrzany kołnierz,#wardrobe:sloth_scarf deepwild:honey_shard
+sloth_sweater,sweater,Crystal-Backed Coat,Futro z kryształami,brown_wool*5 string amethyst_shard*3 | #wardrobe:sloth_sweater amethyst_shard
+sloth_sweater_rose,sweater,Rose-Backed Coat,Futro z różanymi kryształami,#wardrobe:sloth_sweater deepwild:rose_shard
+sloth_sweater_honey,sweater,Honey-Backed Coat,Futro z miodowymi kryształami,#wardrobe:sloth_sweater deepwild:honey_shard
+sloth_pants,pants,Shaggy Trousers,Kudłate spodnie,brown_wool*4 string*3
+sloth_boots,boots,Clawed Boots,Buty z pazurami,brown_wool*2 leather bone*2
+sloth_mittens,mittens,Clawed Mittens,Rękawice z pazurami,brown_wool*2 string bone*2
+sloth_ornament,ornament,Clinging Baby Sloth,Wtulone młode,brown_wool*2 string*2 bone
