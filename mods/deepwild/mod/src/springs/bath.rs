@@ -2,6 +2,7 @@
 use super::geyser;
 use crate::{
     Pos,
+    achievements::earn,
     mobs::{Point, stack},
 };
 use mod_api::*;
@@ -62,6 +63,9 @@ pub fn bathe(h: &mut dyn ServerHost, p: PlayerRef) -> Option<()> {
         let soaked = now - since;
         e.set_ticks_frozen(h, 0);
         if soaked >= SOAKS {
+            if soaked < SOAKS + 10 {
+                earn(h, p, "deepwild:bath");
+            }
             if soaked % 20 < 10 {
                 warm(h, e, WARMTH);
             }

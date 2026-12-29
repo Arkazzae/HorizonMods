@@ -3,6 +3,7 @@
 use super::{plants::HORSETAIL, steam};
 use crate::{
     Pos,
+    achievements::earn,
     mobs::{Point, name, players},
 };
 use mod_api::*;
@@ -261,7 +262,10 @@ fn throw(h: &mut dyn ServerHost, l: LevelRef, [x, y, z]: Pos, top: f64, now: i64
             None => e.set_velocity(h, speed),
         };
         e.set_fall_distance(h, 0.);
-        THROWN.lock().unwrap().insert(e.id(), now + SOFT);
+        let first = THROWN.lock().unwrap().insert(e.id(), now + SOFT).is_none();
+        if let Some(who) = who.filter(|_| first) {
+            earn(h, who, "deepwild:geyser");
+        }
     }
 }
 /// The speed someone gets: up along the middle of the jet, and at its top away over the edge.

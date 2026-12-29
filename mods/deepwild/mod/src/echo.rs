@@ -1,4 +1,5 @@
 use super::Pos;
+use crate::achievements::earn;
 use mod_api::*;
 
 const RANGE: i32 = 8;
@@ -127,6 +128,7 @@ impl BlockPart for Ice {
         };
         if reply == Some(Reply::Hollow) {
             crate::flora::echo(host, level, click.pos, normal);
+            earn(host, player, "deepwild:knock");
         }
         if reply.is_some() {
             player.set_item_cooldown(host, COOLDOWN, 30);

@@ -1,4 +1,4 @@
-use crate::{Pos, block_timers};
+use crate::{Pos, achievements::earn, block_timers};
 use mod_api::*;
 
 pub const BLOSSOM: &str = "deepwild:echo_blossom";
@@ -278,6 +278,7 @@ impl BlockPart for Plant {
         if self.0 == HEART && current == "closed" {
             freeze(h, p, l, c.pos);
             open(h, l, c.pos, [0, 1, 0], false);
+            earn(h, p, "deepwild:heart");
             return Some(InteractionResult::SuccessServer);
         }
         if current != "open" && current != "rising" {

@@ -1,6 +1,6 @@
 //! An ambush predator of the ice caves. A normal spawn hangs from an ice
 //! ceiling. Eggs placed on the floor start the encounter on foot.
-use crate::{Pos, mob_models, mob_rates::Rates};
+use crate::{Pos, achievements::earn, mob_models, mob_rates::Rates};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
 
@@ -202,6 +202,14 @@ pub fn impact(h: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
     e.set_velocity(h, [0., -0.42, 0.]);
     let now = e.level(h).and_then(|l| l.game_time(h)).unwrap_or_default();
     animate(h, e, "reveal", now);
+    let thrower = h
+        .players()
+        .server_players()
+        .into_iter()
+        .find(|p| p.entity().id() == event.owner);
+    if let Some(p) = thrower {
+        earn(h, p, "deepwild:lurker");
+    }
 }
 
 fn below(at: Point, p: Point) -> bool {

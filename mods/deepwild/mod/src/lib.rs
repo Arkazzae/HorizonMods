@@ -1,4 +1,5 @@
 //! Deepwild for Horizon 26.4.1.
+mod achievements;
 mod block_timers;
 mod capling;
 mod cave;
@@ -43,6 +44,9 @@ struct Deepwild;
 
 #[mod_api::horizon_mod]
 impl Hooks for Deepwild {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, ID);
         flora::register(r);
