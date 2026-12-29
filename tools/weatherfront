@@ -13,7 +13,9 @@ case ${1:-pack} in
       bin="target/weatherfront-${module##*/}"
       rustc -O --edition 2024 --test -D warnings "$src/src/$module.rs" -o "$bin"
       "$bin"
-    done ;;
+    done
+    rustc -O --edition 2024 --test -D warnings shared/tests/snow_sections.rs -o target/weatherfront-snow-sections
+    target/weatherfront-snow-sections ;;
   pack)
     cd "$src"
     file=target/horizon-mod/weatherfront.hmod
