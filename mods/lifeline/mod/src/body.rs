@@ -1,3 +1,4 @@
+use crate::achievements::earn;
 use crate::server_activity::RECOVERY;
 use crate::{
     MOD_ID,
@@ -73,6 +74,8 @@ pub static WHOSE: AttachmentType<Whose> = AttachmentType {
 type Location = (LevelRef, [f64; 3]);
 static FIRM: LazyLock<Mutex<HashMap<u128, Location>>> = LazyLock::new(Default::default);
 static KNOWN: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(Default::default);
+/// How much lay in a body when its owner looked into it.
+static SEEN: LazyLock<Mutex<HashMap<u32, u32>>> = LazyLock::new(Default::default);
 
 pub fn register(registrar: &mut dyn Registrar) {
     registrar.entity_capability_before_game(&ENTITY_ITEMS, BODY, |_, body: EntityRef, ()| {
@@ -86,12 +89,14 @@ pub fn joins(id: u32) {
 }
 pub fn leaves(id: u32) {
     lock(&KNOWN).remove(&id);
+    lock(&SEEN).remove(&id);
 }
 pub fn left(who: u128) {
     lock(&FIRM).remove(&who);
 }
 pub fn closed() {
     lock(&KNOWN).clear();
+    lock(&SEEN).clear();
     lock(&FIRM).clear();
 }
 
@@ -292,7 +297,14 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[Player
         let Ok(items) = THINGS.get_existing(host, holder) else {
             continue;
         };
-        if items.is_none_or(|v| v.iter().all(Option::is_none)) {
+        let left = count(items.as_deref());
+        if lock(&SEEN).get(&id).is_some_and(|seen| left < *seen) {
+            lock(&SEEN).remove(&id);
+            if let Some(player) = host.player(owner.owner) {
+                earn(host, player, "lifeline:recover");
+            }
+        }
+        if left == 0 {
             let _ = RECOVERY.remove(host, holder);
             body.discard(host);
             continue;
@@ -314,6 +326,10 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[Player
             body.teleport_to(host, floor, None);
         }
     }
+}
+
+fn count(items: Option<&[Option<(ItemResource, u32)>]>) -> u32 {
+    items.into_iter().flatten().flatten().map(|(_, n)| n).sum()
 }
 
 fn allowed(owner: u128, player: u128, private: bool) -> bool {
@@ -354,9 +370,13 @@ pub fn use_body(host: &mut dyn ServerHost, player: PlayerRef, id: u32) {
             return;
         }
         whose.stage = Stage::DugUp;
+        let own = whose.owner == player.uuid();
         if WHOSE.set(host, Holder::Entity(id), whose).is_ok()
             && let Some(level) = body.level(host)
         {
+            if own {
+                earn(host, player, "lifeline:dig");
+            }
             level.play_sound(
                 host,
                 "minecraft:block.gravel.break",
@@ -380,6 +400,9 @@ pub fn use_body(host: &mut dyn ServerHost, player: PlayerRef, id: u32) {
         if matches!(result, Ok(1..))
             && let Some(level) = body.level(host)
         {
+            if whose.owner == player.uuid() {
+                earn(host, player, "lifeline:recover");
+            }
             level.play_sound(
                 host,
                 "minecraft:entity.item.pickup",
@@ -392,6 +415,7 @@ pub fn use_body(host: &mut dyn ServerHost, player: PlayerRef, id: u32) {
         return;
     }
     let entity = body;
+    let own = whose.owner == player.uuid();
     let title = Text::translate(
         format!("container.{MOD_ID}.body"),
         vec![Text::literal(whose.name)],
@@ -411,6 +435,9 @@ pub fn use_body(host: &mut dyn ServerHost, player: PlayerRef, id: u32) {
         eprintln!("{MOD_ID}: a body doesn't open: {why:?}");
         host.close_menu(player.uuid());
         return;
+    }
+    if own && let Ok(items) = THINGS.get_existing(host, Holder::Entity(id)) {
+        lock(&SEEN).insert(id, count(items.as_deref()));
     }
     let _ = player.action_bar(host, message("take_all", vec![]));
 }

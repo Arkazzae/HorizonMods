@@ -1,3 +1,4 @@
+mod achievements;
 mod body;
 mod client;
 mod client_config;
@@ -31,6 +32,9 @@ struct Lifeline;
 
 #[mod_api::horizon_mod]
 impl Hooks for Lifeline {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         body::register(r);
         wire::register(r);

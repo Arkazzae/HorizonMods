@@ -1,3 +1,4 @@
+use crate::achievements::earn;
 use crate::server_activity::{RESCUE, mark};
 use crate::{
     MOD_ID,
@@ -13,6 +14,8 @@ use std::sync::{LazyLock, Mutex};
 const PLAYER: &str = "minecraft:player";
 const LYING: [f32; 3] = [0.6, 1.1, 0.9];
 const SPEED: &str = "minecraft:movement_speed";
+/// A rescue in the last moment starts with no more ticks than that.
+const THREAD: u32 = 100;
 
 /// Kept on a player: whether they lie there, and since when they are up again.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -350,7 +353,16 @@ fn one(
         )
     };
     match end {
-        Some(End::Up(by)) => up(host, level, now, player, by),
+        Some(End::Up(by)) => {
+            up(host, level, now, player, by);
+            earn(host, player, "lifeline:rescued");
+            if let Some(helper) = host.player(by) {
+                earn(host, helper, "lifeline:rescue");
+                if state.remaining <= THREAD {
+                    earn(host, helper, "lifeline:last");
+                }
+            }
+        }
         Some(End::Out) => out(host, player, &saved.unwrap().cause, killer),
         None => {
             if living.health(host).is_some_and(|v| v > 1.) {
