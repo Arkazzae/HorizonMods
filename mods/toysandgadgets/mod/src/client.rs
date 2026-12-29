@@ -38,6 +38,15 @@ pub fn held(h: &dyn ClientHost) -> Option<String> {
     let id = stack.item().id(h).to_string();
     Some(id.strip_prefix("toysandgadgets:")?.to_owned())
 }
+/// Racks and shelves of any mod list themselves in this tag to take a tool.
+fn on_display(h: &dyn ClientHost) -> bool {
+    let Some(CrosshairTarget::Block { pos, .. }) = h.crosshair_target() else {
+        return false;
+    };
+    let level = h.client_session().client_level();
+    let state = level.and_then(|level| level.block_state(h, [pos.x, pos.y, pos.z]));
+    state.and_then(|state| h.block_in_tag(state.block(), "c:item_displays")) == Some(true)
+}
 pub fn click(h: &mut dyn ClientHost, mut c: ClickInput) -> Option<ClickInput> {
     let item = held(h).unwrap_or_default();
     let mut changed = false;
@@ -46,7 +55,7 @@ pub fn click(h: &mut dyn ClientHost, mut c: ClickInput) -> Option<ClickInput> {
         c.attack_down = false;
         changed = true
     }
-    if c.use_clicks > 0 || c.use_down {
+    if (c.use_clicks > 0 || c.use_down) && !on_display(h) {
         let first = {
             let mut m = lock(&ANIM);
             let a = m.get_or_insert_default();

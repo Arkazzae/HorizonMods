@@ -28,6 +28,9 @@ Use the main hand for tools. In Creative, look for the **Toys & Gadgets** tab.
 With either hook, sneak to let out the line. Attack to release or jump while suspended to launch.
 Sneak with either weapon to aim. Creative players can shoot without ammunition.
 
+Right-click a shelf, or a weapon rack or display stand from
+[Furniture & Decor](../furnitureanddecor), to put a tool on show instead of using it.
+
 ![Equipped 3D ice skates and slime boots](../../docs/toysandgadgets-boots.webp)
 
 ## Build and test
