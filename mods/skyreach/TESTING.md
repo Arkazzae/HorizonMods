@@ -39,6 +39,10 @@ Use a disposable creative Overworld with the native mod. Hide the HUD,
 empty both hands and set a 70° vertical field of view at 1280 × 720.
 This raised beach checks water contact well above sea level.
 
+Slopes, ripples and grains on sand are off for now (`SAND_BANKS` in
+`snow.rs`, `LOOSE_SAND` in `sand.wgsl`). Until they are back, expect square
+steps and skip the checks of the first mound, the red slope and the skirt.
+
 ```mcfunction
 gamerule minecraft:advance_time false
 time set 9300

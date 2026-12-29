@@ -1,3 +1,8 @@
+// Wind ripples and grains on sand. Off for now, so dry sand keeps its
+// vanilla texture. Sand still darkens at the waterline and in rain.
+// SAND_BANKS in snow.rs switches the slopes.
+const LOOSE_SAND: bool = false;
+
 // Distance to the footprint of the nearest wet neighbour. Including the
 // corners keeps the damp margin continuous around the end of a stream.
 fn sand_moisture(p: vec3<f32>, bank: bool, width: f32) -> f32 {
@@ -28,6 +33,7 @@ fn sand_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distan
     let rain = climate[C_DAMP].z * smoothstep(14.0 / 15.0, 1.0, input.light.y);
     let shore = sand_moisture(p, bank, 0.55 + 0.37 * wind.r) * near;
     let wet = max(shore, rain * 0.70 * (1.0 - smoothstep(28.0, 40.0, distance)));
+    if !LOOSE_SAND { return vec4<f32>(0.0, 0.0, 0.0, 1.0 - 0.45 * wet); }
     let dry = 1.0 - 0.83 * wet;
     let fine = 1.0 - smoothstep(0.003, 0.014, pixel);
     let ripple = (1.0 - smoothstep(0.035, 0.11, pixel)) * (1.0 - smoothstep(18.0, 40.0, distance));

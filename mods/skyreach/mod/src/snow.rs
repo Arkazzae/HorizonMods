@@ -8,6 +8,11 @@ use std::{
     sync::{LazyLock, Mutex, OnceLock},
 };
 
+// Rounded slopes over the steps between blocks of matching sand. Off for
+// now, so sand keeps its square blocks. Snow banks do not depend on this.
+// LOOSE_SAND in sand.wgsl switches the ripples and grains.
+const SAND_BANKS: bool = false;
+
 struct States {
     air: BlockState,
     full: BlockState,
@@ -308,7 +313,8 @@ impl SectionGeometry for Banks {
                         states.patch(base, stair.map(|_| upper), at)
                     {
                         (patch, None)
-                    } else if upper
+                    } else if SAND_BANKS
+                        && upper
                         && y >= oy
                         && let Some(index) = states.sand.iter().position(|&id| id == Some(support))
                     {

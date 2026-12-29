@@ -39,11 +39,7 @@ the light from the sky, so daylight returns near an opening. These
 effects work with and without ray tracing and leave the light levels used
 by the game unchanged.
 
-Dry sand and red sand show fine grains and shallow wind ripples. The
-grains soften and darken near water and in exposed rain. The native mod
-rounds steps between blocks of matching sand, including with shaders off.
-The slopes are visual. Falling blocks, targeting and collision boxes
-still follow the original blocks.
+Sand and red sand darken near water and in exposed rain.
 
 ## Settings
 

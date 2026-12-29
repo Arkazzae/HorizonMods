@@ -34,6 +34,7 @@ def check(folder):
             raise SystemExit("Check the anchoring of grain and moisture to the terrain")
 
     # The exposed side of the near mound used to split at its corner.
+    # This applies only with SAND_BANKS on in snow.rs.
     step = read("step").crop((690, 300, 1160, 580))
     dark = sum(step.histogram()[:65])
     print(f"Dark pixels on the sunlit bank {dark}")
