@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/companions.rs mods/angler/mod/src/
+cp shared/{achievements,companions}.rs mods/angler/mod/src/
 cp shared/mobs/{mob_models,nbt,surface}.rs mods/angler/mod/src/
 cp shared/{arm_pose,carry,mob_rates,server_activity}.rs mods/angler/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/angler/mod/src/models/
@@ -13,6 +13,7 @@ case ${1:-pack} in
   *) echo "usage: tools/angler [pack|test|models|run [game arguments...]]" >&2; exit 2 ;;
 esac
 node design/game.mjs
+node ../../shared/achievements/write.mjs angler
 if [[ ${1:-pack} == run ]]; then
   shift
   cd mod

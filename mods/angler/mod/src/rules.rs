@@ -167,6 +167,11 @@ pub fn legal(stage: usize, pole: usize, levels: [u8; 3]) -> bool {
         && levels.iter().sum::<u8>() <= cap
 }
 
+/// No rod takes more parts than this.
+pub fn full(levels: [u8; 3]) -> bool {
+    levels.iter().sum::<u8>() == STAGES[STAGES.len() - 1].1
+}
+
 pub fn habitat(scene: u8, id: &str) -> u8 {
     let key = id.strip_prefix("minecraft:").unwrap_or(id);
     match scene {

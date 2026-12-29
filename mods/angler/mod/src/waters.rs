@@ -263,4 +263,12 @@ mod tests {
         assert_eq!(habitat("minecraft:lukewarm_ocean", false, false), None);
         assert_eq!(habitat("minecraft:plains", false, false), None);
     }
+    #[test]
+    fn the_album_achievement_asks_for_each_fish_anyone_can_catch() {
+        let file = include_str!("../data/angler/advancement/album.json");
+        for i in 0..LARVA {
+            assert!(file.contains(&format!("\"{}\":{{", species(i).id)));
+        }
+        assert_eq!(file.matches("minecraft:impossible").count(), LARVA);
+    }
 }

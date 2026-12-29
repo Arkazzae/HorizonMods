@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 
 #[rustfmt::skip]
 mod catalog;
+mod achievements;
 mod album;
 #[allow(dead_code)]
 mod arm_pose;
@@ -208,9 +209,13 @@ impl Hooks for Angler {
     fn player_fish(&self, host: &mut dyn ServerHost, e: &mut PlayerFishEvent<'_>) -> Flow {
         server::hook(host, e)
     }
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e)
+    }
     fn player_logged_in(&self, host: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         if let Some(p) = host.player(e.player) {
-            server::show_records(host, &[p])
+            server::show_records(host, &[p]);
+            server::welcome(host, p)
         }
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {

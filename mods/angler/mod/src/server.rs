@@ -1,5 +1,6 @@
 use crate::{
     Packet, TO_CLIENT,
+    achievements::{earn, step},
     catalog::POLES,
     gear, records,
     reel::{ReelChunk, Replay},
@@ -300,6 +301,12 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
             } else if let Some((slot, pole, old, next)) = peer.fit.take() {
                 let stage = stage(host, p);
                 if gear::fit(host, p, stage, slot, pole, old, next).is_some() {
+                    if next.iter().zip(old).any(|(&new, old)| new > old) {
+                        earn(host, p, "angler:workbench")
+                    }
+                    if rules::full(next) {
+                        earn(host, p, "angler:full_rod")
+                    }
                     let w = gear::menu(host, p, stage, true);
                     send(host, p, w)
                 } else {
@@ -610,10 +617,14 @@ impl Cast {
                         LivingRef::new(p.entity()).hurt_and_break(host, EquipmentSlot::MainHand, 1);
                     }
                     if end == FightEnd::Landed {
-                        award(host, p, level, prize, replay.fight.clean());
+                        award(host, p, level, prize, scene, replay.fight.clean());
                         return Some(WIN);
                     }
-                    return Some(if end == FightEnd::Snapped { SNAP } else { LOST });
+                    if end == FightEnd::Snapped {
+                        earn(host, p, "angler:snapped");
+                        return Some(SNAP);
+                    }
+                    return Some(LOST);
                 }
                 Phase::Fight { replay, prize }
             }
@@ -621,7 +632,51 @@ impl Cast {
         None
     }
 }
-fn award(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, prize: Prize, quality: f64) {
+/// Players who fished before these achievements existed get them from their album.
+pub fn welcome(host: &mut dyn ServerHost, p: PlayerRef) {
+    for (i, (count, _)) in records::album(host, p).entries.into_iter().enumerate() {
+        if count > 0 {
+            recorded(host, p, i)
+        }
+    }
+}
+fn recorded(host: &mut dyn ServerHost, p: PlayerRef, fish: usize) {
+    let species = crate::waters::species(fish);
+    earn(host, p, "angler:first_catch");
+    step(host, p, "angler:album", species.id);
+    if species.dim == 1 {
+        earn(host, p, "angler:lava")
+    }
+}
+/// Wears the whole fishing outfit of Wardrobe.
+fn dressed(host: &mut dyn ServerHost, p: PlayerRef) -> bool {
+    [
+        "wardrobe:hat",
+        "wardrobe:scarf",
+        "wardrobe:sweater",
+        "wardrobe:pants",
+        "wardrobe:boots",
+        "wardrobe:mittens",
+        "wardrobe:ornament",
+    ]
+    .iter()
+    .all(|&provider| {
+        let key = p.entity().id().into();
+        let place = ItemPlace::Mod { provider, key };
+        place.stack(host).is_some_and(|stack| {
+            let id = stack.item().id(host).to_string();
+            id.starts_with("wardrobe:fisher_")
+        })
+    })
+}
+fn award(
+    host: &mut dyn ServerHost,
+    p: PlayerRef,
+    level: LevelRef,
+    prize: Prize,
+    scene: u8,
+    quality: f64,
+) {
     let Some(mut stack) = gear::stack(host, prize.id, 1) else {
         return;
     };
@@ -655,7 +710,21 @@ fn award(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, prize: Prize,
     gear::give(host, p, stack);
     let (new, record) = prize
         .fish
-        .map_or((false, false), |i| records::caught(host, p, i, prize.mm));
+        .map_or((false, None), |i| records::caught(host, p, i, prize.mm));
+    if let Some(i) = prize.fish {
+        recorded(host, p, i);
+        if scene == 2 {
+            earn(host, p, "angler:void")
+        }
+        // The first entry of a species has no record to beat.
+        if record.is_some_and(|before| before > 0) {
+            earn(host, p, "angler:record")
+        }
+        if dressed(host, p) {
+            earn(host, p, "wardrobe:fisher")
+        }
+    }
+    let record = record.is_some();
     if record {
         let players = host.players().server_players();
         show_records(host, &players)

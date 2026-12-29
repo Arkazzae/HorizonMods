@@ -73,7 +73,8 @@ static RECORDS: Mutex<Option<Board>> = Mutex::new(None);
 pub fn reset() {
     *RECORDS.lock().unwrap() = None
 }
-fn board(host: &dyn ServerHost, entry: Option<(usize, String, u16)>) -> (Vec<u8>, bool) {
+/// Enters a catch, if there is one. A new record comes back with the length it beat.
+fn board(host: &dyn ServerHost, entry: Option<(usize, String, u16)>) -> (Vec<u8>, Option<u16>) {
     let mut guard = RECORDS.lock().unwrap();
     let path = ConfigPath::new("records-v1.dat").unwrap();
     if guard.is_none() {
@@ -85,23 +86,23 @@ fn board(host: &dyn ServerHost, entry: Option<(usize, String, u16)>) -> (Vec<u8>
                     host,
                     &format!("Unable to read world records, keeping records-v1.dat: {e}"),
                 );
-                return (Board::default().encode(), false);
+                return (Board::default().encode(), None);
             }
         }
     }
     let rows = guard.as_mut().unwrap();
-    let mut best = false;
+    let mut beaten = None;
     if let Some((i, name, mm)) = entry
         && mm > rows.0[i].1
     {
+        beaten = Some(rows.0[i].1);
         rows.0[i] = (name, mm);
-        best = true;
     }
     let bytes = rows.encode();
-    if best && host.world_data_files().write(&path, &bytes).is_err() {
+    if beaten.is_some() && host.world_data_files().write(&path, &bytes).is_err() {
         error(host, "Unable to save world records");
     }
-    (bytes, best)
+    (bytes, beaten)
 }
 pub fn screen(host: &mut dyn ServerHost, p: PlayerRef, kind: u8) -> Writer {
     let mut w = Writer(vec![kind]);
@@ -114,7 +115,8 @@ pub fn table(host: &dyn ServerHost) -> Writer {
     w.0.extend(board(host, None).0);
     w
 }
-pub fn caught(host: &mut dyn ServerHost, p: PlayerRef, i: usize, mm: u16) -> (bool, bool) {
+/// Whether the species is new in the album, and the length it beat when it is a record.
+pub fn caught(host: &mut dyn ServerHost, p: PlayerRef, i: usize, mm: u16) -> (bool, Option<u16>) {
     let holder = Holder::Player(p.uuid());
     let fresh = match ALBUM.get(host, holder) {
         Ok(mut a) => {
@@ -133,8 +135,7 @@ pub fn caught(host: &mut dyn ServerHost, p: PlayerRef, i: usize, mm: u16) -> (bo
         }
     };
     let who = p.name(host).unwrap_or_else(|| p.uuid().to_string());
-    let best = board(host, Some((i, who, mm))).1;
-    (fresh, best)
+    (fresh, board(host, Some((i, who, mm))).1)
 }
 #[cfg(test)]
 mod tests {
