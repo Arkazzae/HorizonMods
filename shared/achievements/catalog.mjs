@@ -159,7 +159,7 @@ export const mods = [
           place: on('location', {
             player: is({
               'minecraft:location': {
-                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'hot_springs', 'mushroom_halls'].map((x) => `deepwild:${x}`)],
+                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'hidden_oasis', 'hot_springs', 'mushroom_halls'].map((x) => `deepwild:${x}`)],
               },
             }),
           }),

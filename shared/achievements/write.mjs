@@ -1,6 +1,6 @@
 // Writes the achievements of one mod for the game and for the screen in Frost UI:
 //   node shared/achievements/write.mjs <mod id>
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mods, root } from './catalog.mjs';
 
 const ids = new Set(mods.map((mod) => mod.id));
@@ -30,6 +30,16 @@ const { id: mod, name, zone } = branch;
 const list = branch.list.filter((it) => !it.waits);
 
 const out = new URL(`../../mods/${mod}/mod/`, import.meta.url);
+if (mod === 'deepwild') {
+  // Compare only the caves shipped by this mod, before other packs merge their tags.
+  const caves = new URL('data/minecraft/tags/worldgen/biome/is_cave.json', out);
+  const { values } = JSON.parse(readFileSync(caves, 'utf8'));
+  const enter = list.find((it) => it.id === 'enter');
+  const biomes = enter.when.place.conditions.player.predicate['minecraft:location'].biomes;
+  for (const id of ['minecraft:ice_caves', ...values]) {
+    if (!biomes.includes(id)) throw new Error(`deepwild:enter is missing ${id}`);
+  }
+}
 const data = `data/${mod}/advancement/`, assets = `assets/${mod}_achievements/`;
 for (const dir of [data, assets]) rmSync(new URL(dir, out), { recursive: true, force: true });
 const save = (file, json) => {
