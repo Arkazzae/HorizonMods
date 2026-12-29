@@ -202,9 +202,7 @@ fn seam_depth(mask: u32, at: vec3<f32>, normal: vec3<f32>) -> f32 {
     return smoothstep(0.0, 0.28, min(gap.x, min(gap.y, gap.z)));
 }
 
-// World-space bands run across adjoining faces. The sprite supplies the fine
-// structure while the same ice as the surrounding wall shows through it.
-// Alpha carries the emissive fraction for the lamp.
+// World-space bands run across adjoining faces. Alpha carries the emissive fraction for the lamp.
 fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) -> vec4<f32> {
     let p = world(input.position);
     let cell = floor(p - input.normal * 0.01);
@@ -221,16 +219,99 @@ fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) 
         let frost = (1.0 - edge) * (0.62 + 0.35 * band) * near;
         return vec4<f32>(mix(base, vec3<f32>(0.10, 0.28, 0.39), frost), 0.0);
     }
-    let depth = mix(1.0, edge, near) * (1.0 - snow);
     let value = luma(input.albedo.rgb);
-    if input.material == M_ECHO_ICE {
-        let line = smoothstep(0.10, 0.36, value) * detail;
-        let dark = base * vec3<f32>(0.24, 0.34, 0.61);
-        let vein = mix(dark, base * vec3<f32>(0.90, 1.03, 1.16), line);
-        return vec4<f32>(mix(base, vein, depth * (0.50 + 0.46 * band)), 0.0);
-    }
-    let shard = mix(0.48, smoothstep(0.24, 0.86, value), detail);
-    let core = depth * (0.20 + 0.80 * band) * (0.26 + 0.74 * shard);
+    // Only the light in the lamp comes here. The ice around them is ordinary ice.
+    let shard = mix(0.72, smoothstep(0.30, 0.95, value), detail);
+    let core = (1.0 - snow) * (0.75 + 0.25 * band) * (0.16 + 0.84 * shard);
     let mineral = mix(base, vec3<f32>(0.54, 0.83, 0.92), core * 0.64);
     return vec4<f32>(mineral, core);
+}
+
+// Echo ice is clear and dark. Its veins lie at several depths and move against the surface as you walk past. Now and then a
+// wave runs through it and the veins light up on its way, like the echo that comes back when you knock on the ice.
+struct Echo {
+    color: vec3<f32>,
+    // Light of the wave. It needs no lamp nearby.
+    glow: vec3<f32>,
+}
+
+// Three crests, one behind the other, that spread from points in the ice. The points nearest to `p` on both sides of
+// every axis are enough, because a wave has died down before it gets further than that.
+fn echo_wave(p: vec3<f32>) -> f32 {
+    if reduced_flashing { return 0.0; }
+    let size = 8.0;
+    let home = floor(p / size - 0.5);
+    var sum = 0.0;
+    for (var i = 0u; i < 8u; i += 1u) {
+        let cell = home + vec3<f32>(f32(i & 1u), f32((i >> 1u) & 1u), f32(i >> 2u));
+        let own = hash33(cell + 0.37);
+        let far = length(p - (cell + 0.5) * size - (own - 0.5) * 2.0);
+        let pause = 12.0 + 8.0 * own.y;
+        let front = fract(frame.time / pause + own.z) * pause * 1.7;
+        let behind = front - far;
+        let crests = exp(-20.0 * behind * behind) + 0.55 * exp(-20.0 * (behind - 0.8) * (behind - 0.8))
+            + 0.28 * exp(-20.0 * (behind - 1.6) * (behind - 1.6));
+        sum += crests * smoothstep(7.0, 2.5, far);
+    }
+    return min(sum, 1.0);
+}
+
+// Thin lines where smooth noise crosses its middle, with gaps.
+fn echo_veins(at: vec2<f32>, width: f32) -> f32 {
+    let n = snow_noise(at).rg;
+    return smoothstep(width, width * 0.25, abs(n.r - 0.5)) * smoothstep(0.38, 0.58, n.g);
+}
+
+// How far it is on this face to the nearest ordinary ice, in blocks: beside the face or across a corner, where the wall
+// meets the floor and the ceiling. `word` comes from `ice_corners` and the seams in lamps_collect.wgsl.
+fn echo_gap(word: u32, at: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let own = select(select(2u, 1u, abs(normal.y) > 0.5), 0u, abs(normal.x) > 0.5);
+    let side = select(0u, 1u, normal[own] > 0.0);
+    let seams = word >> 20u;
+    var gap = 1.0;
+    for (var i = 1u; i < 3u; i += 1u) {
+        let axis = (own + i) % 3u;
+        // The bits of the corners below and above on this axis.
+        let low = select(axis * 4u + side * 2u, own * 4u + side, i == 1u);
+        let high = low + select(1u, 2u, i == 1u);
+        if (((seams >> axis) | (word >> low)) & 1u) != 0u { gap = min(gap, at[axis]); }
+        if (((seams >> (axis + 3u)) | (word >> high)) & 1u) != 0u { gap = min(gap, 1.0 - at[axis]); }
+    }
+    return gap;
+}
+
+fn echo_ice(input: MaterialInput, base: vec3<f32>, view: vec3<f32>, snow: f32, distance: f32) -> Echo {
+    let p = world(input.position);
+    let normal = input.normal;
+    let cell = floor(p - normal * 0.01);
+    let near = 1.0 - smoothstep(18.0, 28.0, distance);
+    let detail = 1.0 - smoothstep(14.0, 40.0, distance);
+    let q = (floor(p * 16.0) + 0.5) / 16.0;
+    // It passes into the ordinary ice around it, further in some places than in others.
+    let face = select(select(q.xy, q.zy, abs(normal.x) > 0.5), q.xz, abs(normal.y) > 0.5);
+    let uneven = snow_noise(face / 9.0).r * 0.7 + snow_noise(face / 2.7).g * 0.3;
+    let gap = echo_gap(surface_data(cell), p - cell, normal);
+    let inside = mix(1.0, smoothstep(0.0, 0.62, gap + (0.5 - uneven) * 0.7 * smoothstep(0.0, 0.2, gap)), near) * (1.0 - snow);
+    let refracted = refract(-view, normal, 0.76);
+    let inward = refracted / max(-dot(refracted, normal), 0.35);
+    var veins = 0.0;
+    var milk = 0.0;
+    for (var i = 0u; i < 3u; i += 1u) {
+        let down = array<f32, 3>(0.06, 0.40, 1.0)[i];
+        let there = floor((q + inward * down) * 16.0) / 16.0;
+        let plane = select(select(there.xy, there.zy, abs(normal.x) > 0.5), there.xz, abs(normal.y) > 0.5);
+        // Longer along the grain of the ice than across it.
+        let along = vec2<f32>(plane.x + plane.y, (plane.y - plane.x) * 2.1) + f32(i) * 7.3;
+        veins = max(veins, echo_veins(along / 19.0, 0.030 + 0.022 * f32(i)) * array<f32, 3>(0.85, 0.50, 0.26)[i]);
+        milk += snow_noise(along / 47.0).g * 0.333;
+    }
+    // The sprite has the short scratches and the frozen ripples.
+    let scratch = smoothstep(0.22, 0.60, luma(input.albedo.rgb)) * 0.62;
+    let pale = max(veins, scratch) * detail;
+
+    let deep = base * vec3<f32>(0.20, 0.31, 0.60) * mix(0.65, 1.35, smoothstep(0.35, 0.65, milk));
+    var echo: Echo;
+    echo.color = mix(base, mix(deep, base * vec3<f32>(0.90, 1.05, 1.20), pale), inside * 0.94);
+    echo.glow = vec3<f32>(0.16, 0.62, 1.0) * echo_wave(q) * (0.10 + 0.90 * pale) * inside;
+    return echo;
 }

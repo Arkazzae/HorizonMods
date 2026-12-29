@@ -765,7 +765,7 @@ sprites = ["block/*amethyst*"]
 
 [[materials]]
 id = 2
-sprites = ["block/ice", "block/packed_ice", "block/blue_ice", "block/frosted_ice_*"]
+sprites = ["block/ice", "block/packed_ice", "block/blue_ice", "block/frosted_ice_*", "deepwild:block/ice_crystal_lamp"]
 
 [[materials]]
 id = 1
@@ -792,13 +792,8 @@ id = 19
 # Deepwild animates the whole plant. Keep the individual pieces attached.
 sprites = [
     "block/vine",
-    "deepwild:block/echo_leaf", "deepwild:block/echo_root",
-    "deepwild:block/echo_gold", "deepwild:block/echo_filament",
-    "deepwild:block/cryo_shell", "deepwild:block/cryo_strand",
-    "deepwild:block/fan_base", "deepwild:block/fan_edge", "deepwild:block/fan_top",
-    "deepwild:block/mimosa_leaf", "deepwild:block/seed",
-    "deepwild:block/winter_core", "deepwild:block/winter_leaves",
-    "deepwild:block/rime", "deepwild:block/stem", "deepwild:block/cap",
+    "deepwild:block/echo_blossom", "deepwild:block/echo_root", "deepwild:block/cryococoon", "deepwild:block/ice_fan",
+    "deepwild:block/frost_mimosa", "deepwild:block/winter_heart", "deepwild:block/rime",
 ]
 
 [[materials]]
@@ -837,11 +832,11 @@ sprites = ["block/sand", "block/red_sand"]
 
 [[materials]]
 id = 50
-sprites = ["deepwild:block/echo_ice"]
+sprites = ["deepwild:block/echo_ice", "deepwild:block/echo_ice_deep", "deepwild:block/echo_ice_ring"]
 
 [[materials]]
 id = 51
-sprites = ["deepwild:block/ice_crystal_lamp", "deepwild:block/ice_crystal_lamp_end"]
+sprites = ["deepwild:block/ice_crystal_lamp_core"]
 
 [[materials]]
 id = 52

@@ -43,8 +43,8 @@ def check_materials():
     for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
         manifest = tomllib.loads(text)
         rules = manifest["materials"]
-        for sprite, expected in (("echo_ice", 50), ("ice_crystal_lamp", 51),
-                                 ("ice_crystal_lamp_end", 51), ("ice_fern", 8),
+        for sprite, expected in (("echo_ice", 50), ("echo_ice_deep", 50), ("echo_ice_ring", 50), ("ice_crystal_lamp", 2),
+                                 ("ice_crystal_lamp_core", 51), ("ice_fern", 8),
                                  ("frost_moss", 8), ("frost_flower", 8)):
             assert next(r["id"] for r in rules if "deepwild:block/" + sprite in r["sprites"]) == expected
 
@@ -53,9 +53,8 @@ def check_materials():
             return next((r[key] for r in rules if any(
                 fnmatchcase(name, pattern) for pattern in r.get(patterns, []))), 0)
 
-        for tile in ("echo_leaf", "echo_root", "echo_gold", "echo_filament",
-                     "cryo_shell", "cryo_strand", "fan_base", "fan_edge", "fan_top",
-                     "mimosa_leaf", "seed", "winter_core", "winter_leaves", "rime", "stem", "cap"):
+        for tile in ("echo_blossom", "echo_root", "cryococoon", "ice_fan",
+                     "frost_mimosa", "winter_heart", "rime"):
             assert first(rules, "sprites", "deepwild:block/" + tile) == 19, tile
 
         # Horizon gives white light to a block without a colour here.

@@ -48,6 +48,21 @@ fn icicle_run(cell: vec3<i32>, dy: i32) -> u32 {
     return 7u;
 }
 
+// Ordinary ice across the twelve edges of a block, where a wall meets the floor, the ceiling or another wall. Four bits for
+// each pair of axes: x with y, y with z, z with x. Echo ice holds no lava, so the low bits of its word are free.
+fn ice_corners(cell: vec3<i32>) -> u32 {
+    var found = 0u;
+    for (var axis = 0u; axis < 3u; axis++) {
+        for (var i = 0u; i < 4u; i++) {
+            var step = vec3<i32>(0);
+            step[axis] = i32(i & 1u) * 2 - 1;
+            step[(axis + 1u) % 3u] = i32(i >> 1u) * 2 - 1;
+            if block_at(cell + step).material == M_ICE { found |= 1u << (axis * 4u + i); }
+        }
+    }
+    return found;
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let at = vec3<i32>(input.cell);
@@ -59,7 +74,7 @@ fn compute(input: ComputeInput) {
         lava = lava_surface(origin + pos, block.fluid_level);
     }
     let id = block.material;
-    // At most six grid reads per mineral block, independent of screen size.
+    // At most six grid reads per mineral block, and twelve more for echo ice, independent of screen size.
     // The low three seam bits face -XYZ, the next three face +XYZ.
     var surface = 0u;
     if id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_CALCITE {
@@ -88,7 +103,9 @@ fn compute(input: ComputeInput) {
     } else if id == M_ICICLE {
         surface = icicle_run(origin + pos, -1) | (icicle_run(origin + pos, 1) << 4u);
     }
-    surface_cells[surface_index(at)] = lava | (surface << 20u);
+    var low = lava;
+    if id == M_ECHO_ICE { low = ice_corners(origin + pos); }
+    surface_cells[surface_index(at)] = low | (surface << 20u);
     if stained(id) { atomicStore(&local_sources[GLASS_FLAG], 1u); }
     let weak = id == M_RED_TORCH;
     if !weak && id != M_ICE_LAMP && (id < M_LANTERN || id > M_TORCH) { return; }

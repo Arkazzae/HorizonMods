@@ -351,11 +351,17 @@ fn material(raw: MaterialInput) -> Surface {
     }
 
     var core = 0.0;
+    var wave = vec3<f32>(0.0);
     if input.material == M_ICICLE || input.material == M_ICE_CRYSTAL {
         albedo = ice_point(input.material, input.position, normal, input.tangent,
                            luma(input.albedo.rgb), floe_side(input, ice_sky));
     }
-    if input.material == M_ECHO_ICE || input.material == M_ICE_LAMP ||
+    if input.material == M_ECHO_ICE {
+        let echo = echo_ice(input, albedo, view, ice.snow, distance);
+        albedo = echo.color;
+        wave = echo.glow;
+    }
+    if input.material == M_ICE_LAMP ||
        (input.material == M_CALCITE && distance < 28.0 && levels.y < 0.5) {
         let mineral = mineral_ice(input, albedo, ice.snow, distance);
         albedo = mineral.rgb;
@@ -387,9 +393,6 @@ fn material(raw: MaterialInput) -> Surface {
         total += (total * 1.1 + climate[C_AMBIENT].rgb * 0.5) * climate[C_WATER_TINT].rgb * shimmer(at, normal, distance);
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
-    }
-    if input.material == M_ECHO_ICE && input.translucent {
-        alpha = mix(input.albedo.a, alpha, ice_sky);
     }
     if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
     var color = albedo * total;
@@ -454,9 +457,9 @@ fn material(raw: MaterialInput) -> Surface {
     var glow = vec3<f32>(0.0);
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
     if input.material == M_ICE_LAMP {
-        let facets = smoothstep(0.37, 0.75, luma(input.albedo.rgb));
+        let facets = smoothstep(0.40, 1.0, luma(input.albedo.rgb));
         let vein = mix(core, max(core, facets), climate[C_SURFACE].z);
-        glow = albedo * vein * strength * input.emission * 0.36;
+        glow = albedo * vein * strength * input.emission * 0.42;
     } else if input.material == M_ICE_CRYSTAL {
         glow = crystal_glint(albedo, input.emission);
     } else if id == M_CRYSTAL {
@@ -504,10 +507,16 @@ fn material(raw: MaterialInput) -> Surface {
         }
         color = vec3<f32>(0.0);
         glow = albedo * strength * 1.1;
+    } else if id == M_ICE {
+        // The ice around the light of a lamp only lets a little of it through.
+        glow = albedo * strength * input.emission * 0.05 + wave * strength * 0.10;
     } else if input.emission > 0.0 {
         // Lamps of the game and of ours: the brightest texels are the flame.
         let floor_level = select(0.42, 0.28, id == M_LAMP);
         glow = albedo * glow_mask(input, floor_level) * strength * input.emission;
+        // The frost plants of Deepwild have pale petals. Only the parts that their models light up shine, and those bring
+        // light of the sky into the darkest cave.
+        if input.material == M_VINE_STILL { glow *= smoothstep(0.2, 0.9, input.light.y); }
     }
 
     // A block that gives a lot of light would burn out to flat white and lose its pattern. Its brightness is held below

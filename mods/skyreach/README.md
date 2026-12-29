@@ -13,11 +13,14 @@ the length of each icicle, including those growing up from the floor.
 Small ice crystals stay dark at the base in shadow. Only their lightest
 tips have a glint of their own, including in ray-traced reflections.
 
-With [Deepwild](../deepwild), echo ice and ice crystal lamps share the
-ice shader. Veins blend into icy walls, with frost along the edges of
-nearby calcite underground. Crystal cores cast a cool light at level 11.
-The five harvestable plants use the foliage lighting with fixed roots
-so their parts stay together as they open.
+With [Deepwild](../deepwild), echo ice has a material of its own. Veins lie
+at three depths below its surface, and the edges fade into the ice next to
+it on walls, floors and ceilings. Now and then rings of light spread
+through it. **Less flashing** turns them off. The light in an ice crystal
+lamp glows cool at level 11 and the ice around it stays dark. Nearby calcite
+underground has frost along its edges. The five harvestable plants use the
+foliage lighting with fixed roots so their parts stay together as they
+open. Only their lit parts shine, such as the heart of a Winter Heart.
 
 Stoves and ovens from [Food & Festivities](../foodandfestivities) and
 fireplaces, string lights, trees and baubles from
@@ -31,10 +34,10 @@ The river of the Fern Gardens glows turquoise too, and stays clear along
 its banks.
 
 Inside Ice Caves, local lights fall off faster and the ice between
-crystal clusters stays dark blue. The transition follows the biome and
-the light from the sky, so daylight returns near an opening. Echo ice
-keeps its translucent veins. These effects work with and without ray
-tracing and leave the light levels used by the game unchanged.
+lamps stays dark blue. The transition follows the biome and
+the light from the sky, so daylight returns near an opening. These
+effects work with and without ray tracing and leave the light levels used
+by the game unchanged.
 
 Dry sand and red sand show fine grains and shallow wind ripples. The
 grains soften and darken near water and in exposed rain. The native mod
