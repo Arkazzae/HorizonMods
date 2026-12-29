@@ -2,6 +2,7 @@ use mod_api::*;
 use std::sync::OnceLock;
 
 mod block_timers;
+mod companions;
 mod diet;
 mod flask;
 mod garden;
@@ -29,7 +30,11 @@ struct FoodAndFestivities {
 
 #[mod_api::horizon_mod]
 impl Hooks for FoodAndFestivities {
-    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+    fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(host, ID);
+    }
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
+        companions::register(r, cx, ID);
         garden::register(r);
         journal::register(r);
         let mut heated = Vec::new();
@@ -98,6 +103,7 @@ impl Hooks for FoodAndFestivities {
         }
     }
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        companions::tick(h, ID);
         journal::tick(h);
     }
     fn client_level_unload(&self, _: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {

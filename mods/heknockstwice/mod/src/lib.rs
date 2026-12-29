@@ -1,4 +1,5 @@
 mod claws;
+mod companions;
 mod descent;
 mod escape;
 mod hunt;
@@ -18,7 +19,7 @@ struct HeKnocksTwice;
 
 #[mod_api::horizon_mod]
 impl Hooks for HeKnocksTwice {
-    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         realm::register(r);
         let _ = r.register_setting(SettingSpec::choice(
             "dread",
@@ -26,6 +27,7 @@ impl Hooks for HeKnocksTwice {
             ["full", "reduced", "off"].map(|v| format!("setting.heknockstwice.{v}")),
             0,
         ));
+        companions::register(r, cx, "heknockstwice");
     }
     fn level_load(&self, host: &mut dyn ServerHost, e: &mut LevelLoadEvent) {
         if realm::is_realm(e.dimension)
@@ -192,6 +194,7 @@ impl Hooks for HeKnocksTwice {
         suspended::fold::declare(event);
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(host, "heknockstwice");
         mob_models::load_clips(host);
         suspended::fold::load(host);
     }
@@ -209,6 +212,7 @@ impl Hooks for HeKnocksTwice {
         visions::tick(host);
         suspended::tick(host);
         mob_models::tracks::tick(host);
+        companions::tick(host, "heknockstwice");
     }
     fn movement_input(&self, host: &dyn ClientHost, event: &mut MovementInputEvent) {
         visions::hold(host, event);

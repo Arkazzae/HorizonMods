@@ -192,6 +192,10 @@ For mods that save settings to `config/<mod id>/client.toml`, close the game bef
 editing the file by hand. Choice numbers start at zero and colors use quoted hex
 values such as `"#f4efe2"`.
 
+Mods that add to each other list their companions under **Works with** on the
+same page. Hover over one to see what it adds and where to install it. A pop-up
+names missing companions once, soon after you join a world.
+
 - Open [Frost UI’s layout editor](web/index.html) locally or use [Studio](mods/frostui/README.md#live-java-preview) for a live Java preview. In either menu, **F9** reloads the layout and **F8** toggles the original screen.
 - Press **J** for the [food journal](mods/foodandfestivities#food-journal).
 - Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.

@@ -2,6 +2,7 @@ mod ground;
 mod layers;
 pub mod meals;
 mod wardrobe;
+pub use wardrobe::clothing_tooltip;
 
 use crate::exposure::{self, body::Body};
 use mod_api::{

@@ -28,3 +28,6 @@ __pycache__/
 
 # The raw catch from Angler that other mods' animals eat.
 /mods/*/mod/src/raw_fish.rs
+
+# Each mod with a companion embeds a copy of shared/companions.rs.
+/mods/*/mod/src/companions.rs

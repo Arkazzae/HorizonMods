@@ -4,6 +4,7 @@ use mod_api::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 mod client;
 mod common;
+mod companions;
 mod feel;
 mod gear;
 mod gear_models;
@@ -47,7 +48,8 @@ fn perspective() -> bool {
 struct Gadgets;
 #[mod_api::horizon_mod]
 impl Hooks for Gadgets {
-    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
+        companions::register(r, cx, "toysandgadgets");
         server::fx(r);
         let mut handlers = r.payload_handlers();
         let mut view = handlers.registrar("1");
@@ -80,6 +82,7 @@ impl Hooks for Gadgets {
         gear_models::declare(e)
     }
     fn client_setup(&self, h: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(h, "toysandgadgets");
         PERSPECTIVE.store(h.is_loaded("betterperspective"), Ordering::Relaxed);
         gear_models::load(h)
     }
@@ -132,7 +135,8 @@ impl Hooks for Gadgets {
         }
     }
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
-        hook::client_tick(h)
+        hook::client_tick(h);
+        companions::tick(h, "toysandgadgets")
     }
     fn level_tick_post(&self, h: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = h {

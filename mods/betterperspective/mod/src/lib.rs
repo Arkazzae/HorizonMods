@@ -6,6 +6,7 @@ mod body;
 mod camera;
 mod client_config;
 mod clips;
+mod companions;
 mod hands;
 mod kind;
 mod math;
@@ -46,7 +47,7 @@ static ATTACKING: AtomicBool = AtomicBool::new(false);
 struct Perspective;
 #[mod_api::horizon_mod]
 impl Hooks for Perspective {
-    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         camera::register(r);
         r.register_key_mapping(
             KeyRegistration::new("inspect", "key.keyboard.i")
@@ -56,6 +57,7 @@ impl Hooks for Perspective {
         for spec in settings() {
             let _ = r.register_setting(spec);
         }
+        companions::register(r, cx, ID);
     }
     fn setting_changed(&self, host: &mut dyn ClientHost, e: &mut SettingChangedEvent<'_>) {
         client_config::sync(host, e.mod_id, settings(), Some(e.key))
@@ -64,6 +66,7 @@ impl Hooks for Perspective {
         client_config::init(host, ID, settings);
         actor::tick(host, ATTACKING.swap(false, Relaxed));
         camera::tick(host);
+        companions::tick(host, ID);
     }
     fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
         camera::movement(host, e)
@@ -150,6 +153,7 @@ impl Hooks for Perspective {
         meals::declare(e)
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(host, ID);
         meals::reload(host)
     }
     fn client_resources_reloaded(

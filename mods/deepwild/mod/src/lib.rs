@@ -1,6 +1,7 @@
 //! Deepwild for Horizon 26.4.1.
 mod block_timers;
 mod claims;
+mod companions;
 mod echo;
 mod flora;
 mod garden;
@@ -32,7 +33,8 @@ struct Deepwild;
 
 #[mod_api::horizon_mod]
 impl Hooks for Deepwild {
-    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
+        companions::register(r, cx, ID);
         flora::register(r);
         garden::register(r);
         springs::register(r);
@@ -91,6 +93,7 @@ impl Hooks for Deepwild {
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         snatcher::swallow::setup();
+        companions::setup(host, ID);
         mob_models::load_clips(host)
     }
     fn client_resources_reloaded(
@@ -119,7 +122,8 @@ impl Hooks for Deepwild {
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         mob_models::client_tick(host);
-        snatcher::swallow::client_tick(host)
+        snatcher::swallow::client_tick(host);
+        companions::tick(host, ID)
     }
     fn register_gui_layers(&self, _: &RegistrationContext, e: &mut RegisterGuiLayersEvent<'_>) {
         snatcher::swallow::layers(e.layers)

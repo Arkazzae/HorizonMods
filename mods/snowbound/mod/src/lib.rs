@@ -1,4 +1,5 @@
 mod animals;
+mod companions;
 mod mob_models;
 mod models;
 mod nbt;
@@ -16,7 +17,8 @@ struct Snowbound;
 
 #[mod_api::horizon_mod]
 impl Hooks for Snowbound {
-    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
+        companions::register(registrar, cx, "snowbound");
         transport::register(registrar);
         animals::register(registrar);
     }
@@ -87,6 +89,7 @@ impl Hooks for Snowbound {
         Flow::Continue
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        companions::setup(host, "snowbound");
         mob_models::load_clips(host);
     }
     fn client_resources_reloaded(
@@ -118,6 +121,7 @@ impl Hooks for Snowbound {
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         transport::client_tick(host);
         mob_models::client_tick(host);
+        companions::tick(host, "snowbound");
     }
     fn render_frame_pre(&self, host: &mut dyn ClientHost, event: &mut RenderFramePreEvent) {
         transport::frame(host, event);

@@ -1,4 +1,5 @@
 mod client_config;
+mod companions;
 mod drifts;
 mod lod;
 mod pack;
@@ -38,10 +39,11 @@ fn settings() -> Vec<SettingSpec> {
 
 #[mod_api::horizon_mod]
 impl Hooks for Skyreach {
-    fn register(&self, registrar: &mut dyn Registrar, _: &RegistrationContext) {
+    fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
         for spec in settings() {
             let _ = registrar.register_setting(spec);
         }
+        companions::register(registrar, cx, "skyreach");
     }
 
     fn setting_changed(
@@ -62,6 +64,7 @@ impl Hooks for Skyreach {
 
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         snow::setup(host);
+        companions::setup(host, "skyreach");
         let read = |name: &str| {
             let id = Identifier::parse(&format!("skyreach:{name}")).ok()?;
             host.resource(PackType::ClientResources, &id)
@@ -84,6 +87,7 @@ impl Hooks for Skyreach {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         client_config::init(host, "skyreach", settings);
+        companions::tick(host, "skyreach");
         let session = host.client_session();
         if host.setting_bool("distant_land").unwrap_or(true)
             && let Some(level) = session.client_level()

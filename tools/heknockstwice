@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
+cp shared/companions.rs mods/heknockstwice/mod/src/
 case ${1:-pack} in
   test|pack) ;;
   *) echo "usage: tools/heknockstwice [test|pack]" >&2; exit 2 ;;

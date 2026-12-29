@@ -242,7 +242,7 @@ text('message.'+ns+'.hot','Hot • %s/4','Gorące • %s/4');
 text('message.'+ns+'.cool','Lukewarm • %s/4','Letnie • %s/4');
 text('itemGroup.'+ns+'.kitchen','Food & Festivities','Jedzenie i święta');
 json(d+'horizon/creative_tab/kitchen',{title:'itemGroup.'+ns+'.kitchen',icon:key('gingerbread_cookie'),items:tab});
-for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['fuel','Coal','Węgiel'],['need','Missing ingredients','Brak składników'],['full','No room in inventory','Brak miejsca'],['bag','Inventory','Ekwipunek'],['water','Water Bottle','Butelka wody'],['fire','Fire Resistance','Odporność na ogień']])
+for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['fuel','Coal','Węgiel'],['need','Missing ingredients','Brak składników'],['full','No room in inventory','Brak miejsca'],['bag','Inventory','Ekwipunek'],['water','Water Bottle','Butelka wody'],['fire','Fire Resistance','Odporność na ogień'],['angler','%s more fish with Angler','Dodatkowe ryby z modem Angler: %s']])
   text('container.'+ns+'.'+id,en,pl);
 text('key.categories.'+ns,'Food & Festivities','Jedzenie i święta');
 text('key.'+ns+'.journal','Open food journal','Otwórz dziennik smakosza');

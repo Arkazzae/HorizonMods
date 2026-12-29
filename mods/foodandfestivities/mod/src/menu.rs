@@ -237,12 +237,14 @@ impl MenuPart for Panel {
                 tip(RECIPES[index].output);
             }
         }
+        let mut extra = 0;
         for (i, ids) in r.slots.iter().enumerate() {
             let [x, y] = cell(i);
             if at(e.at, x, y + 20., 18., 18.) {
                 for id in *ids {
                     tip(id)
                 }
+                extra = ids.iter().filter(|id| id.starts_with("angler:")).count();
             }
         }
         if at(e.at, 100., 65., 28., 28.) {
@@ -251,6 +253,10 @@ impl MenuPart for Panel {
         if uses_heat(self.0) && at(e.at, 144., 65., 18., 18.) {
             tip("minecraft:coal");
             tip("minecraft:charcoal");
+        }
+        if extra > 0 && !host.is_loaded("angler") {
+            e.lines
+                .push(text(host, "angler").replace("%s", &extra.to_string()));
         }
     }
     fn menu_button_click(&self, host: &mut dyn ServerHost, e: &mut MenuButtonClickEvent<'_>) {

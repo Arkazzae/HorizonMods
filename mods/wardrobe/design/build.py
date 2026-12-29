@@ -86,6 +86,8 @@ def build():
         names = {f'item.wardrobe.{row["id"]}': row[lang] for row in rows}
         names.update({f'gui.wardrobe.{slot}': pair[index] for slot,pair in SLOTS.items()})
         names['itemGroup.wardrobe'] = ('Wardrobe', 'Garderoba')[index]
+        names['tooltip.wardrobe.weatherfront'] = (
+            'Keeps you warm with Weatherfront', 'Grzeje z modem Weatherfront')[index]
         assert all(names.values())
         save(ART, 'lang/' + lang, names)
     save(DATA, 'horizon/creative_tab/wardrobe', {

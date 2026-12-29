@@ -9,5 +9,7 @@
   "setting.weatherfront.physical_snow": "Host: fizyczny śnieg",
   "setting.weatherfront.physical_snow.tip": "W Twoich światach na odsłoniętym terenie powstają prawdziwe warstwy śniegu.",
   "setting.weatherfront.cold_damage": "Host: obrażenia od zimna",
-  "setting.weatherfront.cold_damage.tip": "Przemoczony gracz szybciej się wychładza. Przy zerowym cieple mróz odbiera zdrowie."
+  "setting.weatherfront.cold_damage.tip": "Przemoczony gracz szybciej się wychładza. Przy zerowym cieple mróz odbiera zdrowie.",
+  "tooltip.weatherfront.warmth": "%s%% mniejsza utrata ciepła",
+  "tooltip.weatherfront.water": "Zatrzymuje %s%% deszczu i śniegu"
 }
