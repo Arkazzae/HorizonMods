@@ -6,6 +6,7 @@ import {vanillaModels} from './food/export-vanilla.mjs';
 import {swatch} from './food/swatches.mjs';
 import {polarItems, polarTiles} from './food/polar.mjs';
 import './food/ferns.mjs';
+import './food/mushrooms.mjs';
 
 // Standalone art export. These designs do not register items or recipes.
 const layered = new Set([
@@ -29,7 +30,7 @@ function coordinates([x, , z, X, Y, Z, m], side, defaultUV) {
     h = defaultUV[3] - defaultUV[1];
   let u = Math.min(16 - w, Math.floor(end ? z : x)),
     v = defaultUV[1];
-  if (m === 'chowder' && top) {
+  if ((m === 'chowder' || m === 'forager') && top) {
     // Align the three pieces of broth so the ingredients cross their seams.
     u = x;
     v = z;
@@ -71,7 +72,7 @@ export function polarAssets() {
       firstperson_righthand: {rotation: [12, 20, -8], translation: [1, 3, 1], scale: [0.64, 0.64, 0.64]},
       thirdperson_righthand: {rotation: [30, 5, 0], translation: [0, 3, 1], scale: [0.55, 0.55, 0.55]},
     };
-    if (id === 'glacier_chowder') {
+    if (id === 'glacier_chowder' || id === 'foragers_soup') {
       model.display.firstperson_righthand = bowl;
       model.display.firstperson_lefthand = bowl;
     }

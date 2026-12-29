@@ -1,6 +1,6 @@
 # ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
-The native Horizon mod adds 37 foods and drinks, four kitchen stations,
+The native Horizon mod adds 40 foods and drinks, four kitchen stations,
 wooden plates, crops and a date palm. Install it on the host and each
 player's client. Open **Food & Festivities** in the creative
 inventory or craft the equipment in survival. Worlds made with the old
@@ -79,9 +79,13 @@ Angler fish in the chowder, pierogi and husky ration.
 | Fern Rolls | Table | 2 fern shoots, raw cod or salmon, wheat, wooden plate | Quiet steps for 2 min |
 | Snatcher Juice | Pot | Snatcher fruit, sugar, water bottle | Vine Snatchers ignore you for 2 min |
 | Stuffed Glowcap | Oven | 2 glowcaps, fern shoot, egg, wooden plate | Nearby mobs glow through walls for 10 s |
+| Forager's Soup | Pot | Chanterelle, oyster mushroom, lion's mane, carrot, bowl | Mold spores do nothing to you for 3 min |
+| Black Pasta | Pot | 2 inkcaps, 2 wheat, oyster mushroom, wooden plate | Ink in the face of whoever hits you, for 2 min |
+| Eggs with Chanterelles | Griddle | 2 eggs, 2 chanterelles, wooden plate | Very filling |
 
-The last three use ingredients from Deepwild's
-[Fern Gardens](../deepwild#fern-gardens).
+Fern Rolls, Snatcher Juice and Stuffed Glowcap use ingredients from
+Deepwild's [Fern Gardens](../deepwild#fern-gardens). The last three use the
+mushrooms of its [Mushroom Halls](../deepwild#mushroom-halls).
 
 Craft an Expedition Flask with an iron ingot above two copper ingots
 and leather beside the upper copper ingot. Combine the empty flask and
@@ -92,7 +96,7 @@ the flask. [Trailbound](../trailbound) accepts it in a cooking pack.
 
 [Weatherfront](../weatherfront) adds warmth for Glacier Chowder, cocoa
 (+25), borscht (+20), Fish Chowder (+30), fruit compote (+10) and Sulfur
-Tea (+40). All six go in the flask. After five minutes, or ten with
+Tea (+40). All six go in the flask. Forager's Soup (+25) doesn't. After five minutes, or ten with
 insulation, each sip delivers half the warmth. Mint candy costs 5 warmth.
 Plain pierogi slow cooling by 15% for three minutes. The most recent
 pierogi meal sets the bonus. Cooking warms the area for 30 seconds,

@@ -44,15 +44,22 @@ const ink = {
   H: '#ffc595',
   A: '#e1fbfe',
 };
-function art(id, diagram) {
+function art(id, diagram, palette = ink) {
   const rows = diagram
     .trim()
     .split('\n')
     .map((r) => r.trim());
-  if (rows.length > 16 || rows.some((r) => r.length > 16 || [...r].some((c) => c !== '.' && !ink[c])))
+  if (rows.length > 16 || rows.some((r) => r.length > 16 || [...r].some((c) => c !== '.' && !palette[c])))
     throw Error('check icon ' + id);
   const width = Math.max(...rows.map((r) => r.length));
-  polarItems[id] = {id, rows: rows.map((r) => r.padEnd(width, '.')), palette: ink};
+  polarItems[id] = {id, rows: rows.map((r) => r.padEnd(width, '.')), palette};
+}
+/** Adds dishes with a palette of their own: `arts` holds their icons and `parts` their models. */
+export function serve(palette, arts, parts) {
+  for (const [id, diagram] of Object.entries(arts)) {
+    art(id, diagram, palette);
+    polarItems[id].parts = parts[id];
+  }
 }
 art(
   'glacier_chowder',
@@ -214,7 +221,7 @@ art(
 `,
 );
 
-function pattern(name, pal, rows) {
+export function pattern(name, pal, rows) {
   const colors = pal.split(' ').map((v) => '#' + v);
   const line = rows.trim().split(/\s+/);
   const data = Array.from({length: 256}, (_, i) => {

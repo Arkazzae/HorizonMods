@@ -11,10 +11,13 @@ export const meals = {
   fern_rolls: ['Fern Rolls','Roladki z paproci','plate','pierog',7,8.4],
   snatcher_juice: ['Snatcher Juice','Sok z Pnączaka','mug','mug_tea',3,2.4],
   stuffed_cap: ['Stuffed Glowcap','Nadziewany kapelusz','plate','pierog',9,10.8],
+  foragers_soup: ["Forager's Soup",'Zupa grzybiarza','bowl','bowl_soup',9,10.8],
+  ink_pasta: ['Black Pasta','Czarny makaron','plate','pierog',8,9.6],
+  chanterelle_scramble: ['Eggs with Chanterelles','Jajecznica z kurkami','plate','pierog',11,13.2],
 };
 export const fillings=['glacier_chowder','hot_cocoa','borscht','burbot_soup','dried_fruit_compote','sulfur_tea'];
 export const foods=Object.entries(meals).map(([id,[,,style,part]])=>({
-  id,style,part,kind:style==='mug'||id==='glacier_chowder'?'drink':'eat',seconds:style==='plate'?2.4:1.6,
+  id,style,part,kind:style==='mug'||['glacier_chowder','foragers_soup'].includes(id)?'drink':'eat',seconds:style==='plate'?2.4:1.6,
 }));
 export const equipment={
   expedition_flask:['Expedition Flask','Termos wyprawowy'],
@@ -39,4 +42,7 @@ export function addPolarRecipes(add,loose){
   dish('fern_rolls','table',['deepwild:fern_shoot','deepwild:fern_shoot',fish,'wheat','wooden_plate']);
   dish('snatcher_juice','stove',['deepwild:snatcher_fruit','sugar','water_bottle']);
   dish('stuffed_cap','oven',['deepwild:glowcap','deepwild:glowcap','deepwild:fern_shoot','egg','wooden_plate']);
+  dish('foragers_soup','stove',['deepwild:chanterelle','deepwild:oyster_mushroom','deepwild:lions_mane','carrot','bowl']);
+  dish('ink_pasta','stove',['deepwild:inkcap','deepwild:inkcap','wheat','wheat','deepwild:oyster_mushroom','wooden_plate']);
+  dish('chanterelle_scramble','hotplate',['egg','egg','deepwild:chanterelle','deepwild:chanterelle','wooden_plate']);
 }

@@ -18,6 +18,7 @@ fn warmth(id: &str, hot: bool) -> Option<f32> {
     let points = match id {
         "hot_cocoa" => 25.,
         "borscht" => 20.,
+        "foragers_soup" => 25.,
         "burbot_soup" => 30.,
         "dried_fruit_compote" => 10.,
         "sulfur_tea" => 40.,

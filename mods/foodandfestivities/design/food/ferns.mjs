@@ -1,5 +1,5 @@
 import {artPalette} from './vanilla-art.mjs';
-import {polarItems} from './polar.mjs';
+import {serve} from './polar.mjs';
 import {shapes} from './shapes.mjs';
 
 // Dishes made from what Deepwild's Fern Gardens give. They join the polar dishes.
@@ -119,9 +119,4 @@ const parts = {
     }),
   ],
 };
-for (const [id, art] of Object.entries(arts)) {
-  const rows = art.trim().split('\n');
-  const width = Math.max(...rows.map((row) => row.length));
-  if (rows.some((row) => [...row].some((c) => c !== '.' && !ink[c]))) throw Error('check icon ' + id);
-  polarItems[id] = {id, rows: rows.map((row) => row.padEnd(width, '.')), palette: ink, parts: parts[id]};
-}
+serve(ink, arts, parts);
