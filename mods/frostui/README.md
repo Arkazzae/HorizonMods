@@ -110,6 +110,22 @@ hunger and inventory slots keep their game positions. Inventory blur uses
 Horizon’s background pass in survival and creative. It leaves chests,
 workstations and tooltips alone.
 
+## Achievements
+
+With another mod from HorizonMods that has [achievements](../../README.md#achievements),
+**Advancements** opens on one spruce with a branch for each mod. Every frame is
+an achievement. It turns gold when you earn it and the branch around it grows
+green, and a bar shows how far you are with one that takes several steps. A
+finished branch blossoms. Hover over a frame to read what it asks for. Secrets
+stay **???** until you find them out.
+
+![The spruce with the branches of Furniture & Decor, Food & Festivities, Trailbound and Angler](../../docs/frostui-achievements.webp)
+
+Scroll, drag, or press the arrow keys, **Page Up**, **Page Down**, **Home** and
+**End** to move along the tree. The button in the corner and **F8** switch
+between the spruce and the game's own tabs. Without Frost UI the same tree is
+one of those tabs.
+
 ## Layout and build
 
 The version 1 document contains `title`, `pause`, `hud` and optional

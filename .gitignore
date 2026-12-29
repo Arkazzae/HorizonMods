@@ -34,3 +34,8 @@ __pycache__/
 
 # Each mod with a companion embeds a copy of shared/companions.rs.
 /mods/*/mod/src/companions.rs
+
+# Achievements written by shared/achievements/write.mjs.
+/mods/*/mod/src/achievements.rs
+/mods/*/mod/data/*/advancement/
+/mods/*/mod/assets/*_achievements/

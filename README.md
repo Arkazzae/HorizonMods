@@ -4,7 +4,7 @@ Nineteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-28-a397cae`**.
 
-[Screenshots](#screenshots) · [Build from source](#build-from-source) · [Install](#install) · [Settings](#settings) · [Contribute](CONTRIBUTING.md)
+[Screenshots](#screenshots) · [Build from source](#build-from-source) · [Install](#install) · [Settings](#settings) · [Achievements](#achievements) · [Contribute](CONTRIBUTING.md)
 
 ## Client only
 
@@ -155,7 +155,7 @@ cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --r
 
 | Additional requirement | Where you need it |
 | --- | --- |
-| Node.js 24+ | Angler, Better Perspective, Deepwild, Food & Festivities, Friends & Foes, Frost UI, Furniture & Decor, Snowbound, Toys & Gadgets and Wardrobe |
+| Node.js 24+ | All mods except Essentials, Pulse, Sightline and Skyreach |
 | Python 3.9+ | Deepwild, Trailbound, Wardrobe, Furniture & Decor model archives, Angler model exports and selected Pulse tools |
 | Python 3.11+ and rsync | Skyreach. Its [shader tests](mods/skyreach#build-on-linux) also require `horizon-shader`. |
 | pkg-config and ALSA development headers | Voxtrail on Linux |
@@ -201,6 +201,19 @@ names missing companions once, soon after you join a world.
 - Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 - Press **H** for the [Voxtrail mixer](mods/voxtrail#controls). The host sets the [voice port](mods/voxtrail#voice-port) separately.
 - [Trailbound](mods/trailbound) stores chalk preferences in Horizon.
+
+## Achievements
+
+Every mod for host and players except [Pulse](mods/pulse) has achievements of its
+own. They hang from one tree named HorizonMods in the game's **Advancements**
+screen, with a branch for each mod in the world. A few need two mods and appear
+only with both. With [Frost UI](mods/frostui#achievements) the tree gets a screen
+of its own.
+
+![The spruce with the branches of Furniture & Decor, Food & Festivities, Trailbound and Angler](docs/frostui-achievements.webp)
+
+Add a mod to a world you already play and it looks back where it can: fish in
+the album, foods in the journal and clothes you wear count from the next login.
 
 ## Screenshots
 

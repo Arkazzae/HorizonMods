@@ -23,6 +23,11 @@ git config --local core.hooksPath .githooks
 When a mod gains something from another one, add the pair to `shared/companions.rs`
 in both languages. The game lists it under **Works with** and in the pop-up.
 
+`shared/achievements/catalog.mjs` lists the achievements of all mods in both
+languages. Every build writes the mod's share into its resources. Award one with
+`achievements::earn`, one step of it with `achievements::step`, or leave it to a
+trigger of the game with `when`.
+
 ## Before opening a PR
 
 - Edit the generator or its inputs. Check the mod's `.gitignore` for files
