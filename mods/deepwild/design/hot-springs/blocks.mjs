@@ -1,33 +1,13 @@
 // The ground of Hot Springs: travertine in layers, mats and films that show how hot the water is, and drips under a lip.
 // Every texture is 16 pixels wide and repeats without a seam.
-import { encodePng } from '../../../furnitureanddecor/design/lib/png.mjs';
-import { clamp, hash, ink, put, ramps } from '../../../../shared/mobs/rig.mjs';
+import { hash, ink, ramps } from '../../../../shared/mobs/rig.mjs';
+import { kit, swell } from '../kit.mjs';
 import { COMMON } from './palette.mjs';
 
 const assets = new URL('../../../../dist/hot-springs/assets/deepwild/', import.meta.url);
 const INK = ramps({ ...COMMON, mud: '3b322e 54483f 6d5f52 877868 a39581 beb29c', vent: '3a1710 b4501d ffb347' });
 
-/** The pixels of every tile, for the preview. */
-export const PIXELS = {};
-/** Draws a tile. `draw` gives an ink or null for the pixel (u, v), v down. */
-export function tile(name, draw) {
-  const px = Buffer.alloc(16 * 16 * 4);
-  for (let v = 0; v < 16; v++)
-    for (let u = 0; u < 16; u++) {
-      const c = draw(u, v);
-      if (c) px.writeUInt32BE(INK[c.ramp][clamp(c.step, 0, INK[c.ramp].length - 1)] * 256 + 255, (v * 16 + u) * 4);
-    }
-  PIXELS[name] = px;
-  put(assets, `textures/block/${name}.png`, encodePng(16, 16, px));
-}
-/** Smooth noise that repeats after 16 pixels, 0 to 1. `cells` is how many bumps fit in a tile. */
-export const swell = (u, v, seed, cells = 4) => {
-  const [x, y] = [(u * cells) / 16, (v * cells) / 16];
-  const [i, j] = [Math.floor(x), Math.floor(y)];
-  const at = (a, b) => hash((a + cells) % cells, (b + cells) % cells, seed);
-  const [s, t] = [x - i, y - j].map((f) => f * f * (3 - 2 * f));
-  return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t;
-};
+export const { PIXELS, tile, shape } = kit(assets, INK);
 
 /** A mat of small living things: wavy bands, and here and there a bubble. */
 const mat = (ramp, seed, low = 2) => (u, v) => {

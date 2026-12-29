@@ -148,7 +148,8 @@ fn chamber(kind: Kind, seed: u32) -> Plan {
             for y in 0..=2 {
                 let part = match (kind, z) {
                     (Kind::Heart, -6) if x != 1 || y == 1 => Echo,
-                    (Kind::Heart, -6 | -5) => Packed,
+                    (Kind::Heart, -6) => Blue,
+                    (Kind::Heart, -5) => Packed,
                     _ => Air,
                 };
                 plan.insert([x, y, z], part);

@@ -169,7 +169,7 @@ for (const [name, light] of Object.entries({ rust_film: 5, ochre_film: 6, algae_
     ambientocclusion: false,
     render_type: 'minecraft:cutout',
     textures: { all: tile(name), particle: tile(name) },
-    elements: [{ from: [0, 14.4, 0], to: [16, 14.4, 16], shade: false, light_emission: light, faces: { up: lie, down: lie } }],
+    elements: [{ from: [0, 14.4, 0], to: [16, 14.4, 16], shade_direction_override: 'up', light_emission: light, faces: { up: lie, down: lie } }],
   });
   model(name + '_item', { parent: 'minecraft:item/generated', textures: { layer0: tile(name) } });
   block(name, floating(light, [0, 13, 0, 16, 15, 16]), turned(name), { item: name + '_item' });

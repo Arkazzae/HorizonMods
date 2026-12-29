@@ -1,48 +1,12 @@
 // Three plants of Hot Springs as block models. One pixel is one sixteenth of a block.
-import { fromRows, hash, ink, put } from '../../../../shared/mobs/rig.mjs';
-import { tile } from './blocks.mjs';
+import { fromRows, hash, ink } from '../../../../shared/mobs/rig.mjs';
+import { around, box, card, on } from '../kit.mjs';
+import { shape, tile } from './blocks.mjs';
 
-const assets = new URL('../../../../dist/hot-springs/assets/deepwild/', import.meta.url);
-
-/** A picture on a tile: where it is, and what is drawn there. */
-const on = (parts) => (u, v) => {
-  for (const [x, y, w, h, draw] of parts) if (u >= x && v >= y && u < x + w && v < y + h) return draw(u - x, v - y, w, h);
-  return null;
-};
-/** A box with one window of the tile for its sides, its top and its bottom. `turn` is `[origin, { x, y, z }]`. */
-const box = (from, to, { side, up, down }, { turn, glow } = {}) => ({
-  from,
-  to,
-  ...(turn && { rotation: { origin: turn[0], ...{ x: 0, y: 0, z: 0 }, ...turn[1] } }),
-  ...(glow && { light_emission: glow, shade: false }),
-  faces: Object.fromEntries(
-    Object.entries({ up, down, north: side, south: side, west: side, east: side })
-      .filter(([, w]) => w)
-      .map(([name, [x, y, w, h]]) => [name, { uv: [x, y, x + w, y + h], texture: '#all' }]),
-  ),
-});
-/** An upright picture seen from both sides. */
-const card = ([x, y, z], [u, v, w, h], turn, glow) => ({
-  from: [x - w / 2, y, z],
-  to: [x + w / 2, y + h, z],
-  rotation: { origin: [x, y, z], x: 0, y: 0, z: 0, ...turn },
-  shade: false,
-  ...(glow && { light_emission: glow }),
-  faces: { south: { uv: [u, v, u + w, v + h], texture: '#all' }, north: { uv: [u + w, v, u, v + h], texture: '#all' } },
-});
-const shape = (name, picture, elements) => {
-  put(
-    assets,
-    `models/block/${name}.json`,
-    JSON.stringify({ ambientocclusion: false, textures: { particle: 'deepwild:block/' + picture, all: 'deepwild:block/' + picture }, elements }, null, 2) + '\n',
-  );
-  return elements;
-};
 const plant = (name, draw, elements) => {
   tile(name, draw);
   return shape(name, name, elements);
 };
-const around = (n, make, from = 0) => Array.from({ length: n }, (_, i) => make(from + (360 / n) * i, i)).flat();
 
 /* -------------------------------------------------- Whistling Horsetail */
 

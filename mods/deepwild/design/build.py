@@ -44,12 +44,19 @@ for name in NAMES:
     model = {'parent': 'minecraft:block/cube_all', 'textures': {'all': texture}}
     condition = {'type': 'minecraft:survives_explosion'}
     pools = None
+    looks = {'model': texture}
     assert (ART / 'textures/block' / (name + '.png')).is_file()
     if name == 'echo_ice':
-        model['render_type'] = 'minecraft:translucent'
+        # The grain runs the same way as in the ice of the game, so the tiles are never turned.
+        weights = {'': 4, '_deep': 4, '_ring': 1}
+        for look in weights:
+            assert (ART / f'textures/block/{name}{look}.png').is_file()
+            save(ART, f'models/block/{name}{look}', {**model, 'textures': {'all': texture + look}})
+        looks = [{'model': texture + look, 'weight': weight} for look, weight in weights.items()]
+        item = texture + '_ring'
         definition = {
             'template': 'minecraft:packed_ice',
-            'properties': {'requires_tool': True, 'hardness': 1.5, 'occludes': False},
+            'properties': {'requires_tool': True, 'hardness': 1.5},
             'components': {'minecraft:lore': [
                 {'translate': 'tip.deepwild.listen', 'color': 'gray', 'italic': False},
                 {'translate': 'tip.deepwild.silk', 'color': 'gray', 'italic': False}]}}
@@ -57,19 +64,23 @@ for name in NAMES:
             'minecraft:tool/can_silk_touch',
             {'type': 'minecraft:match_tool', 'predicate': {'items': '#minecraft:pickaxes'}}]}
     elif name == 'ice_crystal_lamp':
-        definition = {'template': 'minecraft:glowstone', 'properties': {'light': 11, 'hardness': 0.3}}
-        # The bright diagonal seams meet the crossed crystals on both ends.
-        assert (ART / 'textures/block/ice_crystal_lamp_end.png').is_file()
-        model = {'parent': 'minecraft:block/block',
-                 'textures': {'particle': texture, 'side': texture, 'end': texture + '_end'},
+        definition = {'template': 'minecraft:glowstone',
+                      'properties': {'light': 11, 'hardness': 0.3, 'occludes': False}}
+        # Ice around a light. Only the light shines, the ice is lit by the cave like the blocks beside it.
+        core = texture + '_core'
+        assert (ART / f'textures/block/{name}_core.png').is_file()
+
+        sides = ['north', 'south', 'west', 'east', 'up', 'down']
+        model = {'parent': 'minecraft:block/block', 'render_type': 'minecraft:cutout',
+                 'textures': {'particle': texture, 'frame': texture, 'core': core},
+                 # Skyreach knows a block by its first face, so the light comes first.
                  'elements': [
+                     # Right under the surface, so that the block looks solid from every side.
+                     {'from': [0.05] * 3, 'to': [15.95] * 3,
+                      'shade_direction_override': 'up', 'neoforge_data': {'block_light': 15},
+                      'faces': {side: {'texture': '#core', 'uv': [0, 0, 16, 16], 'cullface': side} for side in sides}},
                      {'from': [0, 0, 0], 'to': [16, 16, 16],
-                      'faces': {face: {'texture': '#side', 'cullface': face}
-                                for face in ['north', 'south', 'west', 'east']}},
-                     {'from': [0, 0, 0], 'to': [16, 16, 16],
-                      'shade': False, 'light_emission': 11,
-                      'faces': {face: {'texture': '#end', 'cullface': face}
-                                for face in ['up', 'down']}}]}
+                      'faces': {side: {'texture': '#frame', 'cullface': side} for side in sides}}]}
         pools = crystal_loot()
     else:
         definition = {
@@ -85,7 +96,7 @@ for name in NAMES:
         'type': 'minecraft:block', 'pools': pools or [
             {'rolls': 1, 'condition': condition, 'entries': [drop(block)]}]})
     save(ART, 'models/block/' + name, model)
-    save(ART, 'blockstates/' + name, {'variants': {'': {'model': texture}}})
+    save(ART, 'blockstates/' + name, {'variants': {'': looks}})
     save(ART, 'items/' + name, {'model': {'type': 'minecraft:model', 'model': item}})
 
 flora.build(save, DATA, ART, drop)

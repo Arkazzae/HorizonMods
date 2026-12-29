@@ -59,6 +59,11 @@ fn bounded_connected_and_reproducible() {
         viable += 1;
         let mut written = HashSet::new();
         let mut veins: Vec<Vec<Pos>> = vec![];
+        let echo: HashSet<Pos> = edits
+            .iter()
+            .filter(|(_, kind)| *kind == Addition::Echo)
+            .map(|(pos, _)| *pos)
+            .collect();
         for (pos, kind) in edits {
             assert!(written.insert(pos));
             assert!(room.allowed(pos));
@@ -74,6 +79,11 @@ fn bounded_connected_and_reproducible() {
                     assert_eq!(pos[1], 1);
                     veins.push(vec![pos]);
                 }
+            } else if kind == Addition::Rim {
+                assert_eq!(room.tile(pos), Tile::Ice);
+                assert_eq!(room.tile(shift(pos, NORTH, -1)), Tile::Air);
+                let next = [[1, 0, 0], [-1, 0, 0], UP, [0, -1, 0]];
+                assert!(next.iter().any(|&side| echo.contains(&shift(pos, side, 1))));
             } else {
                 assert_eq!(room.tile(pos), Tile::Air);
                 assert!(floor(&mut room, pos));

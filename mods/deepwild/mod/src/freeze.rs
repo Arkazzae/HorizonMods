@@ -30,6 +30,7 @@ enum Tile {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Addition {
     Echo,
+    Rim,
     Moss,
     Flower,
 }
@@ -150,6 +151,24 @@ fn vein(site: &mut impl Site, feet: Pos, inward: Pos, count: usize, flip: i32) -
     result
 }
 
+// Blue ice around a vein, so that packed ice darkens step by step. It only
+// replaces ice of the same wall, and the wall keeps its shape.
+fn rim(site: &mut impl Site, vein: &[Pos], inward: Pos, plan: &mut Vec<(Pos, Addition)>) {
+    let along = [inward[2], 0, -inward[0]];
+    for &pos in vein {
+        for (axis, step) in [(UP, 1), (UP, -1), (along, 1), (along, -1)] {
+            let p = shift(pos, axis, step);
+            if !plan.iter().any(|(q, _)| *q == p)
+                && site.allowed(p)
+                && site.tile(p) == Tile::Ice
+                && site.tile(shift(p, inward, -1)) == Tile::Air
+            {
+                plan.push((p, Addition::Rim));
+            }
+        }
+    }
+}
+
 fn decorate(
     site: &mut impl Site,
     feet: Pos,
@@ -224,11 +243,17 @@ fn survey(site: &mut impl Site, corner: Pos, seed: u32) -> Vec<(Pos, Addition)> 
                         MIN_SIZE + (seed as usize / 8 + step as usize) % (MAX_SIZE - MIN_SIZE + 1);
                     let patch = vein(site, feet, inward, size, flip);
                     if patch.len() < MIN_SIZE
-                        || patch.iter().any(|p| plan.iter().any(|(q, _)| p == q))
+                        || patch.iter().any(|p| {
+                            plan.iter()
+                                .any(|(q, part)| p == q && *part != Addition::Rim)
+                        })
                     {
                         continue;
                     }
-                    plan.extend(patch.into_iter().map(|pos| (pos, Addition::Echo)));
+                    // A vein may take over the rim of another one.
+                    plan.retain(|(p, _)| !patch.contains(p));
+                    plan.extend(patch.iter().map(|&pos| (pos, Addition::Echo)));
+                    rim(site, &patch, inward, &mut plan);
                     decorate(site, feet, inward, flip, &mut plan);
                     centers.push(feet);
                     if centers.len() == limit as usize {
@@ -278,11 +303,13 @@ impl FeatureType for DeepFreeze {
             return Ok(false);
         }
         let ice = context.state(self.ice);
+        let blue = context.state(self.blue);
         let moss = context.state(self.moss);
         let flower = context.state(self.flower);
         for (pos, addition) in plan {
             let state = match addition {
                 Addition::Echo => ice,
+                Addition::Rim => blue,
                 Addition::Moss => moss,
                 Addition::Flower => flower,
             };

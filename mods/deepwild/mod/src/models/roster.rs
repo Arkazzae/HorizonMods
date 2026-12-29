@@ -55,7 +55,7 @@ fn mobs_have_the_clips_they_ask_for() {
     let needs: [(&str, &[&str]); 3] = [
         (
             crate::lurker::ID,
-            &["idle", "hide", "reveal", "attack", "walk"],
+            &["idle", "hide", "reveal", "land", "attack", "walk", "die"],
         ),
         (
             crate::snail::ID,

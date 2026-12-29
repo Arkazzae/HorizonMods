@@ -140,11 +140,16 @@ fn initialize_skin(look: &mut mob_models::Look, ceiling: Option<&str>) {
     }
 }
 
-fn pose(look: &mut mob_models::Look, clip: &str, now: i64) {
+/// `whole` is false while the shell grows back: the crystals on it are gone.
+fn pose(look: &mut mob_models::Look, clip: &str, whole: bool, now: i64) {
     let hidden = clip == "hide";
     look.still = hidden.then_some(0.);
-    // The only optional part is the pair of eyes, visible by default.
-    look.wears = hidden.then(Vec::new);
+    // The eyes and the crystals are optional and show by default. Neither may show under a roof.
+    look.wears = match (hidden, whole) {
+        (true, _) => Some(vec![]),
+        (false, false) => Some(vec!["eyes".into()]),
+        (false, true) => None,
+    };
     if look.clip != clip {
         look.clip = clip.into();
         look.since = now;
@@ -152,7 +157,7 @@ fn pose(look: &mut mob_models::Look, clip: &str, now: i64) {
 }
 
 fn animate(h: &mut dyn ServerHost, e: EntityRef, clip: &str, now: i64) {
-    let _ = mob_models::look(h, e, |look| pose(look, clip, now));
+    let _ = mob_models::look(h, e, |look| pose(look, clip, true, now));
 }
 fn ice(h: &dyn ServerHost, count: u32) -> Option<ItemStack> {
     ItemStack::new(
@@ -229,7 +234,8 @@ fn step(
             e.set_no_gravity(h, hanging);
             let _ = mob_models::look(h, e, |look| {
                 initialize_skin(look, ceiling);
-                pose(look, if hanging { "hide" } else { "" }, now);
+                let clip = if hanging { "hide" } else { "" };
+                pose(look, clip, deadline.is_none(), now);
             });
             if hanging {
                 Hang
@@ -255,6 +261,10 @@ fn step(
             }
         }
         Fall { cracked } => {
+            // A snowball also pushes. It has to fall straight to hit the dripstone below.
+            if cracked && let Some([_, down, _]) = e.velocity(h) {
+                e.set_velocity(h, [0., down, 0.]);
+            }
             if cracked
                 && [y, y - 1].iter().any(|&v| {
                     block(h, l, [x, v, z]).as_deref() == Some("minecraft:pointed_dripstone")
@@ -266,10 +276,11 @@ fn step(
                     let _ = l.spawn_item(h, at[0], at[1] + 0.25, at[2], stack, 5);
                 }
                 e.set_velocity(h, [0.25, 0.45, 0.25]);
-                animate(h, e, "", now);
+                let _ = mob_models::look(h, e, |look| pose(look, "", false, now));
                 Regrow(until)
             } else if e.on_ground(h) == Some(true) || e.is_in_water(h) == Some(true) {
                 e.play_sound(h, "deepwild:entity.icicle_lurker.land", 1., 1.);
+                animate(h, e, "land", now);
                 Recover(now + 5)
             } else {
                 state
@@ -435,20 +446,28 @@ mod tests {
     }
 
     #[test]
-    fn only_eyes_and_pose_change_during_an_ambush() {
+    fn the_shell_keeps_its_colour_during_an_ambush() {
         let model = crate::models::MODELS[0];
-        let eyes = model.bone("eyes").unwrap();
-        assert!(model.shown(model.default_options())[eyes]);
-        assert!(!model.shown(0)[eyes]);
+        let shown = |look: &mob_models::Look, bone: &str| {
+            let bits = look.wears.as_ref().map_or(model.default_options(), |wears| {
+                wears.iter().filter_map(|w| model.option(w)).sum()
+            });
+            model.shown(bits)[model.bone(bone).unwrap()]
+        };
         for &skin in model.skins {
             let mut look = mob_models::Look::default();
             initialize_skin(&mut look, Some(skin));
-            for clip in ["hide", "reveal", "", "attack", "hide"] {
-                pose(&mut look, clip, 10);
+            for clip in ["hide", "reveal", "land", "", "attack", "hide"] {
+                pose(&mut look, clip, true, 10);
                 assert_eq!(look.skin, skin);
-                assert_eq!(look.wears, (clip == "hide").then(Vec::new));
                 assert_eq!(look.still, (clip == "hide").then_some(0.));
+                for bone in ["eye_l", "eye_r", "crown", "tall"] {
+                    assert_eq!(shown(&look, bone), clip != "hide", "{bone} in {clip}");
+                }
             }
+            // Dripstone broke the shell: only the crystals are missing.
+            pose(&mut look, "", false, 10);
+            assert!(shown(&look, "eye_l") && !shown(&look, "tall"));
             // Reloading on the ground or under another block keeps the saved skin.
             for ceiling in [None, Some("blue"), Some("echo"), Some("packed")] {
                 initialize_skin(&mut look, ceiling);

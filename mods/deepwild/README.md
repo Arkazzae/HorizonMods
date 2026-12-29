@@ -7,38 +7,39 @@ warm caves under snowy land, with a geyser below a chimney that is open to
 the sky. Install Deepwild on the **host and all players**. It works on its own. Explore new terrain to
 see the changes.
 
-![A Frost Garden lit by crystal clusters](../../docs/deepwild.webp)
+![A Frost Garden lit by lamps in the ice](../../docs/deepwild.webp)
 
 ## Follow the ice
 
 Wide passages curve through the glacier, split into smaller tunnels and
 open into existing caves. Deeper down, the roof rises and the walls close
-in. Look for crystals hanging from an icy ceiling or tap a dark vein to
-listen for a passage behind it.
+in. Look for lights in an icy ceiling or tap a dark vein to listen for a
+passage behind it.
 
-![A winding ice tunnel descending near a vein of gold](../../docs/deepwild-tunnels.webp)
+![An ice tunnel with two lamps in the ceiling, near a vein of gold](../../docs/deepwild-tunnels.webp)
 
 - **Frost Garden** has a path between banks of ice ferns. Follow the
   steps beneath the arch to collect ferns, frost moss and frost flowers.
   Plant them on packed ice, blue ice, echo ice or calcite.
 - **Glacier Heart** hides behind a two-block seal. Tap the echo ice,
-  then dig through it and the packed ice behind it to reach a crystal
-  formation above a stepped basin.
+  then dig through it and the packed ice behind it to reach a cluster of
+  lamps above a stepped basin.
 - **Ice Rift** has a narrow ridge of blue ice spanning a deep crack.
   If you slip, climb the ledges on the entrance side.
 
 | Glacier Heart | Ice Rift |
 | --- | --- |
-| ![A pendant of luminous ice over a basin](../../docs/deepwild-heart.webp) | ![The narrow ice bridge and crystal-lined fissure](../../docs/deepwild-rift.webp) |
+| ![A cluster of lamps over a basin with a Winter Heart](../../docs/deepwild-heart.webp) | ![The narrow ice bridge and a fissure lined with icicles](../../docs/deepwild-rift.webp) |
 
 ## Ice Crystal Lamp
 
-Small clusters also grow on the ceilings of ordinary Ice Caves. Each lamp
-emits light level 11. Break it for 2–4 vanilla ice crystals. Fortune improves
-the yield up to four. Silk Touch gives the whole block. Four ice crystals
-in a 2 × 2 square make one lamp.
+A block of ice with a white light inside. Small clusters also grow on the
+ceilings of ordinary Ice Caves. Each lamp emits light level 11. Break it
+for 2–4 vanilla ice crystals. Fortune improves the yield up to four. Silk
+Touch gives the whole block. Four ice crystals in a 2 × 2 square make one
+lamp.
 
-![A lamp cluster with hanging vanilla crystals](../../docs/deepwild-lamp.webp)
+![Three lamps in an icy ceiling with vanilla crystals hanging from them](../../docs/deepwild-lamp.webp)
 
 ## Listen through a wall
 
@@ -77,7 +78,8 @@ biome. Existing vanilla caves, canyons and structures remain enabled.
 
 Later, during vegetation placement, Deepwild checks for accessible ice
 walls and dry cave mouths. A chunk can receive up to three veins of 6–14
-echo ice blocks. These veins report existing caves or water. A vein can
+echo ice blocks. The ice around a vein turns into blue ice, so the wall
+darkens in steps. These veins report existing caves or water. A vein can
 give a dull knock.
 
 The generator looks for a chamber entrance between Y −48 and 31. It
@@ -103,21 +105,24 @@ can hang over the deeper part of the cut.
 
 ## Appearance
 
-[Skyreach](../skyreach) is optional. Its ice shader keeps the dark pattern
-of echo ice and the bright facets of ice crystal lamps visible under
-reflections, cracks and snow. Bands of colour cross neighbouring blocks.
-The veins fade into the surrounding ice and only the crystal cores glow.
+Echo ice has the hue and the diagonal grain of ordinary ice, one step
+darker than blue ice. A few blocks show frozen sound waves. You can't see
+through it, so a wall of it hides what is behind. The lamp is a clear
+block of ice around a white light.
+
+[Skyreach](../skyreach) is optional. It gives echo ice depth, with veins at
+different distances below the surface. Now and then a wave of light runs
+through it. The edges fade into the ice next to it, also on the floor and
+the ceiling. Only the light in the middle of a lamp glows.
 Vanilla icicles and ice crystals share the colour of the ice at their
 base. Long icicles gradually lighten all the way to the tip.
 
 ![Vanilla icicles hanging from the ice beside a patch of calcite](../../docs/deepwild-icicles.webp)
 
-The lamp uses two 16 × 16 textures. Pale veins on its top and bottom
-line up with the crystals growing from those faces. The indexed tiles in
-`design/ice.mjs` share blue shadows across the cave plants and translucent
-echo ice. Broken diagonal highlights cross the smoky blue grain. The
-texture has no outline, so adjacent blocks form a continuous vein.
-Echo Blossom has teal leaves with frosted tips and amber stamens.
+`design/deep-freeze/ice.mjs` draws the tiles of echo ice and the lamp,
+`plants.mjs` the five plants below and `lurker.mjs` the Icicle Lurker.
+They share the blue shades in `palette.mjs`. Echo Blossom has teal leaves
+with frosted tips and amber stamens.
 The original ground plants use
 artwork from [Arkazzae/merrychristmascraft](https://github.com/Arkazzae/merrychristmascraft).
 Frost moss and flowers mix 38% of the vanilla ice crystal palette into
@@ -135,7 +140,7 @@ kitchen recipes. All five plants also work with Deepwild alone.
 | Echo Blossom | Tap the adjacent Echo Ice in a Frost Garden. A hollow reply opens the flower and sends gold particles towards the pocket. Collect a stamen and pollen. Hold the flower near an echo bat to lure it. |
 | Cryococoon | Break the hanging pod in a cleft for three spores. Gold particles trace the longest straight air passage nearby, up to ten blocks. |
 | Ice Fan | Step onto the low ledge in an Ice Rift to unfold the upper shelf. Pick the rim while open. Breaking the fan yields an insulating plate. |
-| Frost Mimosa | Approach at walking speed in the Frost Garden and collect seeds. Sneak to keep the leaves closed. |
+| Frost Mimosa | Walk up to it in the Frost Garden. The leaves fold and leave the seeds open to pick. They stay spread if you sneak. |
 | Winter Heart | In the Glacier Heart basin, touch the bud to freeze nearby water sources below it. Touch it again for a petal. Break the bud to move it. |
 
 In [Angler](../angler), put spores, seeds or pollen in the off hand when
@@ -145,26 +150,27 @@ weight. Dark cave water also has a rare Cryococoon Larva for the album.
 
 ## Icicle Lurker
 
-![A dark Icicle Lurker on the bridge with its eyes open and a lantern reflected in the ice](../../docs/deepwild-ambush.webp)
+![A dark Icicle Lurker with amber eyes on the ice bridge, next to an open Echo Blossom and a lantern reflected in the ice](../../docs/deepwild-ambush.webp)
 
 *Ambush on the bridge.* We staged the encounter in a generated Ice Rift
 near (2008, −17, 584) on seed `318692349366415`. The screenshot uses
 [Skyreach](../skyreach) with ray tracing, 10% brightness and no night vision.
 
-Listen for a drip every three seconds. A hanging lurker stays still with
-its eyes hidden. Its shell color is set once at spawn. Echo Ice gives
+Listen for a drip every three seconds. A hanging lurker folds up into a
+large icicle and stays still with its eyes hidden. Its shell color is set once at spawn. Echo Ice gives
 the dark variant, blue ice gives the blue one, and regular ice, packed
 ice or a crystal lamp give the standard variant. A lurker spawned on
 the ground also gets the standard shell. It keeps its color through
 attacks, shell regrowth and world reloads.
 
 Sneak to pass quietly. When the lurker sees a player walking underneath,
-it drops, opens its glowing eyes and unfolds its legs.
+it drops, opens its glowing eyes and lands on its legs.
 After landing it stalks the player and telegraphs a stab
 that freezes and slows its target. Back away before the legs strike.
 
-A snowball dislodges a hanging lurker. If it hits pointed dripstone it
-sheds two or three ice blocks and retreats. After 30 seconds it can
+A snowball knocks a hanging lurker straight down. If it hits pointed
+dripstone, the shell breaks. The lurker loses the crystals on its back and
+two or three ice blocks, and retreats. After 30 seconds it can
 regrow its shell and return to a low ice ceiling in darkness. Killing
 one drops one ice block.
 
@@ -314,10 +320,10 @@ at 2880 × 1800. Only the cleft interior uses Night Vision.
 | Location | Coordinates | What to check |
 | --- | --- | --- |
 | Frost Garden | `1966.4 14.15 712` | Look west and slightly up for the Echo Blossom and Frost Mimosa. |
-| Tunnel | `1991.8 -18.95 654.9` | Look south toward the hanging crystals and gold. |
+| Tunnel | `1991.8 -18.95 654.9` | Look south toward the lamps and the gold. |
 | Glacier Heart | `1864.5 -15 639.75` | Face north, switch to Creative and tap the dark block at `1864 -14 638`. |
 | Ice Rift | `2008.5 -16 589.1` | Look north over the gap, then descend below the ice ridge. |
-| Ceiling cluster | `2004 5 681` | An ice crystal lamp anchors the cluster. |
+| Ceiling cluster | `2004 5 681` | Lamps in the ceiling with crystals below them. |
 | Icicles | `1946.25 -7.08 563.6` | Look east and slightly up at the ice above the ravine. |
 | Ice cleft | `2021.5 -14.88 639.75` | Look north towards the dry ledge at `2021 -15 636`. Follow the crack down two steps. |
 

@@ -198,13 +198,13 @@ for (const [fire, cookingtime] of [['campfire_cooking', 600], ['smoking', 100], 
 
 /* ------------------------------------------------------------ spawn eggs */
 
-// Both take the shape of the Icicle Lurker's egg. In turn: rim, shell, light and spots.
+// Both recolour the plain egg in egg.png. In turn: rim, shell, light and spots.
 const EGG = ['#455b66', '#a5d9f2', '#d3ffff', '#2d6f9f'];
 const EGGS = {
   vine_snatcher: ['#101a0e', '#22381a', '#30501f', '#b9508f'],
   moss_snail: ['#2b4636', '#6fa77c', '#9fd0a0', '#2a8f8c'],
 };
-const shape = decodePng(readFileSync(new URL('textures/item/icicle_lurker_spawn_egg.png', assets)));
+const shape = decodePng(readFileSync(new URL('egg.png', import.meta.url)));
 for (const [mob, colors] of Object.entries(EGGS)) {
   const pixels = Array.from({ length: 256 }, (_, i) => {
     const color = shape.at(i % 16, i >> 4);
