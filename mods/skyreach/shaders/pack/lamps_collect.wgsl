@@ -106,9 +106,12 @@ fn compute(input: ComputeInput) {
     var low = lava;
     if id == M_ECHO_ICE { low = ice_corners(origin + pos); }
     surface_cells[surface_index(at)] = low | (surface << 20u);
+    if id == M_BROOD_SINEW {
+        atomicMax(&local_sources[NEST_CELL], u32(at.x | (at.y << 7u) | (at.z << 14u)) + 1u);
+    }
     if stained(id) { atomicStore(&local_sources[GLASS_FLAG], 1u); }
     let weak = id == M_RED_TORCH;
-    if !weak && id != M_ICE_LAMP && (id < M_LANTERN || id > M_TORCH) { return; }
+    if !weak && id != M_ICE_LAMP && id != M_GLAND && (id < M_LANTERN || id > M_TORCH) { return; }
     // A redstone torch's radial falloff extends beyond its vanilla level.
     let range = select(i32(local_reach(id)), 9, weak);
     let offset = select(0u, BIN_LIMIT, weak);
@@ -116,8 +119,8 @@ fn compute(input: ComputeInput) {
     let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));
     let last = min((pos + range) / 8, vec3<i32>(4));
     // Only two type bits fit below the distance key. Both cyan lights share
-    // a slot code. The receiver reads the exact material at the source.
-    let slot_id = select(id, M_SEA_LANTERN, id == M_ICE_LAMP);
+    // a slot code, and so do lanterns and glands. The receiver reads the exact material at the source.
+    let slot_id = select(select(id, M_SEA_LANTERN, id == M_ICE_LAMP), M_LANTERN, id == M_GLAND);
     let key = u32(at.x | (at.y << 7u) | (at.z << 14u)) | (select(slot_id - M_LANTERN, 0u, weak) << 21u);
     for (var y = first.y; y <= last.y; y++) {
         for (var z = first.z; z <= last.z; z++) {

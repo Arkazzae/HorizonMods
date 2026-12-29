@@ -28,11 +28,11 @@ reach = 64
 
 [[before_world]]
 file = "climate.wgsl"
-files = ["palette.wgsl", "climate_layout.wgsl", "lamp_grid.wgsl", "fall_grid.wgsl"]
+files = ["palette.wgsl", "climate_layout.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
 reads = ["lamp_source_previous"]
-writes = ["climate", "lamp_seen", "showers"]
+writes = ["climate", "lamp_seen", "showers", "local_sources"]
 
 # Clouds are worked out before the world draws: once for the picture and once as a map of the sky for reflections.
 [[resource]]
@@ -96,8 +96,9 @@ sun_path_rotation = 0.0
 
 [[resource]]
 name = "local_sources"
-# 125 bins of 32 regular lights and eight redstone torches, then the glass flag.
-buffer = 20004
+# 125 bins of 32 regular lights and eight redstone torches, then the glass flag, eight free words and the sinew of a
+# brood nest.
+buffer = 20040
 element = "atomic<u32>"
 keep = "world"
 
@@ -117,7 +118,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
-dispatch = [5001, 1, 1]
+dispatch = [5010, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 
@@ -140,7 +141,7 @@ writes = ["local_sources", "local_light"]
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl"]
 reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers"]
 
 [vertex]
@@ -154,6 +155,10 @@ biomes = ["minecraft:ice_caves"]
 [[biomes]]
 key = 2
 biomes = ["deepwild:mushroom_halls"]
+
+[[biomes]]
+key = 3
+biomes = ["deepwild:brood_warrens"]
 
 [entity]
 file = "entity.wgsl"
@@ -875,6 +880,36 @@ sprites = ["deepwild:block/mold_head"]
 id = 59
 sprites = ["deepwild:block/glowcap_gills"]
 
+# The Brood Warrens: flesh, the sinews that only hang over the mother, veins, acid, the glands that light the nest, and
+# small things that let light past them.
+[[materials]]
+id = 68
+sprites = ["deepwild:block/brood_flesh", "deepwild:block/brood_bumps", "deepwild:block/gizzard_stone", "deepwild:block/slime"]
+
+[[materials]]
+id = 69
+sprites = ["deepwild:block/brood_sinew"]
+
+[[materials]]
+id = 70
+sprites = ["deepwild:block/brood_flesh_vein"]
+
+[[materials]]
+id = 71
+sprites = ["deepwild:block/acid_still", "deepwild:block/acid_flow"]
+
+[[materials]]
+id = 72
+sprites = ["deepwild:block/acid_gland"]
+
+[[materials]]
+id = 73
+sprites = ["deepwild:block/brood_egg", "deepwild:block/brood_fringe", "deepwild:block/feelers", "deepwild:block/cocoon"]
+
+[[materials]]
+id = 74
+sprites = ["deepwild:block/chitin*"]
+
 [[materials]]
 id = 22
 sprites = ["block/glass", "block/glass_pane_top"]
@@ -1084,3 +1119,8 @@ blocks = ["deepwild:glowcaps", "deepwild:glowcap_block", "deepwild:glowcap_gills
 [[lights]]
 color = [1.0, 0.83, 0.46]
 blocks = ["deepwild:chanterelle", "deepwild:chanterelle_block"]
+
+# Paler than acid is, so that the violet flesh around it stays violet.
+[[lights]]
+color = [0.94, 1.0, 0.72]
+blocks = ["deepwild:acid", "deepwild:acid_gland", "deepwild:brood_*"]

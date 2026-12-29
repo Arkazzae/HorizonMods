@@ -19,6 +19,21 @@ fn nearest_lamps() {
     }
 }
 
+// The sinews hang over the brood mother and nowhere else. Keep the first one that was found while it is the same nest,
+// so that the beat doesn't jump as others come into reach.
+fn nearest_nest() {
+    let found = atomicLoad(&local_sources[NEST_CELL]);
+    if found > 0u {
+        let place = climate[C_NEST_FROM].xyz + vec3<f32>(source_cell(found - 1u)) + 0.5;
+        let known = climate[C_NEST];
+        if known.w < 0.5 || distance(place, known.xyz) > 48.0 { climate[C_NEST] = vec4<f32>(place, 1.0); }
+    } else if frame.reset_reasons != 0u || distance(climate[C_NEST].xyz, frame.camera_position) > 160.0 {
+        climate[C_NEST] = vec4<f32>(0.0);
+    }
+    let inside = select(0.0, 1.0, frame.dimension == 0 && frame.biome_key == 3u);
+    climate[C_NEST_FROM] = vec4<f32>(local_corner(), mix(climate[C_NEST_FROM].w, inside, select(ease(0.45), 1.0, frame.reset_reasons != 0u)));
+}
+
 fn ease(half_life: f32) -> f32 {
     return 1.0 - exp2(-frame.delta_time / half_life);
 }
@@ -55,6 +70,7 @@ fn cloud_history() {
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
+    nearest_nest();
     let h = heavens();
     let p = palette(h);
 

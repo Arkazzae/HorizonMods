@@ -11,7 +11,7 @@ fn occupancy(block: GridBlock) -> u32 {
     let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_LEAVES || id == M_PLANT ||
         id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PLANT_TOP || id == M_VINE_STILL ||
         id == M_LANTERN || id == M_SOUL_LANTERN ||
-        id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP;
+        id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT;
     return select(255u, 0u, clear);
 }
 
@@ -455,6 +455,7 @@ fn compute(input: ComputeInput) {
             if id == M_SEA_LANTERN && block_at(start + delta).material == M_ICE_LAMP {
                 id = M_ICE_LAMP;
             }
+            if id == M_LANTERN && block_at(start + delta).material == M_GLAND { id = M_GLAND; }
             let reach = local_reach(id);
             let d = length(vec3<f32>(delta));
             if d >= reach { continue; }

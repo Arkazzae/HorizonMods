@@ -248,6 +248,7 @@ fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
     if (input.tags & 1u) != 0u { hue = FLAME; }
     if (input.tags & 2u) != 0u { hue = vec3<f32>(0.11, 0.73, 1.0); }
     if (input.tags & 4u) != 0u { hue = vec3<f32>(1.0, 0.04, 0.02); }
+    if input.material == M_BROOD_VEIN || input.material == M_BROOD_BIT || input.material == M_GLAND || input.material == M_ACID { hue = NEST_LIGHT; }
     let rgb = vec3<u32>(round(saturate(hue) * 63.0));
     let level = u32(round(input.emission * 15.0));
     return f32((rgb.r << 16u) | (rgb.g << 10u) | (rgb.b << 4u) | level);
@@ -272,6 +273,8 @@ fn material(raw: MaterialInput) -> Surface {
     let filtered = filter_moving(input.position, normal, input.light.x, input.colored_light);
     input.light.x = filtered.a;
     input.colored_light = filtered.rgb;
+    if input.material >= M_BROOD && input.material <= M_CHITIN { of_the_nest = 1.0; }
+    if input.material == M_ACID { return Surface(acid(input)); }
     if input.fluid == 1u { return Surface(water(input)); }
     if input.material == M_FILM { return Surface(water_film(input)); }
 
@@ -385,6 +388,8 @@ fn material(raw: MaterialInput) -> Surface {
         total += (light.direct * 1.2 + climate[C_SKY_LIGHT].rgb * input.light.y * 0.7) * (pattern - 1.0) * saturate(normal.y * 0.6 + 0.4);
         total = max(total, vec3<f32>(0.0));
     }
+    var beat = 0.0;
+    if input.material >= M_BROOD && input.material <= M_BROOD_BIT && distance < 90.0 { beat = heartbeat(world(input.position)); }
     var wet = 0.0;
     var slanted = normal;
     if water_quality > 0u && climate[C_DAMP].y + climate[C_DAMP].z > 0.01 && id == 0u && !input.translucent && input.emission <= 0.0 && frame.eye_in == 0u {
@@ -393,6 +398,11 @@ fn material(raw: MaterialInput) -> Surface {
         total += (total * 1.1 + climate[C_AMBIENT].rgb * 0.5) * climate[C_WATER_TINT].rgb * shimmer(at, normal, distance);
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
+    }
+    if input.material == M_BROOD || input.material == M_BROOD_SINEW || input.material == M_BROOD_VEIN {
+        // Living flesh is always wet, and what the beat lifts catches more light.
+        wet = max(wet, 0.42);
+        total *= 1.0 + beat * (0.22 + 0.48 * smoothstep(0.04, 0.16, luma(texel.rgb)));
     }
     if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
     var color = albedo * total;
@@ -507,6 +517,9 @@ fn material(raw: MaterialInput) -> Surface {
         }
         color = vec3<f32>(0.0);
         glow = albedo * strength * 1.1;
+    } else if input.material == M_BROOD_VEIN || input.material == M_BROOD_BIT || input.material == M_GLAND {
+        // Only the acid in it shines, brighter as the beat goes by.
+        glow = albedo * acid_in(albedo) * strength * input.emission * (0.55 + 3.0 * beat);
     } else if id == M_ICE {
         // The ice around the light of a lamp only lets a little of it through.
         glow = albedo * strength * input.emission * 0.05 + wave * strength * 0.10;

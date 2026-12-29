@@ -39,6 +39,11 @@ flashing** keeps the glow steady. Glowcaps cast a pale light that leaves the
 colours of the hall alone, and chanterelles a warm gold. The halls are
 darker than other caves, with a blue-green haze between the giants.
 
+In the Brood Warrens the flesh is wet and the light beats. Every beat starts
+at the mother and runs through the nest as a wave, so you can follow it back
+to her. **Less flashing** turns it off. You can see the floor through the acid,
+single bubbles rise in it, and glands light the chambers and cast shadows.
+
 Inside Ice Caves, local lights fall off faster and the ice between
 lamps stays dark blue. The transition follows the biome and
 the light from the sky, so daylight returns near an opening. These

@@ -90,11 +90,15 @@ def check_materials():
         assert glow("deepwild:glowcaps") == glow("deepwild:glowcap_block") == glow("deepwild:glowcap_gills")
         assert min(glow("deepwild:glowcaps")) > 0.85
         assert glow("deepwild:chanterelle") == glow("deepwild:chanterelle_block") is not None
+        # All that glows in a brood nest shines like acid.
+        for wet in ("acid", "acid_gland", "brood_flesh_vein", "brood_eggs", "brood_feelers"):
+            assert glow("deepwild:" + wet) == [0.94, 1.0, 0.72], wet
         assert glow("stone") is None
 
         assert first(manifest["biomes"], "biomes", "minecraft:ice_caves", "key") == 1
         assert first(manifest["biomes"], "biomes", "deepwild:mushroom_halls", "key") == 2
-        assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") not in (1, 2)
+        assert first(manifest["biomes"], "biomes", "deepwild:brood_warrens", "key") == 3
+        assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") not in (1, 2, 3)
 
         def material(name):
             return first(rules, "sprites", "block/" + name)
@@ -115,6 +119,11 @@ def check_materials():
             assert first(rules, "sprites", "deepwild:block/" + mold) == 0, mold
         assert first(rules, "sprites", "deepwild:block/mold_head") == 58
         assert first(rules, "sprites", "deepwild:block/glowcap_gills") == 59
+        for index, nest in ((68, "brood_flesh brood_bumps gizzard_stone slime"), (69, "brood_sinew"), (70, "brood_flesh_vein"),
+                            (71, "acid_still acid_flow"), (72, "acid_gland"), (73, "brood_egg brood_fringe feelers cocoon"),
+                            (74, "chitin chitin_bricks chitin_rib chitin_rib_top")):
+            for tile in nest.split():
+                assert first(rules, "sprites", "deepwild:block/" + tile) == index, tile
         assert material("amethyst_cluster") == material("amethyst_block") == 3
         for ice in ("ice", "packed_ice", "blue_ice"):
             assert material(ice) == 2

@@ -17,11 +17,25 @@ fn room_light(position: vec3<f32>) -> vec4<f32> {
         textureSampleLevel(lamp_tint_previous, noise_sampler, above / size, 0.0), at.y - slice);
 }
 
+// What the glands and the acid of a brood nest shine with. Paler than they are, so that violet flesh stays violet.
+const NEST_LIGHT: vec3<f32> = vec3<f32>(0.87, 1.0, 0.48);
+
+// 1 on the flesh and the shells of a nest, wherever the camera is.
+var<private> of_the_nest: f32 = 0.0;
+
+fn in_a_nest() -> f32 { return max(climate[C_NEST_FROM].w, of_the_nest); }
+
+// The colours of the engine come through walls, and lava often lies right behind those of a brood nest.
+fn without_lava(color: vec3<f32>) -> vec3<f32> {
+    return mix(color, NEST_LIGHT, in_a_nest() * smoothstep(0.04, 0.30, color.r - color.g));
+}
+
 // Horizon can omit sections outside its fixed height window. Use a
 // measured colour only when the volume actually covers the surface.
 fn lamp_color(position: vec3<f32>) -> vec4<f32> {
     let known = block_light_color(position);
-    return vec4<f32>(known.rgb / max(max(known.r, known.g), max(known.b, 0.08)), smoothstep(0.02, 0.45, known.a));
+    let color = known.rgb / max(max(known.r, known.g), max(known.b, 0.08));
+    return vec4<f32>(without_lava(color), max(smoothstep(0.02, 0.45, known.a), in_a_nest()));
 }
 
 // The lamp whose light a place gets, where that can be told.
@@ -121,12 +135,12 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
     return vec4<f32>(color * through, mix(level, min(level, visible), overlap * loss));
 }
 
-fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source, mapped: bool) -> Source {
+fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source, mapped: bool, nest: bool) -> Source {
     let probe = local_probe(position, normal);
     if probe.w <= 0.0 { return base; }
     let at = probe.xyz;
     let dir = local_sample(at, 200.0);
-    if mapped && dir.w <= 0.0 { return base; }
+    if mapped && !nest && dir.w <= 0.0 { return base; }
     let light = local_sample(at, 0.0);
     let weight = max(light.a, 0.0001);
     let hue = horizon_decode(light.rgb / weight);
@@ -138,7 +152,8 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base:
     // unoccluded grid there draws a staircase around every corner.
     // Keep block light stronger than all tracked sources, e.g. nearby lava.
     let explained = 1.0 - smoothstep(0.12, 0.35, level - sqrt(light.a + dir.w));
-    let tracked = select(light.a + dir.w, dir.w, mapped);
+    // The colour volume of a brood nest is full of lava from behind its walls, so there the glands always count.
+    let tracked = select(light.a + dir.w, dir.w, mapped && !nest);
     let take = probe.w * smoothstep(0.0, 0.04, tracked) * explained;
     return Source(mix(base.color, hue, take), mix(base.level, energy, take),
         mix(base.turned, incidence, take), max(base.share, take));
@@ -169,7 +184,7 @@ fn grid_light(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, fie
     // Warm and soul lanterns share a strong green channel. Normalising it
     // to the peak turns their overlap green.
     let color = vec3<f32>(tint.r, mix(field.g, tint.g, 0.3), tint.b);
-    return Source(color, pool, turned, smoothstep(0.0, 0.01, field.a));
+    return Source(without_lava(color), pool, turned, smoothstep(0.0, 0.01, field.a));
 }
 
 fn emitter_at(texel: vec2<i32>) -> vec4<f32> {
@@ -246,9 +261,9 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         if weights > 0.0 {
             seen = Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
         }
-        return screened(position, normal, soft, level, seen, false);
+        return screened(position, normal, soft, level, seen, false, false);
     }
-    let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field), true);
+    let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field), true, local.w == f32(M_GLAND));
     if weights <= 0.0 { return base; }
     // A weak torch can match vanilla block light while brighter lamps
     // reach the same surface diagonally. Only count light that passed
