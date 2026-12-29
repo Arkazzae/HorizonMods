@@ -238,7 +238,9 @@ pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<Interaction
             } else {
                 sit(h, e, false);
                 h.mob(e)?.stop(h);
-                p.entity().start_riding(h, e, false);
+                if p.entity().start_riding(h, e, false) {
+                    achievements::earn(h, p, "friendsandfoes:raptor");
+                }
             }
         } else {
             sit(h, e, !tagged(&t, "cff_sit"))

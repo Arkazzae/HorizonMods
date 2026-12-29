@@ -1,3 +1,4 @@
+mod achievements;
 mod boots;
 mod burrow;
 mod companions;
@@ -25,6 +26,9 @@ const MOD_ID: &str = "friendsandfoes";
 struct FriendsAndFoes;
 #[mod_api::horizon_mod]
 impl Hooks for FriendsAndFoes {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, MOD_ID);
         family::register(r);

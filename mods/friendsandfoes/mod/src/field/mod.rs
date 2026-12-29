@@ -4,6 +4,7 @@ mod cold;
 mod encounters;
 mod gear;
 use crate::{
+    achievements::earn,
     species::Kind,
     wildlife::{animate, stack},
 };

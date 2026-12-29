@@ -199,6 +199,10 @@ pub fn player(h: World, p: PlayerRef) {
             return;
         }
     }
+    // Three blocks up. A jump alone does not get there.
+    if required > 3 && climb.paid <= 3 {
+        earn(h, p, "friendsandfoes:climb");
+    }
     climb.paid = required.max(climb.paid);
     CLIMBS.lock().unwrap().insert(e.id(), climb);
     e.set_fall_distance(h, 0.);

@@ -1,6 +1,6 @@
 pub mod bud;
 pub mod springback;
-use crate::{mob_models, rng::Rng, spawn, species::Kind};
+use crate::{achievements::earn, mob_models, rng::Rng, spawn, species::Kind};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
 type Point = [f64; 3];
@@ -265,6 +265,7 @@ pub fn feed(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Option<I
     }
     if exchange {
         crate::theft::give_back(h, level, e, p);
+        earn(h, p, "friendsandfoes:monkey");
         return Some(InteractionResult::Consume);
     }
     LivingRef::new(e).heal(h, 4.);
@@ -272,6 +273,7 @@ pub fn feed(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Option<I
         mob.set_persistence_required(h);
     }
     e.play_sound(h, "minecraft:entity.generic.eat", 1., 1.);
+    earn(h, p, "friendsandfoes:feed");
     if crate::family::fed(h, level, e, k, p, &food, now) {
         return Some(InteractionResult::Consume);
     }

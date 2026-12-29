@@ -6,7 +6,7 @@ mod nests;
 mod ride;
 mod work;
 use crate::{
-    MOD_ID,
+    MOD_ID, achievements,
     species::Kind,
     wildlife::{animate, distance, face, glide, stack},
 };
@@ -214,6 +214,8 @@ fn pair(
         }
         let dest = other.position(h)?;
         hearts(h, l, dest);
+        let kind = format!("{}_spawn_egg", k.id);
+        achievements::step(h, p, "friendsandfoes:pairs", &kind);
         break;
     }
     Some(())
@@ -250,6 +252,7 @@ pub fn fed(
         && !active(&tags, "cff_trip_", now)
         && boat::board(h, l, e, now).is_some()
     {
+        achievements::earn(h, p, "friendsandfoes:captain");
         return false;
     }
     if !baby && !active(&tags, "cff_rest_", now) && breed(k.name(), food, own.is_some()) {

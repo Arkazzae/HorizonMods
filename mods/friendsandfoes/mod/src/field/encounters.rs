@@ -221,6 +221,7 @@ pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<Interaction
                 return None;
             }
             write(h, e, RIDE, now + 1200);
+            earn(h, p, "friendsandfoes:narwhal");
             e.play_sound(h, "minecraft:entity.dolphin.play", 1., 0.7);
         }
         ("scorpion", "minecraft:shears")
@@ -230,6 +231,7 @@ pub fn interact(h: World, event: &EntityInteractEvent<'_>) -> Option<Interaction
             write(h, e, STING, now + 6000);
             write(h, e, CAUGHT, 0);
             wear(h, p, event.hand);
+            earn(h, p, "friendsandfoes:sting");
         }
         (springback::NAME, "minecraft:glass_bottle") => springback::fill(h, e, p, event.hand, now)?,
         _ => return None,
