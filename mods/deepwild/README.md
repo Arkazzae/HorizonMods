@@ -569,9 +569,9 @@ and leaves about twice as much ore as a pickaxe gets out of it. With
 | --- | --- | --- |
 | Larva | Weak and quick, and never alone. Hatches from eggs. | Raw Larva |
 | Spitter | Keeps its distance, shoots acid in an arc and hops back when you come close. | Acid Gland, slimeballs |
-| Burrower | Hides in the floor with only its feelers out and bursts from it under your feet. Sneak past the feelers. | Burrower Claws, Chitin Plates |
-| Keeper | Shuts the way into the hall with its plate, which stops 85% of the damage from the front. Make it charge and strike while the plate hangs down, or hit it from behind. | 6–9 Chitin Plates |
-| Brood Mother | 110 hearts. Sleeps until somebody hits her or reeks of her brood. She cuts with her scythes, shakes the floor and lays larvae. Jump when the scythes come down on the floor. | Mother's Scythe, 2–3 Royal Jelly, 8–12 Chitin Plates, and her head with [Furniture & Decor](../furnitureanddecor#the-head-of-the-brood-mother) |
+| Burrower | Hides in the floor with only its feelers out and bursts from it under your feet. Sneak past the feelers. | Burrower Claws, Brood Chitin Plates |
+| Keeper | Shuts the way into the hall with its plate, which stops 85% of the damage from the front. Make it charge and strike while the plate hangs down, or hit it from behind. | 6–9 Brood Chitin Plates |
+| Brood Mother | 110 hearts. Sleeps until somebody hits her or reeks of her brood. She cuts with her scythes, shakes the floor and lays larvae. Jump when the scythes come down on the floor. | Mother's Scythe, 2–3 Royal Jelly, 8–12 Brood Chitin Plates, and her head with [Furniture & Decor](../furnitureanddecor#the-head-of-the-brood-mother) |
 
 Every nest has one Keeper and one mother, and they don't come back. With
 [Essentials](../essentials) you can set how often the other three appear. No
@@ -582,8 +582,8 @@ bug attacks on Peaceful.
 | Item | What it does |
 | --- | --- |
 | Mother's Scythe | A full swing also cuts everybody within 3.4 blocks, except for players and tame animals. Use it on ripe crops to harvest and replant 3 × 3 blocks. |
-| Chitin Shield | Takes most of the knockback, and acid doesn't eat it. Made from six Chitin Plates and a Burrower Claw. |
-| Chitin Mask | Hides you from the bugs. Made from five Chitin Plates and two Brood Feelers. |
+| Chitin Shield | Takes most of the knockback, and acid doesn't eat it. Made from six Brood Chitin Plates and a Burrower Claw. |
+| Chitin Mask | Hides you from the bugs. Made from five Brood Chitin Plates and two Brood Feelers. |
 | Royal Jelly | Use it on eggs and a **Tame Larva** hatches. |
 | Brood Membrane | Cut it from a wall of flesh with shears. Players and items pass through it, mobs don't. |
 | Acid Gland and Cocoon | The gland is a lamp with light level 14. A cocoon holds what the nest has caught. |

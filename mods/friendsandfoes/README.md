@@ -29,7 +29,7 @@ The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each 
 | Raptor saddle | Saddle, two feathers and two copper ingots |
 | Echo horn | Goat horn, phantom membrane and amethyst shard |
 | Eight lengths of vine rope | Two vines and string |
-| Centipede boots | Leather boots, two chitin plates and a slime ball |
+| Centipede boots | Leather boots, two Centipede Chitin Plates and a slime ball |
 | Silent wraps | Two wool, sculk and string |
 | Eight poison arrows | Eight arrows and a scorpion stinger |
 | Four frost charges | Ice and four snowballs |

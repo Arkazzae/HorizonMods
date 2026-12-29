@@ -43,7 +43,7 @@ const NAMES = {
   'block.deepwild.brood_eggs': ['Brood Eggs', 'Jaja robali'],
   'block.deepwild.brood_membrane': ['Brood Membrane', 'Błona gniazda'],
   'item.deepwild.acid_bucket': ['Acid Bucket', 'Wiadro kwasu'],
-  'item.deepwild.chitin_plate': ['Chitin Plate', 'Płytka chityny'],
+  'item.deepwild.chitin_plate': ['Brood Chitin Plate', 'Płytka chityny z Wylęgarni'],
   'item.deepwild.raw_larva': ['Raw Larva', 'Surowa larwa'],
   'item.deepwild.burrower_claw': ['Burrower Claw', 'Szpon ryjca'],
   'item.deepwild.royal_jelly': ['Royal Jelly', 'Mleczko matki'],

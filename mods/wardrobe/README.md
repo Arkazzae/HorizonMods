@@ -35,7 +35,7 @@ Combine a collar and coat of the same colour with the trousers, boots and mitten
 A net hangs from the brim of the straw hat. The rest of the outfit includes a
 kerchief, a jacket and trousers with plates of chitin, rubber boots and gloves,
 and a tank of acid. Bubbles rise in the tank and the nozzle swings as you walk.
-The recipes use Chitin Plates from the [Brood Warrens](../deepwild#brood-warrens)
+The recipes use Brood Chitin Plates from the [Brood Warrens](../deepwild#brood-warrens)
 of Deepwild or, for the tank, an Acid Gland. The outfit doesn't protect you from acid.
 
 ![An exterminator with a tank of acid on the back in front of the sleeping Brood Mother](../../docs/wardrobe-exterminator.webp)

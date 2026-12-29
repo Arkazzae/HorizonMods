@@ -53,7 +53,7 @@ Arrange the ingredients in any order.
 | Braided Line | 3 string, 1 copper ingot |
 | Barbed Hook | 2 iron ingots |
 | Brass Reel | 3 copper ingots, 1 iron ingot |
-| Chitin Fishing Rod, with Deepwild | Fishing rod, 2 chitin plates, burrower claw, acid gland |
+| Chitin Fishing Rod, with Deepwild | Fishing rod, 2 Brood Chitin Plates, burrower claw, acid gland |
 
 ## Workbench and progression
 
@@ -115,7 +115,7 @@ the lakes of a nest, so acid poured out elsewhere stays empty.
 
 The leech is rare and grows up to 2.4 metres. Eat it for ten seconds of
 Regeneration II. Instead of a fish you can also pull out slimeballs, acid
-glands, chitin plates, royal jelly or an enchanted book.
+glands, Brood Chitin Plates, royal jelly or an enchanted book.
 
 ## Fish in the world
 

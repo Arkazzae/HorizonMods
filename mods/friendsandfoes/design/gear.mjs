@@ -18,7 +18,7 @@ const kit={
   pack:['muskox_pack','Muskox Panniers','chest leather leather leather leather string string'],
   horn:['echo_horn','Echo Horn','goat_horn phantom_membrane amethyst_shard'],
   rope:['vine_rope','Vine Rope','vine vine string',8],
-  plate:['chitin_plate','Chitin Plate'],
+  plate:['chitin_plate','Centipede Chitin Plate'],
   boots:['centipede_boots','Centipede Boots','leather_boots :chitin_plate :chitin_plate slime_ball'],
   wrap:['silent_wraps','Silent Wraps','#wool #wool sculk string'],
   sting:['scorpion_sting','Scorpion Stinger'],
