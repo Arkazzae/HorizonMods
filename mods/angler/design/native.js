@@ -197,6 +197,7 @@ const finishes = {
   18: ['403740', '736269', '302e35', 'c76d3e'],
   22: ['533862', '9e76af', '39304e', '69bba4'],
   24: ['82788c', 'd7c8ad', '71617e', 'b8d5ca'],
+  29: ['8d7862', 'dccba0', '4c3355', 'b8d62c'],
 };
 function finish(o, key) {
   const source = pixels[key];

@@ -25,7 +25,18 @@ pub struct Species {
     pub style: Style,
 }
 pub const PARTS: [&str; 3] = ["angler:line", "angler:hook", "angler:reel"];
-pub const BAITS: [&[&str]; 3] = [
+/// The acid of a brood nest in Deepwild, as a scene of a rod and as the ground of a species.
+pub const ACID: u8 = 4;
+pub const ACID_GROUND: u8 = 3;
+/// Which species, baits and finds belong to the scene of a rod.
+pub fn ground(scene: u8) -> u8 {
+    match scene {
+        0 | 1 => scene,
+        ACID => ACID_GROUND,
+        _ => 2,
+    }
+}
+pub const BAITS: [&[&str]; 4] = [
     &["angler:bait", "minecraft:glow_berries", "minecraft:cod"],
     &[
         "minecraft:nether_wart",
@@ -33,6 +44,11 @@ pub const BAITS: [&[&str]; 3] = [
         "minecraft:warped_fungus",
     ],
     &["minecraft:chorus_fruit", "minecraft:ender_pearl"],
+    &[
+        "deepwild:raw_larva",
+        "deepwild:acid_gland",
+        "deepwild:royal_jelly",
+    ],
 ];
 // IDs 0..=2 remain the ordinary baits. Cave ingredients are species-specific.
 const CAVE_BAITS: [(&str, &str); 3] = [
@@ -41,7 +57,10 @@ const CAVE_BAITS: [(&str, &str); 3] = [
     ("deepwild:echo_pollen", "angler:glow_fish"),
 ];
 pub fn bait_for(item: &str, scene: u8, spot: u8, bonus: Option<usize>) -> Option<u8> {
-    if let Some(i) = BAITS[scene.min(2) as usize].iter().position(|&b| b == item) {
+    if let Some(i) = BAITS[ground(scene) as usize]
+        .iter()
+        .position(|&b| b == item)
+    {
         return Some(i as u8);
     }
     if scene != 0 {
@@ -64,7 +83,7 @@ fn attracted(bait: Option<u8>, s: &Species) -> bool {
         _ => Some(s.bait) == bait,
     }
 }
-pub const LOOT: [[&str; 5]; 3] = [
+pub const LOOT: [[&str; 5]; 4] = [
     [
         "minecraft:kelp",
         "minecraft:iron_nugget",
@@ -85,6 +104,13 @@ pub const LOOT: [[&str; 5]; 3] = [
         "minecraft:ender_pearl",
         "minecraft:enchanted_book",
         "minecraft:shulker_shell",
+    ],
+    [
+        "minecraft:slime_ball",
+        "deepwild:acid_gland",
+        "deepwild:chitin_plate",
+        "minecraft:enchanted_book",
+        "deepwild:royal_jelly",
     ],
 ];
 
@@ -170,6 +196,8 @@ pub fn habitat(scene: u8, id: &str) -> u8 {
             "end_barrens" => 3,
             _ => 4,
         },
+        // Only the server can tell the lakes of the mother, see `waters::by_the_mother`.
+        ACID => 0,
         _ => {
             if key == "the_end" {
                 0
@@ -233,7 +261,7 @@ impl Rig {
             && bonus.is_some_and(|i| waters::species(i).id == "angler:blind_fish"))
         .then_some(waters::LARVA);
         let pole = &POLES[self.pole];
-        let dim = pole.scene.min(2);
+        let dim = ground(pole.scene);
         let [line, hook, reel] = self.levels;
         let rod = Rod {
             line,
@@ -268,6 +296,7 @@ impl Rig {
             .chain(bonus)
             .chain(waters::VANILLA_START..waters::LARVA)
             .chain(larva)
+            .chain(waters::ACID_START..TOTAL)
         {
             let s = waters::species(i);
             if s.dim != dim || s.habitats & (1 << self.spot) == 0 {
@@ -348,6 +377,37 @@ mod tests {
         assert_eq!(album.stage(), 4);
     }
     #[test]
+    fn acid_has_its_own_fish_and_the_leech_stays_with_the_mother() {
+        let pole = POLES.iter().position(|p| p.scene == ACID).unwrap();
+        assert_eq!(bait_for("deepwild:royal_jelly", ACID, 0, None), Some(2));
+        assert_eq!(bait_for("deepwild:royal_jelly", 0, 0, None), None);
+        assert_eq!(bait_for("angler:bait", ACID, 0, None), None);
+        let mut rng = Rng::new(4);
+        for (spot, bait, last) in [(0, None, 2), (1, None, 3), (1, Some(2), 3)] {
+            let mut album = Album::default();
+            for _ in 0..4000 {
+                let rig = Rig {
+                    pole,
+                    spot,
+                    bait,
+                    levels: [0; 3],
+                    magic: Magic::default(),
+                };
+                if let Some(i) = rig.draw(&album, &mut rng, None).fish {
+                    assert!((waters::ACID_START..waters::ACID_START + last).contains(&i));
+                    album.add(i, 100);
+                }
+            }
+            let caught = |i: usize| album.entries[waters::ACID_START + i].0;
+            assert!(caught(0) > caught(1) && caught(1) > 400);
+            let leeches =
+                [0..1, 120..320, 260..560][usize::from(spot) + bait.iter().count()].clone();
+            assert!(leeches.contains(&caught(2)), "{}", caught(2));
+            // They unlock nothing.
+            assert_eq!(album.stage(), 0);
+        }
+    }
+    #[test]
     fn void_needs_both_water_species() {
         let mut a = Album::default();
         for (i, s) in FISH.iter().enumerate() {
@@ -367,7 +427,7 @@ mod tests {
         assert!(!legal(1, 1, [1, 1, 1]));
         assert!(legal(1, 1, [1, 0, 1]));
         assert!(!legal(4, 10, [3, 3, 1]));
-        assert!(!legal(4, 12, [0; 3]));
+        assert!(!legal(4, POLES.len(), [0; 3]));
         assert!(!legal(4, 0, [255; 3]));
         let mut a = Album::default();
         for _ in 0..8 {

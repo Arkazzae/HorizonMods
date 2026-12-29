@@ -1,10 +1,15 @@
 // Live fish in Angler. The base catalog's order is the on-disk save format.
-use crate::{catalog::FISH, fish::Style, rules::Species};
+use crate::{
+    catalog::FISH,
+    fish::Style,
+    rules::{ACID_GROUND, Species},
+};
 use mod_api::{LevelRef, LightLayer, ServerHost};
 pub const BASE: usize = FISH.len();
 pub const VANILLA_START: usize = BASE + WILD.len();
 pub const LARVA: usize = VANILLA_START + VANILLA.len();
-pub const TOTAL: usize = LARVA + 1;
+pub const ACID_START: usize = LARVA + 1;
+pub const TOTAL: usize = ACID_START + ACID.len();
 const CRYO: Species = Species {
     id: "deepwild:cryo_larva",
     dim: 0,
@@ -14,12 +19,68 @@ const CRYO: Species = Species {
     mm: (25, 89),
     style: Style::Jerky,
 };
-pub fn larva_available(h: &dyn mod_api::Host) -> bool {
-    h.item_key(&mod_api::Identifier::parse(CRYO.id).unwrap())
+// The acid of a brood nest in Deepwild. The leech lives only in the lakes of the mother.
+const ACID: [Species; 3] = [
+    Species {
+        id: "angler:pickled_carp",
+        dim: ACID_GROUND,
+        habitats: 0b11,
+        weight: 24,
+        bait: 0,
+        mm: (280, 740),
+        style: Style::Shamming,
+    },
+    Species {
+        id: "angler:spinefish",
+        dim: ACID_GROUND,
+        habitats: 0b11,
+        weight: 14,
+        bait: 1,
+        mm: (120, 460),
+        style: Style::Jerky,
+    },
+    Species {
+        id: "angler:mothers_leech",
+        dim: ACID_GROUND,
+        habitats: 0b10,
+        weight: 3,
+        bait: 2,
+        mm: (900, 2400),
+        style: Style::Diving,
+    },
+];
+fn exists(h: &dyn mod_api::Host, id: &str) -> bool {
+    h.item_key(&mod_api::Identifier::parse(id).unwrap())
         .is_some()
 }
+pub fn larva_available(h: &dyn mod_api::Host) -> bool {
+    exists(h, CRYO.id)
+}
+/// How many entries the album shows. The last ones need Deepwild.
+pub fn shown(h: &dyn mod_api::Host) -> usize {
+    if exists(h, "deepwild:acid_bucket") {
+        TOTAL
+    } else if larva_available(h) {
+        ACID_START
+    } else {
+        LARVA
+    }
+}
 pub fn legacy_length(n: usize) -> bool {
-    n == BASE || n == VANILLA_START || n == LARVA
+    [BASE, VANILLA_START, LARVA, ACID_START].contains(&n)
+}
+/// Whether acid belongs to the lakes of a brood mother. Her sinews hang in the middle of the hall and nowhere else.
+pub fn by_the_mother(h: &dyn ServerHost, level: LevelRef, at: [f64; 3]) -> bool {
+    const REACH: i32 = 26;
+    let Some(sinew) = h.block_key("deepwild:brood_sinew") else {
+        return false;
+    };
+    let [x, y, z] = at.map(|n| n.floor() as i32);
+    [9, 11, 13].into_iter().any(|up| {
+        (-REACH..=REACH).any(|dx| {
+            (-REACH..=REACH).any(|dz| level.block(h, [x + dx, y + up, z + dz]) == Some(sinew))
+        })
+    })
 }
 
 // Append only. Existing albums and world records contain indices, not names.
@@ -115,12 +176,12 @@ pub fn species(i: usize) -> &'static Species {
         &FISH[i]
     } else if i < VANILLA_START {
         &WILD[i - BASE]
+    } else if i < LARVA {
+        &VANILLA[i - VANILLA_START]
+    } else if i == LARVA {
+        &CRYO
     } else {
-        if i == LARVA {
-            &CRYO
-        } else {
-            &VANILLA[i - VANILLA_START]
-        }
+        &ACID[i - ACID_START]
     }
 }
 pub(super) fn habitat(biome: &str, night: bool, cave: bool) -> Option<usize> {

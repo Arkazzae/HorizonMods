@@ -14,6 +14,7 @@ const colors = [
   '413846 1d192b 42e5d7 ff4e13',
   '36d6be 166065 e499ff ae55ce',
   '63e0cd 1b887d 8efff1 fff2cc',
+  'b8d62c 6b4f78 eaf77e e0d0a9',
 ];
 
 export function bobber(index) {

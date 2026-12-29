@@ -25,6 +25,12 @@ const fishingScenes = [
     '98ece3 62bfcf 448bb3 40649e 3d4985 343672 272657 17193d',
     '19142c 48305a 714c79 9c6e9a e3b6d2',
   ],
+  [
+    'brood_warrens',
+    'Wylęgarnia · Kwas',
+    'e2f06a b9cc34 93a724 6f8220 52631f 3b471f 2a2f20 1c1b1f',
+    '1f1328 4a3a34 8f7b62 b7a284 f0e2bc',
+  ],
 ];
 // The bulbs from MCC paint::lamps: slack, green, yellow and red, each off and lit.
 const lampSize = [6, 7];
@@ -92,7 +98,7 @@ function fishingHud(d) {
     for (let i = 0; i < 90; i++) box(6 + r(283), 12 + r(8), 2 + r(11), 1, p[r(2)]);
     for (let i = 0; i < 65; i++) box(10 + r(279), 22 + r(51), 1 + r(2), 1, p[1 + r(2)]);
   }
-  if (d >= 2) {
+  if (d === 2 || d === 3) {
     for (let i = 0; i < 86; i++) {
       const x = 7 + r(286),
         y = 14 + r(69);
@@ -165,6 +171,28 @@ function fishingHud(d) {
       stamp(x, y, ['..0..', '..10.', '.210.', '02120', '01210', '.000.'], colors('b53521 ff831e ffe376'));
     }
     for (let i = 0; i < 40; i++) box(8 + r(282), 19 + r(55), 1, 1 + r(2), r(2) ? '#ffb342' : '#ffe987');
+  } else if (d === 4) {
+    // Folds of flesh with eggs on them, sinews from above and bubbles.
+    const flesh = colors('1d1426 32203f 4a3059 654477 86609a');
+    for (let x = 6; x < 294; x += 3) {
+      const y = Math.round(76 + 4 * Math.sin(x * 0.075) + 3 * Math.cos(x * 0.031) - 9 * clamp((44 - Math.min(x - 6, 293 - x)) / 16, 0, 1) + r(2));
+      box(x, y, 3, 88 - y, flesh[1]);
+      box(x, y, 3, 3 + r(3), flesh[2]);
+      box(x, y, 3, 1, flesh[3 + r(2)]);
+      if (r(3) === 0) box(x, y + 6 + r(4), 2, 2, flesh[0]);
+    }
+    for (const [x, long] of [[13, 34], [22, 21], [57, 13], [243, 15], [271, 38], [283, 25], [288, 14]]) {
+      for (let j = 0; j < long; j++) {
+        const a = x + Math.round(1.4 * Math.sin(j / 6 + x));
+        box(a, 12 + j, 3, 1, flesh[j % 7 === 3 ? 3 : 2]);
+        dot(a, 12 + j, flesh[1]);
+      }
+      stamp(x - 1, 11 + long, ['.010.', '01210', '01320', '.010.'], colors('32203f 86a01c d4ee48 f8ffb4'));
+    }
+    const egg = ['..000..', '.03320.', '0344320', '0335320', '0322210', '.01110.'];
+    for (const [x, y] of [[9, 63], [17, 66], [28, 69], [104, 74], [112, 76], [206, 73], [259, 66], [268, 62], [277, 63], [285, 60]])
+      stamp(x, y, egg, colors('3a2744 8a7568 b59f84 d9c7a2 f4e9c8 c4dc3a'));
+    for (let i = 0; i < 46; i++) box(8 + r(282), 17 + r(56), 1 + r(2), 1 + r(2), ['#d9ea5e', '#f3fba6', '#a9bf2c'][r(3)]);
   } else {
     // Chorus branches and suspended shelves of end stone.
     for (const [x, y, w] of voidSea
@@ -227,19 +255,19 @@ function fishingHud(d) {
         x,
         y,
         ['01110', '12221', '12321', '12221', '01110'],
-        [wood[0], wood[1], wood[3], ['#ffdc83', '#ff8636', '#7ae4cc', '#9dfbef'][d]],
+        [wood[0], wood[1], wood[3], ['#ffdc83', '#ff8636', '#7ae4cc', '#9dfbef', '#d4ee48'][d]],
       );
     }
   target = action;
   // A sample of what the game draws from the state of the fight.
   for (let i = 0; i < 20; i++) {
-    const lamp = fishingLamps[2 * lampBand(i) + Number(i < [11, 16, 13, 8][d])];
+    const lamp = fishingLamps[2 * lampBand(i) + Number(i < [11, 16, 13, 8, 12][d])];
     lamp.forEach((c, k) => {
       if (c) dot(lampLeft(i) + (k % lampSize[0]), 7 + Math.floor(k / lampSize[0]), c);
     });
   }
-  const fx = [159, 175, 148, 133][d],
-    fy = [51, 48, 53, 51][d],
+  const fx = [159, 175, 148, 133, 152][d],
+    fy = [51, 48, 53, 51, 50][d],
     ink = '#070d1d';
   for (let x = 30; x < fx; x++)
     dot(
@@ -247,8 +275,8 @@ function fishingHud(d) {
       Math.round(12 + ((fy - 12) * (x - 30)) / (fx - 30) + Math.sin((Math.PI * (x - 30)) / (fx - 30)) * 8),
       '#f4f8fb',
     );
-  const rim = ['#2f6474', '#76371f', '#514169', '#445374'][d],
-    pale = ['#17313d', '#331a18', '#241e34', '#1e263a'][d];
+  const rim = ['#2f6474', '#76371f', '#514169', '#445374', '#6c7a24'][d],
+    pale = ['#17313d', '#331a18', '#241e34', '#1e263a', '#262b14'][d];
   for (let i = 0; i < 41; i++) {
     const q = i / 40,
       [up, down] = fishOutline(q, 14);

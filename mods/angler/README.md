@@ -1,8 +1,10 @@
 # ![Angler](../../docs/banners/angler.png)
 
 Fish in the Overworld, Nether lava and even the void below the End.
-Angler adds a fishing minigame, 11 rods, a 3D model for the standard rod
-and a 33-species album. It runs independently of MerryChristmasCraft.
+Angler adds a fishing minigame, 12 rods, a 3D model for the standard rod
+and a 33-species album. With [Deepwild](../deepwild) you can also fish in
+acid, and the album has four more species. Angler runs independently of
+MerryChristmasCraft.
 The interface supports English and Polish.
 
 ![Fishing from a dock beside the workbench at sunrise with Skyreach](../../docs/angler.webp)
@@ -13,8 +15,8 @@ The interface supports English and Polish.
 `dist/angler.hmod` on the host and every player's client. The mod includes
 the rod models and textures.
 
-**Before upgrading**, back up the world. Albums and records with 24 or 29
-entries keep their original order. Some fish used a different namespace
+**Before upgrading**, back up the world. Albums and records from earlier
+versions keep their original order. Some fish used a different namespace
 in earlier builds. Existing mobs, eggs and items with those IDs have no automatic
 conversion.
 
@@ -51,6 +53,7 @@ Arrange the ingredients in any order.
 | Braided Line | 3 string, 1 copper ingot |
 | Barbed Hook | 2 iron ingots |
 | Brass Reel | 3 copper ingots, 1 iron ingot |
+| Chitin Fishing Rod, with Deepwild | Fishing rod, 2 chitin plates, burrower claw, acid gland |
 
 ## Workbench and progression
 
@@ -78,6 +81,7 @@ The biome at the bobber determines which fish can bite.
 | --- | --- | --- |
 | Overworld water | Standard, Bamboo, Reinforced, Cork, Gilded, Abyssal, Ice | Worm Tin, glow berries, raw cod |
 | Nether lava | Crimson, Warped, Netherite | Nether wart, magma cream, warped fungus |
+| Acid in a brood nest, with Deepwild | Chitin | Raw larva, acid gland, royal jelly |
 | End water | Pearl | Chorus fruit, ender pearl |
 | End void | Void | Chorus fruit, ender pearl |
 
@@ -93,6 +97,25 @@ Fishing can also yield books for two mutually exclusive specializations.
 - **Collector I** increases the weight of one missing entry by 50%.
 - **Trophy Hunter I** gives a 25% chance of rolling length twice and keeping
   the longer result within the species' range.
+
+### Acid lakes
+
+![Reeling in a fish from an acid lake with the Chitin rod, with egg clutches and the Keeper's gate on the far shore](../../docs/angler-acid.webp)
+
+The Chitin rod is the only one that lasts in the acid of
+[Brood Warrens](../deepwild#brood-warrens). It needs the Workbench stage.
+Fish bite 6% sooner and stay on a slack line 12% longer. They live only in
+the lakes of a nest, so acid poured out elsewhere stays empty.
+
+| Catch | Where | Bait |
+| --- | --- | --- |
+| Pickled Carp | Any lake in the nest | Raw larva |
+| Spinefish | Any lake in the nest | Acid gland |
+| Mother's Leech | Only the lakes in the hall of the Brood Mother | Royal jelly |
+
+The leech is rare and grows up to 2.4 metres. Eat it for ten seconds of
+Regeneration II. Instead of a fish you can also pull out slimeballs, acid
+glands, chitin plates, royal jelly or an enchanted book.
 
 ## Fish in the world
 
@@ -137,6 +160,8 @@ Dolphins and nautiluses eat every fish from Angler. Huskies from
 
 ## Optional integrations
 
+- [Deepwild](../deepwild) adds acid lakes with three species, a rod for them
+  and cave plants that attract certain fish.
 - [Friends & Foes](../friendsandfoes) lets you feed penguins and
   seals silver herring, vendace, blind fish and glowing fish.
 - [Food & Festivities](../foodandfestivities) lets you bake wolffish,

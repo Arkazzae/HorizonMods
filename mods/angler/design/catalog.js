@@ -521,4 +521,6 @@ for (const o of fish.flat()) o.item = { ...o, id: o.id + '_item', itemOf: o.id }
 
 const starterRod = lists[0][1][6];
 starterRod.id = 'fishing_rod';
+// The rod for the acid of Deepwild's Brood Warrens. It has no album page of its own: see `brood.mjs`.
+const chitinRod = { name: 'Wędka chitynowa', shape: 'rod', p: 29, i: 0, id: 'chitin_rod', float: 0 };
 starterRod.cast = { ...starterRod, id: 'fishing_rod_cast', cast: true };

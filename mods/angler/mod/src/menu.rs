@@ -2,7 +2,7 @@ use crate::{
     catalog::{POLES, STAGES},
     client::{icon, name, tr},
     gear,
-    rules::{Album, PARTS, legal},
+    rules::{Album, PARTS, ground, legal},
     waters::{self, BASE, TOTAL},
     wire::*,
 };
@@ -18,7 +18,6 @@ struct Slot {
     parts: [u8; 3],
 }
 const PAGE_SIZE: usize = 12;
-const PAGES: usize = TOTAL.div_ceil(PAGE_SIZE);
 
 pub struct Menu {
     kind: u8,
@@ -30,6 +29,8 @@ pub struct Menu {
     album: Album,
     records: Vec<(String, u16)>,
     page: usize,
+    /// How many entries there are to turn through.
+    pub total: usize,
 }
 fn corner([w, h]: [f32; 2], bench: bool) -> [f32; 2] {
     [
@@ -62,6 +63,7 @@ impl Menu {
             album: Album::default(),
             records: Vec::new(),
             page: 0,
+            total: TOTAL,
         };
         if kind == BENCH {
             m.stage = r.u8()? as usize;
@@ -113,6 +115,9 @@ impl Menu {
             self.status = if self.stage == 0 { "locked" } else { "invalid" }
         }
     }
+    fn pages(&self) -> usize {
+        self.total.div_ceil(PAGE_SIZE)
+    }
     pub fn click(&mut self, size: [f32; 2], mouse: [f32; 2]) -> Option<Action> {
         let [x, y] = corner(size, self.kind == BENCH);
         let at = [mouse[0] - x, mouse[1] - y];
@@ -124,7 +129,7 @@ impl Menu {
                 self.kind = if self.kind == BOARD { BOOK } else { BOARD }
             }
             if inside(at, 8., 169., 234., 26.) {
-                self.page = (self.page + 1) % PAGES
+                self.page = (self.page + 1) % self.pages()
             }
             return None;
         }
@@ -203,11 +208,7 @@ impl Menu {
                 true,
             );
             d.text("X", [x + 233., y + 9.], 0xffffffff, true);
-            let total = if waters::larva_available(h) {
-                TOTAL
-            } else {
-                waters::LARVA
-            };
+            let total = self.total;
             for i in 0..PAGE_SIZE {
                 let k = self.page * PAGE_SIZE + i;
                 let left = x + 7. + (i % 2) as f32 * 119.;
@@ -269,7 +270,7 @@ impl Menu {
             d.fill([x + 6., y + 172., 238., 21.], 0xff624228);
             d.text(&text, [x + 10., y + 178.], 0xfffff2cc, false);
             d.text(
-                &format!("< {} / {} >", self.page + 1, PAGES),
+                &format!("< {} / {} >", self.page + 1, self.pages()),
                 [x + 191., y + 178.],
                 0xffffffff,
                 false,
@@ -278,7 +279,7 @@ impl Menu {
         }
         let rod = &self.inv[self.selected];
         let pole = gear::rod(&rod.id);
-        let scene = pole.map_or(0, |i| POLES[i].scene.min(2));
+        let scene = pole.map_or(0, |i| ground(POLES[i].scene));
         d.sprite(
             &format!("angler:bench_{scene}"),
             [0., 0., 176., 200.],
@@ -389,6 +390,11 @@ mod tests {
         menu.click(size, [80., 12.]);
         assert_eq!(menu.kind, BOARD);
         assert_eq!(menu.records[menu.page * PAGE_SIZE].1 as usize, BASE);
+        menu.click(size, [100., 180.]);
+        assert_eq!(menu.page, 3);
+        // Without Deepwild there are three pages.
+        menu.total = waters::LARVA;
+        menu.page = 2;
         menu.click(size, [100., 180.]);
         assert_eq!(menu.page, 0);
         packet.0.pop();

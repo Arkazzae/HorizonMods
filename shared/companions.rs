@@ -222,8 +222,8 @@ const LINKS: &[Link] = &[
     link(
         "angler",
         "deepwild",
-        "Adds plants you can use to attract certain fish.",
-        "Dodaje rośliny, którymi zwabisz wybrane ryby.",
+        "Adds acid lakes to fish in and plants that attract certain fish.",
+        "Dodaje łowiska w kwasie i rośliny, którymi zwabisz wybrane ryby.",
     ),
     link(
         "angler",
@@ -246,8 +246,8 @@ const LINKS: &[Link] = &[
     link(
         "deepwild",
         "angler",
-        "Lets you use cave plants to attract certain fish.",
-        "Pozwala wabić wybrane ryby jaskiniowymi roślinami.",
+        "Lets you fish in acid and attract certain fish with cave plants.",
+        "Pozwala łowić w kwasie i wabić wybrane ryby jaskiniowymi roślinami.",
     ),
     link(
         "deepwild",

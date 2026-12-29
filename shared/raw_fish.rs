@@ -6,7 +6,7 @@ pub fn raw_fish(item: &str) -> bool {
     RAW.contains(&item)
 }
 
-const RAW: [&str; 28] = [
+const RAW: [&str; 29] = [
     "angler:rainbow_trout",
     "angler:polar_grayling",
     "angler:vendace",
@@ -35,4 +35,5 @@ const RAW: [&str; 28] = [
     "angler:anglerfish",
     "angler:glow_fish",
     "angler:blind_fish",
+    "angler:spinefish",
 ];

@@ -260,7 +260,8 @@ pub fn screen(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
     }
     let mut ui = UI.lock().unwrap();
     ui.size = d.size();
-    if let Some(m) = &ui.menu {
+    if let Some(m) = &mut ui.menu {
+        m.total = crate::waters::shown(h);
         m.draw(h, d, mouse)
     }
 }
@@ -507,7 +508,7 @@ pub fn float(h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
     let swing = ui.swing;
     let tip = ui.tip.take();
     let rendered = ui.rendered.take();
-    let at = if stage != LAUNCH && matches!(ui.scene, 1 | 2) {
+    let at = if stage != LAUNCH && matches!(ui.scene, 1 | 2 | crate::rules::ACID) {
         ui.anchor
     } else if let Some(pos) = rendered {
         pos

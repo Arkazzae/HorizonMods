@@ -17,10 +17,11 @@ use std::sync::{
 static SERIAL: AtomicU32 = AtomicU32::new(1);
 
 static PEERS: LazyLock<Mutex<HashMap<u128, Peer>>> = LazyLock::new(Default::default);
-static SPLASH: OnceLock<[ParticleKey; 4]> = OnceLock::new();
+static SPLASH: OnceLock<[ParticleKey; 5]> = OnceLock::new();
 pub fn register(r: &mut dyn Registrar) {
     let _ = SPLASH.set(
-        ["splash", "flame", "portal", "splash"].map(|k| r.particle_key(&format!("minecraft:{k}"))),
+        ["splash", "flame", "portal", "splash", "dust"]
+            .map(|k| r.particle_key(&format!("minecraft:{k}"))),
     );
     for pole in &POLES {
         if pole.id.starts_with("angler:") {
@@ -341,7 +342,7 @@ impl Cast {
         let plan = &POLES[pole];
         let scene = plan.scene;
         let valid = match level.dimension().id(host)?.as_str() {
-            "minecraft:overworld" => scene == 0,
+            "minecraft:overworld" => scene == 0 || scene == rules::ACID,
             "minecraft:the_nether" => scene == 1,
             "minecraft:the_end" => scene >= 2,
             _ => false,
@@ -379,7 +380,11 @@ impl Cast {
         if let Some(keys) = SPLASH.get() {
             self.level.send_particles(
                 host,
-                &ParticleOptions::simple(keys[scene]),
+                &if scene == rules::ACID as usize {
+                    ParticleOptions::dust(keys[scene], [0.77, 0.87, 0.2], 1.)
+                } else {
+                    ParticleOptions::simple(keys[scene])
+                },
                 None,
                 self.pos,
                 [0.12, 0., 0.12],
@@ -427,12 +432,18 @@ impl Cast {
             return Ok(true);
         }
         if let Some(f) = self.level.fluid_state(host, at).filter(|f| !f.is_empty()) {
-            let ids = if scene == 1 {
-                ["minecraft:lava", "minecraft:flowing_lava"]
-            } else {
-                ["minecraft:water", "minecraft:flowing_water"]
+            let ids = match scene {
+                1 => ["minecraft:lava", "minecraft:flowing_lava"],
+                rules::ACID => ["deepwild:acid", "deepwild:flowing_acid"],
+                _ => ["minecraft:water", "minecraft:flowing_water"],
             };
             if !ids.iter().any(|id| host.fluid_key(id) == Some(f.fluid)) {
+                return Err(());
+            }
+            // Nothing lives in acid that somebody has poured out elsewhere.
+            if scene == rules::ACID
+                && self.level.biome_at(host, at).as_deref() != Some("deepwild:brood_warrens")
+            {
                 return Err(());
             }
             self.pos[1] = y as f64 + 0.9;
@@ -451,7 +462,11 @@ impl Cast {
         let biome = self
             .level
             .biome_at(host, self.pos.map(|n| n.floor() as i32))?;
-        let spot = rules::habitat(scene, &biome);
+        let spot = if scene == rules::ACID {
+            u8::from(crate::waters::by_the_mother(host, self.level, self.pos))
+        } else {
+            rules::habitat(scene, &biome)
+        };
         let mut levels = gear::levels(stack);
         if !rules::legal(stage(host, p), self.pole, levels) {
             levels = [0; 3]
@@ -539,7 +554,7 @@ impl Cast {
                     }
                     Ok(false) => Phase::Flight,
                     Ok(true) => {
-                        if (scene == 1 || scene == 2)
+                        if matches!(scene, 1 | 2 | rules::ACID)
                             && let Some(h) = self.hook.take()
                         {
                             h.discard(host);

@@ -159,8 +159,8 @@ test('tackle uses the same item pixels on the model front and in the embedded PN
     assert.deepEqual(pixels.subarray(0, 1040), inflateSync(Buffer.from(encodeTiles([tile])).subarray(41, -16)));
   }
 });
-test('four HUD textures preserve the 288 × 76 interior, border and removable catch', () => {
-  assert.equal(fishingScenes.length, 4);
+test('five HUD textures preserve the 288 × 76 interior, border and removable catch', () => {
+  assert.equal(fishingScenes.length, 5);
   const variants = new Set();
   for (const d of fishingScenes.keys()) {
     const { background, border, action, preview } = fishingHud(d);
@@ -178,7 +178,7 @@ test('four HUD textures preserve the 288 × 76 interior, border and removable ca
     assert.equal(png.readUInt32BE(20), 94);
     assert.equal(inflateSync(png.subarray(41, -16)).length, 94 * 1201);
   }
-  assert.equal(variants.size, 4);
+  assert.equal(variants.size, 5);
 });
 test('workbench uses one block of floor space and the exported 16px tiles', () => {
   const bench = gear.find((o) => o.shape === 'bench');
@@ -286,7 +286,7 @@ test('enchantments protect the loot share and cannot remove the bite delay', () 
 });
 test('the inventory fits all 36 slots on each native workshop background', () => {
   const files = new Set();
-  for (let d = 0; d < 3; d++) {
+  for (let d = 0; d < 4; d++) {
     const panel = benchPanel(d);
     assert.equal(panel.length, 176 * 200);
     assert.equal(panel[0], null);
@@ -303,7 +303,7 @@ test('the inventory fits all 36 slots on each native workshop background', () =>
     assert.equal(png.readUInt32BE(20), 200);
     files.add(png.toString('base64'));
   }
-  assert.equal(files.size, 3);
+  assert.equal(files.size, 4);
 });
 
 test('inventory art covers all items with valid 16px tiles', () => {
@@ -320,6 +320,8 @@ test('inventory art covers all items with valid 16px tiles', () => {
     'trophy',
     'bench',
     'board',
+    'chitin_rod',
+    'brood_float',
   ];
   assert.deepEqual(Object.keys(itemArt).sort(), keys.sort());
   for (const [name, tile] of Object.entries(itemArt)) {

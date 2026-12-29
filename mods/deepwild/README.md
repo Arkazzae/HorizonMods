@@ -481,7 +481,8 @@ smell of it. The more you smell, the more of the nest comes for you.
 You can see and swim through it, but it does one heart of damage a second,
 goes through armour and wears it down. Bugs don't mind it. It fits into a
 bucket. Throw Gizzard Stone into acid and stay within 16 blocks: it dissolves
-and leaves about twice as much ore as a pickaxe gets out of it.
+and leaves about twice as much ore as a pickaxe gets out of it. With
+[Angler](../angler#acid-lakes) you can fish in it.
 
 ### Bugs
 
