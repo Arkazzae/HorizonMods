@@ -28,7 +28,7 @@ impl Realm {
 
     fn terrain(self, name: &str, [x, y, z]: Pos, base: &str) -> bool {
         match (self, name) {
-            (Self::Nether, "sulfur_salamander") => {
+            (Self::Nether, "springback") => {
                 y < 124
                     && matches!(
                         base,
@@ -64,14 +64,14 @@ fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(
     let day = time < 12000;
     let night = (13000..23000).contains(&time);
     if biome == HOME {
-        return (realm == Realm::Overworld && k.name() == "sulfur_salamander").then_some((2, 3));
+        return (realm == Realm::Overworld && k.name() == "springback").then_some((2, 3));
     }
     let biome = biome.strip_prefix("minecraft:")?;
     // The broad cave rules below apply only in the Overworld.
     match realm {
         Realm::Nether => {
             return match (k.name(), biome) {
-                ("sulfur_salamander", "basalt_deltas" | "nether_wastes")
+                ("springback", "basalt_deltas" | "nether_wastes")
                 | ("scorpion", "soul_sand_valley") => Some((1, 1)),
                 _ => None,
             };
@@ -97,7 +97,7 @@ fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(
         ("ptarmigan", "grove" | "snowy_taiga") if day => (2, 4),
         ("glow_bud", "lush_caves") => (1, 1),
         ("echo_bat", "dripstone_caves") => (2, 4),
-        ("quiet_one", "deep_dark") | ("sulfur_salamander", "dripstone_caves") => (1, 1),
+        ("quiet_one", "deep_dark") | ("springback", "dripstone_caves") => (1, 1),
         ("narwhal", "deep_frozen_ocean") => (1, 1),
         ("jellyfish", "warm_ocean") => (3, 6),
         ("fennec", "desert" | "eroded_badlands") if (11500..13500).contains(&time) => (2, 2),
@@ -206,8 +206,8 @@ impl Site<'_> {
             }
             "quiet_one" if self.realm == Realm::End => near("minecraft:chorus_plant"),
             "quiet_one" => !self.structure(p, "minecraft:ancient_city"),
-            "sulfur_salamander" if self.home(p) => near("minecraft:water"),
-            "sulfur_salamander" => near("minecraft:lava"),
+            "springback" if self.home(p) => near("minecraft:water"),
+            "springback" => near("minecraft:lava"),
             "narwhal" => {
                 (1..=6).any(|i| self.ice(shift(p, 0, i, 0))) && self.nearby(p, 5, 1..=5, |b, q| {
                     b == "minecraft:water" && self.sky(shift(q, 0, 1, 0))
@@ -306,8 +306,8 @@ impl Site<'_> {
                     && self.dark(p)
             }
             "quiet_one" => base == "minecraft:sculk",
-            "sulfur_salamander" if biome == HOME => stone || base.starts_with("deepwild:"),
-            "sulfur_salamander" => stone && y < 0,
+            "springback" if biome == HOME => stone || base.starts_with("deepwild:"),
+            "springback" => stone && y < 0,
             "narwhal" => y >= 56,
             "fennec" | "scorpion" => {
                 matches!(base.as_str(), "minecraft:sand" | "minecraft:red_sand") && self.sky(p)
@@ -544,8 +544,8 @@ mod tests {
         use Realm::*;
         assert_eq!(Realm::from_id("other:the_end"), None);
         for (realm, biome, species) in [
-            (Nether, "basalt_deltas", vec!["sulfur_salamander"]),
-            (Nether, "nether_wastes", vec!["sulfur_salamander"]),
+            (Nether, "basalt_deltas", vec!["springback"]),
+            (Nether, "nether_wastes", vec!["springback"]),
             (Nether, "soul_sand_valley", vec!["scorpion"]),
             (Nether, "warped_forest", vec![]),
             (End, "the_end", vec![]),
@@ -570,14 +570,14 @@ mod tests {
         assert!(!End.terrain("quiet_one", [1500, 65, 0], "minecraft:sculk"));
         assert!(Nether.terrain("scorpion", [0, 66, 0], "minecraft:soul_soil"));
         assert!(!Nether.terrain("scorpion", [0, 129, 0], "minecraft:soul_soil"));
-        assert!(Nether.terrain("sulfur_salamander", [0, 32, 0], "minecraft:basalt"));
-        assert!(!Nether.terrain("sulfur_salamander", [0, 32, 0], "minecraft:lava"));
+        assert!(Nether.terrain("springback", [0, 32, 0], "minecraft:basalt"));
+        assert!(!Nether.terrain("springback", [0, 32, 0], "minecraft:lava"));
     }
     #[test]
     fn only_springbacks_live_in_the_hot_springs() {
         for realm in [Realm::Overworld, Realm::Nether, Realm::End] {
             for k in SPECIES {
-                let lives = realm == Realm::Overworld && k.name() == "sulfur_salamander";
+                let lives = realm == Realm::Overworld && k.name() == "springback";
                 assert_eq!(group(realm, k, HOME, 500, false), lives.then_some((2, 3)), "{}", k.id);
             }
         }
@@ -635,7 +635,7 @@ fn encounters_are_limited_to_their_realm_or_gift_interaction() {
         ("glow_bud", "lush_caves"),
         ("echo_bat", "dripstone_caves"),
         ("quiet_one", "deep_dark"),
-        ("sulfur_salamander", "dripstone_caves"),
+        ("springback", "dripstone_caves"),
         ("narwhal", "deep_frozen_ocean"),
         ("jellyfish", "warm_ocean"),
         ("fennec", "desert"),

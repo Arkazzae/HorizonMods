@@ -1,7 +1,7 @@
 // Written by mods/deepwild/design/hot-springs/springback.mjs.
 use super::*;
-pub static SULFUR_SALAMANDER: Model = Model {
-    id: "sulfur_salamander",
+pub static SPRINGBACK: Model = Model {
+    id: "springback",
     scale: 1.0, lift: 0.0, pace: 2.0,
     atlas: [4, 3], glow_atlas: Some([4, 2]),
     skins: &["default","dusk","cold"], quads: 348,

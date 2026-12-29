@@ -252,7 +252,7 @@ pub fn impact(h: World, event: &ProjectileImpactEvent<'_>, kind: Option<Kind>) -
                 change(h, l, p, "minecraft:snow[layers=1]");
             }
         }
-        "sulfur_salamander" => furnace(h, l, at, event.face),
+        "springback" => furnace(h, l, at, event.face),
         _ => {}
     }
     None

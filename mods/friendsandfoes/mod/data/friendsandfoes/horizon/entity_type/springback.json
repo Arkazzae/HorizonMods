@@ -10,9 +10,9 @@
     "minecraft:attack_damage": 4
   },
   "sounds": {
-    "ambient": "friendsandfoes:entity.sulfur_salamander.ambient",
-    "hurt": "friendsandfoes:entity.sulfur_salamander.hurt",
-    "death": "friendsandfoes:entity.sulfur_salamander.death",
+    "ambient": "friendsandfoes:entity.springback.ambient",
+    "hurt": "friendsandfoes:entity.springback.hurt",
+    "death": "friendsandfoes:entity.springback.death",
     "step": "none"
   },
   "shadow_radius": 0.55,

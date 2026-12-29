@@ -96,8 +96,6 @@ A lizard that carries a small hot spring on its back. In the Hot Springs of [Dee
 
 With Deepwild installed, use a glass bottle on it to fill the bottle with hot water. The basins on its back refill after two minutes, or after five seconds in a pool.
 
-It replaces the Sulfur Salamander and keeps the ID `friendsandfoes:sulfur_salamander`, so mobs and spawn eggs in existing worlds change their look on their own.
-
 ## Giant centipede
 
 Each species has three colour variants. To try the centipede, stand on a wide patch of dirt and run `/summon friendsandfoes:giant_centipede ~ ~ ~8`. Switch to Survival on Normal difficulty. Sneak to pass quietly or walk to attract it from up to 16 blocks away. Loose soil rises over its back as it moves. The gravel crunch gives you 15 ticks to dodge before the bite. On hard ground it runs on the surface and bites faster.

@@ -28,7 +28,7 @@ The rings of a pool, the plants and the Springback share the colours in `palette
 
 ![Four Springbacks: looking around, lifting its feet off hot ground, basking in purple and curled up in the cold](../../../../docs/deepwild/hot-springs/springback.webp)
 
-A lizard that carries a hot spring. Three basins of travertine step down its back, and a small vent steams on the highest one. Its hide runs from rust at the head to blue at the tail. In the game it belongs to Friends & Foes, under the ID `friendsandfoes:sulfur_salamander`, and `soak` is called `swim` there. The model comes from `springback.mjs`, built with the tools in `shared/mobs/rig.mjs`.
+A lizard that carries a hot spring. Three basins of travertine step down its back, and a small vent steams on the highest one. Its hide runs from rust at the head to blue at the tail. In the game it belongs to Friends & Foes, under the ID `friendsandfoes:springback`, and `soak` is called `swim` there. The model comes from `springback.mjs`, built with the tools in `shared/mobs/rig.mjs`.
 
 | Clip | Use |
 | --- | --- |

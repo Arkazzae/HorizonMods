@@ -13,7 +13,7 @@ use std::{
 
 pub const ID: &str = "deepwild:geyser";
 /// The lizard of the springs is at home here and stays.
-const HOME: &str = "friendsandfoes:sulfur_salamander";
+const HOME: &str = "friendsandfoes:springback";
 const WHISTLE: &str = "deepwild:block.horsetail.whistle";
 const ERUPT: &str = "deepwild:block.geyser.erupt";
 /// Ticks from one eruption to the next, how long one lasts, and how long before it the horsetails whistle.

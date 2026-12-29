@@ -8,7 +8,7 @@ ptarmigan
 glow_bud
 echo_bat
 quiet_one
-sulfur_salamander
+springback
 narwhal
 jellyfish
 fennec

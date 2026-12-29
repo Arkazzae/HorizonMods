@@ -529,77 +529,77 @@
     ],
     "subtitle": "subtitles.friendsandfoes.entity.quiet_one.walk"
   },
-  "entity.sulfur_salamander.ambient": {
+  "entity.springback.ambient": {
     "sounds": [
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/ambient1"
+        "name": "friendsandfoes:entity/springback/ambient1"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/ambient2"
+        "name": "friendsandfoes:entity/springback/ambient2"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/ambient3"
+        "name": "friendsandfoes:entity/springback/ambient3"
       }
     ],
-    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.ambient"
+    "subtitle": "subtitles.friendsandfoes.entity.springback.ambient"
   },
-  "entity.sulfur_salamander.crawl": {
+  "entity.springback.crawl": {
     "sounds": [
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/crawl1"
+        "name": "friendsandfoes:entity/springback/crawl1"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/crawl2"
+        "name": "friendsandfoes:entity/springback/crawl2"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/crawl3"
+        "name": "friendsandfoes:entity/springback/crawl3"
       }
     ],
-    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.crawl"
+    "subtitle": "subtitles.friendsandfoes.entity.springback.crawl"
   },
-  "entity.sulfur_salamander.death": {
+  "entity.springback.death": {
     "sounds": [
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/death"
+        "name": "friendsandfoes:entity/springback/death"
       }
     ],
-    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.death"
+    "subtitle": "subtitles.friendsandfoes.entity.springback.death"
   },
-  "entity.sulfur_salamander.hurt": {
+  "entity.springback.hurt": {
     "sounds": [
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/hurt1"
+        "name": "friendsandfoes:entity/springback/hurt1"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/hurt2"
+        "name": "friendsandfoes:entity/springback/hurt2"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/hurt3"
+        "name": "friendsandfoes:entity/springback/hurt3"
       }
     ],
-    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.hurt"
+    "subtitle": "subtitles.friendsandfoes.entity.springback.hurt"
   },
-  "entity.sulfur_salamander.ignite": {
+  "entity.springback.ignite": {
     "sounds": [
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/ignite1"
+        "name": "friendsandfoes:entity/springback/ignite1"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/ignite2"
+        "name": "friendsandfoes:entity/springback/ignite2"
       }
     ],
-    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.ignite"
+    "subtitle": "subtitles.friendsandfoes.entity.springback.ignite"
   },
-  "entity.sulfur_salamander.spit": {
+  "entity.springback.spit": {
     "sounds": [
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/spit1"
+        "name": "friendsandfoes:entity/springback/spit1"
       },
       {
-        "name": "friendsandfoes:entity/sulfur_salamander/spit2"
+        "name": "friendsandfoes:entity/springback/spit2"
       }
     ],
-    "subtitle": "subtitles.friendsandfoes.entity.sulfur_salamander.spit"
+    "subtitle": "subtitles.friendsandfoes.entity.springback.spit"
   },
   "entity.narwhal.charge": {
     "sounds": [

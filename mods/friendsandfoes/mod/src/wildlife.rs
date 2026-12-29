@@ -108,7 +108,7 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
         "scorpion" if !crate::field::stinger(h, attacker) => None,
         "jellyfish" | "scorpion" | "giant_centipede" => Some("minecraft:poison"),
         "quiet_one" => Some("minecraft:darkness"),
-        "sulfur_salamander" => {
+        "springback" => {
             victim.set_remaining_fire_ticks(h, 50);
             None
         }
@@ -153,7 +153,7 @@ fn throw(h: &mut dyn ServerHost, e: EntityRef, k: Kind, from: Point, to: Point) 
     let id = Identifier::parse("minecraft:snowball").ok()?;
     let ammo = stack(
         h,
-        if k.name() == "sulfur_salamander" {
+        if k.name() == "springback" {
             "minecraft:magma_cream"
         } else {
             "minecraft:snowball"
@@ -345,7 +345,7 @@ pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
         "muskox" => "minecraft:leather",
         "wicked_snowman" | "frostbite" => "minecraft:snowball",
         "scorpion" | "giant_centipede" => "minecraft:spider_eye",
-        "sulfur_salamander" => "minecraft:magma_cream",
+        "springback" => "minecraft:magma_cream",
         "echo_bat" => "minecraft:phantom_membrane",
         "quiet_one" => "minecraft:sculk",
         "jellyfish" => "minecraft:slime_ball",
@@ -797,7 +797,7 @@ impl Brain {
                     }
                     return Some(());
                 }
-                let ranged = matches!(name, "frostbite" | "wicked_snowman" | "sulfur_salamander");
+                let ranged = matches!(name, "frostbite" | "wicked_snowman" | "springback");
                 if ranged && r < 14. {
                     mob.stop(h);
                     mob.look_at(h, p.pos);
@@ -1055,7 +1055,7 @@ mod tests {
             assert!((6..=15).contains(&(s.due - 100)), "{}", k.id);
             if matches!(
                 k.name(),
-                "frostbite" | "sulfur_salamander" | "wicked_snowman"
+                "frostbite" | "springback" | "wicked_snowman"
             ) {
                 assert!((12..=20).contains(&contact(k, "throw")));
             }

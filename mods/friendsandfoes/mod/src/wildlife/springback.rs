@@ -3,7 +3,7 @@
 use super::*;
 use crate::field::{read, write};
 
-pub const NAME: &str = "sulfur_salamander";
+pub const NAME: &str = "springback";
 pub const HOME: &str = "deepwild:hot_springs";
 /// Until when its basins are empty.
 const EMPTY: &str = "cff_empty_";
