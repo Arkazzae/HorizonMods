@@ -4,6 +4,8 @@ use mod_api::*;
 use std::sync::Mutex;
 /// Ticks that a scan lasts.
 pub const SCAN: u32 = 200;
+/// How far the sonar shows the living, in blocks.
+pub const SONAR_REACH: f64 = 48.;
 #[derive(Default)]
 struct Animation {
     item: String,
@@ -269,7 +271,7 @@ pub fn outline(h: &dyn ClientHost, e: &mut EntityOutlineEvent<'_>) {
         return;
     }
     if let (Some(a), Some(b)) = (p.entity().position(h), who.position(h))
-        && hook::distance(a, b) <= 48.
+        && hook::distance(a, b) <= SONAR_REACH
     {
         *e.outline = Some(0x55ffdb)
     }

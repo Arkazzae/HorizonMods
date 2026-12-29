@@ -242,6 +242,11 @@ fn server_told(host: &mut dyn ServerHost, player: PlayerRef, mut told: Told) {
     }
 }
 
+/// Whether a player's hook holds in a block.
+pub fn hangs(uuid: u128) -> bool {
+    lock(&HELD).get(&uuid).is_some_and(|h| h.told.body == 0)
+}
+
 /// Lets players hang on what they last told of and pulls the bodies on their hooks: every tick, however often the
 /// clients speak.
 pub(super) fn tick(host: &mut dyn ServerHost, level: LevelRef) {

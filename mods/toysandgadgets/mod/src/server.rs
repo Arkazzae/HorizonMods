@@ -1,5 +1,6 @@
+use crate::achievements::earn;
 use crate::server_activity::fallen;
-use crate::{Gun, client, gear, heading_of, hook, lock, maths, ray_box};
+use crate::{Gun, client, gear, heading_of, hook, lock, maths, ray_box, trips};
 use mod_api::*;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -30,6 +31,8 @@ struct State {
     next: HashMap<(u128, u8), i64>,
     flight: HashMap<u128, i64>,
     snow: HashMap<u32, (u128, i64)>,
+    /// What snowballs took from a body, by the body and the player.
+    wounds: HashMap<(u32, u128), f32>,
 }
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
 pub fn register(view: &mut PayloadRegistrar<'_>) {
@@ -70,6 +73,7 @@ pub fn leave(id: u128) {
     s.next.retain(|(owner, _), _| *owner != id);
     s.flight.remove(&id);
     s.snow.retain(|_, (owner, _)| *owner != id);
+    s.wounds.retain(|(_, owner), _| *owner != id);
 }
 fn charge(h: &mut dyn ServerHost, p: PlayerRef, items: &[&str]) -> bool {
     if p.is_creative(h) == Some(true) {
@@ -203,7 +207,29 @@ fn trigger(h: &mut dyn ServerHost, p: PlayerRef, kind: u8) -> Option<()> {
     p.set_item_cooldown(h, &crate::full(&item), ticks as i32);
     level.play_sound(h, sound, at, SoundSource::Players, 1., 1.);
     let _ = ACK.get()?.send(h, p, &Action { kind });
+    if kind == SONAR && finds_hidden(h, level, e, at) {
+        earn(h, p, "toysandgadgets:sonar");
+    }
     Some(())
+}
+/// Whether the sonar shows somebody whom the eyes can't see.
+fn finds_hidden(h: &dyn ServerHost, l: LevelRef, e: EntityRef, at: [f64; 3]) -> bool {
+    l.entities_in(
+        h,
+        at.map(|v| v - client::SONAR_REACH),
+        at.map(|v| v + client::SONAR_REACH),
+    )
+    .unwrap_or_default()
+    .into_iter()
+    .any(|body| {
+        body != e
+            && crate::lives(h, body)
+            && body.spectator(h) != Some(true)
+            && body
+                .position(h)
+                .is_some_and(|to| hook::distance(at, to) <= client::SONAR_REACH)
+            && LivingRef::new(e).has_line_of_sight(h, body) == Some(false)
+    })
 }
 fn particles(h: &mut dyn ServerHost, l: LevelRef, name: &str, at: [f64; 3], radius: f64, n: i32) {
     if let Some(&k) = FX.get().and_then(|fx| fx.get(name)) {
@@ -262,12 +288,12 @@ pub fn impact(h: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
     let Some(l) = h.level(event.dimension) else {
         return;
     };
-    let by = h
+    let player = h
         .players()
         .server_players()
         .into_iter()
-        .find(|p| p.uuid() == id)
-        .map(|p| p.entity());
+        .find(|p| p.uuid() == id);
+    let by = player.map(|p| p.entity());
     let at = event.at;
     for body in l
         .entities_in(h, at.map(|v| v - 2.), at.map(|v| v + 2.))
@@ -278,7 +304,13 @@ pub fn impact(h: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
             continue;
         }
         if event.entity == Some(body.id()) {
+            let before = on.health(h).unwrap_or_default();
             body.hurt(h, "minecraft:mob_projectile", 3., by, by);
+            if let Some(p) = player
+                && buried(h, body, on, before, id)
+            {
+                earn(h, p, "toysandgadgets:snowball");
+            }
         } else if body
             .kind(h)
             .is_some_and(|k| k.id(h).to_string() == "minecraft:player")
@@ -298,6 +330,17 @@ pub fn impact(h: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
         1.,
         1.1,
     );
+}
+/// Counts a hit. True when it killed a monster whose whole health this player's snow took.
+fn buried(h: &dyn ServerHost, body: EntityRef, on: LivingRef, before: f32, by: u128) -> bool {
+    let (Some(left), Some(whole)) = (on.health(h), on.max_health(h)) else {
+        return false;
+    };
+    let mut state = lock(&STATE);
+    state.wounds.retain(|(id, _), _| h.entity(*id).is_some());
+    let taken = state.wounds.entry((body.id(), by)).or_default();
+    *taken += (before - left).max(0.);
+    left <= 0. && *taken >= whole - 0.01 && body.classification(h) == Some(MobCategory::Monster)
 }
 pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     let Some(now) = l.game_time(h) else { return };
@@ -320,6 +363,8 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
                 lock(&STATE).flight.remove(&p.uuid());
             }
         }
+        let wing = lock(&STATE).flight.contains_key(&p.uuid());
+        trips::tick(h, p, wing);
         skate(h, l, p);
     }
 }

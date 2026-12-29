@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{arm_pose,carry,companions,server_activity}.rs mods/toysandgadgets/mod/src/
+cp shared/{achievements,arm_pose,carry,companions,server_activity}.rs mods/toysandgadgets/mod/src/
 cd mods/toysandgadgets
 case ${1:-pack} in
   pack|test) ;;
@@ -10,6 +10,7 @@ case ${1:-pack} in
 esac
 node --test design/*.test.mjs
 node design/game.mjs
+node ../../shared/achievements/write.mjs toysandgadgets
 cd mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/toysandgadgets.hmod

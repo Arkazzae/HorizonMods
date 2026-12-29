@@ -1,3 +1,4 @@
+mod achievements;
 mod arm_pose;
 mod carry;
 use mod_api::*;
@@ -18,6 +19,7 @@ mod pace;
 mod ropes;
 mod server;
 pub mod server_activity;
+mod trips;
 mod tuning;
 mod wear;
 mod wing;
@@ -48,6 +50,9 @@ fn perspective() -> bool {
 struct Gadgets;
 #[mod_api::horizon_mod]
 impl Hooks for Gadgets {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, "toysandgadgets");
         server::fx(r);
@@ -166,10 +171,12 @@ impl Hooks for Gadgets {
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
         server::leave(e.player);
+        trips::leave(e.player);
         hook::leave(e.player)
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         hook::closed();
+        trips::reset();
         server::reset()
     }
 }
