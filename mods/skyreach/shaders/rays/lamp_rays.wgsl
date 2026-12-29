@@ -69,6 +69,7 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
     var strongest = 0.0;
     for (var i = 0u; i < min(list.y, 24u); i += 1u) {
         let lamp = ray_light(ray_light_at(list.x + i));
+        if is_shaft(lamp.material) { continue; }
         let way = lamp.position - position;
         let far = length(way);
         let there = radial_level(lamp.level / 15.0, far);
@@ -106,6 +107,108 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
     return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)), missed, radial);
 }
 
+// ---- Daylight out of fulgurite ----
+
+// Every sixth block of a shaft is listed as a lamp and stands for the blocks around it.
+const SHAFT_HALF: f32 = 3.0;
+// How wide the light seems to be: wide enough for a shadow without an edge.
+const SHAFT_WIDE: f32 = 1.5;
+// The most light it gives. A white floor keeps its texture under it.
+const SHAFT_MOST: f32 = 0.44;
+// Light that the air and the walls scatter into its shadows.
+const SHAFT_SCATTER: f32 = 0.30;
+
+struct Shaft { light: vec3<f32>, hue: vec3<f32>, strongest: f32, count: u32 }
+
+// `near` is 0 where rays are no longer worth it. The light goes on without shadows there, in the same colour.
+fn shafts_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>, list: vec2<u32>, near: f32) -> Shaft {
+    var best: array<vec4<f32>, 4>;
+    var tall: array<f32, 4>;
+    var out = Shaft(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0u);
+    var total = 0.0;
+    var flash = false;
+    for (var i = 0u; i < min(list.y, 24u); i += 1u) {
+        let lamp = ray_light(ray_light_at(list.x + i));
+        if !is_shaft(lamp.material) { continue; }
+        out.count += 1u;
+        let half = select(0.4, SHAFT_HALF, lamp.material <= M_SHAFT_FLASH);
+        flash = flash || lamp.material == M_SHAFT_FLASH || lamp.material == M_FULGURITE_FLASH;
+        let up = clamp(position.y - lamp.position.y, -half, half);
+        let way = lamp.position + vec3<f32>(0.0, up, 0.0) - position;
+        let far = length(way);
+        // The list ends where the light of the block does, counted from its middle.
+        let ends = smoothstep(0.0, 0.18, lamp.level / 15.0 - distance(lamp.position, position) / 15.0);
+        let there = radial_level(lamp.level / 15.0, far) * ends;
+        if there <= 0.0 { continue; }
+        out.strongest = max(out.strongest, there);
+        // Half of the light comes from the side: a face that is turned away gets less and not nothing.
+        let turned = saturate(0.5 + 0.5 * dot(normal, way) / max(far, 0.1) + 0.3 * soft);
+        let weight = there * there * turned * turned;
+        total += weight;
+        var next = vec4<f32>(lamp.position, weight);
+        var high = half;
+        for (var k = 0u; k < 4u; k += 1u) {
+            if next.w > best[k].w {
+                let old = best[k];
+                let was = tall[k];
+                best[k] = next;
+                tall[k] = high;
+                next = old;
+                high = was;
+            }
+        }
+    }
+    if total <= 0.0 { return out; }
+    let dice = flame_sample(vec2<u32>(screen * frame.resolution));
+    let start = position + select(face * 0.03, normalize(best[0].xyz - position) * 0.5, soft > 0.6);
+    var seen = 0.0;
+    var asked = 0.0;
+    for (var k = 0u; k < 4u; k += 1u) {
+        if near <= 0.0 || best[k].w <= 0.02 * total { continue; }
+        let taps = select(1u, 2u, k == 0u);
+        for (var j = 0u; j < taps; j += 1u) {
+            let at = fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55) + f32(j) * vec3<f32>(0.618, 1.0 / f32(taps), 0.414));
+            let angle = at.x * 2.0 * PI;
+            let aside = sqrt(at.z) * SHAFT_WIDE;
+            let goal = best[k].xyz + vec3<f32>(cos(angle) * aside, (at.y * 2.0 - 1.0) * tall[k], sin(angle) * aside);
+            let way = goal - start;
+            let far = length(way);
+            // What lies behind the face, or under the floor, isn't part of the shaft.
+            if soft <= 0.6 && dot(face, way) <= 0.05 { continue; }
+            asked += best[k].w;
+            if !lamp_blocked(start, way / max(far, 1e-3), far - 0.05) { seen += best[k].w; }
+        }
+    }
+    let share = mix(0.6, select(0.0, seen / asked, asked > 0.0), near);
+    // Block light doesn't go through walls, so it says where there is anything to scatter.
+    let lit = total * mix(SHAFT_SCATTER * smoothstep(0.02, 0.30, level), 1.0, share);
+    let day = shaft_daylight(flash);
+    out.hue = day.rgb;
+    out.light = day.rgb * day.a * SHAFT_MOST * (1.0 - exp(-1.2 * lit / SHAFT_MOST));
+    return out;
+}
+
+fn only_shafts(shafts: Shaft, level: f32) -> Traced {
+    if shafts.strongest <= 0.0 { return no_rays(); }
+    return Traced(shafts.light, shafts.hue, 1.0 - smoothstep(0.30, 0.60, level - shafts.strongest), 0.0, min(level, 0.62));
+}
+
+fn pool_dice(screen: vec2<f32>) -> f32 { return flame_sample(vec2<u32>(screen * frame.resolution)).y; }
+
+// How much of the light that a pool throws back gets here (pool_light.wgsl). The bright patch of water is wide, so what
+// stands in the way has a soft shadow.
+fn pool_seen(position: vec3<f32>, water: vec3<f32>, level: f32, screen: vec2<f32>) -> f32 {
+    let away = length(position);
+    let near = select(1.0 - smoothstep(RAYS_FADE, RAYS_END, away), 0.0, lamp_shadows == 0u || frame.has_ray_tracing == 0u);
+    let guess = smoothstep(0.0, 0.14, level);
+    if near <= 0.0 { return guess; }
+    let dice = flame_sample(vec2<u32>(screen * frame.resolution));
+    let angle = dice.x * 2.0 * PI;
+    let way = water + vec3<f32>(cos(angle), 0.0, sin(angle)) * (sqrt(dice.z) * 1.2) + vec3<f32>(0.0, 0.15, 0.0) - position;
+    let far = length(way);
+    return mix(guess, select(1.0, 0.0, lamp_blocked(position, way / max(far, 1e-3), far)), near);
+}
+
 struct LocalLamp { position: vec3<f32>, level: f32, color: vec3<f32> }
 
 // Share a random shift across four pixels. Each axis samples all four
@@ -124,11 +227,16 @@ fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
 
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
-    if lamp_shadows == 0u || frame.has_ray_tracing == 0u || away >= select(RAYS_END, QUICK_END, quick) { return no_rays(); }
+    if lamp_shadows == 0u || frame.has_ray_tracing == 0u || (quick && away >= QUICK_END) { return no_rays(); }
     if quick { return quick_lamps(position, face, normal, level, soft, away); }
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return no_rays(); }
 
+    let fades = 1.0 - smoothstep(RAYS_FADE, RAYS_END, away);
+    var shafts = Shaft(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0u);
+    if climate[C_FULGURITE].w > 0.5 { shafts = shafts_on(position, face, normal, level, soft, screen, list, fades); }
+    let lamps = list.y - min(list.y, shafts.count);
+    if lamps == 0u || fades <= 0.0 { return only_shafts(shafts, level); }
     // Trace small groups in full, including a 3 by 3 panel. Larger groups
     // use a bounded set of the brightest lights.
     let budget = select(9u, 12u, lamp_shadows > 1u);
@@ -142,15 +250,15 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     // flames first, leaving at least one ray for other lights.
     var local = vec4<f32>(0.0);
     let close_view = temporal && away < 18.0;
-    if list.y > budget || (close_view && list.y > 1u) {
+    if lamps > budget || (close_view && lamps > 1u) {
         local = local_emitters(position + face * 0.05);
     }
     let clear_group = local.w < 0.0 && local.z > 0.0;
     // Small groups already fit. Read their sampling flag without
     // inserting a second copy of the torches into the ray list.
-    var group = select(0u, u32(max(-local.w, 0.0)), list.y > budget - 3u);
+    var group = select(0u, u32(max(-local.w, 0.0)), lamps > budget - 3u);
     let keep_flame = group != 0u;
-    let extra = countOneBits(group) + u32(local.w > 0.0 && list.y > budget);
+    let extra = countOneBits(group) + u32(local.w > 0.0 && lamps > budget);
     var limit = budget;
     var reserved = 0u;
     for (var i = 0u; i < min(list.y, 24u) + extra; i++) {
@@ -170,6 +278,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         } else {
             let candidate = ray_light(ray_light_at(list.x + i - extra));
             lamp = LocalLamp(candidate.position, candidate.level, candidate.color);
+            if is_shaft(candidate.material) { continue; }
             if keep_flame && candidate.material == M_RED_TORCH { continue; }
             if !keep_flame && extra != 0u {
                 let center = local.xyz + (local_corner() - frame.camera_position);
@@ -215,7 +324,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
             if next.weight > best[least].weight { best[least] = next; }
         }
     }
-    if strongest <= 0.0 { return no_rays(); }
+    if strongest <= 0.0 { return only_shafts(shafts, level); }
 
     let dice = flame_sample(vec2<u32>(screen * frame.resolution));
     let start = position + select(face * 0.02, vec3<f32>(0.0), soft > 0.6);
@@ -303,16 +412,20 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         direct = hue.rgb / hue.a * MOST * (1.0 - exp(-1.3 * energy / MOST));
     }
     // Light that no lamp in the list explains comes from lava or from something the mod draws. It has no shadow.
+    // Next to a shaft a weak lamp keeps its own small pool and doesn't tint the daylight.
+    let by_shaft = shafts.strongest * shafts.strongest / (shafts.strongest * shafts.strongest + strongest * strongest);
     // At the end of the last lamp's reach the rays hand over to the plain light bit by bit.
-    let explained = (1.0 - smoothstep(0.12, 0.35, level - strongest)) * smoothstep(0.0, 0.2, strongest);
+    let known = max(strongest, shafts.strongest);
+    let explained = (1.0 - smoothstep(mix(0.12, 0.30, by_shaft), mix(0.35, 0.60, by_shaft), level - known)) * smoothstep(0.0, 0.2, known);
     radial = mix(level, sqrt(min(radial, 1.0)), smoothstep(0.001, 0.008, whole));
+    radial = mix(radial, min(level, 0.62), by_shaft);
     let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
-    let bounce = select(indirect, visible / max(hue.a, 1e-4), whole > 0.0);
+    let bounce = mix(select(indirect, visible / max(hue.a, 1e-4), whole > 0.0), shafts.hue, by_shaft);
     // Where a visible torch just enters the list, blend out the screen
     // estimate gradually. A hard switch draws the cutoff across the wall.
     // A list that is not full holds every light in reach, so no more can be missing than the lights without a ray.
     let untraced = smoothstep(0.0, 0.5, (total_weight - sampled) / max(total_weight, 0.001));
     let gap = select(untraced, 1.0, list.y >= 24u);
-    let missed = f32(list.y > budget && !found) * gap * (1.0 - smoothstep(cutoff, max(2.0 * cutoff, 0.03), peak));
-    return Traced(direct, bounce, explained * (1.0 - smoothstep(RAYS_FADE, RAYS_END, away)), missed, radial);
+    let missed = f32(lamps > budget && !found) * gap * (1.0 - smoothstep(cutoff, max(2.0 * cutoff, 0.03), peak));
+    return Traced(direct + shafts.light, bounce, explained * mix(fades, 1.0, by_shaft), missed, radial);
 }

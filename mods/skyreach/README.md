@@ -51,6 +51,13 @@ Rock casts shadows in it. Only the nearest prism within 60 blocks lights up.
 This works with and without ray tracing. The light of a lamp takes the colour
 of the crystals it shines through.
 
+In the [Hidden Oasis](../deepwild#hidden-oasis), light falls out of fulgurite,
+warm by day and blue at night. Where it falls into water, the water throws
+moving light onto the walls and the roof around it, with and without ray
+tracing. Ray tracing also gives the rock near the shaft the colour of the hour
+and stops the moving light at walls. Without it, some shows in a lit room right
+behind a wall.
+
 Inside Ice Caves, local lights fall off faster and the ice between
 lamps stays dark blue. The transition follows the biome and
 the light from the sky, so daylight returns near an opening. These

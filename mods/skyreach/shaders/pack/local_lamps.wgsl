@@ -4,8 +4,16 @@ const BIN_LIMIT: u32 = 32u;
 const RED_SLOTS: u32 = 8u;
 const BIN_SIZE: u32 = BIN_LIMIT + RED_SLOTS;
 const GLASS_FLAG: u32 = 125u * BIN_SIZE;
-// One sinew of a brood nest near the camera, see climate.wgsl. The eight words before it are kept for other things.
+// Places where a shaft of fulgurite light meets water, nearest first. Collected behind the flag, then kept behind the
+// surface cells for pool_light.wgsl.
+const POOLS: u32 = 8u;
+const POOL_SLOTS: u32 = GLASS_FLAG + 1u;
+const POOL_CELLS: u32 = 373248u;
+const POOL_FLASH: u32 = 0x200000u;
+// One sinew of a brood nest near the camera, see climate.wgsl. It lies behind the pools.
 const NEST_CELL: u32 = GLASS_FLAG + 9u;
+// Whether there is fulgurite around the camera.
+const FULGURITE_FLAG: u32 = GLASS_FLAG + 10u;
 fn bin_start(bin: vec3<i32>) -> u32 {
     return u32(bin.x + 5 * bin.y + 25 * bin.z) * BIN_SIZE;
 }

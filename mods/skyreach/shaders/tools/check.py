@@ -191,7 +191,19 @@ def check_fall_grid():
     assert buffer >= (start + 10 * area + 6) * 4, "no room for waterfall history and spray bounds"
     scan = next(p for p in manifest["before_world"] if p["file"] == "lamps_collect.wgsl")
     surfaces = next(r for r in manifest["resource"] if r["name"] == "surface_cells")
-    assert scan["dispatch"] == [72, 72, 72] and surfaces["buffer"] == 4 * 72**3, "one surface word per scanned cell"
+    local = (PACK / "local_lamps.wgsl").read_text()
+    pools = int(re.search(r"const POOLS: u32 = (\d+)u", local)[1])
+    pool_cells = int(re.search(r"const POOL_CELLS: u32 = (\d+)u", local)[1])
+    assert scan["dispatch"] == [72, 72, 72] and pool_cells == 72**3, "one surface word per scanned cell"
+    assert surfaces["buffer"] == 4 * (pool_cells + pools), "the pools follow the scanned cells"
+    sources = next(r for r in manifest["resource"] if r["name"] == "local_sources")
+    clear = next(p for p in manifest["before_world"] if p["file"] == "lamps_clear.wgsl")
+    nest = int(re.search(r"const NEST_CELL: u32 = GLASS_FLAG \+ (\d+)u", local)[1])
+    assert nest == 1 + pools, "the sinew lies right behind the pools"
+    flag = int(re.search(r"const FULGURITE_FLAG: u32 = GLASS_FLAG \+ (\d+)u", local)[1])
+    assert flag == nest + 1, "the flag of fulgurite comes last"
+    words = 125 * (32 + 8) + flag + 1
+    assert sources["buffer"] == 4 * words and clear["dispatch"] == [words, 1, 1], "every collected word is cleared"
     assert "surface_cells" in scan["writes"] and "surface_cells" in manifest["material"]["reads"]
     stages = {p["file"]: i for i, p in enumerate(manifest["post"])}
     clear = stages["post/fall_clear.wgsl"]

@@ -34,6 +34,16 @@ fn nearest_nest() {
     climate[C_NEST_FROM] = vec4<f32>(local_corner(), mix(climate[C_NEST_FROM].w, inside, select(ease(0.45), 1.0, frame.reset_reasons != 0u)));
 }
 
+// Daylight out of fulgurite costs every pixel some time, so nothing asks for it far away from any.
+fn nearest_fulgurite() {
+    let oasis = frame.dimension == 0 && frame.biome_key == 5u;
+    if oasis || atomicLoad(&local_sources[FULGURITE_FLAG]) != 0u {
+        climate[C_FULGURITE] = vec4<f32>(frame.camera_position, 1.0);
+    } else if frame.reset_reasons != 0u || distance(climate[C_FULGURITE].xyz, frame.camera_position) > 96.0 {
+        climate[C_FULGURITE].w = 0.0;
+    }
+}
+
 fn ease(half_life: f32) -> f32 {
     return 1.0 - exp2(-frame.delta_time / half_life);
 }
@@ -90,6 +100,7 @@ fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
     nearest_nest();
+    nearest_fulgurite();
     let h = heavens();
     let p = palette(h);
 

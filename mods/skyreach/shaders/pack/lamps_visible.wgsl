@@ -426,6 +426,9 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let pos = vec3<i32>(input.cell);
+    if pos.x < i32(POOLS) && pos.y == 0 && pos.z == 0 {
+        surface_cells[POOL_CELLS + input.cell.x] = atomicLoad(&local_sources[POOL_SLOTS + input.cell.x]);
+    }
     // A camera crossing a bin boundary moves the grid by eight blocks.
     let old_corner = floor((frame.camera_position - frame.camera_motion) / 8.0) * 8.0 - 16.0;
     let old = pos + vec3<i32>(local_corner() - old_corner);

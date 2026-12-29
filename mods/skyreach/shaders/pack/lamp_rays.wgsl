@@ -5,6 +5,13 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     return no_rays();
 }
 
+// Light from a pool only shows where there is block light, so it stays out of dark caves next door. Without rays nothing
+// keeps it out of lit ones.
+fn pool_seen(position: vec3<f32>, water: vec3<f32>, level: f32, screen: vec2<f32>) -> f32 {
+    return smoothstep(0.0, 0.14, level);
+}
+fn pool_dice(screen: vec2<f32>) -> f32 { return 0.5; }
+
 // How carefully lamps are traced. Nothing to choose here.
 fn lamps_quick(worth: f32) {}
 fn lamps_exact() {}

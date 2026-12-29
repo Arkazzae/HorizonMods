@@ -53,6 +53,7 @@ const C_NEST_FROM: u32 = 51u;  // corner of the last search for them, how much t
 const C_CRYSTALS: u32 = 52u;   // how much this is the Crystal Caves, eased; free
 const C_PRISM: u32 = 53u;      // the nearest sun prism, seen from the camera, how much of a rainbow it throws (0 most of the day)
 const C_PRISM_MAP: u32 = 54u;  // which prism prism_map.wgsl shows (0 none), whether all of it has to be drawn now, free
+const C_FULGURITE: u32 = 56u;  // where the camera last had fulgurite around it, whether that is still close enough to see any
 const C_CELLS: u32 = 64u;       // the weather the client simulated: 64 x 64 cells, four in a row, packed as they came plus one (0 is "nothing yet")
 const C_LAMPS: u32 = 1088u;     // the lamps nearest to the camera, two rows each, nearest first: place in the world, light level 0-1 (0 ends the list) | colour, how much of it is there: a lamp far away or just found is less
 const LAMPS: u32 = 24u;

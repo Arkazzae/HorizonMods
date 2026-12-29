@@ -277,6 +277,7 @@ fn material(raw: MaterialInput) -> Surface {
     if input.material == M_ACID { return Surface(acid(input)); }
     if input.fluid == 1u { return Surface(water(input)); }
     if input.material == M_FILM { return Surface(water_film(input)); }
+    if input.material == M_SHAFT || input.material == M_SHAFT_FLASH { return Surface(light_shaft(input)); }
 
     // The tint with ambient occlusion, without the shade of the face.
     // Bank tint carries lamp intensity and drop, not a dye or occlusion.
@@ -403,6 +404,9 @@ fn material(raw: MaterialInput) -> Surface {
         // Living flesh is always wet, and what the beat lifts catches more light.
         wet = max(wet, 0.42);
         total *= 1.0 + beat * (0.22 + 0.48 * smoothstep(0.04, 0.16, luma(texel.rgb)));
+    }
+    if water_quality > 0u && frame.eye_in == 0u && input.fluid == 0u && climate[C_FULGURITE].w > 0.5 {
+        total += pool_light(input.position, normal, input.light.x, input.screen) * occlusion;
     }
     if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
     total += rainbow_light(input.position, normal) * 1.2;
@@ -540,6 +544,8 @@ fn material(raw: MaterialInput) -> Surface {
     } else if input.material == M_GILLS {
         // Only a few blocks below a giant glowcap are lamps, but all of its gills shine alike.
         glow = albedo * glow_mask(input, 0.42) * strength * 0.12;
+    } else if is_shaft(input.material) {
+        if input.emission > 0.0 { glow = lit_glass(texel.rgb, input.material == M_FULGURITE_FLASH) * strength; }
     } else if input.emission > 0.0 {
         // Lamps of the game and of ours: the brightest texels are the flame.
         let floor_level = select(0.42, 0.28, id == M_LAMP);
@@ -563,7 +569,7 @@ fn material(raw: MaterialInput) -> Surface {
     // compose.wgsl.
     // A zero emission nibble leaves the high bits free for block light.
     var shining = round(saturate(levels.x) * 255.0) * 16.0;
-    if input.emission > 0.0 && max(glow.r, max(glow.g, glow.b)) >= 0.02 {
+    if input.emission > 0.0 && !is_shaft(input.material) && max(glow.r, max(glow.g, glow.b)) >= 0.02 {
         shining = lamp_data(input, albedo);
     }
     var smooth_as = wet;

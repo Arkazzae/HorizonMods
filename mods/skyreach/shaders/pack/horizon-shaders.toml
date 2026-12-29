@@ -111,16 +111,17 @@ sun_path_rotation = 0.0
 
 [[resource]]
 name = "local_sources"
-# 125 bins of 32 regular lights and eight redstone torches, then the glass flag, eight free words and the sinew of a
-# brood nest.
-buffer = 20040
+# 125 bins of 32 regular lights and eight redstone torches, then the glass flag, eight pools under a shaft of light,
+# the sinew of a brood nest and the flag of fulgurite.
+buffer = 20044
 element = "atomic<u32>"
 keep = "world"
 
 # Bits 0–19 hold lava. Above them, store either ice seams or the icicle span.
+# The pools under a shaft of light follow the 72³ cells.
 [[resource]]
 name = "surface_cells"
-buffer = 1492992
+buffer = 1493024
 element = "u32"
 keep = "world"
 
@@ -133,7 +134,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
-dispatch = [5010, 1, 1]
+dispatch = [5011, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 
@@ -150,13 +151,13 @@ files = ["local_lamps.wgsl"]
 dispatch = [40, 40, 40]
 workgroup = [8, 4, 4]
 reads = ["local_light_previous"]
-writes = ["local_sources", "local_light"]
+writes = ["local_sources", "local_light", "surface_cells"]
 
 [material]
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
 reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map"]
 
 [vertex]
@@ -179,9 +180,13 @@ biomes = ["deepwild:brood_warrens"]
 key = 4
 biomes = ["deepwild:crystal_caves"]
 
+[[biomes]]
+key = 5
+biomes = ["deepwild:hidden_oasis"]
+
 [entity]
 file = "entity.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "shaft.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl"]
 reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "showers"]
 
 [weather]
@@ -846,7 +851,7 @@ id = 19
 sprites = [
     "block/vine",
     "deepwild:block/echo_blossom", "deepwild:block/echo_root", "deepwild:block/cryococoon", "deepwild:block/ice_fan",
-    "deepwild:block/frost_mimosa", "deepwild:block/winter_heart", "deepwild:block/rime",
+    "deepwild:block/frost_mimosa", "deepwild:block/winter_heart", "deepwild:block/rime", "deepwild:block/night_queen",
 ]
 
 [[materials]]
@@ -953,6 +958,23 @@ sprites = ["deepwild:block/brood_egg", "deepwild:block/brood_fringe", "deepwild:
 [[materials]]
 id = 74
 sprites = ["deepwild:block/chitin*"]
+
+# Fulgurite and the daylight that falls out of it, see shaft.wgsl.
+[[materials]]
+id = 65
+sprites = ["deepwild:block/shaft_flash"]
+
+[[materials]]
+id = 64
+sprites = ["deepwild:block/shaft_*"]
+
+[[materials]]
+id = 67
+sprites = ["deepwild:block/fulgurite_flash", "deepwild:block/fulgurite_glass_flash"]
+
+[[materials]]
+id = 66
+sprites = ["deepwild:block/fulgurite*"]
 
 [[materials]]
 id = 22
@@ -1087,6 +1109,11 @@ blocks = ["lantern", "*copper_lantern", "glowstone", "redstone_lamp",
     "furnitureanddecor:spruce_floor_lamp", "furnitureanddecor:tree_*", "furnitureanddecor:strand_lantern",
     "furnitureanddecor:strand_house", "furnitureanddecor:strand_globe", "furnitureanddecor:strand_star",
     "furnitureanddecor:strand_bulbs", "furnitureanddecor:strand_stocking", "furnitureanddecor:bauble_*_gold"]
+
+# Daylight and moonlight share one colour here, so it is neutral. Rays give the true one, see shaft.wgsl.
+[[lights]]
+color = [0.94, 0.97, 1.0]
+blocks = ["deepwild:shaft", "deepwild:fulgurite"]
 
 # Paler than a flame: a spring has dozens of them, and its cream stone has to stay cream.
 [[lights]]

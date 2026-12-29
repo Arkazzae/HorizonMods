@@ -110,6 +110,15 @@ fn compute(input: ComputeInput) {
         atomicMax(&local_sources[NEST_CELL], u32(at.x | (at.y << 7u) | (at.z << 14u)) + 1u);
     }
     if stained(id) { atomicStore(&local_sources[GLASS_FLAG], 1u); }
+    if id >= M_SHAFT && id <= M_FULGURITE_FLASH { atomicStore(&local_sources[FULGURITE_FLAG], 1u); }
+    if (id == M_SHAFT || id == M_SHAFT_FLASH) && block_at(origin + pos - vec3<i32>(0, 1, 0)).fluid == BLOCK_FLUID_WATER {
+        let d = vec3<f32>(pos) - (frame.camera_position - local_corner());
+        var item = u32(at.x | (at.y << 7u) | (at.z << 14u)) | select(0u, POOL_FLASH, id == M_SHAFT_FLASH)
+            | ((1023u - u32(min(length(d) * 12.0, 1022.0))) << 22u);
+        for (var i = 0u; i < POOLS && item != 0u; i++) {
+            item = min(item, atomicMax(&local_sources[POOL_SLOTS + i], item));
+        }
+    }
     let weak = id == M_RED_TORCH;
     if !weak && id != M_ICE_LAMP && id != M_GLAND && (id < M_LANTERN || id > M_TORCH) { return; }
     // A redstone torch's radial falloff extends beyond its vanilla level.
