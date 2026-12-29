@@ -266,7 +266,9 @@ values such as `"#f4efe2"`.
 
 ### [Toys & Gadgets](mods/toysandgadgets)
 
-![First-person musket with and without animated hands, shown side by side](docs/toysandgadgets.webp)
+![A player banking away under the glider at dawn, above a workshop deck with the musket, grappling hooks, slime boots and ice skates](docs/toysandgadgets-workshop.webp)
+
+[The workshop](mods/toysandgadgets) · All eight gadgets, staged with Skyreach and ray tracing.
 
 ### [He Knocks Twice](mods/heknockstwice)
 
