@@ -1,7 +1,7 @@
 # ![Wardrobe](../../docs/banners/wardrobe.png)
 
 Wear a feathered hat, a scarf or a whole winter outfit over your skin and
-armor. Mix 91 pieces across seven slots. Every recipe uses vanilla materials.
+armor. Mix 98 pieces across seven slots. Every recipe uses vanilla materials.
 Wardrobe runs on its own on the **host and all players**.
 
 ![A player in a Santa hat, scarf, sweater, trousers, boots, mittens and a bell belt](../../docs/wardrobe.webp)
@@ -13,6 +13,12 @@ The seven pieces include an oilskin hat, harbour scarf, oilskin jacket, waders, 
 ![Fishing kit on a dock with the float attached to the belt](../../docs/wardrobe-fisher.webp)
 
 [See the outfit with an Angler rod in hand](../../docs/wardrobe-fisher-rod.webp)
+
+## Forager's outfit
+
+A toadstool hat, a kerchief, a moss cardigan, patched trousers, wellies, fingerless gloves and a mushroom basket. In the Mushroom Halls of [Deepwild](../deepwild#mushroom-halls), Caplings take whoever wears the hat for one of their own. They don't hide and walk behind you in a row.
+
+![The forager's outfit in a Mushroom Hall, with seven Caplings walking behind](../../docs/deepwild-halls.webp)
 
 ## Getting dressed
 
@@ -66,7 +72,7 @@ other and the iron boots in place. Rejoin to check persistence.
 
 ## Art and recipes
 
-Edit `design/fisher.mjs` to change the fishing outfit. The build refreshes its pattern, icons and separate fabric atlas.
+Edit `design/fisher.mjs` to change the fishing outfit and `design/forager.mjs` to change the forager's. Both use the tools in `design/outfit.mjs`. The build refreshes their patterns, icons and separate fabric atlases.
 
 Edit `design/garments.csv` for names and ingredients. The geometry in
 `design/patterns.json` uses skin pixels with the feet at Y=0, front along

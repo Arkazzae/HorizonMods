@@ -268,6 +268,12 @@ const LINKS: &[Link] = &[
         "Dodaje chłód, przed którym chronią gorące kąpiele i Żarokielichy.",
     ),
     link(
+        "deepwild",
+        "wardrobe",
+        "Adds a Toadstool Hat that Caplings follow.",
+        "Dodaje kapelusz z muchomora, za którym chodzą Kapeluszki.",
+    ),
+    link(
         "foodandfestivities",
         "deepwild",
         "Adds cave plants for more recipes with special effects.",
@@ -308,6 +314,12 @@ const LINKS: &[Link] = &[
         "foodandfestivities",
         "Adds husky rations that heal more.",
         "Dodaje racje dla husky, które lepiej leczą.",
+    ),
+    link(
+        "wardrobe",
+        "deepwild",
+        "Adds Caplings that follow a Toadstool Hat.",
+        "Dodaje Kapeluszki, które chodzą za kapeluszem z muchomora.",
     ),
     link(
         "weatherfront",

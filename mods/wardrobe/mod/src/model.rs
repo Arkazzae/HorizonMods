@@ -273,10 +273,10 @@ impl Garment {
             draw.translate(original.map(|v| -v / 16.));
         }
         let variant = usize::from(armor) + 2 * usize::from(over_boots);
-        let atlas = if self.id.starts_with("wardrobe:fisher_") {
-            "wardrobe:entity/fisher"
-        } else {
-            "wardrobe:entity/cloth"
+        let atlas = match self.id.trim_start_matches("wardrobe:").split('_').next() {
+            Some("fisher") => "wardrobe:entity/fisher",
+            Some("forager") => "wardrobe:entity/forager",
+            _ => "wardrobe:entity/cloth",
         };
         for p in self.parts.iter().filter(|p| p.bone == bone) {
             // The dangling float leaves the belt while the player holds a rod.

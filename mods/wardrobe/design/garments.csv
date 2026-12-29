@@ -90,3 +90,10 @@ fisher_pants,pants,Fishing Waders,Spodniobuty rybaka,green_wool*3 leather*2 stri
 fisher_boots,boots,Deck Boots,Kalosze pokładowe,black_wool*2 leather*2 honeycomb
 fisher_mittens,mittens,Deck Gloves,Rękawice rybaka,cyan_wool*2 leather*2
 fisher_ornament,ornament,Tackle Belt,Pas ze spławikiem,leather*2 red_wool white_wool string iron_nugget
+forager_hat,hat,Toadstool Hat,Kapelusz z muchomora,red_mushroom*2 red_wool*3 white_wool
+forager_scarf,scarf,Forager's Kerchief,Chusta grzybiarza,red_wool*2 white_wool*2 string
+forager_sweater,sweater,Moss Cardigan,Kardigan z mchu,moss_block*4 white_wool stick*2
+forager_pants,pants,Patched Trousers,Łatane spodnie,brown_wool*3 red_wool leather string*2
+forager_boots,boots,Forager's Wellies,Kalosze grzybiarza,green_wool*2 leather*2 honeycomb
+forager_mittens,mittens,Fingerless Gloves,Rękawiczki bez palców,brown_wool*2 leather*2 string
+forager_ornament,ornament,Mushroom Basket,Koszyk grzybiarza,leather stick*3 red_mushroom brown_mushroom
