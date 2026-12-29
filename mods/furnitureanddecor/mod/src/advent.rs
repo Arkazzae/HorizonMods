@@ -1,4 +1,5 @@
 //! An Advent calendar opens one window a day. Each hides a small gift.
+use crate::achievements::step;
 use crate::footprint::{center, segments};
 use crate::interactive::WINDOWS;
 use mod_api::*;
@@ -109,6 +110,7 @@ impl BlockPart for Calendar {
                 let _ = level.set_block(host, pos, next, BlockUpdateFlags::CLIENTS);
             }
         }
+        step(host, player, "furnitureanddecor:advent", &count);
         for gift in gifts {
             let _ = level.spawn_item_with_motion(host, x, y, z, gift, out, 10);
         }

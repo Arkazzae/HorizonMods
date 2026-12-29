@@ -1,3 +1,4 @@
+mod achievements;
 mod advent;
 mod carpentry;
 mod clocks;
@@ -29,6 +30,9 @@ struct FurnitureAndDecor;
 
 #[mod_api::horizon_mod]
 impl Hooks for FurnitureAndDecor {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         companions::tick(host, "furnitureanddecor");
     }
@@ -146,6 +150,10 @@ impl Hooks for FurnitureAndDecor {
         event
             .sources
             .register(vec![VanillaTint::Water.into()], vec![sink]);
+    }
+    fn entity_place(&self, host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
+        hearth::placed(host, event);
+        Flow::Continue
     }
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
         footprint::loaded(host, event);

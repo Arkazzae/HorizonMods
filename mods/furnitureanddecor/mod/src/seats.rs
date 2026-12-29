@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use crate::interactive::SEATS;
+use crate::{achievements::earn, interactive::SEATS};
 use mod_api::{
     BlockKey, BlockPart, BlockState, BlockUpdateFlags, Compound, EntityJoinLevelEvent, Hand,
     HostBlockStates, InteractionResult, LevelRef, Registrar, ServerHost, SoundSource, Tag,
@@ -261,6 +261,7 @@ fn sit(host: &mut dyn ServerHost, request: Pending) -> Option<()> {
         0.6,
         1.0,
     );
+    earn(host, who, "furnitureanddecor:sit");
     Some(())
 }
 

@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
 
 pub type Pos = [i32; 3];
+/// A strand this long earns an achievement.
+const LONG_SPAN: f64 = 32.;
 pub const FACES: [(&str, Pos); 6] = [
     ("up", [0, 1, 0]),
     ("down", [0, -1, 0]),
@@ -395,6 +397,9 @@ impl ItemPart for Spool {
             0.8,
             0.95,
         );
+        if distance(start, end).round() >= LONG_SPAN {
+            crate::achievements::earn(host, player, "furnitureanddecor:strand");
+        }
         Some(message(host, player, "done"))
     }
 }

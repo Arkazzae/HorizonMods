@@ -1,12 +1,14 @@
 //! Campfires, candle flames and indoor smoke.
 use std::sync::OnceLock;
 
+use crate::achievements::earn;
 use crate::interactive::WICKS;
 use mod_api::{
-    BlockAnimateTickEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost, EquipmentSlot,
-    Hand, HostBlockStates, Identifier, InteractionResult, ItemStack, LevelHost, LevelRef,
-    LivingRef, ParticleKey, ParticleOptions, PlacementSource, RandomSource, Registrar, ServerHost,
-    SoundPlay, SoundSource, StateForPlacementEvent, UseItemOnEvent, UseWithoutItemEvent,
+    BlockAnimateTickEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost, EntityPlaceEvent,
+    EquipmentSlot, Hand, HostBlockStates, Identifier, InteractionResult, ItemStack, LevelHost,
+    LevelRef, LivingRef, ParticleKey, ParticleOptions, PlacementSource, RandomSource, Registrar,
+    ServerHost, SoundPlay, SoundSource, StateForPlacementEvent, UseItemOnEvent,
+    UseWithoutItemEvent,
 };
 
 const BLOCKS: [&str; 2] = ["brick_fireplace", "brick_hearth"];
@@ -53,7 +55,8 @@ impl BlockPart for Hearth {
         if click.hand != Hand::Main || click.stack.is_some() {
             return None;
         }
-        let level = host.player(click.player)?.entity().level(host)?;
+        let player = host.player(click.player)?;
+        let level = player.entity().level(host)?;
         let center = crate::footprint::center(&host.block_state_string(event.state)?, click.pos)?;
         let current = host.block_state_string(level.block_state(host, center)?)?;
         if !current.starts_with("furnitureanddecor:brick_") || !current.contains("segment=center") {
@@ -62,7 +65,8 @@ impl BlockPart for Hearth {
         if current.contains("waterlogged=true") {
             return None;
         }
-        let next = if current.contains(LIT) {
+        let lit = current.contains(LIT);
+        let next = if lit {
             current.replace(LIT, "lit=false")
         } else {
             current.replace("lit=false", LIT)
@@ -76,6 +80,9 @@ impl BlockPart for Hearth {
                 BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
             )
             .ok()?;
+        if !lit {
+            earn(host, player, "furnitureanddecor:fire");
+        }
         Some(InteractionResult::SuccessServer)
     }
 
@@ -151,6 +158,17 @@ impl BlockPart for Hearth {
         LivingRef::new(entity).hurt_and_break(host, slot, 1);
         Some(InteractionResult::SuccessServer)
     }
+}
+
+/// A fireplace burns as soon as it is built, unless it stands in water.
+pub fn placed(host: &mut dyn ServerHost, event: &EntityPlaceEvent) -> Option<()> {
+    let state = host.block_state_string(event.state)?;
+    if state.starts_with("furnitureanddecor:brick_") && state.contains(LIT) {
+        let player = event.placer?.uuid(host)?;
+        let player = host.player(player)?;
+        earn(host, player, "furnitureanddecor:fire");
+    }
+    Some(())
 }
 
 /// The side that looks at somebody who looks along `yaw`.

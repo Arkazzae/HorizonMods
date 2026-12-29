@@ -227,6 +227,9 @@ impl BlockPart for Gift {
         {
             return None;
         }
+        if wild {
+            crate::achievements::earn(host, player, "furnitureanddecor:present");
+        }
         if wild && crate::presents::awaken(host, level, click.pos, self.0, player.entity()) {
             return Some(InteractionResult::SuccessServer);
         }

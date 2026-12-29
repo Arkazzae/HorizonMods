@@ -1,5 +1,7 @@
 //! Food and other small things laid straight on a table. Every block of a table
 //! has a place in each quarter of its top, with room for one dish.
+use crate::achievements::earn;
+use crate::footprint::segments;
 use crate::interactive::TABLES;
 use crate::slots;
 use mod_api::*;
@@ -8,6 +10,9 @@ const PLACES: usize = 4;
 /// The items that stand on their base, as any mod may list them. The rest lie flat.
 pub const UPRIGHT: &str = "c:stands_upright";
 const TURNS: &str = "turns";
+/// The Christmas dinner table, and how many dishes make a Christmas Eve supper.
+const FEAST: &str = "furnitureanddecor:table_feast[";
+const SUPPER: usize = 12;
 /// How high above the top a click still counts as aimed at a dish.
 const REACH: f64 = 0.25;
 
@@ -187,6 +192,9 @@ fn act(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<InteractionR
             turned[place] = quarter(yaw);
             let turned = Compound::from([(TURNS.into(), Tag::IntArray(turned.to_vec()))]);
             slots::put(host, click, entity, place, turned)?;
+            if supper(host, level, click.pos).is_some_and(|dishes| dishes >= SUPPER) {
+                earn(host, player, "furnitureanddecor:feast");
+            }
         }
         Aim::Take(pos, place) => {
             let entity = host.block_entity(level, pos)?;
@@ -194,6 +202,24 @@ fn act(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<InteractionR
         }
     }
     Some(InteractionResult::SuccessServer)
+}
+
+/// How many things to eat or drink lie on a whole Christmas dinner table.
+fn supper(host: &dyn Host, level: LevelRef, pos: Pos) -> Option<usize> {
+    let state = host.block_state_string(level.block_state(host, pos)?)?;
+    if !state.starts_with(FEAST) {
+        return None;
+    }
+    let tops = segments(&state, pos)?.into_iter();
+    let dishes = tops
+        .filter_map(|pos| host.block_entity(level, pos))
+        .flat_map(|entity| (0..PLACES).map(move |place| (entity, place)))
+        .filter_map(|(entity, place)| entity.item_slot(host, place as u32).ok()?)
+        .filter(|stack| {
+            let meal = host.item_default_component(stack.item(), "minecraft:consumable");
+            meal.is_some()
+        });
+    Some(dishes.count())
 }
 
 /// Quarter turns that show the front to somebody who looks along `yaw`.

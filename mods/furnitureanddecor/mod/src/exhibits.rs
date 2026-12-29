@@ -1,5 +1,6 @@
 //! Pieces that show what players put on them: dishes behind glass, coats on
 //! pegs, weapons, trophies and flowers.
+use crate::achievements::earn;
 use crate::household::angle;
 use crate::interactive::{DISPLAYS, EXHIBITS, NAMEPLATE};
 use crate::{serving, slots};
@@ -9,6 +10,7 @@ type Pos = [i32; 3];
 type Point = [f64; 3];
 
 const CABINET: &str = "china_cabinet";
+const TROPHIES: &str = "trophy_board";
 /// Marks the storage that is on show.
 const ON_SHOW: &str = "on_show";
 /// How far the plants reach over their block.
@@ -156,7 +158,7 @@ fn is_hat(host: &dyn Host, stack: &ItemStack) -> Option<bool> {
 fn suits(host: &dyn Host, piece: &str, place: &Place, stack: &ItemStack) -> bool {
     match piece {
         "coat_rack" => is_hat(host, stack) == Some(place.pose == Pose::Stands),
-        "trophy_board" => slots::is_in(host, stack, "furnitureanddecor:trophies"),
+        TROPHIES => slots::is_in(host, stack, "furnitureanddecor:trophies"),
         "flower_box" => slots::is_in(host, stack, "furnitureanddecor:window_plants"),
         _ => serving::fits(host, stack),
     }
@@ -220,7 +222,20 @@ pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Fl
     Flow::Cancel
 }
 
-fn act(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<InteractionResult> {
+/// Angler's album is an achievement with a criterion for every species. Finds one in the
+/// progress of a player, which the game gives as JSON.
+fn in_album(progress: &str, fish: &str) -> bool {
+    let album = progress
+        .split_once("\"angler:album\"")
+        .and_then(|(_, album)| album.split_once('}'));
+    album.is_some_and(|(species, _)| species.contains(&format!("\"{fish}\"")))
+}
+
+fn act(
+    host: &mut dyn ServerHost,
+    piece: &str,
+    click: &BlockClick<'_>,
+) -> Option<InteractionResult> {
     let player = host.player(click.player)?;
     let level = player.entity().level(host)?;
     let aim = aim(host, click)?;
@@ -242,6 +257,13 @@ fn act(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<InteractionR
         Aim::Lay(place) => {
             let mark = Compound::from([(ON_SHOW.into(), Tag::Byte(1))]);
             slots::put(host, click, entity, place, mark)?;
+            let fish = click.stack?.item().id(host).to_string();
+            if piece == TROPHIES
+                && let Some(progress) = player.advancements(host)
+                && in_album(&progress, &fish)
+            {
+                earn(host, player, "furnitureanddecor:trophy");
+            }
         }
         Aim::Take(place) => slots::take(host, player, entity, place)?,
     }
@@ -257,7 +279,7 @@ impl BlockPart for Display {
         host: &mut dyn ServerHost,
         event: &mut UseItemOnEvent<'_>,
     ) -> Option<InteractionResult> {
-        act(host, event.click)
+        act(host, self.0, event.click)
     }
     fn use_without_item(
         &self,
@@ -267,7 +289,7 @@ impl BlockPart for Display {
         if event.click.stack.is_some() {
             return None;
         }
-        act(host, event.click)
+        act(host, self.0, event.click)
     }
 }
 
@@ -307,7 +329,7 @@ impl BlockEntityPart for Display {
                 draw.push();
                 show(host, draw, place, &stack, self.0 == CABINET, i as i32);
                 draw.pop();
-                if self.0 == "trophy_board" {
+                if self.0 == TROPHIES {
                     label(host, draw, &stack);
                 }
             }
@@ -389,6 +411,18 @@ mod tests {
                 exhibit.block
             );
         }
+    }
+
+    #[test]
+    fn a_trophy_is_a_species_from_the_own_album() {
+        let progress = r#"{
+          "furnitureanddecor:sit": { "criteria": { "earned": "2026-12-29" }, "done": true },
+          "angler:album": { "criteria": { "angler:vendace": "2026-12-29" }, "done": false },
+          "minecraft:husbandry/fishy_business": { "criteria": { "minecraft:cod": "2026-12-29" } }
+        }"#;
+        assert!(in_album(progress, "angler:vendace"));
+        assert!(!in_album(progress, "minecraft:cod"));
+        assert!(!in_album("{}", "angler:vendace"));
     }
 
     #[test]

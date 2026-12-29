@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{companions,household}.rs mods/furnitureanddecor/mod/src/
+cp shared/{achievements,companions,household}.rs mods/furnitureanddecor/mod/src/
 cd mods/furnitureanddecor
 case ${1:-pack} in
   pack|test|models) ;;
@@ -10,6 +10,7 @@ case ${1:-pack} in
 esac
 node design/build.mjs
 node --test design/models.test.mjs
+node ../../shared/achievements/write.mjs furnitureanddecor
 mkdir -p "$repo/dist"
 cd mod
 if [[ ${1:-pack} != models ]]; then
