@@ -11,7 +11,8 @@ fn occupancy(block: GridBlock) -> u32 {
     let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_LEAVES || id == M_PLANT ||
         id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PRISM || id == M_DROP || id == M_PLANT_TOP || id == M_VINE_STILL ||
         id == M_LANTERN || id == M_SOUL_LANTERN ||
-        id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT;
+        id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT ||
+        id == M_SLIGHT || id == M_SHAFT || id == M_SHAFT_FLASH;
     return select(255u, 0u, clear);
 }
 
@@ -423,9 +424,75 @@ fn glass_scatter(start: vec3<i32>, old: vec3<i32>, mask: u32, id: u32, beam: vec
     return Daylight(loss, bounce / 6.0);
 }
 
+// Where a ray enters a box between two distances, or nowhere.
+fn box_entry(start: vec3<f32>, way: vec3<f32>, low: vec3<f32>, high: vec3<f32>, near: f32, far: f32) -> f32 {
+    let one = (low - start) / way;
+    let two = (high - start) / way;
+    let first = min(one, two);
+    let last = max(one, two);
+    let into = max(near, max(first.x, max(first.y, first.z)));
+    return select(POOL_FAR, into, into < min(far, min(last.x, min(last.y, last.z))));
+}
+
+// Where a ray that crosses a cell between two distances meets what is in it. Bars and fences are too thin to stop it.
+fn met_in(mask: u32, corner: vec3<f32>, start: vec3<f32>, way: vec3<f32>, near: f32, far: f32) -> f32 {
+    if mask == 0u { return POOL_FAR; }
+    if mask == 255u { return near; }
+    var met = POOL_FAR;
+    if mask < 255u {
+        for (var i = 0u; i < 8u; i++) {
+            if (mask & (1u << i)) == 0u { continue; }
+            let low = corner + 0.5 * vec3<f32>((vec3<u32>(i) >> vec3<u32>(0u, 1u, 2u)) & vec3<u32>(1u));
+            met = min(met, box_entry(start, way, low, low + 0.5, near, far));
+        }
+    } else if (mask & 32u) != 0u && panel_coverage(mask) > 0.6 {
+        let axis = (mask >> 8u) & 3u;
+        var low = corner;
+        var high = corner + 1.0;
+        if panel_side(mask) > 0 { low[axis] = high[axis] - panel_depth(mask); } else { high[axis] = low[axis] + panel_depth(mask); }
+        met = box_entry(start, way, low, high, near, far);
+    }
+    return met;
+}
+
+// How far the light that a pool throws up gets before a block stops it.
+fn pool_reach(start: vec3<f32>, to: vec3<f32>) -> f32 {
+    let way = select(to, vec3<f32>(1e-5), abs(to) < vec3<f32>(1e-5));
+    let stride = vec3<i32>(sign(way));
+    let each = abs(1.0 / way);
+    var cell = block_cell(start);
+    var next = (block_corner(cell) + max(sign(way), vec3<f32>(0.0)) - start) / way;
+    var near = 0.0;
+    // At most 3 + sqrt(3) * 52 grid crossings, including ties.
+    for (var i = 0; i < 94 && near < POOL_FAR; i++) {
+        // A wall beyond the known grid cannot be ruled out.
+        if any(cell < vec3<i32>(0)) || any(cell > vec3<i32>(127)) { return near; }
+        let far = min(next.x, min(next.y, next.z));
+        let met = met_in(occupancy(block_at(cell)), block_corner(cell), start, way, near, far);
+        if met < POOL_FAR { return met; }
+        let crossed = next <= vec3<f32>(far);
+        cell += select(vec3<i32>(0), stride, crossed);
+        next += select(vec3<f32>(0.0), each, crossed);
+        near = far;
+    }
+    return POOL_FAR;
+}
+
+// Update the entire map every frame so closing a doorway cuts off the light immediately.
+fn look_from_pool(at: u32) {
+    let area = POOL_SIDE * POOL_SIDE;
+    let item = atomicLoad(&local_sources[POOL_SLOTS + at / area]);
+    if item == 0u { return; }
+    let spot = vec2<f32>(vec2<u32>(at % POOL_SIDE, at / POOL_SIDE % POOL_SIDE)) + 0.5;
+    let reach = pool_reach(pool_water(item) + POOL_RISE, pool_way(spot / f32(POOL_SIDE)));
+    surface_cells[POOL_MAP + at] = bitcast<u32>(reach);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let pos = vec3<i32>(input.cell);
+    let count = input.cell.x + 40u * (input.cell.y + 40u * input.cell.z);
+    if count < POOLS * POOL_SIDE * POOL_SIDE { look_from_pool(count); }
     if pos.x < i32(POOLS) && pos.y == 0 && pos.z == 0 {
         surface_cells[POOL_CELLS + input.cell.x] = atomicLoad(&local_sources[POOL_SLOTS + input.cell.x]);
     }

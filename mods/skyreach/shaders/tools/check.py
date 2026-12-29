@@ -128,6 +128,13 @@ def check_materials():
             assert first(rules, "sprites", "deepwild:block/" + mold) == 0, mold
         assert first(rules, "sprites", "deepwild:block/mold_head") == 58
         assert first(rules, "sprites", "deepwild:block/glowcap_gills") == 59
+        # The shaft and the vegetation around a pool let reflected light pass.
+        for sky in ("day", "night", "flash"):
+            assert first(rules, "sprites", "deepwild:block/shaft_" + sky) == (65 if sky == "flash" else 64)
+        for tile in ("papyrus", "papyrus_stalk", "prickly_pear", "sandfall", "sandspray", "loose_sand"):
+            assert first(rules, "sprites", "deepwild:block/" + tile) == 81, tile
+        for tile in ("frond", "fruit"):
+            assert first(rules, "sprites", food + "block/" + tile) == 81, tile
         for index, nest in ((68, "brood_flesh brood_bumps gizzard_stone slime"), (69, "brood_sinew"), (70, "brood_flesh_vein"),
                             (71, "acid_still acid_flow"), (72, "acid_gland"), (73, "brood_egg brood_fringe feelers cocoon"),
                             (74, "chitin chitin_bricks chitin_rib chitin_rib_top")):
@@ -195,7 +202,10 @@ def check_fall_grid():
     pools = int(re.search(r"const POOLS: u32 = (\d+)u", local)[1])
     pool_cells = int(re.search(r"const POOL_CELLS: u32 = (\d+)u", local)[1])
     assert scan["dispatch"] == [72, 72, 72] and pool_cells == 72**3, "one surface word per scanned cell"
-    assert surfaces["buffer"] == 4 * (pool_cells + pools), "the pools follow the scanned cells"
+    side = int(re.search(r"const POOL_SIDE: u32 = (\d+)u", local)[1])
+    assert surfaces["buffer"] == 4 * (pool_cells + pools + pools * side**2), "the pools and their maps follow the scanned cells"
+    drawn = next(p for p in manifest["before_world"] if p["file"] == "lamps_visible.wgsl")
+    assert drawn["dispatch"] == [40, 40, 40] and pools * side**2 <= 40**3, "every direction of a map has a cell that draws it"
     sources = next(r for r in manifest["resource"] if r["name"] == "local_sources")
     clear = next(p for p in manifest["before_world"] if p["file"] == "lamps_clear.wgsl")
     nest = int(re.search(r"const NEST_CELL: u32 = GLASS_FLAG \+ (\d+)u", local)[1])

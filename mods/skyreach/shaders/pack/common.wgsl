@@ -56,6 +56,7 @@ const M_GEM: u32 = 75u;
 const M_PRISM: u32 = 78u;
 const M_TRUNK: u32 = 79u;
 const M_DROP: u32 = 80u;
+const M_SLIGHT: u32 = 81u;
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
@@ -116,7 +117,7 @@ fn looks_like(material: u32) -> u32 {
         case M_PLANT_TOP: { return M_PLANT; }
         case M_VINE_STILL: { return M_LEAVES; }
         case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH, M_RED_TORCH: { return M_LAMP; }
-        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT, M_RIPE_MOLD, M_GILLS, M_BROOD, M_BROOD_SINEW, M_BROOD_VEIN, M_GLAND, M_BROOD_BIT, M_CHITIN, M_TRUNK, M_FULGURITE, M_FULGURITE_FLASH: { return 0u; }
+        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT, M_RIPE_MOLD, M_GILLS, M_BROOD, M_BROOD_SINEW, M_BROOD_VEIN, M_GLAND, M_BROOD_BIT, M_CHITIN, M_TRUNK, M_FULGURITE, M_FULGURITE_FLASH, M_SLIGHT: { return 0u; }
         default: { return material; }
     }
 }

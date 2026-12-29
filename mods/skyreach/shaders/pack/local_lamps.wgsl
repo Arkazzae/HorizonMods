@@ -10,6 +10,10 @@ const POOLS: u32 = 8u;
 const POOL_SLOTS: u32 = GLASS_FLAG + 1u;
 const POOL_CELLS: u32 = 373248u;
 const POOL_FLASH: u32 = 0x200000u;
+// For each pool, lamps_visible.wgsl stores the distance to the first obstacle in each direction above the water.
+const POOL_MAP: u32 = POOL_CELLS + POOLS;
+const POOL_SIDE: u32 = 64u;
+const POOL_FAR: f32 = 52.0;
 // One sinew of a brood nest near the camera, see climate.wgsl. It lies behind the pools.
 const NEST_CELL: u32 = GLASS_FLAG + 9u;
 // Whether there is fulgurite around the camera.
@@ -30,6 +34,26 @@ fn source_cell(item: u32) -> vec3<i32> {
 
 fn local_corner() -> vec3<f32> {
     return floor(frame.camera_position / 8.0) * 8.0 - 16.0;
+}
+
+// Where the water of a pool shines, just below the cell of its shaft.
+fn pool_water(item: u32) -> vec3<f32> {
+    return vec3<f32>(source_cell(item)) + local_corner() - frame.camera_position + vec3<f32>(0.5, -0.1, 0.5);
+}
+
+// The map starts a little above the water, or the rim of the pool would be in the way.
+const POOL_RISE: vec3<f32> = vec3<f32>(0.0, 0.15, 0.0);
+
+// The half sphere laid out on a square: an octahedron cut in half and turned by 45 degrees.
+fn pool_way(at: vec2<f32>) -> vec3<f32> {
+    let p = at * 2.0 - 1.0;
+    let flat_way = vec2<f32>(p.x + p.y, p.x - p.y) * 0.5;
+    return normalize(vec3<f32>(flat_way.x, 1.0 - abs(flat_way.x) - abs(flat_way.y), flat_way.y));
+}
+
+fn pool_spot(way: vec3<f32>) -> vec2<f32> {
+    let p = way.xz / max(abs(way.x) + abs(way.y) + abs(way.z), 1e-5);
+    return vec2<f32>(p.x + p.y, p.x - p.y) * 0.5 + 0.5;
 }
 
 fn local_reach(id: u32) -> f32 {

@@ -7,7 +7,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 - [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
-- [Stained glass](#stained-glass), [sun prism](#rainbow-of-a-sun-prism), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
+- [Stained glass](#stained-glass), [sun prism](#rainbow-of-a-sun-prism), [fulgurite](#reflected-light-from-fulgurite), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
@@ -1524,6 +1524,40 @@ setblock -298 123 -290 minecraft:lantern
 
 Repeat with ray tracing on and off. Both versions share one map of what
 stands around the prism.
+
+### Reflected light from fulgurite
+
+Enable Deepwild and Skyreach with water effects on and ray tracing off.
+In a disposable Overworld, build two rooms under open sky. The torch in
+the second room matters because darkness alone hides the moving light.
+
+```mcfunction
+gamemode spectator
+gamerule minecraft:advance_time false
+time set 6000
+tp @s 2036 105 -2080
+fill 2030 98 -2090 2055 110 -2074 minecraft:stone
+fill 2031 100 -2089 2040 109 -2075 minecraft:air
+fill 2042 100 -2089 2054 109 -2075 minecraft:air
+fill 2033 99 -2085 2038 99 -2079 minecraft:water
+setblock 2035 110 -2082 deepwild:fulgurite[up=true]
+setblock 2035 111 -2082 deepwild:fulgurite[down=true]
+setblock 2047 100 -2087 minecraft:torch
+```
+
+Stand over the water. Check for moving light on the walls and ceiling.
+In the dry room, look from `2043 102 -2088` towards `2054 105 -2079`.
+Only the torch should light the stone. Run these commands one at a time.
+
+```mcfunction
+fill 2041 100 -2084 2041 103 -2081 minecraft:air
+fill 2041 100 -2084 2041 103 -2081 minecraft:stone
+```
+
+The moving light should appear opposite the opening and disappear when
+you seal it. Repeat with ray tracing on. In a natural Hidden Oasis, look
+at the walls above the pool at noon and again at midnight. Check that the
+papyrus and the shaft itself let the reflected light through.
 
 ### Daylight in a tunnel
 

@@ -18,17 +18,40 @@ fn water_net(at: vec2<f32>, fine: f32) -> f32 {
     return max((0.42 * (threads.x + threads.y) + 0.75 * threads.x * threads.y) * breath - 0.04, 0.0);
 }
 
+// Whether the light of a pool gets here past the blocks around it, from the map that lamps_visible.wgsl draws. A step of
+// that map is about a block wide where the light has come 25 blocks, so shadows get softer on the way.
+fn pool_open(slot: u32, way: vec3<f32>, face: vec3<f32>) -> f32 {
+    let far = length(way);
+    let at = pool_spot(vec3<f32>(way.x, max(way.y, 0.0), way.z)) * f32(POOL_SIDE) - 0.5;
+    let part = fract(at);
+    let low = vec2<i32>(floor(at));
+    let depth = dot(face, way);
+    var open = 0.0;
+    for (var i = 0; i < 4; i += 1) {
+        let step = vec2<i32>(i & 1, i >> 1u);
+        let spot = vec2<u32>(clamp(low + step, vec2<i32>(0), vec2<i32>(i32(POOL_SIDE) - 1)));
+        // This way ends on the same face as the pixel, though somewhat nearer or further.
+        let slant = dot(face, pool_way((vec2<f32>(spot) + 0.5) / f32(POOL_SIDE)));
+        let need = select(far, min(far, depth / min(slant, -1e-3)), depth < 0.0 && slant < 0.0);
+        let reach = bitcast<f32>(surface_cells[POOL_MAP + (slot * POOL_SIDE + spot.y) * POOL_SIDE + spot.x]);
+        let share = mix(1.0 - part, part, vec2<f32>(step));
+        open += share.x * share.y * saturate((reach - need + 0.8) * 2.0);
+    }
+    return open;
+}
+
 fn pool_light(position: vec3<f32>, normal: vec3<f32>, level: f32, screen: vec2<f32>) -> vec3<f32> {
     var total = 0.0;
     var pick = vec3<f32>(0.0);
     var flash = false;
     let dice = pool_dice(screen);
+    let traced = pool_traced(position);
     // The moon is a good deal weaker than the sun, and its net would stand out more in the dark.
     let sun = mix(0.45, 1.0, climate[C_SUN_COLOR].w);
     for (var i = 0u; i < POOLS; i += 1u) {
         let item = surface_cells[POOL_CELLS + i];
         if item == 0u { break; }
-        let water = vec3<f32>(source_cell(item)) + local_corner() - frame.camera_position + vec3<f32>(0.5, -0.1, 0.5);
+        let water = pool_water(item);
         let way = position - water;
         if way.y <= 0.05 { continue; }
         let far = length(way);
@@ -37,9 +60,11 @@ fn pool_light(position: vec3<f32>, normal: vec3<f32>, level: f32, screen: vec2<f
         let known = 1.0 - smoothstep(22.0, 31.0, max(abs(water.x), max(abs(water.y), abs(water.z))));
         // Still water would throw the light straight up. Ripples spread it over the walls.
         let up = way.y / far;
-        let strength = known * saturate(0.15 + 0.85 * turned) * mix(0.25, 1.0, smoothstep(0.05, 0.75, up))
-            * smoothstep(0.05, 0.8, way.y) * smoothstep(52.0, 30.0, far) / (1.0 + far * far / 520.0);
+        var strength = known * saturate(0.15 + 0.85 * turned) * mix(0.25, 1.0, smoothstep(0.05, 0.75, up))
+            * smoothstep(0.05, 0.8, way.y) * smoothstep(POOL_FAR, 30.0, far) / (1.0 + far * far / 520.0);
         if strength <= 0.01 { continue; }
+        if traced < 1.0 { strength *= mix(pool_open(i, way - POOL_RISE, normal), 1.0, traced); }
+        if strength <= 0.0 { continue; }
         // The threads get wider the further the light has come. Up a wall they come from water further and further out.
         let net = water_net((way.xz + normal.xz * way.y * 0.8) / (way.y * 0.035 + 0.55), mix(14.0, 8.0, saturate(far / 30.0)));
         let weight = strength * (0.16 + 1.9 * net);

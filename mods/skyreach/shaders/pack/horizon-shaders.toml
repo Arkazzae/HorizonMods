@@ -118,10 +118,10 @@ element = "atomic<u32>"
 keep = "world"
 
 # Bits 0–19 hold lava. Above them, store either ice seams or the icicle span.
-# The pools under a shaft of light follow the 72³ cells.
+# The eight pools under a shaft of light follow the 72³ cells, then a map of 64 × 64 directions for each.
 [[resource]]
 name = "surface_cells"
-buffer = 1493024
+buffer = 1624096
 element = "u32"
 keep = "world"
 
@@ -975,6 +975,15 @@ sprites = ["deepwild:block/fulgurite_flash", "deepwild:block/fulgurite_glass_fla
 [[materials]]
 id = 66
 sprites = ["deepwild:block/fulgurite*"]
+
+# What stands or lies in the Hidden Oasis without filling its block. It looks like anything else, and light gets past it.
+[[materials]]
+id = 81
+sprites = [
+    "deepwild:block/papyrus*", "deepwild:block/prickly_pear", "deepwild:block/sandfall", "deepwild:block/sandspray",
+    "deepwild:block/loose_sand", "block/short_dry_grass", "block/tall_dry_grass",
+    "foodandfestivities:block/frond", "foodandfestivities:block/fruit",
+]
 
 [[materials]]
 id = 22

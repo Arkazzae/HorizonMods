@@ -195,11 +195,15 @@ fn only_shafts(shafts: Shaft, level: f32) -> Traced {
 
 fn pool_dice(screen: vec2<f32>) -> f32 { return flame_sample(vec2<u32>(screen * frame.resolution)).y; }
 
+// How far rays decide about the light of a pool, and not the map of blocks around it.
+fn pool_traced(position: vec3<f32>) -> f32 {
+    return select(1.0 - smoothstep(RAYS_FADE, RAYS_END, length(position)), 0.0, lamp_shadows == 0u || frame.has_ray_tracing == 0u);
+}
+
 // How much of the light that a pool throws back gets here (pool_light.wgsl). The bright patch of water is wide, so what
 // stands in the way has a soft shadow.
 fn pool_seen(position: vec3<f32>, water: vec3<f32>, level: f32, screen: vec2<f32>) -> f32 {
-    let away = length(position);
-    let near = select(1.0 - smoothstep(RAYS_FADE, RAYS_END, away), 0.0, lamp_shadows == 0u || frame.has_ray_tracing == 0u);
+    let near = pool_traced(position);
     let guess = smoothstep(0.0, 0.14, level);
     if near <= 0.0 { return guess; }
     let dice = flame_sample(vec2<u32>(screen * frame.resolution));
