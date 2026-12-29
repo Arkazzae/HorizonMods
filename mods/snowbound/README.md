@@ -13,7 +13,7 @@ food, fitting equipment, using the whistle and placing sleds.
 
 ## Raise a team
 
-Look for animals on open snow in the Overworld or use the spawn eggs in Creative. Give meals at least 20 seconds apart until you see hearts.
+Look for animals on open snow in the Overworld or use the spawn eggs in Creative. The host can change how often they appear in [Essentials](../essentials#mob-spawning). Give meals at least 20 seconds apart until you see hearts.
 
 | Animal | Meals to tame | Food for taming | Food for care |
 | --- | --- | --- | --- |

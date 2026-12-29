@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{landing,server_activity}.rs mods/essentials/mod/src/
+cp shared/{landing,mob_rates,server_activity}.rs mods/essentials/mod/src/
 cd mods/essentials/mod
 case ${1:-pack} in
   test)

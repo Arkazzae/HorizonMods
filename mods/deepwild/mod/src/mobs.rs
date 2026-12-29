@@ -1,5 +1,5 @@
 //! What the mobs of Fern Gardens share.
-use crate::{Pos, meals, mob_models};
+use crate::{Pos, meals, mob_models, mob_rates::Rates};
 use mod_api::*;
 
 pub type Point = [f64; 3];
@@ -112,14 +112,29 @@ pub fn settle(
     players: &[Player],
     settler: &Settler,
     seat: impl Fn(&dyn ServerHost, Pos, i32) -> Option<Point>,
-) -> Option<()> {
+) {
     if l.game_rule(h, "minecraft:spawn_mobs") == Ok(Some(GameRuleValue::Bool(false))) {
-        return None;
+        return;
     }
+    let tries = Rates::read(h, "deepwild").tries(settler.id, now);
+    for round in 0..i32::from(tries) {
+        place(h, l, now, players, settler, &seat, round);
+    }
+}
+
+fn place(
+    h: &mut dyn ServerHost,
+    l: LevelRef,
+    now: i64,
+    players: &[Player],
+    settler: &Settler,
+    seat: &impl Fn(&dyn ServerHost, Pos, i32) -> Option<Point>,
+    round: i32,
+) -> Option<()> {
     let dimension = l.dimension().id(h)?.to_string();
     for player in players {
         let [cx, cy, cz] = player.pos;
-        for i in 0..10 {
+        for i in round * 10..round * 10 + 10 {
             // The golden angle spreads the probes evenly, others every time.
             let angle =
                 ((now / 20) as f64 + f64::from(player.entity.id()) + f64::from(i) * 7.) * 2.399963;

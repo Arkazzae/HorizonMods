@@ -1,4 +1,7 @@
-use crate::{Bad, INVALID, Result};
+use crate::{
+    Bad, INVALID, Result,
+    mobs::{Mobs, parse_rate, rate_label},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap as Map;
 
@@ -137,6 +140,9 @@ pub struct Settings {
     pub members: Map<u128, Member>,
     pub spawn: Option<Place>,
     pub warps: Map<String, Place>,
+    /// Added after the first worlds were saved.
+    #[serde(default)]
+    pub mobs: Mobs,
 }
 
 fn switch(v: bool) -> String {
@@ -192,6 +198,7 @@ impl Default for Settings {
             members: Map::new(),
             spawn: None,
             warps: Map::new(),
+            mobs: Mobs::default(),
         }
     }
 }
@@ -221,6 +228,7 @@ impl Settings {
                 .as_ref()
                 .is_some_and(|p| p.dimension != OVERWORLD || !p.valid())
             || self.warps.values().any(|p| !p.valid())
+            || !self.mobs.valid()
         {
             return Err(INVALID);
         }
@@ -270,10 +278,15 @@ impl Settings {
             "takeover" => switch(self.takeover),
             _ => {
                 let (name, field) = key.split_once('.').ok_or(INVALID)?;
-                self.commands
-                    .get(name)
-                    .and_then(|r| r.value(field))
-                    .ok_or(INVALID)?
+                match name {
+                    "mob" => rate_label(self.mobs.kind(field)),
+                    "mobs" => rate_label(self.mobs.group(field)),
+                    _ => self
+                        .commands
+                        .get(name)
+                        .and_then(|r| r.value(field))
+                        .ok_or(INVALID)?,
+                }
             }
         })
     }
@@ -308,6 +321,17 @@ impl Settings {
             "takeover" => self.takeover = flag(val)?,
             _ => {
                 let (name, field) = key.split_once('.').ok_or(INVALID)?;
+                match name {
+                    "mob" => {
+                        self.mobs.set_kind(field, parse_rate(val)?);
+                        return Ok(());
+                    }
+                    "mobs" => {
+                        self.mobs.set_group(field, parse_rate(val)?);
+                        return Ok(());
+                    }
+                    _ => {}
+                }
                 let rule = self.commands.get_mut(name).ok_or(INVALID)?;
                 match field {
                     "enabled" => rule.enabled = flag(val)?,
@@ -362,6 +386,20 @@ mod tests {
         assert_eq!(Sleep::Percent(30).needed(5, 5), 2);
         assert_eq!(Sleep::Fixed(9).needed(3, 3), 3);
         assert_eq!(Sleep::Percent(1).needed(0, 0), 1);
+    }
+    #[test]
+    fn worlds_saved_before_mob_rates_still_open() {
+        let mut old = serde_json::to_value(Settings::default()).unwrap();
+        old.as_object_mut().unwrap().remove("mobs").unwrap();
+        let mut c: Settings = serde_json::from_value(old).unwrap();
+        assert_eq!(c, Settings::default());
+        c.edit("mob.minecraft:zombie", "off").unwrap();
+        c.edit("mobs.monster", "150%").unwrap();
+        assert_eq!(c.value("mob.minecraft:zombie").unwrap(), "off");
+        assert_eq!(c.value("mobs.monster").unwrap(), "150%");
+        assert!(c.edit("mobs.monster", "500%").is_err());
+        let saved = serde_json::to_string(&c).unwrap();
+        assert_eq!(serde_json::from_str::<Settings>(&saved).unwrap(), c);
     }
     #[test]
     fn overrides_and_closed_worlds() {

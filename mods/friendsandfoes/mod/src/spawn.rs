@@ -1,5 +1,6 @@
 // Natural encounters are sampled only in already loaded columns in the three vanilla dimensions.
 use crate::{
+    mob_rates::Rates,
     rng::{Rng, hash_pos},
     species::{Kind, SPECIES},
     wildlife::springback::HOME,
@@ -201,17 +202,16 @@ impl Site<'_> {
                 b == "minecraft:packed_ice" && self.block(shift(q, 0, 5, 0)) == b
             }),
             "ptarmigan" => near("minecraft:spruce_log"),
-            "glow_bud" => {
-                self.nearby(p, 4, 0..=4, |b, _| b.starts_with("minecraft:cave_vines"))
-            }
+            "glow_bud" => self.nearby(p, 4, 0..=4, |b, _| b.starts_with("minecraft:cave_vines")),
             "quiet_one" if self.realm == Realm::End => near("minecraft:chorus_plant"),
             "quiet_one" => !self.structure(p, "minecraft:ancient_city"),
             "springback" if self.home(p) => near("minecraft:water"),
             "springback" => near("minecraft:lava"),
             "narwhal" => {
-                (1..=6).any(|i| self.ice(shift(p, 0, i, 0))) && self.nearby(p, 5, 1..=5, |b, q| {
-                    b == "minecraft:water" && self.sky(shift(q, 0, 1, 0))
-                })
+                (1..=6).any(|i| self.ice(shift(p, 0, i, 0)))
+                    && self.nearby(p, 5, 1..=5, |b, q| {
+                        b == "minecraft:water" && self.sky(shift(q, 0, 1, 0))
+                    })
             }
             "jellyfish" => self.nearby(p, 4, -3..=2, |b, _| {
                 b.contains("coral") && !b.contains("dead_")
@@ -319,11 +319,7 @@ impl Site<'_> {
         if !fit {
             return None;
         }
-        let pos = [
-            x as f64 + 0.5,
-            y as f64,
-            z as f64 + 0.5,
-        ];
+        let pos = [x as f64 + 0.5, y as f64, z as f64 + 0.5];
         let [x, y, z] = pos;
         let r = k.width / 2.;
         let bbox = [x - r, y, z - r, x + r, y + k.height - 0.001, z + r];
@@ -487,41 +483,49 @@ pub fn tick(h: &mut dyn ServerHost, level: LevelRef, now: i64) {
         .filter(|p| p.is_spectator(h) == Some(false) && p.entity().is_alive(h) == Some(true))
         .filter_map(|p| p.entity().position(h))
         .collect();
+    let rates = Rates::read(h, "friendsandfoes");
     for &[x, y, z] in &players {
         let mut rng = Rng::new(hash_pos(now as u64, x as i32, y as i32, z as i32));
-        for _ in 0..2 {
-            let angle = rng.range(0., std::f32::consts::TAU) as f64;
-            let r = rng.range(29., 47.) as f64;
-            let pos = [x + r * angle.cos(), y, z + r * angle.sin()].map(|i| i.floor() as i32);
-            if !level.is_loaded(h, pos) {
-                continue;
-            }
-            if let Some((kind, points)) = plan(
-                &Site {
-                    realm,
-                    h,
-                    level,
-                    time,
-                    storm,
-                },
-                &players,
-                pos,
-                &mut rng,
-            ) {
-                if kind.name() == "feathered_raptor" {
-                    crate::family::wild_nest(h, level, points[0]);
+        // A mob above its usual rate joins the extra rounds.
+        for round in 0..rates.rounds() {
+            for _ in 0..2 {
+                let angle = rng.range(0., std::f32::consts::TAU) as f64;
+                let r = rng.range(29., 47.) as f64;
+                let pos = [x + r * angle.cos(), y, z + r * angle.sin()].map(|i| i.floor() as i32);
+                if !level.is_loaded(h, pos) {
+                    continue;
                 }
-                if kind.name() == "glow_bud" && !crate::wildlife::bud::grows(h, points[0], now) {
+                if let Some((kind, points)) = plan(
+                    &Site {
+                        realm,
+                        h,
+                        level,
+                        time,
+                        storm,
+                    },
+                    &players,
+                    pos,
+                    &mut rng,
+                ) {
+                    if round >= rates.tries(kind.id, rng.next_u64()) {
+                        break;
+                    }
+                    if kind.name() == "feathered_raptor" {
+                        crate::family::wild_nest(h, level, points[0]);
+                    }
+                    if kind.name() == "glow_bud" && !crate::wildlife::bud::grows(h, points[0], now)
+                    {
+                        break;
+                    }
+                    for at in points {
+                        let mut data = Compound::from([("NoAI".into(), Tag::Byte(1))]);
+                        if kind.flies() || kind.swims() {
+                            data.insert("NoGravity".into(), Tag::Byte(1));
+                        }
+                        h.summon(&dimension, kind.id, at, data);
+                    }
                     break;
                 }
-                for at in points {
-                    let mut data = Compound::from([("NoAI".into(), Tag::Byte(1))]);
-                    if kind.flies() || kind.swims() {
-                        data.insert("NoGravity".into(), Tag::Byte(1));
-                    }
-                    h.summon(&dimension, kind.id, at, data);
-                }
-                break;
             }
         }
     }
@@ -578,7 +582,12 @@ mod tests {
         for realm in [Realm::Overworld, Realm::Nether, Realm::End] {
             for k in SPECIES {
                 let lives = realm == Realm::Overworld && k.name() == "springback";
-                assert_eq!(group(realm, k, HOME, 500, false), lives.then_some((2, 3)), "{}", k.id);
+                assert_eq!(
+                    group(realm, k, HOME, 500, false),
+                    lives.then_some((2, 3)),
+                    "{}",
+                    k.id
+                );
             }
         }
     }

@@ -1,6 +1,6 @@
 //! An ambush predator of the ice caves. A normal spawn hangs from an ice
 //! ceiling. Eggs placed on the floor start the encounter on foot.
-use crate::{Pos, mob_models};
+use crate::{Pos, mob_models, mob_rates::Rates};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
 
@@ -70,7 +70,13 @@ fn fits(h: &dyn ServerHost, l: LevelRef, [x, y, z]: Point) -> bool {
     ) == Some(false)
 }
 
-fn spawn(h: &mut dyn ServerHost, l: LevelRef, now: i64, players: &[(EntityRef, Point, bool)]) {
+fn spawn(
+    h: &mut dyn ServerHost,
+    l: LevelRef,
+    now: i64,
+    players: &[(EntityRef, Point, bool)],
+    round: i32,
+) {
     if l.dimension()
         .id(h)
         .is_none_or(|id| id.to_string() != "minecraft:overworld")
@@ -81,7 +87,7 @@ fn spawn(h: &mut dyn ServerHost, l: LevelRef, now: i64, players: &[(EntityRef, P
     for &(entity, center, _) in players {
         let [cx, cy, cz] = center;
         // A rotating set of probes across the cavern, never loading a chunk.
-        for i in 0..10 {
+        for i in round * 10..round * 10 + 10 {
             let angle = ((now / 60) as f64 + f64::from(entity.id()) + i as f64 * 7.) * 2.399963;
             let radius = 26. + f64::from(i % 5) * 3.;
             let x = (cx + angle.cos() * radius).floor() as i32;
@@ -393,7 +399,10 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         })
         .collect();
     if sample {
-        spawn(h, l, now, &players);
+        let tries = Rates::read(h, "deepwild").tries(ID, now);
+        for round in 0..i32::from(tries) {
+            spawn(h, l, now, &players, round);
+        }
     }
     // No lock spans a host call. Damage and removal can re-enter hooks.
     for (id, state) in jobs {

@@ -15,6 +15,7 @@ mod fish;
 mod habitat;
 mod hold;
 mod mob_models;
+pub mod mob_rates;
 mod models;
 mod nbt;
 mod shoal;

@@ -45,7 +45,7 @@ The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each 
 
 ## Encounters
 
-Natural encounters use loaded terrain around players, respect the mob spawning game rule and skip hostile groups on Peaceful. A suitable biome alone does not guarantee a spawn.
+Natural encounters use loaded terrain around players, respect the mob spawning game rule and skip hostile groups on Peaceful. A suitable biome alone does not guarantee a spawn. The host can turn species off or change how often they appear in [Essentials](../essentials#mob-spawning).
 
 | Habitat | What to look for |
 | --- | --- |

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 repo=$PWD
 cp shared/companions.rs mods/angler/mod/src/
 cp shared/mobs/{mob_models,nbt,surface}.rs mods/angler/mod/src/
-cp shared/{arm_pose,carry,server_activity}.rs mods/angler/mod/src/
+cp shared/{arm_pose,carry,mob_rates,server_activity}.rs mods/angler/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/angler/mod/src/models/
 cd mods/angler
 case ${1:-pack} in

@@ -5,6 +5,8 @@ mod compat;
 mod config;
 mod inventory;
 mod landing;
+pub mod mob_rates;
+mod mobs;
 mod panel;
 pub mod server_activity;
 mod store;
@@ -100,6 +102,7 @@ struct Session {
     travel: Travel,
     languages: HashMap<u128, Lang>,
     drafts: HashMap<Option<u128>, Pending>,
+    levels: mobs::Levels,
     serial: u64,
     tick: u64,
 
@@ -117,6 +120,7 @@ impl Session {
             travel: Travel::default(),
             languages: HashMap::new(),
             drafts: HashMap::new(),
+            levels: Default::default(),
             serial: store::now().saturating_mul(1000),
             tick: 0,
         })
@@ -226,6 +230,7 @@ impl Hooks for Essentials {
                 s.recovery.scan(h);
             }
             s.travel.activity.scan(h);
+            s.share_mobs(h, event.level);
             s.inventory_tick(h, event.level);
         }
     }
@@ -235,6 +240,7 @@ impl Hooks for Essentials {
         {
             s.recovery.unload(e.dimension);
             s.travel.activity.unload(e.dimension);
+            s.levels.unload(e.dimension);
         }
     }
     fn player_spawn_location(&self, h: &mut dyn ServerHost, e: &mut PlayerSpawnLocationEvent<'_>) {
@@ -333,6 +339,36 @@ impl Hooks for Essentials {
             .write()
             .unwrap_or_else(|e| e.into_inner())
             .take();
+    }
+    #[listener(receive_cancelled)]
+    fn finalize_spawn(&self, h: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
+        if let Some(c) = self.policy.read().unwrap().as_ref() {
+            mobs::finalize(h, &c.mobs, e);
+        }
+        if e.cancelled {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+    fn mob_spawn_position_check(&self, h: &dyn Host, e: &mut MobSpawnPositionCheckEvent<'_>) {
+        if let Some(c) = self.policy.read().unwrap().as_ref() {
+            mobs::generated(h, &c.mobs, e);
+        }
+    }
+    fn potential_spawns(&self, _: &dyn Host, e: &mut PotentialSpawnsEvent<'_>) -> Flow {
+        if let Some(c) = self.policy.read().unwrap().as_ref() {
+            mobs::potential(&c.mobs, e);
+        }
+        Flow::Continue
+    }
+    fn player_spawn_phantoms(
+        &self,
+        h: &mut dyn ServerHost,
+        e: &mut PlayerSpawnPhantomsEvent<'_>,
+    ) -> Option<PhantomSpawnResult> {
+        let policy = self.policy.read().unwrap();
+        mobs::phantoms(h, &policy.as_ref()?.mobs, e)
     }
     fn sleepers_needed(&self, _: &dyn Host, e: &mut SleepersNeededEvent<'_>) {
         if let Some(c) = self.policy.read().unwrap().as_ref() {

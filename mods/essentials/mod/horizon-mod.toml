@@ -1,7 +1,7 @@
 id = "essentials"
 name = "Essentials"
 version = "0.1.0"
-description = "World settings, permissions, safe travel and inventory recovery for server hosts."
+description = "World settings, mob spawning, permissions, safe travel and inventory recovery for server hosts."
 authors = ["Arkazzae"]
 api = "0.2"
 side = "server"

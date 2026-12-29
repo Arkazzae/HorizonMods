@@ -200,31 +200,39 @@ pub fn spawn(h: &mut dyn ServerHost, level: LevelRef, now: i64) {
         .collect();
     let night = (13000..23000).contains(&level.day_time(h).unwrap_or(now).rem_euclid(24000));
     let peaceful = level.difficulty(h) == Some("peaceful");
+    let rates = crate::mob_rates::Rates::read(h, "angler");
     for &[x, y, z] in &players {
         let mut rng = Rng::at(now as u64, x as i32, y as i32, z as i32);
-        for _ in 0..2 {
-            let angle = rng.range(0., std::f32::consts::TAU) as f64;
-            let r = rng.range(29., 47.) as f64;
-            let center = [x + r * angle.cos(), y, z + r * angle.sin()].map(|v| v.floor() as i32);
-            let site = Site {
-                h,
-                level,
-                night,
-                peaceful,
-            };
-            if let Some((kind, group)) = site.plan(&players, center, &mut rng) {
-                for point in group {
-                    h.summon(
-                        "minecraft:overworld",
-                        kind.id,
-                        point,
-                        Compound::from([
-                            ("NoAI".into(), Tag::Byte(1)),
-                            ("NoGravity".into(), Tag::Byte(1)),
-                        ]),
-                    );
+        // A fish above its usual rate joins the extra rounds.
+        for round in 0..rates.rounds() {
+            for _ in 0..2 {
+                let angle = rng.range(0., std::f32::consts::TAU) as f64;
+                let r = rng.range(29., 47.) as f64;
+                let center =
+                    [x + r * angle.cos(), y, z + r * angle.sin()].map(|v| v.floor() as i32);
+                let site = Site {
+                    h,
+                    level,
+                    night,
+                    peaceful,
+                };
+                if let Some((kind, group)) = site.plan(&players, center, &mut rng) {
+                    if round >= rates.tries(kind.id, rng.next_u64()) {
+                        break;
+                    }
+                    for point in group {
+                        h.summon(
+                            "minecraft:overworld",
+                            kind.id,
+                            point,
+                            Compound::from([
+                                ("NoAI".into(), Tag::Byte(1)),
+                                ("NoGravity".into(), Tag::Byte(1)),
+                            ]),
+                        );
+                    }
+                    break;
                 }
-                break;
             }
         }
     }

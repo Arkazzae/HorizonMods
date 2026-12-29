@@ -1,6 +1,7 @@
 mod animals;
 mod companions;
 mod mob_models;
+pub mod mob_rates;
 mod models;
 mod nbt;
 mod physics;

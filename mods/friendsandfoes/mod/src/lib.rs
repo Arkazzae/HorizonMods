@@ -6,6 +6,7 @@ mod crawl;
 mod family;
 mod field;
 mod mob_models;
+pub mod mob_rates;
 mod models;
 mod nbt;
 mod places;

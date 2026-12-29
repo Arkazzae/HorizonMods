@@ -26,6 +26,9 @@ __pycache__/
 /mods/*/mod/src/server_activity.rs
 /mods/*/mod/src/landing.rs
 
+# Spawn rates that Essentials hands to mods with their own animals.
+/mods/*/mod/src/mob_rates.rs
+
 # The raw catch from Angler that other mods' animals eat.
 /mods/*/mod/src/raw_fish.rs
 

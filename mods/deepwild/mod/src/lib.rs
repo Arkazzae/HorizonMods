@@ -9,6 +9,7 @@ mod ground;
 mod lurker;
 mod meals;
 mod mob_models;
+pub mod mob_rates;
 mod mobs;
 mod models;
 mod nbt;

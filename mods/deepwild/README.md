@@ -175,10 +175,12 @@ regrow its shell and return to a low ice ceiling in darkness. Killing
 one drops one ice block.
 
 Natural encounters require loaded Overworld Ice Caves, mob spawning
-enabled and a difficulty above Peaceful. The creature, its egg, sounds
-and animations belong to Deepwild. Friends & Foes is optional. Update
-both together if installed. Back up existing worlds before upgrading,
-as old `friendsandfoes:icicle_lurker` entities and eggs have no ID remap.
+enabled and a difficulty above Peaceful. The host can change how often
+Deepwild's mobs appear in [Essentials](../essentials#mob-spawning).
+The creature, its egg, sounds and animations belong to Deepwild.
+Friends & Foes is optional. Update both together if installed.
+Back up existing worlds before upgrading, as old
+`friendsandfoes:icicle_lurker` entities and eggs have no ID remap.
 
 ## Fern Gardens
 

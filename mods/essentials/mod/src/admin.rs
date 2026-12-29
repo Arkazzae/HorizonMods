@@ -30,12 +30,16 @@ fn grant_label(v: Option<&bool>) -> &'static str {
 }
 fn summary(c: &Settings) -> String {
     format!(
-        "sleep {} · nether {} · end {} · homes {} · TPA {}s",
+        "sleep {} · nether {} · end {} · homes {} · TPA {}s · mobs {}",
         c.sleep.label(),
         c.nether.label(),
         c.end.label(),
         c.homes,
-        c.ttl
+        c.ttl,
+        match c.mobs.changed() {
+            0 => "normal".into(),
+            n => format!("{n} changed"),
+        }
     )
 }
 
@@ -183,7 +187,10 @@ impl Session {
                 a.require(h, c, "config")?;
                 match args {
                     [] => reply(h, summary(c)),
-                    [key] => reply(h, format!("{key} = {}", c.value(key)?)),
+                    [key] => {
+                        let key = mobs::key(h, key)?;
+                        reply(h, format!("{key} = {}", c.value(&key)?));
+                    }
                     ["sleep_enable", "on"] if vanilla(h)? > 100 => {
                         let n = vanilla(h)?;
                         self.preview(
@@ -194,6 +201,7 @@ impl Session {
                         )?;
                     }
                     [key, value] => {
+                        let key = &mobs::key(h, key)?;
                         let mut next = c.clone();
                         next.edit(key, value)?;
                         let msg = format!("{key} · {} → {}", c.value(key)?, next.value(key)?);
@@ -225,6 +233,7 @@ impl Session {
                     panel.add(l.t("Travel", "Podróże"), "admin travel");
                     panel.add(l.t("Sleep", "Sen"), "admin sleep");
                     panel.add(l.t("Dimensions", "Wymiary"), "admin dimensions");
+                    panel.add(l.t("Mobs", "Moby"), "admin mobs");
                     panel.add(l.t("Integrations", "Integracje"), "admin integrations");
                 }
                 if allowed("access") {
@@ -266,7 +275,16 @@ impl Session {
                         ),
                     ),
                     ("wardrobe", l.t("Worn clothing", "Założone stroje")),
-                    ("snowbound", l.t("Rides and sleds", "Jazda i sanie")),
+                    (
+                        "snowbound",
+                        l.t(
+                            "Rides, sleds and mob rates",
+                            "Jazda, sanie i częstość mobów",
+                        ),
+                    ),
+                    ("friendsandfoes", l.t("Mob rates", "Częstość mobów")),
+                    ("angler", l.t("Mob rates", "Częstość mobów")),
+                    ("deepwild", l.t("Mob rates", "Częstość mobów")),
                     ("heknockstwice", l.t("Private realms", "Prywatne wymiary")),
                 ] {
                     let installed = if h.is_loaded(id) {
@@ -280,6 +298,7 @@ impl Session {
                 }
                 panel
             }
+            ["mobs", name @ ..] if allowed("config") => self.mobs_panel(h, l, &name.join("_"))?,
             ["travel"] if allowed("config") => {
                 let mut panel = Panel::new(
                     l.t("Travel", "Podróże"),

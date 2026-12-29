@@ -143,6 +143,8 @@ Dolphins and nautiluses eat every fish from Angler. Huskies from
   serve Christmas carp on a platter and make chowder with burbot.
 - [Wardrobe](../wardrobe) adds a fishing outfit. Its belt hides the float
   when you hold a rod in either hand.
+- [Essentials](../essentials#mob-spawning) lets the host turn fish off or
+  change how often they appear in the world. Catches stay the same.
 
 ## Build and test
 

@@ -1,5 +1,5 @@
 mod life;
-use crate::{MOD_ID, mob_models, nbt, rng::Rng, transport};
+use crate::{MOD_ID, mob_models, mob_rates::Rates, nbt, rng::Rng, transport};
 use life::*;
 use mod_api::*;
 use std::{
@@ -293,6 +293,7 @@ fn wild(host: &mut dyn ServerHost, level: LevelRef, now: i64) {
     {
         return;
     }
+    let rates = Rates::read(host, "snowbound");
     for player in level.online_players(host).unwrap_or_default() {
         let Some([x, y, z]) = player.entity().position(host) else {
             continue;
@@ -301,71 +302,77 @@ fn wild(host: &mut dyn ServerHost, level: LevelRef, now: i64) {
             continue;
         }
         let mut rng = Rng::new(now as u64 ^ player.uuid() as u64);
-        let angle = rng.range(0., std::f32::consts::TAU) as f64;
-        let (x, z) = (
-            (x + angle.cos() * 32.).floor() as i32,
-            (z + angle.sin() * 32.).floor() as i32,
-        );
-        if !level.is_loaded(host, [x, y as i32, z]) {
-            continue;
-        }
-        let kind = if rng.chance(0.5) {
-            Kind::Husky
-        } else {
-            Kind::Reindeer
-        };
-        let area = [x as f64, y, z as f64];
-        let Some(near) = level.entities_in(host, area.map(|v| v - 64.), area.map(|v| v + 64.))
-        else {
-            continue;
-        };
-        if near
-            .iter()
-            .filter(|e| {
-                e.kind(host)
-                    .is_some_and(|k| k.id(host).to_string() == kind.id())
-            })
-            .count()
-            >= 4
-        {
-            continue;
-        }
-        for dx in [0, 3] {
-            let x = x + dx;
+        // An animal above its usual rate joins the extra rounds.
+        for round in 0..rates.rounds() {
+            let angle = rng.range(0., std::f32::consts::TAU) as f64;
+            let (x, z) = (
+                (x + angle.cos() * 32.).floor() as i32,
+                (z + angle.sin() * 32.).floor() as i32,
+            );
             if !level.is_loaded(host, [x, y as i32, z]) {
                 continue;
             }
-            for h in (y as i32 - 10..=y as i32 + 10).rev() {
-                let Some(block) = level.block(host, [x, h, z]) else {
-                    continue;
-                };
-                if !matches!(
-                    block.id(host).to_string().as_str(),
-                    "minecraft:snow_block" | "minecraft:snow"
-                ) {
+            let kind = if rng.chance(0.5) {
+                Kind::Husky
+            } else {
+                Kind::Reindeer
+            };
+            if round >= rates.tries(kind.id(), rng.next_u64()) {
+                continue;
+            }
+            let area = [x as f64, y, z as f64];
+            let Some(near) = level.entities_in(host, area.map(|v| v - 64.), area.map(|v| v + 64.))
+            else {
+                continue;
+            };
+            if near
+                .iter()
+                .filter(|e| {
+                    e.kind(host)
+                        .is_some_and(|k| k.id(host).to_string() == kind.id())
+                })
+                .count()
+                >= 4
+            {
+                continue;
+            }
+            for dx in [0, 3] {
+                let x = x + dx;
+                if !level.is_loaded(host, [x, y as i32, z]) {
                     continue;
                 }
-                if level.can_see_sky(host, [x, h + 1, z]) != Some(true) {
+                for h in (y as i32 - 10..=y as i32 + 10).rev() {
+                    let Some(block) = level.block(host, [x, h, z]) else {
+                        continue;
+                    };
+                    if !matches!(
+                        block.id(host).to_string().as_str(),
+                        "minecraft:snow_block" | "minecraft:snow"
+                    ) {
+                        continue;
+                    }
+                    if level.can_see_sky(host, [x, h + 1, z]) != Some(true) {
+                        break;
+                    }
+                    let pos = [x as f64 + 0.5, h as f64 + 1., z as f64 + 0.5];
+                    if level
+                        .collision_boxes(
+                            host,
+                            [
+                                pos[0] - 0.6,
+                                pos[1],
+                                pos[2] - 0.6,
+                                pos[0] + 0.6,
+                                pos[1] + 2.,
+                                pos[2] + 0.6,
+                            ],
+                        )
+                        .is_some_and(|b| b.is_empty())
+                    {
+                        spawn(host, level, kind, pos);
+                    }
                     break;
                 }
-                let pos = [x as f64 + 0.5, h as f64 + 1., z as f64 + 0.5];
-                if level
-                    .collision_boxes(
-                        host,
-                        [
-                            pos[0] - 0.6,
-                            pos[1],
-                            pos[2] - 0.6,
-                            pos[0] + 0.6,
-                            pos[1] + 2.,
-                            pos[2] + 0.6,
-                        ],
-                    )
-                    .is_some_and(|b| b.is_empty())
-                {
-                    spawn(host, level, kind, pos);
-                }
-                break;
             }
         }
     }

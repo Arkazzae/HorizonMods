@@ -46,7 +46,7 @@ Joining players can use the commands and dialogs without installing Essentials.
 <tr>
 <td width="50%"><a href="mods/essentials"><img src="docs/banners/essentials.png" alt="Essentials"></a></td>
 <td width="50%">
-Homes, teleport requests, sleep and dimension rules, permissions and inventory recovery<br>
+Homes, teleport requests, sleep and dimension rules, mob spawning, permissions and inventory recovery<br>
 <code>tools/essentials pack</code>
 </td>
 </tr>
