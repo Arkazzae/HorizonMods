@@ -117,10 +117,17 @@ fn compute(input: ComputeInput) {
     // restores the usual surface palette even inside the ice biome.
     let glacier = frame.dimension == 0 && frame.biome_key == 1u;
     let enclosed = hidden * (1.0 - daylight_access);
-    let ice_cave = mix(climate[C_SURFACE].z, select(0.0, enclosed, glacier), select(ease(0.45), 1.0, fresh));
+    let adapted = select(ease(0.45), 1.0, fresh);
+    let ice_cave = mix(climate[C_SURFACE].z, select(0.0, enclosed, glacier), adapted);
     ambient = mix(ambient, vec3<f32>(0.012, 0.020, 0.038), ice_cave);
     exposure = mix(exposure, 0.78, ice_cave);
     fog = mix(fog, vec4<f32>(0.008, 0.016, 0.036, 0.016), ice_cave);
+    // Mushroom Halls are dusky: small pools of light, and a blue-green haze between the giants that keeps their outlines.
+    let halls = mix(climate[C_HALLS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 2u), adapted);
+    climate[C_HALLS] = vec4<f32>(halls, 0.0, 0.0, 0.0);
+    ambient = mix(ambient, vec3<f32>(0.068, 0.082, 0.086), halls);
+    exposure = mix(exposure, 1.05, halls);
+    fog = mix(fog, vec4<f32>(0.010, 0.017, 0.020, 0.015), halls);
 
     // ---- Under water ----
     let wet = select(frame.in_water, 1.0, frame.eye_in == 1u);
@@ -235,6 +242,6 @@ fn compute(input: ComputeInput) {
     let lamps = mix(mix(2.4, 0.75, h.daylight), 1.78, indoors);
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
-    climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(1.5, lamps, open), 0.52, ice_cave));
+    climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(mix(1.5, lamps, open), 0.52, ice_cave), 0.95, halls));
     climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * 0.65, select(fog.w, p.clear, sky));
 }

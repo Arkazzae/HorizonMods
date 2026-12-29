@@ -140,7 +140,7 @@ writes = ["local_sources", "local_light"]
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl"]
 reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers"]
 
 [vertex]
@@ -150,6 +150,10 @@ files = ["waves.wgsl"]
 [[biomes]]
 key = 1
 biomes = ["minecraft:ice_caves"]
+
+[[biomes]]
+key = 2
+biomes = ["deepwild:mushroom_halls"]
 
 [entity]
 file = "entity.wgsl"
@@ -858,7 +862,18 @@ sprites = ["deepwild:block/travertine_spill"]
 # What floats on a spring rises and falls with the water.
 [[materials]]
 id = 57
-sprites = ["deepwild:block/*_film", "deepwild:block/snowmelt_lily"]
+sprites = [
+    "deepwild:block/azure_film", "deepwild:block/algae_film", "deepwild:block/ochre_film", "deepwild:block/rust_film",
+    "deepwild:block/snowmelt_lily",
+]
+
+[[materials]]
+id = 58
+sprites = ["deepwild:block/mold_head"]
+
+[[materials]]
+id = 59
+sprites = ["deepwild:block/glowcap_gills"]
 
 [[materials]]
 id = 22
@@ -1059,4 +1074,12 @@ blocks = ["furnitureanddecor:bauble_*_silver"]
 
 [[lights]]
 color = [0.62, 1.0, 0.97]
-blocks = ["deepwild:glowing_vines", "deepwild:glowcaps"]
+blocks = ["deepwild:glowing_vines"]
+
+[[lights]]
+color = [0.88, 1.0, 0.94]
+blocks = ["deepwild:glowcaps", "deepwild:glowcap_block", "deepwild:glowcap_gills"]
+
+[[lights]]
+color = [1.0, 0.83, 0.46]
+blocks = ["deepwild:chanterelle", "deepwild:chanterelle_block"]

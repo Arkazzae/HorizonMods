@@ -510,6 +510,9 @@ fn material(raw: MaterialInput) -> Surface {
     } else if id == M_ICE {
         // The ice around the light of a lamp only lets a little of it through.
         glow = albedo * strength * input.emission * 0.05 + wave * strength * 0.10;
+    } else if input.material == M_GILLS {
+        // Only a few blocks below a giant glowcap are lamps, but all of its gills shine alike.
+        glow = albedo * glow_mask(input, 0.42) * strength * 0.12;
     } else if input.emission > 0.0 {
         // Lamps of the game and of ours: the brightest texels are the flame.
         let floor_level = select(0.42, 0.28, id == M_LAMP);
@@ -517,6 +520,8 @@ fn material(raw: MaterialInput) -> Surface {
         // The frost plants of Deepwild have pale petals. Only the parts that their models light up shine, and those bring
         // light of the sky into the darkest cave.
         if input.material == M_VINE_STILL { glow *= smoothstep(0.2, 0.9, input.light.y); }
+    } else if input.material == M_RIPE_MOLD {
+        glow = mold_glow(input, albedo) * strength * 0.06;
     }
 
     // A block that gives a lot of light would burn out to flat white and lose its pattern. Its brightness is held below

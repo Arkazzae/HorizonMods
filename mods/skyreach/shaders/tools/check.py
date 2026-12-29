@@ -83,12 +83,17 @@ def check_materials():
         tints = [glow(f"{decor}bauble_{size}_{dye}") for dye in ("red", "blue", "green", "purple", "silver")
                  for size in ("small", "large")]
         assert None not in tints and len(set(map(tuple, tints))) == 5
-        # Fern Gardens shine turquoise.
-        assert glow("deepwild:glowing_vines") == glow("deepwild:glowcaps") == [0.62, 1.0, 0.97]
+        # The vines of Fern Gardens shine turquoise. Glowcaps grow by the hundred in Mushroom Halls, small and giant ones
+        # side by side, so they have one light, which leaves the colours of the hall alone.
+        assert glow("deepwild:glowing_vines") == [0.62, 1.0, 0.97]
+        assert glow("deepwild:glowcaps") == glow("deepwild:glowcap_block") == glow("deepwild:glowcap_gills")
+        assert min(glow("deepwild:glowcaps")) > 0.85
+        assert glow("deepwild:chanterelle") == glow("deepwild:chanterelle_block") is not None
         assert glow("stone") is None
 
         assert first(manifest["biomes"], "biomes", "minecraft:ice_caves", "key") == 1
-        assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") != 1
+        assert first(manifest["biomes"], "biomes", "deepwild:mushroom_halls", "key") == 2
+        assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") not in (1, 2)
 
         def material(name):
             return first(rules, "sprites", "block/" + name)
@@ -104,6 +109,11 @@ def check_materials():
         assert first(rules, "sprites", "deepwild:block/travertine_spill") == 56
         for afloat in ("rust_film", "ochre_film", "algae_film", "azure_film", "snowmelt_lily"):
             assert first(rules, "sprites", "deepwild:block/" + afloat) == 57, afloat
+        # Mold on a wall has a film as well, and it must not ride the waves.
+        for mold in ("mold_film", "mold_film_2", "mold_film_3", "mold_fuzz", "mold_mat_0"):
+            assert first(rules, "sprites", "deepwild:block/" + mold) == 0, mold
+        assert first(rules, "sprites", "deepwild:block/mold_head") == 58
+        assert first(rules, "sprites", "deepwild:block/glowcap_gills") == 59
         assert material("amethyst_cluster") == material("amethyst_block") == 3
         for ice in ("ice", "packed_ice", "blue_ice"):
             assert material(ice) == 2

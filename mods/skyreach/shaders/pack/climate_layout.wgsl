@@ -41,6 +41,7 @@ const C_DIMENSION_FOG: u32 = 33u; // last atmospheric fog in a custom dimension,
 const C_CLOUD_HISTORY: u32 = 34u; // stable frames, tile mask in halves, samples since a camera cut
 const C_HORIZON: u32 = 35u;    // outside air seen through a window
 const C_CLOUD_TILES: u32 = 36u;   // last two visibility masks, two halves each
+const C_HALLS: u32 = 37u;      // how much this is Mushroom Halls, eased; free
 const C_FLASH: u32 = 44u;      // lightning: the middle of its light in the world, how bright it is now (0 most of the time)
 const C_BOLT: u32 = 45u;       // world y of what it strikes (0: it stays among the clouds), seed, how much of a bolt it shows, brightness of the light a frame ago
 const C_SHADE: u32 = 46u;      // underground: the cast of what is dark, eased; free

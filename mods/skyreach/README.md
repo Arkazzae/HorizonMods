@@ -33,6 +33,12 @@ terraces as a thin clear film, and the flakes and lilies ride the waves.
 The river of the Fern Gardens glows turquoise too, and stays clear along
 its banks.
 
+In the Mushroom Halls of [Deepwild](../deepwild#mushroom-halls), ripe mold
+glows faintly in the dark, so you can see where not to step. **Less
+flashing** keeps the glow steady. Glowcaps cast a pale light that leaves the
+colours of the hall alone, and chanterelles a warm gold. The halls are
+darker than other caves, with a blue-green haze between the giants.
+
 Inside Ice Caves, local lights fall off faster and the ice between
 lamps stays dark blue. The transition follows the biome and
 the light from the sky, so daylight returns near an opening. These
