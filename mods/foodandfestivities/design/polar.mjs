@@ -18,6 +18,7 @@ export const meals = {
   sour_jelly: ['Sour Jellies','Kwaśne żelki','candy','mint_candy_drop',2,.4],
   burrower_broth: ['Burrower Broth','Rosół z Ryjca','bowl','bowl_soup',8,9.6,'haste',60],
   brood_omelette: ['Brood Egg Omelette','Omlet z jaja robala','plate','pierog',14,16.8],
+  geode_cookie: ['Geode Cookie','Ciastko-geoda','snack','cookie',5,4],
 };
 export const fillings=['glacier_chowder','hot_cocoa','borscht','burbot_soup','dried_fruit_compote','sulfur_tea'];
 export const foods=Object.entries(meals).map(([id,[,,style,part]])=>({
@@ -53,4 +54,5 @@ export function addPolarRecipes(add,loose){
   dish('sour_jelly','table',['deepwild:acid_bucket','sugar','sugar'],4);
   dish('burrower_broth','stove',['deepwild:burrower_claw','carrot','water_bottle','bowl']);
   dish('brood_omelette','hotplate',['deepwild:brood_eggs','milk_bucket','wooden_plate']);
+  dish('geode_cookie','oven',['wheat','honey_bottle','sugar','deepwild:violet_shard','deepwild:rose_shard','deepwild:honey_shard'],2);
 }

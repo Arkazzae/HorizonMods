@@ -8,6 +8,7 @@ import {polarItems, polarTiles} from './food/polar.mjs';
 import './food/ferns.mjs';
 import './food/mushrooms.mjs';
 import './food/brood.mjs';
+import './food/crystals.mjs';
 
 // Standalone art export. These designs do not register items or recipes.
 const layered = new Set([
@@ -76,6 +77,11 @@ export function polarAssets() {
     if (['glacier_chowder', 'foragers_soup', 'burrower_broth'].includes(id)) {
       model.display.firstperson_righthand = bowl;
       model.display.firstperson_lefthand = bowl;
+    }
+    if (id === 'geode_cookie') {
+      // Turns the crystals to whoever holds it.
+      const open = {rotation: [8, -28, -4], translation: [0.5, 3.4, 0.5], scale: [0.5, 0.5, 0.5]};
+      model.display.firstperson_righthand = open;
     }
     model.elements.forEach(({faces}, i) => {
       const box = boxes[i],

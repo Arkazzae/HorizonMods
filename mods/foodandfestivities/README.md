@@ -86,11 +86,13 @@ Angler fish in the chowder, pierogi and husky ration.
 | 4 Sour Jellies | Table | Acid bucket, 2 sugar | Acid doesn't hurt you for 30 s |
 | Burrower Broth | Pot | Burrower claw, carrot, water bottle, bowl | Haste I for 60 s |
 | Brood Egg Omelette | Griddle | Brood eggs, milk, wooden plate | The most filling dish of all |
+| 2 Geode Cookies | Oven | Wheat, honey bottle, sugar, a violet, a rose and a honey shard | Ores within 12 blocks shine through walls for 10 s |
 
 Fern Rolls, Snatcher Juice and Stuffed Glowcap use ingredients from
 Deepwild's [Fern Gardens](../deepwild#fern-gardens). The next three use the
-mushrooms of its [Mushroom Halls](../deepwild#mushroom-halls), and the last
-four come from its [Brood Warrens](../deepwild#brood-warrens).
+mushrooms of its [Mushroom Halls](../deepwild#mushroom-halls), and the four
+after them come from its [Brood Warrens](../deepwild#brood-warrens). Geode
+Cookies need shards from its [Crystal Caves](../deepwild#crystal-caves).
 
 Craft an Expedition Flask with an iron ingot above two copper ingots
 and leather beside the upper copper ingot. Combine the empty flask and

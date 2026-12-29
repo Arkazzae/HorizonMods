@@ -20,7 +20,7 @@ export const pantry=[
   {id:'bread_box',en:'Bread Box',pl:'Chlebak',keeps:4,sounds:'spruce_planks',outline:[1,0,3,15,8,13],opens:true,
     recipe:[' S ','SgS','SSS'],caption:['Bread and cakes','Pieczywo i ciasta'],items:[
       ...game('bread','cookie','cake','pumpkin_pie'),
-      ...own('gingerbread_cookie','gingerbread_piece','poppy_seed_roll','honeyberry_bun','frost_bun','bread_with_dripping')]},
+      ...own('gingerbread_cookie','gingerbread_piece','geode_cookie','poppy_seed_roll','honeyberry_bun','frost_bun','bread_with_dripping')]},
   {id:'storage_jars',en:'Storage Jars',pl:'Słoje',keeps:3,sounds:'glass',outline:[.5,0,4,15.5,8,12],opens:true,
     recipe:['SSS','GGG','GGG'],caption:['Wheat, preserves and sweets','Zboże, przetwory i słodycze'],items:[
       ...game('wheat','honey_bottle'),
