@@ -648,27 +648,6 @@ fn recorded(host: &mut dyn ServerHost, p: PlayerRef, fish: usize) {
         earn(host, p, "angler:lava")
     }
 }
-/// Wears the whole fishing outfit of Wardrobe.
-fn dressed(host: &mut dyn ServerHost, p: PlayerRef) -> bool {
-    [
-        "wardrobe:hat",
-        "wardrobe:scarf",
-        "wardrobe:sweater",
-        "wardrobe:pants",
-        "wardrobe:boots",
-        "wardrobe:mittens",
-        "wardrobe:ornament",
-    ]
-    .iter()
-    .all(|&provider| {
-        let key = p.entity().id().into();
-        let place = ItemPlace::Mod { provider, key };
-        place.stack(host).is_some_and(|stack| {
-            let id = stack.item().id(host).to_string();
-            id.starts_with("wardrobe:fisher_")
-        })
-    })
-}
 fn award(
     host: &mut dyn ServerHost,
     p: PlayerRef,
@@ -720,7 +699,7 @@ fn award(
         if record.is_some_and(|before| before > 0) {
             earn(host, p, "angler:record")
         }
-        if dressed(host, p) {
+        if crate::wardrobe::fisher(host, p) {
             earn(host, p, "wardrobe:fisher")
         }
     }

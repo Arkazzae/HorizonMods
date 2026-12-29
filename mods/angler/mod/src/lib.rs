@@ -21,6 +21,7 @@ mod models;
 mod nbt;
 mod shoal;
 mod surface;
+mod wardrobe;
 mod waters;
 const MOD_ID: &str = "angler";
 mod gear;

@@ -6,6 +6,8 @@ mod look;
 mod model;
 mod outfits;
 mod slots;
+#[cfg(test)]
+mod wardrobe;
 
 use mod_api::*;
 use slots::Place;

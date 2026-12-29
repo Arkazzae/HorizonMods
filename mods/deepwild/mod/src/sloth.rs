@@ -30,15 +30,6 @@ const WAVES: i64 = 120;
 /// It greets everybody dressed as a sloth from here, and then has to think for a while.
 const SEES: f64 = 9.;
 const FORGETS: i64 = 900;
-/// The slots of Wardrobe that make a sloth, and what belongs there in any colour. The baby is only an ornament.
-const OUTFIT: [(&str, &str); 6] = [
-    ("wardrobe:hat", "wardrobe:sloth_hat"),
-    ("wardrobe:scarf", "wardrobe:sloth_scarf"),
-    ("wardrobe:sweater", "wardrobe:sloth_sweater"),
-    ("wardrobe:pants", "wardrobe:sloth_pants"),
-    ("wardrobe:boots", "wardrobe:sloth_boots"),
-    ("wardrobe:mittens", "wardrobe:sloth_mittens"),
-];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Act {
@@ -187,15 +178,6 @@ fn eat(h: &mut dyn ServerHost, e: EntityRef, hue: &'static str, now: i64) -> Act
     }
     animate(h, e, "eat", now);
     Act::Eat { until: now + EATS, hue }
-}
-
-/// Whether somebody wears all the clothes of a sloth.
-fn dressed(h: &mut dyn ServerHost, who: PlayerRef) -> bool {
-    let key = u64::from(who.entity().id());
-    OUTFIT.into_iter().all(|(provider, piece)| {
-        let worn = ItemPlace::Mod { provider, key }.stack(h);
-        worn.is_some_and(|stack| stack.item().id(h).to_string().starts_with(piece))
-    })
 }
 
 fn holds(h: &dyn ServerHost, l: LevelRef, [x, y, z]: Pos) -> bool {
@@ -433,7 +415,7 @@ fn fall(h: &mut dyn ServerHost, e: EntityRef, now: i64) -> Act {
 fn greets(h: &mut dyn ServerHost, e: EntityRef, pos: Point, players: &[Player]) -> Option<Point> {
     let near = players.iter().filter(|p| distance(p.pos, pos) < SEES);
     near.map(|p| (p.who, p.entity, p.pos))
-        .find(|(who, entity, _)| dressed(h, *who) && LivingRef::new(e).has_line_of_sight(h, *entity) == Some(true))
+        .find(|(who, entity, _)| crate::wardrobe::sloth(h, *who) && LivingRef::new(e).has_line_of_sight(h, *entity) == Some(true))
         .map(|(.., at)| at)
 }
 

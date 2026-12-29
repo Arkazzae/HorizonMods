@@ -398,6 +398,126 @@ pub fn creative(host: &mut dyn ServerHost, p: PlayerRef, slot: Place, desired: O
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mod_api::{
+        prelude::{ItemsHost, PlayersHost},
+        testing::{FakeHost, with_mods},
+    };
+
+    fn in_wardrobe(test: impl FnOnce(&mut FakeHost, PlayerRef)) {
+        let mods = || vec![ModEntry::new(MOD_ID, Box::new(crate::Wardrobe))];
+        with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+            let mut h = FakeHost::new();
+            h.registries.loaded(MOD_ID);
+            h.registries
+                .resolve_items(model::all().iter().map(|g| Identifier::parse(g.id).unwrap()))
+                .unwrap();
+            h.join(7, 37);
+            let player = h.player(7).unwrap();
+            test(&mut h, player);
+        });
+    }
+
+    fn stack(h: &FakeHost, id: &str) -> ItemStack {
+        ItemStack::of(h.item_key(&Identifier::parse(id).unwrap()).unwrap())
+    }
+
+    fn dress(h: &mut FakeHost, p: PlayerRef, hat: &str, body: &str) {
+        let mut clothes = vec![None; COUNT];
+        for (place, id) in [(Place::Head, hat), (Place::Outfit, body)] {
+            clothes[place as usize] = Some((ItemResource::of(&stack(h, id)), 1));
+        }
+        WORN.set(&mut h.attachments, Holder::Player(p.uuid()), clothes).unwrap();
+    }
+
+    #[test]
+    fn angler_reads_the_belt_inside_the_outfit_without_a_separate_accessory() {
+        in_wardrobe(|h, p| {
+            h.registries.loaded("trailbound");
+            dress(h, p, "wardrobe:fisher_hat", "wardrobe:fisher_outfit");
+            assert!(crate::wardrobe::fisher(h, p));
+            let belt = ItemPlace::Mod { provider: "wardrobe:ornament", key: p.entity().id().into() };
+            let expected = stack(h, "wardrobe:fisher_ornament");
+            assert_eq!(belt.stack(h), Some(expected.clone()));
+            let server: &mut dyn ServerHost = h;
+            server.transaction(|host, tx| {
+                assert_eq!(belt.extract(host, tx, &ItemResource::of(&expected), 1), 0);
+                Ok::<_, ()>(())
+            }).unwrap();
+            assert!(crate::wardrobe::fisher(h, p));
+            dress(h, p, "wardrobe:miner_hat", "wardrobe:fisher_outfit");
+            assert!(!crate::wardrobe::fisher(h, p));
+            dress(h, p, "wardrobe:fisher_hat", "wardrobe:fisher_sweater");
+            assert!(!crate::wardrobe::fisher(h, p));
+        });
+    }
+
+    #[test]
+    fn sloths_recognise_every_hood_and_coat_combination_without_the_baby() {
+        in_wardrobe(|h, p| {
+            for hood in ["", "_rose", "_honey"] {
+                let hat = format!("wardrobe:sloth_hat{hood}");
+                for coat in ["", "_rose", "_honey"] {
+                    dress(h, p, &hat, &format!("wardrobe:sloth_outfit{coat}"));
+                    assert!(crate::wardrobe::sloth(h, p), "{hat} with coat {coat}");
+                    assert!(!crate::wardrobe::fisher(h, p));
+                }
+            }
+            dress(h, p, "wardrobe:sloth_hat", "wardrobe:sloth_sweater_rose");
+            assert!(!crate::wardrobe::sloth(h, p));
+            dress(h, p, "wardrobe:fisher_hat", "wardrobe:sloth_outfit");
+            assert!(!crate::wardrobe::sloth(h, p));
+        });
+    }
+
+    #[test]
+    fn mixed_clothes_wait_for_free_space_and_return_only_once() {
+        in_wardrobe(|h, p| {
+            let mut old = [
+                "wardrobe:fisher_hat",
+                "wardrobe:striped_scarf",
+                "wardrobe:miner_sweater",
+                "wardrobe:elf_pants",
+                "wardrobe:gardener_boots",
+                "wardrobe:larva_mittens",
+                "wardrobe:end_wings",
+            ].map(|id| Some((ItemResource::of(&stack(h, id)), 1)));
+            let mut boots = stack(h, "wardrobe:gardener_boots");
+            boots.set_components(Compound::from([(
+                "minecraft:custom_name".into(), Tag::String("Lucky boots".into()),
+            )])).unwrap();
+            old[Slot::Boots as usize] = Some((ItemResource::of(&boots), 1));
+            let holder = Holder::Player(p.uuid());
+            WORN.set(&mut h.attachments, holder, old.to_vec()).unwrap();
+            let filler = stack(h, "wardrobe:earmuffs");
+            let player = h.players.get_mut(p.uuid()).unwrap();
+            player.slots.extend((0..36).map(|i| (i, filler.clone())));
+
+            migrate(h, p);
+            assert_eq!(WORN.get_existing(&mut h.attachments, holder).unwrap().unwrap(), old);
+            // Free one slot per login. The entity changes while the UUID stays the same.
+            let mut expected = old;
+            for (slot, part) in [(0, Slot::Scarf), (9, Slot::Pants), (18, Slot::Boots), (35, Slot::Mittens)] {
+                let player = h.players.get_mut(p.uuid()).unwrap();
+                player.entity += 1;
+                player.slots.remove(&slot);
+                let joined = h.player(p.uuid()).unwrap();
+                migrate(h, joined);
+                let (item, _) = expected[part as usize].take().unwrap();
+                let player = h.players.get(p.uuid()).unwrap();
+                assert!(player.given.is_empty());
+                assert_eq!(player.slots[&slot], item.to_stack(1).unwrap());
+                assert_eq!(WORN.get_existing(&mut h.attachments, holder).unwrap().unwrap(), expected);
+            }
+            h.players.get_mut(p.uuid()).unwrap().slots.clear();
+            let joined = h.player(p.uuid()).unwrap();
+            migrate(h, joined);
+            let player = h.players.get(p.uuid()).unwrap();
+            assert!(player.given.is_empty() && player.slots.is_empty());
+            assert_eq!(WORN.get_existing(&mut h.attachments, holder).unwrap().unwrap(), expected);
+        });
+    }
+
     #[test]
     fn migration_only_combines_matching_parts() {
         for set in model::all().iter().filter(|g| !g.layers.is_empty()) {

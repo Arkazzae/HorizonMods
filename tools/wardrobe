@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{achievements,companions}.rs mods/wardrobe/mod/src/
+cp shared/{achievements,companions,wardrobe}.rs mods/wardrobe/mod/src/
 case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/wardrobe [test|pack]" >&2; exit 2 ;;
@@ -18,7 +18,7 @@ cd mods/wardrobe/mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/wardrobe.hmod
 cargo +1.99.1 horizon-mod check "$file"
-cargo +1.99.1 test --lib --locked
+cargo +1.99.1 test --lib --locked --features horizon-mod-api/testing
 if [[ ${1:-pack} == pack ]]; then
   mkdir -p "$repo/dist"
   cp "$file" "$repo/dist/"
