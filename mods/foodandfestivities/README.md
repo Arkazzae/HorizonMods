@@ -1,6 +1,6 @@
 # ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
-The native Horizon mod adds 34 foods and drinks, four kitchen stations,
+The native Horizon mod adds 37 foods and drinks, four kitchen stations,
 wooden plates, crops and a date palm. Install it on the host and each
 player's client. Open **Food & Festivities** in the creative
 inventory or craft the equipment in survival. Worlds made with the old
@@ -76,6 +76,12 @@ Angler fish in the chowder, pierogi and husky ration.
 | Polar Sorbet | Table | Pineapple, mint, syrup, winter petal, bowl | Fire resistance for 60 s |
 | 2 Candied Ice Fans | Pot | Fan rim, honey bottle, sugar | Half fall damage for 45 s |
 | 4 Resonant Candies | Table | Sugar, echo pollen | Night vision for 45 s |
+| Fern Rolls | Table | 2 fern shoots, raw cod or salmon, wheat, wooden plate | Quiet steps for 2 min |
+| Snatcher Juice | Pot | Snatcher fruit, sugar, water bottle | Vine Snatchers ignore you for 2 min |
+| Stuffed Glowcap | Oven | 2 glowcaps, fern shoot, egg, wooden plate | Nearby mobs glow through walls for 10 s |
+
+The last three use ingredients from Deepwild's
+[Fern Gardens](../deepwild#fern-gardens).
 
 Craft an Expedition Flask with an iron ingot above two copper ingots
 and leather beside the upper copper ingot. Combine the empty flask and

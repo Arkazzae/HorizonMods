@@ -5,6 +5,7 @@ import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 import {vanillaModels} from './food/export-vanilla.mjs';
 import {swatch} from './food/swatches.mjs';
 import {polarItems, polarTiles} from './food/polar.mjs';
+import './food/ferns.mjs';
 
 // Standalone art export. These designs do not register items or recipes.
 const layered = new Set([

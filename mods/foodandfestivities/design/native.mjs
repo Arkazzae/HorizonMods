@@ -134,7 +134,7 @@ function station(id){
     definition.properties.light=9;
   }
   const variants={};
-  if(id==='stove')Object.assign(liquids,{glacier_chowder:'broth',echo_blossom_tea:'compote',candied_fan:'syrup'});
+  if(id==='stove')Object.assign(liquids,{glacier_chowder:'broth',echo_blossom_tea:'compote',candied_fan:'syrup',snatcher_juice:'compote'});
   if(id==='stove'){
     definition.state_properties.dish={type:'enum',values:Object.keys(liquids)};
     definition.default_state.dish='borscht';

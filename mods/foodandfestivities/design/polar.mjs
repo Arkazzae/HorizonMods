@@ -8,6 +8,9 @@ export const meals = {
   polar_sorbet: ['Polar Sorbet','Polarny sorbet','bowl','bowl_soup',4,3.2,'fire_resistance',60],
   candied_fan: ['Candied Ice Fan','Kandyzowany wachlarz','snack','roll',3,2.4],
   echo_candy: ['Resonant Candy','Landrynki rezonansowe','candy','mint_candy_drop',2,.4,'night_vision',45],
+  fern_rolls: ['Fern Rolls','Roladki z paproci','plate','pierog',7,8.4],
+  snatcher_juice: ['Snatcher Juice','Sok z Pnączaka','mug','mug_tea',3,2.4],
+  stuffed_cap: ['Stuffed Glowcap','Nadziewany kapelusz','plate','pierog',9,10.8],
 };
 export const fillings=['glacier_chowder','hot_cocoa','borscht','burbot_soup','dried_fruit_compote','sulfur_tea'];
 export const foods=Object.entries(meals).map(([id,[,,style,part]])=>({
@@ -33,4 +36,7 @@ export function addPolarRecipes(add,loose){
   dish('insulated_flask','table',['expedition_flask','deepwild:fan_plate']);
   dish('husky_ration','table',[fish,'wheat','deepwild:mimosa_seeds'],4);
   dish('fish_treat','table',['angler:burbot','deepwild:ice_fern'],2);
+  dish('fern_rolls','table',['deepwild:fern_shoot','deepwild:fern_shoot',fish,'wheat','wooden_plate']);
+  dish('snatcher_juice','stove',['deepwild:snatcher_fruit','sugar','water_bottle']);
+  dish('stuffed_cap','oven',['deepwild:glowcap','deepwild:glowcap','deepwild:fern_shoot','egg','wooden_plate']);
 }
