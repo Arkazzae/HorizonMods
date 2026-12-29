@@ -5,8 +5,10 @@ chambers to Ice Caves. **Fern Gardens** are river halls hidden in Lush
 Caves, home to the Vine Snatcher and the Moss Snail. **Mushroom Halls** lie
 under dark forests, with dancing Caplings and mold that grows in the dark.
 **Hot Springs** are warm caves under snowy land, with a geyser below a
-chimney that is open to the sky. Install Deepwild on the **host and all
-players**. It works on its own. Explore new terrain to see the changes.
+chimney that is open to the sky. **Brood Warrens** are a nest of bugs as deep
+as the Deep Dark, with lakes of acid and a mother asleep among her eggs.
+Install Deepwild on the **host and all players**. It works on its own.
+Explore new terrain to see the changes.
 
 ![A Frost Garden lit by lamps in the ice](../../docs/deepwild.webp)
 
@@ -383,6 +385,78 @@ With [Friends & Foes](../friendsandfoes#springback) installed, Springbacks
 live here. They carry hot water on their backs and leave you alone unless
 you hurt them.
 
+## Brood Warrens
+
+![The mother asleep on her sack of eggs in a hall of living flesh, between a pool of acid and hundreds of eggs](../../docs/deepwild-brood-warrens.webp)
+
+A crack in a deep cave leads into a nest that has grown over the rock. Its
+flesh beats, glands light the chambers, and yellow acid stands where
+elsewhere there would be water. The passages end at the hall of the
+**Brood Mother**. Nests generate in new chunks at the bottom of the world,
+usually a few hundred blocks apart. With cheats enabled, use
+`/locate structure deepwild:brood_warrens`. The command gives no height. The
+nest lies between about Y −50 and −10.
+
+Come for the **Gizzard Stone** in its walls. Every block holds raw iron,
+copper, gold, redstone, lapis lazuli or a diamond.
+
+### The scent
+
+Whoever kills bugs, breaks eggs or cuts Gizzard Stone out of a wall starts to
+smell of it. The more you smell, the more of the nest comes for you.
+
+| Scent | What happens |
+| --- | --- |
+| I | Bugs notice you from 24 blocks, even when you sneak. |
+| II, from 1 min | The Keeper leaves its gate and charges. |
+| III, from 2 min | The mother wakes. |
+
+- The scent fades by itself and never lasts longer than three minutes.
+- A second in acid takes 30 seconds of it away.
+- Running and jumping next to eggs cracks them. Sneak, or take them with
+  Silk Touch.
+- Wear a **Chitin Mask** and carry no scent, and the bugs take you for one of
+  their own. The Keeper steps aside for you.
+
+### Acid
+
+You can see and swim through it, but it does one heart of damage a second,
+goes through armour and wears it down. Bugs don't mind it. It fits into a
+bucket. Throw Gizzard Stone into acid and stay within 16 blocks: it dissolves
+and leaves about twice as much ore as a pickaxe gets out of it.
+
+### Bugs
+
+![The Brood Mother asleep in the middle of her hall, with folded scythes and a glowing sack](../../docs/deepwild-brood-mother.webp)
+
+| Bug | What it does | Drops |
+| --- | --- | --- |
+| Larva | Weak and quick, and never alone. Hatches from eggs. | Raw Larva |
+| Spitter | Keeps its distance, shoots acid in an arc and hops back when you come close. | Acid Gland, slimeballs |
+| Burrower | Hides in the floor with only its feelers out and bursts from it under your feet. Sneak past the feelers. | Burrower Claws, Chitin Plates |
+| Keeper | Shuts the way into the hall with its plate, which stops 85% of the damage from the front. Make it charge and strike while the plate hangs down, or hit it from behind. | 6–9 Chitin Plates |
+| Brood Mother | 110 hearts. Sleeps until somebody hits her or reeks of her brood. She cuts with her scythes, shakes the floor and lays larvae. Jump when the scythes come down on the floor. | Mother's Scythe, 2–3 Royal Jelly, 8–12 Chitin Plates |
+
+Every nest has one Keeper and one mother, and they don't come back. With
+[Essentials](../essentials) you can set how often the other three appear. No
+bug attacks on Peaceful.
+
+### What you bring home
+
+| Item | What it does |
+| --- | --- |
+| Mother's Scythe | A full swing also cuts everybody within 3.4 blocks, except for players and tame animals. Use it on ripe crops to harvest and replant 3 × 3 blocks. |
+| Chitin Shield | Takes most of the knockback, and acid doesn't eat it. Made from six Chitin Plates and a Burrower Claw. |
+| Chitin Mask | Hides you from the bugs. Made from five Chitin Plates and two Brood Feelers. |
+| Royal Jelly | Use it on eggs and a **Tame Larva** hatches. |
+| Brood Membrane | Cut it from a wall of flesh with shears. Players and items pass through it, mobs don't. |
+| Acid Gland and Cocoon | The gland is a lamp with light level 14. A cocoon holds what the nest has caught. |
+| Chitin | A building stone. Four blocks make four Chitin Bricks. |
+
+The Tame Larva follows you and eats cobblestone and cobbled deepslate from the
+floor or from your hand. Now and then it spits out nuggets, coal, redstone or
+raw ore, and very rarely a diamond. Use an empty hand to tell it to stay.
+
 ## Build and test
 
 Use Minecraft 26.4.1, Horizon `nightly-2026-12-28-a397cae`, the pinned
@@ -421,6 +495,10 @@ spectator mode. The moldy gallery ends at `-312 -22 1087`.
 Hot Springs has [design notes](design/hot-springs) as well. To see the cave
 from the pictures, create a world with seed `77` and go to `1040 33 703` in
 spectator mode.
+
+Brood Warrens has [design notes](design/brood-warrens) too. To see the hall
+from the pictures, create a world with seed `318692349366415` and go to
+`-1237 -36 3062` in spectator mode.
 
 For a controlled check, use `/give @s deepwild:echo_ice` and place it on
 a thick stone wall. Leave one solid layer behind the ice. Compare a 2 × 2 × 2

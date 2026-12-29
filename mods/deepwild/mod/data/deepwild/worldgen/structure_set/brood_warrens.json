@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "deepwild:brood_warrens",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 66120953,
+    "spacing": 30,
+    "separation": 14,
+    "exclusion_zone": {
+      "other_set": "minecraft:trial_chambers",
+      "chunk_count": 10
+    }
+  }
+}

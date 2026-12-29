@@ -377,5 +377,522 @@
       }
     ],
     "subtitle": "subtitles.deepwild.entity.pill_bug.death"
+  },
+  "entity.brood.scent": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.sniff",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood.scent"
+  },
+  "block.brood_eggs.crack": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.turtle.egg_break",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.block.brood_eggs.crack"
+  },
+  "entity.brood_larva.ambient": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.ambient",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_larva.ambient"
+  },
+  "entity.brood_larva.hatch": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.turtle.egg_hatch",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_larva.hatch"
+  },
+  "entity.brood_larva.attack": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.phantom.bite",
+        "type": "event",
+        "pitch": 1.5,
+        "volume": 0.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_larva.attack"
+  },
+  "entity.brood_larva.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.hurt",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_larva.hurt"
+  },
+  "entity.brood_larva.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.death",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_larva.death"
+  },
+  "entity.brood_larva.step": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.step",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_larva.step"
+  },
+  "entity.brood_spitter.ambient": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.ambient",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.ambient"
+  },
+  "entity.brood_spitter.charge": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.breeze.inhale",
+        "type": "event",
+        "pitch": 0.7,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.charge"
+  },
+  "entity.brood_spitter.spit": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.llama.spit",
+        "type": "event",
+        "pitch": 0.7,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.spit"
+  },
+  "entity.brood_spitter.splash": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.magma_cube.squish",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.splash"
+  },
+  "entity.brood_spitter.dodge": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.slime.squish",
+        "type": "event",
+        "pitch": 1.5,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.dodge"
+  },
+  "entity.brood_spitter.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.hurt",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.hurt"
+  },
+  "entity.brood_spitter.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.death",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.death"
+  },
+  "entity.brood_spitter.step": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.step",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_spitter.step"
+  },
+  "entity.brood_burrower.ambient": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.endermite.ambient",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_burrower.ambient"
+  },
+  "entity.brood_burrower.burst": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.hoglin.angry",
+        "type": "event",
+        "pitch": 1.4,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_burrower.burst"
+  },
+  "entity.brood_burrower.attack": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.hoglin.attack",
+        "type": "event",
+        "pitch": 1.4,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_burrower.attack"
+  },
+  "entity.brood_burrower.dig": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.sniffer.digging",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_burrower.dig"
+  },
+  "entity.brood_burrower.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.endermite.hurt",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_burrower.hurt"
+  },
+  "entity.brood_burrower.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.endermite.death",
+        "type": "event",
+        "pitch": 0.5,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_burrower.death"
+  },
+  "entity.brood_burrower.step": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.step",
+        "type": "event",
+        "pitch": 0.9,
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_burrower.step"
+  },
+  "entity.brood_keeper.open": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.shulker.open",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_keeper.open"
+  },
+  "entity.brood_keeper.close": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.shulker.close",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_keeper.close"
+  },
+  "entity.brood_keeper.angry": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.attack",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_keeper.angry"
+  },
+  "entity.brood_keeper.ram": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.attack_impact",
+        "type": "event",
+        "pitch": 0.9,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_keeper.ram"
+  },
+  "entity.brood_keeper.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.shulker.hurt_closed",
+        "type": "event",
+        "pitch": 0.7,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_keeper.hurt"
+  },
+  "entity.brood_keeper.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.shulker.death",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_keeper.death"
+  },
+  "entity.brood_keeper.step": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.step",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_keeper.step"
+  },
+  "entity.brood_mother.heartbeat": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.heartbeat",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.heartbeat"
+  },
+  "entity.brood_mother.wake": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.emerge",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.wake"
+  },
+  "entity.brood_mother.roar": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.roar",
+        "type": "event",
+        "pitch": 1.4,
+        "volume": 1.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.roar"
+  },
+  "entity.brood_mother.angry": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.ambient",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.angry"
+  },
+  "entity.brood_mother.reap": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.sweep",
+        "type": "event",
+        "pitch": 0.5,
+        "volume": 1.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.reap"
+  },
+  "entity.brood_mother.slam": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.attack_impact",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 1.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.slam"
+  },
+  "entity.brood_mother.lay": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.turtle.lay_egg",
+        "type": "event",
+        "pitch": 0.5,
+        "volume": 1.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.lay"
+  },
+  "entity.brood_mother.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.hurt",
+        "type": "event",
+        "pitch": 1.3,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.hurt"
+  },
+  "entity.brood_mother.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.death",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.death"
+  },
+  "entity.brood_mother.step": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.step",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.8
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_mother.step"
+  },
+  "entity.brood_pet.ambient": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.ambient",
+        "type": "event",
+        "pitch": 1.6,
+        "volume": 0.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_pet.ambient"
+  },
+  "entity.brood_pet.hatch": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.turtle.egg_hatch",
+        "type": "event",
+        "pitch": 1.1,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_pet.hatch"
+  },
+  "entity.brood_pet.chew": {
+    "sounds": [
+      {
+        "name": "minecraft:block.grindstone.use",
+        "type": "event",
+        "pitch": 1.7,
+        "volume": 0.4
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_pet.chew"
+  },
+  "entity.brood_pet.spit": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.llama.spit",
+        "type": "event",
+        "pitch": 1.4,
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_pet.spit"
+  },
+  "entity.brood_pet.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.hurt",
+        "type": "event",
+        "pitch": 1.5,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_pet.hurt"
+  },
+  "entity.brood_pet.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.death",
+        "type": "event",
+        "pitch": 1.5,
+        "volume": 1
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_pet.death"
+  },
+  "entity.brood_pet.step": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.step",
+        "type": "event",
+        "pitch": 1.4,
+        "volume": 0.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.brood_pet.step"
   }
 }

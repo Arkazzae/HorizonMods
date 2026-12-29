@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:zombie",
+  "width": 3,
+  "height": 4.2,
+  "attributes": {
+    "minecraft:max_health": 220,
+    "minecraft:movement_speed": 0.25,
+    "minecraft:follow_range": 32,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:armor": 8,
+    "minecraft:attack_damage": 3
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.brood_mother.hurt",
+    "death": "deepwild:entity.brood_mother.death",
+    "step": "deepwild:entity.brood_mother.step"
+  },
+  "shadow_radius": 2.4,
+  "allowed_in_peaceful": true
+}

@@ -2,6 +2,7 @@
 // the steam. Every picture is drawn here.
 import { encodePng } from '../../../furnitureanddecor/design/lib/png.mjs';
 import { hash } from '../../../../shared/mobs/rig.mjs';
+import { painter } from '../kit.mjs';
 import { COMMON } from './palette.mjs';
 
 const shades = (letters, ramp) => Object.fromEntries([...letters].map((letter, i) => [letter, COMMON[ramp].split(' ')[i]]));
@@ -12,21 +13,7 @@ const INK = {
   ...shades('RSTUVW', 'rust'),
   ...shades('hijklm', 'crust'),
 };
-/** A picture from rows of letters. A dot is empty. */
-function draw(art) {
-  const rows = art.trim().split('\n');
-  const size = rows.length;
-  const px = Buffer.alloc(size * size * 4);
-  rows.forEach((row, y) => {
-    if (row.length !== size) throw new Error(`row ${y} has ${row.length} of ${size} pixels: ${row}`);
-    [...row].forEach((letter, x) => {
-      if (letter === '.') return;
-      if (!INK[letter]) throw new Error('no ink ' + letter);
-      px.writeUInt32BE(parseInt(INK[letter], 16) * 256 + 255, (y * size + x) * 4);
-    });
-  });
-  return encodePng(size, size, px);
-}
+const draw = painter(INK);
 
 export const ITEMS = {
   hot_water_bottle: draw(`

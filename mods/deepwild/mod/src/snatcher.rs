@@ -4,7 +4,7 @@ mod rig;
 pub mod swallow;
 
 use crate::{
-    mob_models,
+    meals, mob_models,
     mobs::{self, Player, Point, Settler, animate, distance, players, stack},
 };
 use hunt::{Plant, Snare, Spot};
@@ -197,7 +197,10 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         return;
     }
     let peaceful = l.difficulty(h) == Some("peaceful");
-    let players = players(h, l);
+    let mut players = players(h, l);
+    for p in &mut players {
+        p.prey &= p.who.has_item_cooldown(h, meals::DISGUISE) != Some(true);
+    }
     if sample && !peaceful {
         mobs::settle(h, l, now, &players, &SETTLER, |h, open, ceiling| {
             seat(h, l, open, ceiling)

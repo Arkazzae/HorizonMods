@@ -1,0 +1,13 @@
+{
+  "textures": [
+    "deepwild:acid_drop_0",
+    "deepwild:acid_drop_1"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 60,
+    "size": [
+      0.08,
+      0.1
+    ]
+  }
+}

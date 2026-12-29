@@ -6,10 +6,11 @@ use std::sync::Mutex;
 const DIMENSION: &str = "minecraft:overworld";
 type Mend = fn(&mut dyn ServerHost, LevelRef, &Compound, [[i32; 3]; 2]);
 /// The structures, which share their names with their biomes, and what cleans up after the chunks around them.
-const CLAIMS: [(&str, Option<Mend>); 3] = [
+const CLAIMS: [(&str, Option<Mend>); 4] = [
     (crate::garden::ID, Some(crate::garden::mend)),
     (crate::halls::ID, Some(crate::halls::mend)),
     (crate::springs::ID, None),
+    (crate::warrens::ID, None),
 ];
 static LOADED: Mutex<Vec<[i32; 2]>> = Mutex::new(Vec::new());
 

@@ -47,12 +47,19 @@ void main(){
 const FRAG = `#version 300 es
 precision highp float; precision highp int;
 in vec3 N, W, G; in vec2 T; in vec4 C; in float D; out vec4 o;
-uniform sampler2D base, shine; uniform int kind; uniform float time; uniform vec3 ambient, fog, mark; uniform vec2 far;
+uniform sampler2D base, shine; uniform vec2 loop; uniform vec4 heart; uniform int kind; uniform float time; uniform vec3 ambient, fog, mark; uniform vec2 far;
+// An atlas can have a row for every step of a loop. The loop runs outwards from the heart: heart.w steps later per pixel.
+vec4 pick(vec2 t){
+  if(loop.x < 1.5) return texture(base, t);
+  float k = mod(loop.y - length(W - heart.xyz)*heart.w, loop.x);
+  float a = floor(k);
+  return mix(texture(base, vec2(t.x, (t.y + a)/loop.x)), texture(base, vec2(t.x, (t.y + mod(a + 1., loop.x))/loop.x)), k - a);
+}
 float h(vec2 q){ return fract(sin(dot(q, vec2(12.9898,78.233)))*43758.5453); }
 void main(){
   vec4 c;
-  if(kind==3){ c = texture(base, T) * C; if(c.a<.004) discard; o = vec4(c.rgb*c.a, c.a*mark.x); return; }
-  c = texture(base, T); if(c.a<.1) discard;
+  if(kind==3){ c = pick(T) * C; if(c.a<.004) discard; o = vec4(c.rgb*c.a, c.a*mark.x); return; }
+  c = kind==0 ? texture(base, T) : pick(T); if(c.a<.1) discard;
   if(kind==0){
     vec3 n = normalize(N);
     float l = min(1., .42 + .62*max(dot(n, normalize(vec3(.35,1.,.75))),0.) + .3*max(dot(n, normalize(vec3(-.6,.5,-.7))),0.));
@@ -91,7 +98,7 @@ class Stage {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    this.at = Object.fromEntries(['view', 'lens', 'bones', 'time', 'kind', 'base', 'shine', 'ambient', 'fog', 'far', 'mark'].map((n) => [n, gl.getUniformLocation(program, n)]));
+    this.at = Object.fromEntries(['view', 'lens', 'bones', 'time', 'kind', 'base', 'shine', 'ambient', 'fog', 'far', 'mark', 'loop', 'heart'].map((n) => [n, gl.getUniformLocation(program, n)]));
     gl.uniform1i(this.at.shine, 1);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -133,7 +140,7 @@ class Stage {
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
   }
-  begin({ eye, at, fov = 40, area, time = 0, ambient = [1, 1, 1], fog = [0.07, 0.08, 0.1], far = [1e5, 2e5], clear = true }) {
+  begin({ eye, at, fov = 40, area, time = 0, ambient = [1, 1, 1], fog = [0.07, 0.08, 0.1], far = [1e5, 2e5], loop = [1, 0], heart = [0, 0, 0, 0], clear = true }) {
     const { gl, canvas } = this;
     const [x, y, w, h] = area ?? [0, 0, canvas.width, canvas.height];
     gl.viewport(x, y, w, h);
@@ -150,6 +157,8 @@ class Stage {
     gl.uniform3fv(this.at.ambient, ambient);
     gl.uniform3fv(this.at.fog, fog);
     gl.uniform2fv(this.at.far, far);
+    gl.uniform2fv(this.at.loop, loop);
+    gl.uniform4fv(this.at.heart, heart);
   }
   draw(mesh, kind, base, { shine, bones, add = false, ambient } = {}) {
     const { gl } = this;

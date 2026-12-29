@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "deepwild:burrower_claw",
+    "P": "deepwild:chitin_plate"
+  },
+  "pattern": [
+    "PCP",
+    "PPP",
+    " P "
+  ],
+  "result": {
+    "id": "deepwild:chitin_shield"
+  }
+}

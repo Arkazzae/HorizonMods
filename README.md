@@ -230,6 +230,10 @@ names missing companions once, soon after you join a world.
 
 [Hot Springs](mods/deepwild#hot-springs) · Staged in a naturally generated cave without shaders.
 
+![The Brood Mother asleep in a hall of violet flesh, between a pool of yellow acid and hundreds of eggs](docs/deepwild-brood-warrens.webp)
+
+[Brood Warrens](mods/deepwild#brood-warrens) · A naturally generated nest without shaders.
+
 ![Ice ferns beneath an arch of lamps and echo ice in a naturally generated Frost Garden, with Skyreach shaders](docs/deepwild.webp)
 
 ### [Wardrobe](mods/wardrobe)

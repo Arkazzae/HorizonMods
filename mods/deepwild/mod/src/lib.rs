@@ -23,6 +23,7 @@ mod snail;
 mod snatcher;
 mod springs;
 mod surface;
+mod warrens;
 const MOD_ID: &str = ID;
 const ID: &str = "deepwild";
 mod freeze;
@@ -46,6 +47,7 @@ impl Hooks for Deepwild {
         halls::register(r);
         meals::register(r);
         springs::register(r);
+        warrens::register(r);
         for name in flora::ALL {
             let key = r.block_key(name);
             r.block_part(key, flora::Plant(name));
@@ -64,7 +66,7 @@ impl Hooks for Deepwild {
         r.register_feature_type("deep_freeze", vec![], freeze);
     }
     fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
-        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID].contains(&&*e.kind) {
+        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID].contains(&&*e.kind) || warrens::bug(&e.kind) {
             Flow::Cancel
         } else {
             Flow::Continue
@@ -76,6 +78,7 @@ impl Hooks for Deepwild {
         snail::join(e.entity, e.kind);
         capling::join(e.entity, e.kind);
         pill_bug::join(e.entity, e.kind);
+        warrens::join(e.entity, e.kind);
         Flow::Continue
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
@@ -84,6 +87,7 @@ impl Hooks for Deepwild {
         snail::leave(e.entity);
         capling::leave(e.entity);
         pill_bug::leave(e.entity);
+        warrens::leave(e.entity);
     }
     fn projectile_impact(&self, h: &mut dyn ServerHost, e: &mut ProjectileImpactEvent<'_>) -> Flow {
         lurker::impact(h, e);
@@ -95,6 +99,11 @@ impl Hooks for Deepwild {
         snail::drops(h, e);
         capling::drops(h, e);
         pill_bug::drops(h, e);
+        warrens::drops(h, e);
+        Flow::Continue
+    }
+    fn living_experience_drop(&self, _: &mut dyn ServerHost, e: &mut LivingExperienceDropEvent<'_>) -> Flow {
+        warrens::experience(e);
         Flow::Continue
     }
     fn entity_interact(
@@ -106,6 +115,7 @@ impl Hooks for Deepwild {
         snatcher::interact(h, e)
             .or_else(|| snail::interact(h, e))
             .or_else(|| pill_bug::interact(h, e))
+            .or_else(|| warrens::interact(h, e))
     }
     fn add_pack_finders(&self, _: HostSide<'_>, e: &mut AddPackFindersEvent<'_>) {
         halls::solid::offer(e.packs);
@@ -135,17 +145,32 @@ impl Hooks for Deepwild {
         e: &mut RegisterParticleProvidersEvent<'_>,
     ) {
         springs::providers(e.providers);
-        halls::spores::providers(e.providers)
+        halls::spores::providers(e.providers);
+        warrens::providers(e.providers)
     }
     fn block_animate_tick(&self, host: &mut dyn ClientHost, e: &mut BlockAnimateTickEvent<'_>) {
         springs::animate(host, e);
-        halls::spores::animate(host, e)
+        halls::spores::animate(host, e);
+        warrens::animate(host, e)
+    }
+    fn client_particle_added(&self, _: &dyn LoopContext, e: &mut ClientParticleAddedEvent<'_>) -> Flow {
+        warrens::hold(e)
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        warrens::release(host);
         mob_models::client_tick(host);
         snatcher::swallow::client_tick(host);
         halls::spores::client_tick(host);
         companions::tick(host, ID)
+    }
+    fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
+        warrens::steer(host, e)
+    }
+    fn render_fog(&self, host: &dyn ClientHost, e: &mut RenderFogEvent<'_>) {
+        warrens::murk(host, e)
+    }
+    fn register_fluid_models(&self, _: &RegistrationContext, e: &mut RegisterFluidModelsEvent<'_>) {
+        warrens::looks(e)
     }
     fn register_gui_layers(&self, _: &RegistrationContext, e: &mut RegisterGuiLayersEvent<'_>) {
         halls::spores::layers(e.layers);
@@ -172,6 +197,7 @@ impl Hooks for Deepwild {
     fn player_destroyed_block(&self, h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
         flora::draft(h, e);
         halls::mold::broken(h, e);
+        warrens::broke(h, e);
     }
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = side {
@@ -181,7 +207,8 @@ impl Hooks for Deepwild {
             snail::tick(h, e.level);
             capling::tick(h, e.level);
             pill_bug::tick(h, e.level);
-            block_timers::tick(h, e.level, flora::advance);
+            warrens::tick(h, e.level);
+            block_timers::tick(h, e.level, |state| flora::advance(state).or_else(|| warrens::advance(state)));
         }
     }
     fn player_tick_post(&self, side: HostSide<'_>, e: &mut PlayerTickPostEvent) {
@@ -190,6 +217,9 @@ impl Hooks for Deepwild {
             meals::tick(h, e.player);
             springs::bathe(h, e.player);
             halls::mold::step(h, e.player);
+            warrens::burn(h, e.player);
+            warrens::startle(h, e.player);
+            warrens::follow(h, e.player);
         }
     }
     fn living_entity_use_item_finish(
@@ -216,6 +246,29 @@ impl Hooks for Deepwild {
         meals::damage(e);
         snail::damage(e);
         pill_bug::damage(e);
+        warrens::damage(e);
+        Flow::Continue
+    }
+    fn attack_entity(&self, h: &mut dyn ServerHost, e: &mut AttackEntityEvent<'_>) -> Flow {
+        warrens::strike(h, e);
+        Flow::Continue
+    }
+    fn sweep_attack(&self, side: HostSide<'_>, e: &mut SweepAttackEvent<'_>) -> Flow {
+        if let HostSide::Server(h) = side
+            && warrens::sweep(h).is_some()
+        {
+            e.sweeping = false;
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+    fn right_click_block(&self, side: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
+        if let HostSide::Server(h) = side
+            && warrens::click(h, e.click).is_some()
+        {
+            *e.cancellation_result = InteractionResult::SuccessServer;
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
     fn right_click_item(&self, side: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
@@ -239,6 +292,7 @@ impl Hooks for Deepwild {
         snail::clear();
         capling::clear();
         pill_bug::clear();
+        warrens::clear();
         meals::clear(None)
     }
 }

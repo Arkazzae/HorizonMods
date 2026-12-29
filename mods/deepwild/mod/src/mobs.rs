@@ -1,6 +1,7 @@
-//! What the mobs of Fern Gardens and Mushroom Halls share.
+//! What the mobs of the biomes below the ground share.
 use crate::{Pos, meals, mob_models, mob_rates::Rates};
 use mod_api::*;
+use std::borrow::Borrow;
 
 pub type Point = [f64; 3];
 
@@ -28,10 +29,7 @@ pub fn players(h: &mut dyn ServerHost, l: LevelRef) -> Vec<Player> {
         else {
             continue;
         };
-        let prey = !peaceful
-            && !creative
-            && !crate::server_activity::fallen(h, who.uuid())
-            && who.has_item_cooldown(h, meals::DISGUISE) != Some(true);
+        let prey = !peaceful && !creative && !crate::server_activity::fallen(h, who.uuid());
         let quiet = entity.is_crouching(h) == Some(true)
             || who.has_item_cooldown(h, meals::QUIET) == Some(true);
         players.push(Player {
@@ -110,13 +108,13 @@ pub struct Settler {
     pub most: usize,
 }
 
-/// Looks for a place out of sight in the caves around the players, never loading a chunk.
+/// Looks for a place in its biome around the players but out of their sight, never loading a chunk.
 /// `seat` says where in the open part of a column, from its floor to its ceiling, the mob belongs.
 pub fn settle(
     h: &mut dyn ServerHost,
     l: LevelRef,
     now: i64,
-    players: &[Player],
+    players: &[impl Borrow<Player>],
     settler: &Settler,
     seat: impl Fn(&dyn ServerHost, Pos, i32) -> Option<Point>,
 ) {
@@ -133,13 +131,13 @@ fn place(
     h: &mut dyn ServerHost,
     l: LevelRef,
     now: i64,
-    players: &[Player],
+    players: &[impl Borrow<Player>],
     settler: &Settler,
     seat: &impl Fn(&dyn ServerHost, Pos, i32) -> Option<Point>,
     round: i32,
 ) -> Option<()> {
     let dimension = l.dimension().id(h)?.to_string();
-    for player in players {
+    for player in players.iter().map(Borrow::borrow) {
         let [cx, cy, cz] = player.pos;
         for i in round * 10..round * 10 + 10 {
             // The golden angle spreads the probes evenly, others every time.
@@ -181,7 +179,7 @@ fn place(
                     at[2] + half,
                 ];
                 if l.has_collisions(h, body) != Some(false)
-                    || players.iter().any(|p| distance(p.pos, at) < 22.)
+                    || players.iter().any(|p| distance(p.borrow().pos, at) < 22.)
                     || crowded(settler.apart, Some(settler.id), settler.most)
                     || crowded(1.5, None, 1)
                 {

@@ -1,0 +1,14 @@
+{
+  "textures": [
+    "deepwild:acid_fleck_0",
+    "deepwild:acid_fleck_1",
+    "deepwild:acid_fleck_2"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 22,
+    "size": [
+      0.035,
+      0.08
+    ]
+  }
+}

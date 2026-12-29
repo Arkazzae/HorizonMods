@@ -9,13 +9,13 @@ const RAD = Math.PI / 180;
 export function kit(assets, ramps) {
   /** The pixels of every tile, for a preview. */
   const PIXELS = {};
-  /** `draw` gives an ink or null for the pixel (u, v), v down. */
+  /** `draw` gives an ink or null for the pixel (u, v), v down. An ink with `alpha` is see-through. */
   const tile = (name, draw) => {
     const px = Buffer.alloc(16 * 16 * 4);
     for (let v = 0; v < 16; v++)
       for (let u = 0; u < 16; u++) {
         const c = draw(u, v);
-        if (c) px.writeUInt32BE(ramps[c.ramp][clamp(c.step, 0, ramps[c.ramp].length - 1)] * 256 + 255, (v * 16 + u) * 4);
+        if (c) px.writeUInt32BE(ramps[c.ramp][clamp(c.step, 0, ramps[c.ramp].length - 1)] * 256 + (c.alpha ?? 255), (v * 16 + u) * 4);
       }
     PIXELS[name] = px;
     put(assets, `textures/block/${name}.png`, encodePng(16, 16, px));
@@ -87,3 +87,19 @@ export function bend(foot, [u, v, w], yaw, heights, tilts, glow) {
 }
 /** The point at a distance from the middle of a block. */
 export const off = (yaw, far, y) => [8 + Math.sin(yaw * RAD) * far, y, 8 + Math.cos(yaw * RAD) * far];
+
+/** Draws square pictures from rows of letters, with `ink` as the colour of each letter. A dot is empty, and a colour with eight digits lets light through. */
+export const painter = (ink) => (art) => {
+  const rows = art.trim().split('\n');
+  const size = rows.length;
+  const px = Buffer.alloc(size * size * 4);
+  rows.forEach((row, y) => {
+    if (row.length !== size) throw new Error(`row ${y} has ${row.length} of ${size} pixels: ${row}`);
+    [...row].forEach((letter, x) => {
+      if (letter === '.') return;
+      if (!ink[letter]) throw new Error('no ink ' + letter);
+      px.writeUInt32BE(parseInt(ink[letter].padEnd(8, 'f'), 16), (y * size + x) * 4);
+    });
+  });
+  return encodePng(size, size, px);
+};

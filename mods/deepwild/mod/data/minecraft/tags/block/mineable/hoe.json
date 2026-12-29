@@ -1,6 +1,10 @@
 {
   "values": [
     "deepwild:mold",
-    "deepwild:mold_film"
+    "deepwild:mold_film",
+    "deepwild:brood_flesh",
+    "deepwild:brood_bumps",
+    "deepwild:brood_flesh_vein",
+    "deepwild:brood_slime"
   ]
 }

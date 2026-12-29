@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:zombie",
+  "width": 1.1,
+  "height": 0.9,
+  "attributes": {
+    "minecraft:max_health": 30,
+    "minecraft:movement_speed": 0.26,
+    "minecraft:follow_range": 32,
+    "minecraft:knockback_resistance": 0.4,
+    "minecraft:armor": 4,
+    "minecraft:attack_damage": 3
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.brood_burrower.hurt",
+    "death": "deepwild:entity.brood_burrower.death",
+    "step": "deepwild:entity.brood_burrower.step"
+  },
+  "shadow_radius": 0.6,
+  "allowed_in_peaceful": false
+}

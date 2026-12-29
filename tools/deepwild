@@ -21,6 +21,9 @@ done
 python3 mods/deepwild/design/build.py
 node mods/deepwild/design/hot-springs/export.mjs
 node mods/deepwild/design/mushroom-halls/export.mjs
+for part in larva spitter burrower keeper mother export; do
+  node "mods/deepwild/design/brood-warrens/$part.mjs"
+done
 cd mods/deepwild/mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/deepwild.hmod

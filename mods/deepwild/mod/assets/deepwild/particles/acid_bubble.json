@@ -1,0 +1,14 @@
+{
+  "textures": [
+    "deepwild:acid_bubble_0",
+    "deepwild:acid_bubble_1",
+    "deepwild:acid_bubble_2"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 26,
+    "size": [
+      0.07,
+      0.13
+    ]
+  }
+}

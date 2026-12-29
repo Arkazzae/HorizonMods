@@ -1,4 +1,16 @@
 #[rustfmt::skip]
+mod brood_burrower;
+#[rustfmt::skip]
+mod brood_keeper;
+#[rustfmt::skip]
+mod brood_larva;
+#[rustfmt::skip]
+mod brood_mother;
+#[rustfmt::skip]
+mod brood_pet;
+#[rustfmt::skip]
+mod brood_spitter;
+#[rustfmt::skip]
 mod capling;
 #[rustfmt::skip]
 mod icicle_lurker;
@@ -10,12 +22,18 @@ mod pill_bug;
 mod vine_snatcher;
 #[rustfmt::skip]
 mod vine_snatcher_ground;
-pub static MODELS: [&Model; 5] = [
+pub static MODELS: [&Model; 11] = [
     &icicle_lurker::ICICLE_LURKER,
     &capling::CAPLING,
     &moss_snail::MOSS_SNAIL,
     &pill_bug::PILL_BUG,
     &vine_snatcher::VINE_SNATCHER,
+    &brood_larva::BROOD_LARVA,
+    &brood_spitter::BROOD_SPITTER,
+    &brood_burrower::BROOD_BURROWER,
+    &brood_keeper::BROOD_KEEPER,
+    &brood_mother::BROOD_MOTHER,
+    &brood_pet::BROOD_PET,
 ];
 
 pub fn all() -> impl Iterator<Item = &'static Model> {
@@ -58,7 +76,7 @@ fn every_model_has_its_files() {
 
 #[test]
 fn mobs_have_the_clips_they_ask_for() {
-    let needs: [(&str, &[&str]); 5] = [
+    let needs: [(&str, &[&str]); 11] = [
         (crate::capling::ID, &["idle", "walk", "hide", "dance", "sneeze"]),
         (crate::pill_bug::ID, &["idle", "walk", "graze", "curl", "roll", "uncurl"]),
         (
@@ -75,6 +93,12 @@ fn mobs_have_the_clips_they_ask_for() {
                 "idle", "hide", "reveal", "grab", "reel", "chew", "spit", "grow", "die",
             ],
         ),
+        ("deepwild:brood_larva", &["idle", "walk", "die"]),
+        ("deepwild:brood_spitter", &["idle", "walk", "die"]),
+        ("deepwild:brood_burrower", &["idle", "walk", "lurk", "die"]),
+        ("deepwild:brood_keeper", &["shut", "walk", "die"]),
+        ("deepwild:brood_mother", &["idle", "walk", "sleep", "die"]),
+        ("deepwild:brood_pet", &["idle", "walk", "die"]),
     ];
     for (id, clips) in needs {
         let model = MODELS

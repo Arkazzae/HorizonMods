@@ -1,0 +1,6 @@
+{
+  "type": "deepwild:brood_warrens",
+  "biomes": "#minecraft:has_structure/trial_chambers",
+  "step": "top_layer_modification",
+  "spawn_overrides": {}
+}
