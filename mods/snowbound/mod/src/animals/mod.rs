@@ -1,5 +1,13 @@
 mod life;
-use crate::{MOD_ID, mob_models, mob_rates::Rates, nbt, rng::Rng, transport};
+use crate::{
+    MOD_ID,
+    achievements::{earn, step},
+    mob_models,
+    mob_rates::Rates,
+    nbt,
+    rng::Rng,
+    transport,
+};
 use life::*;
 use mod_api::*;
 use std::{
@@ -167,6 +175,12 @@ fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
 }
 
+/// One more coat for the achievement. Its criteria count from 1.
+fn raised(host: &mut dyn ServerHost, owner: PlayerRef, husky: State) {
+    let coat = husky.genes.coat + 1;
+    step(host, owner, "snowbound:coats", &coat.to_string());
+}
+
 pub fn interact(
     host: &mut dyn ServerHost,
     event: &EntityInteractEvent<'_>,
@@ -227,6 +241,10 @@ pub fn interact(
                 }
                 if matches!(key, "love" | "tamed") {
                     hearts(host, level, pos);
+                }
+                if key == "tamed" && !deer {
+                    earn(host, p, "snowbound:husky");
+                    raised(host, p, s);
                 }
                 e.play_sound(
                     host,
@@ -473,6 +491,11 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
         }
         apply(host, e, kind, child, now);
         hearts(host, level, at);
+        if kind == Kind::Husky
+            && let Some(owner) = child.owner.and_then(|id| host.player(id))
+        {
+            raised(host, owner, child);
+        }
     }
 }
 #[test]

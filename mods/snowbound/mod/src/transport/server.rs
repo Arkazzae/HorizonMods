@@ -9,6 +9,7 @@ use std::{
 };
 
 use crate::MOD_ID;
+use crate::achievements::{earn, step};
 use crate::physics::{
     Load, Patch, Ride, RideGuard, RideInput, Saddle, Terrain, Trail, Vehicle, game_yaw, heading_of,
     tuning,
@@ -35,6 +36,12 @@ const FALL_CUSHION: f64 = 0.6;
 const STEP_OFF: f64 = 3.0;
 /// Faster than this a ride pushes animals and monsters out of its way.
 const SHOVE: f64 = 3.0;
+/// Blocks downhill on a sled that earn an achievement.
+const DESCENT: f64 = 15.0;
+/// A whistle this far from the start counts as a way home, which ends this near to it. The team stops up to
+/// [`tuning::home::ARRIVED_AT_CLIFF`] short.
+const WAY_HOME: f64 = 32.0;
+const HOME: f64 = tuning::home::ARRIVED_AT_CLIFF + 2.0;
 /// So many ticks after a landing the game has surely counted the fall.
 const SETTLED: u32 = 5;
 /// Radians by which a sled on a lead turns after it in a tick.
@@ -63,6 +70,11 @@ struct Driver {
     ticks: u32,
     /// Ticks since it last left the ground or came down.
     settled: u32,
+    start: [f64; 3],
+    /// The highest point since [`DESCENT`] last counted.
+    top: f64,
+    /// The driver whistled far from the start and is not back yet.
+    homeward: bool,
 }
 
 impl Driver {
@@ -347,6 +359,9 @@ pub fn interact(
                 saddles::fastened(host, target);
                 state().teams.insert(player.uuid(), sled);
                 take_one(host, player, event.hand);
+                for n in 1..=team::size(host, sled) {
+                    step(host, player, "snowbound:team", &n.to_string());
+                }
             })
         }
         _ => None,
@@ -476,6 +491,7 @@ fn reindeer(
     match (team::saddle_of_item(held), worn) {
         (Some(saddle), None) => {
             if animals::rideable(host, animal, player) && team::wear(host, animal, Some(saddle)) {
+                earn(host, player, "snowbound:reindeer");
                 take_one(host, player, Hand::Main)?;
                 saddles::told(host, player, saddle);
             }
@@ -572,6 +588,9 @@ fn get_on(
         heard: false,
         ticks: 0,
         settled: 0,
+        start: from,
+        top: from[1],
+        homeward: false,
     };
     // render_living_pre suppresses the delayed model but leaves its shadow.
     // Hide the original for the ride while the rider layer draws its replacement.
@@ -652,6 +671,9 @@ pub fn whistle(host: &mut dyn ServerHost, event: &RightClickItemEvent<'_>) -> Op
             1.0,
             Some(player),
         );
+    }
+    if let Some(driver) = state().drivers.get_mut(&click.player) {
+        driver.homeward |= distance(here, driver.start) >= WAY_HOME;
     }
     let [x, _, z] = here;
     let sled = state().teams.get(&click.player).copied()?;
@@ -1054,6 +1076,9 @@ fn drive(host: &mut dyn ServerHost, level: LevelRef, uuid: u128) {
             return parked::burn(host, level, mount);
         }
     }
+    for id in deeds(uuid, feet) {
+        earn(host, player, id);
+    }
     // a single player's own moves may reach no `player_move`: then they are read here
     let owner = player.is_singleplayer_owner(host);
     let (back, heading, speed, strikes, settled, boarding) = {
@@ -1100,11 +1125,37 @@ fn drive(host: &mut dyn ServerHost, level: LevelRef, uuid: u128) {
     }
 }
 
+/// What a driver at `feet` has just done.
+fn deeds(uuid: u128, feet: [f64; 3]) -> impl Iterator<Item = &'static str> {
+    let mut state = state();
+    let (mut descended, mut home) = (false, false);
+    if let Some(driver) = state.drivers.get_mut(&uuid) {
+        let vehicle = driver.guard.vehicle;
+        driver.top = driver.top.max(feet[1]);
+        if vehicle != Vehicle::Reindeer && driver.top - feet[1] >= DESCENT {
+            driver.top = feet[1];
+            descended = true;
+        }
+        if driver.homeward && distance(feet, driver.start) <= HOME {
+            driver.homeward = false;
+            home = vehicle == Vehicle::DogSled || vehicle == Vehicle::ReindeerSleigh;
+        }
+    }
+    [
+        descended.then_some("snowbound:sled"),
+        home.then_some("snowbound:whistle"),
+    ]
+    .into_iter()
+    .flatten()
+}
+
 /// A command moved a driver: the ride goes on from there. Belongs to `player_teleported`.
 pub fn teleported(player: u128, to: [f64; 3]) {
     if let Some(driver) = state().drivers.get_mut(&player) {
         driver.boarding_seat = None;
         driver.guard.moved_by_server(to, now());
+        driver.top = to[1];
+        driver.homeward = false;
     }
 }
 

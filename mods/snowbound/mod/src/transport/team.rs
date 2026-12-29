@@ -321,6 +321,12 @@ pub fn harness(host: &mut dyn ServerHost, level: LevelRef, dog: EntityRef) -> Op
     None
 }
 
+/// How many animals pull a sled.
+pub fn size(host: &mut dyn ServerHost, sled: u32) -> usize {
+    host.entity(sled)
+        .map_or(0, |sled| animals_of(host, sled).len())
+}
+
 /// Lets the animals go, and drops what held them at `drop`. `false`: there were none.
 pub fn unharness(
     host: &mut dyn ServerHost,

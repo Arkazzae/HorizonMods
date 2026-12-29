@@ -1,3 +1,4 @@
+mod achievements;
 mod animals;
 mod companions;
 mod mob_models;
@@ -18,6 +19,9 @@ struct Snowbound;
 
 #[mod_api::horizon_mod]
 impl Hooks for Snowbound {
+    fn data_pack_files(&self, _: &mut dyn ServerHost, e: &mut DataPackFilesEvent<'_>) {
+        achievements::root(e);
+    }
     fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(registrar, cx, "snowbound");
         transport::register(registrar);

@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{companions,mob_rates,raw_fish,server_activity}.rs mods/snowbound/mod/src/
+cp shared/{achievements,companions,mob_rates,raw_fish,server_activity}.rs mods/snowbound/mod/src/
+node shared/achievements/write.mjs snowbound
 node mods/snowbound/design/coats.mjs
 node mods/snowbound/design/held.mjs
 cd mods/snowbound/mod
