@@ -31,7 +31,10 @@ static ALBUM: AttachmentType<Album> = AttachmentType {
         },
     }),
 };
-fn read(host: &mut dyn ServerHost, player: u128) -> Result<Album, AttachmentError> {
+fn read(
+    host: &mut (impl AttachmentStore + ?Sized),
+    player: u128,
+) -> Result<Album, AttachmentError> {
     // Opening the album or checking a milestone must never store a blank album.
     ALBUM
         .get_existing(host, Holder::Player(player))
@@ -59,13 +62,119 @@ fn preserve(current: &mut Album, original: &Album) -> bool {
     changed
 }
 
+// Horizon saves advancements separately from player data. A successful attachment
+// write updates the live player, but the next player save may still be pending.
+fn album_path(player: u128) -> ConfigPath {
+    ConfigPath::new(&format!("albums-v1/{player:032x}.dat")).unwrap()
+}
+
+// Adler-32 covers both the UUID and the album. A truncated file can otherwise
+// have exactly the length of an older catalog and still pass the v1 decoder.
+fn checksum(bytes: &[u8]) -> u32 {
+    let (mut a, mut b) = (1_u32, 0_u32);
+    for &byte in bytes {
+        a = (a + u32::from(byte)) % 65521;
+        b = (b + a) % 65521;
+    }
+    b << 16 | a
+}
+
+fn snapshot(player: u128, a: &Album) -> Vec<u8> {
+    let mut w = Writer(player.to_le_bytes().to_vec());
+    w.album(a);
+    w.u32(checksum(&w.0));
+    w.0
+}
+
+fn load_snapshot(player: u128, file: Result<Vec<u8>, ConfigFileError>) -> Result<Album, String> {
+    let bytes = match file {
+        Err(ConfigFileError::NotFound) => return Ok(Album::default()),
+        Err(e) => return Err(e.to_string()),
+        Ok(bytes) => bytes,
+    };
+    let Some((bytes, sum)) = bytes.split_last_chunk::<4>() else {
+        return Err("truncated snapshot".into());
+    };
+    if checksum(bytes) != u32::from_le_bytes(*sum) {
+        return Err("damaged snapshot".into());
+    }
+    let Some(data) = bytes.strip_prefix(&player.to_le_bytes()) else {
+        return Err("wrong owner or truncated header".into());
+    };
+    let mut r = Reader(data);
+    r.album()
+        .filter(|_| r.0.is_empty())
+        .ok_or_else(|| "damaged or incompatible snapshot".into())
+}
+
+fn update(
+    store: &mut (impl AttachmentStore + ?Sized),
+    player: u128,
+    saved: &Album,
+    original: Option<&Album>,
+    catch: Option<(usize, u16)>,
+) -> Result<(Album, Option<bool>), AttachmentError> {
+    let mut a = read(store, player)?;
+    let mut changed = preserve(&mut a, saved);
+    if let Some(old) = original {
+        changed |= preserve(&mut a, old);
+    }
+    // Merge before incrementing. Otherwise a stale player file can swallow
+    // another catch of a species that already appears in the snapshot.
+    let fresh = catch.map(|(i, mm)| a.add(i, mm));
+    if changed || fresh.is_some() {
+        ALBUM.set(store, Holder::Player(player), a.clone())?;
+    }
+    Ok((a, fresh))
+}
+
+fn save_snapshot(
+    player: u128,
+    saved: Result<Album, String>,
+    current: &Album,
+    write: impl FnOnce(&[u8]) -> Result<(), ConfigFileError>,
+) -> Result<(), String> {
+    // Never replace a file we couldn't read, or create one for an empty album.
+    if saved? != *current {
+        write(&snapshot(player, current)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn reconcile(
+    host: &mut dyn ServerHost,
+    player: u128,
+    original: Option<&Album>,
+    catch: Option<(usize, u16)>,
+) -> Result<(Album, Option<bool>), AttachmentError> {
+    let path = album_path(player);
+    let saved = load_snapshot(player, host.world_data_files().read(&path));
+    let (a, fresh) = update(
+        host,
+        player,
+        saved.as_ref().unwrap_or(&Album::default()),
+        original,
+        catch,
+    )?;
+    let result = save_snapshot(player, saved, &a, |bytes| {
+        host.world_data_files().write(&path, bytes)
+    });
+    if let Err(e) = result {
+        error(
+            host,
+            &format!("Cannot back up fishing album for {player:032x}: {e}"),
+        );
+        // The live attachment still belongs to the player. Defer the criterion
+        // until welcome() reads a saved catch on the next login.
+        return Ok((a, None));
+    }
+    Ok((a, fresh))
+}
+
 pub fn cloned(host: &mut dyn ServerHost, e: &PlayerCloneEvent<'_>) {
     let mut restore = || -> Result<(), AttachmentError> {
         let original = e.original.attachment(host, &ALBUM)?;
-        let mut current = read(host, e.player)?;
-        if preserve(&mut current, &original) {
-            ALBUM.set(host, Holder::Player(e.player), current)?;
-        }
+        reconcile(host, e.player, Some(&original), None)?;
         Ok(())
     };
     if let Err(err) = restore() {
@@ -82,7 +191,19 @@ pub fn cloned(host: &mut dyn ServerHost, e: &PlayerCloneEvent<'_>) {
 /// Advancement criteria contain neither catch counts nor lengths. Report the
 /// difference without manufacturing personal records or unlocking milestones.
 pub fn check_history(host: &mut dyn ServerHost, p: PlayerRef, event: &str) {
-    let Ok(a) = read(host, p.uuid()) else { return };
+    let a = match reconcile(host, p.uuid(), None, None) {
+        Ok((a, _)) => a,
+        Err(e) => {
+            error(
+                host,
+                &format!(
+                    "Cannot check fishing album for {:032x} at {event}: {e:?}",
+                    p.uuid()
+                ),
+            );
+            return;
+        }
+    };
     let Ok(id) = Identifier::parse("angler:album") else {
         return;
     };
@@ -214,13 +335,7 @@ pub fn caught(
     i: usize,
     mm: u16,
 ) -> (Option<bool>, Option<u16>) {
-    let holder = Holder::Player(p.uuid());
-    let fresh = read(host, p.uuid())
-        .and_then(|mut a| {
-            let fresh = a.add(i, mm);
-            ALBUM.set(host, holder, a)?;
-            Ok(fresh)
-        })
+    let fresh = reconcile(host, p.uuid(), None, Some((i, mm)))
         .map_err(|e| {
             error(
                 host,
@@ -230,13 +345,113 @@ pub fn caught(
                 ),
             );
         })
-        .ok();
+        .ok()
+        .and_then(|(_, fresh)| fresh);
     let who = p.name(host).unwrap_or_else(|| p.uuid().to_string());
     (fresh, board(host, Some((i, who, mm))).1)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_stale_player_save_catches_up_without_sharing_or_recounting_fish() {
+        let mut a = Attachments::default();
+        let mut b = Attachments::default();
+        let empty = Album::default();
+        let ids = [2, 4, 5];
+        let granted = ids.map(|i| {
+            CriterionProgress::new(
+                crate::waters::species(i).id.to_owned(),
+                Some("today".into()),
+            )
+        });
+        update(&mut a, 11, &empty, None, None).unwrap();
+        assert!(a.to_nbt().is_empty());
+        let stale = a.to_nbt();
+        update(&mut b, 22, &empty, None, Some((2, 320))).unwrap();
+        for (i, mm) in [(2, 250), (4, 620), (2, 235), (5, 800)] {
+            update(&mut a, 11, &empty, None, Some((i, mm))).unwrap();
+        }
+        let full = read(&mut a, 11).unwrap();
+        let bytes = snapshot(11, &full);
+        // Simulate saved advancements and a player .dat that never reached disk.
+        let mut rejoined = Attachments::from_nbt(stale.clone());
+        let old = read(&mut rejoined, 11).unwrap();
+        assert_eq!(missing_entries(&old, &granted).len(), 3);
+        assert_eq!(old.stage(), 0);
+        let saved = load_snapshot(11, Ok(bytes)).unwrap();
+        for _ in 0..3 {
+            // Login, travel out and back use the same UUID.
+            let (now, fresh) = update(&mut rejoined, 11, &saved, None, None).unwrap();
+            assert!(fresh.is_none());
+            assert_eq!(now, full);
+            assert_eq!(now.entries[2], (2, 250));
+            assert_eq!(now.stage(), 1);
+            assert!(missing_entries(&now, &granted).is_empty());
+        }
+        // Exercise the SDK's raw and decoded attachment copy paths.
+        let disk = Attachments::from_nbt(rejoined.to_nbt());
+        for mut respawn in [
+            disk.copy_on_death().unwrap(),
+            rejoined.copy_on_death().unwrap(),
+        ] {
+            assert_eq!(read(&mut respawn, 11).unwrap(), full);
+            update(&mut respawn, 11, &saved, Some(&full), None).unwrap();
+            assert_eq!(read(&mut respawn, 11).unwrap(), full);
+        }
+        let mut stale = Attachments::from_nbt(stale);
+        let (now, fresh) = update(&mut stale, 11, &saved, None, Some((2, 260))).unwrap();
+        assert_eq!(fresh, Some(false));
+        assert_eq!(now.entries[2], (3, 260));
+        assert_eq!(read(&mut b, 22).unwrap().entries[2], (1, 320));
+        assert_eq!(read(&mut b, 22).unwrap().stage(), 0);
+    }
+
+    #[test]
+    fn a_failed_backup_keeps_the_live_album_for_a_retry_and_skips_unreadable_files() {
+        let mut player = Attachments::default();
+        let old = Album::default();
+        let (a, _) = update(&mut player, 11, &old, None, Some((4, 600))).unwrap();
+        assert!(
+            save_snapshot(11, Ok(old.clone()), &a, |_| Err(ConfigFileError::Io(
+                "full".into()
+            )))
+            .is_err()
+        );
+        assert!(save_snapshot(11, Err("unreadable".into()), &a, |_| panic!()).is_err());
+        let (retry, _) = update(&mut player, 11, &old, None, None).unwrap();
+        let mut bytes = vec![];
+        save_snapshot(11, Ok(old), &retry, |data| {
+            bytes.extend_from_slice(data);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(load_snapshot(11, Ok(bytes)).unwrap().entries[4], (1, 600));
+        save_snapshot(11, Ok(a), &retry, |_| panic!()).unwrap();
+    }
+
+    #[test]
+    fn snapshots_refuse_other_players_and_damaged_or_incompatible_data() {
+        let mut a = Album::default();
+        a.add(2, 200);
+        let mut bytes = snapshot(11, &a);
+        assert_ne!(album_path(11), album_path(22));
+        assert!(load_snapshot(22, Ok(bytes.clone())).is_err());
+        assert!(load_snapshot(11, Ok(bytes[..16 + 24 * 6 + 4].to_vec())).is_err());
+        bytes[28] ^= 1;
+        assert!(load_snapshot(11, Ok(bytes)).is_err());
+        let mut future = snapshot(11, &a);
+        future.truncate(future.len() - 4);
+        future.extend([0; 6]);
+        future.extend(checksum(&future).to_le_bytes());
+        assert!(load_snapshot(11, Ok(future)).is_err());
+        assert!(load_snapshot(11, Err(ConfigFileError::Io("denied".into()))).is_err());
+        assert_eq!(
+            load_snapshot(11, Err(ConfigFileError::NotFound)),
+            Ok(Album::default())
+        );
+    }
+
     #[test]
     fn copying_records_is_idempotent_and_preserves_both_highs() {
         let mut before = Album::default();

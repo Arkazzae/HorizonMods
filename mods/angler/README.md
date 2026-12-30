@@ -82,9 +82,17 @@ specific standard rod to use in your inventory. Click the result to craft
 it in that slot. The new rod keeps fitted parts, enchantments and a custom
 name. Ordinary crafting recipes remain available.
 
-The host logs a warning if an earned album criterion has no matching catch
-on login or dimension change. Criteria contain no counts or lengths, so
-recover missing personal records from a verified backup.
+The host backs up each nonempty album in the world's
+`horizon-mod-data/angler/albums-v1/<uuid>.dat`. After a catch, on login,
+on dimension change and at respawn, Angler keeps the higher count and
+longest fish for each species from the player's data and this backup.
+Restore both files together when rolling back a player. If a backup fails,
+the live album still updates and the host logs the error. A new achievement
+criterion waits until the next login with the saved catch.
+
+The host warns on login or dimension change if an earned album criterion
+still has no corresponding catch. Criteria contain no counts or lengths.
+Recover older missing records from a verified backup.
 
 ## Fishing spots and enchantments
 
