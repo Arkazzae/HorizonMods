@@ -187,7 +187,7 @@ impl Line {
         self.reach = frame.reach;
         self.facing = frame.facing;
         if frame.at.iter().all(|v| v.is_finite()) {
-            self.at = frame.at.map(f64::from);
+            self.at = frame.at;
         }
         if first && self.voice.done() || distance(self.mouth, self.at) > JUMP {
             (self.mouth, self.towards) = (self.at, None);

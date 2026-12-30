@@ -103,8 +103,8 @@ pub struct Heard<'a> {
     pub condition: Condition,
     /// Blocks at which the voice fades out.
     pub reach: u8,
-    /// The speaker's mouth, exact to 1/16 of a block. The whole map lies within 2048 blocks of the middle.
-    pub at: [f32; 3],
+    /// The speaker's mouth, exact to 1/16 of a block even at the world border.
+    pub at: [f64; 3],
     pub facing: Facing,
     pub opus: &'a [u8],
 }
@@ -156,7 +156,10 @@ impl Hello {
 const LAST: u8 = 1 << 2;
 const WIRE: u8 = 1 << 3;
 /// Steps of a position in one block.
-const STEPS: f32 = 16.0;
+const STEPS: f64 = 16.0;
+/// Only Heard can have wide coordinates. Old readers reject the unknown flag
+/// before any position bytes could be passed to the audio decoder.
+const WIDE: u8 = 1 << 4;
 
 fn flags(effort: Effort, last: bool, way: Way) -> u8 {
     let effort = match effort {
@@ -208,14 +211,19 @@ impl<'a> Heard<'a> {
 
     /// Appends the body to `out`.
     pub fn write(&self, out: &mut Vec<u8>) {
+        let at = self.at.map(|v| (v * STEPS).round() as i32);
+        let wide = at.iter().any(|&v| i16::try_from(v).is_err());
         out.extend_from_slice(&self.speaker.to_le_bytes());
         out.extend_from_slice(&self.seq.to_le_bytes());
-        out.push(flags(self.effort, self.last, self.way));
+        out.push(flags(self.effort, self.last, self.way) | if wide { WIDE } else { 0 });
         out.extend_from_slice(&self.condition.0.to_le_bytes());
         out.push(self.reach);
-        for v in self.at {
-            // A cast stops at the ends and makes 0 of what isn't a number.
-            out.extend_from_slice(&((v * STEPS).round() as i16).to_le_bytes());
+        for v in at {
+            if wide {
+                out.extend_from_slice(&v.to_le_bytes());
+            } else {
+                out.extend_from_slice(&(v as i16).to_le_bytes());
+            }
         }
         out.extend([self.facing.yaw, self.facing.pitch].map(|turn| turn as u8));
         out.extend_from_slice(self.opus);
@@ -226,13 +234,18 @@ impl<'a> Heard<'a> {
         let speaker = u32::from_le_bytes(bytes.take()?);
         let seq = u16::from_le_bytes(bytes.take()?);
         let [byte] = bytes.take()?;
-        let (effort, last, way) = read_flags(byte)?;
+        let wide = byte & WIDE != 0;
+        let (effort, last, way) = read_flags(byte & !WIDE)?;
         let condition = Condition(u16::from_le_bytes(bytes.take()?));
         let [reach] = bytes.take()?;
-        let mut at = [0.0; 3];
+        let mut at = [0; 3];
         for v in &mut at {
-            *v = f32::from(i16::from_le_bytes(bytes.take()?)) / STEPS;
+            *v = if wide { i32::from_le_bytes(bytes.take()?) } else { i32::from(i16::from_le_bytes(bytes.take()?)) };
         }
+        if wide && at.iter().all(|&v| i16::try_from(v).is_ok()) {
+            return None;
+        }
+        let at = at.map(|v| f64::from(v) / STEPS);
         let [yaw, pitch] = bytes.take::<2>()?.map(|turn| turn as i8);
         let (facing, opus) = (Facing { yaw, pitch }, bytes.0);
         sound_fits(opus, last).then_some(Self { speaker, seq, effort, last, way, condition, reach, at, facing, opus })
@@ -427,10 +440,50 @@ mod tests {
     }
 
     #[test]
-    fn a_place_off_the_map_stops_at_its_edge() {
-        let far = Heard { at: [1.0e9, f32::NAN, -5000.0], ..HEARD };
-        let bytes = written(|o| far.write(o));
-        assert_eq!(Heard::read(&bytes).unwrap().at, [2047.9375, 0.0, -2048.0]);
+    fn compact_packets_stay_compatible_and_every_axis_can_cross_both_edges() {
+        let legacy = written(|o| HEARD.write(o));
+        assert_eq!(&legacy[6..18], &[10, 255, 3, 72, 0, 128, 120, 60, 33, 77, 128, 127]);
+        for axis in 0..3 {
+            for value in [-2048.0, -2048.0625, -29_999_999.9375, 29_999_999.9375, 2048.0, 2047.9375, 0.0] {
+                let mut packet = HEARD;
+                packet.at[axis] = value;
+                let bytes = written(|o| packet.write(o));
+                let wide = !(-2048.0..2048.0).contains(&value);
+                assert_eq!(bytes.len(), legacy.len() + if wide { 6 } else { 0 });
+                assert_eq!(read_flags(bytes[6]).is_none(), wide);
+                assert_eq!(Heard::read(&bytes), Some(packet));
+                if wide {
+                    assert!((0..=24).all(|n| Heard::read(&bytes[..n]).is_none()));
+                    assert!(Spoken::read(&bytes[4..]).is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nearby_players_hear_each_other_far_from_spawn_in_both_directions() {
+        use crate::dsp::ear::{Arrival, Head};
+        use crate::reach::{Person, hears};
+        let person = |at| Person {
+            at, dimension: "minecraft:overworld", condition: Condition::NONE, spectator: false, facing: Facing::SOUTH,
+        };
+        for (a, b) in [
+            ([-2248.34, -32.0, -452.94], [-2249.68, -32.0, -449.35]),
+            ([-2428.38, 88.0, -286.77], [-2423.85, 88.0, -287.12]),
+            ([0.0, 90.0, 2400.0], [0.0, 90.0, 2402.0]),
+        ] {
+            for (ear, mouth) in [(a, b), (b, a)] {
+                let effort = Effort::Talk;
+                let contact = hears(&person(ear), &person(mouth), effort, 1.0).unwrap();
+                let packet = Heard { at: mouth, effort, way: contact.way, reach: contact.reach as u8, ..HEARD };
+                let bytes = written(|o| packet.write(o));
+                let received = Heard::read(&bytes).unwrap();
+                let head = Head { at: ear, ..Head::default() };
+                let arrival = Arrival::air(&head, received.at, received.reach.into(), 1.0, 20_000.0, received.at);
+                assert!(arrival.gain > 0.0);
+                assert!(received.at.into_iter().zip(mouth).all(|(a, b)| (a - b).abs() <= 0.5 / STEPS));
+            }
+        }
     }
 
     #[test]
@@ -439,7 +492,7 @@ mod tests {
         assert!(Spoken::read(&bytes(false, &[])).is_none());
         assert!(Spoken::read(&bytes(true, &[])).is_some());
         assert!(Spoken::read(&bytes(true, &[0; OPUS_LONGEST + 1])).is_none());
-        const { assert!(HEADER + 16 + OPUS_LONGEST + 16 <= LONGEST) };
+        const { assert!(HEADER + 24 + OPUS_LONGEST + 16 <= LONGEST) };
     }
 
     #[test]

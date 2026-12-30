@@ -1,5 +1,6 @@
 //! What the eye sees of voices: a level that doesn't flicker and a list of speakers that doesn't jump.
 
+use crate::dsp::ear::{Arrival, Head};
 use crate::tuning::{LEVEL_FALL, LEVEL_RISE, LINGER_TICKS};
 
 /// Steps of the level on an icon.
@@ -35,9 +36,20 @@ impl Needle {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Talking {
+    pub speaker: u32,
+    pub level: f32,
+    /// False while the mixer still tracks a speaker whose voice has faded out.
+    pub audible: bool,
+    /// Last mixed mouth and voice range, absent for non-spatial sound.
+    pub air: Option<([f64; 3], f32)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line {
     pub speaker: u32,
     pub needle: Needle,
+    air: Option<([f64; 3], f32)>,
     left: u32,
 }
 
@@ -46,26 +58,31 @@ pub struct Line {
 pub struct Roll(pub Vec<Line>);
 
 impl Roll {
-    /// Once per tick with everybody who can be heard now.
-    pub fn tick(&mut self, talking: impl IntoIterator<Item = (u32, f32)>) {
-        for line in &mut self.0 {
+    /// Keep a row through short pauses only while the voice could still reach the listener.
+    pub fn tick(&mut self, talking: &[Talking], head: &Head, seen: impl Fn(u32) -> Option<[f64; 3]>) {
+        self.0.retain_mut(|line| {
+            if let Some(talk) = talking.iter().find(|t| t.speaker == line.speaker) {
+                return talk.audible;
+            }
+            if let Some((at, reach)) = line.air {
+                let mouth = seen(line.speaker).unwrap_or(at);
+                if Arrival::air(head, mouth, reach, 1.0, 20_000.0, mouth).gain <= 0.0 {
+                    return false;
+                }
+            }
+            line.needle.tick(0.0);
             line.left = line.left.saturating_sub(1);
-        }
-        let mut quiet: Vec<u32> = self.0.iter().map(|l| l.speaker).collect();
-        for (speaker, level) in talking {
-            quiet.retain(|s| *s != speaker);
-            let known = self.0.iter().position(|l| l.speaker == speaker);
-            let i = known.unwrap_or_else(|| {
-                self.0.push(Line { speaker, needle: Needle::default(), left: 0 });
+            line.left > 0
+        });
+        for &Talking { speaker, level, air, .. } in talking.iter().filter(|t| t.audible) {
+            let i = self.0.iter().position(|l| l.speaker == speaker).unwrap_or_else(|| {
+                self.0.push(Line { speaker, needle: Needle::default(), air, left: 0 });
                 self.0.len() - 1
             });
+            self.0[i].air = air;
             self.0[i].left = LINGER_TICKS;
             self.0[i].needle.tick(level);
         }
-        for line in self.0.iter_mut().filter(|l| quiet.contains(&l.speaker)) {
-            line.needle.tick(0.0);
-        }
-        self.0.retain(|l| l.left > 0);
     }
 
     pub fn has(&self, speaker: u32) -> bool {
@@ -104,11 +121,31 @@ mod tests {
     #[test]
     fn a_breath_neither_removes_nor_moves_anybody() {
         let mut roll = Roll::default();
-        roll.tick([(7, 0.5)]);
-        roll.tick([(3, 0.5), (7, 0.5)]);
-        (1..LINGER_TICKS).for_each(|_| roll.tick([(3, 0.5)]));
+        let talk = |speaker| Talking { speaker, level: 0.5, audible: true, air: None };
+        let head = Head::default();
+        roll.tick(&[talk(7)], &head, |_| None);
+        roll.tick(&[talk(3), talk(7)], &head, |_| None);
+        (1..LINGER_TICKS).for_each(|_| roll.tick(&[talk(3)], &head, |_| None));
         assert_eq!(roll.0.iter().map(|l| l.speaker).collect::<Vec<_>>(), [7, 3]);
-        roll.tick([(3, 0.5)]);
+        roll.tick(&[talk(3)], &head, |_| None);
         assert!(!roll.has(7) && roll.has(3));
+    }
+
+    #[test]
+    fn a_speaker_disappears_at_the_edge_even_between_packets() {
+        let mut roll = Roll::default();
+        let mouth = [0.0; 3];
+        let voice = Talking { speaker: 7, level: 0.5, audible: true, air: Some((mouth, 40.0)) };
+        let head = |x| Head { at: [x, 0.0, 0.0], ..Head::default() };
+        for x in [39.0, 40.0, 41.0, 39.0] {
+            let audible = Arrival::air(&head(x), mouth, 40.0, 1.0, 20_000.0, mouth).gain > 0.0;
+            roll.tick(&[Talking { audible, ..voice }], &head(x), |_| None);
+            assert_eq!(roll.has(7), x < 40.0);
+        }
+        roll.tick(&[], &head(40.0), |_| None);
+        assert!(!roll.has(7));
+        roll.tick(&[voice], &head(39.0), |_| None);
+        roll.tick(&[], &head(39.0), |_| Some([-2.0, 0.0, 0.0]));
+        assert!(!roll.has(7));
     }
 }

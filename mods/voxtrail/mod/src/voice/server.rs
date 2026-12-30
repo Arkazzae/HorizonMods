@@ -190,7 +190,7 @@ impl State {
                     way: contact.way,
                     condition: contact.condition,
                     reach: contact.reach.round() as u8,
-                    at: speaker.at.map(|v| v as f32),
+                    at: speaker.at,
                     facing: speaker.facing,
                     opus: spoken.opus,
                 });

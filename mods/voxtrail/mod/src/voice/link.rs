@@ -39,7 +39,7 @@ pub struct Incoming {
     pub way: Way,
     pub condition: Condition,
     pub reach: f32,
-    pub at: [f32; 3],
+    pub at: [f64; 3],
     pub facing: Facing,
     pub opus: Vec<u8>,
 }

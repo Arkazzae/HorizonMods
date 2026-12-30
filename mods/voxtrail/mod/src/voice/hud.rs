@@ -7,6 +7,7 @@ use mod_api::{
     ClientHost, DrawContext, GuiDraw, GuiLayer, GuiLayerPlacement, RenderNameTagEvent, SubmitCustomGeometryEvent,
     WorldDepth, WorldQuad,
 };
+use voxtrail_audio::dsp::ear::Head;
 use voxtrail_audio::packet::Effort;
 use voxtrail_audio::screen::{Needle, Roll, STEPS};
 use voxtrail_audio::tuning::{OFFLINE_TICKS, TROUBLE_TICKS};
@@ -112,9 +113,16 @@ pub fn client_tick(host: &dyn ClientHost) {
     let failing = mic::trouble().is_some();
     let writing = host.current_screen().is_some_and(|screen| screen.id == "chat");
     let talking = if on { speaker::talking() } else { Vec::new() };
+    let camera = host.camera();
     let roll = with(|state| {
         state.needle.tick(if meter.open { meter.level } else { 0.0 });
-        state.roll.tick(talking.iter().map(|t| (t.speaker, t.level)));
+        if let Some(camera) = camera.filter(|_| on) {
+            let head = Head { at: camera.position, yaw: camera.yaw, pitch: camera.pitch };
+            let partial = f64::from(camera.partial_tick.clamp(0.0, 1.0));
+            state.roll.tick(&talking, &head, |id| speaker::mouth_in_sight(host, id, partial));
+        } else {
+            state.roll.0.clear();
+        }
         state.waited = if status == Status::Connecting { state.waited.saturating_add(1) } else { 0 };
         state.failed = if failing { state.failed.saturating_add(1) } else { 0 };
         state.roll.clone()

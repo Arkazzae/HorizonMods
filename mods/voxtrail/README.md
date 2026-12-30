@@ -7,6 +7,9 @@ Adjust voice and world reverb independently in **H → Sound**.
 [Build the mod](#build-and-test) and follow the [installation steps](../../README.md#install).
 Use the client build for each player, including the host of a LAN world.
 Use the dedicated server build on a standalone server.
+Update the host and all listeners together for voice anywhere in the world.
+Positions from −2048 to 2047.9375 blocks on each axis still use the original
+packet format. Older receivers ignore frames with wider positions.
 
 ![Voxtrail sound settings with separate voice and world reverb](../../docs/voxtrail.webp)
 

@@ -221,9 +221,13 @@ impl Mixer {
             let arrival = arrival(line, &self.listener.head, volume, &settings);
             let in_the_air = line.in_the_air();
             self.desk.add(&mut line.voice, &mut sound, talks, &line.tone, &arrival, in_the_air);
-            if talks && volume > 0.0 {
-                self.talking.push(Talking { speaker: line.speaker, level: line.level });
-                if line.way == Way::Air {
+            if talks {
+                // Keep following the visible body even at zero gain, so the mouth
+                // cannot drift back to an older in-range packet and flash the HUD.
+                let audible = arrival.gain > 0.0;
+                let air = in_the_air.then_some((line.mouth, line.reach));
+                self.talking.push(Talking { speaker: line.speaker, level: line.level, audible, air });
+                if audible && in_the_air {
                     self.mouths.push((line.speaker, line.mouth));
                 }
             }

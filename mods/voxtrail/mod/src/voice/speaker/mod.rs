@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use mod_api::{AudioStreamRef, AudioStreamState, ClientHost, SoundSource, StreamSpec};
 use voxtrail_audio::dsp::ear::Head;
+use voxtrail_audio::screen::Talking;
 use voxtrail_audio::tuning::CHIN;
 
 use super::link::{self, Incoming};
@@ -30,14 +31,6 @@ const INBOX: usize = 512;
 const PREBUFFER: u32 = 20;
 /// Between two tries to open the stream, when there is no sound device.
 const RETRY: Duration = Duration::from_secs(3);
-
-/// Somebody who can be heard right now.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Talking {
-    pub speaker: u32,
-    /// 0 to 1.
-    pub level: f32,
-}
 
 /// Where the microphone test puts the player's own voice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,7 +137,7 @@ pub fn frame(host: &mut dyn ClientHost) {
 }
 
 /// Where the game draws a speaker's mouth right now.
-fn mouth_in_sight(host: &dyn ClientHost, speaker: u32, partial: f64) -> Option<[f64; 3]> {
+pub(super) fn mouth_in_sight(host: &dyn ClientHost, speaker: u32, partial: f64) -> Option<[f64; 3]> {
     let entity = host.entity(speaker)?;
     let (from, to) = (entity.previous_position(host)?, entity.position(host)?);
     let [x, y, z]: [f64; 3] = std::array::from_fn(|i| from[i] + (to[i] - from[i]) * partial);
