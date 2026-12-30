@@ -38,8 +38,7 @@ def shader():
         light[light.index("const NEST_LIGHT"):light.index("fn light_pair")],
         light[light.index("fn local_probe"):light.index("fn lamp_value")],
         light[light.index("fn lamp_shape"):light.index("fn emitter_at")],
-        light[light.index("fn local_emitters"):light.index("struct Traced")],
-        functions(light, "lamp_pool lamp_strength"),
+        light[light.index("fn local_emitters"):light.index("// 1 in the light, 0 in the shadow")],
         functions(rays, "beam_weight missing_light"),
         FIXTURE,
     ])
@@ -70,6 +69,7 @@ struct GridBlock { material: u32, fluid: u32, fluid_level: u32, filled: bool }
 var<private> obstruction: GridBlock;
 var<private> moving: vec4f;
 var<private> stationary: vec4f;
+var<private> intercepted: f32;
 var<private> field: vec4f;
 var<private> far_lamps: array<u32, 7>;
 fn block_at(cell: vec3i) -> GridBlock {
@@ -84,10 +84,13 @@ fn local_sample(at: vec3f, row: f32) -> vec4f {
     return vec4f(0.0);
 }
 fn direct_sample(at: vec3f, row: i32) -> vec4f {
+    if row == DIRECTION_ROW { return vec4f(0.0, 0.0, 0.0, intercepted); }
     return select(vec4f(0.0), stationary, row == LIGHT_ROW);
 }
 fn emitter_at(at: vec2i) -> vec4f { return vec4f(0.0); }
-fn room_light(p: vec3f) -> vec4f { return vec4f(climate[C_LAMPS + 1u].w); }
+fn traced_lamps(p: vec3f, face: vec3f, normal: vec3f, level: f32, soft: f32, screen: vec2f) -> Traced {
+    return no_rays();
+}
 fn block_light_color(p: vec3f) -> vec4f { return field; }
 
 @group(0) @binding(0) var<storage, read_write> results: array<vec4f>;
@@ -95,7 +98,7 @@ fn block_light_color(p: vec3f) -> vec4f { return field; }
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let n = id.x;
     let t = f32(n) / 32.0;
-    let start = 8u * n;
+    let start = 10u * n;
     frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
     frame.fog_render = vec2f(180.0, 256.0);
     climate[C_SURFACE] = vec4f(0.0, 0.0, 0.0, 1.5);
@@ -154,6 +157,32 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     far_lamps[6] = 0xa8ffb8u;
     let known = source_of(far, normal, level, 0.0);
     let dark = tile_source(far, normal, 0.0, 0.0);
+
+    // Approach the same wall through a tint-grid step, the lamp volume
+    // and its inner atlas. The camera moves from sky to cave. The local
+    // field sees the same hue but more than one overlapping emitter.
+    frame.camera_position = vec3f(-75.0 + 72.0 * t, 0.0, 0.0);
+    let at = vec3f(0.5, 0.0, 0.5) - frame.camera_position;
+    field = select(vec4f(0.0), vec4f(1.0, 0.4, 0.2, 0.7), at.x < 56.0);
+    stationary = vec4f(hue, 1.0) * 0.68;
+    climate[C_SURFACE] = vec4f(t, 0.0, 0.0, 1.5 - t * 0.6);
+    let resolved = source_of(at, normal, level, 0.0);
+    let incident = lamps_on(at, normal, normal, level, 0.0, 1.0, vec2f(0.0),
+        local_probe(at, normal), vec3f(0.0));
+    results[start + 8u] = vec4f(resolved.level, incident);
+    climate[C_SURFACE] = vec4f(0.0, 0.0, 0.0, 1.5);
+
+    // Behind a partition, only visible light counts. A cluster of hidden
+    // lamps must neither dim a visible one nor leak through a sealed wall.
+    frame.camera_position = vec3f(0.0);
+    let receiver = vec3f(0.5, 0.0, 0.5);
+    intercepted = 12.0 * t;
+    let behind = source_of(receiver, normal, level, 0.0);
+    stationary = vec4f(0.0);
+    intercepted = 1.0;
+    let sealed = source_of(receiver, normal, level, 0.0);
+    results[start + 9u] = vec4f(lamp_light_of(level, behind) * (1.0 - behind.shadow),
+        length(lamp_light_of(level, sealed)) * (1.0 - sealed.shadow));
     far_lamps[3] = 0u;
     let cleared = tile_source(far, normal, level, 0.0);
     results[start + 7u] = vec4f(known.color.g - known.color.r, known.level, dark.share, cleared.share);
@@ -253,12 +282,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 def main():
     check_jungle()
     check_relief()
-    captures = compute_with_buffers({}, {0: (33, 8, 4, "f")}, shader(), n=33)[0].tolist()
-    drops, walls, lichen, cave, leaves, day, beams, distant = zip(*captures)
+    captures = compute_with_buffers({}, {0: (33, 10, 4, "f")}, shader(), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition = zip(*captures)
     for green, level, dark, cleared in distant:
-        assert green > 0.45 and 0.38 < level < 0.45, "missing or overbright far lichen"
+        assert green > 0.45 and abs(level - 7 / 15) < 0.001, "missing or overbright far lichen"
         assert dark == cleared == 0, "a stale emitter lit a dark face"
     assert len(set(map(tuple, distant))) == 1, "distant light changed across a camera cell"
+    for level, red, green, blue in approach:
+        assert abs(level - 7 / 15) < 0.001 and green > 1.7 * max(red, blue)
+    for channel in list(zip(*approach))[1:]:
+        assert min(channel) > 0.9 * max(channel), "camera changed the energy of a fixed lamp"
+    for red, green, blue, leak in partition:
+        assert green > 1.7 * max(red, blue) and leak < 0.001
+        assert abs(green - partition[0][1]) < 0.001, "hidden lights dimmed a visible source"
     for channel in list(zip(*drops))[:3]:
         assert max(channel) - min(channel) < 0.05, "dropped stacks change the exposure"
         assert max(channel) < 0.90, "lost highlights"
