@@ -7,6 +7,10 @@ It leaves world generation, game rules and server saves alone.
 
 Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 
+Underwater, warm colours fade first with depth and distance. Nearby ice
+filters daylight through the snow and shows the fractures in the sheet
+from below. The moving window onto the sky resumes at the edge of the ice.
+
 Vanilla icicles and ice crystals pick up the colour of the surrounding
 ice at the base. The tips keep their pale facets. The shading follows
 the length of each icicle, including those growing up from the floor.
@@ -81,6 +85,39 @@ Sand and red sand darken near water and in exposed rain.
   without an open daytime sky keep the clear-weather range of 96 chunks.
   Horizon still needs a source of distant terrain for the current world.
   Turn the toggle off to use Horizon's slider alone.
+- By default, Horizon refines terrain by distance in every direction.
+  At normal elevation with Full far detail the cells span one block out
+  to roughly 256 blocks, two to 512 and four to 1024. The boundaries
+  overlap to avoid switching levels repeatedly at the same spot.
+  Zooming in with a spyglass can request finer tiles.
+- **Mods → Skyreach → Experimental → Terrain detail ahead** extends
+  those distances along your route. It can visibly rebuild large areas
+  as you start walking or change course. It requires Full far detail
+  and zoom detail. The experiment defaults to off, including on profiles
+  where an earlier build wrote `travel_detail = true`.
+- With **Full** far detail and a render distance of 2–4 chunks, Skyreach
+  uses the local Overworld server's already lit columns to refine the
+  closest LOD tiles through the fifth chunk ring. These carry actual
+  tree shapes, grass, flowers, snow layers, biome tints and corner light.
+  The work runs on Horizon's far terrain pool and needs no extra chunk
+  tickets. It keeps a small band of surface meshes in memory.
+  Missing data, multiplayer and Reduced detail use Horizon's normal
+  summaries. Farther away, those summaries can still omit small plants
+  and approximate tree crowns. Ray tracing covers the near world only.
+- Short grass, tall grass, ferns and small flowers taper into ground
+  shading before the outer tiles change. The mod prepares the inner
+  border ahead of time and keeps the previous mesh during relighting.
+  Corner shading fades into contact shadows
+  across the same range. The native mod supplies this distance to the
+  shader and accounts for multiplayer view limits.
+- The shader carries contact shadows beyond the near terrain and shades
+  distant crowns, fields and rock faces in world space. **Shadow distance**
+  defaults to 128 blocks. High uses 192 blocks with a 4096² shadow map.
+  Beyond this map the native mod estimates sun and moon shadows from the
+  heights of resident Overworld tiles. A 512×512 grid uses about 1 MiB
+  of GPU memory. Each cell represents two blocks per side. Shadows soften
+  toward the edge, roughly 500 blocks from the player. This approximation
+  cannot resolve gaps under overhangs or between individual leaves.
 - **Shader Packs** controls the visual effects, including reflections, waves,
   cracked ice and drifting snow. The shader pack is optional. Horizon's
   explicit Ray Tracing setting selects the ray-traced variant on startup.
@@ -88,8 +125,11 @@ Sand and red sand darken near water and in exposed rain.
   pack, you can still use the LOD controls.
 - **Snow fluff** in Lighting and water adjusts the soft shading and grain
   on snow, powder snow and the snowy parts of ice. **Snow sparkle** controls
-  individual crystals. The native mod builds rounded banks along layer
-  changes and full snow blocks, even when the shader pack is off.
+  individual crystals. Snow keeps its block and layer shapes by default.
+- **Mods → Skyreach → Experimental → Smooth snow banks** enables
+  rounded banks along layer changes and full snow blocks, even when the
+  shader pack is off. Switching it rebuilds loaded sections. This can
+  take a moment. The experimental slopes may show seams and gaps.
   Successive steps form a slope. Snow spreads onto the treads of nearby
   dry stairs and rounds the sides of stacks up to four blocks high.
   The pack fades the thin edge into terrain and lowers it onto flat paths
@@ -104,6 +144,64 @@ Sand and red sand darken near water and in exposed rain.
   ground snow and local fog. Without it, Skyreach reads the game’s weather.
   After the last distant shower fades, Skyreach skips the precipitation
   samples for the sky. Terrain still follows changes in fog density.
+- **Clouds** in the sky settings controls the detail of the clouds,
+  their reflections and moving shadows. Towers grow in clusters above
+  ragged bases. Look toward a low sun for bright edges around the towers.
+  **Medium** and **High** add smaller curls along those edges.
+- Classic clouds are the default. They use a single map for the sky,
+  reflections and lighting. **Experimental → Extra cloud formations**
+  enables the **Cloud formation** selector. Turning the switch off keeps
+  your selection for later and restores the classic clouds.
+  In experimental **Auto** mode, stable air favours low
+  sheets and bands. Rising air builds taller clouds. Weatherfront also
+  supplies the vertical spread of cloud water and the wind inside each
+  column. Without it the shader blends formations from the game weather
+  and moving cloud banks. Pick a shape to keep it through weather changes.
+  The choice affects the sky, shadows and reflections. Rain, snowfall
+  and lightning still follow the weather.
+
+  | Formation | What to look for |
+  |---|---|
+  | Stratus | A low, shallow sheet with soft openings |
+  | Stratocumulus | Broken rolls lined up with the wind |
+  | Cumulus | Separate rounded heaps with shaded bases |
+  | Altocumulus | A higher field of small rippled cloudlets |
+  | Lenticularis | Smooth lenses, sometimes stacked in two layers |
+  | Cumulonimbus | Tall storm towers with spreading anvil tops |
+
+- On clear nights, stars keep round profiles across the view, including
+  directly overhead. In cold biomes, the aurora follows continuous folds
+  in the sky and in water reflections.
+- **Sky → Cloud lighting** controls how much light passing clouds
+  block. At the default of 1, shadows follow the sun or
+  moon. Thick banks overhead also soften the light from the rest of the
+  sky and give snow and foliage a cooler tint in daylight. Look for
+  sunlight returning to the water through a gap. At 0, the clouds and
+  their reflections stay visible. The slider leaves lamps, lightning
+  and the overall change of light during rain alone.
+- **Rain and snow** under **Fog and mist** controls nearby precipitation.
+  **High** draws three sizes of raindrops or two layers of tumbling
+  snowflakes out to 14 blocks. During a blizzard a third layer of fine
+  ice crystals blows across exposed ground. Larger flakes rock as they
+  fall and look thinner when seen edge-on. Fine spray turns with a gust before the
+  heavier drops. Each streak follows the drop’s motion relative to the
+  camera. Close drops bend the view and catch light along their rims.
+  Near the ground, some drops split on impact and kick up smaller beads.
+  On water the ripple starts where the drop lands.
+  **Medium** draws one layer within 7 blocks and skips the airborne
+  splashes. **Vanilla** uses Horizon’s weather columns throughout and
+  turns off the rain ripples. The mod also makes Horizon’s rain splash
+  particles smaller and shorter lived, even with a different shader pack.
+- Gusts sweep spray and snow along the ground. In a blizzard, bands of
+  loose snow lift into the air and briefly hide the view. Watch the
+  trees reappear between gusts. Raindrops disturb
+  reflections on water and wet ground. Lightning lights the clouds and
+  exposed terrain. With the mod and pack active, Skyreach draws the
+  nearest visible Overworld strike one frame after Horizon reports it.
+  Return strokes follow the same branches. Horizon handles thunder,
+  simultaneous extra bolts and all strikes with the standalone pack.
+  **Less flashing** replaces the Skyreach bolt with a soft glow and
+  turns off extra flashes between clouds.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
   bank and deeper basins absorb more light.

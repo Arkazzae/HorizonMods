@@ -33,6 +33,69 @@ downhill and continue into the pool. Check both faces of an outside
 corner, then watch the crust turn on the level surface. Place magma blocks
 and a campfire nearby to check that neither takes on the flowing pattern.
 
+### Approaching distant terrain
+
+Use seed 24, clear weather, time 4150, render distance 6 and LOD distance
+128 with Full far detail and zoom detail enabled. Leave adaptive range on.
+Compare two fresh launches with **Experimental → Terrain detail ahead**
+off and on. A profile containing only the old `travel_detail = true` must
+start with the experiment off.
+
+1. In spectator mode run `tp @s -130 133 -10 -151 8`. Wait for the shader
+   and at least 99% of `lod.detail_target_columns` in `lod.refined_samples`.
+   Hold forward for nine seconds. Record the moving view, starting and
+   ending `horizon-ctl status` and the final coordinates.
+2. Compare the change in `lod.mesh_jobs_queued` and `lod.target_tiles`.
+   By default, starting a walk should avoid a sudden increase of hundreds
+   of target tiles. Both runs should keep the effective 96-chunk range.
+   Check for gaps, grass appearing in straight rows, bright seams, and
+   trails along the skyline. Check the same route with Pulse enabled.
+3. Stop, turn in place and take one sideways step. After outstanding jobs
+   settle the target tile count should remain stable. Walk ten blocks
+   sideways. Only the experiment should reorient the finer area.
+   A spyglass should refine the view
+   even when looking back. Repeat with Reduced to check the normal budget.
+4. On foot, check tall grass in the wind and with waving off. The halves
+   must stay together. Watch for grass height changes during a lightning
+   strike. With LOD off or the pack alone, grass keeps its full height.
+
+### Two-chunk surface comparison
+
+Use a copy of the seed 24 world in single player, clear weather, time
+4150, Full far detail, Skyreach, Weatherfront and Pulse. Set the normal
+render distance to 2. Wait for the shader pack and terrain before each
+capture. Repeat with render distance 12 and then 2 from the same poses.
+Keep the player at the camera for the streaming comparison.
+
+| Spectator teleport | What to compare |
+| --- | --- |
+| `tp @s -306 107 -452 -55 15` | Flowers, tall grass, birch leaves, shade at the foot of the oak |
+| `tp @s -364 115 -367 -55 15` | Thin snow over dirt, water colour across the river and spruce crowns |
+| `tp @s -115 105 -56 -153 15` | Snow edges and shadows across the slope |
+| `tp @s 43.5 77 -1358.7 -74 5` | Meadow with pumpkins, acacia and scattered flowers at time 1400 |
+| `tp @s 270.77 90 -1098.7 179 9` | Long tree shadows and the ridge behind the river at time 1150 |
+
+1. At RD 2 check `horizon-ctl memory`. When standing still in this area
+   the client should still hold 49 columns including the neighbour ring.
+   At most 96 extra level-zero surfaces fit between the 5×5 near square
+   and the 11×11 surface square. The outer landscape still uses summaries.
+2. Fly from `-306 85 -452 -55 0` with `horizon-ctl move forward 9`.
+   Check for a whole field pulsing at a chunk crossing, water turning
+   flat blue and shadows from trees that disappeared. Turn around and
+   wait for outstanding work to finish.
+3. In a disposable world, place and remove a tree four chunks away
+   with commands while keeping the player still. Check the crown, trunk
+   and ground shadow update together. Switch to Reduced detail and back,
+   then change dimensions and check for stale geometry.
+4. Fly forward through the meadow for seven seconds at time 1400. Record
+   the moving camera and check the same route again with a fixed camera.
+   The last blades should taper away before a row of tiles changes.
+5. At the river, pan across the skyline with the sun low and move back
+   and forth across a chunk boundary. Check that the shadow stays on the
+   same side of each tree. Disable LOD, then re-enable it and check that
+   no old silhouettes remain. Run `uv run mods/skyreach/shaders/tools/check_lighting.py`
+   for a GPU comparison with a known ridge and two camera origins.
+
 ### Sand at the waterline
 
 Use a disposable creative Overworld with the native mod. Hide the HUD,
@@ -89,6 +152,13 @@ the transition to darker sand and the reflection from the water, then
 restore clear weather. Remove the near mound and check the skirt disappears.
 
 ### Snow banks
+
+Start with **Mods → Skyreach → Experimental → Smooth snow banks** off.
+Check for ordinary flat snow layers and vertical block sides at the
+test site below. Enable the option and wait for the already loaded
+sections to rebuild. Run the bank checks, then turn the option off.
+The slopes should disappear without rejoining or editing any blocks.
+Try snowfall in both modes. Snow particles should stay visible.
 
 Use a disposable Overworld on seed 24 with the native mod, the default pack
 settings and a hidden HUD. Set clear weather, freeze time and use spectator
@@ -159,6 +229,100 @@ fill -4 172 1 3 172 4 minecraft:snow_block
 
 Both treads should catch snow. Clear the last fill with air and check
 that both treads are bare again.
+
+### Falling rain and snow
+
+Use a disposable Overworld on seed 24 with Skyreach and Weatherfront, a
+hidden HUD, 1280 × 720, vertical FOV 70 and **Rain and snow** set to **High**.
+Keep the player near the camera so the two sample the same biome.
+
+```mcfunction
+gamemode spectator
+gamerule minecraft:advance_time false
+gamerule minecraft:advance_weather false
+time set 5500
+tp @s 928 141 -388 90 2
+fillbiome 912 132 -404 944 156 -372 minecraft:plains
+weather rain
+```
+
+Set camera pose to `928 143 -388 90 0`. Wait seven seconds after each
+weather command and at least two seconds after moving or placing blocks.
+Take two frames about a quarter second apart for each row, named
+`rain-a.png`, `rain-b.png` and so on. Keep the camera still during each pair.
+
+| Pair | Change from the previous pair |
+|---|---|
+| rain | Initial view |
+| glass | `fill 911 146 -405 945 146 -371 minecraft:glass` |
+| roof | Repeat the fill with stone |
+| desert | Repeat the fill with air, then repeat the biome command with `minecraft:desert` |
+| snow | Repeat the biome command with `minecraft:snowy_plains` |
+| up | Set camera pitch to −90° |
+| whiteout | Return pitch to 0° and run `weather thunder` |
+| clear | Run `weather clear` |
+
+Run `python3 mods/skyreach/shaders/tools/check_precipitation.py /path/to/shots`.
+The sky should contain moving highlights during precipitation, including
+directly overhead. Check that the band below the glass roof stays dry.
+Repeat with Weatherfront disabled to exercise the game’s precipitation data.
+
+At camera pose `-181 68.65 -229 -14 5` with the player there, change
+from rain to thunder. Watch a full gust pass across the snow. The trees
+should recede into haze and reappear as the wind dies down.
+Look for crystals moving nearly horizontally close to the ground and
+larger flakes turning more slowly above them. Check for sudden edges
+in the drifting snow along the steps on the right.
+
+To measure the change in visibility, keep thunder active on seed 24
+at time 5500. Wait seven seconds, then use a fixed pose with pitch 3°
+and capture a full cycle with the HUD hidden.
+
+```sh
+horizon-ctl camera pose -181 68.65 -229 -14 3 --fov 70
+horizon-ctl export start gust --size 1280x720 --fps 30 --frames 540
+python3 mods/skyreach/shaders/tools/check_precipitation.py /path/to/shots --gust /path/to/exports/gust
+```
+
+In clear weather compare `-181 103 -229 -14 -18` at 5500 with
+`-181 110 -229 90 -17` at 11200. Check for rounded cloud tops, shaded
+undersides and bright edges toward the sun. Start a snowfall and tilt
+up to check the relief under thick clouds. Repeat at **Low** and **High**.
+
+Return to the coast. Look down at the water from `922 64 -386 90 28`.
+Check that drops bend the reflection, that only part of each ripple
+catches the light and that the ripples fade as the rain stops.
+
+With rain active in plains at time 8200, use `922 63.34 -386 90 14`
+and FOV 48 for a close view. Record at 60 fps. Step through the first
+quarter second of several impacts. A descending drop should finish at
+the centre of a ripple. Small beads should rise, slow down, then fall
+as the ring spreads. Check for square particles obscuring the contact.
+Move sideways over the water. Streaks should tilt with the movement
+while the ripples stay in place. Compare **Medium** at the same spot.
+It should keep the ripples and omit the extra beads.
+
+### Lightning
+
+Use the same world, resolution and field of view as for falling rain.
+Keep **Less flashing** off for the first capture.
+
+```mcfunction
+time set 12000
+tp @s 928 71 -388 90 2
+fillbiome 912 60 -404 944 84 -372 minecraft:plains
+weather thunder
+```
+
+Set camera pose to `928 72 -388 90 -11` and wait eight seconds. Start a
+held 162-frame export at 30 fps. Step 72 frames, wait for the export to
+hold, run `summon minecraft:lightning_bolt 879 68 -375` and step 90 frames.
+Pass `--strike /path/to/export` to the precipitation check above to test
+the width and movement across the sky of the main channel and its disappearance.
+Check that the branches fade towards their tips, the trees hide the foot
+and return strokes take the same path. With **Less flashing** on, the
+strike should leave only a soft glow. Switch packs to check that Horizon
+draws its own bolt again.
 
 ### Weather on sheltered stone and snow banks
 
@@ -269,6 +433,68 @@ Run `python3 mods/skyreach/shaders/tools/check_dimensions.py /path/to/shots`
 for each ray tracing setting. Check that the outer islands continue past
 the normal chunk boundary and that the Overworld sky returns after the
 last teleport.
+
+### Cloud formations
+
+Use the seed 24 world from the precipitation test. Set the time to 5250,
+clear the weather, and keep the player near `-181 68 -229`. Set camera
+pose to `-181 102 -229 -14 -21` with vertical FOV 70 and **Cloud cover**
+at 1. Start with **Experimental → Extra cloud formations** off.
+Freeze the simulation and capture the classic sky. Select Lenticularis
+with the switch still off. The sky, shading and reflections should match.
+Turn it on and compare **Auto** and all six fixed **Cloud formation** choices.
+Unfreeze the simulation after the comparison.
+Wait for the loading screen to fade before each capture.
+
+Check the long rolls of Stratocumulus against the smaller, higher cells
+of Altocumulus. For Lenticularis and Cumulonimbus, raise the camera to
+180 and look sideways for separated caps and spreading anvils. Check
+that a Cumulonimbus preset in clear weather leaves the ground dry.
+Return to **Auto** and switch from clear to rain to thunder. Cross x
+and z zero and watch the banks blend without hard cell boundaries.
+At the coast look for the same formations in the reflection. Repeat
+with Weatherfront off and with **Clouds** off. Restore **Clouds** and
+turn **Extra cloud formations** off to get the classic sky back.
+
+### Light under passing clouds
+
+On seed 24, move the player to `-306 107 -452` in spectator mode.
+Set the camera to `-364 115 -367 -55 15` with vertical FOV 70. Clear
+the weather, disable `minecraft:advance_time` and set time to 6000.
+With classic clouds and **Cloud lighting** at 1, watch for 20 seconds. The
+sun should stay still while shadows cross the meadow and snowy ridge.
+Check the reflected light along the river for the same changes.
+
+Run `tick freeze`, wait for the clouds to settle, and compare the same
+view with **Cloud lighting** at 0 and 1. Wait for each reload to fade.
+Cloud shapes should match. At 0 the local patches of shade should go
+away. At 1, snow under thick cloud should look cooler. Run
+`tick unfreeze` and repeat at 11200 with experimental **Stratocumulus**. Shadows
+should now fall well away from the clouds overhead. Turn the camera
+and check that the shadows stay with the land.
+
+Repeat with a torch in a sealed room and with a view of the sky from
+above the cloud tops. Wait ten seconds after each reload for exposure
+and local light to settle. The slider should leave both views unchanged.
+Check **Clouds** off,
+then switch back to **Auto** in a thunderstorm. Check that the local
+sky light dims under the storm without suppressing lightning flashes.
+
+### Sunbeams through clouds
+
+On seed 24, use spectator mode, clear weather, time 1480, cloud lighting
+at 1 and **Moving with sunbeams**. Find a gap in the clouds near the
+sun, freeze the simulation and wait for exposure to settle. Try camera
+position `-360 126 -930`, pitch -30 and vertical FOV 73. Sweep yaw from
+-18 to -162, then repeat at FOV 95. The shafts should converge at the
+solar disc throughout the turn and continue smoothly past the edge of
+the screen. Thin high clouds should keep their place against the sky.
+Look away from the sun, then check noon and midnight for stray rays.
+Switch to **Moving** to isolate the clouds. Unfreeze after the check.
+
+Run `uv run mods/skyreach/shaders/tools/check_lighting.py` for the
+GPU test of a narrow overhead gap at 33 solar azimuths. A ray across
+the gap should light up, while the perpendicular ray stays dark.
 
 ### Clouds through openings
 
@@ -527,6 +753,41 @@ horizon-ctl camera pose 70.5 152 40.5 0 73 --fov 70
 horizon-ctl screenshot /tmp/overhead.png
 python3 mods/skyreach/shaders/tools/check_lava_pool.py /tmp/jet.png /tmp/ground.png /tmp/overhead.png
 ```
+
+### Ice seen from below
+
+Use a disposable seed 24 world in spectator mode with the default shader
+settings. Teleport first and wait for the area to load. The commands below
+replace blocks. Use a fresh world for the enclosed pool test.
+
+```mcfunction
+tp @s 0 142 -9
+gamerule minecraft:advance_time false
+gamerule minecraft:advance_weather false
+gamerule minecraft:random_tick_speed 0
+weather clear
+time set 5000
+fill -21 135 -26 21 146 26 stone hollow
+fill -20 136 -25 20 146 25 water
+fill -20 146 -25 -5 146 0 packed_ice
+fill -4 146 -25 4 146 0 ice
+fill 5 146 -25 20 146 0 blue_ice
+tp @s 0 141 -9 0 -45
+```
+
+Wait for lighting to settle. Use `horizon-ctl` for these shots, waiting for
+each export to finish before moving the camera.
+
+```text
+camera pose 0.5 142.5 -8.5 0 -70 --fov 70
+export start ice --size 1280x720 --fps 30 --frames 64 --no-settle
+camera pose 0.5 142.5 4 0 -70 --fov 70
+export start open --size 1280x720 --fps 30 --frames 64 --no-settle
+```
+
+Run `python3 mods/skyreach/shaders/tools/check_ice.py /path/to/exports/ice /path/to/exports/open`
+with Pillow installed. Also swim from z = -9 to z = 6 while facing up.
+Cracks should stay on the ice as the ripples appear beyond its edge.
 
 ### Enclosed pool regression
 
@@ -851,6 +1112,30 @@ the light that gets past obstacles. Outside the local grid the light
 stays steady. Regular lanterns share a material with glowstone and lit
 redstone lamps, so they also stay steady.
 
+### Approaching a lamp and a shadow
+
+Use an empty area of a disposable world in spectator mode, clear weather,
+default shader settings, ray tracing off and a 16:9 window with the HUD
+hidden. Wait for the chunks after teleporting. These commands replace blocks.
+
+```mcfunction
+tp @s 0 174 -12
+gamerule minecraft:advance_time false
+time set 18000
+fill -12 168 -38 12 181 8 white_concrete hollow
+fill -11 169 -37 11 180 7 air
+setblock -4 174 5 sea_lantern
+setblock 4 174 5 lantern
+fill -3 170 6 -3 175 6 stone
+fill 3 170 6 3 175 6 stone
+```
+
+Wait four seconds. With Pillow installed and `horizon-ctl` on PATH, run
+`python3 mods/skyreach/shaders/tools/check_lamp_range.py distance --socket /path/to/ctl.sock`.
+The camera backs away and zooms in to keep the back wall the same size.
+Watch the shadow between the pillars and both pools of light. Omit the
+socket to repeat the measurement on an existing capture.
+
 ### Walking between two lamps
 
 In an empty part of the same test world, turn ray tracing off and keep
@@ -982,8 +1267,10 @@ At some build heights Horizon can skip sections. Where a sample is
 missing, Skyreach uses the local block grid and recently seen emitters.
 In every dimension it checks the blocks between a surface and nearby
 lanterns, torches, sea lanterns, glowstone, lit redstone lamps, glow
-lichen, small glowcaps and chanterelles. A 40-block cube stores visible light,
-its direction and the light reflected from nearby surfaces.
+lichen, small glowcaps and chanterelles. An 88-block cube stores direct
+light, its direction and light reflected from nearby surfaces. A 16-block
+border on each side supplies lamps that shine into the cube. The central
+40-block cube also tracks moving light and daylight.
 Each eight-block region tracks up to 32 regular sources and eight
 redstone torches. A panel behind a wall can fill all 24 slots in
 Horizon's light list. Skyreach keeps the strongest visible local lamp
@@ -1666,6 +1953,15 @@ python3 mods/skyreach/shaders/tools/check_fog.py /path/to/frames --box 966 210 1
 ```
 
 ## Cold nights, foliage and local precipitation
+
+With seed 24, a clear sky, time 17900 and the HUD hidden, look straight
+up from `-85 141 8` at yaw 41. If clouds hide the sky, keep the player
+there and use `horizon-ctl camera pose -85 415 8 41 -90 --fov 70` above
+the cloud deck. Capture a 1600 × 900 frame after the sky settles.
+Repeat at yaw 179 and pitch -76. Stars should stay round while
+turning past north. Follow the aurora through the zenith and look for
+interruptions away from clouds. Check both images with
+`python3 mods/skyreach/shaders/tools/check_stars.py top.png pole.png`.
 
 Keep the same camera and compare Skyreach alone with Weatherfront enabled.
 In the Overworld at clear midnight, cross from snowy plains into plains.
