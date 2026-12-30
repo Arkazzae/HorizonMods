@@ -7,7 +7,7 @@ use horizon_client::{
     mesher::{self, MeshScratch, Mesher, Region, SectionMesh, TerrainVertex},
 };
 use horizon_threads::jobs::{self, Class, Rank, Source};
-use skyreach::surface::{Extent, OUTER, distance};
+use skyreach::surface::{Extent, OUTER, distance, observation_order, retain_surface};
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
@@ -197,6 +197,7 @@ struct Surface {
     pending: Option<mpsc::Receiver<Columns>>,
     columns: Columns,
     seen: HashSet<Key>,
+    observe: Vec<Key>,
     work: HashSet<Key>,
     installed: HashMap<Key, Cached>,
     reach: Extent,
@@ -213,6 +214,7 @@ impl Surface {
             pending: None,
             columns: Columns::new(),
             seen: HashSet::new(),
+            observe: Vec::new(),
             work: HashSet::new(),
             installed: HashMap::new(),
             reach: Extent::default(),
@@ -224,38 +226,50 @@ impl Surface {
     fn refresh(&mut self, game: &mut Game<'_>, center: Key, near: i32) {
         if let Some(rx) = &self.pending {
             match rx.try_recv() {
-                Ok(_)
-                    if self
-                        .requested
-                        .is_some_and(|(at, _)| distance(at, center) > 1) => {}
-                Ok(next) => {
+                Ok(mut next) => {
+                    // A fast move may cross several rows before the server
+                    // responds. Keep the intersection instead of starving
+                    // the worker for another whole server round trip.
+                    next.retain(|&key, _| distance(key, center) <= OUTER + 1);
                     let unchanged = |key: &Key| {
                         self.columns
                             .get(key)
                             .zip(next.get(key))
                             .is_some_and(|(a, b)| same_terrain(a, b))
                     };
-                    self.seen.retain(unchanged);
+                    // Remember a submitted summary while its mesh waits
+                    // outside the latest snapshot. On re-entry compare
+                    // the world sections again, including any edits.
+                    self.seen.retain(|key| {
+                        unchanged(key)
+                            || (!next.contains_key(key) && self.installed.contains_key(key))
+                    });
+                    self.observe.clear();
+                    self.observe.extend(
+                        next.keys().copied().filter(|&key| {
+                            distance(key, center) > near && !self.seen.contains(&key)
+                        }),
+                    );
+                    self.observe.sort_unstable_by_key(|&key| {
+                        std::cmp::Reverse((observation_order(distance(key, center)), key))
+                    });
                     self.reach
                         .update(Instant::now(), center, near, |key| next.contains_key(&key));
-                    // A departing surface returns to its regular summary. Invalidate
-                    // only if the renderer still holds our exact revision. Already
-                    // replaced or retired tiles belong to the planner again.
                     let lod = game.lod.as_mut().unwrap();
                     self.installed.retain(|&(x, z), tile| {
                         let d = distance((x, z), center);
-                        // The inner border may be handed back to LOD on
-                        // the next step. Keep its exact mesh ready. A
-                        // relight only marks it for replacement, since
-                        // evicting now exposes a bare tile between jobs.
-                        if (near..=OUTER).contains(&d) && !next.is_empty() {
+                        let key = TileKey { x, z, level: 0 };
+                        let summarized = self.seen.contains(&(x, z))
+                            && !lod.summarizing.contains_key(&(x, z))
+                            && lod.shown_version.get(&key) == lod.mesh_version.get(&key);
+                        if retain_surface(d, near, summarized) && !next.is_empty() {
+                            // Only rebuild inside the real mesh band. Outside
+                            // it the old surface is a bounded stand-in.
                             tile.dirty |=
                                 !(-1..=1).all(|dx| (-1..=1).all(|dz| unchanged(&(x + dx, z + dz))));
                             return true;
                         }
-                        let key = TileKey { x, z, level: 0 };
                         if d > near
-                            && (d > OUTER || !next.contains_key(&(x, z)))
                             && tile.revision.is_some()
                             && lod.shown_version.get(&key).copied() == tile.revision
                             && lod.active.contains(&key)
@@ -319,14 +333,14 @@ impl Surface {
     fn tick(&mut self, game: &mut Game<'_>, center: Key, near: i32) {
         self.refresh(game, center, near);
         let lod = game.lod.as_mut().unwrap();
-        for (&key, chunk) in &self.columns {
-            if lod.observing() >= lod::OBSERVE_AHEAD {
-                break;
-            }
-            // Outside the mesh band, give the regular terrain planner
-            // accurate canopy and snow summaries before the next step.
-            if distance(key, center) == OUTER + 1 && self.seen.insert(key) {
-                lod.observe(chunk, game.res.facts());
+        // A fine mesh and the far planner must describe the same
+        // trees. Supply the actual column before its mesh leaves our
+        // band, respecting Horizon's limit on pinned snapshots.
+        let free = lod::OBSERVE_AHEAD.saturating_sub(lod.observing());
+        for _ in 0..free {
+            let Some(key) = self.observe.pop() else { break };
+            if !lod.full.contains(&key) && self.seen.insert(key) {
+                lod.observe(&self.columns[&key], game.res.facts());
             }
         }
         let renderer = game.renderer.as_mut().unwrap();
@@ -368,7 +382,9 @@ impl Surface {
             let c = region[1][1].as_ref().unwrap();
             let key = (c.x, c.z);
             self.work.remove(&key);
-            if (near..=OUTER).contains(&distance(key, center)) && current(&region, &self.columns) {
+            if (near - 1..=OUTER).contains(&distance(key, center))
+                && current(&region, &self.columns)
+            {
                 self.installed.insert(
                     key,
                     Cached {
@@ -381,7 +397,10 @@ impl Surface {
         }
         let mut uploads = Vec::new();
         for (&key, cached) in &mut self.installed {
-            if let Some(v) = version(key)
+            let d = distance(key, center);
+            if d <= OUTER + 3
+                && cached.mesh.bounds.is_some()
+                && let Some(v) = version(key)
                 && Some(v) != cached.revision
             {
                 cached.revision = Some(v);
@@ -392,22 +411,20 @@ impl Surface {
         if self.work.len() < AHEAD {
             for &key in self.columns.keys() {
                 let d = distance(key, center);
-                if (near..=OUTER).contains(&d)
+                if (near - 1..=OUTER).contains(&d)
                     && !self.work.contains(&key)
                     && self.installed.get(&key).is_none_or(|tile| tile.dirty)
                 {
-                    // Fill visible gaps first, then prepare the inner border.
-                    let rank = if d == near { OUTER + 1 } else { d };
-                    todo.push((rank, key));
+                    // The inner row can be exposed on the very next
+                    // step. Prepare it before spending work on the horizon.
+                    todo.push((d.max(near + 1), key));
                 }
             }
             todo.sort_unstable();
         }
         for (x, z) in uploads {
             let mesh = &self.installed[&(x, z)].mesh;
-            if mesh.bounds.is_some() {
-                renderer.upload_lod(TileKey { x, z, level: 0 }, mesh, false);
-            }
+            renderer.upload_lod(TileKey { x, z, level: 0 }, mesh, false);
         }
         for (_, key) in todo {
             if self.work.len() >= AHEAD {

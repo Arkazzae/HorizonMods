@@ -8,6 +8,20 @@ pub fn distance((x, z): Key, (cx, cz): Key) -> i32 {
     (x - cx).abs().max((z - cz).abs())
 }
 
+// A newly lit column has a real canopy even before all neighbours
+// needed to mesh it arrive. The boundary gets first use of the shared
+// observation queue. The client already handles the inner columns.
+pub fn observation_order(d: i32) -> i32 {
+    (d - OUTER).abs()
+}
+
+// At a reversal reuse the old mesh for two extra rows. If the summary
+// was delayed, allow one more row before returning ownership anyway.
+// A teleport must not pin a previous view.
+pub fn retain_surface(d: i32, near: i32, summarized: bool) -> bool {
+    (near - 1..=OUTER + if summarized { 2 } else { 3 }).contains(&d)
+}
+
 // The first surface ring draws on neighbours back into the near area.
 fn radius((x, z): Key, near: i32, ready: impl Fn(Key) -> bool) -> i32 {
     if near >= OUTER {
@@ -51,6 +65,19 @@ impl Extent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn canopy_survives_a_turn_and_a_delayed_summary_but_not_a_teleport() {
+        assert!(retain_surface(1, 2, true));
+        assert!(retain_surface(10, 2, true));
+        assert!(retain_surface(11, 2, true));
+        assert!(retain_surface(12, 2, false));
+        assert!(!retain_surface(12, 2, true));
+        assert!(!retain_surface(13, 2, false));
+        assert!(!retain_surface(50, 2, false));
+        assert!(observation_order(9) < observation_order(10));
+        assert!(observation_order(10) < observation_order(7));
+    }
+
     #[test]
     fn surface_reach_in_negative_chunks_is_bounded_by_lit_neighbours() {
         let c = (-20, -29);
