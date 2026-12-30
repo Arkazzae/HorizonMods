@@ -47,6 +47,20 @@ test('both enchantments support the complete rod family and exclude each other',
   }
 });
 
+test('workbench bills and durability match the generated rod recipes and items', () => {
+  const catalog = readFileSync(path('src/catalog.rs'), 'utf8').split('\n');
+  for (const id of rods.filter((id) => id.startsWith('angler:'))) {
+    const key = id.split(':')[1];
+    const row = catalog.find((line) => line.startsWith(`Pole{id:"${id}"`));
+    const item = read(data + 'horizon/item/' + key);
+    assert.ok(row.includes(`durability:${item.components['minecraft:max_damage']},`), id);
+    const bill = [...row.matchAll(/\("([^"]+)",(\d+)\)/g)];
+    assert.ok(bill.filter(([, item]) => item !== 'minecraft:fishing_rod').length <= 3, id);
+    const items = bill.flatMap(([, item, n]) => Array(Number(n)).fill(item));
+    assert.deepEqual(items.sort(), read(data + 'recipe/' + key).ingredients.sort(), id);
+  }
+});
+
 test('held models have geometry and all referenced textures exist', () => {
   function verify(node) {
     if (node.cases) {

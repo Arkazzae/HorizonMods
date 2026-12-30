@@ -7,6 +7,44 @@ use mod_api::*;
 
 pub type Piece = ([f64; 3], [f64; 3], u32);
 
+fn brightness(block: i32, sky: i32, darken: i32) -> f64 {
+    let light = block.max(sky - darken).clamp(0, 15);
+    0.18 + 0.82 * f64::from(light) / 15.
+}
+
+#[derive(Default)]
+pub struct Light {
+    last: Option<(f64, f64)>,
+}
+
+impl Light {
+    pub fn sample(&mut self, h: &dyn ClientHost, at: [f64; 3], tick: f64) -> f64 {
+        let target = h.client_session().client_level().and_then(|level| {
+            let cell = at.map(|v| v.floor() as i32);
+            Some(brightness(
+                level.brightness(h, LightLayer::Block, cell)?,
+                level.brightness(h, LightLayer::Sky, cell)?,
+                level.get_sky_darken(h)?,
+            ))
+        });
+        self.update(tick, target)
+    }
+
+    fn update(&mut self, tick: f64, target: Option<f64>) -> f64 {
+        let Some(target) = target else {
+            return self.last.map_or(0.65, |(_, light)| light);
+        };
+        let light = match self.last {
+            Some((time, previous)) if tick >= time => {
+                target + (previous - target) * (-(tick - time) / 2.).exp()
+            }
+            _ => target,
+        };
+        self.last = Some((tick, light));
+        light
+    }
+}
+
 fn shade(color: u32, brightness: f64) -> u32 {
     let channel = |shift: u32| {
         (f64::from((color >> shift) & 255) * brightness)
@@ -18,7 +56,7 @@ fn shade(color: u32, brightness: f64) -> u32 {
 
 // Draw only the three faces that point at the camera. The world overlay
 // depth-tests against terrain but doesn't write depth, so sort back to front.
-fn mesh(pole: usize, at: [f64; 3], camera: [f64; 3], flash: bool) -> Vec<WorldQuad> {
+fn mesh(pole: usize, at: [f64; 3], camera: [f64; 3], flash: bool, light: f64) -> Vec<WorldQuad> {
     let mut faces = Vec::with_capacity(FLOATS[pole].len() * 3);
     let (s, c) = 0.42f64.sin_cos();
     let point = |[x, y, z]: [f64; 3]| {
@@ -60,7 +98,7 @@ fn mesh(pole: usize, at: [f64; 3], camera: [f64; 3], flash: bool) -> Vec<WorldQu
             let tint = if flash && a[1] >= 1. {
                 0xfffff8ba
             } else {
-                shade(color, factor)
+                shade(color, factor * light)
             };
             faces.push((
                 // The stem and upper shell meet at the same height. A sort
@@ -83,6 +121,7 @@ pub fn draw(
     mut at: [f64; 3],
     stage: u8,
     start: Option<[f64; 3]>,
+    light: f64,
 ) {
     let scene = POLES[pole].scene;
     let tick = e.view.game_time as f64 + f64::from(e.view.partial_tick);
@@ -120,12 +159,28 @@ pub fn draw(
         at,
         e.view.camera,
         bite && (tick * 1.1).sin() > 0.,
+        light,
     ));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shade_and_night_dim_the_float_and_a_lamp_lights_it_again() {
+        let noon = brightness(0, 15, 0);
+        let night = brightness(0, 15, 11);
+        let shade = brightness(0, 6, 0);
+        let lamp = brightness(13, 6, 11);
+        assert!(night < shade && shade < lamp && lamp < noon);
+        let mut light = Light::default();
+        assert_eq!(light.update(0., Some(noon)), noon);
+        let moving = light.update(1., Some(night));
+        assert!(night < moving && moving < noon);
+        assert_eq!(light.update(2., None), moving);
+        assert!(light.update(3., Some(night)) < moving);
+    }
 
     #[test]
     fn every_rod_has_a_visible_stem_on_the_end_of_the_line() {
@@ -135,8 +190,12 @@ mod tests {
             assert!(a[0] < 0. && a[2] < 0. && b[0] > 0. && b[2] > 0.);
             assert_eq!(b[1], 3.);
             let camera = [1., 2., -6.];
-            let still = mesh(i, [0.; 3], camera, false);
-            let bite = mesh(i, [0.; 3], camera, true);
+            let still = mesh(i, [0.; 3], camera, false, 1.);
+            let dark = mesh(i, [0.; 3], camera, false, 0.3);
+            let bite = mesh(i, [0.; 3], camera, true, 0.3);
+            let flash = mesh(i, [0.; 3], camera, true, 1.);
+            assert_ne!(still.last().unwrap().color, dark.last().unwrap().color);
+            assert_eq!(bite.last().unwrap().color, flash.last().unwrap().color);
             assert_eq!(still.len(), pieces.len() * 3);
             assert_ne!(still.last().unwrap().color, bite.last().unwrap().color);
             assert!(

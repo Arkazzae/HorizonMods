@@ -14,6 +14,8 @@ pub struct Pole {
     pub bonus: [i8; 3],
     pub wait: i8,
     pub strike: u16,
+    pub durability: u32,
+    pub recipe: &'static [(&'static str, u8)],
 }
 pub struct Species {
     pub id: &'static str,
@@ -233,16 +235,18 @@ pub struct Rig {
     pub bait: Option<u8>,
     pub magic: Magic,
 }
+pub const BASE_STRIKE: u16 = 19;
 impl Rig {
     fn local(&self) -> bool {
         POLES[self.pole].scope & (1 << self.spot) != 0
     }
     pub fn strike(&self) -> u16 {
-        19 + if self.local() {
-            POLES[self.pole].strike
-        } else {
-            0
-        }
+        BASE_STRIKE
+            + if self.local() {
+                POLES[self.pole].strike
+            } else {
+                0
+            }
     }
     pub fn wait(&self, rng: &mut Rng) -> u16 {
         let base = rng.range(2.4, 6.4)

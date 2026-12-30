@@ -14,6 +14,7 @@ The interface supports English and Polish.
 [Build the mod](#build-and-test) and [install](../../README.md#install)
 `dist/angler.hmod` on the host and every player's client. The mod includes
 the rod models and textures.
+Update clients and host together. The workbench uses version 3 of Angler's network protocol.
 
 **Before upgrading**, back up the world. Albums and records from earlier
 versions keep their original order. Some fish used a different namespace
@@ -68,10 +69,22 @@ counts once and the requirements are cumulative. All rods are available in Creat
 | End water | 3 Nether species | 5 | III |
 | Void | Gingerbread Eel and Void Koi in End water | 6 | III |
 
-Select a rod, click parts in your inventory and click the rod on the right
-to confirm. Each level costs one part and one slot. Click a fitted part to
-remove a level and get the part back on confirmation. Close the window to
-cancel. The album icon shows the next milestone. Bonuses apply to base stats.
+In **Upgrade**, choose a rod from the list or inventory. Each row shows
+remaining durability and fitted parts. Click parts in your inventory and
+click the rod on the right to confirm. Each level costs one part and one slot.
+Click a fitted part to remove a level and get the part back on confirmation.
+Switch rods or close the window to cancel. The album icon shows the next
+milestone. Bonuses apply to base stats.
+
+Open **Craft** to browse the recipes, stats and album requirements even
+without a rod. Red ingredients are missing. For advanced models, click the
+specific standard rod to use in your inventory. Click the result to craft
+it in that slot. The new rod keeps fitted parts, enchantments and a custom
+name. Ordinary crafting recipes remain available.
+
+The host logs a warning if an earned album criterion has no matching catch
+on login or dimension change. Criteria contain no counts or lengths, so
+recover missing personal records from a verified backup.
 
 ## Fishing spots and enchantments
 

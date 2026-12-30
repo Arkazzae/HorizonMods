@@ -29,6 +29,7 @@ struct Ui {
     nibble: f32,
     /// The bobber as it was last drawn.
     float: Option<[f64; 3]>,
+    light: crate::bobber::Light,
     reel: Reel,
     elapsed: f32,
     card: Option<(String, u16, bool, bool)>,
@@ -72,12 +73,6 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
             ui.menu = Some(menu);
             return Some(());
         }
-        REJECT => {
-            if let Some(menu) = &mut ui.menu {
-                menu.status = "invalid"
-            }
-            return Some(());
-        }
         NIBBLE => {
             ui.nibble = 0.8;
             ui.sound = Some("minecraft:entity.fishing_bobber.splash");
@@ -87,6 +82,7 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
             let pole = r.u8()? as usize;
             ui.scene = crate::catalog::POLES.get(pole)?.scene;
             ui.hook = Some((r.u32()?, pole));
+            ui.light = crate::bobber::Light::default();
             ui.rendered = None;
             ui.tip = None;
         }
@@ -247,7 +243,7 @@ pub fn frame(host: &mut dyn ClientHost, dt: f32) {
     }
     match action {
         Some(Action::Close) => host.mod_screen_close("angler"),
-        Some(Action::Fit(w)) => out.push(w),
+        Some(Action::Submit(w)) => out.push(w),
         _ => {}
     }
     for packet in out {
@@ -516,11 +512,13 @@ pub fn float(h: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         return;
     };
     ui.float = Some(at);
+    let tick = e.view.game_time as f64 + f64::from(e.view.partial_tick);
+    let light = ui.light.sample(h, at, tick);
     drop(ui);
     let start = if h.camera_type().is_first_person() {
         crate::line::first_person(h, e.view.camera, swing)
     } else {
         tip
     };
-    crate::bobber::draw(e, pole, at, stage, start)
+    crate::bobber::draw(e, pole, at, stage, start, light)
 }

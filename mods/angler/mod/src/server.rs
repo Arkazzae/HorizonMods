@@ -1,6 +1,7 @@
 use crate::{
     Packet, TO_CLIENT,
     achievements::{earn, step},
+    bench::{self, Order},
     catalog::POLES,
     gear, records,
     reel::{ReelChunk, Replay},
@@ -35,8 +36,8 @@ pub fn register(r: &mut dyn Registrar) {
 struct Peer {
     request: Option<Request>,
     cast: Option<Cast>,
-    bench: Option<(LevelRef, [i32; 3])>,
-    fit: Option<(u8, u8, [u8; 3], [u8; 3])>,
+    bench: Option<(LevelRef, [i32; 3], gear::Snapshot)>,
+    order: Option<Order>,
 }
 enum Request {
     Cast,
@@ -49,6 +50,7 @@ struct Cast {
     hook: Option<EntityRef>,
     pos: [f64; 3],
     age: u16,
+    stalled: u8,
     serial: u32,
     phase: Phase,
 }
@@ -181,11 +183,16 @@ pub fn receive(p: PlayerRef, bytes: &[u8]) -> Option<()> {
     let peer = peers.get_mut(&p.uuid())?;
     if tag == CLOSE {
         peer.bench = None;
-        peer.fit = None;
+        peer.order = None;
         return Some(());
     }
-    if tag == FIT && peer.bench.is_some() {
-        peer.fit = Some((r.u8()?, r.u8()?, r.three()?, r.three()?));
+    if matches!(tag, FIT | CRAFT) {
+        let (_, _, snapshot) = peer.bench.as_ref()?;
+        let order = Order::read(tag, &mut r)?;
+        if order.serial != snapshot.serial || peer.order.is_some() {
+            return None;
+        }
+        peer.order = Some(order);
         return Some(());
     }
     let c = peer.cast.as_mut()?;
@@ -225,6 +232,13 @@ pub fn show_records(host: &mut dyn ServerHost, players: &[PlayerRef]) {
 fn say(host: &mut dyn ServerHost, p: PlayerRef, key: &str) {
     let _ = p.tell(host, Text::translate(format!("gui.angler.{key}"), vec![]));
 }
+fn open_album(host: &mut dyn ServerHost, p: PlayerRef, kind: u8) {
+    if let Some(w) = records::screen(host, p, kind) {
+        send(host, p, w);
+    } else {
+        say(host, p, "album_error");
+    }
+}
 fn stage(host: &mut dyn ServerHost, p: PlayerRef) -> usize {
     if p.is_creative(host) == Some(true) {
         4
@@ -263,21 +277,18 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
         }
         if let Some(action) = peer.request.take() {
             match action {
-                Request::Book => {
-                    let w = records::screen(host, p, BOOK);
-                    send(host, p, w)
-                }
+                Request::Book => open_album(host, p, BOOK),
                 Request::Block(pos) => {
                     if near(host, p, pos) {
                         match station(host, level, pos) {
-                            Some(BOARD) => {
-                                let w = records::screen(host, p, BOARD);
-                                send(host, p, w)
-                            }
+                            Some(BOARD) => open_album(host, p, BOARD),
                             Some(BENCH) => {
-                                peer.bench = Some((level, pos));
                                 let stage = stage(host, p);
-                                let w = gear::menu(host, p, stage, false);
+                                let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
+                                let (snapshot, w) =
+                                    gear::menu(host, p, stage, serial, 0, bench::NONE);
+                                peer.bench = Some((level, pos, snapshot));
+                                peer.order = None;
                                 send(host, p, w)
                             }
                             _ => {}
@@ -294,24 +305,21 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
                 }
             }
         }
-        if let Some((world, pos)) = peer.bench {
-            if level != world || !near(host, p, pos) || station(host, level, pos) != Some(BENCH) {
+        if let Some((world, pos, snapshot)) = &mut peer.bench {
+            if level != *world || !near(host, p, *pos) || station(host, level, *pos) != Some(BENCH)
+            {
                 peer.bench = None;
-                peer.fit = None
-            } else if let Some((slot, pole, old, next)) = peer.fit.take() {
+                peer.order = None;
+            } else if let Some(order) = peer.order.take() {
                 let stage = stage(host, p);
-                if gear::fit(host, p, stage, slot, pole, old, next).is_some() {
-                    if next.iter().zip(old).any(|(&new, old)| new > old) {
-                        earn(host, p, "angler:workbench")
-                    }
-                    if rules::full(next) {
-                        earn(host, p, "angler:full_rod")
-                    }
-                    let w = gear::menu(host, p, stage, true);
-                    send(host, p, w)
-                } else {
-                    send(host, p, Writer(vec![REJECT]))
-                }
+                let (status, selected) = match gear::apply(host, p, stage, snapshot, order) {
+                    Some(slot) => (if order.fit.is_some() { FIT } else { CRAFT }, slot),
+                    None => (REJECT, bench::NONE),
+                };
+                let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
+                let (next, w) = gear::menu(host, p, stage, serial, status, selected);
+                *snapshot = next;
+                send(host, p, w);
             }
         }
         if let Some(mut c) = peer.cast.take() {
@@ -338,6 +346,26 @@ fn find_hook(host: &dyn ServerHost, p: PlayerRef, level: LevelRef) -> Option<Ent
         .into_iter()
         .find(|e| host.fishing_hook(*e).and_then(|h| h.player_owner(host)) == Some(p.entity()))
 }
+/// Non-living entities may lack a collision flag. A hook pinned against a
+/// wall stays still for consecutive ticks, unlike a cast at its apex.
+fn dry_landing(stalled: &mut u8, grounded: bool, moved_sq: f64) -> bool {
+    *stalled = if moved_sq < 0.0001 {
+        stalled.saturating_add(1)
+    } else {
+        0
+    };
+    grounded || *stalled >= 2
+}
+
+fn touches_surface([x, y, z]: [f64; 3], mut wet: impl FnMut([i32; 3]) -> Result<bool, ()>) -> bool {
+    let at = [x, y, z].map(|v| v.floor() as i32);
+    // The vanilla hook bobs a little above a full fluid block.
+    match wet(at) {
+        Ok(false) if y - y.floor() <= 0.35 => wet([at[0], at[1] - 1, at[2]]) == Ok(true),
+        result => result == Ok(true),
+    }
+}
+
 impl Cast {
     fn start(
         host: &mut dyn ServerHost,
@@ -370,6 +398,7 @@ impl Cast {
             hook,
             pos,
             age: 0,
+            stalled: 0,
             serial,
             phase: Phase::Flight,
         })
@@ -402,6 +431,7 @@ impl Cast {
     }
     fn flight(&mut self, host: &mut dyn ServerHost, p: PlayerRef, scene: u8) -> Result<bool, ()> {
         let announce = self.age == 1 || self.hook.is_none();
+        let previous = self.pos;
         if self.hook.is_none() && self.age <= 3 {
             self.hook = find_hook(host, p, self.level)
         }
@@ -424,9 +454,13 @@ impl Cast {
             }
             return Ok(false);
         }
+        let grounded = self.hook.is_some_and(|h| h.on_ground(host) == Some(true));
         let at = self.pos.map(|x| x.floor() as i32);
         let [x, y, z] = at;
         if scene == 2 {
+            if dry_landing(&mut self.stalled, grounded, distance(previous, self.pos)) {
+                return Err(());
+            }
             if self.age < 6 || self.pos[1] > p.entity().position(host).ok_or(())?[1] - 1. {
                 return Ok(false);
             }
@@ -438,6 +472,17 @@ impl Cast {
             }
             return Ok(true);
         }
+        if self.water(host, scene, at)? {
+            self.pos[1] = y as f64 + 0.9;
+            Ok(true)
+        } else if dry_landing(&mut self.stalled, grounded, distance(previous, self.pos)) {
+            Err(())
+        } else {
+            Ok(false)
+        }
+    }
+
+    fn water(&self, host: &dyn Host, scene: u8, at: [i32; 3]) -> Result<bool, ()> {
         if let Some(f) = self.level.fluid_state(host, at).filter(|f| !f.is_empty()) {
             let ids = match scene {
                 1 => ["minecraft:lava", "minecraft:flowing_lava"],
@@ -453,11 +498,25 @@ impl Cast {
             {
                 return Err(());
             }
-            self.pos[1] = y as f64 + 0.9;
             return Ok(true);
         }
 
         Ok(false)
+    }
+    fn still_fishing(&mut self, host: &dyn Host, scene: u8) -> bool {
+        if scene == 2 {
+            return true;
+        }
+        if let Some(h) = self.hook {
+            let Some(pos) = h.position(host) else {
+                return false;
+            };
+            if h.on_ground(host) == Some(true) {
+                return false;
+            }
+            self.pos = pos;
+        }
+        touches_surface(self.pos, |at| self.water(host, scene, at))
     }
     fn splash(
         &mut self,
@@ -544,6 +603,9 @@ impl Cast {
         if let Some(h) = self.hook
             && h.is_alive(host) != Some(true)
         {
+            return Some(STOP);
+        }
+        if !matches!(self.phase, Phase::Flight) && !self.still_fishing(host, scene) {
             return Some(STOP);
         }
         if self.hook.is_none() && scene > 0 && self.age.is_multiple_of(6) {
@@ -689,9 +751,13 @@ fn award(
     gear::give(host, p, stack);
     let (new, record) = prize
         .fish
-        .map_or((false, None), |i| records::caught(host, p, i, prize.mm));
+        .map_or((None, None), |i| records::caught(host, p, i, prize.mm));
     if let Some(i) = prize.fish {
-        recorded(host, p, i);
+        if new.is_some() {
+            recorded(host, p, i);
+        } else {
+            say(host, p, "album_error");
+        }
         if scene == 2 {
             earn(host, p, "angler:void")
         }
@@ -714,7 +780,7 @@ fn award(
     let mut w = Writer(vec![WIN]);
     w.text(prize.id);
     w.u16(prize.mm);
-    w.u8(new as u8);
+    w.u8(new.unwrap_or(false) as u8);
     w.u8(record as u8);
     send(host, p, w)
 }
@@ -722,6 +788,30 @@ fn award(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dry_land_stops_the_cast_but_flying_over_a_dock_does_not() {
+        let mut stalled = 0;
+        for moved in [1.0, 0.2, 0.0, 0.002, 0.4] {
+            assert!(!dry_landing(&mut stalled, false, moved));
+        }
+        assert!(dry_landing(&mut stalled, true, 0.1));
+        assert!(!dry_landing(&mut stalled, false, 0.));
+        assert!(dry_landing(&mut stalled, false, 0.));
+    }
+    #[test]
+    fn a_hook_can_bob_above_water_but_cannot_drift_onto_the_bank() {
+        let wet = |at| Ok(at == [-2, 63, 1]);
+        assert!(touches_surface([-1.9, 63.8, 1.5], wet));
+        assert!(touches_surface([-1.9, 64.1, 1.5], wet));
+        assert!(!touches_surface([-0.9, 64.1, 1.5], wet));
+        assert!(!touches_surface([-1.9, 65.0, 1.5], wet));
+        assert!(!touches_surface([-1.9, 63.8, 1.5], |_| Ok(false)));
+        assert!(!touches_surface([-1.9, 64.1, 1.5], |at| if at[1] == 64 {
+            Err(())
+        } else {
+            wet(at)
+        }));
+    }
     #[test]
     fn using_album_on_board_prioritizes_the_board() {
         let player = u128::MAX;

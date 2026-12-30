@@ -76,6 +76,7 @@ pub const REJECT: u8 = 13;
 pub const NIBBLE: u8 = 14;
 pub const LAUNCH: u8 = 15;
 pub const RECORDS: u8 = 16;
+pub const CRAFT: u8 = 17;
 
 impl Writer {
     pub fn setup(&mut self, s: FightSetup) {

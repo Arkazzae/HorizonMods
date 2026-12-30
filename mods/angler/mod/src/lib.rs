@@ -7,6 +7,7 @@ mod achievements;
 mod album;
 #[allow(dead_code)]
 mod arm_pose;
+mod bench;
 mod bobber;
 mod carry;
 mod client;
@@ -150,7 +151,7 @@ impl Hooks for Angler {
         hold::register(r);
         shoal::encounters::register(r);
         let mut payloads = r.payload_handlers();
-        let mut view = payloads.registrar("2");
+        let mut view = payloads.registrar("3");
         let up = view.play_to_server_typed::<Packet>(
             PayloadId("angler:input".into()),
             |packet: Packet, ctx: &mut dyn IPayloadContext| {
@@ -216,7 +217,20 @@ impl Hooks for Angler {
     fn player_logged_in(&self, host: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         if let Some(p) = host.player(e.player) {
             server::show_records(host, &[p]);
+            records::check_history(host, p, "login");
             server::welcome(host, p)
+        }
+    }
+    fn player_clone(&self, host: &mut dyn ServerHost, e: &mut PlayerCloneEvent<'_>) {
+        records::cloned(host, e)
+    }
+    fn player_changed_dimension(
+        &self,
+        host: &mut dyn ServerHost,
+        e: &mut PlayerChangedDimensionEvent<'_>,
+    ) {
+        if let Some(p) = host.player(e.player) {
+            records::check_history(host, p, e.to)
         }
     }
     fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
