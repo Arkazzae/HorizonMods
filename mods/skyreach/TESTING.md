@@ -122,7 +122,29 @@ both sides of the handoff. Return to the surface and check the canopy.
 
 ### Distant cave lights
 
-In the same cave at time 239393, use the default lamp options, turn off
+#### Lichen during a flight
+
+Use a disposable copy of the seed 24 world in spectator mode at RD 2,
+1705 × 835, with the HUD hidden. Run `time set 271268` and
+`tp @s 516.23748 22.13385 -1579.31726 268.79718 11.55008`. The eye is
+inside stone. The view through the back of the rock is intentional for
+this test. Wait for the chunks and lighting to settle, then run
+
+```sh
+python3 mods/skyreach/shaders/tools/check_lamp_approach.py rd2 --socket /path/to/ctl.sock
+```
+
+Repeat at RD 12 with a separate output directory. With Pulse installed,
+repeat once with its `shader_gpu` option disabled. The script moves only
+the camera, returns to the player and checks the same three patches of
+stone beside the submerged lichen. Neither the engine tint grid moving
+at X 496 nor the local visibility fade near X 507–517 should switch the
+lamp colour or cause a sudden change in brightness. Omit `--socket` to
+recheck existing captures.
+
+#### Lichen and lava below the mineshaft
+
+In the mineshaft cave at time 239393, use the default lamp options, turn off
 the HUD and capture at 1705 × 835. Run
 `tp @s 545.68038 -37.47351 -938.59657 12.89638 -0.3` and set the camera
 with `camera pose 545.68038 -35.85351 -938.59657 12.89638 -0.3 --fov 66`.
@@ -1331,9 +1353,12 @@ in the red channel, where the warm light makes the largest difference.
 It also checks the shadow on the floor behind the soul lantern so losing
 the shadow cannot pass as a reduction in noise.
 
-Skyreach reads Horizon's light volume for lamps outside the view.
-At some build heights Horizon can skip sections. Where a sample is
-missing, Skyreach uses the local block grid and recently seen emitters.
+The native mod indexes emitters from rendered sections at every render
+distance, including when LOD is off. Detailed far tiles supply sources
+for columns outside the full meshes. The receiving face's block light
+anchors the brightness. The emitter list supplies colour, incidence
+and a bounded adjustment for weak sources along diagonals. Where a
+source is missing, the shader uses Horizon's grid only for the tint.
 In every dimension it checks the blocks between a surface and nearby
 lanterns, torches, sea lanterns, glowstone, lit redstone lamps, glow
 lichen, small glowcaps and chanterelles. An 88-block cube stores direct
