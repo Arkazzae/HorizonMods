@@ -111,6 +111,10 @@ Sand and red sand darken near water and in exposed rain.
   In caves the same tiles include the walls, floors and ceilings down
   to the bottom of the world. Skyreach checks the stored skylight at
   the camera and around it, so a shaft can stay open to daylight.
+  These tiles also keep the emitting blocks. A distant patch of glow
+  lichen can light the rock green before it enters the near chunks.
+  The shader estimates direction from up to eight sources per eight-block
+  cell and uses the light level on each face to limit their reach.
   Deep meshes take extra memory and can take a moment to fill in after
   a teleport. They also contain the surface and can be reused on ascent.
   The integrated server loads and can generate a wider area while this

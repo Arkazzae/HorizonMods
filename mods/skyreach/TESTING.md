@@ -120,6 +120,24 @@ sideways. The existing tiles should gain the cave walls while the client
 still has 49 columns. Fly forward for four seconds, reverse and check
 both sides of the handoff. Return to the surface and check the canopy.
 
+### Distant cave lights
+
+In the same cave at time 239393, use the default lamp options, turn off
+the HUD and capture at 1705 × 835. Run
+`tp @s 545.68038 -37.47351 -938.59657 12.89638 -0.3` and set the camera
+with `camera pose 545.68038 -35.85351 -938.59657 12.89638 -0.3 --fov 66`.
+Wait for the meshes and exposure to settle at each render distance.
+
+```sh
+python3 mods/skyreach/shaders/tools/check_lamp_lod.py rd2.png rd12.png
+```
+
+At RD 2 move the camera to `541.31266 -35.85351 -919.52294`, keeping its
+angles and field of view. Capture again after moving the player directly
+below the camera at Y −37.47351. Keep both lichen patches green and the
+lava orange as the near mesh takes over. Check for stripes in the lava
+light and repeat in reverse. Run `camera off` to return to the player.
+
 ### Jungle flight and canopy shadows
 
 In a copy of the same world, use spectator mode at RD 2 and Full detail.
