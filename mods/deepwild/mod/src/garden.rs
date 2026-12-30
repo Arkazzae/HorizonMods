@@ -15,20 +15,6 @@ use mod_api::*;
 pub const ID: &str = "deepwild:fern_gardens";
 /// The middle of the garden, between its two halls.
 const MIDDLE: Pos = [0, 5, 20];
-/// Points that should all lie in lush caves.
-const PROBES: [Pos; 11] = [
-    [-1, 5, 0],
-    [-1, 5, 43],
-    [-28, 4, 17],
-    [24, 4, 18],
-    [-8, 5, -28],
-    [-9, 5, 64],
-    [2, 4, 22],
-    [-12, 5, -12],
-    [12, 5, -12],
-    [-12, 5, 50],
-    [12, 5, 38],
-];
 /// Rock that has to stay between the garden and the open sky.
 const COVER: i32 = 8;
 type State = (&'static str, &'static [(&'static str, &'static str)]);
@@ -104,13 +90,16 @@ impl Cave for Layout {
     type Tile = Tile;
     const SITE: Site = Site {
         middle: MIDDLE,
-        probes: &PROBES,
+        probes: layout::probes,
         enough: 7,
         top: layout::Y.end + COVER,
         any_height: false,
     };
     fn draw(seed: u64) -> Self {
         Self::new(seed)
+    }
+    fn original(seed: u64) -> Self {
+        Self::build(seed, crate::place::Version::Original)
     }
     fn drawn() -> &'static Drawn<Self> {
         static DRAWN: Drawn<Layout> = Drawn::new();
@@ -168,7 +157,7 @@ mod tests {
     #[test]
     fn probes_lie_in_the_open() {
         let layout = Layout::new(5);
-        for pos in PROBES {
+        for pos in layout::probes(5) {
             assert!(layout.tile(pos).is_some_and(|t| !t.rock()), "{pos:?}");
         }
     }

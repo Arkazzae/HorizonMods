@@ -28,7 +28,14 @@ impl Site for Glacier {
 
 #[test]
 fn rotates_into_the_chunk_and_rejects_an_obstruction_before_writing() {
-    for kind in [Kind::Heart, Kind::Rift, Kind::Garden] {
+    for kind in [
+        Kind::Heart,
+        Kind::Rift,
+        Kind::Garden,
+        Kind::Lake,
+        Kind::Glacier,
+        Kind::Chasm,
+    ] {
         let mut seen = Vec::new();
         for seed in 0..8 {
             let mut site = Glacier::default();
@@ -68,9 +75,11 @@ fn variants_have_sound_backing_paths_and_supported_details() {
                 Kind::Garden => Mimosa,
                 Kind::Heart => HeartBud,
                 Kind::Rift => Fan,
+                _ => unreachable!(),
             };
             assert!(plan.values().any(|&v| v == plant));
             match kind {
+                Kind::Lake | Kind::Glacier | Kind::Chasm => unreachable!(),
                 Kind::Heart => {
                     assert_eq!(plan[&[0, 1, -6]], Echo);
                     assert_eq!(plan[&[0, 1, -5]], Packed);
@@ -249,5 +258,70 @@ fn clefts_reject_other_materials_and_a_wet_approach() {
     }
     for tile in [Tile::Calcite, Tile::Other] {
         assert!(clefts::find(&mut UnsafeBank(tile), CORNER, 7).is_none());
+    }
+}
+
+#[test]
+fn ice_vaults_vary_and_have_walkable_returns_and_sealed_lakes() {
+    use std::collections::BTreeSet;
+    for kind in [Kind::Lake, Kind::Glacier, Kind::Chasm] {
+        let mut footprints = BTreeSet::new();
+        for seed in 0..64 {
+            let plan = chamber(kind, seed);
+            assert_eq!(plan, chamber(kind, seed));
+            let solid = |p: Pos| {
+                plan.get(&p)
+                    .is_some_and(|&t| t != Air && !t.attached() && t != Water)
+            };
+            let free = |p: Pos| plan.get(&p).is_some_and(|&t| t == Air || t.attached());
+            let mut seen = BTreeSet::new();
+            let mut todo = vec![[0, 0, -6]];
+            while let Some(p) = todo.pop() {
+                if !seen.insert(p) {
+                    continue;
+                }
+                assert!(free(p) && free(shift(p, UP, 1)) && solid(shift(p, UP, -1)));
+                for d in SIDES {
+                    for dy in -1..=1 {
+                        let q = shift(shift(p, d, 1), UP, dy);
+                        if free(q)
+                            && free(shift(q, UP, 1))
+                            && solid(shift(q, UP, -1))
+                            && (dy <= 0 || free(shift(p, UP, 2)))
+                            && (dy >= 0 || free(shift(q, UP, 2)))
+                        {
+                            todo.push(q);
+                        }
+                    }
+                }
+            }
+            assert!(seen.iter().any(|p| p[2] >= 3), "{kind:?} {seed}");
+            footprints.insert(seen.clone());
+            assert!(plan.values().filter(|&&b| b == Lamp).count() >= 3);
+            for (&p, &part) in &plan {
+                assert!(p[0].abs() <= 6 && p[2].abs() <= 6 && (-7..=10).contains(&p[1]));
+                if part.attached() {
+                    assert!(solid(shift(p, part.support(), 1)));
+                }
+                if part == Water {
+                    for d in SIDES.into_iter().chain([UP, [0, -1, 0]]) {
+                        let next = shift(p, d, 1);
+                        assert!(solid(next) || plan.get(&next) == Some(&Water));
+                    }
+                }
+            }
+            if kind == Kind::Lake {
+                assert!(plan.values().any(|&v| v == Water));
+                for x in [-4, 4] {
+                    assert!((-2..=2).all(|z| seen.contains(&[x, 0, z])));
+                }
+            }
+            if kind == Kind::Chasm {
+                // All steps are reversible, including the climb from below the bridge.
+                assert!((-3..=3).all(|x| seen.iter().any(|p| p[0] == x && p[1] <= -3)));
+                assert!(seen.iter().any(|p| p[2] == 0 && p[1] == 0));
+            }
+        }
+        assert!(footprints.len() > 8, "{kind:?}");
     }
 }

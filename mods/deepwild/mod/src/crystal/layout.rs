@@ -1,5 +1,6 @@
 //! Draws one crystal hall from a seed: a lake, the trees that hang from its roof, and a shaft up to the sky.
 //! Nothing here knows about the game.
+use super::plan::Plan;
 use super::room::{At, Axis, Growth, Hue, Kindling, Luck, Room, SIX, Tile, Tree, mix, smooth};
 use Tile::*;
 use std::collections::BTreeMap;
@@ -7,7 +8,7 @@ use std::collections::BTreeMap;
 const SIZE: At = [140, 62, 160];
 /// The highest block of the lake.
 pub const LAKE: i32 = 8;
-/// The middle of the lake and of the hall.
+/// Reference point for locating and turning the hall.
 pub const MIDDLE: At = [70, 24, 66];
 /// The shaft is drawn up to here. The ground ends it earlier.
 pub const SHAFT_TOP: i32 = 150;
@@ -41,6 +42,7 @@ struct Tomb {
 
 struct Hall {
     room: Room,
+    plan: Option<Plan>,
     crowns: Vec<Crown>,
     grown: Vec<(At, Tile)>,
 }
@@ -55,7 +57,11 @@ fn at_floor(v: At) -> [f64; 3] {
 impl Hall {
     /// How far a point is from the middle of the lake, 1 at the shore.
     fn shore(&self, x: f64, z: f64) -> f64 {
-        ((x - 70.) / 45.).hypot((z - 66.) / 42.) + (self.room.luck.noise([x / 9., 0., z / 9.], 2) - 0.5) * 0.34
+        let distance = self.plan.as_ref().map_or_else(
+            || ((x - 70.) / 45.).hypot((z - 66.) / 42.),
+            |plan| plan.basin(x, z, true).sqrt(),
+        );
+        distance + (self.room.luck.noise([x / 9., 0., z / 9.], 2) - 0.5) * 0.34
     }
     fn floor(&self, x: f64, z: f64) -> f64 {
         let luck = self.room.luck;
@@ -67,6 +73,11 @@ impl Hall {
             let rough = (luck.noise([x / 5., 0., z / 5.], 3) - 0.4) * 2.4 * smooth((d - 1.) * 4.);
             lake + 0.3 + smooth((d - 1.) / 0.5) * 6. + rough
         };
+        if let Some(plan) = &self.plan {
+            let bay = smooth((plan.bay(x, z) - 6.) / 5.);
+            let path = smooth((plan.path(x, z) - 3.) / 4.);
+            return mix(lake + 0.2, y, bay.min(path));
+        }
         // A tongue of rock to stand on, and the way in.
         let spit = (x - 57. - (z - 90.) * 0.12).abs()
             + (86. - z).max(0.) * 2.
@@ -103,18 +114,27 @@ impl Hall {
             for z in 4..l - 4 {
                 let [fx, fz] = [x, z].map(f64::from);
                 let floor = self.floor(fx, fz);
-                let flat = ((fx - 70.) / 65.).powi(2) + ((fz - 66.) / 62.).powi(2);
+                let (flat, aside, cove) = if let Some(plan) = &self.plan {
+                    (plan.basin(fx, fz, false), plan.path(fx, fz), (plan.bay(fx, fz) / 11.).powi(2))
+                } else {
+                    (
+                        ((fx - 70.) / 65.).powi(2) + ((fz - 66.) / 62.).powi(2),
+                        if z > 108 { fx - way(fz) } else { f64::INFINITY },
+                        ((fx - 40.) / 17.).powi(2) + ((fz - 105.) / 10.).powi(2),
+                    )
+                };
+                if flat > 1.4 && aside.abs() > 9. && cove > 1.3 {
+                    continue;
+                }
                 for y in (floor + 0.5).floor() as i32 + 1..h - 3 {
                     let fy = f64::from(y);
                     let luck = self.room.luck;
                     let n = luck.noise([fx / 11., fy / 9., fz / 11.], 0) - 0.5
                         + 0.4 * (luck.noise([fx / 4., fy / 4., fz / 4.], 1) - 0.5);
                     let hall = flat + ((fy - 8.).max(0.) / 46.).powf(2.7) + n * 0.36 < 1.;
-                    let aside = fx - way(fz);
-                    let tunnel = z > 108 && (aside / 6.5).powi(2) + ((fy - 13.) / 6.5).powi(2) + n * 0.8 < 1.;
+                    let tunnel = (aside / 6.5).powi(2) + ((fy - 13.) / 6.5).powi(2) + n * 0.8 < 1.;
                     // A quiet bay on the shore for the crystals with something inside.
-                    let bay = ((fx - 40.) / 17.).powi(2)
-                        + ((fz - 105.) / 10.).powi(2)
+                    let bay = cove
                         + ((fy - 9.).max(0.) / 12.).powi(2)
                         + n * 0.25
                         < 1.;
@@ -172,8 +192,8 @@ impl Hall {
         }
     }
 
-    /// Hangs the trees and returns the limbs of the great one in the middle.
-    fn forest(&mut self) -> Vec<At> {
+    /// Exact tree positions for unversioned starts.
+    fn original_trees(&self) -> Vec<Tree> {
         use Hue::*;
         const TREES: [(Hue, i32, i32, f64, f64); 17] = [
             // The great tree hangs over the middle of the lake.
@@ -196,13 +216,22 @@ impl Hall {
             (Violet, 24, 92, 14., 4.),
         ];
         let luck = self.room.luck;
-        let mut limbs = Vec::new();
-        for (i, (hue, x, z, long, size)) in TREES.into_iter().enumerate() {
-            // Every cave has the same forest at first sight, and no tree is twice the same.
+        TREES.into_iter().enumerate().map(|(i, (hue, x, z, long, size))| {
             let dice = |n| luck.at(i as i32, n, 77);
             let shift = |n| (dice(n) * 7.) as i32 - 3;
             let grow = 0.9 + dice(2) * 0.2;
-            let tree = Tree { hue, x: x + shift(0), z: z + shift(1), long: long * grow, size: size * grow };
+            Tree { hue, x: x + shift(0), z: z + shift(1), long: long * grow, size: size * grow }
+        }).collect()
+    }
+
+    fn forest(&mut self) -> Vec<At> {
+        let trees = match &mut self.plan {
+            Some(plan) => plan.trees(&self.room),
+            None => self.original_trees(),
+        };
+        let mut limbs = Vec::new();
+        for (i, tree) in trees.into_iter().enumerate() {
+            let hue = tree.hue;
             let (_, clouds) = self.room.tree(&tree, 20);
             if i == 0 {
                 limbs = clouds;
@@ -248,11 +277,16 @@ impl Hall {
             bones.extend([1, 5].into_iter().flat_map(|z| [4, 3, 2].map(|y| (Bone(Axis::Y), [x, y, z]))));
         }
         let stash = vec![(Barrel, [1, 0, 1]), (Barrel, [2, 0, 1]), (Barrel, [1, 1, 1]), (Gold, [2, 0, 2])];
-        let tombs = [
+        let mut tombs = [
             Tomb { hue: Hue::Violet, at: [31, 106], size: [4, 7, 4], inner: ore.to_vec() },
             Tomb { hue: Hue::Rose, at: [36, 106], size: [7, 8, 7], inner: bones },
             Tomb { hue: Hue::Honey, at: [46, 106], size: [4, 6, 4], inner: stash },
         ];
+        if let Some(plan) = &self.plan {
+            for (tomb, [x, z]) in tombs.iter_mut().zip(plan.finds) {
+                tomb.at = [x - tomb.size[0] / 2, z - tomb.size[2] / 2];
+            }
+        }
         for Tomb { hue, at: [x, z], size: [w, h, l], inner } in tombs {
             let y = LAKE + 1;
             for (a, b) in (-2..w + 2).flat_map(|a| (-2..l + 2).map(move |b| (a, b))) {
@@ -291,7 +325,10 @@ impl Hall {
             let Some(y) = (3..=24).rev().find(|&y| self.room.get([x, y, z]).rock()) else { continue };
             let [fx, fz] = [x, z].map(f64::from);
             // The path and the bay stay free.
-            let clear = z > 104 && ((fx - way(fz)).abs() < 3. || z < 122 && x > 26 && x < 54);
+            let clear = self.plan.as_ref().map_or_else(
+                || z > 104 && ((fx - way(fz)).abs() < 3. || z < 122 && x > 26 && x < 54),
+                |plan| plan.path(fx, fz) < 4. || plan.bay(fx, fz) < 7.,
+            );
             if y < LAKE || clear || !self.room.open([x, y + 1, z]) {
                 continue;
             }
@@ -346,18 +383,39 @@ fn firm(tile: Tile) -> bool {
 
 impl Layout {
     pub fn new(seed: u64) -> Self {
+        Self::build(seed, crate::place::Version::Current)
+    }
+    pub(super) fn build(seed: u64, version: crate::place::Version) -> Self {
         let luck = Luck((seed ^ seed >> 32) as i32);
-        let mut hall = Hall { room: Room::new(SIZE, Stone, luck), crowns: Vec::new(), grown: Vec::new() };
+        let plan = (version == crate::place::Version::Current).then(|| Plan::new(seed));
+        let mut hall = Hall { plan, room: Room::new(SIZE, Stone, luck), crowns: Vec::new(), grown: Vec::new() };
         hall.carve();
         hall.paint();
         let clouds = hall.forest();
         let shaft = hall.shaft(&clouds);
         hall.tombs();
-        hall.room.fallen(Hue::Rose, [82, LAKE, 90], Axis::Z, 10, 2);
-        hall.room.fallen(Hue::Honey, [90, LAKE + 1, 99], Axis::X, 7, 1);
-        hall.room.fallen(Hue::Violet, [49, LAKE + 1, 101], Axis::X, 6, 1);
+        if let Some(plan) = &hall.plan {
+            let [x, z] = plan.center();
+            hall.room.fallen(Hue::Rose, [x + 12, LAKE, z + 3], Axis::Z, 10, 2);
+            hall.room.fallen(Hue::Honey, [x - 15, LAKE, z - 10], Axis::X, 7, 1);
+            hall.room.fallen(Hue::Violet, [x - 9, LAKE, z + 17], Axis::X, 6, 1);
+        } else {
+            hall.room.fallen(Hue::Rose, [82, LAKE, 90], Axis::Z, 10, 2);
+            hall.room.fallen(Hue::Honey, [90, LAKE + 1, 99], Axis::X, 7, 1);
+            hall.room.fallen(Hue::Violet, [49, LAKE + 1, 101], Axis::X, 6, 1);
+        }
         hall.ground();
         hall.room.fringe();
+        // Twigs and new crystal drops may not interrupt the noon beam.
+        if hall.plan.is_some() {
+            let [x, z] = shaft;
+            for y in (LAKE..SIZE[1]).rev() {
+                if hall.room.get([x, y, z]) == Prism {
+                    break;
+                }
+                hall.room.set([x, y, z], Air);
+            }
+        }
         hall.settle();
         Self::kept(hall.room, shaft)
     }
@@ -490,8 +548,12 @@ mod tests {
     use super::super::room::HUES;
     use super::*;
 
-    fn halls() -> impl Iterator<Item = Layout> {
-        [0, 5, 77, u64::MAX / 3].into_iter().map(Layout::new)
+    const SEEDS: [u64; 8] = [0, 5, 77, u64::MAX / 3, 104, 815, 12345678, 332119];
+    fn halls() -> impl Iterator<Item = &'static Layout> {
+        static HALLS: std::sync::LazyLock<Vec<Layout>> = std::sync::LazyLock::new(|| {
+            SEEDS.into_iter().map(Layout::new).collect()
+        });
+        HALLS.iter()
     }
     fn every(layout: &Layout) -> impl Iterator<Item = (At, Tile)> {
         let [w, _, l] = SIZE;
@@ -501,19 +563,57 @@ mod tests {
     }
 
     #[test]
+    fn new_basins_have_different_trees_shores_and_reachable_finds() {
+        use std::collections::HashSet;
+        let mut shafts = HashSet::new();
+        let mut shores = HashSet::new();
+        let mut finds = HashSet::new();
+        let mut doors = HashSet::new();
+        for (seed, layout) in SEEDS.into_iter().zip(halls()) {
+            let plan = Plan::new(seed);
+            shafts.insert(layout.shaft);
+            finds.insert(plan.finds);
+            let across = |z| (4..SIZE[0] - 4).filter(move |&x| layout.tile([x, LAKE, z]) == Some(Water));
+            shores.insert([45, 70, 95].map(|z| across(z).count()));
+            let free = |x, z| (1..=2).all(|dy| matches!(
+                layout.tile([x, LAKE + dy, z]), Some(Air | Small(..) | LitSmall(..))
+            ));
+            // Walk the level spits and swim across the lake.
+            let mut seen = HashSet::new();
+            let mut todo = vec![plan.center()];
+            while let Some([x, z]) = todo.pop() {
+                if !seen.insert([x, z]) { continue; }
+                for [a, _, b] in &SIX[2..] {
+                    if free(x + a, z + b) {
+                        todo.push([x + a, z + b]);
+                    }
+                }
+            }
+            for [x, z] in plan.finds {
+                assert!(seen.iter().any(|[a, b]| (x - a).abs().max((z - b).abs()) < 6), "{seed} at {x},{z}");
+            }
+            let entries: Vec<_> = (4..SIZE[0] - 4).filter(|x| seen.contains(&[*x, 154])).collect();
+            assert!(!entries.is_empty(), "{seed} has no entrance");
+            doors.insert(entries);
+        }
+        assert!([shafts.len(), shores.len(), finds.len(), doors.len()].into_iter().all(|n| n > 4));
+        assert!(Layout::new(77).cells == halls().nth(2).unwrap().cells);
+    }
+
+    #[test]
     fn the_noon_sun_reaches_the_prism() {
         for layout in halls() {
-            let prisms: Vec<_> = every(&layout).filter(|(_, t)| *t == Prism).map(|(at, _)| at).collect();
+            let prisms: Vec<_> = every(layout).filter(|(_, t)| *t == Prism).map(|(at, _)| at).collect();
             assert_eq!(prisms.len(), 1);
             assert_eq!([prisms[0][0], prisms[0][2]], layout.shaft);
-            assert!(sunlit(&layout, prisms[0]), "{:?}", prisms[0]);
+            assert!(sunlit(layout, prisms[0]), "{:?}", prisms[0]);
         }
     }
 
     #[test]
     fn crystals_grow_on_something() {
         for layout in halls() {
-            for (at, tile) in every(&layout) {
+            for (at, tile) in every(layout) {
                 if let Small(_, _, way) = tile.dark() {
                     let side = SIX[usize::from(way)];
                     let from = layout.tile(std::array::from_fn(|i| at[i] - side[i]));
@@ -526,7 +626,7 @@ mod tests {
     #[test]
     fn nothing_leaks() {
         for layout in halls() {
-            for (at, tile) in every(&layout) {
+            for (at, tile) in every(layout) {
                 if tile == Water {
                     for side in SIX.into_iter().filter(|side| side[1] <= 0) {
                         let next = layout.tile(std::array::from_fn(|i| at[i] + side[i]));
@@ -546,7 +646,7 @@ mod tests {
     #[test]
     fn every_cave_has_all_it_needs() {
         for layout in halls() {
-            let count = |wanted: Tile| every(&layout).filter(|(_, tile)| tile.dark() == wanted).count();
+            let count = |wanted: Tile| every(layout).filter(|(_, tile)| tile.dark() == wanted).count();
             assert!(HUES.into_iter().all(|hue| count(Crystal(hue)) > 1000));
             assert_eq!([count(Diamond), count(Barrel), count(Gold)], [5, 3, 1]);
             assert!(count(Water) > 5000);
@@ -556,7 +656,7 @@ mod tests {
     #[test]
     fn shaders_can_take_all_the_lamps() {
         for layout in halls() {
-            let lamps: Vec<_> = every(&layout).filter(|(_, tile)| tile.dark() != *tile).map(|(at, _)| at).collect();
+            let lamps: Vec<_> = every(layout).filter(|(_, tile)| tile.dark() != *tile).map(|(at, _)| at).collect();
             // Horizon lists 1024 around the camera, up to 64 blocks away.
             assert!((300..1024).contains(&lamps.len()), "{}", lamps.len());
         }

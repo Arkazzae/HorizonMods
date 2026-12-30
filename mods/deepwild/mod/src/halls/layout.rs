@@ -1,6 +1,9 @@
 //! Draws one Mushroom Hall from a seed: a high cave under giant mushrooms with a fairy ring in the middle, a cliff with
 //! stairs of shelf mushrooms in the west and a dark den full of mold in the east. Nothing here knows about the game.
 use std::ops::Range;
+use crate::place::Version;
+mod plan;
+use plan::Plan;
 
 pub const X: Range<i32> = -14..94;
 pub const Y: Range<i32> = 0..44;
@@ -13,8 +16,8 @@ const EAST: u8 = 1;
 /// The bit of a film under a ceiling.
 pub const UP: u8 = 16;
 
-/// The first open block in the middle of the fairy ring, and how far away its mushrooms are.
-pub const RING: At = [39, 9, 38];
+/// Coordinates of unversioned halls, kept for starts already saved.
+const RING: At = [39, 9, 38];
 const RING_WIDE: f64 = 6.;
 const DEN: [i32; 2] = [63, 33];
 const DEN_WIDE: f64 = 12.;
@@ -201,10 +204,6 @@ const GALLERY_WIDE: f64 = 2.9;
 const CHAMBER: At = [80, 4, 70];
 const CHAMBER_WIDE: f64 = 7.;
 
-/// The way in the middle of the tunnels that is closest to a column: how far it is, and its floor.
-fn way(x: i32, z: i32) -> (f64, f64) {
-    WAYS.iter().map(|points| along(points, x, z)).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap()
-}
 /// How far a column is from a line of points, and the height of the line there.
 fn along(points: &[[f64; 3]], x: i32, z: i32) -> (f64, f64) {
     let (fx, fz) = (f64::from(x), f64::from(z));
@@ -233,18 +232,33 @@ fn path(x: i32, z: i32) -> f64 {
     main.min(side)
 }
 
-/// How far a column is from the middle of the gallery and its chamber, both as wide as the gallery.
-fn gallery(x: i32, z: i32) -> f64 {
-    let chamber = away(x, z, [CHAMBER[0], CHAMBER[2]]) - CHAMBER_WIDE + GALLERY_WIDE;
-    along(&GALLERY, x, z).0.min(chamber)
+pub(super) fn ring(seed: u64, version: Version) -> At {
+    Plan::new(seed, version).ring
+}
+
+pub(super) fn probes(seed: u64) -> Vec<At> {
+    let plan = Plan::new(seed, Version::Current);
+    let mut probes = vec![
+        [40, 12, 37], plan.ring, [plan.cliff + 1, 13, plan.foot],
+        [plan.den[0], 8, plan.den[1]], plan.chamber, [plan.cliff, 21, plan.foot - 18],
+    ];
+    for way in &plan.ways {
+        let [x, z, h] = way[1].map(|n| n as i32);
+        probes.push([x, h + 1, z]);
+    }
+    probes
 }
 
 pub struct Layout(Vec<Option<Tile>>);
 
 impl Layout {
     pub fn new(seed: u64) -> Self {
+        Self::build(seed, crate::place::Version::Current)
+    }
+    pub(super) fn build(seed: u64, version: crate::place::Version) -> Self {
         let size = X.len() * Y.len() * Z.len();
         let mut draft = Draft {
+            plan: Plan::new(seed, version),
             noise: Noise((seed ^ (seed >> 32)) as i32),
             hall: Self(vec![None; size]),
             light: Vec::new(),
@@ -298,6 +312,7 @@ impl Layout {
 
 /// A hall that is still being drawn.
 struct Draft {
+    plan: Plan,
     noise: Noise,
     hall: Layout,
     light: Vec<i32>,
@@ -306,24 +321,23 @@ struct Draft {
 impl Draft {
     /// The height of the ground, not yet in whole blocks.
     fn floor(&self, x: i32, z: i32) -> f64 {
+        if !self.plan.original && away(x, z, [self.plan.ring[0], self.plan.ring[2]]) < 7.5 {
+            return 8.;
+        }
         let hill = 8. + (self.noise.wide([x, 0, z], [9., 1.], 2) - 0.45) * 7.;
-        let level = f64::from(RING[1] - 1);
-        let mut y = level + (hill - level) * ease((away(x, z, [RING[0], RING[2]]) - 7.) / 7.);
-        y += (5. - y) * ease((DEN_WIDE + 2. - away(x, z, DEN)) / 7.);
+        let level = f64::from(self.plan.ring[1] - 1);
+        let mut y = level + (hill - level) * ease((away(x, z, [self.plan.ring[0], self.plan.ring[2]]) - 7.) / 7.);
+        y += (5. - y) * ease((DEN_WIDE + 2. - away(x, z, self.plan.den)) / 7.);
         // Level ground at the foot of the cliff.
-        let foot = ease((f64::from(CLIFF + 9 - x)) / 5.);
+        let foot = ease((f64::from(self.plan.cliff + 9 - x)) / 5.);
         y += (level - y) * foot;
         // The tunnels bring their own floor.
-        let (far, low) = way(x, z);
+        let (far, low) = self.plan.way(x, z);
         let out = ease((f64::from(x - 40).hypot(f64::from(z - 37)) - 31.) / 5.);
         y += (low - 1. - y) * out * ease((WAY_WIDE + 3. - far) / 3.);
-        let (_, low) = along(&GALLERY, x, z);
-        y + (low - 1. - y) * out * ease((GALLERY_WIDE + 3. - gallery(x, z)) / 3.)
-    }
-
-    /// The height of the step beside `z` on the stairs up the cliff.
-    fn step(z: i32) -> i32 {
-        RING[1] + (FOOT - z).div_euclid(2)
+        let (_, low) = along(&self.plan.gallery, x, z);
+        let out = if self.plan.original { out } else { 1. };
+        y + (low - 1. - y) * out * ease((GALLERY_WIDE + 3. - self.plan.gallery(x, z)) / 3.)
     }
 
     fn open(&self, [x, y, z]: At, floor: f64) -> bool {
@@ -333,19 +347,28 @@ impl Draft {
         if fy <= floor + 0.5 {
             return false;
         }
-        let stairs = (Self::step(FOOT - 18) - LEDGE..=3).contains(&(y - Self::step(z))) && (FOOT - 20..=FOOT + 2).contains(&z);
-        if stairs && y <= LEDGE + 3 && (CLIFF - 4..CLIFF + 4).contains(&x) {
-            return x >= CLIFF || y >= LEDGE;
+        let stairs = (self.plan.step(self.plan.foot - 18) - LEDGE..=3).contains(&(y - self.plan.step(z))) && (self.plan.foot - 20..=self.plan.foot + 2).contains(&z);
+        if stairs && y <= LEDGE + 3 && (self.plan.cliff - 4..self.plan.cliff + 4).contains(&x) {
+            return x >= self.plan.cliff || y >= LEDGE;
         }
-        if fx < f64::from(CLIFF) + n * 1.5 && y < LEDGE && (15..60).contains(&z) {
+        if !self.plan.original && (self.plan.foot - 22..=self.plan.foot + 3).contains(&z)
+            && (self.plan.cliff - 6..=self.plan.cliff + 5).contains(&x) && y < LEDGE + 4
+        {
+            return x >= self.plan.cliff || y >= LEDGE;
+        }
+        if fx < f64::from(self.plan.cliff) + n * 1.5 && y < LEDGE && (15..60).contains(&z) {
             return false;
         }
-        let hall = ((fx - 40.) / 36.).powi(2) + ((fy - 7.) / 29.).powi(2) + ((fz - 37.) / 34.).powi(2);
-        let (far, low) = way(x, z);
+        let hall = if self.plan.original {
+            ((fx - 40.) / 36.).powi(2) + ((fy - 7.) / 29.).powi(2) + ((fz - 37.) / 34.).powi(2)
+        } else {
+            self.plan.dome(fx, fz) + ((fy - 7.) / 29.).powi(2)
+        };
+        let (far, low) = self.plan.way(x, z);
         let part = 1. - (far / (WAY_WIDE + n * 2.2)).powi(2);
-        let (far, down) = along(&GALLERY, x, z);
+        let (far, down) = along(&self.plan.gallery, x, z);
         let blind = 1. - (far / (GALLERY_WIDE + n * 1.6)).powi(2);
-        let chamber = away(x, z, [CHAMBER[0], CHAMBER[2]]).hypot((fy - f64::from(CHAMBER[1])) * 1.1) / CHAMBER_WIDE;
+        let chamber = away(x, z, [self.plan.chamber[0], self.plan.chamber[2]]).hypot((fy - f64::from(self.plan.chamber[1])) * 1.1) / CHAMBER_WIDE;
         hall + n * 0.42 < 1.
             || part > 0. && fy < low + 1. + 5.5 * part.sqrt()
             || blind > 0. && fy < down + 0.8 + 3.6 * blind.sqrt()
@@ -384,7 +407,7 @@ impl Draft {
         if y < 26 && top {
             // Soils mix where they meet.
             let mix = self.noise.at(x, 5, z) - 0.5;
-            return if path(x, z) + (self.noise.wide([x, 3, z], [3., 1.], 8) - 0.5) * 2.2 + mix < 1.1 && y < LEDGE - 1 {
+            return if self.plan.path(x, z) + (self.noise.wide([x, 3, z], [3., 1.], 8) - 0.5) * 2.2 + mix < 1.1 && y < LEDGE - 1 {
                 if self.noise.at(x, 2, z) > 0.45 { Coarse } else { Rooted }
             } else if self.noise.wide(at, [5., 5.], 9) + mix * 0.14 > 0.76 {
                 Podzol
@@ -482,6 +505,47 @@ impl Draft {
     }
 
     fn giants(&mut self) {
+        let spots = if self.plan.original { self.original_giants() } else { self.spots() };
+        for (kind, x, z, tall, size) in spots {
+            self.giant(kind, x, z, tall, size);
+        }
+    }
+
+    fn spots(&self) -> Vec<(char, i32, i32, i32, f64)> {
+        let mut spots = Vec::new();
+        // Rejection sampling under the actual roof. Keep the route up
+        // the shelf, the ring and the dark gallery free of stems.
+        let mut kinds = ['r', 'i', 'b', 'k', 'g', 'i', 'g'].into_iter().cycle();
+        let wanted = 16 + (self.noise.at(0, 12, 73) * 7.) as usize;
+        for i in 0..1100 {
+            let roll = |n| self.noise.at(i, n, 73);
+            let x = 14 + (roll(0) * 56.) as i32;
+            let z = 4 + (roll(1) * 67.) as i32;
+            if x < self.plan.cliff + 9 || self.plan.path(x, z) < 3.
+                || away(x, z, [self.plan.ring[0], self.plan.ring[2]]) < 9.
+                || away(x, z, self.plan.den) < 11. || self.plan.gallery(x, z) < 8.
+                || spots.iter().any(|&(_, a, b, _, _)| away(x, z, [a, b]) < 8.) {
+                continue;
+            }
+            let Some(y) = self.ground(x, z, LEDGE) else { continue };
+            if !(y..y + 15).all(|h| self.hall.is([x, h, z], Air)) {
+                continue;
+            }
+            let kind = kinds.next().unwrap();
+            let (tall, size) = match kind {
+                'b' => (10, 5. + roll(3) * 2.),
+                'g' => (7, 3. + roll(3) * 1.4),
+                'i' => (14, 0.95 + roll(3) * 0.25),
+                _ => (10, 0.88 + roll(3) * 0.24),
+            };
+            spots.push((kind, x, z, tall + (5. * roll(2)) as i32, size));
+            if spots.len() == wanted { break; }
+        }
+        spots
+    }
+
+    /// Only for pieces of halls started before the procedural layout.
+    fn original_giants(&self) -> Vec<(char, i32, i32, i32, f64)> {
         let mut spots: Vec<(char, i32, i32, i32, f64)> = vec![
             ('r', 27, 42, 14, 1.12),
             ('k', 54, 47, 11, 1.),
@@ -510,55 +574,58 @@ impl Draft {
                 spots[j as usize] = (a.0, b.1, b.2, a.3, a.4);
             }
         }
-        for (i, (kind, x, z, tall, size)) in (0..).zip(spots) {
+        (0..).zip(spots).map(|(i, (kind, x, z, tall, size))| {
             let roll = |n: i32, k: i32| (self.noise.at(i, k, 72) * f64::from(2 * n + 1)) as i32 - n;
-            let (x, z, tall) = (x + roll(1, 0), z + roll(1, 1), tall + roll(1, 2));
-            let Some(y) = self.ground(x, z, LEDGE) else { continue };
-            let roof = (y..Y.end).find(|y| self.hall.rock([x, *y, z])).unwrap_or(Y.end);
-            // How far the hat reaches above the stem.
-            let above = match kind {
-                'r' => 4,
-                'k' => 0,
-                'g' => 5,
-                _ => 3,
-            };
-            let tall = tall.min(roof - y - above - 2);
-            if tall < 5 {
-                continue;
+            (kind, x + roll(1, 0), z + roll(1, 1), tall + roll(1, 2), size)
+        }).collect()
+    }
+
+    fn giant(&mut self, kind: char, x: i32, z: i32, tall: i32, size: f64) {
+        let Some(y) = self.ground(x, z, LEDGE) else { return };
+        let roof = (y..Y.end).find(|y| self.hall.rock([x, *y, z])).unwrap_or(Y.end);
+        // How far the hat reaches above the stem.
+        let above = match kind {
+            'r' => 4,
+            'k' => 0,
+            'g' => 5,
+            _ => 3,
+        };
+        let tall = tall.min(roof - y - above - 2);
+        if tall < 5 {
+            return;
+        }
+        match kind {
+            'r' => {
+                self.stem([x, y, z], tall, i32::from(size > 1.));
+                let rows = [5.4, 5.8, 5.4, 4.5, 3.].map(|r| r * size);
+                // The lowest row is a rim with skin all around, and gills close the hat above it.
+                self.dome([x, y + tall - 2, z], &rows, |row| if row == 0 { |_| Red(15) } else { Red });
+                self.gills([x, y + tall - 1, z], rows[1] - 0.8, RedGills);
             }
-            match kind {
-                'r' => {
-                    self.stem([x, y, z], tall, i32::from(size > 1.));
-                    let rows = [5.4, 5.8, 5.4, 4.5, 3.].map(|r| r * size);
-                    // The lowest row is a rim with skin all around, and gills close the hat above it.
-                    self.dome([x, y + tall - 2, z], &rows, |row| if row == 0 { |_| Red(15) } else { Red });
-                    self.gills([x, y + tall - 1, z], rows[1] - 0.8, RedGills);
-                }
-                'b' => {
-                    self.stem([x, y, z], tall, i32::from(size > 6.));
-                    self.dome([x, y + tall, z], &[size, size - 1.6], |_| Brown);
-                    // Its edge hangs down here and there.
-                    let wide = size.ceil() as i32;
-                    for (a, b) in (-wide..=wide).flat_map(|a| (-wide..=wide).map(move |b| (a, b))) {
-                        let far = f64::from(a).hypot(f64::from(b));
-                        if far <= size + 0.2 && far > size - 1. && self.noise.at(x + a, 1, z + b) > 0.45 {
-                            self.skin([x + a, y + tall - 1, z + b], [x, z], |_| Brown(15));
-                        }
+            'b' => {
+                self.stem([x, y, z], tall, i32::from(size > 6.));
+                self.dome([x, y + tall, z], &[size, size - 1.6], |_| Brown);
+                // Its edge hangs down here and there.
+                let wide = size.ceil() as i32;
+                for (a, b) in (-wide..=wide).flat_map(|a| (-wide..=wide).map(move |b| (a, b))) {
+                    let far = f64::from(a).hypot(f64::from(b));
+                    if far <= size + 0.2 && far > size - 1. && self.noise.at(x + a, 1, z + b) > 0.45 {
+                        self.skin([x + a, y + tall - 1, z + b], [x, z], |_| Brown(15));
                     }
-                    self.gills([x, y + tall - 1, z], size - 1., BrownGills);
                 }
-                'i' => {
-                    self.stem([x, y, z], tall, 0);
-                    let bell = [3.6, 3.2, 3., 3., 2.8, 2.5, 2., 1.2].map(|r| r * size);
-                    self.dome([x, y + tall - 7, z], &bell, |row| if row == 0 { |bits| Hem(bits, Way::X) } else { |_| Inkcap });
-                    self.gills([x, y + tall - 6, z], bell[1] - 0.8, |way| Hem(0, way));
-                }
-                'k' => self.funnel([x, y, z], size),
-                _ => {
-                    self.stem([x, y, z], tall, 0);
-                    self.dome([x, y + tall, z], &[size, size - 0.2, size - 1.2, size - 2.6], |_| |_| Lamp);
-                    self.gills([x, y + tall, z], size - 0.7, |way| Gills(false, way));
-                }
+                self.gills([x, y + tall - 1, z], size - 1., BrownGills);
+            }
+            'i' => {
+                self.stem([x, y, z], tall, 0);
+                let bell = [3.6, 3.2, 3., 3., 2.8, 2.5, 2., 1.2].map(|r| r * size);
+                self.dome([x, y + tall - 7, z], &bell, |row| if row == 0 { |bits| Hem(bits, Way::X) } else { |_| Inkcap });
+                self.gills([x, y + tall - 6, z], bell[1] - 0.8, |way| Hem(0, way));
+            }
+            'k' => self.funnel([x, y, z], size),
+            _ => {
+                self.stem([x, y, z], tall, 0);
+                self.dome([x, y + tall, z], &[size, size - 0.2, size - 1.2, size - 2.6], |_| |_| Lamp);
+                self.gills([x, y + tall, z], size - 0.7, |way| Gills(false, way));
             }
         }
     }
@@ -609,7 +676,7 @@ impl Draft {
     }
     /// One of every kind, over and over, around a light to dance at.
     fn ring(&mut self) {
-        let [cx, y, cz] = RING;
+        let [cx, y, cz] = self.plan.ring;
         let mut last = None;
         let mut kinds = Small::ALL.into_iter().cycle();
         for i in 0..28 {
@@ -622,11 +689,11 @@ impl Draft {
             self.sow(at, kinds.next().unwrap());
         }
         self.hall.set([cx, y - 1, cz], Mycelium);
-        self.sow(RING, Small::Glowcaps);
+        self.sow(self.plan.ring, Small::Glowcaps);
     }
     fn plants(&mut self) {
         for (x, z) in Z.flat_map(|z| X.map(move |x| (x, z))) {
-            if away(x, z, [RING[0], RING[2]]) < RING_WIDE + 1.2 || path(x, z) < 1.8 || away(x, z, DEN) < 9. || gallery(x, z) < 5. {
+            if away(x, z, [self.plan.ring[0], self.plan.ring[2]]) < RING_WIDE + 1.2 || self.plan.path(x, z) < 1.8 || away(x, z, self.plan.den) < 9. || self.plan.gallery(x, z) < 5. {
                 continue;
             }
             let Some(y) = self.ground(x, z, 26) else { continue };
@@ -701,7 +768,7 @@ impl Draft {
                 continue;
             }
             // The gallery is full of it from end to end.
-            let far = away(x, z, DEN).hypot(f64::from(y - 6) * 0.9).min(gallery(x, z).max(0.) * 0.9);
+            let far = away(x, z, self.plan.den).hypot(f64::from(y - 6) * 0.9).min(self.plan.gallery(x, z).max(0.) * 0.9);
             let far = far + (self.noise.wide(at, [3., 3.], 12) - 0.5) * 8.;
             let depth = 1.5 - far / 8.5 - f64::from(self.lit(at)) * 0.07;
             if depth < 0.12 + self.noise.at(x, y, z) * 0.12 {
@@ -768,8 +835,8 @@ impl Draft {
 
     fn walls(&mut self) {
         // The stairs up the cliff: each step is a jump away from the last.
-        for z in (FOOT - 18..=FOOT).step_by(2) {
-            self.hall.set([CLIFF, Self::step(z), z], Wall(Wall::BigShelf, EAST));
+        for z in (self.plan.foot - 18..=self.plan.foot).step_by(2) {
+            self.hall.set([self.plan.cliff, self.plan.step(z), z], Wall(Wall::BigShelf, EAST));
         }
         for (x, y, z) in Z.flat_map(|z| X.flat_map(move |x| (7..32).map(move |y| (x, y, z)))) {
             let at = [x, y, z];
@@ -777,11 +844,11 @@ impl Draft {
                 continue;
             }
             // Nothing in the way of whoever climbs the stairs.
-            let stairs = x < CLIFF + 2 && (FOOT - 20..=FOOT + 1).contains(&z) && (-1..5).contains(&(y - Self::step(z)));
+            let stairs = x < self.plan.cliff + 2 && (self.plan.foot - 20..=self.plan.foot + 1).contains(&z) && (-1..5).contains(&(y - self.plan.step(z)));
             if stairs {
                 continue;
             }
-            let den = away(x, z, DEN) < 13. && y < 14 || gallery(x, z) < 6.;
+            let den = away(x, z, self.plan.den) < 13. && y < 14 || self.plan.gallery(x, z) < 6.;
             let zone = self.noise.wide(at, [5., 4.], 30);
             for side in 0..4_u8 {
                 let n = self.noise.at(x * 3 + i32::from(side), y, z * 3);
@@ -829,7 +896,7 @@ mod tests {
         })
     });
     fn light(hall: &Layout) -> Draft {
-        let mut draft = Draft { noise: Noise(0), hall: Layout(hall.0.clone()), light: Vec::new() };
+        let mut draft = Draft { plan: Plan::new(0, Version::Current), noise: Noise(0), hall: Layout(hall.0.clone()), light: Vec::new() };
         draft.shine();
         draft
     }
@@ -857,6 +924,21 @@ mod tests {
     fn the_same_seed_draws_the_same_hall() {
         assert!(Layout::new(7).0 == Layout::new(7).0);
         assert!(Layout::new(7).0 != Layout::new(8).0);
+    }
+
+    #[test]
+    fn ring_cliff_mold_galleries_and_groves_move_independently() {
+        let mut routes = HashSet::new();
+        let mut signs = HashSet::new();
+        let mut stems = HashSet::new();
+        for (seed, hall) in HALLS.iter() {
+            let plan = Plan::new(*seed, Version::Current);
+            assert!(hall.is(plan.ring, Small(Small::Glowcaps)));
+            routes.insert(plan.ways.len());
+            signs.insert((plan.ring, plan.cliff, plan.den, plan.chamber));
+            stems.insert(all().filter(|p| hall.is(*p, Stem)).map(|[x, _, z]| [x, z]).collect::<Vec<_>>());
+        }
+        assert!(routes.len() > 2 && signs.len() == HALLS.len() && stems.len() == HALLS.len());
     }
 
     #[test]
@@ -891,12 +973,13 @@ mod tests {
     #[test]
     fn you_can_walk_everywhere() {
         for (seed, hall) in HALLS.iter() {
-            let seen = walk(hall, [RING[0] + 1, RING[1], RING[2]]);
+            let plan = Plan::new(*seed, Version::Current);
+            let seen = walk(hall, [plan.ring[0] + 1, plan.ring[1], plan.ring[2]]);
             let near = |x: i32, z: i32, far: f64| seen.iter().any(|at| away(at[0], at[2], [x, z]) < far);
-            assert!(near(DEN[0], DEN[1], 3.), "{seed}: no way to the den");
-            assert!(near(CLIFF + 1, FOOT, 2.), "{seed}: no way to the stairs");
-            assert!(near(CHAMBER[0], CHAMBER[2], 2.), "{seed}: no way to the chamber");
-            for points in WAYS {
+            assert!(near(plan.den[0], plan.den[1], 3.), "{seed}: no way to the den");
+            assert!(near(plan.cliff + 1, plan.foot, 2.), "{seed}: no way to the stairs");
+            assert!(near(plan.chamber[0], plan.chamber[2], 2.), "{seed}: no way to the chamber");
+            for points in plan.ways {
                 let [x, z, _] = points[points.len() - 1].map(|v| v as i32);
                 assert!(near(x, z, 5.), "{seed}: no way out at {x}, {z}");
             }
@@ -906,14 +989,15 @@ mod tests {
     #[test]
     fn the_stairs_lead_up_the_cliff() {
         for (seed, hall) in HALLS.iter() {
-            let steps: Vec<_> = (FOOT - 18..=FOOT).rev().step_by(2).map(|z| [CLIFF, Draft::step(z), z]).collect();
-            assert_eq!((steps[0][1], steps[9][1]), (RING[1], LEDGE - 1));
+            let plan = Plan::new(*seed, Version::Current);
+            let steps: Vec<_> = (plan.foot - 18..=plan.foot).rev().step_by(2).map(|z| [plan.cliff, plan.step(z), z]).collect();
+            assert_eq!((steps[0][1], steps[9][1]), (plan.ring[1], LEDGE - 1));
             for [x, y, z] in steps {
                 assert!(hall.is([x, y, z], Wall(Wall::BigShelf, EAST)), "{seed}: {y}");
                 assert!((1..4).all(|up| hall.is([x, y + up, z], Air)), "{seed}: no room over {y}");
                 assert!((1..3).all(|up| hall.is([x, y + up, z - 1], Air)), "{seed}: {y}");
             }
-            let top = [CLIFF - 1, LEDGE, FOOT - 18];
+            let top = [plan.cliff - 1, LEDGE, plan.foot - 18];
             assert!(hall.tile(top).is_some_and(|t| !t.solid()) && hall.rock([top[0], LEDGE - 1, top[2]]), "{seed}");
             assert!(walk(hall, top).len() > 25, "{seed}: a small ledge");
         }
@@ -922,6 +1006,7 @@ mod tests {
     #[test]
     fn mold_keeps_to_the_dark() {
         for (seed, hall) in HALLS.iter() {
+            let plan = Plan::new(*seed, Version::Current);
             let draft = light(hall);
             let mut ages = [0; 3];
             for at in all() {
@@ -934,7 +1019,7 @@ mod tests {
             }
             assert!(ages.iter().all(|n| *n > 25), "{seed}: {ages:?}");
             // Nobody walks through the gallery without a step on mold.
-            for points in GALLERY[1..].windows(2) {
+            for points in plan.gallery[1..].windows(2) {
                 let [x, z] = [0, 1].map(|i| ((points[0][i] + points[1][i]) / 2.) as i32);
                 let across = (-4..=4).flat_map(|a| (-4..=4).map(move |b| [x + a, z + b]));
                 let floor = |[x, z]: [i32; 2]| (2..9).find(|y| draft.hall.tile([x, *y, z]).is_some_and(|t| !t.solid())).map(|y| [x, y, z]);
@@ -945,7 +1030,7 @@ mod tests {
             }
             for i in 0..16 {
                 let a = f64::from(i) / 8. * std::f64::consts::PI;
-                let at = [RING[0] + (a.cos() * 3.).round() as i32, RING[1], RING[2] + (a.sin() * 3.).round() as i32];
+                let at = [plan.ring[0] + (a.cos() * 3.).round() as i32, plan.ring[1], plan.ring[2] + (a.sin() * 3.).round() as i32];
                 assert!(draft.lit(at) > DIM, "{seed}: the ring is dark at {at:?}");
             }
         }

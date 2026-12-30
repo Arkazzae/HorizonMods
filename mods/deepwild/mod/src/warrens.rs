@@ -15,9 +15,10 @@ use crate::{
     Pos,
     ground::{Old, old},
 };
-use layout::{Axis, CRACK, Layout, ROOMS, Tile};
+use layout::{Axis, CRACK, Layout, Tile};
 use mod_api::*;
-use place::{Drawn, Place, shared};
+use place::{Place, shared};
+use crate::place::{Drawn, Version};
 use std::{
     collections::{BTreeMap, HashMap},
     ops::RangeInclusive,
@@ -101,9 +102,9 @@ fn block(tile: Tile) -> State {
 }
 
 /// A nest covers some fifty chunks, which are placed one by one on several threads.
-fn layout(seed: i64) -> Arc<Layout> {
-    static DRAWN: Drawn<Layout> = Drawn::new();
-    DRAWN.get(seed, Layout::new)
+fn layout(seed: i64, version: Version) -> Arc<Layout> {
+    static DRAWN: Drawn<Arc<Layout>> = Drawn::new();
+    DRAWN.for_version(seed, version).get_or_init(|| Arc::new(Layout::build(seed as u64, version))).clone()
 }
 
 struct Warrens(Keys);
@@ -111,7 +112,7 @@ struct Warrens(Keys);
 impl StructureType for Warrens {
     fn find_generation_point(&self, context: &mut dyn GenerationContext) -> Option<FoundStructure> {
         let place = search(context)?;
-        let boxes = place.boxes(layout(place.seed).outline());
+        let boxes = place.boxes(layout(place.seed, place.version).outline());
         let piece = |bounds| Arc::new(Piece { place, bounds, keys: self.0.clone() }) as _;
         Some(FoundStructure {
             position: place.world(CRACK),
@@ -139,7 +140,7 @@ pub fn columns(context: &mut dyn GenerationContext, start: [i32; 2], seed: i64, 
         let [[x, low, z], [_, high, _]] = [low, high].map(|y| place.world([x, y, z]));
         ([x, z], [low, high])
     };
-    Some(layout(place.seed).outline().into_iter().map(world).collect())
+    Some(layout(place.seed, place.version).outline().into_iter().map(world).collect())
 }
 fn search_from(
     context: &mut dyn GenerationContext,
@@ -148,13 +149,14 @@ fn search_from(
     turn: i32,
     right: fn(&mut dyn GenerationContext, Pos) -> bool,
 ) -> Option<Place> {
+    let rooms = layout::chambers(seed as u64);
     let near = [0, -12, 12, -24, 24];
     let spots = near.into_iter().flat_map(|x| near.map(|z| [start[0] * 16 + 8 + x, start[1] * 16 + 8 + z]));
     spots.into_iter().find_map(|[x, z]| {
         let y = cave(&context.noise_column(x, z), context.min_y())?;
         (0..8).map(|i| ((turn + i) % 8) as u8).find_map(|turn| {
             let place = Place::around(CRACK, [x, y, z], seed, turn);
-            let fits = ROOMS.iter().all(|room| right(context, place.world(room.at)));
+            let fits = rooms.iter().all(|&at| right(context, place.world(at)));
             fits.then_some(place)
         })
     })
@@ -217,7 +219,7 @@ impl StructurePiece for Piece {
     }
 
     fn post_process(&self, context: &mut dyn PieceContext) -> Result<(), StructureError> {
-        let layout = layout(self.place.seed);
+        let layout = layout(self.place.seed, self.place.version);
         let (mut states, mut olds) = (HashMap::new(), HashMap::new());
         let [xs, ys, zs] = shared(context.chunk_box(), self.bounds);
         for x in xs {
@@ -275,7 +277,7 @@ mod tests {
 
     #[test]
     fn a_nest_stays_near_its_start_and_above_the_bottom_of_the_world() {
-        let outline = layout(5).outline();
+        let outline = layout(5, Version::Current).outline();
         for turn in 0..8 {
             for corner in [-16, 32] {
                 let place = Place::around(CRACK, [corner, -64 + DEPTH.start(), corner], 5, turn);

@@ -13,29 +13,17 @@ use crate::{
     mobs::Point,
     place::{Drawn, Place, Site},
 };
-use layout::{Layout, RING, SIDES, Small, Tile, UP, Wall, Way};
+use layout::{Layout, SIDES, Small, Tile, UP, Wall, Way};
 use mod_api::*;
 use std::sync::Mutex;
 
 pub const ID: &str = "deepwild:mushroom_halls";
-/// Points that should all lie under the forest.
-const PROBES: [Pos; 9] = [
-    [40, 10, 37],
-    [16, 21, 37],
-    [63, 6, 33],
-    [40, 24, 14],
-    [40, 12, 64],
-    [60, 12, 54],
-    [22, 12, 18],
-    [40, 30, 37],
-    [44, 14, 72],
-];
 /// Rock that has to stay between the hall and the open sky.
 const COVER: i32 = 6;
 const COMPASS: [&str; 4] = ["north", "east", "south", "west"];
 
 /// The halls of the chunks that have been loaded, for the Caplings.
-static FOUND: Mutex<Vec<Place>> = Mutex::new(Vec::new());
+static FOUND: Mutex<Vec<Pos>> = Mutex::new(Vec::new());
 
 pub fn register(r: &mut dyn Registrar) {
     fungi::register(r);
@@ -48,10 +36,11 @@ pub fn mend(h: &mut dyn ServerHost, l: LevelRef, piece: &Compound, part: [Pos; 2
 }
 pub fn found(pieces: &[Compound]) {
     let mut found = FOUND.lock().unwrap();
-    if let Some(place) = pieces.first().and_then(Place::read)
-        && !found.contains(&place)
-    {
-        found.push(place);
+    let Some(piece) = pieces.first() else { return };
+    let Some(place) = Place::read(piece) else { return };
+    let ring = place.world(layout::ring(place.seed as u64, crate::place::Version::read(piece)));
+    if !found.contains(&ring) {
+        found.push(ring);
     }
 }
 pub fn clear() {
@@ -60,7 +49,7 @@ pub fn clear() {
 /// The middle of the closest fairy ring.
 pub fn ring(from: Point) -> Option<Point> {
     let far = |a: &Point| crate::mobs::distance(*a, from);
-    let rings = FOUND.lock().unwrap().iter().map(|place| place.world(RING)).collect::<Vec<_>>();
+    let rings = FOUND.lock().unwrap().clone();
     let middles = rings.into_iter().map(|[x, y, z]| [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]);
     middles.min_by(|a, b| far(a).total_cmp(&far(b)))
 }
@@ -94,9 +83,12 @@ fn runs(place: Place, way: Way) -> Property {
 impl Cave for Layout {
     type Tile = Tile;
     const SITE: Site =
-        Site { middle: [40, 12, 37], probes: &PROBES, enough: 6, top: layout::Y.end + COVER, any_height: true };
+        Site { middle: [40, 12, 37], probes: layout::probes, enough: 6, top: layout::Y.end + COVER, any_height: true };
     fn draw(seed: u64) -> Self {
         Self::new(seed)
+    }
+    fn original(seed: u64) -> Self {
+        Self::build(seed, crate::place::Version::Original)
     }
     fn drawn() -> &'static Drawn<Self> {
         static DRAWN: Drawn<Layout> = Drawn::new();
@@ -199,7 +191,7 @@ mod tests {
     #[test]
     fn probes_lie_in_the_open() {
         let layout = Layout::new(5);
-        for pos in PROBES {
+        for pos in layout::probes(5) {
             assert!(layout.tile(pos).is_some_and(|t| !t.rock()), "{pos:?}");
         }
     }

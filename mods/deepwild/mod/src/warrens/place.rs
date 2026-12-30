@@ -1,15 +1,15 @@
 //! Where a nest stands, how it is turned and what it looks like.
-use crate::Pos;
+use crate::{Pos, place::Version};
 use mod_api::*;
 use std::{
     collections::BTreeMap,
     ops::RangeInclusive,
-    sync::{Arc, Mutex, OnceLock},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
     pub seed: i64,
+    pub version: Version,
     pub origin: Pos,
     /// Bits: swap x and z, mirror x, mirror z.
     pub turn: u8,
@@ -20,6 +20,7 @@ impl Place {
     pub fn around(local: Pos, pos: Pos, seed: i64, turn: u8) -> Self {
         let place = Self {
             seed,
+            version: Version::Current,
             origin: [0; 3],
             turn,
         };
@@ -71,6 +72,7 @@ impl Place {
     }
 
     pub fn save(self, tag: &mut Compound) {
+        self.version.save(tag);
         tag.insert("Seed".into(), Tag::Long(self.seed));
         tag.insert("Origin".into(), Tag::IntArray(self.origin.to_vec()));
         tag.insert("Turn".into(), Tag::Byte(self.turn as i8));
@@ -85,6 +87,7 @@ impl Place {
         };
         Some(Self {
             seed: *seed,
+            version: Version::read(tag),
             origin: origin.as_slice().try_into().ok()?,
             turn: *turn as u8,
         })
@@ -107,31 +110,6 @@ impl Place {
 /// The blocks that lie in both boxes.
 pub fn shared(a: BoundingBox, b: BoundingBox) -> [RangeInclusive<i32>; 3] {
     std::array::from_fn(|i| a.min[i].max(b.min[i])..=a.max[i].min(b.max[i]))
-}
-
-/// The last few layouts. A structure is placed chunk by chunk, on several threads.
-pub struct Drawn<L>(Mutex<Vec<(i64, Arc<OnceLock<Arc<L>>>)>>);
-
-impl<L> Drawn<L> {
-    pub const fn new() -> Self {
-        Self(Mutex::new(Vec::new()))
-    }
-    pub fn get(&self, seed: i64, draw: impl FnOnce(u64) -> L) -> Arc<L> {
-        let slot = {
-            let mut kept = self.0.lock().unwrap();
-            if let Some(at) = kept.iter().position(|(s, _)| *s == seed) {
-                kept[at].1.clone()
-            } else {
-                if kept.len() == 4 {
-                    kept.remove(0);
-                }
-                let slot = Arc::<OnceLock<_>>::default();
-                kept.push((seed, slot.clone()));
-                slot
-            }
-        };
-        slot.get_or_init(|| Arc::new(draw(seed as u64))).clone()
-    }
 }
 
 #[cfg(test)]

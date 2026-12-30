@@ -4,12 +4,16 @@ use super::*;
 use std::collections::BTreeMap;
 
 mod clefts;
+mod vaults;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Heart,
     Rift,
     Garden,
+    Lake,
+    Glacier,
+    Chasm,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -31,6 +35,7 @@ enum Part {
     HeartBud,
     Cocoon,
     Water,
+    IceSheet,
 }
 use Part::*;
 
@@ -82,10 +87,14 @@ fn span(kind: Kind, x: i32, z: i32, r2: i32, noise: i32) -> (i32, i32) {
             let terrace = (z + 1 + x.abs() + noise % 2).div_euclid(2).clamp(0, 4);
             (terrace - 1, 8 + terrace / 2 - r2 / 7 - noise % 2)
         }
+        Kind::Lake | Kind::Glacier | Kind::Chasm => unreachable!(),
     }
 }
 
 fn chamber(kind: Kind, seed: u32) -> Plan {
+    if matches!(kind, Kind::Lake | Kind::Glacier | Kind::Chasm) {
+        return vaults::draw(kind, seed);
+    }
     let mut plan = Plan::new();
     for x in -6_i32..=6 {
         for z in -5_i32..=6 {
@@ -139,6 +148,7 @@ fn chamber(kind: Kind, seed: u32) -> Plan {
         Kind::Heart => heart(&mut plan, seed),
         Kind::Rift => crossing(&mut plan),
         Kind::Garden => garden(&mut plan),
+        Kind::Lake | Kind::Glacier | Kind::Chasm => unreachable!(),
     }
     // A real two-layer cap gives the existing echo probe a solid backing
     // followed by a hollow. The two open locations have a walk-in entrance.
@@ -166,7 +176,7 @@ fn finish(plan: &mut Plan) {
     let mut rim = Vec::new();
     let mut unsupported = Vec::new();
     for (&p, &part) in plan.iter() {
-        if part != Air && !part.attached() {
+        if !matches!(part, Air | Water) && !part.attached() {
             continue;
         }
         for axis in SIDES.into_iter().chain([UP, [0, -1, 0]]) {
@@ -485,6 +495,7 @@ impl Halls {
             (Fan, r.block_key(crate::flora::FAN)),
             (HeartBud, r.block_key(crate::flora::HEART)),
             (Water, r.block_key("minecraft:water")),
+            (IceSheet, r.block_key("minecraft:ice")),
             (Lamp, r.block_key("deepwild:ice_crystal_lamp")),
             (Crystal, crystal),
             (Pendant, crystal),
@@ -509,6 +520,9 @@ impl FeatureType for Halls {
             0 | 3 | 6 => Some(Kind::Heart),
             1 | 4 => Some(Kind::Rift),
             2 => Some(Kind::Garden),
+            5 => Some(Kind::Lake),
+            7 => Some(Kind::Glacier),
+            8 | 9 => Some(Kind::Chasm),
             _ => None,
         };
         let mut site = Cave {

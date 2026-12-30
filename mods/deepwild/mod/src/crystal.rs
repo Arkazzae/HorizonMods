@@ -1,6 +1,7 @@
 //! Crystal Caves: a hall under dripstone caves where trees of crystal hang from the roof over a lake. A shaft lets the sun
 //! in at noon. `room` draws trees, `layout` the whole hall from a seed, and `saplings` grows trees of the player.
 mod layout;
+mod plan;
 mod room;
 mod saplings;
 
@@ -14,18 +15,6 @@ use mod_api::*;
 use room::{Axis, Growth, Hue, Tile};
 
 pub const ID: &str = "deepwild:crystal_caves";
-/// Points that should all lie in dripstone caves.
-const PROBES: [Pos; 9] = [
-    [70, 24, 66],
-    [30, 20, 66],
-    [110, 20, 66],
-    [70, 20, 26],
-    [70, 20, 106],
-    [58, 14, 144],
-    [40, 34, 40],
-    [100, 34, 90],
-    [70, 40, 66],
-];
 /// Rock that has to stay between the hall and the open sky.
 const COVER: i32 = 6;
 /// The hall ends here, the rest is shaft.
@@ -86,12 +75,15 @@ fn axis(place: Place, axis: Axis) -> &'static str {
 impl Cave for Layout {
     type Tile = Tile;
     const SITE: Site =
-        Site { middle: layout::MIDDLE, probes: &PROBES, enough: 5, top: ROOF + COVER, any_height: true };
+        Site { middle: layout::MIDDLE, probes: plan::probes, enough: 5, top: ROOF + COVER, any_height: true };
     const INSIDE: i32 = ROOF;
     const SPILLED: &[&str] = &["minecraft:dripstone_block", "minecraft:pointed_dripstone"];
 
     fn draw(seed: u64) -> Self {
         Self::new(seed)
+    }
+    fn original(seed: u64) -> Self {
+        Self::build(seed, crate::place::Version::Original)
     }
     fn drawn() -> &'static Drawn<Self> {
         static DRAWN: Drawn<Layout> = Drawn::new();

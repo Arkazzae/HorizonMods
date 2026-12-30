@@ -12,7 +12,7 @@ pub struct Site {
     /// The middle of the cave.
     pub middle: Pos,
     /// Points that should all lie in the right biome, and how many have to.
-    pub probes: &'static [Pos],
+    pub probes: fn(u64) -> Vec<Pos>,
     pub enough: usize,
     /// The lowest rock that has to stay between the cave and the open sky.
     pub top: i32,
@@ -75,6 +75,7 @@ impl Place {
     ) -> Option<Self> {
         let chunk = context.chunk();
         let seed = context.random().next_long();
+        let probes = (site.probes)(seed as u64);
         let mut known = HashMap::<Pos, bool>::new();
         let mut right = |context: &mut dyn GenerationContext, pos: Pos| {
             let cell = pos.map(|n| n >> 3);
@@ -92,7 +93,7 @@ impl Place {
                 }
                 for turn in 0..8 {
                     let place = Self::around(middle, site.middle, seed, turn ^ (seed & 7) as u8);
-                    let score = site.probes.iter().filter(|p| right(context, place.world(**p))).count();
+                    let score = probes.iter().filter(|p| right(context, place.world(**p))).count();
                     if score >= site.enough {
                         let luck = if site.any_height { mix([y, dx, dz]) ^ seed as u32 } else { 0 };
                         found.push((score, luck.wrapping_mul(0x9E37_79B9), place));
@@ -104,7 +105,7 @@ impl Place {
         found.into_iter().map(|(.., place)| place).take(12).find(|place| {
             let [x, y, z] = place.world(site.middle);
             context.column_has_valid_biome(x, z, y, y)
-                && site.probes.iter().all(|probe| {
+                && probes.iter().all(|probe| {
                     let [x, _, z] = place.world(*probe);
                     context.base_height(x, z, HeightmapType::OceanFloorWg) > place.origin[1] + site.top
                 })
@@ -124,22 +125,68 @@ pub fn deep(pos: Pos) -> bool {
     pos[1] < (mix(pos).wrapping_mul(0x85eb_ca6b) >> 29) as i32 + 1
 }
 
+/// A start can be saved before every chunk has been visited. Unmarked pieces
+/// must keep the original drawing, including during repairs to spilled veins.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Version {
+    Original,
+    Current,
+}
+
+impl Version {
+    pub fn read(tag: &Compound) -> Self {
+        match tag.get(&"DeepwildLayout".into()) {
+            Some(Tag::Byte(1)) => Self::Current,
+            _ => Self::Original,
+        }
+    }
+
+    pub fn save(self, tag: &mut Compound) {
+        if self == Self::Current {
+            tag.insert("DeepwildLayout".into(), Tag::Byte(1));
+        }
+    }
+}
+
+/// A separate SplitMix64 stream for the plan, independent of decoration
+/// order, chunk order and the game's random source after choosing a site.
+pub struct Dice(pub u64);
+
+impl Dice {
+    pub fn unit(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut v = self.0;
+        v = (v ^ (v >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        v = (v ^ (v >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        f64::from(((v ^ (v >> 31)) >> 32) as u32) / 4294967296.
+    }
+
+    /// Inclusive at both ends.
+    pub fn roll(&mut self, low: i32, high: i32) -> i32 {
+        low + (self.unit() * f64::from(high - low + 1)) as i32
+    }
+}
+
 /// The drawings of the last few caves. One covers up to seventy chunks, which are placed one by one on several threads.
-pub struct Drawn<T>(Mutex<Vec<(i64, Arc<OnceLock<T>>)>>);
+pub struct Drawn<T>(Mutex<Vec<((i64, Version), Arc<OnceLock<T>>)>>);
 
 impl<T> Drawn<T> {
     pub const fn new() -> Self {
         Self(Mutex::new(Vec::new()))
     }
     pub fn get(&self, seed: i64) -> Arc<OnceLock<T>> {
+        self.for_version(seed, Version::Current)
+    }
+    pub fn for_version(&self, seed: i64, version: Version) -> Arc<OnceLock<T>> {
+        let key = (seed, version);
         let mut kept = self.0.lock().unwrap();
-        if let Some(at) = kept.iter().position(|(s, _)| *s == seed) {
+        if let Some(at) = kept.iter().position(|(s, _)| *s == key) {
             return kept[at].1.clone();
         }
         if kept.len() == 4 {
             kept.remove(0);
         }
-        kept.push((seed, Arc::default()));
+        kept.push((key, Arc::default()));
         kept[kept.len() - 1].1.clone()
     }
 }
@@ -147,6 +194,21 @@ impl<T> Drawn<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_pieces_keep_their_own_drawing_after_a_resave() {
+        let cache = Drawn::new();
+        let mut tag = Compound::new();
+        let original = Version::read(&tag);
+        original.save(&mut tag);
+        assert_eq!(Version::read(&tag), Version::Original);
+        let saved = cache.for_version(42, original);
+        saved.set(1).unwrap();
+        Version::Current.save(&mut tag);
+        assert_eq!(Version::read(&tag), Version::Current);
+        cache.get(42).set(2).unwrap();
+        assert_eq!(cache.for_version(42, original).get(), Some(&1));
+    }
 
     #[test]
     fn stone_mixes_into_deepslate() {

@@ -5,13 +5,16 @@ mod bath;
 mod geyser;
 mod layout;
 mod plants;
+mod plan;
 mod steam;
 
 use crate::{
     Pos,
     ground::{Old, old},
 };
-use layout::{EXIT, Heat, Layout, Part, RISE, SIDES, SPRING, Tile};
+use crate::place::Version;
+use plan::Plan;
+use layout::{Heat, Layout, Part, RISE, SIDES, SPRING, Tile};
 use mod_api::*;
 use std::{
     collections::{BTreeMap, HashMap},
@@ -85,6 +88,7 @@ fn block(tile: Tile) -> State {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Place {
     seed: i64,
+    version: Version,
     origin: Pos,
     /// Bits: swap x and z, mirror x, mirror z.
     turn: u8,
@@ -109,7 +113,7 @@ impl Place {
         [x, y, z]
     }
     fn layout(self) -> Layout {
-        Layout::new(self.seed as u64, self.rise, self.exit)
+        Layout::build(self.seed as u64, self.rise, self.exit, self.version)
     }
 }
 
@@ -179,7 +183,7 @@ impl StructureType for Springs {
             return Err(StructureError("the place of a hot spring is out of range".into()));
         }
         Ok(Arc::new(Piece {
-            place: Place { seed: *seed, origin: [x, y, z], turn: turn as u8, rise, exit },
+            place: Place { version: Version::read(tag), seed: *seed, origin: [x, y, z], turn: turn as u8, rise, exit },
             bounds: BoundingBox::new([a, b, c], [d, e, f]),
             outside: tag.get(&OUTSIDE.into()).is_some(),
             keys: self.0.clone(),
@@ -191,6 +195,7 @@ impl StructureType for Springs {
 fn search(context: &mut dyn GenerationContext) -> Option<Place> {
     let chunk = context.chunk();
     let seed = context.random().next_long();
+    let plan = Plan::new(seed as u64, Version::Current);
     let depth = DEPTH.start + context.random().next_int_bound(DEPTH.end - DEPTH.start);
     let turn = context.random().next_int_bound(8);
     let middle = [chunk.x * 16 + 8, chunk.z * 16 + 8];
@@ -199,7 +204,7 @@ fn search(context: &mut dyn GenerationContext) -> Option<Place> {
         return None;
     }
     (0..8).map(|i| ((turn + i) % 8) as u8).find_map(|turn| {
-        let mut place = Place { seed, origin: [0, ground - depth, 0], turn, rise: depth, exit: depth };
+        let mut place = Place { version: Version::Current, seed, origin: [0, ground - depth, 0], turn, rise: depth, exit: depth };
         let [x, z] = place.flat(SPRING);
         place.origin = [middle[0] - x, ground - depth, middle[1] - z];
         if place.origin[1] < context.min_y() + 6 {
@@ -209,11 +214,11 @@ fn search(context: &mut dyn GenerationContext) -> Option<Place> {
             let [x, _, z] = place.world([x, 0, z]);
             [x, z]
         };
-        let exit = dry(context, at(EXIT))? - place.origin[1];
+        let exit = dry(context, at(plan.exit()))? - place.origin[1];
         if !RISE.contains(&exit) {
             return None;
         }
-        let covered = Layout::tunnel(exit).into_iter().all(|[x, y, z]| {
+        let covered = Layout::tunnel(&plan, exit).into_iter().all(|[x, y, z]| {
             let [x, z] = at([x, z]);
             context.base_height(x, z, HeightmapType::OceanFloorWg) >= place.origin[1] + y + COVER
         });
@@ -311,7 +316,8 @@ impl StructurePiece for Piece {
     }
 
     fn add_additional_save_data(&self, tag: &mut Compound) {
-        let Place { seed, origin: [x, y, z], turn, rise, exit } = self.place;
+        let Place { seed, version, origin: [x, y, z], turn, rise, exit } = self.place;
+        version.save(tag);
         tag.insert("Seed".into(), Tag::Long(seed));
         tag.insert("Place".into(), Tag::IntArray(vec![x, y, z, i32::from(turn), rise, exit]));
         if self.outside {
@@ -327,7 +333,7 @@ mod tests {
     #[test]
     fn places_turn_there_and_back() {
         for turn in 0..8 {
-            let place = Place { seed: 1, origin: [100, -20, -300], turn, rise: 44, exit: 44 };
+            let place = Place { version: Version::Current, seed: 1, origin: [100, -20, -300], turn, rise: 44, exit: 44 };
             for pos in [[0, 0, 0], [SPRING[0], 9, SPRING[1]], [63, 40, 5]] {
                 assert_eq!(place.local(place.world(pos)), pos);
             }
@@ -338,7 +344,7 @@ mod tests {
     fn a_spring_stays_near_its_start() {
         // The game looks for the starts of a chunk within eight chunks.
         for turn in 0..8 {
-            let mut place = Place { seed: 1, origin: [0; 3], turn, rise: 44, exit: 44 };
+            let mut place = Place { version: Version::Current, seed: 1, origin: [0; 3], turn, rise: 44, exit: 44 };
             let [x, z] = place.flat(SPRING);
             place.origin = [8 - x, 0, 8 - z];
             for ([x, z], _) in place.layout().outline() {

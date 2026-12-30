@@ -1,21 +1,20 @@
 //! Draws one Hot Spring from a seed: a hall with terraces of warm pools, a chimney that is open to the snow and a tunnel
 //! that winds around the hall up to the surface. Nothing here knows about the game. The first open block above the floor
 //! of the hall is y = 5, and the chimney stands over the spring.
+use super::plan::Plan;
+use crate::place::Version;
 use std::f64::consts::{PI, TAU};
 
 pub const W: i32 = 64;
 pub const L: i32 = 68;
-/// The spring, and the way out at the end of the tunnel.
+/// The spring, and the exit used by unversioned starts.
 pub const SPRING: [i32; 2] = [31, 23];
-pub const EXIT: [i32; 2] = [41, 9];
-/// The water of the spring. Every terrace is one block lower.
-const TOP: i32 = 9;
-const TERRACES: i32 = 5;
+pub(super) const EXIT: [i32; 2] = [41, 9];
 const FLOOR: i32 = 4;
-const HALL: [f64; 2] = [32., 34.];
+pub(super) const HALL: [f64; 2] = [32., 34.];
 /// How far the tunnel runs from the middle of the hall, and the angles where it starts and ends.
-const RING: f64 = 27.;
-const WAY: [f64; 2] = [PI * 0.5, PI * 1.611];
+pub(super) const RING: f64 = 27.;
+pub(super) const WAY: [f64; 2] = [PI * 0.5, PI * 1.611];
 /// What is cleared above the ground at the chimney and the exit.
 pub const CLEAR: i32 = 9;
 /// How high the ground may be above y = 0 of the layout.
@@ -139,14 +138,19 @@ pub struct Layout {
     /// Which terrace a column belongs to. The spring is 0.
     tiers: Vec<i32>,
     noise: Noise,
+    plan: Plan,
+    top: i32,
 }
 
 impl Layout {
     /// `rise` and `exit` are the heights of the first free block above the ground at the chimney and at the exit.
-    pub fn new(seed: u64, rise: i32, exit: i32) -> Self {
+    pub(super) fn build(seed: u64, rise: i32, exit: i32, version: Version) -> Self {
+        let plan = Plan::new(seed, version);
         let height = rise.max(exit) + CLEAR;
         let mut layout = Self {
             height,
+            top: FLOOR + plan.levels,
+            plan,
             cells: vec![None; (W * L * height) as usize],
             tiers: vec![-1; (W * L) as usize],
             noise: Noise((seed ^ (seed >> 32)) as i32),
@@ -162,14 +166,13 @@ impl Layout {
         layout
     }
     /// Points on the floor of the tunnel that should still have rock above them.
-    pub fn tunnel(exit: i32) -> Vec<[i32; 3]> {
+    pub(super) fn tunnel(plan: &Plan, exit: i32) -> Vec<[i32; 3]> {
         let low = f64::from(FLOOR + 1);
         [0.15, 0.3, 0.45, 0.6, 0.75]
             .map(|along| {
-                let (sin, cos) = (WAY[0] + (WAY[1] - WAY[0]) * along).sin_cos();
-                let at = |middle: f64, part: f64| (middle + part * RING).round() as i32;
-                let y = low + (f64::from(exit) - low) * along;
-                [at(HALL[0], cos), y as i32, at(HALL[1], sin)]
+                let [x, z] = plan.point(along).map(|v| v.round() as i32);
+                let y = low + (f64::from(exit) - low) * ((along - 0.04) / 0.92);
+                [x, y.round() as i32, z]
             })
             .into()
     }
@@ -224,11 +227,23 @@ impl Layout {
             let (fx, fz) = (f64::from(x), f64::from(z));
             let from_spring = far(fx - spring_x, fz - spring_z);
             let (dx, dz) = (fx - HALL[0], fz - HALL[1]);
-            let way = self.way(dx, dz, exit);
+            let way = self.way(dx, dz, exit)
+                .filter(|_| self.plan.original || (2..W - 2).contains(&x));
+            let path = self.plan.passage(fx, fz);
+            let [rx, rz] = self.plan.radius;
+            let flat = far(dx / rx, dz / rz).powi(2);
+            let bath = self.plan.pools.iter().map(|pool| {
+                let [a, b] = pool.center;
+                (far(fx - a, fz - b) / pool.radius).powi(2)
+            }).fold(f64::INFINITY, f64::min);
             for y in FLOOR + 1..self.height {
                 let fy = f64::from(y);
-                let hall = far(dx / 23., dz / 22.).powi(2) + ((fy - 6.) / 16.).powi(2);
-                let gate = z > 50 && z < 65 && far(fx - HALL[0], (fy - 8.) * 1.1) < 6.5;
+                let hall = (flat + ((fy - 6.) / 16.).powi(2)).min(bath + ((fy - 6.) / 10.).powi(2));
+                let gate = if self.plan.original {
+                    z > 50 && z < 65 && far(fx - HALL[0], (fy - 8.) * 1.1) < 6.5
+                } else {
+                    far(path, fy - 7.) < 4.8
+                };
                 let shaft = y > 8 && y < rise + CLEAR && from_spring < 9.;
                 if (y > 26 || hall > 1.4) && !gate && !shaft {
                     continue;
@@ -237,7 +252,11 @@ impl Layout {
                     + 0.5 * (self.noise.smooth(fx / 2.3, fy / 2.3, fz / 2.3, 1) - 0.5);
                 let wide = (3.5 + (fy - 24.).max(0.) * 0.05 + rough * 2.2).max(3.2);
                 if (hall + rough * 0.45 < 1.)
-                    || (gate && far(fx - HALL[0], (fy - 8.) * 1.1) < 4.8 + rough * 2.)
+                    || (gate && if self.plan.original {
+                        far(fx - HALL[0], (fy - 8.) * 1.1) < 4.8 + rough * 2.
+                    } else {
+                        far(path, fy - 7.) < 3.9 + rough
+                    })
                     || (shaft && from_spring < wide)
                 {
                     self.set(x, y, z, Air);
@@ -263,11 +282,16 @@ impl Layout {
     /// The floor of the tunnel at a column, and how far the column is from the middle of the tunnel.
     fn way(&self, dx: f64, dz: f64, exit: i32) -> Option<(i32, f64)> {
         let angle = dz.atan2(dx).rem_euclid(TAU);
-        let along = (angle - WAY[0]) / (WAY[1] - WAY[0]);
+        let [start, end] = self.plan.angle;
+        let along = (angle - start) / (end - start);
         if !(-0.02..=1.0).contains(&along) {
             return None;
         }
-        let off = (far(dx, dz) - RING - 1.2 * (along * 14.).sin()).abs();
+        let off = if self.plan.original {
+            (far(dx, dz) - RING - 1.2 * (along * 14.).sin()).abs()
+        } else {
+            (far(dx, dz) - self.plan.distance(along)).abs()
+        };
         // Level at both ends, so that nobody falls in or bumps against the exit.
         let up = ((along - 0.04) / 0.92).clamp(0., 1.);
         let low = f64::from(FLOOR + 1);
@@ -280,13 +304,19 @@ impl Layout {
             let (dx, dz) = (f64::from(x - spring_x), f64::from(z - spring_z));
             let angle = dz.atan2(dx);
             let wobble = self.noise.smooth(f64::from(x) / 4., 3., f64::from(z) / 4., 7) - 0.5;
-            let out = far(dx, dz * 0.92)
+            let out = far(dx, dz * self.plan.slope)
                 + 0.9 * (angle * 5. + 1.).sin()
                 + 0.5 * (angle * 9. + 2.).sin()
                 + 1.6 * wobble;
             // The spring is never smaller than the chimney above it.
-            let tier = if far(dx, dz) < 4.6 { 0 } else { (((out - 0.6) / 4.3).floor() as i32).max(0) };
-            if tier < TERRACES && self.air(x, TOP + 1, z) {
+            let mut tier = if far(dx, dz) < 4.6 { 0 } else { (((out - 0.6) / 4.3).floor() as i32).max(0) };
+            for pool in &self.plan.pools {
+                let [a, b] = pool.center;
+                if far(f64::from(x) - a, f64::from(z) - b) + wobble < pool.radius * 0.6 {
+                    tier = tier.min(pool.tier);
+                }
+            }
+            if tier < self.plan.levels && self.air(x, self.top + 1, z) {
                 self.tiers[plan(x, z)] = tier;
             }
         }
@@ -303,12 +333,12 @@ impl Layout {
                 }
                 continue;
             }
-            let top = TOP - tier;
+            let top = self.top - tier;
             let near = AROUND.map(|[a, b]| self.tier(x + a, z + b));
             for y in FLOOR - 1..=top {
                 self.set(x, y, z, Travertine);
             }
-            for y in top + 1..TOP + 3 {
+            for y in top + 1..self.top + 3 {
                 if near.iter().all(|&n| n >= 0) {
                     self.set(x, y, z, Air);
                 }
@@ -340,7 +370,7 @@ impl Layout {
     fn pools(&mut self) {
         for [x, z] in Self::columns() {
             let tier = self.tier(x, z);
-            let top = TOP - tier;
+            let top = self.top - tier;
             if tier < 0 || !self.is(x, top, z, Water) {
                 continue;
             }
@@ -372,7 +402,7 @@ impl Layout {
             .filter(|[x, z, size]| {
                 let [spring_x, spring_z] = SPRING.map(f64::from);
                 let gate = (x - HALL[0]).abs() < 9. && *z > HALL[1];
-                *size > 0.35 && !gate && far(x - spring_x, z - spring_z) > 10.
+                self.plan.passage(*x, *z) > 5. && *size > 0.35 && !gate && far(x - spring_x, z - spring_z) > 10.
             })
             .collect();
         for [x, z] in Self::columns() {
@@ -396,12 +426,18 @@ impl Layout {
             }
         }
         let [spring_x, spring_z] = SPRING.map(f64::from);
+        let mut upright = 0;
+        let mut dry_spots = Vec::new();
         for [x, z] in Self::columns() {
             let from_spring = far(f64::from(x) - spring_x, f64::from(z) - spring_z);
             // They grow in groups, like those of a dripstone cave, and are longest in the middle of a group.
             let (fx, fz) = (f64::from(x), f64::from(z));
             let group = (self.noise.smooth(fx / 4.5, 0., fz / 4.5, 13) - 0.56) / 0.28;
-            if from_spring < 7. || group < 0. || self.noise.at(x, 5, z) > 0.2 + 0.3 * group {
+            if !self.plan.original && self.plan.passage(fx, fz) > 4. && from_spring > 10.
+                && self.tier(x, z) < 0 && (1..=6).all(|i| self.air(x, FLOOR + i, z)) {
+                dry_spots.push((group, x, z));
+            }
+            if from_spring < 7. || self.plan.passage(fx, fz) < 2.5 || group < 0. || self.noise.at(x, 5, z) > 0.2 + 0.3 * group {
                 continue;
             }
             let long = |salt: i32, most: f64| 1 + (group.min(1.) * most * (0.35 + 0.65 * self.noise.at(x, salt, z))) as i32;
@@ -424,6 +460,19 @@ impl Layout {
             if dry && !gate && !self.is(x, FLOOR, z, Snow) && self.noise.at(x, 8, z) < 0.6 {
                 for i in 0..stands {
                     self.set(x, FLOOR + 1 + i, z, Pointed { up: true, part: Part::of(i, stands) });
+                }
+                upright += 1;
+            }
+        }
+        // In low side chambers there may be little dry floor directly
+        // beneath a stalactite. Use the best remaining patches there.
+        if upright < 4 {
+            dry_spots.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (_, x, z) in dry_spots {
+                if self.air(x, FLOOR + 1, z) && self.air(x, FLOOR + 2, z) {
+                    self.set(x, FLOOR + 1, z, Pointed { up: true, part: Part::Tip });
+                    upright += 1;
+                    if upright >= 4 { break; }
                 }
             }
         }
@@ -461,7 +510,7 @@ impl Layout {
 
     fn rims(&mut self) {
         for [x, z] in Self::columns() {
-            let top = TOP - self.tier(x, z);
+            let top = self.top - self.tier(x, z);
             if let Some(Rim { wet, .. }) = self.tile([x, top, z]) {
                 let sides = (0..4)
                     .filter(|&i| self.air(x + SIDES[i][0], top, z + SIDES[i][1]))
@@ -510,7 +559,9 @@ impl Layout {
                         for i in 1..=room {
                             self.set(x, ground + i, z, Horsetail { above: i < room, below: i > 1 });
                         }
-                    } else if luck > rare {
+                    } else if luck > rare && (self.plan.original || !cups.iter().any(|&[a, b, c]| {
+                        (a - x).abs() + (b - ground - 1).abs() + (c - z).abs() <= 2
+                    })) {
                         cups.push([x, ground + 1, z]);
                     } else if tile != Rock {
                         bare.push((luck, [x, ground + 1, z]));
@@ -562,9 +613,9 @@ mod tests {
     use std::collections::{HashSet, VecDeque};
 
     fn some() -> impl Iterator<Item = (Layout, i32, i32)> {
-        (0..12u64).map(|i| {
-            let (rise, exit) = (RISE.start() + (i as i32 * 5) % 24, RISE.start() + (i as i32 * 7) % 24);
-            (Layout::new(i.wrapping_mul(0x9e3779b97f4a7c15), rise, exit), rise, exit)
+        (0..24u64).map(|i| {
+            let (rise, exit) = (RISE.start() + (i as i32 * 5) % 24, RISE.start() + (i as i32 * 7) % 25);
+            (Layout::build(i.wrapping_mul(0x9e3779b97f4a7c15), rise, exit, Version::Current), rise, exit)
         })
     }
 
@@ -593,18 +644,17 @@ mod tests {
                     Some(Air | Water | Film(_) | Lily | Boil | Horsetail { .. } | Embercup)
                 )
             };
-            let start = [SPRING[0], TOP + 1, SPRING[1]];
+            let start = [SPRING[0], layout.top + 1, SPRING[1]];
             let mut seen = HashSet::from([start]);
             let mut queue = VecDeque::from([start]);
             let mut out = false;
             while let Some([x, y, z]) = queue.pop_front() {
-                if y >= exit && far(f64::from(x - EXIT[0]), f64::from(z - EXIT[1])) < 5. {
+                if y >= exit && far(f64::from(x - layout.plan.exit()[0]), f64::from(z - layout.plan.exit()[1])) < 5. {
                     out = true;
-                    break;
                 }
                 for [a, b] in SIDES {
                     let (x, z) = (x + a, z + b);
-                    let step = (y - 3..=y + 1).rev().find(|&y| {
+                    let step = (y - 1..=y + 1).rev().find(|&y| {
                         free(x, y, z)
                             && free(x, y + 1, z)
                             && (!free(x, y - 1, z) || layout.wet(x, y - 1, z))
@@ -618,7 +668,29 @@ mod tests {
                 }
             }
             assert!(out, "layout {i} has no way out");
+            for pool in &layout.plan.pools {
+                let [a, b] = pool.center;
+                assert!(seen.iter().any(|&[x, y, z]| y <= layout.top + 1
+                    && far(f64::from(x) - a, f64::from(z) - b) <= 3.), "layout {i}, bath at {a}, {b}");
+            }
         }
+    }
+
+    #[test]
+    fn local_plans_vary_the_baths_levels_and_surface_route() {
+        let mut baths = HashSet::new();
+        let mut levels = HashSet::new();
+        let mut routes = HashSet::new();
+        for seed in 0..24 {
+            let plan = Plan::new(seed, Version::Current);
+            baths.insert(plan.pools.len());
+            levels.insert(plan.levels);
+            routes.insert(Layout::tunnel(&plan, 50));
+        }
+        assert!(baths.len() >= 3 && levels.len() >= 3 && routes.len() > 12);
+        let draw = || Layout::build(105, 46, 60, Version::Current);
+        assert!(draw().cells == draw().cells);
+        assert!(draw().cells != Layout::build(105, 46, 60, Version::Original).cells);
     }
 
     #[test]
@@ -655,7 +727,7 @@ mod tests {
             let all = |y: i32| Layout::columns().into_iter().map(move |[x, z]| [x, y, z]);
             let cups: Vec<_> =
                 (0..layout.height()).flat_map(all).filter(|p| layout.tile(*p) == Some(Embercup)).collect();
-            for [x, y, z] in (FLOOR..TOP + 1).flat_map(all) {
+            for [x, y, z] in (FLOOR..layout.top + 1).flat_map(all) {
                 let rim = matches!(layout.tile([x, y, z]), Some(Rim { wet: false, .. }));
                 if rim && layout.air(x, y + 1, z) {
                     assert!(cups.iter().any(|cup| lights(*cup, [x, y + 1, z])), "layout {i} at {x} {y} {z}");

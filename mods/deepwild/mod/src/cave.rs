@@ -3,7 +3,7 @@
 use crate::{
     Pos,
     ground::{Old, old},
-    place::{Drawn, Place, Site, deep},
+    place::{Drawn, Place, Site, Version, deep},
     springs::OUTSIDE,
 };
 use mod_api::*;
@@ -43,6 +43,15 @@ pub trait Cave: Sized + Send + Sync + 'static {
     /// More blocks that spill over from the chunks around it, see `mend`.
     const SPILLED: &[&str] = &[];
     fn draw(seed: u64) -> Self;
+    fn original(seed: u64) -> Self {
+        Self::draw(seed)
+    }
+    fn versioned(seed: i64, version: Version) -> Self {
+        match version {
+            Version::Original => Self::original(seed as u64),
+            Version::Current => Self::draw(seed as u64),
+        }
+    }
     fn drawn() -> &'static Drawn<Self>;
     /// `None` is the world outside, which stays as it is.
     fn tile(&self, at: Pos) -> Option<Self::Tile>;
@@ -111,8 +120,8 @@ pub fn register<C: Cave>(r: &mut dyn Registrar, id: &str) {
 struct Caves<C>(Keys, PhantomData<C>);
 
 impl<C: Cave> Caves<C> {
-    fn piece(&self, place: Place, bounds: BoundingBox, outside: bool) -> Arc<dyn StructurePiece> {
-        Arc::new(Piece::<C> { place, bounds, outside, keys: self.0.clone(), cave: PhantomData })
+    fn piece(&self, place: Place, version: Version, bounds: BoundingBox, outside: bool) -> Arc<dyn StructurePiece> {
+        Arc::new(Piece::<C> { place, version, bounds, outside, keys: self.0.clone(), cave: PhantomData })
     }
 }
 
@@ -136,7 +145,7 @@ impl<C: Cave> StructureType for Caves<C> {
         }
         Some(FoundStructure {
             position: place.world(C::SITE.middle),
-            pieces: boxes.into_iter().map(|((_, outside), bounds)| self.piece(place, bounds, outside)).collect(),
+            pieces: boxes.into_iter().map(|((_, outside), bounds)| self.piece(place, Version::Current, bounds, outside)).collect(),
         })
     }
 
@@ -149,7 +158,7 @@ impl<C: Cave> StructureType for Caves<C> {
             return Err(StructureError("a cave has no place".into()));
         };
         let outside = tag.get(&OUTSIDE.into()).is_some();
-        Ok(self.piece(place, BoundingBox::new([a, b, c], [d, e, f]), outside))
+        Ok(self.piece(place, Version::read(tag), BoundingBox::new([a, b, c], [d, e, f]), outside))
     }
 }
 
@@ -158,8 +167,9 @@ impl<C: Cave> StructureType for Caves<C> {
 pub fn mend<C: Cave>(h: &mut dyn ServerHost, l: LevelRef, piece: &Compound, [min, max]: [Pos; 2]) {
     let mut spilled = HashMap::new();
     let Some(place) = Place::read(piece) else { return };
-    let cave = C::drawn().get(place.seed);
-    let cave = cave.get_or_init(|| C::draw(place.seed as u64));
+    let version = Version::read(piece);
+    let cave = C::drawn().for_version(place.seed, version);
+    let cave = cave.get_or_init(|| C::versioned(place.seed, version));
     for x in min[0]..max[0] {
         for z in min[2]..max[2] {
             for y in min[1]..max[1] {
@@ -188,6 +198,7 @@ fn written((name, properties): &Block) -> String {
 
 struct Piece<C> {
     place: Place,
+    version: Version,
     bounds: BoundingBox,
     outside: bool,
     keys: Keys,
@@ -206,8 +217,8 @@ impl<C: Cave> StructurePiece for Piece<C> {
     }
 
     fn post_process(&self, context: &mut dyn PieceContext) -> Result<(), StructureError> {
-        let cave = C::drawn().get(self.place.seed);
-        let cave = cave.get_or_init(|| C::draw(self.place.seed as u64));
+        let cave = C::drawn().for_version(self.place.seed, self.version);
+        let cave = cave.get_or_init(|| C::versioned(self.place.seed, self.version));
         let mut states = HashMap::new();
         let mut olds = HashMap::new();
         let (clip, own) = (context.chunk_box(), self.bounds);
@@ -266,6 +277,7 @@ impl<C: Cave> StructurePiece for Piece<C> {
 
     fn add_additional_save_data(&self, tag: &mut Compound) {
         self.place.save(tag);
+        self.version.save(tag);
         if self.outside {
             tag.insert(OUTSIDE.into(), Tag::Byte(1));
         }

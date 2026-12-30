@@ -97,7 +97,7 @@ fn band(band: Band) -> &'static str {
 impl Cave for Layout {
     type Tile = Tile;
     // It has its own search, see `place`.
-    const SITE: Site = Site { middle: [MID, GROUND, MID], probes: &[], enough: 0, top: 0, any_height: false };
+    const SITE: Site = Site { middle: [MID, GROUND, MID], probes: |_| vec![], enough: 0, top: 0, any_height: false };
     const INSIDE: i32 = INSIDE;
     fn draw(seed: u64) -> Self {
         Self::new(seed)

@@ -2,6 +2,7 @@
 //! Nothing here knows about the game. y = 0 is the first block above the water, the river runs along z.
 use super::trees::{AZALEA, Part, WILLOW};
 use std::{f64::consts::TAU, ops::Range};
+use crate::place::{Dice as Rolls, Version};
 
 pub const X: Range<i32> = -44..41;
 pub const Y: Range<i32> = -5..27;
@@ -163,30 +164,6 @@ fn over(x: i32, z: i32) -> usize {
     ((z - Z.start) * (X.end - X.start) + x - X.start) as usize
 }
 
-/// The middle of the river.
-fn curve(z: f64) -> f64 {
-    2.1 * (z * 0.153 - 0.52).sin() + 1.3 * (z * 0.31).sin() + 0.03 * z + 2.7
-        - 5. * (-(z - 23.).powi(2) / 54.).exp()
-}
-/// Distance from the water, with the pools beside the river. Negative in it.
-fn bank(x: i32, z: i32) -> f64 {
-    let (x, z) = (f64::from(x), f64::from(z));
-    let river = (x - curve(z)).abs()
-        - (2.9
-            + 0.5 * (z * 0.47).cos()
-            + 0.3 * (z * 0.95).sin()
-            + 3.2 * (1. - far(x - 3., z - 3.) / 10.).max(0.)
-            + 2. * (1. - far(x + 2., z - 42.) / 12.).max(0.));
-    river
-        .min(far(x - 8., (z - 7.) * 1.3) - 4.5)
-        .min(far(x + 8., z - 38.) - 4.8)
-        .min((x + 4.).abs() - 1.9 + ((z - 40.).abs() - 1.).max(0.))
-}
-/// The path beside the river between the halls.
-fn path(z: i32) -> i32 {
-    curve(f64::from(z)).round() as i32 - 6
-}
-
 /// Brooks from the side caves to the river. Each starts two blocks above it and drops by one at both given x,
 /// always along x: only behind a straight edge does running water stay as it is drawn.
 type Brook = (&'static [[f64; 2]], [i32; 2]);
@@ -238,7 +215,7 @@ fn brook(x: i32, z: i32) -> (f64, i32) {
         .unwrap()
 }
 
-/// Middle, half width, half length and height.
+/// Middle, half width, half length and height in unversioned gardens.
 const ROOMS: [[f64; 5]; 4] = [
     [-1., 0., 21., 19., 19.],
     [-1., 43., 20., 16., 18.],
@@ -296,42 +273,148 @@ const WAYS: [Way; 4] = [
     (&[[0., 40.], [-2., 55.], [-10., 64.], [-10., 69.]], 5.2, 8.),
 ];
 
-/// Steps along the ways and the river: x, z, half width and height.
-fn steps() -> Vec<[f64; 4]> {
-    let mut all = Vec::new();
-    let brooks = BROOKS.map(|(points, _)| (points, 4.2, 6.));
-    for (points, wide, high) in WAYS.into_iter().chain(brooks) {
-        for (i, pair) in points.windows(2).enumerate() {
-            let [[x, z], [to_x, to_z]] = [pair[0], pair[1]];
-            let long = far(to_x - x, to_z - z);
-            let mut j = 0.;
-            while j <= long {
-                all.push([
-                    x + (to_x - x) * j / long,
-                    z + (to_z - z) * j / long,
-                    wide + 0.6 * (j * 0.61 + i as f64).sin(),
-                    high + 0.8 * (j * 0.53 + i as f64).cos(),
-                ]);
-                j += 0.65;
+pub(super) fn probes(seed: u64) -> Vec<At> {
+    let plan = Plan::new(seed, Version::Current);
+    let mut probes: Vec<_> = plan.rooms.iter().map(|&[x, z, ..]| [x as i32, 5, z as i32]).collect();
+    for (points, _, _) in &plan.ways[2..] {
+        let [x, z] = points.last().unwrap().map(|n| n as i32);
+        probes.push([x, 4, z]);
+    }
+    for z in [22, -20, 54, 2, 40] {
+        if probes.len() == 11 {
+            break;
+        }
+        probes.push([plan.curve(f64::from(z)).round() as i32, 4, z]);
+    }
+    probes
+}
+
+struct Plan {
+    rooms: Vec<[f64; 5]>,
+    ways: Vec<(Vec<[f64; 2]>, f64, f64)>,
+    bends: Vec<[f64; 3]>,
+}
+
+impl Plan {
+    fn new(seed: u64, version: Version) -> Self {
+        if version == Version::Original {
+            return Self {
+                rooms: ROOMS.to_vec(),
+                ways: WAYS.iter().map(|&(p, w, h)| (p.to_vec(), w, h)).collect(),
+                bends: Vec::new(),
+            };
+        }
+        let mut dice = Rolls(seed);
+        let mut pick = |lo, hi| f64::from(dice.roll(lo, hi));
+        let bends = vec![
+            [-33., -6., pick(-11, 12)],
+            [14., 34., pick(-7, 7)],
+            [49., 79., pick(-13, 12)],
+        ];
+        let mut rooms = vec![
+            [pick(-6, 5), pick(-5, 3), pick(19, 25), pick(17, 22), pick(17, 22)],
+            [pick(-5, 5), pick(40, 47), pick(18, 24), pick(16, 21), pick(16, 21)],
+            [pick(-29, -23), pick(10, 21), pick(9, 12), pick(9, 15), pick(10, 16)],
+            [pick(21, 26), pick(15, 23), pick(9, 12), pick(9, 14), pick(11, 17)],
+        ];
+        let mut ways = Vec::new();
+        // Both springs already have routes to the river along the brooks.
+        // Grow galleries from them to other halls or the nearest entrance.
+        for (i, side) in [(2, -1.), (3, 1.)] {
+            let [x, z, ..] = rooms[i];
+            let south = pick(0, 1) == 1.;
+            let mut path = vec![[x, z], [side * pick(19, 30), if south { 33. } else { -5. }]];
+            if pick(0, 2) != 0. {
+                let b = if south { pick(45, 54) } else { pick(-20, -11) };
+                let a = side * pick(22, 27);
+                rooms.push([a, b, pick(8, 11), pick(8, 13), pick(9, 15)]);
+                path.push([a, b]);
+            }
+            if pick(0, 2) != 0. {
+                path.push([side * 9., if south { 45. } else { 0. }]);
+            }
+            ways.push((path, pick(4, 6), pick(7, 10)));
+        }
+        for (i, z) in [(0, -33.), (1, 69.)] {
+            let [a, b, ..] = rooms[i];
+            let path = vec![
+                [a, b],
+                [pick(-12, 12), b * 0.45 + z * 0.55],
+                [pick(-25, 23), z],
+            ];
+            ways.push((path, pick(4, 6), pick(7, 10)));
+        }
+        Self { rooms, ways, bends }
+    }
+    /// The middle of the river.
+    fn curve(&self, z: f64) -> f64 {
+        // Anchor the sources and waterfall mouths. Between them the river
+        // can swing to either bank, independently above and below each hall.
+        let bend = self.bends.iter().map(|&[a, b, amount]| {
+            let t = ((z - a) / (b - a)).clamp(0., 1.);
+            amount * (1. - (t * TAU).cos()) * 0.5
+        }).sum::<f64>();
+        bend + 2.1 * (z * 0.153 - 0.52).sin() + 1.3 * (z * 0.31).sin() + 0.03 * z + 2.7
+            - 5. * (-(z - 23.).powi(2) / 54.).exp()
+    }
+    /// Distance from the water, with the pools beside the river. Negative in it.
+    fn bank(&self, x: i32, z: i32) -> f64 {
+        let (x, z) = (f64::from(x), f64::from(z));
+        let river = (x - self.curve(z)).abs()
+            - (2.9
+                + 0.5 * (z * 0.47).cos()
+                + 0.3 * (z * 0.95).sin()
+                + 3.2 * (1. - far(x - 3., z - 3.) / 10.).max(0.)
+                + 2. * (1. - far(x + 2., z - 42.) / 12.).max(0.));
+        river
+            .min(far(x - 8., (z - 7.) * 1.3) - 4.5)
+            .min(far(x + 8., z - 38.) - 4.8)
+            .min((x + 4.).abs() - 1.9 + ((z - 40.).abs() - 1.).max(0.))
+    }
+    /// The path beside the river between the halls.
+    fn path(&self, z: i32) -> i32 {
+        self.curve(f64::from(z)).round() as i32 - 6
+    }
+
+    /// Steps along the ways and the river: x, z, half width and height.
+    fn steps(&self) -> Vec<[f64; 4]> {
+        let mut all = Vec::new();
+        let brooks = BROOKS.map(|(points, _)| (points, 4.2, 6.));
+        let ways = self.ways.iter().map(|(points, wide, high)| (points.as_slice(), *wide, *high));
+        for (points, wide, high) in ways.chain(brooks) {
+            for (i, pair) in points.windows(2).enumerate() {
+                let [[x, z], [to_x, to_z]] = [pair[0], pair[1]];
+                let long = far(to_x - x, to_z - z);
+                let mut j = 0.;
+                while j <= long {
+                    all.push([
+                        x + (to_x - x) * j / long,
+                        z + (to_z - z) * j / long,
+                        wide + 0.6 * (j * 0.61 + i as f64).sin(),
+                        high + 0.8 * (j * 0.53 + i as f64).cos(),
+                    ]);
+                    j += 0.65;
+                }
             }
         }
+        all.extend((-32..=73).map(|z| {
+            let z = f64::from(z);
+            // At its end the river leaves under a low arch.
+            let arch = (z - 59.).max(0.) / 14.;
+            [
+                self.curve(z) - 1.2 * (1. - arch),
+                z,
+                7.2 + 0.8 * (z * 0.58).cos() - 3.8 * arch,
+                9. + 0.9 * (z * 0.89).sin() - 7.5 * arch,
+            ]
+        }));
+        all
     }
-    all.extend((-32..=73).map(|z| {
-        let z = f64::from(z);
-        // At its end the river leaves under a low arch.
-        let arch = (z - 59.).max(0.) / 14.;
-        [
-            curve(z) - 1.2 * (1. - arch),
-            z,
-            7.2 + 0.8 * (z * 0.58).cos() - 3.8 * arch,
-            9. + 0.9 * (z * 0.89).sin() - 7.5 * arch,
-        ]
-    }));
-    all
 }
 
 /// Everything that is still being drawn.
 struct Draft {
+    plan: Plan,
     garden: Layout,
     dice: Dice,
     /// Columns with a crown above them.
@@ -342,6 +425,9 @@ struct Draft {
 
 impl Layout {
     pub fn new(seed: u64) -> Self {
+        Self::build(seed, crate::place::Version::Current)
+    }
+    pub(super) fn build(seed: u64, version: crate::place::Version) -> Self {
         let mut dice = Dice((seed ^ (seed >> 32)) as u32);
         for _ in 0..4 {
             dice.next();
@@ -349,6 +435,7 @@ impl Layout {
         let ripple = [dice.next(), dice.next()].map(|v| v * 40. * TAU);
         let size = ((X.end - X.start) * (Z.end - Z.start)) as usize;
         let mut draft = Draft {
+            plan: Plan::new(seed, version),
             garden: Self {
                 columns: vec![None; size],
                 tiles: vec![Air; size * (Y.end - Y.start) as usize],
@@ -456,8 +543,8 @@ impl Draft {
     }
 
     fn carve(&mut self) {
-        let grow: [f64; 4] = std::array::from_fn(|_| 0.93 + self.dice.next() * 0.16);
-        let steps = steps();
+        let grow: Vec<_> = self.plan.rooms.iter().map(|_| 0.93 + self.dice.next() * 0.16).collect();
+        let steps = self.plan.steps();
         for z in Z {
             for x in X {
                 self.dig(x, z, &grow, &steps);
@@ -465,12 +552,12 @@ impl Draft {
         }
     }
 
-    fn dig(&mut self, x: i32, z: i32, grow: &[f64; 4], steps: &[[f64; 4]]) {
+    fn dig(&mut self, x: i32, z: i32, grow: &[f64], steps: &[[f64; 4]]) {
         let (fx, fz) = (f64::from(x), f64::from(z));
         // The ripples, in their own place.
         let (u, v) = (fx + self.ripple[0], fz + self.ripple[1]);
         let (mut inside, mut high) = (-100_f64, -5_f64);
-        for ([a, b, w, l, h], grow) in ROOMS.into_iter().zip(grow) {
+        for ([a, b, w, l, h], grow) in self.plan.rooms.iter().copied().zip(grow) {
             let f = far((fx - a) / (w * grow), (fz - b) / (l * grow));
             inside = inside.max((1. - f) * w);
             if f < 1.15 {
@@ -497,7 +584,7 @@ impl Draft {
                 + 0.6 * (u * 1.14 - v * 0.42).sin()
                 + self.dice.next() * 0.9,
         );
-        let shore = bank(x, z);
+        let shore = self.plan.bank(x, z);
         let hills = floor(
             1.34 + 0.87 * (u * 0.42 + v * 0.47).sin()
                 + 0.64 * (u * 0.59 - v * 0.5).cos()
@@ -529,7 +616,7 @@ impl Draft {
                 ground = base;
             }
         }
-        if (13..=34).contains(&z) && (path(z)..=path(z) + 1).contains(&x) {
+        if (13..=34).contains(&z) && (self.plan.path(z)..=self.plan.path(z) + 1).contains(&x) {
             ground = 1;
             roof = roof.max(6);
         }
@@ -543,7 +630,7 @@ impl Draft {
                 // The banks are higher than the water.
                 for (x, z) in [(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)] {
                     let (edge, level) = brook(x, z);
-                    if edge < 0. && bank(x, z) >= 0. {
+                    if edge < 0. && self.plan.bank(x, z) >= 0. {
                         ground = ground.max(level + 1);
                     }
                 }
@@ -831,7 +918,7 @@ impl Draft {
     fn plants(&mut self) {
         // Lamps lead along the path.
         for z in (12..=34).step_by(6) {
-            let x = path(z) - 1;
+            let x = self.plan.path(z) - 1;
             if let Some(Column { floor: y, .. }) = self.garden.column(x, z)
                 && self.garden.is([x, y - 1, z], Moss)
                 && self.garden.is([x, y, z], Air)
@@ -892,7 +979,7 @@ impl Draft {
         let mut long = 1 + floor(self.dice.next().powf(1.91) * (high * 0.65).min(8.));
         long = long.min(roof - ground.max(0) - 3);
         // Nothing hangs into the way or through a crown.
-        let river = (f64::from(x) - curve(f64::from(z))).abs() < 4.;
+        let river = (f64::from(x) - self.plan.curve(f64::from(z))).abs() < 4.;
         if river || self.shaded[over(x, z)] {
             long = long.min(2);
         }
@@ -915,14 +1002,14 @@ impl Draft {
 
     fn ground(&mut self, [x, z]: [i32; 2], Column { floor: y, deep, .. }: Column) {
         let at = [x, y, z];
-        let way = (13..35).contains(&z) && (path(z)..=path(z) + 1).contains(&x);
+        let way = (13..35).contains(&z) && (self.plan.path(z)..=self.plan.path(z) + 1).contains(&x);
         if y >= 0 && self.garden.is(at, Air) && self.garden.is([x, y - 1, z], Moss) && !way {
             let roomy = deep > 1.3 && (deep < 4. || far(f64::from(x - 5), f64::from(z - 5)) > 4.);
             match self.dice.next() {
                 v if v < 0.016 => self.garden.set(at, Lamp),
                 v if v < 0.066 => self.garden.set(at, Glowcaps),
                 v if v < 0.16 && roomy => {
-                    let tall = bank(x, z) >= 2. && self.dice.next() >= 0.62;
+                    let tall = self.plan.bank(x, z) >= 2. && self.dice.next() >= 0.62;
                     self.fern(at, tall);
                 }
                 v if v < 0.35 => self.garden.set(at, Fern),
@@ -974,6 +1061,18 @@ mod tests {
     }
 
     #[test]
+    fn bends_and_branches_are_chosen_before_carving() {
+        let mut rooms = std::collections::HashSet::new();
+        let mut crossings = std::collections::HashSet::new();
+        for seed in 0..24 {
+            let plan = Plan::new(seed, Version::Current);
+            rooms.insert(plan.rooms.len());
+            crossings.insert([-20, 24, 61].map(|z| plan.path(z)));
+        }
+        assert!(rooms.len() > 2 && crossings.len() > 12);
+    }
+
+    #[test]
     fn water_stays_in_its_bed() {
         for (seed, garden) in gardens() {
             for at in all().filter(|at| garden.is(*at, Water)) {
@@ -1012,7 +1111,8 @@ mod tests {
     fn all_water_belongs_to_one_river() {
         for (seed, garden) in gardens() {
             let mut seen = std::collections::HashSet::new();
-            let mut todo = vec![[curve(24.).round() as i32, -1, 24]];
+            let plan = Plan::new(seed, Version::Current);
+            let mut todo = vec![[plan.curve(24.).round() as i32, -1, 24]];
             while let Some(at) = todo.pop() {
                 if garden.tile(at).is_some_and(wet) && seen.insert(at) {
                     todo.extend(near(at));
@@ -1075,23 +1175,34 @@ mod tests {
     #[test]
     fn you_can_walk_from_hall_to_hall() {
         for (seed, garden) in gardens() {
-            let mut seen = std::collections::HashSet::from([[path(24), 1, 24]]);
-            let mut todo: Vec<At> = seen.iter().copied().collect();
+            let plan = Plan::new(seed, Version::Current);
             let free = |at: At| {
                 garden.tile(at).is_some_and(|t| {
-                    !t.rock() && !matches!(t, DarkLog | DarkWood | OakLog | OakWood)
+                    !t.rock() && !matches!(t, DarkLog | DarkWood | OakLog | OakWood | Leaves | WillowLeaves | Flowering | Blooming)
                 })
             };
-            while let Some(at) = todo.pop() {
-                for next in near(at) {
-                    if free(next) && seen.insert(next) {
-                        todo.push(next);
+            // One-block steps in either direction and two clear blocks,
+            // including the option of crossing at the water's surface.
+            let mut seen = std::collections::HashSet::new();
+            let mut todo = vec![[plan.path(24), 1, 24]];
+            while let Some(at @ [x, y, z]) = todo.pop() {
+                if !seen.insert(at) { continue; }
+                for [a, _, b] in near(at).into_iter().filter(|n| n[1] == y) {
+                    for h in y - 1..=y + 1 {
+                        let ground = [a, h - 1, b];
+                        if free([a, h, b]) && free([a, h + 1, b])
+                            && (h <= y || free([x, y + 2, z]))
+                            && (h >= y || free([a, h + 2, b]))
+                            && (!free(ground) || garden.tile(ground).is_some_and(wet))
+                        {
+                            todo.push([a, h, b]);
+                        }
                     }
                 }
             }
-            for [a, b, ..] in ROOMS {
+            for [a, b, ..] in plan.rooms {
                 assert!(
-                    (0..9).any(|y| seen.contains(&[a as i32, y, b as i32])),
+                    seen.iter().any(|&[x, _, z]| far(f64::from(x) - a, f64::from(z) - b) < 5.),
                     "{seed}: no way to {a}, {b}"
                 );
             }

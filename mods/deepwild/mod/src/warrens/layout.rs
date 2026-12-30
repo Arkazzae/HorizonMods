@@ -1,7 +1,10 @@
-//! Draws one nest from a seed: chambers on a string, from a crack in the deepslate down to the hall of the mother. Nothing
+//! Draws a branching nest from a crack in the deepslate down to the hall of the mother. Nothing
 //! here knows about the game. The preview in `design/brood-warrens/view/nest.js` shows the first draft of it.
 use std::f64::consts::TAU;
 use super::bugs::Kind;
+use crate::place::Version;
+mod plan;
+use plan::Plan;
 
 pub const W: i32 = 104;
 pub const H: i32 = 46;
@@ -65,7 +68,8 @@ impl Tile {
 }
 
 /// A chamber: the middle of its floor, how far it reaches to the sides and up, and how much of it is flesh.
-pub struct Room {
+#[derive(Clone, Copy)]
+struct Room {
     pub at: [i32; 3],
     size: [f64; 3],
     ripe: f64,
@@ -73,7 +77,8 @@ pub struct Room {
 const fn room(at: [i32; 3], size: [f64; 3], ripe: f64) -> Room {
     Room { at, size, ripe }
 }
-pub const ROOMS: [Room; 6] = [
+/// The room profiles also supply the exact drawing for unversioned starts.
+const ROOMS: [Room; 6] = [
     room(CRACK, [6., 6., 6.], 0.12),
     room([30, 22, 80], [10., 7., 9.], 0.45),
     room([57, 18, 80], [14., 9., 11.], 0.8),
@@ -94,6 +99,7 @@ struct Way {
     wide: f64,
     door: bool,
 }
+/// Connections for unversioned starts only.
 const WAYS: [Way; 6] = [
     Way { ends: [0, FIRST], by: [20, 25, 88], wide: 2.6, door: false },
     Way { ends: [FIRST, EGGS], by: [43, 20, 74], wide: 3., door: false },
@@ -144,7 +150,13 @@ struct Rib {
     wide: f64,
 }
 
+pub(super) fn chambers(seed: u64) -> Vec<[i32; 3]> {
+    Plan::new(seed, Version::Current).rooms.into_iter().map(|room| room.at).collect()
+}
+
 pub struct Layout {
+    rooms: Vec<Room>,
+    version: Version,
     cells: Vec<Option<Tile>>,
     ripe: Vec<f32>,
     ribs: Vec<Rib>,
@@ -152,36 +164,48 @@ pub struct Layout {
     paths: Vec<Vec<[f64; 3]>>,
     /// The corner of the hole that a keeper plugs, two blocks wide and high.
     pub gate: [i32; 3],
+    gate_room: [i32; 3],
     noise: Noise,
 }
 
 impl Layout {
-    pub fn new(seed: u64) -> Self {
+    pub(super) fn build(seed: u64, version: Version) -> Self {
+        let Plan { rooms, ways } = Plan::new(seed, version);
         let size = (W * H * L) as usize;
         let mut nest = Self {
+            rooms,
+            version,
             cells: vec![None; size],
             ripe: vec![0.; size],
             ribs: Vec::new(),
             paths: Vec::new(),
             gate: [0; 3],
+            gate_room: [0; 3],
             noise: Noise((seed ^ (seed >> 32)) as i32),
         };
-        for room in &ROOMS {
-            nest.room(room);
+        for i in 0..nest.rooms.len() {
+            nest.room(nest.rooms[i]);
         }
-        for way in &WAYS {
+        for way in &ways {
             nest.way(way);
         }
         nest.skin();
-        nest.tread();
-        nest.arches();
+        if version == Version::Original {
+            nest.tread();
+            nest.arches();
+        } else {
+            // Grade the passage after adding the ribs so an arch can't
+            // turn an uphill step into a two-block wall.
+            nest.arches();
+            nest.tread();
+        }
         nest.lakes();
         nest.mounds();
         nest.strands();
         nest.door();
         nest.furnish();
         nest.larder();
-        nest.lure();
+        nest.lure(ways[0].by);
         nest.shell();
         nest
     }
@@ -242,7 +266,7 @@ impl Layout {
         (from..H).find(|&y| !self.air([x, y + 1, z])).unwrap_or(H - 1)
     }
 
-    fn room(&mut self, &Room { at, size, ripe }: &Room) {
+    fn room(&mut self, Room { at, size, ripe }: Room) {
         for pos in Self::every() {
             let [x, y, z]: [f64; 3] = std::array::from_fn(|i| f64::from(pos[i] - at[i]));
             if x.abs() > size[0] * 2. || z.abs() > size[2] * 2. {
@@ -263,7 +287,7 @@ impl Layout {
 
     fn way(&mut self, way: &Way) {
         const STEPS: usize = 90;
-        let [from, to] = way.ends.map(|i| &ROOMS[i]);
+        let [from, to] = way.ends.map(|i| self.rooms[i]);
         let spots = [from.at, way.by, to.at].map(|[x, y, z]| [f64::from(x), f64::from(y) + way.wide * 0.8, f64::from(z)]);
         let point = |t: f64| -> [f64; 3] {
             // A curve through three points.
@@ -296,7 +320,7 @@ impl Layout {
             let along: [f64; 3] = std::array::from_fn(|k| p[k] - last[k]);
             walked += along[0].hypot(along[1]).hypot(along[2]);
             // Ribs stand only where the tunnel has left the chambers.
-            let free = ROOMS.iter().all(|room| {
+            let free = self.rooms.iter().all(|room| {
                 let [x, z] = [0, 2].map(|k| (p[k] - f64::from(room.at[k])) / room.size[k]);
                 x.hypot(z) > 1.12
             });
@@ -312,6 +336,7 @@ impl Layout {
         } else {
             let [x, y, z] = point(DOOR).map(|v| v.round() as i32);
             self.gate = [x, y - 2, z];
+            self.gate_room = from.at;
         }
     }
 
@@ -347,15 +372,29 @@ impl Layout {
     /// Levels the middle of every tunnel, so that nobody has to climb more than one block on the way out.
     fn tread(&mut self) {
         for path in std::mem::take(&mut self.paths) {
-            let mut foot = None;
+            // Assign the grade by column. A bend can visit the same
+            // column several times, including from the next row over.
+            let (start, end) = (path[0], path[path.len() - 1]);
+            let axis = if (end[0] - start[0]).abs() > (end[2] - start[2]).abs() { 0 } else { 2 };
+            let ramp = |x, z| {
+                let t = (f64::from([x, 0, z][axis]) - start[axis]) / (end[axis] - start[axis]);
+                (start[1] + t.clamp(0., 1.) * (end[1] - start[1])).round() as i32 - 3
+            };
             let mut spots: Vec<_> = path.into_iter().map(|p| p.map(|v| v.round() as i32)).collect();
             spots.dedup_by_key(|[x, _, z]| [*x, *z]);
-            // Measured before anything changes, or every step would stand on the one before.
-            let grounds: Vec<_> = spots.iter().map(|&[x, y, z]| self.floor(x, z, y + 1)).collect();
-            for ([x, y, z], ground) in spots.into_iter().zip(grounds) {
-                let level = foot.map_or(ground, |foot: i32| ground.clamp(foot - 1, foot + 1));
-                foot = Some(level);
+            // Old tunnels followed the rock as measured before leveling it.
+            let mut foot = None;
+            let old = (self.version == Version::Original).then(|| {
+                spots.iter().map(|&[x, y, z]| {
+                    let ground = self.floor(x, z, y + 1);
+                    let level = foot.map_or(ground, |foot: i32| ground.clamp(foot - 1, foot + 1));
+                    foot = Some(level);
+                    level
+                }).collect::<Vec<_>>()
+            });
+            for (i, [x, y, z]) in spots.into_iter().enumerate() {
                 for [x, z] in [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]] {
+                    let level = old.as_ref().map_or_else(|| ramp(x, z), |old| old[i]);
                     let ground = self.floor(x, z, y + 1);
                     let tile = self.tile([x, ground - 1, z]).filter(|tile| tile.solid()).unwrap_or(Flesh);
                     for y in ground..level {
@@ -364,7 +403,9 @@ impl Layout {
                     for up in 0..3 {
                         self.set([x, level + up, z], Air);
                     }
-                    if self.tile([x, level - 1, z]).is_none_or(|tile| !tile.solid()) {
+                    if self.version == Version::Current && (tile == Slime || self.is([x, level - 1, z], Slime)) {
+                        self.set([x, level - 1, z], Flesh);
+                    } else if self.tile([x, level - 1, z]).is_none_or(|tile| !tile.solid()) {
                         self.set([x, level - 1, z], tile);
                     }
                 }
@@ -385,7 +426,7 @@ impl Layout {
             self.rib(points.collect());
         }
         // The hall has ribs too: from the floor up along the walls towards the middle of the roof.
-        let Room { at, size, .. } = &ROOMS[HALL];
+        let Room { at, size, .. } = self.rooms[HALL];
         for i in 0..14 {
             let (sin, cos) = (f64::from(i) / 14. * TAU).sin_cos();
             let mut points = Vec::new();
@@ -417,12 +458,35 @@ impl Layout {
 
     /// Pools fill what lies below a level, and streams run from the roof into them.
     fn lakes(&mut self) {
-        let [first, lake, hall] = [FIRST, LAKE, HALL].map(|i| ROOMS[i].at);
-        self.pool([first[0] + 3, 19, first[2] + 3], [3.4, 2.6], 1.);
-        self.pool([lake[0], 10, lake[2] + 1], [9.5, 11.], 3.);
+        let [first, lake, hall] = [FIRST, LAKE, HALL].map(|i| self.rooms[i].at);
+        // The small pool cannot cross the graded approach to the gate.
+        let z = first[2] + if self.version == Version::Original { 3 } else { 6 };
+        self.pool([first[0] + 3, 19, z], [3.4, 2.6], 1.);
+        let shore = [lake[0], 10, lake[2] + 1];
+        self.pool(shore, [9.5, 11.], 3.);
+        if self.version == Version::Current {
+            // The approaches can reach the lake from either side. Give
+            // the entire irregular shore a dry ledge at water level.
+            for x in shore[0] - 14..=shore[0] + 14 {
+                for z in shore[2] - 16..=shore[2] + 16 {
+                    let r = (f64::from(x - shore[0]) / 9.5).hypot(f64::from(z - shore[2]) / 11.);
+                    if !(0.7..=1.44).contains(&r) { continue; }
+                    if !self.is([x, 10, z], Acid) {
+                        self.set([x, 10, z], Flesh);
+                    }
+                    for y in 11..=14 {
+                        self.set([x, y, z], Air);
+                    }
+                }
+            }
+        }
         self.pool([hall[0] - 17, 6, hall[2] - 6], [6., 9.], 2.);
         self.pool([hall[0] + 16, 6, hall[2] + 8], [7., 6.], 2.);
-        for ([x, z], level) in [([84, 53], 10), ([85, 53], 10), ([86, 53], 10), ([27, 23], 6), ([28, 23], 6), ([63, 46], 6)] {
+        for ([x, z], level) in [
+            ([lake[0] - 2, lake[2] - 11], 10), ([lake[0] - 1, lake[2] - 11], 10),
+            ([lake[0], lake[2] - 11], 10), ([hall[0] - 17, hall[2] - 13], 6),
+            ([hall[0] - 16, hall[2] - 13], 6), ([hall[0] + 19, hall[2] + 10], 6),
+        ] {
             if !self.is([x, level, z], Acid) {
                 continue;
             }
@@ -569,23 +633,41 @@ impl Layout {
         for k in -8..=-5 {
             self.dig([x - 4, y, z + k], 10, 3, Flesh);
         }
-        // Outside the way follows the ground, a step at a time, and steps go down to the hall.
-        let mut foot = y;
-        for k in 6..15 {
-            let solid = |up: i32| [x, x + 1].map(|x| self.tile([x, foot + up, z + k]).is_none_or(Tile::solid));
-            if solid(0) != [false; 2] {
-                foot += 1;
-            } else if solid(-1) == [false; 2] {
-                foot -= 1;
+        // Continue to the clear fighting space. The natural floor in the
+        // hall can be two blocks below BED, too far to climb back in one step.
+        if self.version == Version::Current {
+            // Blend into whichever room leads to this shortcut. Offset
+            // each slice by at most one block so a keeper can turn.
+            let [a, b, c] = self.gate_room;
+            let length = c - z - 5;
+            for k in 1..=length {
+                let t = f64::from(k) / f64::from(length);
+                let lateral = ((f64::from(a - x) * t).round() as i32).clamp(-k, k);
+                let step = (f64::from(b - 1 - y) * t).round() as i32;
+                self.dig([x - 1 + lateral, y + step, z + 5 + k], 4, 4, Flesh);
             }
-            self.dig([x - 1, foot, z + k], 4, 4, Flesh);
-        }
-        for down in 1..12 {
-            let at = [x - 1, (y - down).max(BED[1]), z - 8 - down];
-            if at[1] == BED[1] && self.level(at) {
-                break;
+            for down in 1..=z - 8 - (BED[2] + 4) {
+                self.dig([x - 1, (y - down).max(BED[1] - 1), z - 8 - down], 4, 4, Chitin);
             }
-            self.dig(at, 4, 4, Chitin);
+        } else {
+            // Outside the way follows the ground, a step at a time, and steps go down to the hall.
+            let mut foot = y;
+            for k in 6..15 {
+                let solid = |up: i32| [x, x + 1].map(|x| self.tile([x, foot + up, z + k]).is_none_or(Tile::solid));
+                if solid(0) != [false; 2] {
+                    foot += 1;
+                } else if solid(-1) == [false; 2] {
+                    foot -= 1;
+                }
+                self.dig([x - 1, foot, z + k], 4, 4, Flesh);
+            }
+            for down in 1..12 {
+                let at = [x - 1, (y - down).max(BED[1]), z - 8 - down];
+                if at[1] == BED[1] && self.level(at) {
+                    break;
+                }
+                self.dig(at, 4, 4, Chitin);
+            }
         }
     }
     /// Whether somebody four blocks wide could stand there.
@@ -632,7 +714,7 @@ impl Layout {
             let patch = self.noise.smooth(pos, 5., 7);
             if under && !(y < BED[1] + 6 && flat(pos, BED) < BED_ROOM) {
                 // Her own chamber is full of eggs, up to the walls, with a few ways through.
-                let hers = Self::hers(pos) && patch > 0.4 && n > 0.3;
+                let hers = self.hers(pos) && patch > 0.4 && n > 0.3;
                 if hers || patch > 0.63 && n > 0.78 - ripe * 0.15 {
                     self.set(pos, Eggs(if n > 0.95 { 0 } else if n > 0.72 { 4 } else if n > 0.52 { 2 } else { 1 }));
                 } else if patch < 0.36 && n > 0.86 {
@@ -649,14 +731,14 @@ impl Layout {
             }
         }
     }
-    fn hers([x, y, z]: [i32; 3]) -> bool {
-        let Room { at, size, .. } = &ROOMS[HALL];
+    fn hers(&self, [x, y, z]: [i32; 3]) -> bool {
+        let Room { at, size, .. } = self.rooms[HALL];
         y < at[1] + 8 && (f64::from(x - at[0]) / size[0]).hypot(f64::from(z - at[2]) / size[2]) < 1.05
     }
 
     /// The larder is full of cocoons.
     fn larder(&mut self) {
-        let [cx, cy, cz] = ROOMS[LARDER].at;
+        let [cx, cy, cz] = self.rooms[LARDER].at;
         for i in 0..18 {
             let [x, z] = [(cx, 21), (cz, 22)].map(|(c, s)| c + ((self.noise.at(i, s, 3) - 0.5) * 13.).round() as i32);
             let y = self.roof(x, z, cy + 2);
@@ -668,9 +750,15 @@ impl Layout {
 
     /// Two lights in the first tunnel, so that somebody in the cave outside sees that there is something, and two that
     /// show who sits in the gate.
-    fn lure(&mut self) {
-        for [x, z] in [[17, 87], [22, 87]] {
-            if !self.air([x, CRACK[1], z]) {
+    fn lure(&mut self, [a, _, b]: [i32; 3]) {
+        let lamps = if self.version == Version::Original {
+            [[17, 87], [22, 87]]
+        } else {
+            // Follow the bend instead of leaving both glands inside rock.
+            [[a, b], [a + 2, b]]
+        };
+        for [x, z] in lamps {
+            if !self.air([x, CRACK[1], z]) && (self.version == Version::Original || x != a) {
                 continue;
             }
             let y = self.roof(x, z, CRACK[1]);
@@ -736,29 +824,55 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
-    fn some() -> impl Iterator<Item = Layout> {
-        (0..5).map(|seed: u64| Layout::new(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15)))
+    fn some() -> impl Iterator<Item = &'static Layout> {
+        static NESTS: std::sync::LazyLock<Vec<Layout>> = std::sync::LazyLock::new(|| {
+            // Include the tight approaches where early layouts cut the
+            // pool through the stairs or left a two-block step at a bend.
+            [0u64, 1, 2, 3, 4, 7, 12, 19, 29, 41, 44, 48, 50, 51, 52, 54, 152].into_iter()
+                .map(|seed| Layout::build(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15), Version::Current))
+                .collect()
+        });
+        NESTS.iter()
     }
     fn open(nest: &Layout, pos: [i32; 3]) -> bool {
         nest.tile(pos).is_some_and(|tile| !tile.solid())
     }
 
     #[test]
+    fn side_chambers_loops_and_gate_approaches_vary() {
+        let mut counts = HashSet::new();
+        let mut edges = HashSet::new();
+        let mut gates = HashSet::new();
+        for seed in 0..32 {
+            let plan = Plan::new(seed, Version::Current);
+            counts.insert(plan.rooms.len());
+            edges.insert(plan.ways.iter().filter(|w| !w.door).map(|w| w.ends).collect::<Vec<_>>());
+            let mut doors = plan.ways.iter().filter(|w| w.door);
+            gates.insert(doors.next().unwrap().ends[0]);
+            assert!(doors.next().is_none());
+        }
+        assert!(counts.len() > 2 && edges.len() > counts.len() && gates.len() > 1);
+        let draw = || Layout::build(79, Version::Current);
+        assert!(draw().cells == draw().cells);
+        assert!(draw().cells != Layout::build(79, Version::Original).cells);
+    }
+
+    #[test]
     fn every_chamber_can_be_reached_from_the_crack() {
         for nest in some() {
             let start = [CRACK[0], CRACK[1] + 1, CRACK[2]];
-            assert!(open(&nest, start));
+            assert!(open(nest, start));
             let (mut seen, mut next) = (HashSet::from([start]), vec![start]);
             while let Some(pos) = next.pop() {
                 for side in SIX {
                     let to = add(pos, side);
                     // Two blocks high, so that a player fits.
-                    if open(&nest, to) && open(&nest, add(to, [0, 1, 0])) && seen.insert(to) {
+                    if open(nest, to) && open(nest, add(to, [0, 1, 0])) && seen.insert(to) {
                         next.push(to);
                     }
                 }
             }
-            for room in &ROOMS {
+            for room in &nest.rooms {
                 let near = (0..6).any(|up| seen.contains(&add(room.at, [0, up, 0])));
                 assert!(near, "{:?}", room.at);
             }
@@ -797,30 +911,34 @@ mod tests {
 
     #[test]
     fn a_player_can_walk_in_and_out_again() {
-        for nest in some() {
-            let crack = foot(CRACK, &nest);
-            let inside = walk(&nest, crack, 1);
-            for room in &ROOMS {
-                let near = |seen: &HashSet<[i32; 3]>, at: [i32; 3]| seen.iter().any(|pos| flat(*pos, at) < 13. && (pos[1] - at[1]).abs() < 7);
-                assert!(near(&inside, room.at), "in to {:?}", room.at);
-                let from = *inside.iter().filter(|pos| flat(**pos, room.at) < 13.).min_by(|a, b| flat(**a, room.at).total_cmp(&flat(**b, room.at))).unwrap();
-                assert!(near(&walk(&nest, from, 1), crack), "out of {:?}", room.at);
+        for (i, nest) in some().enumerate() {
+            let crack = foot(CRACK, nest);
+            let inside = walk(nest, crack, 1);
+            for room in &nest.rooms {
+                let near = |seen: &HashSet<[i32; 3]>, at: [i32; 3]| seen.iter().any(|pos| flat(*pos, at) < 11. && (pos[1] - at[1]).abs() < 7);
+                assert!(near(&inside, room.at), "nest {i} in to {:?}", room.at);
+                let from = *inside.iter().min_by_key(|&&p| {
+                    ((p[0] - room.at[0]).pow(2) + (p[2] - room.at[2]).pow(2), p)
+                }).unwrap();
+                let back = walk(nest, from, 1);
+                assert!(near(&back, crack), "nest {i} out of {:?} from {from:?} gate {:?}, seen {}", room.at, nest.gate, back.len());
             }
         }
     }
 
     #[test]
     fn a_keeper_can_leave_its_gate_on_both_sides() {
-        for nest in some() {
+        for (i, nest) in some().enumerate() {
             let [x, y, z] = nest.gate;
-            let seen = walk(&nest, [x, y, z + 3], 2);
+            let seen = walk(nest, [x, y, z + 3], 2);
             // The two places where it steps aside, depending on how the nest is turned, the chamber outside and the hall.
             for at in [[x - 4, y, z - 7], [x + 3, y, z - 7]] {
                 assert!(seen.contains(&at), "{at:?}");
             }
-            assert!(seen.iter().any(|pos| pos[2] > z + 13), "out");
-            assert!(seen.iter().any(|pos| flat(*pos, BED) < 8.), "in");
-            assert!(walk(&nest, *seen.iter().find(|pos| flat(**pos, BED) < 8.).unwrap(), 2).contains(&[x, y, z + 3]), "back");
+            assert!(seen.iter().any(|pos| pos[2] > z + 13), "nest {i} out");
+            assert!(seen.iter().any(|pos| flat(*pos, BED) < 8.), "nest {i} in");
+            let innermost = seen.iter().min_by_key(|&&p| ((p[0] - BED[0]).pow(2) + (p[2] - BED[2]).pow(2), p)).unwrap();
+            assert!(walk(nest, *innermost, 2).contains(&[x, y, z + 3]), "nest {i} back");
         }
     }
 
@@ -855,7 +973,7 @@ mod tests {
             for y in BED[1] + 2..BED[1] + 6 {
                 assert!((-3..=3).all(|i| nest.air([BED[0] + i, y, BED[2]]) && nest.air([BED[0], y, BED[2] + i])));
             }
-            let eggs = Layout::every().filter(|pos| Layout::hers(*pos) && matches!(nest.tile(*pos), Some(Eggs(_)))).count();
+            let eggs = Layout::every().filter(|pos| nest.hers(*pos) && matches!(nest.tile(*pos), Some(Eggs(_)))).count();
             assert!(eggs > 150, "{eggs}");
         }
     }
