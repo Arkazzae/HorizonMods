@@ -30,9 +30,13 @@ def shader():
         functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount film"),
         source("pack/local_lamps"), source("pack/lamp_grid"), source("pack/palette"),
         source("pack/climate_layout"),
+        source("pack/dome"),
+        functions(source("pack/snowfall"), "forward"),
+        functions(source("pack/cloud_view"), "sunbeams"),
         source("pack/lamps_visible").split("fn sky_open")[0],
-        light[light.index("const NEST_LIGHT"):light.index("fn local_sample")],
-        light[light.index("fn local_probe"):light.index("fn emitter_at")],
+        light[light.index("const NEST_LIGHT"):light.index("fn light_pair")],
+        light[light.index("fn local_probe"):light.index("fn lamp_value")],
+        light[light.index("fn screened"):light.index("fn emitter_at")],
         light[light.index("fn local_emitters"):light.index("struct Traced")],
         functions(light, "lamp_pool lamp_strength"),
         functions(rays, "beam_weight missing_light"),
@@ -43,6 +47,9 @@ def shader():
 # Only the engine inputs, scene geometry and texture lookups are simulated.
 FIXTURE = """
 struct Frame {
+    mods: array<vec4f, 8>,
+    dimension: i32,
+    eye_in: u32,
     luminance: vec3f,
     fog_render: vec2f,
     camera_position: vec3f,
@@ -51,6 +58,11 @@ struct Frame {
 }
 var<private> frame: Frame;
 var<private> climate: array<vec4f, 1136>;
+const mist_quality = 2u;
+var<private> gap: vec3f;
+fn dome_transmission(uv: vec2f) -> f32 {
+    return 1.0 - smoothstep(0.030, 0.045, distance(dome_direction(uv), gap));
+}
 const lamp_relief = true;
 const BLOCK_FLUID_NONE = 0u;
 struct GridBlock { material: u32, fluid: u32, fluid_level: u32, filled: bool }
@@ -69,6 +81,9 @@ fn local_sample(at: vec3f, row: f32) -> vec4f {
     if row == 0.0 { return stationary; }
     return vec4f(0.0);
 }
+fn direct_sample(at: vec3f, row: i32) -> vec4f {
+    return select(vec4f(0.0), stationary, row == LIGHT_ROW);
+}
 fn emitter_at(at: vec2i) -> vec4f { return vec4f(0.0); }
 fn room_light(p: vec3f) -> vec4f { return vec4f(climate[C_LAMPS + 1u].w); }
 fn block_light_color(p: vec3f) -> vec4f { return field; }
@@ -78,7 +93,7 @@ fn block_light_color(p: vec3f) -> vec4f { return field; }
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let n = id.x;
     let t = f32(n) / 32.0;
-    let start = 6u * n;
+    let start = 7u * n;
     frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
     frame.fog_render = vec2f(180.0, 256.0);
     climate[C_SURFACE] = vec4f(0.0, 0.0, 0.0, 1.5);
@@ -142,13 +157,30 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     results[start + 5u] = vec4f(fog_amount(256.0 * t, day.density),
         luma(day.light) / luma(day.ambient + day.sky_light),
         distance(leaf, daylight_foliage(leaf, 0.0)), beam_weight(-t, 0.0));
+
+    // A gap at x/z = (0, 0) above the camera. Turn the sun around it.
+    // Only the ray on the far side of the gap should catch the light.
+    let axis = vec3f(cos(t * 6.2831853), 0.0, sin(t * 6.2831853));
+    gap = vec3f(0.0, 1.0, 0.0);
+    climate[C_CLOUDS].x = 192.0;
+    climate[C_SUN] = vec4f(normalize(gap + 0.3 * axis), 0.0);
+    climate[C_GLOW].w = 1.0;
+    climate[C_CLOUD_DRIFT].z = 1.0;
+    climate[C_LIGHT] = vec4f(1.0);
+    let along = normalize(gap - 0.3 * axis);
+    let aside = normalize(gap + 0.3 * cross(axis, gap));
+    let shaft = sunbeams(along, 1.0, 0.5).x;
+    let off_axis = sunbeams(aside, 1.0, 0.5).x;
+    let opaque = sunbeams(along, 0.0, 0.5).x;
+    climate[C_SUN].y *= -1.0;
+    results[start + 6u] = vec4f(shaft, off_axis, opaque, sunbeams(along, 1.0, 0.5).x);
 }
 """
 
 
 def main():
-    captures = compute_with_buffers({}, {0: (33, 6, 4, "f")}, shader(), n=33)[0].tolist()
-    drops, walls, lichen, cave, leaves, day = zip(*captures)
+    captures = compute_with_buffers({}, {0: (33, 7, 4, "f")}, shader(), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day, beams = zip(*captures)
     for channel in list(zip(*drops))[:3]:
         assert max(channel) - min(channel) < 0.05, "dropped stacks change the exposure"
         assert max(channel) < 0.90, "lost highlights"
@@ -172,7 +204,9 @@ def main():
     fog, contrast, night, unlit = zip(*day)
     assert list(fog) == sorted(fog) and 0.15 < fog[-1] < 0.27
     assert min(contrast) > 5 and max(night) == max(unlit) == 0
-    print("Skyreach lighting passed with overlapping lamps, obstacles, lichen, ice, ray budgets and daylight")
+    for shaft, off_axis, opaque, sunset in beams:
+        assert shaft > 0.001 and off_axis == opaque == sunset == 0, "sunbeam missed the cloud gap"
+    print("Skyreach lighting passed with lamps, obstacles, lichen, ice, ray budgets, daylight and sunbeams")
 
 
 if __name__ == "__main__":

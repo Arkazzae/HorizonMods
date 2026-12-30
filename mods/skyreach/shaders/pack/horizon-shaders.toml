@@ -84,10 +84,10 @@ writes = ["sky_dome", "cloud_shadow", "cloud_skylight"]
 
 [[before_world]]
 file = "cloud_view.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "dome.wgsl"]
 dispatch = "pixels"
 workgroup = [8, 8, 1]
-reads = ["climate", "weather_map", "cloud_view_previous", "showers"]
+reads = ["climate", "weather_map", "cloud_view_previous", "showers", "sky_dome"]
 writes = ["cloud_view"]
 
 # What the light of a sun prism meets, for its rainbow at noon.

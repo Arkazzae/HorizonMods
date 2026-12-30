@@ -2,13 +2,31 @@
 // shader of art/vibe/engine.js. Underground the gradient is the fog of the layer, so holes in the terrain don't glow.
 
 fn stars(direction: vec3<f32>) -> f32 {
-    let grid = vec2<f32>(atan2(direction.x, -direction.z) * 60.0, direction.y * 70.0);
-    let cell = floor(grid);
-    let seed = hash21(cell + 113.0);
-    if seed <= 0.975 { return 0.0; }
-    let twinkle = 0.6 + 0.4 * sin(frame.time * 2.0 + seed * 900.0);
-    let from_center = abs(fract(grid) - 0.5);
-    return twinkle * step(max(from_center.x, from_center.y), 0.13) * (seed - 0.97) * 40.0 * smoothstep(0.0, 0.12, direction.y);
+    // Stereographic coordinates cover the whole upper hemisphere in one
+    // disk. A cell at the zenith has four times the solid angle of one on
+    // the horizon, so adjust its probability of holding a star accordingly.
+    let scale = 68.0;
+    let cell = floor(direction.xz * (scale / (1.0 + direction.y)) + 0.5);
+    let q = cell / scale;
+    let area = 1.0 + dot(q, q);
+    let seed = hash33(vec3<f32>(cell, 73.0));
+    if seed.z * area * area > 0.104 { return 0.0; }
+    let p = (cell + (seed.xy - 0.5) * 0.50) / scale;
+    let star = vec3<f32>(2.0 * p.x, 1.0 - dot(p, p), 2.0 * p.y);
+
+    // Project the centre once. Measure the profile in pixels so points
+    // stay round even in the outer corners of a wide field of view.
+    let view = (frame.view * vec4<f32>(direction, 0.0)).xyz;
+    let centre = (frame.view * vec4<f32>(star, 0.0)).xyz;
+    if centre.z >= 0.0 { return 0.0; }
+    let focal = 0.5 * abs(frame.projection[1].y) * frame.resolution.y;
+    let delta = (view.xy / view.z - centre.xy / centre.z) * focal;
+    let magnitude = hash21(cell + 113.0);
+    let radius = clamp(focal * (0.00085 + 0.00115 * magnitude), 0.72, 2.15);
+    let r2 = dot(delta, delta) / (radius * radius);
+    let pulse = 0.92 + 0.08 * sin(frame.time * (1.3 + seed.y) + seed.x * 32.0);
+    let light = (0.22 + 0.92 * magnitude * magnitude) * pulse;
+    return light * exp(-r2) * smoothstep(0.0, 0.14, star.y / area);
 }
 
 struct Plane { at: vec2<f32>, facing: f32 }

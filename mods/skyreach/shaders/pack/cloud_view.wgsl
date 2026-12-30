@@ -8,6 +8,47 @@ fn ray(uv: vec2<f32>) -> vec3<f32> {
     return normalize((frame.view_inverse * vec4<f32>(far.xyz / far.w - near.xyz / near.w, 0.0)).xyz);
 }
 
+fn dome_transmission(uv: vec2<f32>) -> f32 {
+    return textureSampleLevel(sky_dome, linear_sampler, uv, 0.0).a;
+}
+
+// A point along the view ray sees sunlight through a different patch
+// of the cloud layer. All those patches project onto the line through
+// the pixel and the solar disc. The full sky dome also covers the part
+// outside the viewport, including when the sun itself is out of frame.
+fn sunbeams(direction: vec3<f32>, through: f32, dither: f32) -> vec3<f32> {
+    let sun = climate[C_SUN].xyz;
+    let cosine = dot(direction, sun);
+    let below = smoothstep(0.0, 60.0, cloud_floor() - frame.camera_position.y);
+    let strength = climate[C_GLOW].w * climate[C_CLOUD_DRIFT].z * below
+        * smoothstep(0.0, 0.12, sun.y) * smoothstep(0.0, 0.16, direction.y)
+        * smoothstep(0.50, 0.95, cosine) * through;
+    if mist_quality < 2u || strength <= 0.0 || frame.eye_in != 0u { return vec3<f32>(0.0); }
+
+    // At a fraction t of the climb to the cloud base the intersection
+    // is proportional to (1-t) sun/sun.y + t direction/direction.y.
+    // dome_uv divides by the vector length in the octahedral metric.
+    let start = sun * direction.y;
+    let end = direction * sun.y;
+    var light = 0.0;
+    const taps = 12u;
+    for (var i = 0u; i < taps; i++) {
+        // More of the air that scatters the light is near the ground.
+        let u = (f32(i) + dither) / f32(taps);
+        light += dome_transmission(dome_uv(mix(start, end, u * u)));
+    }
+    // The clear sky already has a solar halo. Let the shafts stand out
+    // when the sun passes behind a broken cloud bank. Sample across the
+    // disc so one moving cloud texel cannot make the whole sky pulse.
+    let disk = dome_uv(sun);
+    let offset = vec2<f32>(0.012, 0.0);
+    let clear = 0.25 * (dome_transmission(disk + offset) + dome_transmission(disk - offset)
+        + dome_transmission(disk + offset.yx) + dome_transmission(disk - offset.yx));
+    let scatter = forward(cosine, 0.72);
+    let phase = scatter / (1.0 + 0.09 * scatter);
+    return climate[C_LIGHT].rgb * (mix(0.021, 0.0015, clear) * phase * strength * light / f32(taps));
+}
+
 fn compute(input: ComputeInput) {
     let size = textureDimensions(cloud_view);
     let texel = input.cell.xy;
@@ -51,6 +92,7 @@ fn compute(input: ComputeInput) {
         let of_snow = (1.0 - falling.through) * past.y;
         let flash = FLASH * (now.flash * of_cloud + falling.flash * of_snow) / (of_cloud + of_snow);
         seen = vec4<f32>(seen.rgb + flash * climate[C_FLASH].w * (1.0 - seen.a), seen.a);
+        seen = vec4<f32>(seen.rgb + sunbeams(direction, seen.a, dither), seen.a);
 
         // Where was this piece of cloud a frame ago?
         let straight = ray((vec2<f32>(texel) + 0.5) / vec2<f32>(size));
