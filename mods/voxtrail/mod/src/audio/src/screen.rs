@@ -60,20 +60,6 @@ pub struct Roll(pub Vec<Line>);
 impl Roll {
     /// Keep a row through short pauses only while the voice could still reach the listener.
     pub fn tick(&mut self, talking: &[Talking], head: &Head, seen: impl Fn(u32) -> Option<[f64; 3]>) {
-        self.0.retain_mut(|line| {
-            if let Some(talk) = talking.iter().find(|t| t.speaker == line.speaker) {
-                return talk.audible;
-            }
-            if let Some((at, reach)) = line.air {
-                let mouth = seen(line.speaker).unwrap_or(at);
-                if Arrival::air(head, mouth, reach, 1.0, 20_000.0, mouth).gain <= 0.0 {
-                    return false;
-                }
-            }
-            line.needle.tick(0.0);
-            line.left = line.left.saturating_sub(1);
-            line.left > 0
-        });
         for &Talking { speaker, level, air, .. } in talking.iter().filter(|t| t.audible) {
             let i = self.0.iter().position(|l| l.speaker == speaker).unwrap_or_else(|| {
                 self.0.push(Line { speaker, needle: Needle::default(), air, left: 0 });
@@ -83,6 +69,22 @@ impl Roll {
             self.0[i].left = LINGER_TICKS;
             self.0[i].needle.tick(level);
         }
+        // The mixer smooths movement and may still be playing an earlier frame.
+        // Check the current positions even for rows added on this tick.
+        self.0.retain_mut(|line| {
+            if let Some((at, reach)) = line.air {
+                let mouth = seen(line.speaker).unwrap_or(at);
+                if Arrival::air(head, mouth, reach, 1.0, 20_000.0, mouth).gain <= 0.0 {
+                    return false;
+                }
+            }
+            if let Some(talk) = talking.iter().find(|t| t.speaker == line.speaker) {
+                return talk.audible;
+            }
+            line.needle.tick(0.0);
+            line.left = line.left.saturating_sub(1);
+            line.left > 0
+        });
     }
 
     pub fn has(&self, speaker: u32) -> bool {
@@ -146,6 +148,21 @@ mod tests {
         assert!(!roll.has(7));
         roll.tick(&[voice], &head(39.0), |_| None);
         roll.tick(&[], &head(39.0), |_| Some([-2.0, 0.0, 0.0]));
+        assert!(!roll.has(7));
+    }
+
+    #[test]
+    fn a_buffered_voice_cannot_keep_or_restore_a_row_out_of_range() {
+        let mut roll = Roll::default();
+        let head = Head { at: [3000.0, 75.15, 0.0], ..Head::default() };
+        let mouth = |distance| [3000.0 + distance, 75.0, 0.0];
+        let buffered = Talking { speaker: 7, level: 0.5, audible: true, air: Some((mouth(39.0), 40.0)) };
+        for distance in [39.0, 40.0, 41.0, 93.0, 39.0] {
+            roll.tick(&[buffered], &head, |_| Some(mouth(distance)));
+            assert_eq!(roll.has(7), distance < 40.0, "distance {distance}");
+        }
+        let farther = Head { at: [2998.0, 75.15, 0.0], ..head };
+        roll.tick(&[buffered], &farther, |_| None);
         assert!(!roll.has(7));
     }
 }
