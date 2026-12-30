@@ -176,9 +176,25 @@ fn lava_edge(q: vec2<f32>, shape: u32, radius: f32) -> f32 {
     return length(max(d, vec2<f32>(0.0))) + min(max(d.x, d.y), 0.0) - radius;
 }
 
+// Use the exposed top on either winding of a wall. The two faces
+// share the same world coordinates even when their tangents differ.
+fn cascade(p: vec3<f32>, n: vec3<f32>, fluid: u32, distance: f32) -> vec2<f32> {
+    if distance >= 30.0 { return vec2<f32>(0.0); }
+    let wall = abs(n.y) < 0.35;
+    let offset = select(vec3<f32>(0.0, 0.002, 0.0), n * 0.012, wall);
+    let tag = (fluid << 30u) | 0x800u;
+    let mask = 0xc0000800u;
+    var data = surface_data(floor(p - offset));
+    if wall && (data & mask) != tag { data = surface_data(floor(p + offset)); }
+    if (data & mask) != tag { return vec2<f32>(0.0); }
+    // A transverse coordinate keeps vertical streaks aligned down the slope.
+    let across = select(p.z, p.x, (data & 0x8000u) != 0u);
+    return vec2<f32>(1.0 - smoothstep(23.0, 30.0, distance), across);
+}
+
 fn lava_shape(cell: vec3<f32>) -> u32 {
     let entry = surface_data(cell);
-    return select(0u, entry & 0xfffffu, (entry >> 30u) == 2u);
+    return select(0u, entry & 0xf77ffu, (entry >> 30u) == 2u);
 }
 
 // Carry one surface sample from the exposed pool up the vertical wall.
@@ -551,13 +567,24 @@ fn material(raw: MaterialInput) -> Surface {
                 let slope = fluid_slope(pos, input.fluid, distance);
                 grade = normalize(vec3<f32>(slope.x, 1.0, slope.y)) * sign(normal.y);
             }
-            let lava = lava_skin(pos, grade, view, distance, sky, wall);
+            let drop = cascade(pos, input.normal, input.fluid, distance);
+            let steps = drop.x;
+            // Keep the same basis on the top and the riser. Project
+            // along gravity so the molten bands continue around the bend.
+            let over = vec3<f32>(drop.y, pos.y + 0.12 * sin(pos.x - pos.z), 0.0);
+            let front = vec3<f32>(0.0, 0.0, 1.0);
+            let lava = lava_skin(select(pos, over, steps == 1.0), select(grade, front, steps == 1.0),
+                view, distance, sky, wall || steps == 1.0);
             slanted = lava.normal;
             albedo = lava.color;
-            if turn.share > 0.0 {
+            if steps > 0.0 && steps < 1.0 {
+                let sheet = lava_skin(over, front, view, distance, sky, true);
+                albedo = mix(albedo, sheet.color, steps);
+            }
+            if turn.share > 0.0 && steps < 1.0 {
                 let strand = lava_skin(turn.position, turn.normal, view, distance, sky, true);
                 slanted = normalize(mix(slanted, strand.normal, turn.share));
-                albedo = mix(albedo, strand.color, turn.share);
+                albedo = mix(albedo, strand.color, turn.share * (1.0 - steps));
             }
             if contact.shape >= 16u {
                 let pool = lava_pool(pos, contact, view, distance, sky, Lava(albedo, slanted));

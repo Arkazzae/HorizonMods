@@ -500,6 +500,20 @@ fn water(input: MaterialInput) -> vec4<f32> {
         color = mix(color, curved, edge);
         alpha = mix(alpha, select(0.99, 0.97, turn.landing), edge);
     }
+    // A cascade crosses several short treads. Carry one moving veil
+    // over the entire run instead of painting a shoreline on each tread.
+    let drop = cascade(p, input.normal, input.fluid, distance);
+    let cascade_mix = drop.x;
+    if cascade_mix > 0.0 && !under {
+        let phase = p.y * 1.45 + 0.18 * sin(p.x - p.z) + 4.3 * frame.time;
+        let film = veil(drop.y, phase, 0.44, 1.0 / (1.0 + distance * 0.045));
+        let froth = smoothstep(0.38, 0.93, film);
+        let pale = light.total * vec3<f32>(0.53, 0.70, 0.79);
+        let sheet = body + light.total * vec3<f32>(0.016, 0.062, 0.088);
+        let streak = mix(sheet, pale, 0.055 + select(0.045, 0.31, water_foam) * froth);
+        color = mix(color, streak, cascade_mix * 0.99);
+        alpha = mix(alpha, 0.89, cascade_mix);
+    }
     // A lake holds a rainbow on its surface.
     if lying { color += rainbow_light(input.position, vec3<f32>(0.0, 1.0, 0.0)) * 0.085 * mirror; }
     return vec4<f32>(fogged(color, input.position), alpha);

@@ -43,6 +43,10 @@ fn block_cell(pos: vec3<f32>) -> vec3<i32> {
     return vec3<i32>(floor(pos + frame.camera_position));
 }
 fn block_at(p: vec3<i32>) -> GridBlock {
+    if scene == 7u {
+        if p.y == -p.x { return GridBlock(0u, fluid, 7u, true); }
+        return GridBlock(0u, 0u, 0u, p.y < -p.x);
+    }
     if scene == 6u {
         if p.y == -1 && p.x == 1 { return GridBlock(0u, BLOCK_FLUID_LAVA, 3u, true); }
         return GridBlock(0u, 0u, 0u, p.y < 0);
@@ -63,7 +67,9 @@ fn block_at(p: vec3<i32>) -> GridBlock {
 }
 fn surface_data(at: vec3<f32>) -> u32 {
     let pos = vec3<i32>(at);
-    return liquid_grade(pos, block_at(pos)) << 20u;
+    let b = block_at(pos);
+    if b.fluid == 0u { return 0u; }
+    return (liquid_grade(pos, b) << 20u) | stepped(pos, b.fluid);
 }
 @group(0) @binding(0) var<storage, read_write> results: array<vec4<f32>>;
 """
@@ -116,6 +122,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     scene = 6u;
     let rim = lava_surface(vec3<i32>(0), 3u);
     if (rim & 16u) != 0u || (rim & 32u) == 0u { errors |= 512u; }
+    scene = 7u;
+    let ledge = vec3<f32>(1.0, 0.4, 0.5);
+    let forward = vec3<f32>(1.0, 0.0, 0.0);
+    if any(cascade(ledge, forward, fluid, 5.0) != vec2<f32>(1.0, ledge.z))
+        || cascade(ledge, -forward, fluid, 5.0).x != 1.0
+        || cascade(ledge - forward * 0.1, vec3<f32>(0.0, 1.0, 0.0), fluid, 5.0).x != 1.0
+        || cascade(ledge, forward, 3u - fluid, 5.0).x != 0.0 { errors |= 1024u; }
+    scene = 5u;
+    if cascade(ledge, forward, fluid, 5.0).x != 0.0 { errors |= 2048u; }
     results[i] = vec4<f32>(max(spatial, temporal), f32(errors));
 }
 """
@@ -127,10 +142,10 @@ def main():
     shader = "\n".join([
         FIXTURE, (PACK / "fall_grid.wgsl").read_text(),
         functions("common", "hash33"), functions("vertex", "fluid_corner"),
-        functions("lamps_collect", "liquid_height", "liquid_grade", "lava_surface"),
+        functions("lamps_collect", "liquid_height", "stepped", "liquid_grade", "lava_surface"),
         re.sub(r"lamp_seen\[([^\]]+)\]", r"lamp_entry(\1)", turns),
         functions("post/lamp_spread", "column_offset", "row_cap", "stream_cap"),
-        functions("material", "fluid_slope", "lava_noise", "lava_ridge", "Lava", "lava_skin"),
+        functions("material", "fluid_slope", "cascade", "lava_noise", "lava_ridge", "Lava", "lava_skin"),
         TEST.replace("WET", re.search(r"let wet = [^;]+;", climate)[0]),
     ])
     n = 4096

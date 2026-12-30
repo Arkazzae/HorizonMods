@@ -6,6 +6,23 @@ fn liquid_height(cell: vec3<i32>, fluid: u32, level: u32) -> u32 {
     return select(b.fluid_level, 9u, block_at(cell + vec3<i32>(0, 1, 0)).fluid == fluid);
 }
 
+// Bits 11 and 15 flank the two 3-bit offsets of the lava source.
+// Mark a cascade (11) and whether it runs along Z (15).
+// The top and the short exposed riser beside it should share one skin.
+fn stepped(cell: vec3<i32>, fluid: u32) -> u32 {
+    let up = vec3<i32>(0, 1, 0);
+    for (var i = 0u; i < 4u; i++) {
+        let dir = select(vec3<i32>(1, 0, 0), vec3<i32>(0, 0, 1), i >= 2u);
+        let side = cell + select(dir, -dir, (i & 1u) != 0u);
+        let other = block_at(side);
+        if (other.fluid == fluid && block_at(side + up).fluid == fluid)
+            || (!other.filled && block_at(side - up).fluid == fluid) {
+            return select(0x800u, 0x8800u, i >= 2u);
+        }
+    }
+    return 0u;
+}
+
 fn liquid_grade(cell: vec3<i32>, b: GridBlock) -> u32 {
     let x = vec3<i32>(1, 0, 0);
     let z = vec3<i32>(0, 0, 1);
@@ -127,6 +144,9 @@ fn compute(input: ComputeInput) {
         surface = liquid_grade(origin + pos, block);
     }
     var low = lava;
+    if surface >> 10u == block.fluid && block.fluid != 0u {
+        low |= stepped(origin + pos, block.fluid);
+    }
     if id == M_ECHO_ICE { low = ice_corners(origin + pos); }
     surface_cells[surface_index(at)] = low | (surface << 20u);
     if id == M_BROOD_SINEW {
