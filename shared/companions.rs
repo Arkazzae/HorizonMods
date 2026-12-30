@@ -190,6 +190,24 @@ const LINKS: &[Link] = &[
         "Pokazuje dłonie na gadżetach i porusza rękami w trzeciej osobie.",
     ),
     link(
+        "toysandgadgets",
+        "trailbound",
+        "Swap your glider for a backpack without unloading it.",
+        "Zamieniaj lotnię z plecakiem bez wypakowywania rzeczy.",
+    ),
+    link(
+        "toysandgadgets",
+        "wardrobe",
+        "Wear a back accessory when you take off your glider.",
+        "Po zdjęciu lotni możesz założyć ozdobę na plecy.",
+    ),
+    link(
+        "wardrobe",
+        "toysandgadgets",
+        "Adds a glider you can wear in the back slot.",
+        "Dodaje lotnię, którą możesz założyć w slocie na plecach.",
+    ),
+    link(
         "voxtrail",
         "heknockstwice",
         "Adds the Postman, who can mimic your voice.",
@@ -543,6 +561,7 @@ mod tests {
                 "weatherfront",
                 "angler",
                 "deepwild",
+                "toysandgadgets",
                 "trailbound"
             ]
         );

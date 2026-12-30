@@ -93,7 +93,7 @@ static WORN: AttachmentType<StackList<ItemResource>> = AttachmentType {
     sync: false,
 };
 
-const BACK: &str = "trailbound:worn_pack";
+const BACK: &str = crate::back_slot::PACK;
 const GROUND: &str = "trailbound:placed_pack";
 const HELD: &str = "trailbound:held_pack";
 struct Back;
@@ -205,6 +205,9 @@ impl PlaceProvider for Storage {
 /// Only the player's back is shared. An accessory cannot become a container
 /// through a component patch, even while a pack menu is still bound.
 fn accessory(host: &dyn Host, stack: &ItemStack) -> bool {
+    if crate::back_slot::glider(host, stack) {
+        return true;
+    }
     host.is_loaded("wardrobe")
         && stack.item().id(host).starts_with("wardrobe:")
         && tagged(host, stack, "wardrobe:back_accessories")
@@ -539,7 +542,7 @@ static LOOK: AttachmentType<u8> = AttachmentType {
     namespace: MOD_ID,
     name: "back_style",
     default: || 0,
-    copy_on_death: true,
+    copy_on_death: false,
     sync: true,
     codec: Some(AttachmentCodec {
         encode: |n| Ok(Compound::from([("style".into(), Tag::Int(*n as i32))])),
@@ -682,6 +685,91 @@ mod tests {
         assert_eq!(hand.stack(&mut host), Some(ring));
         assert_eq!(Storage::Worn.stack(&mut host, 37), Some(pack));
         assert!(host.players.get(7).unwrap().given.is_empty());
+    }
+
+    #[test]
+    fn one_recoverable_stack_with_all_components_when_inventory_is_lost() {
+        use crate::back_slot::{GLIDER, extract, place};
+        struct Packs;
+        #[mod_api::__subscriptions]
+        impl Hooks for Packs {
+            fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+                register(r);
+            }
+        }
+        let mods = || vec![ModEntry::new(MOD_ID, Box::new(Packs))];
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+            let mut h = FakeHost::new();
+            h.registries.loaded(MOD_ID);
+            h.registries.loaded("toysandgadgets");
+            let ids = Pack::ALL.map(|pack| format!("trailbound:{}", pack.id()));
+            h.registries
+                .resolve_items(
+                    ids.iter()
+                        .map(String::as_str)
+                        .chain([GLIDER, "minecraft:diamond"])
+                        .map(|id| Identifier::parse(id).unwrap()),
+                )
+                .unwrap();
+            h.join(7, 37);
+            let player = h.player(7).unwrap();
+            let stack = |id| ItemStack::of(h.item_key(&Identifier::parse(id).unwrap()).unwrap());
+            let mut pack = stack("trailbound:traveler_backpack");
+            let wing = stack(GLIDER);
+            let valuables = Tag::Compound(Compound::from([
+                ("slot".into(), Tag::Int(26)),
+                (
+                    "item".into(),
+                    Tag::Compound(Compound::from([
+                        ("id".into(), Tag::String("minecraft:diamond".into())),
+                        ("count".into(), Tag::Int(27)),
+                    ])),
+                ),
+            ]));
+            pack.set_components(Compound::from([
+                ("minecraft:custom_name".into(), Tag::String("Scout".into())),
+                ("minecraft:container".into(), Tag::List(vec![valuables])),
+            ]))
+            .unwrap();
+            assert!(Back.may_place(&h, player, &wing));
+            assert!(!Storage::Ground.accepts(&h, &wing));
+            assert!(!Storage::Held.accepts(&h, &wing));
+            let holder = Holder::Player(7);
+            assert!(set_worn(&mut h, holder, Some(wing.clone())));
+            h.players.get_mut(7).unwrap().slots.insert(0, pack.clone());
+            let hand = ItemPlace::PlayerHand {
+                player: 7,
+                hand: Hand::Main,
+            };
+            exchange(
+                &mut h,
+                &hand,
+                slot(holder),
+                Some(ItemResource::of(&wing)),
+                &ItemResource::of(&pack),
+            )
+            .unwrap();
+            assert_eq!(hand.stack(&mut h), Some(wing.clone()));
+            let back = place(&h, player);
+            LOOK.set(&mut h.attachments, holder, 1).unwrap();
+            for equipped in [pack, wing] {
+                assert!(extract(&mut h, player, [0.; 3], true).is_none());
+                assert_eq!(back.stack(&mut h), Some(equipped.clone()));
+                let drop = extract(&mut h, player, [0.; 3], false).unwrap();
+                assert_eq!(drop.stack, equipped);
+                assert!(back.stack(&mut h).is_none());
+                assert!(extract(&mut h, player, [0.; 3], false).is_none());
+                refresh(&mut h, player);
+                assert_eq!(
+                    LOOK.get_existing(&mut h.attachments, holder).unwrap(),
+                    Some(0)
+                );
+                if let Some(item) = h.players.get_mut(7).unwrap().slots.remove(&0) {
+                    assert!(set_worn(&mut h, holder, Some(item)));
+                }
+            }
+        });
     }
 
     #[test]

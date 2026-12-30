@@ -1,8 +1,12 @@
 //! Horizon's InventorySlot covers Survival. In Creative the armor tab has
 //! its own cursor, so send only a catalog number and a slot to the server.
+use crate::back_slot::GLIDER;
 use crate::{Action, lock, look, model, queue, slots::Place};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
+
+// Reserve one catalog value for the only non-Wardrobe item Creative can copy.
+const WING: u8 = u8::MAX;
 
 #[derive(PayloadCodec)]
 struct Click {
@@ -21,6 +25,7 @@ pub fn register(r: &mut dyn Registrar) {
             if let Some(&slot) = Place::ALL.iter().find(|place| **place as u8 == click.slot) {
                 let next = match click.style {
                     0 => None,
+                    WING if slot == Place::Back => Some(GLIDER),
                     n => match model::by_number(n) {
                         Some(g) if g.slot.equipped() == slot => Some(g.id),
                         _ => return Ok(()),
@@ -89,9 +94,13 @@ pub fn render(h: &dyn ClientHost, e: &mut ScreenRenderForegroundEvent<'_>) {
             );
             continue;
         }
-        let piece = look.equipped[slot as usize];
-        if let Some(g) = piece {
-            if let Some(item) = Identifier::parse(g.id).ok().and_then(|id| h.item_key(&id)) {
+        let piece = if slot == Place::Back && look.glider {
+            Some(GLIDER)
+        } else {
+            look.equipped[slot as usize].map(|g| g.id)
+        };
+        if let Some(id) = piece {
+            if let Some(item) = Identifier::parse(id).ok().and_then(|id| h.item_key(&id)) {
                 draw.item_stack(&ItemStack::of(item), [x, y], 16.);
             }
         } else {
@@ -116,6 +125,7 @@ pub fn render(h: &dyn ClientHost, e: &mut ScreenRenderForegroundEvent<'_>) {
     {
         let key = match look.equipped[slot as usize] {
             Some(g) => format!("item.{}", g.id.replace(':', ".")),
+            None if slot == Place::Back && look.glider => "item.toysandgadgets.glider".into(),
             None => format!("gui.{}", slot.provider().replace(':', ".")),
         };
         let _ = draw.gui_tooltip(&[Text::translate(key, Vec::new())], e.screen.mouse);
@@ -129,10 +139,13 @@ pub fn pressed(h: &dyn ClientHost, e: &ScreenMouseButtonPressedPreEvent<'_>) -> 
         && let Some(carried) = carried(h)
     {
         let style = if let Some(stack) = carried {
-            let Some(n) = model::number(&stack.item().id(h).to_string()) else {
+            if slot == Place::Back && crate::back_slot::glider(h, &stack) {
+                WING
+            } else if let Some(n) = model::number(&stack.item().id(h).to_string()) {
+                n
+            } else {
                 return Flow::Cancel;
-            };
-            n
+            }
         } else {
             0
         };
@@ -145,4 +158,9 @@ pub fn pressed(h: &dyn ClientHost, e: &ScreenMouseButtonPressedPreEvent<'_>) -> 
         }
     }
     Flow::Cancel
+}
+
+#[test]
+fn the_glider_does_not_replace_a_catalog_entry() {
+    assert!(model::by_number(WING).is_none());
 }

@@ -73,7 +73,11 @@ pub fn click(h: &mut dyn ClientHost, mut c: ClickInput) -> Option<ClickInput> {
             }
             "glider" => {
                 if first {
-                    crate::gear::toggle()
+                    if h.local_is_on_ground() {
+                        crate::server::send(h, crate::server::EQUIP);
+                    } else {
+                        crate::gear::toggle()
+                    }
                 }
             }
             "hand_sonar" => {

@@ -32,6 +32,12 @@ pub enum Grip {
     Body { id: u32, weight: f64 },
 }
 
+/// A reeling player has leverage against a target of roughly their own size.
+/// Heavier bodies anchor the rope and never receive a tug.
+pub fn towable(weight: f64) -> bool {
+    weight <= 1.15
+}
+
 /// What the flying hook met.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Strike {
@@ -141,6 +147,10 @@ pub struct Grapple {
     pub carrying: bool,
     /// How hard the rope is stretched, 1 when the player just hangs on it.
     pub load: f64,
+    /// Time without steering, in seconds.
+    idle: f64,
+    /// Previous sample, even when a corner hid the pin.
+    last: Option<Vec3>,
     /// Where the hand last saw the last pin.
     clear: Vec3,
 }
@@ -175,6 +185,7 @@ impl Grapple {
             vel: add(scale(direction, HOOK_SPEED), along),
         };
         self.out = 0.0;
+        self.idle = 0.;
         self.carrying = false;
         true
     }
@@ -190,6 +201,18 @@ impl Grapple {
 
     /// One game tick.
     pub fn step(&mut self, body: &Body, input: &GrappleInput, space: &impl Space) -> GrappleStep {
+        // Never project a relocated player back onto an old arc. Also guard the
+        // standalone simulation, where the game's teleport callbacks are absent.
+        if !finite(body.pos)
+            || (self.hook != Hook::Stowed
+                && self
+                    .last
+                    .replace(body.pos)
+                    .is_some_and(|last| length(sub(body.pos, last)) > MAX_SPEED * TICK + 1.))
+        {
+            self.stow();
+            return GrappleStep::default();
+        }
         match self.hook {
             Hook::Stowed => GrappleStep::default(),
             Hook::Flying { at, vel } => {
@@ -292,11 +315,7 @@ impl Grapple {
             };
         }
 
-        // the lighter end of the rope is the one that moves
-        let (stays, moves) = match grip {
-            Grip::Block => (1.0, 0.0),
-            Grip::Body { weight, .. } => (weight / (1.0 + weight), 1.0 / (1.0 + weight)),
-        };
+        let towing = matches!(grip, Grip::Body { weight, .. } if towable(weight));
         let wound = self.wound();
         let away = length(sub(hand(body.pos), pivot));
         let reel = if input.reel.is_finite() {
@@ -317,9 +336,7 @@ impl Grapple {
             self.out = (wound + away).clamp(self.out.min(kind.reach), kind.reach);
         }
         let stretch = wound + away - self.out;
-        // a body that weighs next to nothing doesn't lift anybody off their feet
-        let light = matches!(grip, Grip::Body { weight, .. } if weight < 1.0);
-        let walks = body.on_ground && (light || (reel <= 0.0 && stretch <= 0.0));
+        let walks = towing || (body.on_ground && reel <= 0.0 && stretch <= 0.0);
 
         let dt = TICK / f64::from(SUBSTEPS);
         let mut pos = body.pos;
@@ -329,6 +346,13 @@ impl Grapple {
         } else if length(swing) > 1.0 {
             swing = unit(swing);
         }
+        // Keep the first sweep lively for a jump or a push from a weapon.
+        self.idle = if walks || swing != [0.; 3] {
+            0.
+        } else {
+            self.idle + TICK
+        };
+        let braking = ((self.idle - 0.5) / 0.8).clamp(0.1, 1.);
         let least = wound + SHORTEST;
         self.load = 0.0;
         for _ in 0..SUBSTEPS {
@@ -348,12 +372,27 @@ impl Grapple {
             } else {
                 swing
             };
-            self.vel = add(self.vel, scale(push, PUMP * dt));
+            if swing == [0.; 3] && away >= free {
+                // Brake only along the arc. Matching the pendulum frequency keeps
+                // short and long lines calm without damping the winch or the spring.
+                let tangent = sub(self.vel, scale(n, dot(self.vel, n)));
+                let drag = braking * (GRAVITY / away.max(SHORTEST)).sqrt();
+                self.vel = sub(self.vel, scale(tangent, 1. - (-drag * dt).exp()));
+            } else {
+                let along = unit(push);
+                let speed = dot(self.vel, along);
+                if speed < 0. {
+                    // Reduce the opposing component towards zero without reflecting it.
+                    self.vel = sub(self.vel, scale(along, speed * settle(dt, 0.14)));
+                } else {
+                    self.vel = add(self.vel, scale(push, PUMP * dt));
+                }
+            }
             self.vel[1] -= GRAVITY * dt;
             if away > free {
                 let pull = kind.stiff * kind.stiff * (away - free)
                     + 2.0 * kind.calm * kind.stiff * dot(self.vel, n);
-                let pull = pull.max(0.0) * stays;
+                let pull = pull.max(0.0);
                 self.vel = sub(self.vel, scale(n, pull * dt));
                 self.load += pull / GRAVITY / f64::from(SUBSTEPS);
             }
@@ -364,8 +403,8 @@ impl Grapple {
             if length(out) > most {
                 // the end of what the rope gives
                 let n = unit(out);
-                pos = add(pos, scale(n, (most - length(out)) * stays));
-                self.vel = sub(self.vel, scale(n, dot(self.vel, n).max(0.0) * stays));
+                pos = add(pos, scale(n, most - length(out)));
+                self.vel = sub(self.vel, scale(n, dot(self.vel, n).max(0.0)));
             }
             let speed = length(self.vel);
             if speed > MAX_SPEED {
@@ -374,8 +413,7 @@ impl Grapple {
         }
 
         let tug = match grip {
-            Grip::Block => None,
-            Grip::Body { id, .. } => {
+            Grip::Body { id, .. } if towing => {
                 let first = if self.pins.len() > 1 {
                     self.pins[1]
                 } else {
@@ -386,10 +424,17 @@ impl Grapple {
                 (speed > 0.1 && !near).then_some(Tug {
                     body: id,
                     towards: first,
-                    speed: speed * moves,
+                    speed,
                 })
             }
+            _ => None,
         };
+        // A corner or a moving anchor can shorten the free line instantly.
+        // Limit the actual displacement as well as next tick's velocity.
+        let way = sub(pos, body.pos);
+        if length(way) > MAX_SPEED * TICK {
+            pos = add(body.pos, scale(unit(way), MAX_SPEED * TICK));
+        }
         self.carrying = !walks;
         GrappleStep {
             carry: (!walks).then(|| sub(pos, body.pos)),
@@ -440,15 +485,18 @@ impl Grapple {
     pub fn push(&mut self, by: Vec3) {
         if self.carrying && finite(by) {
             self.vel = add(self.vel, by);
+            self.idle = 0.;
         }
     }
 
     /// Follows an anchor that moves, such as a hooked mob.
     pub fn move_anchor(&mut self, to: Vec3) {
-        if let (Hook::Holding(_), Some(anchor)) = (self.hook, self.pins.first_mut())
-            && finite(to)
-        {
-            *anchor = to;
+        if let (Hook::Holding(_), Some(anchor)) = (self.hook, self.pins.first_mut()) {
+            if !finite(to) || length(sub(*anchor, to)) > MAX_SPEED * TICK + 1. {
+                self.stow();
+            } else {
+                *anchor = to;
+            }
         }
     }
 

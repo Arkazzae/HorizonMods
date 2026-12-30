@@ -2,6 +2,7 @@
 //! the air, pulls what the hook caught and passes the rope on to the others, who only draw it.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use crate::MOD_ID;
@@ -58,6 +59,8 @@ impl Spot {
 pub struct Told {
     /// The player's entity, filled in by the server.
     who: i32,
+    /// A delayed update must never reattach a severed line.
+    cast: i32,
     state: u8,
     chain: bool,
     /// The launcher hangs on the belt while the hands hold something else, filled in by the server.
@@ -74,6 +77,7 @@ pub struct Told {
 /// A player who is pulled by somebody's hook: only their own client can move them.
 #[derive(PayloadCodec, Clone, Copy, Debug, Default)]
 pub struct Pulled {
+    by: i32,
     way: Spot,
 }
 
@@ -109,13 +113,29 @@ pub(super) fn register(view: &mut PayloadRegistrar<'_>) {
     });
     let down =
         view.play_to_client_typed::<Told>(PayloadId(format!("{MOD_ID}:rope_seen")), |told, _| {
+            if told.state == State::Stowed as u8 {
+                let mut mine = lock(&MINE);
+                if let Some(m) = mine
+                    .as_mut()
+                    .filter(|m| m.who == told.who && m.cast == told.cast)
+                {
+                    let stop = m.grapple.carrying;
+                    *m = Mine {
+                        stop,
+                        ..Mine::default()
+                    };
+                }
+            }
+            if told.pull <= 0. {
+                lock(&PULL_ME).take_if(|p| p.by == told.who);
+            }
             lock(&HEARD).push(told);
             Ok(())
         });
     let pulled = view.play_to_client_typed::<Pulled>(
         PayloadId(format!("{MOD_ID}:rope_pull")),
         |pulled, _| {
-            *lock(&PULL_ME) = Some(pulled.way.point());
+            *lock(&PULL_ME) = Some(pulled);
             Ok(())
         },
     );
@@ -165,8 +185,16 @@ fn catch(host: &dyn Host, entity: EntityRef) -> Option<([Point; 2], f64)> {
         return None;
     }
     let [low, high] = entity.bounding_box(host)?;
-    let volume: f64 = (0..3).map(|i| high[i] - low[i]).product();
-    Some(([low, high], (volume / PLAYER).max(0.02)))
+    Some(([low, high], weight(&kind, low, high)))
+}
+
+fn weight(kind: &str, low: Point, high: Point) -> f64 {
+    match kind {
+        // Crouching, swimming and pose changes must not change who gets pulled.
+        "minecraft:player" => 1.,
+        "minecraft:warden" => 4.,
+        _ => (0..3).map(|i| high[i] - low[i]).product::<f64>() / PLAYER,
+    }
 }
 
 fn middle([low, high]: [Point; 2]) -> Point {
@@ -185,15 +213,59 @@ static TAUGHT: Mutex<Vec<u128>> = Mutex::new(Vec::new());
 /// A hook that holds, by its player.
 struct Held {
     told: Told,
+    level: LevelRef,
     /// Ticks since the client spoke of it.
     quiet: u32,
 }
 
 static HELD: Mutex<BTreeMap<u128, Held>> = Mutex::new(BTreeMap::new());
 
+static CUT: Mutex<BTreeMap<u128, i32>> = Mutex::new(BTreeMap::new());
+
+fn sever(host: &mut dyn ServerHost, uuid: u128) {
+    let Some(held) = lock(&HELD).remove(&uuid) else {
+        return;
+    };
+    let Told { who, cast, .. } = held.told;
+    lock(&CUT).insert(uuid, cast);
+    if let Some(down) = TO_CLIENT.get() {
+        // The two ends may now be in different dimensions, far outside SEEN.
+        let _ = down.send_to_all(
+            host,
+            &Told {
+                who,
+                cast,
+                ..Default::default()
+            },
+        );
+    }
+}
+
+pub fn relocated(host: &mut dyn ServerHost, entity: u32) {
+    let affected: Vec<_> = lock(&HELD)
+        .iter()
+        .filter_map(|(&uuid, held)| {
+            (held.told.who as u32 == entity
+                || (held.told.body != 0 && held.told.body as u32 == entity))
+                .then_some(uuid)
+        })
+        .collect();
+    for uuid in affected {
+        sever(host, uuid);
+    }
+}
+
+pub fn teleported(host: &mut dyn ServerHost, uuid: u128) {
+    if let Some(p) = host.player(uuid) {
+        relocated(host, p.entity().id());
+    }
+    sever(host, uuid);
+}
+
 pub(super) fn closed() {
     lock(&TAUGHT).clear();
     lock(&HELD).clear();
+    lock(&CUT).clear();
 }
 
 fn server_told(host: &mut dyn ServerHost, player: PlayerRef, mut told: Told) {
@@ -201,12 +273,16 @@ fn server_told(host: &mut dyn ServerHost, player: PlayerRef, mut told: Told) {
     let (Some(at), Some(level)) = (entity.position(host), entity.level(host)) else {
         return;
     };
+    if lock(&CUT).get(&player.uuid()) == Some(&told.cast) {
+        return;
+    }
+    let cast = told.cast;
     let item = gear::held(host, player, Hand::Main).unwrap_or_default();
     told.belt = rope_of(&item).is_none();
-    let rope = rope_of(&item).or_else(|| {
-        let rope = if told.chain { Rope::Chain } else { Rope::Vine };
-        crate::slot_of(host, player, launcher_id(rope)).map(|_| rope)
-    });
+    let kind = if told.chain { Rope::Chain } else { Rope::Vine };
+    let rope = (rope_of(&item) == Some(kind)
+        || crate::slot_of(host, player, launcher_id(kind)).is_some())
+    .then_some(kind);
     if rope.is_none()
         || fallen(host, player.uuid())
         || told.pins.len() > 40
@@ -222,21 +298,29 @@ fn server_told(host: &mut dyn ServerHost, player: PlayerRef, mut told: Told) {
     let holds = told.state == State::Holding as u8
         && rope.is_some_and(|rope| server_holds(host, level, player, at, rope, &told));
     if told.state == State::Holding as u8 && !holds {
-        // it isn't in what the client thinks: the others see no rope either
+        // A missing anchor also ends the owner's prediction.
+        if lock(&HELD)
+            .get(&player.uuid())
+            .is_some_and(|h| h.told.cast == cast)
+        {
+            sever(host, player.uuid());
+            return;
+        }
         told = Told::default();
     }
-    if holds {
+    told.who = entity.id() as i32;
+    if holds || told.state == State::Flying as u8 {
         lock(&HELD).insert(
             player.uuid(),
             Held {
                 told: told.clone(),
+                level,
                 quiet: 0,
             },
         );
     } else {
         lock(&HELD).remove(&player.uuid());
     }
-    told.who = entity.id() as i32;
     if let Some(down) = TO_CLIENT.get() {
         let _ = down.send_near(host, level, at, SEEN, Some(player), &told);
     }
@@ -244,7 +328,9 @@ fn server_told(host: &mut dyn ServerHost, player: PlayerRef, mut told: Told) {
 
 /// Whether a player's hook holds in a block.
 pub fn hangs(uuid: u128) -> bool {
-    lock(&HELD).get(&uuid).is_some_and(|h| h.told.body == 0)
+    lock(&HELD)
+        .get(&uuid)
+        .is_some_and(|h| h.told.state == State::Holding as u8 && h.told.body == 0)
 }
 
 /// Lets players hang on what they last told of and pulls the bodies on their hooks: every tick, however often the
@@ -253,48 +339,62 @@ pub(super) fn tick(host: &mut dyn ServerHost, level: LevelRef) {
     let ids: Vec<u128> = lock(&HELD).keys().copied().collect();
     for uuid in ids {
         let Some(player) = host.player(uuid) else {
-            lock(&HELD).remove(&uuid);
+            sever(host, uuid);
             continue;
         };
         let entity = player.entity();
         if entity.level(host) != Some(level) {
             continue;
         }
-        if fallen(host, uuid) {
-            lock(&HELD).remove(&uuid);
-            continue;
-        }
         let told = lock(&HELD).get_mut(&uuid).and_then(|held| {
             held.quiet += 1;
-            (held.quiet <= LOST).then(|| held.told.clone())
+            (held.level == level && held.quiet <= LOST).then(|| held.told.clone())
         });
-        let Some(told) = told else {
-            lock(&HELD).remove(&uuid);
+        let Some(told) =
+            told.filter(|_| !fallen(host, uuid) && entity.is_alive(host) == Some(true))
+        else {
+            sever(host, uuid);
             continue;
         };
+        if told.state != State::Holding as u8 {
+            continue;
+        }
         let Some(at) = entity.position(host) else {
             continue;
         };
-        if told.body != 0
-            && told.pull > 0.0
-            && let Some(body) = host
-                .entity(told.body as u32)
-                .filter(|b| b.level(host) == Some(level))
-            && let Some((bounds, _)) = catch(host, body)
-        {
-            let towards = told
-                .pins
-                .get(1)
-                .map_or([at[0], at[1] + 0.9, at[2]], |p| p.point());
-            pull(
-                host,
-                body,
-                middle(bounds),
-                towards,
-                f64::from(told.pull).min(PULL),
-            );
+        let rope = if told.chain { Rope::Chain } else { Rope::Vine };
+        if !server_holds(host, level, player, at, rope, &told) {
+            sever(host, uuid);
+            continue;
         }
-        entity.reset_fall_distance(host);
+        if told.body != 0 {
+            let Some(body) = host.entity(told.body as u32) else {
+                continue;
+            };
+            let Some((bounds, weight)) = catch(host, body) else {
+                continue;
+            };
+            // Recheck authority here. A heavy mob keeps its own motion even if
+            // the client asks for a tug. A pulled mob cannot support the shooter.
+            if crate::towable(weight) {
+                if told.pull > 0. {
+                    let towards = told
+                        .pins
+                        .get(1)
+                        .map_or([at[0], at[1] + 0.9, at[2]], |p| p.point());
+                    pull(
+                        host,
+                        told.who,
+                        body,
+                        middle(bounds),
+                        towards,
+                        f64::from(told.pull).min(PULL),
+                    );
+                }
+                continue;
+            }
+        }
+        player.hold_up(host);
     }
 }
 
@@ -340,7 +440,14 @@ fn server_holds(
                     .powi(2)
             })
             .sum();
-        if body.id() == player.entity().id() || away.sqrt() > NEAR_BODY {
+        // A moving body can already be ahead of the last pin by one
+        // round-trip and the client's interpolation interval. Only allow
+        // this margin after the initial catch has passed the strict check.
+        let reeling = lock(&HELD).get(&player.uuid()).is_some_and(|h| {
+            h.told.cast == told.cast && h.told.body == told.body && h.told.pull > 0.
+        });
+        let margin = if reeling { PULL * 4. * TICK } else { 0. };
+        if body.id() == player.entity().id() || away.sqrt() > NEAR_BODY + margin {
             return false;
         }
     }
@@ -354,7 +461,14 @@ fn server_holds(
     true
 }
 
-pub fn pull(host: &mut dyn ServerHost, body: EntityRef, from: Point, towards: Point, speed: f64) {
+fn pull(
+    host: &mut dyn ServerHost,
+    by: i32,
+    body: EntityRef,
+    from: Point,
+    towards: Point,
+    speed: f64,
+) {
     let long = distance(from, towards);
     if long < 0.8 {
         return;
@@ -375,6 +489,7 @@ pub fn pull(host: &mut dyn ServerHost, body: EntityRef, from: Point, towards: Po
                 host,
                 player,
                 &Pulled {
+                    by,
                     way: Spot::new(way),
                 },
             );
@@ -392,6 +507,8 @@ pub fn pull(host: &mut dyn ServerHost, body: EntityRef, from: Point, towards: Po
 /// The hook of this client's own player.
 #[derive(Default)]
 struct Mine {
+    who: i32,
+    cast: i32,
     grapple: Grapple,
     /// The body it sits in.
     body: Option<EntityRef>,
@@ -400,8 +517,13 @@ struct Mine {
     spin: [f64; 2],
     /// Ticks since the shot.
     fired: u32,
-    /// The ground stopped the last carry.
-    landed: bool,
+    /// Velocity we asked vanilla to move by. Reconcile after ordinary collisions.
+    wanted: Option<Point>,
+    /// End of the last vanilla move. Any following jump is external to travel.
+    end: Option<Point>,
+    /// A cut can arrive between travel and the next tick.
+    stop: bool,
+    pulled: bool,
     /// The launcher hangs on the belt: the hands hold something else.
     belt: bool,
     last: Option<Point>,
@@ -428,7 +550,8 @@ static KEYS: Mutex<Keys> = Mutex::new(Keys {
     jumped: false,
 });
 static HEARD: Mutex<Vec<Told>> = Mutex::new(Vec::new());
-static PULL_ME: Mutex<Option<Point>> = Mutex::new(None);
+static NEXT_CAST: AtomicI32 = AtomicI32::new(1);
+static PULL_ME: Mutex<Option<Pulled>> = Mutex::new(None);
 /// The ropes of others by their entity.
 static OTHERS: Mutex<Option<HashMap<u32, Other>>> = Mutex::new(None);
 
@@ -629,8 +752,28 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
     ) else {
         return None;
     };
-    if let Some(way) = lock(&PULL_ME).take() {
-        host.set_local_player_velocity(way);
+    let mut mine = lock(&MINE).take().unwrap_or_default();
+    let relocated = mine.end.is_some_and(|end| distance(end, at) > 0.05);
+    if mine.stop || (relocated && (mine.grapple.carrying || mine.pulled)) {
+        // A same-level teleport can preserve the previous tick's velocity.
+        host.set_local_player_velocity([0.; 3]);
+    }
+    if relocated || mine.stop {
+        // Includes short teleports and predicted crystal travel, before the
+        // server notification arrives. Drop the whole history, including input.
+        if mine.grapple.hook != Hook::Stowed {
+            mine.grapple.stow();
+            tell(host, &mut mine);
+        }
+        lock(&PULL_ME).take();
+        *lock(&KEYS) = Keys::default();
+        mine = Mine::default();
+    }
+    mine.who = entity.id() as i32;
+    let pulled = lock(&PULL_ME).take();
+    mine.pulled = pulled.is_some();
+    if let Some(pull) = pulled {
+        host.set_local_player_velocity(pull.way.point());
     }
     let down = fallen(host, player.uuid());
     let pressed = |name: &str| {
@@ -655,13 +798,18 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
             hop,
         )
     };
+    let axis = |name: &str| f64::from(u8::from(pressed(name)));
+    let (ahead, side) = (
+        axis("key.forward") - axis("key.back"),
+        axis("key.left") - axis("key.right"),
+    );
     let item = gear::held(host, player, Hand::Main).unwrap_or_default();
-    let mut mine = lock(&MINE).take().unwrap_or_default();
     let vel = mine.last.replace(at).map_or([0.0; 3], |last| {
         std::array::from_fn(|i| (at[i] - last[i]) / TICK)
     });
     // Somebody who lies there lets go of the rope, as a rider does.
-    let away = entity.is_passenger(host) == Some(true) || down;
+    let away =
+        entity.is_passenger(host) == Some(true) || down || entity.is_alive(host) != Some(true);
     // a rope that holds stays on the belt, so the hands are free; it must be let go of to fly
     let on_belt = matches!(mine.grapple.hook, Hook::Holding(_))
         && item != "glider"
@@ -680,12 +828,18 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
         }
         *lock(&MINE) = Some(Mine {
             last: mine.last,
+            pulled: mine.pulled,
             ..Mine::default()
         });
         return None;
     };
     mine.belt = in_hand.is_none();
     if mine.grapple.rope != rope {
+        if mine.grapple.hook != Hook::Stowed {
+            mine.grapple.stow();
+            tell(host, &mut mine);
+        }
+        mine.drawn = Drawn::new(rope == Rope::Chain);
         mine.grapple = Grapple::new(rope);
     }
     let heading = heading_of(turn[0]);
@@ -700,22 +854,21 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
             heading.cos() * pitch.cos(),
         ];
         if mine.grapple.fire(eyes, look, vel) {
+            mine.cast = NEXT_CAST.fetch_add(1, Ordering::Relaxed);
             (mine.fired, mine.body) = (0, None);
             mine.drawn = Drawn::new(rope == Rope::Chain);
         }
     }
-    if let (Hook::Holding(Grip::Body { .. }), Some(body)) = (mine.grapple.hook, mine.body) {
-        match catch(host, body) {
-            Some((bounds, _)) => mine.grapple.move_anchor(middle(bounds)),
-            None => mine.grapple.let_go(),
+    if let Hook::Holding(Grip::Body { .. }) = mine.grapple.hook {
+        if let Some(body) = mine.body.filter(|b| b.level(host) == Some(level))
+            && let Some((bounds, _)) = catch(host, body)
+        {
+            mine.grapple.move_anchor(middle(bounds));
+        } else {
+            mine.grapple.stow();
         }
     }
 
-    let down = |name: &str| f64::from(u8::from(pressed(name)));
-    let (ahead, side) = (
-        down("key.forward") - down("key.back"),
-        down("key.left") - down("key.right"),
-    );
     let input = GrappleInput {
         reel: match () {
             () if sneak => -1.0,
@@ -729,7 +882,7 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
         hop: hop && mine.grapple.carrying,
         release,
     };
-    let ground = host.local_is_on_ground() || mine.landed;
+    let ground = host.local_is_on_ground();
     let body = Body {
         pos: at,
         vel,
@@ -745,17 +898,12 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
             me: entity,
         },
     );
-    mine.landed = false;
+    // One ordinary travel step supplies collision resolution and both render
+    // interpolation endpoints. Moving before vanilla used to skip an endpoint.
+    mine.wanted = step.carry;
     if let Some(wanted) = step.carry {
-        let _ = host.move_local_player_by(wanted);
-        if let Some(after) = entity.position(host) {
-            let moved: Point = std::array::from_fn(|i| after[i] - at[i]);
-
-            mine.grapple.settle(wanted, moved);
-            // the game doesn't call a moved player grounded: a way down that was stopped is the ground
-            mine.landed = wanted[1] < 0.0 && moved[1] > wanted[1] + 1e-3;
-        }
-        host.set_local_player_velocity([0.0; 3]);
+        host.set_local_player_velocity(wanted);
+        host.reset_local_fall_distance();
     }
     if let Some(fling) = step.fling {
         host.set_local_player_velocity(fling.map(|v| v * TICK));
@@ -771,7 +919,6 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
     // the drum turns with the rope and rattles when it is wound under load
     mine.spin[0] = mine.spin[1];
     mine.spin[1] += (out - mine.grapple.out) * DRUM;
-    let after = entity.position(host).unwrap_or(at);
     let wound =
         matches!(mine.grapple.hook, Hook::Holding(_)) && (mine.spin[1] - mine.spin[0]).abs() > 0.02;
     let winds = wound.then_some((mine.grapple.winch.abs() / 12.0) as f32);
@@ -784,19 +931,23 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
         was,
         now,
         if now == State::Holding {
-            mine.grapple.at().unwrap_or(after)
+            mine.grapple.at().unwrap_or(at)
         } else {
-            after
+            at
         },
         rope == Rope::Chain,
     );
 
-    if now != State::Stowed || was != State::Stowed {
+    if now == State::Stowed && was != State::Stowed {
+        mine.drawn = Drawn::new(rope == Rope::Chain);
+        mine.body = None;
+        tell(host, &mut mine);
+    } else if now != State::Stowed {
         let mut path = mine.grapple.pins.clone();
         if path.is_empty() {
             path.extend(mine.grapple.at());
         }
-        path.push(crate::hand(after));
+        path.push(crate::hand(at));
         mine.drawn.step(host, level, now, &path, mine.grapple.out);
         if matches!(step.event, Some(GrappleEvent::Caught { .. })) {
             mine.drawn.pluck();
@@ -806,6 +957,19 @@ fn wind(host: &mut dyn ClientHost, player: PlayerRef) -> Option<f32> {
     }
     *lock(&MINE) = Some(mine);
     winds
+}
+
+pub fn moved(host: &dyn ClientHost, player: PlayerRef) {
+    let mut mine = lock(&MINE);
+    let Some(mine) = mine.as_mut() else { return };
+    mine.end = player.entity().position(host);
+    if let (Some(wanted), Some(start), Some(end)) = (mine.wanted.take(), mine.last, mine.end) {
+        mine.grapple.settle(wanted, crate::maths::sub(end, start));
+    }
+}
+
+pub fn carrying() -> bool {
+    lock(&MINE).as_ref().is_some_and(|m| m.grapple.carrying)
 }
 
 fn tell(host: &mut dyn ClientHost, mine: &mut Mine) {
@@ -825,6 +989,7 @@ fn tell_pull(host: &mut dyn ClientHost, mine: &mut Mine, pull: f64) {
     };
     let told = Told {
         who: 0,
+        cast: mine.cast,
         state: State::of(&grapple.hook) as u8,
         chain: grapple.rope == Rope::Chain,
         belt: mine.belt,
@@ -844,8 +1009,7 @@ fn tell_pull(host: &mut dyn ClientHost, mine: &mut Mine, pull: f64) {
 /// The ropes of others. Belongs to `client_tick_post`.
 pub(super) fn client_tick(host: &dyn ClientHost) {
     if host.local_player().is_none() {
-        lock(&MINE).take();
-        lock(&OTHERS).take();
+        reset();
         return;
     }
     let told = std::mem::take(&mut *lock(&HEARD));
@@ -995,5 +1159,53 @@ pub fn arm(from: Point, to: Point) -> (f32, f32) {
 }
 pub fn leave(uuid: u128) {
     lock(&HELD).remove(&uuid);
+    lock(&CUT).remove(&uuid);
     lock(&TAUGHT).retain(|v| *v != uuid);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn teleporting_either_end_severs_only_its_lines_and_rejects_delayed_updates() {
+        let mut h = mod_api::testing::FakeHost::new();
+        h.join(11, 51);
+        h.join(12, 52);
+        h.join(13, 53);
+        let level = h.players.get(11).unwrap().level;
+        for (uuid, who, body) in [(11, 51, 52), (12, 52, 0), (13, 53, 0)] {
+            let told = Told {
+                who,
+                body,
+                cast: 7,
+                state: State::Holding as u8,
+                ..Default::default()
+            };
+            lock(&HELD).insert(
+                uuid,
+                Held {
+                    told,
+                    level,
+                    quiet: 0,
+                },
+            );
+        }
+        teleported(&mut h, 12);
+        for id in [11, 12] {
+            assert!(!lock(&HELD).contains_key(&id));
+            assert_eq!(lock(&CUT).get(&id), Some(&7));
+        }
+        assert!(hangs(13));
+        closed();
+    }
+    #[test]
+    fn reeling_overrides_the_mass_of_another_player_but_never_a_warden() {
+        let light = |kind, size| crate::towable(weight(kind, [0.; 3], size));
+        assert!(light("minecraft:chicken", [0.4, 0.7, 0.4]));
+        assert!(light("minecraft:zombie", [0.6, 1.95, 0.6]));
+        assert!(light("minecraft:player", [0.6, 1.8, 0.6]));
+        assert!(light("minecraft:player", [1., 3., 1.]));
+        assert!(!light("minecraft:warden", [0.6, 1., 0.6]));
+        assert!(!light("minecraft:warden", [0.9, 2.9, 0.9]));
+    }
 }

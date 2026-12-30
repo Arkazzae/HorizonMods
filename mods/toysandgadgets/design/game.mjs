@@ -1,6 +1,7 @@
 import { writeFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { boot, pair } from './boots.mjs';
+import { png } from './png.mjs';
 import { items, footwear } from './items.mjs';
 import * as glider from './glider.mjs';
 import imported from './assets/models.json' with { type: 'json' };
@@ -39,6 +40,13 @@ function model(id, boxes, display) {
     display,
   });
 }
+// A folded wing on the empty survival back slot.
+save(a + '/textures/gui/sprites/slot/glider.png', png((x, y) => {
+  const diagonal = x + y;
+  if (x < 1 || x > 14 || y < 1 || y > 14 || Math.abs(diagonal - 15) > 2) return null;
+  if (x === 4 || x === 11 || diagonal === 17) return '656565';
+  return diagonal === 13 ? 'dddddd' : '949494';
+}));
 const recipes = {
   grappling_hook: [[' II', ' SI', 'RS '], { I: 'iron_ingot', S: 'stick', R: 'lead' }],
   chain_grappling_hook: [[' C ', 'CHC', ' C '], { C: 'iron_chain', H: ns + ':grappling_hook' }],
@@ -88,7 +96,7 @@ for (const item of items) {
     parts['minecraft:equippable'] = { slot: 'feet', equip_sound: 'minecraft:item.armor.equip_leather' };
     parts['minecraft:attribute_modifiers'] = [
       attr('armor', 1),
-      ...(slime ? [attr('fall_damage_multiplier', -1, 'add_multiplied_total'), attr('bounciness', 0.8)] : []),
+      ...(slime ? [attr('fall_damage_multiplier', -1, 'add_multiplied_total')] : []),
     ];
     model('gear/' + (slime ? 'slime_boot' : 'skate'), boot(slime));
     const held = { rotation: [10, 145, 0], translation: [1, 1, 1], scale: [0.78, 0.78, 0.78] };

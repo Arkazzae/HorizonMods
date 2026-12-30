@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{achievements,landing,server_activity}.rs mods/trailbound/mod/src/
+cp shared/{achievements,back_slot,landing,server_activity}.rs mods/trailbound/mod/src/
 cd mods/trailbound
 case ${1:-pack} in
   pack|test) ;;

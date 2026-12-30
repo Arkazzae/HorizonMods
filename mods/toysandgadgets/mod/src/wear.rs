@@ -7,23 +7,16 @@ use crate::{
     hands::Rig,
     hook,
     in_hand::{Pen, X, Y, Z},
-    wing,
+    outfit, wing,
 };
 use mod_api::*;
 use std::f32::consts::FRAC_PI_2 as UP;
 
 const BLADE: f32 = 1.65;
-fn shoes(h: &dyn ClientHost, who: EntityRef) -> Option<Part> {
-    let feet = LivingRef::new(who).equipment(h, EquipmentSlot::Feet)?;
-    match feet.item().id(h).to_string().as_str() {
-        "toysandgadgets:slime_boots" => Some(Part::SlimeBoot),
-        "toysandgadgets:ice_skates" => Some(Part::Skate),
-        _ => None,
-    }
-}
 pub fn pose(h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
     // Lift the trouser hem above the blade without raising the skater off the ice.
-    if shoes(h, e.player_ref.entity()) == Some(Part::Skate) {
+    if outfit::boots(e.player.id) == Some(Part::Skate) {
+        crate::footwear::pose(h, e);
         for leg in [HumanoidPart::RightLeg, HumanoidPart::LeftLeg] {
             if let Some(mut p) = e.pose.get(leg) {
                 p.y -= BLADE;
@@ -163,7 +156,7 @@ fn grip(side: f32, flight: &Flight) -> Spot {
     ]
 }
 /// The canopy over a player in the space of the model, that is turned round to look along -z.
-fn canopy(d: &mut dyn BlockEntityDrawContext, flight: Flight, time: f32, side: f32) {
+fn canopy(d: &mut dyn BlockEntityDrawContext, flight: Flight, time: f32, side: f32, worn: bool) {
     let [lean, bank] = hung(&flight).map(f32::to_degrees);
     let caught = wing::caught(flight.aloft);
     let up = wing::raised(flight.open);
@@ -183,15 +176,22 @@ fn canopy(d: &mut dyn BlockEntityDrawContext, flight: Flight, time: f32, side: f
         grip: [8.; 3],
     };
     if flight.open < 0.6 {
-        let hand = Pose {
-            at: [side * 0.42, 0.72, -0.2],
-            turn: [0., 90., 72.],
+        let folded = if worn {
+            Pose {
+                at: [0., 1.04, 0.29],
+                turn: [0., 0., 48.],
+            }
+        } else {
+            Pose {
+                at: [side * 0.42, 0.72, -0.2],
+                turn: [0., 90., 72.],
+            }
         };
         let ridge = Pose {
             at: top.at,
             turn: [0., 90., 0.],
         };
-        wing::bundle(&mut pen, [hand, ridge], [0.7, 1.], flight.open);
+        wing::bundle(&mut pen, [folded, ridge], [0.7, 1.], flight.open);
     }
     let hands = [1., -1.].map(|side| grip(side, &flight).map(|v| v / 16.));
     wing::Wing {
@@ -231,11 +231,16 @@ pub fn replacing(h: &dyn ClientHost, e: &ItemModelUpdateEvent<'_>) -> bool {
     if !matches!(
         e.display,
         ItemDisplayContext::ThirdPersonRightHand | ItemDisplayContext::ThirdPersonLeftHand
-    ) || !active(h)
-    {
+    ) {
         return false;
     }
     let Some(owner) = e.owner else { return false };
+    if gear::deployed(h, owner) {
+        return true;
+    }
+    if !active(h) {
+        return false;
+    }
     // The display context may still be right-handed after switching the
     // main arm. Match the rendered stack to the active weapon instead.
     if h.local_held_stack(Hand::Main)
@@ -354,11 +359,10 @@ fn body_pose(rig: &mut Rig, yaw: f32, pitch: f32, crouch: f32) {
 }
 
 pub fn draw(h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
-    let Some(who) = h.entity(e.player.id) else {
-        return;
-    };
     let d = &mut *e.draw;
-    if e.who.local
+    let flight = gear::flight(e.player.id, e.who.local, e.player.partial);
+    if flight.open <= 0.01
+        && e.who.local
         && let Some((rig, side)) = local_rig(h, e.player)
     {
         if matches!(rig.motion, InHands::Hook { .. }) {
@@ -370,31 +374,64 @@ pub fn draw(h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         rig.draw(d);
         d.pop();
     }
-    let flight = gear::flight(e.player.id, e.who.local, e.player.partial);
-    if flight.open > 0.01 {
-        let left = who.main_arm(h) == Some(MainHand::Left);
+    let worn = outfit::glider(e.player.id);
+    if flight.open > 0.01 || worn {
+        let left = h.entity(e.player.id).and_then(|who| who.main_arm(h)) == Some(MainHand::Left);
         let side = if left { -1. } else { 1. };
-        canopy(d, flight, e.player.age / 20., side);
+        canopy(d, flight, e.player.age / 20., side, worn);
     }
-    let Some(part) = shoes(h, who) else { return };
-    let lift = if part == Part::Skate { BLADE } else { 0. };
-    let Some(piece) = model(part) else { return };
-    for leg in [HumanoidPart::RightLeg, HumanoidPart::LeftLeg] {
-        let Some(p) = e.parts.and_then(|parts| parts.get(leg)).map(|l| l.pose) else {
-            continue;
+}
+
+// Use the same posed model frame for local and tracked players. This also
+// follows crouching, swimming, player scaling and custom poses.
+pub fn layers(e: &mut RegisterEntityLayersEvent<'_>) {
+    for shape in [PlayerModel::Wide, PlayerModel::Slim] {
+        let _ = e
+            .layers
+            .add(LayerTarget::Player(shape), std::sync::Arc::new(Boots));
+    }
+}
+struct Boots;
+impl EntityRenderLayer for Boots {
+    fn submit(
+        &self,
+        e: &EntityRenderState,
+        parts: Option<&PosedParts>,
+        d: &mut dyn BlockEntityDrawContext,
+    ) -> Result<(), String> {
+        let Some(part) = outfit::boots(e.id) else {
+            return Ok(());
         };
+        let Some(piece) = model(part) else {
+            return Ok(());
+        };
+        let lift = if part == Part::Skate { BLADE } else { 0. };
+        let stride = e.living.as_ref().map_or(0., |s| {
+            (s.walk_animation_pos * 0.6662).cos() * s.walk_animation_speed.clamp(0., 1.) * 1.4
+        });
         d.push();
-        d.translate([
-            (p.x + p.x.signum() * 0.32) / 16.,
-            (24. - p.y) / 16.,
-            -p.z / 16.,
-        ]);
-        for (axis, angle) in [(Z, -p.z_rot), (Y, -p.y_rot), (X, p.x_rot)] {
-            d.rotate_about(axis, angle.to_degrees(), [0.; 3]);
+        d.model_frame();
+        for (leg, sign) in [(HumanoidPart::RightLeg, -1.), (HumanoidPart::LeftLeg, 1.)] {
+            let posed = parts.and_then(|ps| ps.get(leg));
+            if posed.is_some_and(|p| !p.visible) {
+                continue;
+            }
+            let p = posed.map(|p| p.pose).unwrap_or_else(|| {
+                PartPose::offset_and_rotation(sign * 1.9, 12. - lift, 0., -sign * stride, 0., 0.)
+            });
+            d.push();
+            d.translate([(p.x + sign * 0.32) / 16., p.y / 16., p.z / 16.]);
+            for (axis, angle) in [(Z, p.z_rot), (Y, p.y_rot), (X, p.x_rot)] {
+                d.rotate_about(axis, angle.to_degrees(), [0.; 3]);
+            }
+            d.scale([p.x_scale, p.y_scale, p.z_scale]);
+            d.rotate_about(X, 180., [0.; 3]);
+            d.translate([-0.5, -(12. + lift) / 16., -0.5]);
+            let _ = d.model(piece, 0xffffffff);
+            d.pop();
         }
-        d.translate([-0.5, -(12. + lift) / 16., -0.5]);
-        let _ = d.model(piece, 0xffffffff);
         d.pop();
+        Ok(())
     }
 }
 

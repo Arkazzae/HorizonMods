@@ -58,7 +58,7 @@ pub enum Place {
     Back = Slot::Ornament as u8,
 }
 
-const PACK: &str = "trailbound:worn_pack";
+const PACK: &str = crate::back_slot::PACK;
 
 impl Place {
     pub const ALL: [Self; 3] = [Self::Head, Self::Outfit, Self::Back];
@@ -66,7 +66,7 @@ impl Place {
         match self {
             Self::Head => "wardrobe:hat",
             Self::Outfit => "wardrobe:outfit",
-            Self::Back => "wardrobe:back",
+            Self::Back => crate::back_slot::ACCESSORY,
         }
     }
     pub fn sprite(self) -> &'static str {
@@ -102,7 +102,8 @@ impl Place {
         }
     }
     fn accepts(self, host: &dyn Host, stack: &ItemStack) -> bool {
-        stack.count() == 1 && identify(host, stack) == Some(self)
+        (stack.count() == 1 && identify(host, stack) == Some(self))
+            || (self == Self::Back && crate::back_slot::glider(host, stack))
     }
 }
 
@@ -363,7 +364,11 @@ pub fn creative(host: &mut dyn ServerHost, p: PlayerRef, slot: Place, desired: O
         return;
     }
     let new = if let Some(id) = desired {
-        if model::find(id).is_none_or(|g| g.slot.equipped() != slot) {
+        if id == crate::back_slot::GLIDER {
+            if slot != Place::Back || !host.is_loaded("toysandgadgets") {
+                return;
+            }
+        } else if model::find(id).is_none_or(|g| g.slot.equipped() != slot) {
             return;
         }
         let Some(item) = Identifier::parse(id).ok().and_then(|id| host.item_key(&id)) else {
@@ -410,7 +415,8 @@ mod tests {
             let mut h = FakeHost::new();
             h.registries.loaded(MOD_ID);
             h.registries
-                .resolve_items(model::all().iter().map(|g| Identifier::parse(g.id).unwrap()))
+                .resolve_items(model::all().iter().map(|g| g.id)
+                    .chain([crate::back_slot::GLIDER]).map(|id| Identifier::parse(id).unwrap()))
                 .unwrap();
             h.join(7, 37);
             let player = h.player(7).unwrap();
@@ -428,6 +434,28 @@ mod tests {
             clothes[place as usize] = Some((ItemResource::of(&stack(h, id)), 1));
         }
         WORN.set(&mut h.attachments, Holder::Player(p.uuid()), clothes).unwrap();
+    }
+
+    #[test]
+    fn only_the_back_accepts_the_glider_and_cosmetics_stay_after_death() {
+        use crate::back_slot::{GLIDER, extract, place};
+        in_wardrobe(|h, p| {
+            let wing = stack(h, GLIDER);
+            assert!(!Place::Back.accepts(h, &wing));
+            h.registries.loaded("toysandgadgets");
+            assert!(Place::Back.accepts(h, &wing));
+            assert!(!Place::Outfit.accepts(h, &wing));
+            assert!(!Place::Head.accepts(h, &wing));
+            h.players.get_mut(p.uuid()).unwrap().creative = true;
+            creative(h, p, Place::Back, Some(GLIDER));
+            assert_eq!(place(h, p).stack(h), Some(wing.clone()));
+            assert!(extract(h, p, [0.; 3], true).is_none());
+            assert_eq!(extract(h, p, [0.; 3], false).unwrap().stack, wing);
+            assert!(extract(h, p, [0.; 3], false).is_none());
+            creative(h, p, Place::Back, Some("wardrobe:life_ring"));
+            assert!(extract(h, p, [0.; 3], false).is_none());
+            assert_eq!(place(h, p).stack(h), Some(stack(h, "wardrobe:life_ring")));
+        });
     }
 
     #[test]

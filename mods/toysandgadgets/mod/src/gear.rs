@@ -13,26 +13,25 @@ pub(super) fn near_block(host: &dyn ServerHost, level: LevelRef, at: [f64; 3]) -
         .is_some_and(|b| !b.is_empty())
 }
 
-/// The free height under the feet, up to a few blocks.
-fn room(host: &dyn ClientHost, level: LevelRef, at: [f64; 3]) -> f64 {
-    for step in 1..=16 {
-        let down = f64::from(step) * 0.25;
-        let spot = [
-            at[0],
-            at[1] - down,
-            at[2],
-            at[0] + 0.01,
-            at[1] - down + 0.25,
-            at[2] + 0.01,
-        ];
-        if level
-            .collision_boxes(host, spot)
-            .is_some_and(|b| !b.is_empty())
-        {
-            return down - 0.25;
-        }
+/// Check the footprint once. The top of a block exactly two below is allowed.
+fn room(host: &dyn ClientHost, level: LevelRef, [x, y, z]: [f64; 3]) -> f64 {
+    let clear = crate::tuning::glider::OPEN_ROOM;
+    let below = [
+        x - 0.299,
+        y - clear + 1e-5,
+        z - 0.299,
+        x + 0.299,
+        y,
+        z + 0.299,
+    ];
+    if level
+        .collision_boxes(host, below)
+        .is_some_and(|boxes| boxes.is_empty())
+    {
+        clear
+    } else {
+        0.
     }
-    4.0
 }
 
 use crate::{
@@ -90,6 +89,7 @@ struct Wing {
     last: Option<[f64; 3]>,
     flying: Option<Glider>,
     toggle: bool,
+    jumped: bool,
     /// A tick ago and now.
     seen: [Flight; 2],
 }
@@ -104,7 +104,20 @@ pub fn toggle() {
 pub fn view(partial: f32) -> Flight {
     Flight::between(lock(&WING).seen, partial)
 }
-pub fn carry(h: &mut dyn ClientHost, p: PlayerRef) {
+pub fn flying() -> bool {
+    lock(&WING).flying.is_some()
+}
+
+impl Wing {
+    // Consume every rising edge, including the jump off a rope or the ground.
+    fn open_from_back(&mut self, jump: bool, hooked: bool, worn: bool, down: f64) -> bool {
+        let pressed = jump && !self.jumped;
+        self.jumped = jump;
+        pressed && !hooked && worn && down < 0. && self.flying.is_none()
+    }
+}
+
+pub fn carry(h: &mut dyn ClientHost, p: PlayerRef, hooked: bool) {
     let e = p.entity();
     let (Some(at), Some(level), Some(turn)) = (e.position(h), e.level(h), e.rotation(h)) else {
         return;
@@ -120,7 +133,11 @@ pub fn carry(h: &mut dyn ClientHost, p: PlayerRef) {
     let (sneaks, flares) = (down("key.sneak"), down("key.back"));
     let heading = heading_of(turn[0]);
     let was = w.flying.is_some();
-    if item.as_deref() != Some("glider")
+    let worn = crate::outfit::glider(e.id());
+    let deploy = w.open_from_back(down("key.jump"), hooked, worn, vel[1]);
+    if (!worn && item.as_deref() != Some("glider"))
+        || hooked
+        || h.local_is_on_ground()
         || e.is_passenger(h) == Some(true)
         || sneaks
         || h.local_is_flying()
@@ -129,7 +146,9 @@ pub fn carry(h: &mut dyn ClientHost, p: PlayerRef) {
         || fallen
     {
         w.flying = None;
-    } else if click && w.flying.take().is_none() {
+    } else if click && was {
+        w.flying = None;
+    } else if deploy || click {
         w.flying = Glider::open(vel, heading, room(h, level, at), false);
     }
     if let Some(wing) = w.flying.as_mut() {
@@ -138,19 +157,8 @@ pub fn carry(h: &mut dyn ClientHost, p: PlayerRef) {
             flare: flares,
             ..Default::default()
         };
-        let wanted = wing.step(&input);
-        let _ = h.move_local_player_by(wanted);
-        let after = e.position(h).unwrap_or(at);
-        h.set_local_player_velocity([0.; 3]);
-        let moved = [0, 1, 2].map(|i| after[i] - at[i]);
-        let landed =
-            e.on_ground(h) == Some(true) || (wanted[1] < 0. && moved[1] > wanted[1] + 1e-3);
-        if matches!(
-            wing.settle(wanted, moved, landed),
-            Some(GliderEvent::Landed { .. })
-        ) {
-            w.flying = None
-        }
+        h.set_local_player_velocity(wing.step(&input));
+        h.reset_local_fall_distance();
     }
     let flying = w.flying.is_some();
     let air = w
@@ -171,6 +179,28 @@ pub fn carry(h: &mut dyn ClientHost, p: PlayerRef) {
         )
     }
 }
+pub fn moved(h: &mut dyn ClientHost, p: PlayerRef) {
+    let mut w = lock(&WING);
+    let Some(start) = w.last else { return };
+    let Some(wing) = w.flying.as_mut() else {
+        return;
+    };
+    let Some(end) = p.entity().position(h) else {
+        return;
+    };
+    let wanted = wing.vel.map(|v| v * TICK);
+    let moved = crate::maths::sub(end, start);
+    let landed = h.local_is_on_ground() || (wanted[1] < 0. && moved[1] > wanted[1] + 1e-3);
+    if matches!(
+        wing.settle(wanted, moved, landed),
+        Some(GliderEvent::Landed { .. })
+    ) {
+        w.flying = None;
+        drop(w);
+        crate::server::send(h, crate::server::FOLD);
+    }
+}
+
 /// Another player's glider.
 #[derive(Default)]
 struct Other {
@@ -243,4 +273,23 @@ pub fn deployed(h: &dyn ClientHost, o: &ItemModelOwner) -> bool {
             .and_then(|e| e.position(h))
             .is_some_and(|at| crate::hook::distance(at, o.position) < 0.6)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn back_glider_needs_a_new_jump_during_descent() {
+        let mut wing = Wing::default();
+        assert!(!wing.open_from_back(true, false, true, 0.));
+        assert!(!wing.open_from_back(true, false, true, -1.));
+        assert!(!wing.open_from_back(false, false, true, -1.));
+        // Even while falling, the first jump belongs to the hook.
+        assert!(!wing.open_from_back(true, true, true, -3.));
+        assert!(!wing.open_from_back(true, false, true, -3.));
+        assert!(!wing.open_from_back(false, false, true, -3.));
+        assert!(wing.open_from_back(true, false, true, -3.));
+        assert!(!wing.open_from_back(false, false, true, -3.));
+        assert!(!wing.open_from_back(true, false, false, -3.));
+    }
 }

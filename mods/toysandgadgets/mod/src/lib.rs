@@ -1,5 +1,6 @@
 mod achievements;
 mod arm_pose;
+pub mod back_slot;
 mod carry;
 use mod_api::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,6 +8,7 @@ mod client;
 mod common;
 mod companions;
 mod feel;
+mod footwear;
 mod gear;
 mod gear_models;
 mod glider;
@@ -15,6 +17,7 @@ mod hands;
 mod hook;
 mod in_hand;
 mod maths;
+mod outfit;
 mod pace;
 mod ropes;
 mod server;
@@ -55,9 +58,11 @@ impl Hooks for Gadgets {
     }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, "toysandgadgets");
+        outfit::register(r, cx);
         server::fx(r);
         let mut handlers = r.payload_handlers();
-        let mut view = handlers.registrar("1");
+        // Version 2 adds the cast number and the source of a pull.
+        let mut view = handlers.registrar("2");
         hook::register(&mut view);
         server::register(&mut view);
     }
@@ -112,6 +117,13 @@ impl Hooks for Gadgets {
     fn set_player_pose(&self, h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
         wear::pose(h, e)
     }
+    fn register_entity_layers(
+        &self,
+        _: &RegistrationContext,
+        e: &mut RegisterEntityLayersEvent<'_>,
+    ) {
+        wear::layers(e);
+    }
     fn render_player_post(&self, h: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         wear::draw(h, e)
     }
@@ -134,12 +146,41 @@ impl Hooks for Gadgets {
         if let HostSide::Client(h) = h
             && h.local_player() == Some(e.player)
         {
+            let hooked = hook::launcher().holds;
             hook::carry(h, e.player);
-            gear::carry(h, e.player);
+            gear::carry(h, e.player, hooked || hook::launcher().holds);
+            footwear::tick(h, e.player);
             client::tick(h);
         }
     }
+    fn movement_input(&self, _: &dyn ClientHost, e: &mut MovementInputEvent) {
+        if hook::carrying() || gear::flying() {
+            // The rope or glider already integrated these keys.
+            e.forward = 0.;
+            e.strafe = 0.;
+            e.jump = false;
+        } else if footwear::skating() {
+            e.forward = 0.;
+            e.strafe = 0.;
+        }
+    }
+    fn entity_footstep(&self, h: &dyn ClientHost, e: &mut EntityFootstepEvent<'_>) -> Flow {
+        if footwear::skating()
+            && h.local_player()
+                .is_some_and(|p| p.entity().id() == e.entity)
+        {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
+    }
+    fn local_player_moved(&self, h: &mut dyn ClientHost, e: &mut LocalPlayerMovedEvent) {
+        hook::moved(h, e.player);
+        gear::moved(h, e.player);
+        footwear::moved(h, e.player);
+    }
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        outfit::client(h);
         hook::client_tick(h);
         companions::tick(h, "toysandgadgets")
     }
@@ -165,11 +206,46 @@ impl Hooks for Gadgets {
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
         hook::reset();
+        outfit::reset();
+        footwear::reset();
         gear::reset();
         hands::reset();
         client::reset()
     }
-    fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+    fn client_player_clone(&self, _: &mut dyn ClientHost, _: &mut ClientPlayerCloneEvent) {
+        hook::reset();
+        outfit::reset();
+        footwear::reset();
+        gear::reset();
+        hands::reset();
+    }
+    fn player_teleported(&self, h: &mut dyn ServerHost, e: &mut PlayerTeleportedEvent<'_>) {
+        hook::teleported(h, e.player);
+    }
+    fn player_teleport_cause(&self, h: &mut dyn ServerHost, e: &mut PlayerTeleportCauseEvent<'_>) {
+        hook::teleported(h, e.player);
+    }
+    fn player_changed_dimension(
+        &self,
+        h: &mut dyn ServerHost,
+        e: &mut PlayerChangedDimensionEvent<'_>,
+    ) {
+        hook::teleported(h, e.player);
+    }
+    fn entity_teleport(&self, h: &mut dyn ServerHost, e: &mut EntityTeleportEvent<'_>) {
+        hook::relocated(h, e.entity);
+    }
+    fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
+        back_slot::drop_equipped(h, e);
+        Flow::Continue
+    }
+    fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
+        if let Some(p) = h.player(e.player) {
+            outfit::migrate(h, p);
+        }
+    }
+    fn player_logged_out(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+        hook::teleported(h, e.player);
         server::leave(e.player);
         trips::leave(e.player);
         hook::leave(e.player)

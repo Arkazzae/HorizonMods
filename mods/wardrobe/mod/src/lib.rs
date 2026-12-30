@@ -1,5 +1,6 @@
 //! Wardrobe is cosmetic. Weatherfront can read the equipped places when present.
 mod achievements;
+pub mod back_slot;
 mod companions;
 mod creative;
 mod look;

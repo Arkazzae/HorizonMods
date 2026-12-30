@@ -9,7 +9,7 @@ use mod_api::*;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
-// Keep the old wire width. The last byte tells Creative when a pack occupies the back.
+// Keep the old wire width. The last byte tells Creative when another mod occupies the back.
 static STYLE: AttachmentType<[u8; 8]> = AttachmentType {
     namespace: MOD_ID,
     name: "appearance",
@@ -56,6 +56,8 @@ fn dressed(h: &mut dyn ServerHost, p: PlayerRef) -> Option<[u8; 8]> {
             ids[index] = n;
         } else if place == Place::Back && id.starts_with("trailbound:") {
             ids[COUNT] = 1;
+        } else if place == Place::Back && id == crate::back_slot::GLIDER {
+            ids[COUNT] = 2;
         }
     }
     Some(ids)
@@ -102,6 +104,7 @@ pub struct Look {
     clothes: [Option<&'static Garment>; COUNT + 1],
     fit: Fit,
     pub pack: bool,
+    pub glider: bool,
 }
 impl Look {
     fn draw(
@@ -193,7 +196,8 @@ pub fn client(h: &dyn ClientHost) {
                     equipped,
                     clothes,
                     fit,
-                    pack: row.value[COUNT] != 0,
+                    pack: row.value[COUNT] == 1,
+                    glider: row.value[COUNT] == 2,
                 },
             );
         }

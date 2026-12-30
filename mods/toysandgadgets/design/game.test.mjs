@@ -13,6 +13,11 @@ test('The native pack matches the catalog and has a recipe and both translations
   symlinkSync(resolve('design'), join(dir, 'design'), 'dir');
   execFileSync(process.execPath, ['design/game.mjs'], { cwd: dir });
   const read = (path) => JSON.parse(readFileSync(join(dir, 'mod', path + '.json'), 'utf8'));
+  const boots = read('data/toysandgadgets/horizon/item/slime_boots').components;
+  const modifiers = boots['minecraft:attribute_modifiers'];
+  assert.equal(modifiers.some((m) => m.type === 'minecraft:bounciness'), false);
+  assert.ok(modifiers.some((m) => m.type === 'minecraft:fall_damage_multiplier' && m.amount === -1));
+  assert.ok(readFileSync(join(dir, 'mod/assets/toysandgadgets/textures/gui/sprites/slot/glider.png')).length);
   const ids = items.map((i) => i.id);
   for (const folder of ['horizon/item', 'recipe']) {
     assert.deepEqual(

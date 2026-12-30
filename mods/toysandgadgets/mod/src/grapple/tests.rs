@@ -90,7 +90,7 @@ fn away(body: &Body) -> f64 {
 }
 
 #[test]
-fn a_chain_swings_like_a_pendulum() {
+fn a_chain_swings_like_a_damped_pendulum() {
     let (mut grapple, mut body) = hanging(Rope::Chain, 12.0, 0.6);
     let angles: Vec<f64> = (0..200)
         .map(|_| {
@@ -109,7 +109,7 @@ fn a_chain_swings_like_a_pendulum() {
         back as f64 * TICK
     );
     assert!(
-        (0.4..0.6).contains(&angles[back]),
+        (0.0..0.1).contains(&angles[back]),
         "came back to {}",
         angles[back]
     );
@@ -449,9 +449,14 @@ fn the_lighter_end_comes_to_the_heavier() {
         tug.body == 7 && tug.speed > 7.0 && tug.towards == [0.0, HAND, 0.0],
         "{tug:?}"
     );
+    for weight in [1., 1.08] {
+        let equal = tugged(weight);
+        assert!(equal.carry.is_none());
+        assert!(equal.tug.is_some_and(|tug| tug.speed > 7.));
+    }
     let mammoth = tugged(20.0);
     assert!(mammoth.carry.is_some_and(|way| way[2] > 0.0), "{mammoth:?}");
-    assert!(mammoth.tug.is_none_or(|tug| tug.speed < 1.0), "{mammoth:?}");
+    assert!(mammoth.tug.is_none(), "{mammoth:?}");
 }
 
 #[test]
@@ -539,5 +544,87 @@ mod picture {
             Line::default().frame(0.5, [0.0; 3], [1.0; 3]),
             Vec::<Vec3>::new()
         );
+    }
+}
+
+#[test]
+fn hands_off_settles_and_steering_can_start_again() {
+    for kind in [Rope::Vine, Rope::Chain] {
+        for rope in [4., 12., rope_reach(kind)] {
+            let (mut grapple, mut body) = hanging(kind, rope, 30f64.to_radians());
+            for i in 0..600 {
+                tick(&mut grapple, &mut body, &GrappleInput::default(), &empty());
+                if i > 300 || (i > 160 && rope <= 12.) {
+                    assert!(
+                        body.pos[0].abs() < 0.06,
+                        "{kind:?} {rope} {i} {:?}",
+                        body.pos
+                    );
+                }
+            }
+            tick(
+                &mut grapple,
+                &mut body,
+                &GrappleInput {
+                    swing: [0., -1.],
+                    ..Default::default()
+                },
+                &empty(),
+            );
+            assert!(grapple.vel[2] < -0.3);
+        }
+    }
+}
+
+#[test]
+fn braking_removes_momentum_without_reflecting_it() {
+    for kind in [Rope::Vine, Rope::Chain] {
+        let step = |direction| {
+            let (mut grapple, mut body) = hanging(kind, 12., 0.);
+            body.vel = [8., 0., 0.];
+            tick(
+                &mut grapple,
+                &mut body,
+                &GrappleInput {
+                    swing: [direction, 0.],
+                    ..Default::default()
+                },
+                &empty(),
+            );
+            grapple.vel[0]
+        };
+        assert!(step(1.) > 8.);
+        assert!((0. ..step(0.) - 1.).contains(&step(-1.)));
+    }
+}
+
+#[test]
+fn relocation_clears_the_line_before_it_can_apply_a_correction() {
+    for kind in [Rope::Vine, Rope::Chain] {
+        for jump in [3., 720.] {
+            let (mut grapple, mut body) = hanging(kind, 12., 0.);
+            for _ in 0..20 {
+                tick(&mut grapple, &mut body, &GrappleInput::default(), &empty());
+            }
+            body.pos[0] += jump;
+            let at = body.pos;
+            let step = tick(
+                &mut grapple,
+                &mut body,
+                &GrappleInput {
+                    hop: true,
+                    ..Default::default()
+                },
+                &empty(),
+            );
+            assert_eq!(step, GrappleStep::default());
+            assert_eq!(grapple, Grapple::new(kind));
+            assert_eq!(body.pos, at);
+            assert!(grapple.fire(at, [0., 1., 0.], [0.; 3]));
+        }
+        let (mut grapple, _) = hanging(kind, 12., 0.);
+        grapple.hook = Hook::Holding(Grip::Body { id: 42, weight: 1. });
+        grapple.move_anchor(add(ANCHOR, [5., 0., 0.]));
+        assert_eq!(grapple, Grapple::new(kind));
     }
 }

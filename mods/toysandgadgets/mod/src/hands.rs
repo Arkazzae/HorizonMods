@@ -188,6 +188,19 @@ pub fn render(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         return Flow::Continue;
     }
     let partial = e.render.partial;
+    // A deployed glider occupies both hands regardless of the selected slot.
+    if crate::gear::view(partial).open > 0.01 {
+        if e.render.hand == Hand::Off {
+            return Flow::Cancel;
+        }
+        let side = if crate::arm_pose::right(host, Hand::Main) {
+            1.
+        } else {
+            -1.
+        };
+        let body = body(host, client::clock(partial), weight("glider"));
+        return render_glider(host, e, (20., 0.), body, side);
+    }
     if e.render.hand == Hand::Off {
         let view = lock(&VIEW);
         let shown = view.as_ref().and_then(|v| v.shown.as_ref());
@@ -229,7 +242,7 @@ pub fn render(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
     if !client::both_hands(item) {
         lock(&MOUTH).take();
         return if item == "glider" {
-            render_glider(host, e, &held, body, side)
+            render_glider(host, e, (held.taken, held.gone), body, side)
         } else {
             render_sonar(host, e, &held, body, side)
         };
@@ -432,7 +445,7 @@ pub fn mouth_outside(
 fn render_glider(
     host: &dyn ClientHost,
     e: &mut RenderHandEvent<'_, '_>,
-    held: &Held<String>,
+    (taken, gone): (f32, f32),
     body: Body,
     side: f32,
 ) -> Flow {
@@ -446,7 +459,7 @@ fn render_glider(
         turn: [-14., 16., 74.],
     }
     .plus(feel::swayed(body))
-    .plus(feel::handled(held.taken * 0.05, held.gone));
+    .plus(feel::handled(taken * 0.05, gone));
     start.at[1] += 0.003 * (time * 1.7).sin();
 
     let pitch = e.render.interpolated_pitch;

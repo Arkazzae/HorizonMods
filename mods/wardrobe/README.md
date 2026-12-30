@@ -77,6 +77,11 @@ to swap it with a worn pack. Sneak and use the pack in the air to swap back.
 The pack keeps its contents. A career outfit includes its belt, so you can
 wear a pack with the fishing outfit.
 
+With [Toys & Gadgets](../toysandgadgets), the same slot accepts a glider.
+You can wear one backpack, accessory or glider at a time. Backpacks and
+gliders drop on death unless `keepInventory` is enabled. Cosmetic accessories
+stay equipped.
+
 [Weatherfront](../weatherfront) reads only worn pieces. With its Wardrobe
 integration, insulation reduces heat loss by up to 65% and clothing blocks
 up to 60% of incoming rain and snow. Boots also slow soaking when wading.

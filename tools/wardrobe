@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{achievements,companions,wardrobe}.rs mods/wardrobe/mod/src/
+cp shared/{achievements,back_slot,companions,wardrobe}.rs mods/wardrobe/mod/src/
 case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/wardrobe [test|pack]" >&2; exit 2 ;;

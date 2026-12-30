@@ -10,6 +10,7 @@ pub const SNOW: u8 = 2;
 pub const SONAR: u8 = 3;
 pub const GLIDE: u8 = 4;
 pub const FOLD: u8 = 5;
+pub const EQUIP: u8 = 6;
 pub const RECHARGE: u32 = 1200;
 pub fn delay(g: Gun) -> u32 {
     crate::tuning::stages(g).iter().map(|(_, n)| n).sum::<u32>() + 2
@@ -99,6 +100,25 @@ fn charge(h: &mut dyn ServerHost, p: PlayerRef, items: &[&str]) -> bool {
     }
     true
 }
+fn fold(h: &mut dyn ServerHost, p: PlayerRef, level: LevelRef) {
+    let was_flying = lock(&STATE).flight.remove(&p.uuid()).is_some();
+    if was_flying
+        && let Some(down) = SEEN.get()
+        && let Some(at) = p.entity().position(h)
+    {
+        let _ = down.send_near(
+            h,
+            level,
+            at,
+            96.,
+            Some(p),
+            &Wing {
+                who: p.entity().id() as i32,
+                open: false,
+            },
+        );
+    }
+}
 fn trigger(h: &mut dyn ServerHost, p: PlayerRef, kind: u8) -> Option<()> {
     let e = p.entity();
     let id = p.uuid();
@@ -110,25 +130,23 @@ fn trigger(h: &mut dyn ServerHost, p: PlayerRef, kind: u8) -> Option<()> {
     let now = level.game_time(h)?;
     let at = e.eye_position(h)?;
     if kind == FOLD {
-        if lock(&STATE).flight.remove(&id).is_some() {
-            let _ = SEEN.get()?.send_near(
-                h,
-                level,
-                at,
-                96.,
-                Some(p),
-                &Wing {
-                    who: e.id() as i32,
-                    open: false,
-                },
-            );
-        }
+        fold(h, p, level);
         return None;
     }
     if fallen(h, id) {
         return None;
     }
-    let item = gear::held(h, p, Hand::Main)?;
+    if kind == EQUIP {
+        if e.on_ground(h) == Some(true) {
+            crate::outfit::equip(h, p);
+        }
+        return None;
+    }
+    let item = if kind == GLIDE && crate::outfit::worn(h, p) {
+        "glider".to_owned()
+    } else {
+        gear::held(h, p, Hand::Main)?
+    };
     if p.has_item_cooldown(h, &crate::full(&item)) == Some(true)
         || lock(&STATE).next.get(&(id, kind)).is_some_and(|t| *t > now)
     {
@@ -349,6 +367,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         if e.level(h) != Some(l) {
             continue;
         }
+        let (worn, skates) = crate::outfit::refresh(h, p);
         if let Some(end) = {
             let s = lock(&STATE);
             s.flight.get(&p.uuid()).copied()
@@ -356,27 +375,24 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
             if end >= now
                 && !fallen(h, p.uuid())
                 && e.on_ground(h) == Some(false)
-                && gear::held(h, p, Hand::Main).as_deref() == Some("glider")
+                && (worn || gear::held(h, p, Hand::Main).as_deref() == Some("glider"))
             {
-                e.reset_fall_distance(h);
+                p.hold_up(h);
             } else {
-                lock(&STATE).flight.remove(&p.uuid());
+                fold(h, p, l);
             }
         }
         let wing = lock(&STATE).flight.contains_key(&p.uuid());
         trips::tick(h, p, wing);
-        skate(h, l, p);
+        skate(h, l, p, skates);
     }
 }
-fn skate(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
+fn skate(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, wears: bool) {
     let Ok(id) = Identifier::parse("toysandgadgets:ice_skates") else {
         return;
     };
     let entity = player.entity();
     let living = LivingRef::new(entity);
-    let wears = living
-        .equipment(host, EquipmentSlot::Feet)
-        .is_some_and(|worn| worn.item().id(host) == id.to_string());
     let flies = player.abilities(host).is_none_or(|a| a.flying);
     let at = entity
         .position(host)
@@ -388,15 +404,11 @@ fn skate(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
     if entity.on_ground(host) != Some(true) {
         return;
     }
-    let below = [at[0], at[1] - 0.06, at[2]].map(|v| v.floor() as i32);
-    let ice = level
-        .block(host, below)
-        .is_some_and(|b| host.block_in_tag(b, "minecraft:ice") == Some(true));
-    let modifier = AttributeModifier::new(
-        id,
-        if ice { 0.6 } else { -0.25 },
-        AttributeOperation::AddMultipliedTotal,
-    );
+    if crate::footwear::on_ice(host, level, at) {
+        living.remove_attribute_modifier(host, "minecraft:movement_speed", &id);
+        return;
+    }
+    let modifier = AttributeModifier::new(id, -0.25, AttributeOperation::AddMultipliedTotal);
     living.replace_attribute_modifier(
         host,
         "minecraft:movement_speed",

@@ -179,21 +179,26 @@ each other. In either hand you see the full 3D pack.
 | Right-click while holding a pack | Open it in your hand |
 | Drag a pack into the slot to the right of your character | Wear it alongside your chestplate in Survival |
 | Sneak and right-click in the air with a pack | Put it on without opening the inventory |
-| **U** | Open the pack on your back |
-| Sneak and press **U** with an empty main hand | Take the pack off |
+| **B** | Open the pack on your back |
+| Sneak and press **B** with an empty main hand | Take the pack off |
 | Sneak and right-click the top of a solid block with a pack | Set it down |
 | Right-click a placed pack with an empty hand | Open it and share its contents with other players |
 | Break a placed pack | Pick it up with its contents intact |
 
-Change **Open or remove backpack** in Controls to rebind **U**.
-While [Lifeline](../lifeline) has you downed, the backpack shortcut is
-disabled so you can hold **U** to give up. It works again after revival.
+Change **Open or remove backpack** in Controls to rebind **B**. When the
+pack and Horizon's emote wheel both use the default **B**, Trailbound moves
+the wheel to **Y** or another free key. Existing custom bindings stay in place.
 
-With [Wardrobe](../wardrobe), packs and accessories worn on your back share
-one slot. Sneak and right-click in the air with a pack to exchange it for
-the accessory you are wearing. The accessory returns to the same hand.
-**U** and **Shift + U** only work on backpacks. To take off an accessory,
-drag it out of the slot in Survival.
+With [Wardrobe](../wardrobe) or [Toys & Gadgets](../toysandgadgets), the
+backpack, back accessory and glider share one slot. Sneak and right-click
+in the air with a pack to exchange it for your accessory or glider. The
+previous item returns to your hand. **B** and **Shift + B** only work on
+backpacks. Drag any item out of the slot in Survival to take it off.
+
+While [Lifeline](../lifeline) has you downed, the pack shortcut is disabled.
+You keep the pack through a revival. On death, the pack drops intact with
+your other gear, inside the body if Lifeline collects your drops. With
+`keepInventory` enabled, it stays on your back.
 
 ![The backpack slot above the offhand slot in the Survival inventory](../../docs/trailbound-inventory.webp)
 

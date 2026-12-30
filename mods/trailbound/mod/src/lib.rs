@@ -1,8 +1,10 @@
 //! Trailbound for Horizon 26.4.1.
 mod achievements;
+pub mod back_slot;
 mod bag;
 mod beds;
 mod chalk;
+mod controls;
 mod crystal;
 mod editor;
 mod landing;
@@ -153,9 +155,8 @@ impl Hooks for Trailbound {
         }
         let stone = r.block_key("trailbound:milestone");
         r.block_part(stone, Milestone);
-        // K also switches Horizon's shader pack.
         r.register_key_mapping(
-            KeyRegistration::new("pack", "key.keyboard.u")
+            KeyRegistration::new("pack", controls::PACK)
                 .label("key.trailbound.pack")
                 .category("key.categories.trailbound")
                 .context(KeyConflictContext::InGame),
@@ -277,6 +278,10 @@ impl Hooks for Trailbound {
         beds::sets_spawn(host, e);
         Flow::Continue
     }
+    fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
+        back_slot::drop_equipped(h, e);
+        Flow::Continue
+    }
     fn player_logged_in(&self, h: &mut dyn ServerHost, e: &mut PlayerLoggedInEvent<'_>) {
         if let Some(p) = h.player(e.player) {
             beds::joined(h, p);
@@ -313,6 +318,12 @@ impl Hooks for Trailbound {
         meeting::closed();
         crystal::closed();
         signals::closed();
+    }
+    fn client_setup(&self, h: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
+        controls::setup(h);
+    }
+    fn item_tooltip(&self, h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
+        controls::tooltip(h, e);
     }
     fn client_tick_post(&self, h: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         if h.consume_click(MOD_ID, "pack")

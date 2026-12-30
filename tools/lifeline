@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{achievements,server_activity}.rs mods/lifeline/mod/src/
+cp shared/{achievements,back_slot,server_activity}.rs mods/lifeline/mod/src/
 node shared/achievements/write.mjs lifeline
 cp shared/client_config.rs mods/lifeline/mod/src/
 cd mods/lifeline/mod
