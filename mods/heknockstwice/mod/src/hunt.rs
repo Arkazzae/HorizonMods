@@ -103,7 +103,15 @@ pub fn stop(host: &mut dyn ServerHost, p: PlayerRef) {
         e.discard(host);
     }
 }
-fn ground(host: &dyn ServerHost, l: LevelRef, [x, y, z]: [f64; 3]) -> Option<[f64; 3]> {
+// A lake bed has support and collision-free headroom. Check the occupied cells,
+// including flowing fluids and waterlogged blocks, but allow water below a pier.
+fn dry([x, y, z]: Point, amount: impl Fn([i32; 3]) -> Option<u8>) -> bool {
+    let columns = |v: f64| (v - 0.7).floor() as i32..(v + 0.7).ceil() as i32;
+    (y.floor() as i32..(y + 3.2).ceil() as i32)
+        .all(|b| columns(x).all(|a| columns(z).all(|c| amount([a, b, c]) == Some(0))))
+}
+
+fn ground(host: &dyn ServerHost, l: LevelRef, [x, y, z]: Point) -> Option<Point> {
     for d in [0., 1., -1., 2., -2., 3., -3., -4.] {
         let y = y.floor() + d;
         if l.has_collisions(
@@ -114,6 +122,7 @@ fn ground(host: &dyn ServerHost, l: LevelRef, [x, y, z]: [f64; 3]) -> Option<[f6
                 host,
                 [x - 0.3, y - 0.4, z - 0.3, x + 0.3, y - 0.01, z + 0.3],
             ) == Some(true)
+            && dry([x, y, z], |pos| l.fluid_state(host, pos).map(|f| f.amount))
         {
             return Some([x, y, z]);
         }
@@ -144,7 +153,9 @@ fn window(host: &dyn ServerHost, l: LevelRef, [x, y, z]: Point, view: Point) -> 
                     y,
                     at[2] as f64 + 0.5 + dz * 1.48,
                 ];
-                if let Some(p) = ground(host, l, outside) {
+                if let Some(p) = ground(host, l, outside)
+                    && route::glass(host, l, route::face(p, Phase::Visit), high([x, y, z], 1.62))
+                {
                     return Some(p);
                 }
             }
@@ -467,16 +478,11 @@ fn advance(
     }
     let mind = &mut h.mind;
     let eye = player.eye_position(host).unwrap_or(high(target, 1.62));
-    let face_pos = high(
-        at,
-        if h.perch.is_some() {
-            2.02
-        } else if mind.phase == Phase::Visit {
-            2.1
-        } else {
-            2.7
-        },
-    );
+    let face_pos = if h.perch.is_some() {
+        high(at, 2.02)
+    } else {
+        route::face(at, mind.phase)
+    };
     let clear = LivingRef::new(e).has_line_of_sight(host, player) == Some(true);
     let visual = clear || mind.phase == Phase::Visit && route::glass(host, l, face_pos, eye);
     let watching = visual
@@ -800,4 +806,33 @@ pub fn tick(host: &mut dyn ServerHost, l: LevelRef, inside: bool) {
         false
     });
     HUNTS.lock().unwrap().extend(list);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn postman_rejects_lake_beds_but_can_stand_on_the_pier() {
+        let water = |[_, y, _]: [i32; 3]| Some(if y <= 62 { 8 } else { 0 });
+        for y in [62., 60.] {
+            assert!(!dry([-5.37, y, -28.53], water));
+        }
+        let pier = [-8.5, 64., -33.5];
+        assert!(dry(pier, water));
+        for wet in [[-9, 64, -34], [-10, 64, -35], [-8, 67, -33]] {
+            assert!(!dry(pier, |pos| Some(u8::from(pos == wet))));
+        }
+        assert!(!dry(pier, |_| None));
+    }
+
+    #[test]
+    fn placement_checks_the_same_face_as_the_encounter() {
+        let at = [-8.5, 64., -33.5];
+        assert!(route::face(at, Phase::Chase)[1] > route::face(at, Phase::Visit)[1]);
+        assert_eq!(
+            route::face(at, Phase::Observe),
+            route::face(at, Phase::Chase)
+        );
+    }
 }

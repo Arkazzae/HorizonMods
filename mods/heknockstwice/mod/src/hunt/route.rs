@@ -8,6 +8,9 @@ pub fn high(mut p: Point, dy: f64) -> Point {
     p[1] += dy;
     p
 }
+pub fn face(at: Point, phase: Phase) -> Point {
+    high(at, if phase == Phase::Visit { 2.1 } else { 2.7 })
+}
 pub fn direction(a: Point, b: Point) -> [f64; 2] {
     let (x, z) = (b[0] - a[0], b[2] - a[2]);
     let d = x.hypot(z).max(0.001);
@@ -28,8 +31,7 @@ pub fn place(
 ) -> Option<Point> {
     let angle = view[0].atan2(view[2]);
     let eye = high(start, 1.62);
-    // The lake bed passes the collision test too. Start road pursuits on the
-    // causeway, preferring the stretch behind the player when it is visible.
+    // Keep road pursuits on the causeway, preferring the stretch behind the player.
     if phase == Phase::Chase
         && let Some(center) = crate::realm::road_point(start[2])
         && (center[0] - start[0]).abs() <= 5.
@@ -44,7 +46,7 @@ pub fn place(
             .find_map(|distance| {
                 let at = crate::realm::road_point(start[2] + behind * distance)?;
                 let p = ground(host, l, at)?;
-                (p[1] == at[1] && l.line_of_sight(host, eye, high(p, 2.1)) == Some(true))
+                (p[1] == at[1] && l.line_of_sight(host, eye, face(p, phase)) == Some(true))
                     .then_some(p)
             });
     }
@@ -60,17 +62,36 @@ pub fn place(
         _ if manual => (6., 0.),
         _ => (16., std::f64::consts::PI),
     };
-    (0..16).find_map(|i| {
-        let turn = if i % 2 == 0 { 1. } else { -1. };
-        let a = angle + side * (offset + turn * f64::from((i + 1) / 2) * 0.39);
-        let d = if i >= 9 && far { radius * 0.72 } else { radius };
-        let p = ground(
-            host,
-            l,
-            [start[0] + a.sin() * d, start[1], start[2] + a.cos() * d],
-        )?;
-        (l.line_of_sight(host, eye, high(p, 2.1)) == Some(true)).then_some(p)
+    // If the usual circle falls in water, also try block centres farther
+    // along a narrow pier or on shore during a manual encounter.
+    (0..if manual && phase == Phase::Chase {
+        32
+    } else {
+        16
     })
+        .find_map(|sample| {
+            let i = sample % 16;
+            let turn = if i % 2 == 0 { 1. } else { -1. };
+            let a = angle + side * (offset + turn * f64::from((i + 1) / 2) * 0.39);
+            let d = if i >= 9 && far { radius * 0.72 } else { radius };
+            let offset = |v: f64, dir: f64| {
+                if sample < 16 {
+                    v + dir * d
+                } else {
+                    (v + dir * 8.).floor() + 0.5
+                }
+            };
+            let p = ground(
+                host,
+                l,
+                [
+                    offset(start[0], a.sin()),
+                    start[1],
+                    offset(start[2], a.cos()),
+                ],
+            )?;
+            (l.line_of_sight(host, eye, face(p, phase)) == Some(true)).then_some(p)
+        })
 }
 
 // Score actual walkable positions once per leg. Prefer a trunk or corner that
