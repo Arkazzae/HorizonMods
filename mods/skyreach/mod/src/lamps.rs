@@ -6,6 +6,15 @@ const COUNT: usize = 48 * 32 * 48;
 const LIMIT: usize = 8;
 pub const WORDS: usize = 4 + COUNT * (1 + LIMIT * 2);
 
+// Skip whole sections outside the packed field before cloning their
+// source lists. Bins are eight blocks wide and sections are sixteen.
+pub fn covers(center: [i32; 3], section: [i32; 3]) -> bool {
+    (0..3).all(|i| {
+        let half = BINS[i] / 4;
+        (-half..half).contains(&(section[i] - center[i]))
+    })
+}
+
 pub struct Lamps {
     origin: [i32; 3],
     bins: Vec<[u64; LIMIT]>,
@@ -100,6 +109,16 @@ mod tests {
                 (pos, item >> 27, data[first + 2 * i + 1])
             })
             .collect()
+    }
+
+    #[test]
+    fn section_bounds_match_packed_bins() {
+        let center = [32, -3, -99];
+        assert!(covers(center, [20, -11, -111]));
+        assert!(covers(center, [43, 4, -88]));
+        assert!(!covers(center, [44, -3, -99]));
+        assert!(!covers(center, [32, -12, -99]));
+        assert!(!covers(center, [32, -3, -87]));
     }
 
     #[test]

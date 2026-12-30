@@ -217,7 +217,7 @@ struct Lighting {
 }
 
 impl Lighting {
-    fn update(&mut self, game: &Game<'_>, tiles: &HashMap<Key, Cached>) {
+    fn update(&mut self, game: &Game<'_>, terrain: Option<&Surface>) {
         let Some([x, y, z]) = game.camera_eye_position() else {
             return;
         };
@@ -257,15 +257,25 @@ impl Lighting {
         }) {
             return;
         }
-        let lod = game.lod.as_ref().unwrap();
+        // The native renderer lists emitters even with LOD disabled or
+        // beyond OUTER. Only substitute a tile for a missing full column.
+        let far = terrain.zip(game.lod.as_ref());
         let mut sections = Vec::new();
-        for (key, tile) in tiles {
-            if !lod.full.contains(key) {
-                sections.extend(tile.lights.iter().cloned());
+        if let Some((surface, lod)) = far {
+            for (key, tile) in &surface.installed {
+                if !lod.full.contains(key) {
+                    sections.extend(tile.lights.iter().cloned());
+                }
             }
         }
-        for (&(x, _, z), sources) in &renderer.light_blocks {
-            if lod.full.contains(&(x, z)) || !tiles.contains_key(&(x, z)) {
+        // Renderer section keys count up from the dimension floor.
+        let bottom = game.world.bottom_y() >> 4;
+        for (&(x, y, z), sources) in &renderer.light_blocks {
+            if skyreach::lamps::covers(center, [x, bottom + y, z])
+                && !far.is_some_and(|(surface, lod)| {
+                    !lod.full.contains(&(x, z)) && surface.installed.contains_key(&(x, z))
+                })
+            {
                 sections.push(sources.clone());
             }
         }
@@ -323,6 +333,10 @@ fn lamp_store(pack: &NativePack) -> Option<&Held> {
 }
 
 fn clear_lamps(game: &Game<'_>) {
+    let old = LIGHTING.take();
+    if old.buffer_id.is_none() {
+        return;
+    }
     if let Some(renderer) = &game.renderer
         && let Some(Held::Buffer(buffer, _)) = native_pack(renderer).and_then(lamp_store)
     {
@@ -331,7 +345,7 @@ fn clear_lamps(game: &Game<'_>) {
 }
 
 struct Surface {
-    lighting: Lighting,
+    lights_changed: bool,
     owner: Weak<lod::Shared>,
     requested: Option<(Key, Instant)>,
     pending: Option<mpsc::Receiver<Columns>>,
@@ -349,7 +363,7 @@ impl Surface {
     fn new(lod: &lod::Lod) -> Self {
         let (send, results) = mpsc::channel();
         Self {
-            lighting: Lighting::default(),
+            lights_changed: true,
             owner: Arc::downgrade(&lod.shared),
             requested: None,
             pending: None,
@@ -420,7 +434,7 @@ impl Surface {
                         }
                         false
                     });
-                    self.lighting.dirty |= self.installed.len() != previous;
+                    self.lights_changed |= self.installed.len() != previous;
                     self.columns = next;
                 }
                 Err(mpsc::TryRecvError::Empty) => return,
@@ -534,7 +548,7 @@ impl Surface {
             if (near - 1..=OUTER).contains(&distance(key, center))
                 && current(&region, &self.columns)
             {
-                self.lighting.dirty |= self
+                self.lights_changed |= self
                     .installed
                     .get(&key)
                     .is_none_or(|old| old.lights != tile.lights);
@@ -575,7 +589,6 @@ impl Surface {
             let mesh = &self.installed[&(x, z)].mesh;
             renderer.upload_lod(TileKey { x, z, level: 0 }, mesh, false);
         }
-        self.lighting.update(game, &self.installed);
         for (_, key) in todo {
             if self.work.len() >= AHEAD {
                 break;
@@ -593,6 +606,7 @@ impl Surface {
 // or moving the entity-ticking radius. No ticket persists in the save.
 thread_local! {
     static VIEW: Cell<Option<(u128, Instant)>> = const { Cell::new(None) };
+    static LIGHTING: RefCell<Lighting> = RefCell::new(Lighting::default());
     static SURFACE: RefCell<Option<Surface>> = const { RefCell::new(None) };
 }
 
@@ -629,7 +643,22 @@ pub fn prepare_view(game: &mut Game<'_>) {
 }
 
 pub fn update(game: &mut Game<'_>) {
-    if game.renderer.is_none() || game.integrated.is_none() {
+    if game.renderer.is_none() {
+        return;
+    }
+    update_tiles(game);
+    SURFACE.with_borrow_mut(|state| {
+        LIGHTING.with_borrow_mut(|lamps| {
+            if let Some(surface) = state {
+                lamps.dirty |= std::mem::take(&mut surface.lights_changed);
+            }
+            lamps.update(game, state.as_ref());
+        });
+    });
+}
+
+fn update_tiles(game: &mut Game<'_>) {
+    if game.integrated.is_none() {
         return;
     }
     SURFACE.with_borrow_mut(|state| {
@@ -690,7 +719,6 @@ pub fn reach(game: &Game<'_>, near: i32) -> i32 {
 }
 
 pub fn clear(game: &Game<'_>) {
-    if SURFACE.with_borrow_mut(|state| state.take().is_some()) {
-        clear_lamps(game);
-    }
+    SURFACE.take();
+    clear_lamps(game);
 }
