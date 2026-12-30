@@ -1,3 +1,4 @@
+pub mod canopy;
 mod client_config;
 mod companions;
 mod drifts;

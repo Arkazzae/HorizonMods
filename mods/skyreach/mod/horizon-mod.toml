@@ -121,3 +121,19 @@ target = "horizon_client::game::world_update::Game<'_>::commit_chunk_streaming"
 kind = "HEAD"
 helper = "src/native/prepare_view.rs"
 bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.module]]
+id = "canopy_samples"
+file = "crates/horizon-client/src/game/world/integrated.rs"
+name = "skyreach_samples"
+source = "src/native/samples.rs"
+
+[[native.mixin]]
+id = "local_canopy"
+target = "horizon_client::game::integrated::Integrated::poll_lod_source"
+kind = "RETURN"
+helper = "src/native/local_canopy.rs"
+bindings = [
+  { name = "value", ty = "Option<FarSource>", value = "$value" },
+  { name = "dim", ty = "Dim", value = "dim" },
+]
