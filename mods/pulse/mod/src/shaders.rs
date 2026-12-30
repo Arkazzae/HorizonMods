@@ -179,7 +179,15 @@ pub(crate) fn specialize(
         } else {
             mist_samples
         };
-        count += edit(files, "post/mist.wgsl", mist, fog);
+        // Canopy scattering changes the phase but keeps the same shadow taps.
+        if id == "skyreach"
+            && mist == SKYREACH_STORM_MIST
+            && edit(files, "post/mist.wgsl", 0x5f93eb59ffbad38c, mist_steps) == 1
+        {
+            count += 1;
+        } else {
+            count += edit(files, "post/mist.wgsl", mist, fog);
+        }
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
         count += edit(files, "post/compose.wgsl", composition, compose);
         for (dome, shade) in [

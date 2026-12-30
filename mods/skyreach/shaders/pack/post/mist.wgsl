@@ -175,7 +175,10 @@ fn post(input: PostInput) -> vec4<f32> {
     // Forward scattering, Henyey and Greenstein, g = 0.72: beams towards the sun, clean colours with the sun behind you.
     // Straight at the sun it is held back, the sky glows there already.
     let forward = 0.48 / pow(1.518 - 1.44 * toward_light, 1.5) * 0.08;
-    let phase = forward / (1.0 + forward * 2.6) + 0.003;
+    // Moist air scatters a little skylight sideways, even away from
+    // the sun. The shadow map cuts each shaft at the actual canopy.
+    let humidity = climate[C_JUNGLE].w;
+    let phase = forward / (1.0 + forward * 2.6) + 0.003 + 0.047 * humidity;
 
     let in_sea = frame.eye_in == 1u;
     let sunk = refract(-climate[C_LIGHT_FROM].xyz, vec3<f32>(0.0, 1.0, 0.0), 0.75);
@@ -207,7 +210,7 @@ fn post(input: PostInput) -> vec4<f32> {
                 } else {
                     // Frost hangs low, in drifting swathes, so beams are thickest between the trunks and the houses. Not over
                     // the sea and not up in the mountains: nothing there cuts the light into beams, it would only be a veil.
-                    let lowland = smoothstep(SEA_LEVEL + 2.0, SEA_LEVEL + 14.0, p.y) * smoothstep(SEA_LEVEL + 110.0, SEA_LEVEL + 60.0, p.y);
+                    let lowland = max(humidity, smoothstep(SEA_LEVEL + 2.0, SEA_LEVEL + 14.0, p.y) * smoothstep(SEA_LEVEL + 110.0, SEA_LEVEL + 60.0, p.y));
                     // The frost is there on a clear day too, however far the air lets you see.
                     let hoar = exp(-abs(p.y - shape.x) * 0.055) * lowland * drifting(p, wind);
                     light += sun_light * lit * phase * length_here * clamp(climate[C_FOG].w, 0.0052, 0.0072) * (0.4 + 10.0 * hoar) * exp(-t * 0.012) * cloud_shade(direction * t);

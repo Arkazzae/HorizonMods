@@ -99,6 +99,16 @@ fn noon_rainbow(h: Heavens) {
 override cloud_quality: u32 = 2u;
 override cloud_lighting: f32 = 1.0;
 
+fn jungle_profile(biome: u32, previous: vec2<f32>, blend: vec2<f32>,
+                  daylight: f32, exterior: f32, feet: f32, sky: f32) -> vec4<f32> {
+    let forest = select(select(0.0, 0.52, biome == 7u), 1.0, biome == 6u);
+    let canopy = 1.0 - smoothstep(0.54, 1.0, sky);
+    let eased = mix(previous, vec2<f32>(forest, canopy), blend);
+    let understory = eased.x * exterior * (1.0 - smoothstep(SEA_LEVEL + 24.0, SEA_LEVEL + 54.0, feet));
+    let humid = understory * (0.32 + 0.68 * eased.y) * (0.68 + 0.32 * daylight);
+    return vec4<f32>(eased, understory * daylight, humid);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
@@ -202,6 +212,20 @@ fn compute(input: ComputeInput) {
     exposure = mix(exposure, 1.05, crystals);
     fog = mix(fog, vec4<f32>(0.036, 0.029, 0.052, 0.011), crystals);
 
+    // A clearing stays sunlit. Beneath the canopy, the gaps in the
+    // leaves admit warm shafts against a cooler diffuse sky. Ease both
+    // transitions so a river edge or a passing branch cannot flash.
+    let jungle = jungle_profile(frame.biome_key, climate[C_JUNGLE].xy,
+        vec2<f32>(select(ease(1.35), 1.0, fresh), adapted),
+        h.daylight, exterior, feet, frame.eye_light_smooth.y);
+    climate[C_JUNGLE] = jungle;
+    let filtered = jungle.z;
+    let humid = jungle.w;
+    let vapour = mix(vec3<f32>(0.018, 0.039, 0.052), vec3<f32>(0.19, 0.32, 0.30), h.daylight);
+    fog = vec4<f32>(mix(fog.rgb, vapour, humid * 0.50), fog.a + humid * (0.0035 + 0.002 * h.storm));
+    // Reflected light in the understory keeps bark readable in cloud shadow.
+    ambient += vec3<f32>(0.029, 0.047, 0.050) * filtered * (0.32 + 0.68 * jungle.y);
+
     // ---- Under water ----
     // The eased immersion value lingers in air. Match the sky and terrain
     // to the current camera medium on the first frame above the surface.
@@ -244,8 +268,10 @@ fn compute(input: ComputeInput) {
     let drift = mix(0.036 - 0.021 * h.daylight, 0.12 + 0.17 * h.gust, h.blizzard) + 0.07 * h.snow + 0.27 * dawn_mist + 0.25 * local.w;
     let twilight = 1.0 - smoothstep(0.0, 12.0, abs(h.altitude));
     let ground_air = p.horizon + p.glow * (0.16 * twilight);
-    let low = mix(vec4<f32>(0.05, 0.048, 0.044, 0.06), vec4<f32>(ground_air, drift), open);
-    let low_height = mix(5.0, mix(4.0 + 2.0 * twilight, 3.0, h.blizzard), open);
+    let base_mist = mix(vec4<f32>(0.05, 0.048, 0.044, 0.06), vec4<f32>(ground_air, drift), open);
+    let low = vec4<f32>(mix(base_mist.rgb, vapour, humid),
+        base_mist.w + humid * (0.15 + 0.08 * twilight + 0.06 * h.storm));
+    let low_height = mix(5.0, mix(4.0 + 2.0 * twilight, 3.0, h.blizzard), open) + humid * 12.0;
 
     let sky_visible = open * (1.0 - wet);
     let steady = smoothstep(0.0, 0.12, abs(h.daylight - 0.5));
@@ -265,8 +291,10 @@ fn compute(input: ComputeInput) {
     // End stone receives diffuse skylight. There is no solar disc or moving
     // shadow to follow, even when the light engine reports full sky.
     let diffuse = select(vec3<f32>(0.0), vec3<f32>(0.38, 0.33, 0.49), end_sky);
-    climate[C_SKY_LIGHT] = vec4<f32>(select(diffuse, p.sky_light, sky), 1.0);
-    climate[C_LIGHT] = select(vec4<f32>(0.0), vec4<f32>(p.light * steady, agree), sky);
+    let skylight = p.sky_light * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.92, 1.04), filtered);
+    climate[C_SKY_LIGHT] = vec4<f32>(select(diffuse, skylight, sky), 1.0);
+    let through_gaps = p.light * mix(vec3<f32>(1.0), vec3<f32>(1.18, 1.01, 0.76), filtered);
+    climate[C_LIGHT] = select(vec4<f32>(0.0), vec4<f32>(through_gaps * steady, agree), sky);
     climate[C_LIGHT_FROM] = vec4<f32>(p.light_from, h.altitude);
     let glow = select(sky_visible, 0.0, (mask & 4u) != 0u);
     climate[C_GLOW] = vec4<f32>(p.glow * glow, select(h.sun_disc * sky_visible, 0.0, (mask & 1u) != 0u));

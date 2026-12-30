@@ -179,6 +179,26 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 """
 
 
+def check_jungle():
+    code = "const SEA_LEVEL = 63.0;\n" + functions(source("pack/climate"), "jungle_profile") + """
+@group(0) @binding(0) var<storage, read_write> profiles: array<vec4f>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    let i = id.x;
+    let biome = array<u32,8>(6, 6, 7, 0, 6, 6, 6, 0)[i];
+    profiles[i] = jungle_profile(biome, vec2f(1), vec2f(select(1.0, 0.1, i==7u)),
+        select(1.0, 0.0, i==6u), select(1.0, 0.0, i==4u),
+        select(73.0, 140.0, i==5u), select(0.42, 1.0, i==1u));
+}
+"""
+    samples = compute_with_buffers({}, {0: (8, 4, "f")}, code, n=8)[0].tolist()
+    shade, clearing, sparse, plains, submerged, high, night, exit_band = samples
+    assert 0 < clearing[3] < sparse[3] < shade[3] <= 1
+    assert night[2] == 0 and night[3] < shade[3]
+    assert 0.8 < exit_band[0] < shade[0], "jungle tint snapped at the river"
+    assert all(sample[2:] == [0, 0] for sample in (plains, submerged, high))
+
+
 def check_relief():
     # A ridge east of a meadow, seen from another chunk. The same
     # world coordinates must have the same shade after the camera moves.
@@ -214,6 +234,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 
 
 def main():
+    check_jungle()
     check_relief()
     captures = compute_with_buffers({}, {0: (33, 7, 4, "f")}, shader(), n=33)[0].tolist()
     drops, walls, lichen, cave, leaves, day, beams = zip(*captures)
@@ -242,7 +263,7 @@ def main():
     assert min(contrast) > 5 and max(night) == max(unlit) == 0
     for shaft, off_axis, opaque, sunset in beams:
         assert shaft > 0.001 and off_axis == opaque == sunset == 0, "sunbeam missed the cloud gap"
-    print("Skyreach lighting passed with lamps, obstacles, lichen, ice, ray budgets, daylight, sunbeams and distant terrain")
+    print("Skyreach lighting passed with lamps, obstacles, lichen, ice, ray budgets, daylight, sunbeams, jungle shade and distant terrain")
 
 
 if __name__ == "__main__":

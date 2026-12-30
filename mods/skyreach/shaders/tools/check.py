@@ -104,6 +104,9 @@ def check_materials():
         assert first(manifest["biomes"], "biomes", "deepwild:crystal_caves", "key") == 4
         assert glow("stone") is None
 
+        for name in ("jungle", "bamboo_jungle"):
+            assert first(manifest["biomes"], "biomes", "minecraft:" + name, "key") == 6
+        assert first(manifest["biomes"], "biomes", "minecraft:sparse_jungle", "key") == 7
         assert first(manifest["biomes"], "biomes", "minecraft:ice_caves", "key") == 1
         assert first(manifest["biomes"], "biomes", "deepwild:mushroom_halls", "key") == 2
         assert first(manifest["biomes"], "biomes", "deepwild:brood_warrens", "key") == 3

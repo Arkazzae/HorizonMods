@@ -126,6 +126,10 @@ Sand and red sand darken near water and in exposed rain.
   explicit Ray Tracing setting selects the ray-traced variant on startup.
   The pack needs a GPU with independent blending. If Horizon refuses the
   pack, you can still use the LOD controls.
+- Jungle and bamboo jungle use cooler skylight under leaves, warmer
+  sunlit gaps and a deeper layer of humid air. Sparse jungle uses a
+  lighter version. The effect eases across biome edges and fades with
+  altitude, darkness and immersion.
 - **Snow fluff** in Lighting and water adjusts the soft shading and grain
   on snow, powder snow and the snowy parts of ice. **Snow sparkle** controls
   individual crystals. Snow keeps its block and layer shapes by default.

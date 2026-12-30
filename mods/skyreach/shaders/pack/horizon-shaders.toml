@@ -218,6 +218,14 @@ biomes = ["deepwild:crystal_caves"]
 key = 5
 biomes = ["deepwild:hidden_oasis"]
 
+[[biomes]]
+key = 6
+biomes = ["minecraft:jungle", "minecraft:bamboo_jungle"]
+
+[[biomes]]
+key = 7
+biomes = ["minecraft:sparse_jungle"]
+
 [entity]
 file = "entity.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]

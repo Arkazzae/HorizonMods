@@ -395,7 +395,7 @@ fn material(raw: MaterialInput) -> Surface {
         // colour in moonlight, but retain it where a lamp illuminates it.
         let day = climate[C_SUN_COLOR].w;
         let moonlit = (1.0 - day) * climate[C_TOP].w * (1.0 - smoothstep(0.10, 0.70, input.light.x));
-        albedo = daylight_foliage(albedo, input.light.y * (day + 2.85 * moonlit));
+        albedo = daylight_foliage(albedo, input.light.y * (day + 2.85 * moonlit) + 1.05 * climate[C_JUNGLE].z);
     }
 
     let distance = length(input.position);

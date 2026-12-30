@@ -47,6 +47,7 @@ const C_FINE: u32 = 39u;       // travel of the fine particles in blocks, flutte
 const C_COARSE: u32 = 40u;     // travel of the large particles in blocks, flutter phase
 const C_SPRAY: u32 = 41u;      // motion of the finest windblown droplets
 const C_DROP_WIND: u32 = 42u;  // horizontal speeds after drag, small drops then heavy ones
+const C_JUNGLE: u32 = 43u;     // eased biome strength, canopy shelter, daylight through leaves, humid air
 const C_FLASH: u32 = 44u;      // lightning: the middle of its light in the world, how bright it is now (0 most of the time)
 const C_BOLT: u32 = 45u;       // world y of what it strikes (0: it stays among the clouds), seed, how much of a bolt it shows, brightness of the light a frame ago
 const C_SHADE: u32 = 46u;      // shadow tint, outdoor contrast

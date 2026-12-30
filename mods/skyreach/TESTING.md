@@ -99,6 +99,15 @@ Keep the player at the camera for the streaming comparison.
    no old silhouettes remain. Run `uv run mods/skyreach/shaders/tools/check_lighting.py`
    for a GPU comparison with a known ridge and two camera origins.
 
+### Jungle light
+
+On the same seed, visit `414 75 -1193 72 8` at times 1000, 5600 and
+15100. Compare the sunlit leaves with the shaded trunks and check that
+the river remains visible between them. At `391.5 77 -1197.5 -55 0`,
+face the sunrise and check that shafts break at the leaves. Fly up
+above Y 120 and back down. The extra haze should ease away above the
+crowns, and diving should immediately restore the underwater palette.
+
 ### Sand at the waterline
 
 Use a disposable creative Overworld with the native mod. Hide the HUD,
