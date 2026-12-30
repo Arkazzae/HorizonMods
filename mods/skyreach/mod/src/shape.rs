@@ -26,6 +26,17 @@ pub fn shape_word(word: u32, boxes: &[[f64; 6]]) -> u32 {
 pub struct Silhouette([[u16; 16]; 3]);
 
 impl Silhouette {
+    pub fn outline(boxes: &[[f64; 6]]) -> Self {
+        let mut shape = Self::default();
+        for bounds in boxes {
+            let [x, y, z, right, top, back] = bounds.map(|n| n as f32);
+            let mut face = [0.; 12];
+            face[..6].copy_from_slice(&[y, top, z, back, x, right]);
+            shape.solid(face);
+        }
+        shape
+    }
+
     pub fn solid(&mut self, face: [f32; 12]) {
         // Horizon's bounds start with down, up, north, south, west, east.
         let bounds = [face[4], face[5], face[0], face[1], face[2], face[3]]
@@ -156,6 +167,19 @@ mod tests {
         let mut turned = Silhouette::default();
         turned.solid(face);
         assert_eq!(turned.word(0, None), 0x0088);
+    }
+
+    #[test]
+    fn placed_pack_casts_a_partial_shadow_that_turns_with_it() {
+        let filled = 1 << 22;
+        let south = Silhouette::outline(&[[0., 0., 0.25, 0.94, 1., 0.75]]).word(filled, None);
+        let east = Silhouette::outline(&[[0.25, 0., 0., 0.75, 1., 0.94]]).word(filled, None);
+        let areas = |word: u32| [word & 15, (word >> 8) & 15, (word >> 12) & 15];
+        let [side, top, front] = areas(south);
+        assert!(side > 0 && side < front && front < 15);
+        assert_eq!(areas(east), [front, top, side]);
+        assert_eq!(south & (filled | 0x80), filled | 0x80);
+        assert_eq!(Silhouette::outline(&[]).word(filled, None), filled);
     }
 
     const QUAD: [[f32; 3]; 4] = [[0., 0., 0.5], [1., 0., 0.5], [1., 1., 0.5], [0., 1., 0.5]];

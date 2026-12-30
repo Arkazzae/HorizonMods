@@ -32,16 +32,16 @@ fn column_offset(at: vec2<u32>) -> vec2<f32> {
 
 // A clipped sheet can start at the top of the screen. Follow that
 // column back to the real lip so looking down does not restart the flow.
-fn water_source(at: vec2<u32>, measured: u32) -> u32 {
+fn liquid_source(at: vec2<u32>, measured: u32, fluid: u32) -> u32 {
     if block_grid.w == 0.0 { return measured; }
     let xz = column_offset(at);
     let y = f32(measured) * 0.125 - 4096.0;
     let cell = block_cell(vec3<f32>(xz.x, y - frame.camera_position.y - 0.0625, xz.y));
     var head = block_at(cell);
-    if head.fluid != BLOCK_FLUID_WATER { return measured; }
+    if head.fluid != fluid { return measured; }
     for (var i = 1; i <= 32; i++) {
         let next = block_at(cell + vec3<i32>(0, i, 0));
-        if next.fluid != BLOCK_FLUID_WATER {
+        if next.fluid != fluid {
             let surface = floor(y - 0.0625) + f32(i - 1) + f32(head.fluid_level) / 9.0;
             return u32(round((surface + 4096.0) * 8.0));
         }
@@ -50,13 +50,9 @@ fn water_source(at: vec2<u32>, measured: u32) -> u32 {
     return measured;
 }
 
-// A gap in the image might be an occluder. Only shape the perimeter
-// where the block grid confirms that the outside faces are exposed.
-fn stream_cap(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> u32 {
-    if block_grid.w == 0.0 || lip <= foot + 16u { return 0u; }
-    let xz = column_offset(at);
-    let mid = f32(lip + foot) * 0.0625 - 4096.0;
-    let cell = block_cell(vec3<f32>(xz.x, mid - frame.camera_position.y, xz.y));
+// A cap narrows the silhouette. It needs clearance on every exposed
+// side, including behind a one-block-wide stream against a cliff.
+fn row_cap(cell: vec3<i32>, fluid: u32) -> u32 {
     if block_at(cell).fluid != fluid { return 0u; }
     let x = vec3<i32>(1, 0, 0);
     let z = vec3<i32>(0, 0, 1);
@@ -68,13 +64,28 @@ fn stream_cap(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> u32 {
     if north.fluid == fluid && south.fluid == fluid { return 0u; }
     let join_x = east.fluid == fluid || west.fluid == fluid;
     let join_z = south.fluid == fluid || north.fluid == fluid;
-    if join_x && join_z {
-        // Keep a tight seal against a bank, even when it hides the far side.
-        if select(east.filled, west.filled, east.fluid == fluid)
-            || select(south.filled, north.filled, south.fluid == fluid) { return 0u; }
-    }
+    if (east.filled && east.fluid != fluid) || (west.filled && west.fluid != fluid)
+        || (north.filled && north.fluid != fluid) || (south.filled && south.fluid != fluid) { return 0u; }
     return TURN_CAP | select(0u, TURN_JOIN_X, join_x) | select(0u, TURN_JOIN_Z, join_z)
         | select(0u, TURN_WEST, west.fluid == fluid) | select(0u, TURN_NORTH, north.fluid == fluid);
+}
+
+// Lip and foot are extrema of a sparse screen scan. They can span
+// several separate steps or a stream that changes width. A single
+// midpoint sample would trim through their shared edges.
+fn stream_cap(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> u32 {
+    if block_grid.w == 0.0 || lip <= foot + 16u || lip > foot + 512u { return 0u; }
+    let xz = column_offset(at);
+    let first = (foot + 7u) / 8u;
+    let bottom = f32(first) - 4096.0;
+    let base = block_cell(vec3<f32>(xz.x, bottom + 0.5 - frame.camera_position.y, xz.y));
+    let cap = row_cap(base, fluid);
+    if cap == 0u { return 0u; }
+    // Exclude the last partial row at the lip where the stream opens out.
+    for (var y = 1u; y < lip / 8u - first; y++) {
+        if row_cap(base + vec3<i32>(0, i32(y), 0), fluid) != cap { return 0u; }
+    }
+    return cap;
 }
 
 fn spread_drop(at: vec2<u32>) {
@@ -87,14 +98,20 @@ fn spread_drop(at: vec2<u32>) {
 
     let sample = atomicLoad(&lamp_seen[cell + FALL_AREA]);
     let bottom = 65535u - (sample >> 16u);
-    if top > bottom + 3u { top = water_source(at, top); }
+    if top > bottom + 3u { top = liquid_source(at, top, BLOCK_FLUID_WATER); }
     for (var axis = 0u; axis < 2u; axis++) {
         let index = select(TURN_GRID, TURN_Z, axis == 1u) + column;
         let tag = atomicLoad(&lamp_seen[index]);
         if tag == 0u { continue; }
         let base = atomicLoad(&lamp_seen[index + FALL_AREA]);
-        let lip = select(tag >> 2u, top, (tag & 2u) == 0u && top > bottom + 3u);
+        if (tag & 2u) != (base & 2u) { continue; }
         let fluid = select(BLOCK_FLUID_WATER, BLOCK_FLUID_LAVA, (tag & 2u) != 0u);
+        var lip = tag >> 2u;
+        if fluid == BLOCK_FLUID_WATER && top > bottom + 3u {
+            lip = top;
+        } else if fluid == BLOCK_FLUID_LAVA && lip > 65535u - (base >> 2u) + 3u {
+            lip = liquid_source(at, lip, fluid);
+        }
         let cap = stream_cap(at, lip, 65535u - (base >> 2u), fluid);
         atomicStore(&lamp_seen[index], (lip << 2u) | (tag & 3u) | cap);
     }

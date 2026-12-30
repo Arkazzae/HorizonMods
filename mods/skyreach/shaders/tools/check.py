@@ -113,6 +113,22 @@ def check_materials():
             return first(rules, "sprites", "block/" + name)
 
         assert material("sea_lantern") == 25
+        # A small mushroom or a layer of litter must leave the cell
+        # above the floor open to light. Giant mushroom blocks stay solid.
+        assert material("leaf_litter") == 81
+        for tile in ("inkcap", "coral_fungus", "red_mushroom", "brown_mushroom", "crimson_fungus", "warped_fungus"):
+            assert first(rules, "sprites", "deepwild:block/" + tile) == 81, tile
+        local = (PACK / "local_lamps.wgsl").read_text()
+        common = (PACK / "common.wgsl").read_text()
+        for block, symbol in (("glow_lichen", "M_GLOW_STILL"), ("deepwild:glowcaps", "M_GLOWCAP"),
+                              ("deepwild:chanterelle", "M_CHANTERELLE")):
+            sprite = "block/" + block if ":" not in block else block.replace(":", ":block/")
+            tag = int(re.search(rf"const {symbol}: u32 = (\d+)u", common)[1])
+            assert first(rules, "sprites", sprite) == tag
+            hue = re.search(rf"id == {symbol} .*?return vec3<f32>\((.*?)\)", local)[1]
+            assert list(map(float, hue.split(","))) == glow(block), f"local and distant light disagree on {block}"
+        assert first(rules, "sprites", "deepwild:block/chanterelle_side") == 0
+        assert first(rules, "sprites", "deepwild:block/glowcap_block") == 0
         assert material("calcite") == 52
         assert material("sand") == material("red_sand") == 55
         for solid in ("sandstone", "red_sandstone", "soul_sand", "suspicious_sand"):

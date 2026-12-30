@@ -116,7 +116,10 @@ fn compute(input: ComputeInput) {
     let depth = SEA_LEVEL - frame.camera_position.y;
     let local = local_weather();
     let old = climate[C_EASED];
-    let fresh = old.x < 0.5;
+    // A dive drags the estimated ground below the shore. Restart the
+    // air layer on exit so it does not rise through the view for seconds.
+    let surfaced = frame.eye_in == 0u && climate[C_CEILING].w > 0.5;
+    let fresh = old.x < 0.5 || surfaced;
     climate[C_SHADE] = vec4<f32>(0.93, 0.98, 1.0, 0.0);
     climate[C_SHINE] = vec4<f32>(1.0, 0.97, 0.90, 0.0);
 
@@ -165,9 +168,10 @@ fn compute(input: ComputeInput) {
     let enclosed = hidden * (1.0 - daylight_access);
     let adapted = select(ease(0.45), 1.0, fresh);
     let ice_cave = mix(climate[C_SURFACE].z, select(0.0, enclosed, glacier), adapted);
-    ambient = mix(ambient, vec3<f32>(0.012, 0.020, 0.038), ice_cave);
-    exposure = mix(exposure, 0.78, ice_cave);
-    fog = mix(fog, vec4<f32>(0.008, 0.016, 0.036, 0.016), ice_cave);
+    // Cool the shadows without changing the exposure or lamp power of
+    // the whole view when the camera crosses an Ice Caves boundary.
+    ambient = mix(ambient, vec3<f32>(0.054, 0.067, 0.094), ice_cave);
+    fog = mix(fog, vec4<f32>(0.016, 0.025, 0.043, 0.0115), ice_cave);
     // Mushroom Halls are dusky: small pools of light, and a blue-green haze between the giants that keeps their outlines.
     let halls = mix(climate[C_HALLS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 2u), adapted);
     climate[C_HALLS] = vec4<f32>(halls, 0.0, 0.0, 0.0);
@@ -183,7 +187,9 @@ fn compute(input: ComputeInput) {
     fog = mix(fog, vec4<f32>(0.036, 0.029, 0.052, 0.011), crystals);
 
     // ---- Under water ----
-    let wet = select(frame.in_water, 1.0, frame.eye_in == 1u);
+    // The eased immersion value lingers in air. Match the sky and terrain
+    // to the current camera medium on the first frame above the surface.
+    let wet = select(0.0, 1.0, frame.eye_in == 1u);
     let sunlit_water = vec3<f32>(0.012, 0.070, 0.095) * (0.25 + h.daylight) * exp(-0.028 * max(depth, 0.0));
     let dark_water = vec3<f32>(0.006, 0.015, 0.020) * (1.0 + lit);
     let lake = vec4<f32>(mix(dark_water, sunlit_water, open * daylight_access), 0.045);
@@ -219,9 +225,11 @@ fn compute(input: ComputeInput) {
     ambient *= 1.0 - 0.7 * frame.darkness;
 
     // ---- Mist near the ground: the layer's, or snow the wind drags along ----
-    let drift = mix(0.05, 0.45, h.blizzard) + 0.10 * h.snow + 0.55 * local.z + 0.25 * local.w;
-    let low = mix(vec4<f32>(0.05, 0.048, 0.044, 0.06), vec4<f32>(p.horizon * 1.12, drift), open);
-    let low_height = mix(5.0, mix(4.0, 3.0, h.blizzard), open);
+    let drift = mix(0.05 - 0.022 * h.daylight, 0.45, h.blizzard) + 0.10 * h.snow + 0.55 * local.z + 0.25 * local.w;
+    let twilight = 1.0 - smoothstep(0.0, 12.0, abs(h.altitude));
+    let ground_air = p.horizon + p.glow * (0.16 * twilight);
+    let low = mix(vec4<f32>(0.05, 0.048, 0.044, 0.06), vec4<f32>(ground_air, drift), open);
+    let low_height = mix(5.0, mix(4.0 + 2.0 * twilight, 3.0, h.blizzard), open);
 
     let sky_visible = open * (1.0 - wet);
     let steady = smoothstep(0.0, 0.12, abs(h.daylight - 0.5));
@@ -300,6 +308,6 @@ fn compute(input: ComputeInput) {
     let lamps = mix(mix(2.4, 0.75, h.daylight), 1.78, indoors);
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
-    climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(mix(mix(1.5, lamps, open), 0.52, ice_cave), 0.95, halls), 1.35, crystals));
+    climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(mix(1.5, lamps, open), 0.95, halls), 1.35, crystals));
     climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * 0.65, select(fog.w, p.clear, sky));
 }

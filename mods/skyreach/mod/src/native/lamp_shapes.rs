@@ -24,6 +24,15 @@ fn lamp_shapes(
                 *word = skyreach::shape_word(*word, &state.outline);
                 continue;
             }
+            // Placed packs draw as block entities. Their empty terrain
+            // models have no faces to project, but the outline turns with them.
+            if let Some(id) = state.name.strip_prefix("trailbound:")
+                && (id.ends_with("_backpack")
+                    || matches!(id, "sailcloth_sack" | "miner_pack_frame" | "diver_pack"))
+            {
+                *word = skyreach::Silhouette::outline(&state.outline).word(*word, None);
+                continue;
+            }
             let panel = state.name.ends_with("_trapdoor") || state.name.ends_with("_door");
             if !panel
                 && !state.name.ends_with("_bars")

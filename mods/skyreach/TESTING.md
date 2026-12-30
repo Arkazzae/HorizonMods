@@ -353,6 +353,21 @@ the camera or entering the cloud layer restores full updates.
 
 ### Spray regression
 
+The optional GPU check runs the pack's WGSL against synthetic streams,
+slopes, section boundaries and camera medium changes. It samples a full
+lava animation cycle and crosses the 18–29 block transition.
+
+```sh
+uv run mods/skyreach/shaders/tools/check_fluid_flow.py
+```
+
+In the game, compare a free fall with a stream against a stepped cliff.
+Look up along both sides, then move back until the whole stream fits.
+Repeat in rain and under a roof. Check for light leaking through joints,
+bright rows of foam and reflections of clouds in the vertical sheet.
+Dip below the pool and stop just above it. The view should return to
+the same air and low mist as before the dive, with no spreading veil.
+
 In a disposable test world on seed 24, use a pool with its top water blocks
 at Y 145. Put stone at (64, 163, 43) through (76, 163, 44), then place an
 11-block row of water at (65, 164, 43) through (75, 164, 43). Wait for the
@@ -479,6 +494,12 @@ python3 mods/skyreach/shaders/tools/check_jet.py /path/to/exports/thread
 
 ### Lava landing regression
 
+Also watch the smoke with the native mod installed. Follow a spark while
+turning the camera and moving closer. Each puff should rise and fade
+gradually. Check that ordinary smoke from a nearby torch stays unchanged.
+On a shallow slope, follow a bright fold for eight seconds and back away
+from 16 to 31 blocks. Watch for a jump at the diagonal of each quad.
+
 Use the same spectator settings and a 1728 × 972 viewport. Start with
 a single column over a lake. The stone rim keeps the source in place.
 
@@ -546,6 +567,31 @@ with Pillow installed. A closed room should look alike at noon and midnight.
 The last shot checks that sunlight still reaches open water.
 
 ### Hand lighting and camera motion
+
+For a quick check with a WebGPU adapter, run
+`uv run mods/skyreach/shaders/tools/check_lighting.py`. It runs the pack's
+lighting functions on artificial block and light samples, including up to
+16 overlapping sources, a wall, a pack silhouette, leaf litter and a
+lichen patch at different distances. It also checks the ray budget,
+Ice Caves falloff, biome greens and clear daylight.
+
+For comparison in the game, use the same camera pose, seed, time, weather
+and settings for each capture. Repeat with lamp shadows off, on and high.
+
+- Approach a patch of glow lichen from 20 blocks away and walk back.
+  Stop near the 16-block boundary. Check the plant and the wall separately
+  for changes after stopping or turning. Repeat beside a ring of glowing
+  mushrooms in Mushroom Halls and check the floor between the mushrooms.
+- Walk across the edge of Ice Caves while facing the same distant light.
+  Compare the wall and the held item with and without lava behind you.
+  The local orange glow should fade while the distant light stays visible.
+- Put a pack beside a crafting table. Have one player hold a torch behind
+  the pack and one in front. Try each torch alone, both, one on the wall
+  and several single drops versus one stack. Check skin detail, buckles
+  and the shadow under the pockets, then pick up the drops.
+- At dawn and midday compare the same grass with and without leaf litter
+  under trees. Move the selection outline away. Check the shadow edges,
+  low mist, colours on opposite sides of a biome border and distant hills.
 
 Use a disposable creative Overworld on seed `318692349366415` at 960 × 540
 and FOV 70 with default Skyreach settings. Stand at `15.65 80 -27.7` and
@@ -935,8 +981,8 @@ Skyreach reads Horizon's light volume for lamps outside the view.
 At some build heights Horizon can skip sections. Where a sample is
 missing, Skyreach uses the local block grid and recently seen emitters.
 In every dimension it checks the blocks between a surface and nearby
-lanterns, torches, sea lanterns,
-glowstone and lit redstone lamps. A 40-block cube stores visible light,
+lanterns, torches, sea lanterns, glowstone, lit redstone lamps, glow
+lichen, small glowcaps and chanterelles. A 40-block cube stores visible light,
 its direction and the light reflected from nearby surfaces.
 Each eight-block region tracks up to 32 regular sources and eight
 redstone torches. A panel behind a wall can fill all 24 slots in

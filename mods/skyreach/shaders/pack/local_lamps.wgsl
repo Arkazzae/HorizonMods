@@ -56,7 +56,14 @@ fn pool_spot(way: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(p.x + p.y, p.x - p.y) * 0.5 + 0.5;
 }
 
+fn small_emitter(id: u32) -> bool {
+    return id == M_GLOW_STILL || id == M_CHANTERELLE || id == M_GLOWCAP;
+}
+
 fn local_reach(id: u32) -> f32 {
+    if id == M_GLOW_STILL { return 7.0; }
+    if id == M_CHANTERELLE { return 5.0; }
+    if id == M_GLOWCAP { return 8.0; }
     if id == M_SOUL_LANTERN { return 10.0; }
     if id == M_ICE_LAMP { return 11.0; }
     if id == M_TORCH || id == M_GLAND { return 14.0; }
@@ -65,6 +72,9 @@ fn local_reach(id: u32) -> f32 {
 }
 
 fn local_tint(id: u32) -> vec3<f32> {
+    if id == M_GLOW_STILL { return vec3<f32>(0.72, 1.0, 0.66); }
+    if id == M_CHANTERELLE { return vec3<f32>(1.0, 0.83, 0.46); }
+    if id == M_GLOWCAP { return vec3<f32>(0.88, 1.0, 0.94); }
     if id == M_RED_TORCH { return vec3<f32>(1.0, 0.2, 0.14); }
     if id == M_TORCH { return vec3<f32>(1.0, 0.71, 0.38); }
     if id == M_SOUL_LANTERN { return vec3<f32>(0.36, 0.86, 1.0); }

@@ -5,6 +5,7 @@ mod lod;
 mod pack;
 mod prism;
 mod shape;
+mod smoke;
 mod snow;
 
 pub use shape::{Silhouette, shape_word};
@@ -61,10 +62,27 @@ fn settings() -> Vec<SettingSpec> {
 #[mod_api::horizon_mod]
 impl Hooks for Skyreach {
     fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
+        smoke::register(registrar);
         for spec in settings() {
             let _ = registrar.register_setting(spec);
         }
         companions::register(registrar, cx, "skyreach");
+    }
+
+    fn register_particle_providers(
+        &self,
+        _: &RegistrationContext,
+        event: &mut mod_api::RegisterParticleProvidersEvent<'_>,
+    ) {
+        smoke::providers(event.providers);
+    }
+
+    fn client_particle_added(
+        &self,
+        _: &dyn mod_api::LoopContext,
+        event: &mut mod_api::ClientParticleAddedEvent<'_>,
+    ) -> mod_api::Flow {
+        smoke::trail(event)
     }
 
     fn setting_changed(
@@ -107,6 +125,7 @@ impl Hooks for Skyreach {
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        smoke::tick(host);
         client_config::init(host, "skyreach", settings);
         companions::tick(host, "skyreach");
         let session = host.client_session();
@@ -164,6 +183,7 @@ impl Hooks for Skyreach {
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
         *sight() = lod::Sight::default();
+        smoke::forget();
         prism::forget();
     }
 }

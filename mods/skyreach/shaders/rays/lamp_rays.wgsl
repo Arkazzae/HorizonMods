@@ -54,6 +54,23 @@ fn lamps_quick(worth: f32) {
 
 fn lamps_exact() { quick = false; }
 
+// On flat rock the last part of a grazing beam fades before it goes
+// behind the face. Leaves and other thin surfaces pass diffuse light.
+fn beam_weight(turned: f32, soft: f32) -> f32 {
+    return (0.08 + 0.92 * turned) * smoothstep(0.0, 0.08, turned + soft);
+}
+
+// A dense group can fill Horizon's list before the lamp by the floor
+// gets a slot. Hand the uncertain part to the block and visibility grids
+// as coverage drops, including when several dim lights remain visible.
+fn missing_light(total: f32, sampled: f32, whole: f32, cutoff: f32, peak: f32, slots: u32) -> f32 {
+    let tail = smoothstep(0.0, 0.5, (total - sampled) / max(total, 0.001));
+    let crowded = smoothstep(20.0, 24.0, f32(slots));
+    let seen = smoothstep(0.0, 0.45, whole / max(sampled, 0.001));
+    let strong = smoothstep(cutoff, max(2.0 * cutoff, 0.03), peak);
+    return max(tail, crowded) * (1.0 - seen * strong);
+}
+
 // The same light with one ray, to the lamp that matters most. A list of the best ones, as below, would slow down every
 // pixel of water, mirrored lamps or not.
 fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, away: f32) -> Traced {
@@ -81,8 +98,7 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f
         let pool = lamp_pool(there) * confidence;
         around += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level);
         let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
-        if turned <= 0.0 { continue; }
-        let weight = pool * (0.08 + 0.92 * turned);
+        let weight = pool * beam_weight(turned, soft);
         whole += weight;
         if weight > best.w {
             best = vec4<f32>(lamp.position, weight);
@@ -306,8 +322,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // Widen the penumbra under a weak flame. A narrow, dark band
         // there becomes a hard edge when seen through moving water.
         let spread = select(1.0, 1.55, lamp.level == local_reach(M_RED_TORCH));
-        let next = Candidate(lamp.position, pool * (0.08 + 0.92 * turned), color, telling(color, lamp.level), there, spread);
-        if dot(normal, way) <= 0.0 && soft <= 0.0 { continue; }
+        let next = Candidate(lamp.position, pool * beam_weight(turned, soft), color, telling(color, lamp.level), there, spread);
         if next.weight <= 0.001 { continue; }
         if i < extra {
             reserved += 1u;
@@ -352,7 +367,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     }
     // A ray to the torch that hits its support is a real shadow.
     // Falling back to screen light here would fill that shadow back in.
-    var found = keep_flame && reserved > 0u;
+    var found = f32(keep_flame && reserved > 0u);
     for (var k = 0u; k < count; k += 1u) {
         let one = best[k];
         sampled += one.weight;
@@ -392,11 +407,11 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
             if sees_lamp(origin, one.center, (at - 0.5) * one.spread + 0.5) { hits += 1.0; }
         }
         if hits > 0.0 {
-            if k < reserved { found = true; }
             let weight = one.weight * (hits / f32(taps));
+            if k < reserved { found = max(found, smoothstep(0.0, 0.04, weight)); }
             // Combine the visible contributions before taking the square root,
             // as in the light volume. Picking the brightest leaves a crease.
-            radial += one.level * one.level * (hits / f32(taps));
+            radial += one.level * one.level * (hits / f32(taps)) * smoothstep(0.001, 0.012, weight);
             peak = max(peak, weight);
             visible += one.color * weight * one.telling;
             hue += vec4<f32>(lamp_hue(one.color, 1.0), 1.0) * weight * one.telling;
@@ -424,12 +439,11 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     radial = mix(level, sqrt(min(radial, 1.0)), smoothstep(0.001, 0.008, whole));
     radial = mix(radial, min(level, 0.62), by_shaft);
     let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
-    let bounce = mix(select(indirect, visible / max(hue.a, 1e-4), whole > 0.0), shafts.hue, by_shaft);
+    let reflected = mix(indirect, visible / max(hue.a, 1e-4), smoothstep(0.0, 0.025, whole));
+    let bounce = mix(reflected, shafts.hue, by_shaft);
     // Where a visible torch just enters the list, blend out the screen
     // estimate gradually. A hard switch draws the cutoff across the wall.
     // A list that is not full holds every light in reach, so no more can be missing than the lights without a ray.
-    let untraced = smoothstep(0.0, 0.5, (total_weight - sampled) / max(total_weight, 0.001));
-    let gap = select(untraced, 1.0, list.y >= 24u);
-    let missed = f32(lamps > budget && !found) * gap * (1.0 - smoothstep(cutoff, max(2.0 * cutoff, 0.03), peak));
+    let missed = (1.0 - found) * missing_light(total_weight, sampled, whole, cutoff, peak, lamps);
     return Traced(direct + shafts.light, bounce, explained * mix(fades, 1.0, by_shaft), missed, radial);
 }

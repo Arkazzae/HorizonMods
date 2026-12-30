@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["wgpu==0.33.0"]
+# ///
+"""Exercise Skyreach's lighting functions on the GPU with synthetic block and light samples."""
+import re
+from pathlib import Path
+
+from wgpu.utils.compute import compute_with_buffers
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def source(name):
+    return (ROOT / f"{name}.wgsl").read_text()
+
+
+def functions(module, names):
+    return "\n".join(re.search(rf"^fn {name}\(.*?^}}", module, re.M | re.S)[0]
+                     for name in names.split())
+
+
+def shader():
+    common = source("pack/common")
+    light = source("pack/light")
+    rays = source("rays/lamp_rays")
+    return "\n".join([
+        common[:common.index("fn mod_is_live")],
+        functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount film"),
+        source("pack/local_lamps"), source("pack/lamp_grid"), source("pack/palette"),
+        source("pack/climate_layout"),
+        source("pack/lamps_visible").split("fn sky_open")[0],
+        light[light.index("const NEST_LIGHT"):light.index("fn local_sample")],
+        light[light.index("fn local_probe"):light.index("fn emitter_at")],
+        light[light.index("fn local_emitters"):light.index("struct Traced")],
+        functions(light, "lamp_pool lamp_strength"),
+        functions(rays, "beam_weight missing_light"),
+        FIXTURE,
+    ])
+
+
+# Only the engine inputs, scene geometry and texture lookups are simulated.
+FIXTURE = """
+struct Frame {
+    luminance: vec3f,
+    fog_render: vec2f,
+    camera_position: vec3f,
+    dynamic_light_count: u32,
+    dynamic_lights: array<vec4f, 16>,
+}
+var<private> frame: Frame;
+var<private> climate: array<vec4f, 1136>;
+const lamp_relief = true;
+const BLOCK_FLUID_NONE = 0u;
+struct GridBlock { material: u32, fluid: u32, fluid_level: u32, filled: bool }
+var<private> obstruction: GridBlock;
+var<private> moving: vec4f;
+var<private> stationary: vec4f;
+var<private> field: vec4f;
+fn block_at(cell: vec3i) -> GridBlock {
+    if cell.x == 1 { return obstruction; }
+    return GridBlock();
+}
+fn block_corner(cell: vec3i) -> vec3f { return vec3f(cell); }
+fn horizon_decode(color: vec3f) -> vec3f { return pow(color, vec3f(2.2)); }
+fn local_sample(at: vec3f, row: f32) -> vec4f {
+    if row == f32(DYNAMIC_ROW) { return moving; }
+    if row == 0.0 { return stationary; }
+    return vec4f(0.0);
+}
+fn emitter_at(at: vec2i) -> vec4f { return vec4f(0.0); }
+fn room_light(p: vec3f) -> vec4f { return vec4f(climate[C_LAMPS + 1u].w); }
+fn block_light_color(p: vec3f) -> vec4f { return field; }
+
+@group(0) @binding(0) var<storage, read_write> results: array<vec4f>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    let n = id.x;
+    let t = f32(n) / 32.0;
+    let start = 6u * n;
+    frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
+    frame.fog_render = vec2f(180.0, 256.0);
+    climate[C_SURFACE] = vec4f(0.0, 0.0, 0.0, 1.5);
+
+    // One torch to sixteen separate drops on a lit shelf. Horizon's
+    // extra colour saturates even though its block light stays the same.
+    let p = vec3f(0.5);
+    let count = min(n + 1u, 16u);
+    frame.dynamic_light_count = count;
+    for (var i = 0u; i < count; i++) {
+        frame.dynamic_lights[i] = vec4f(p + vec3f(3.0, 0.0, 0.0), 14.0);
+    }
+    let dye = saturate(vec3f(0.70, 0.33, 0.08) * f32(count));
+    moving = moving_light(vec3i(0), GridBlock(), false);
+    let filtered = filter_moving(p, vec3f(0.0), 11.0 / 15.0, dye);
+    let lamps = max(vec3f(0.75, 0.42, 0.20), moving_lamps(local_probe(p, vec3f(0.0))));
+    let lit = lamp_highlights(lamps) + filtered.rgb * 1.2;
+    results[start] = vec4f(film(lit), lamp_highlights(vec3f(5.0 * t)).r);
+
+    // A solid wall, thin ground cover, a plant and the side of a pack.
+    var wall: vec4f;
+    for (var k = 0u; k < 4u; k++) {
+        let material = array(0u, M_SLIGHT, M_CHANTERELLE, 0x8088u)[k];
+        obstruction = GridBlock(material, 0u, 0u, true);
+        moving = moving_light(vec3i(0), GridBlock(), false);
+        let sample = filter_moving(p, vec3f(0.0), 11.0 / 15.0, dye);
+        wall[k] = sample.a;
+    }
+    results[start + 1u] = wall;
+
+    // Approach a fixed patch of lichen across a bin boundary, with an
+    // empty history and then a remembered warm source on the same cell.
+    frame.camera_position = vec3f(20.0 - 16.0 * t, 0.0, 0.0);
+    let level = local_reach(M_GLOW_STILL) / 15.0;
+    let hue = local_tint(M_GLOW_STILL);
+    field = vec4f(horizon_decode(hue), 0.70);
+    stationary = vec4f(hue, 1.0) * (level * level / (0.84 * 0.84));
+    let pos = -frame.camera_position;
+    let normal = vec3f(0.0, 1.0, 0.0);
+    let first = source_of(pos, normal, level, 0.0);
+    climate[C_LAMPS] = vec4f(0.0, 0.5, 0.0, level);
+    climate[C_LAMPS + 1u] = vec4f(1.0, 0.4, 0.2, 1.0);
+    let later = source_of(pos, normal, level, 0.0);
+    results[start + 2u] = vec4f(first.color.g - first.color.r, first.level,
+        distance(first.color, later.color), abs(first.level - later.level));
+
+    let cave = lamp_pool(level);
+    climate[C_SURFACE].z = t;
+    results[start + 3u] = vec4f(lamp_pool(level) / cave, beam_weight(t * 0.1, 0.0),
+        missing_light(1.0, 1.0 - t, 0.0, 0.01, 0.0, 17u),
+        missing_light(1.0, 1.0, 1.0, 0.01, 0.2, 24u));
+
+    var sky: Heavens;
+    sky.altitude = 50.0;
+    sky.daylight = 1.0;
+    sky.sun = normalize(vec3f(1.0, 1.0, 0.0));
+    let day = palette(sky);
+    let leaf = vec3f(0.12 + t * 0.08, 0.6, 0.03);
+    let green = daylight_foliage(leaf, 1.0);
+    results[start + 4u] = vec4f(green, luma(green) - luma(leaf));
+    results[start + 5u] = vec4f(fog_amount(256.0 * t, day.density),
+        luma(day.light) / luma(day.ambient + day.sky_light),
+        distance(leaf, daylight_foliage(leaf, 0.0)), beam_weight(-t, 0.0));
+}
+"""
+
+
+def main():
+    captures = compute_with_buffers({}, {0: (33, 6, 4, "f")}, shader(), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day = zip(*captures)
+    for channel in list(zip(*drops))[:3]:
+        assert max(channel) - min(channel) < 0.05, "dropped stacks change the exposure"
+        assert max(channel) < 0.90, "lost highlights"
+    highlights = [row[3] for row in drops]
+    assert highlights == sorted(highlights) and highlights[-1] < 1.5
+    for solid, litter, mushroom, pack in walls:
+        assert solid < 0.001 and solid < pack < litter
+        assert litter > 0.70 and abs(litter - mushroom) < 0.001
+    for green, level, hue_change, power_change in lichen:
+        assert green > 0.2 and level > 0.3
+        assert max(hue_change, power_change) < 0.001, "lamp history displaced the lichen"
+    levels = [row[1] for row in lichen]
+    assert max(levels) - min(levels) < 0.07, "lichen brightens like a lantern outside the local grid"
+    assert max(abs(a - b) for a, b in zip(levels, levels[1:])) < 0.025
+    ice, edge, missing, visible = zip(*cave)
+    assert min(ice) > 0.90 and max(ice) <= 1.0
+    assert edge[0] == 0 and max(b - a for a, b in zip(edge, edge[1:])) < 0.02
+    assert missing[0] == 0 and missing[-1] > 0.95 and max(visible) == 0
+    assert all(0.25 < g - r < 0.43 and abs(error) < 0.001 for r, g, _, error in leaves)
+    assert leaves[-1][0] > leaves[0][0] + 0.04, "biome tints collapsed"
+    fog, contrast, night, unlit = zip(*day)
+    assert list(fog) == sorted(fog) and 0.15 < fog[-1] < 0.27
+    assert min(contrast) > 5 and max(night) == max(unlit) == 0
+    print("Skyreach lighting passed with overlapping lamps, obstacles, lichen, ice, ray budgets and daylight")
+
+
+if __name__ == "__main__":
+    main()

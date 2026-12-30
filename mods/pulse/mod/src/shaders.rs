@@ -56,6 +56,7 @@ fn edit(files: &mut Files, path: &str, expected: u64, apply: fn(&str) -> Option<
 }
 
 const SKYREACH_MIST: u64 = 0x8fded8ed5c2f6de0;
+const SKYREACH_STORM_MIST: u64 = 0x8397720e3d4d0b6e;
 
 pub(crate) fn specialize(
     id: &str,
@@ -74,7 +75,11 @@ pub(crate) fn specialize(
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // Keep the vertex revision paired with its weather and snow helpers.
         // Skyreach now uses no_source() and no_rays() on all backends.
-        // Surface weather, continuous fluids and local lights.
+        // Smoothed fluid joins and local light sources.
+        ("skyreach", 0x4c577558b323f7f6) => {
+            (0xd64c55b0a96a229f, SKYREACH_STORM_MIST, None, 0xa39d124a34fed51e)
+        }
+        // Surface weather.
         ("skyreach", 0x29a7cc6866c3a25e) => {
             (0xc52085aef1b0de93, 0x8fded8ed5c2f6de0, None, 0xa39d124a34fed51e)
         }
@@ -132,7 +137,7 @@ pub(crate) fn specialize(
             count += edit(files, "post/steady.wgsl", 0x275acb1c9d0e9973, history);
         }
         count += edit(files, "vertex.wgsl", vertex, weather);
-        let fog = if mist == SKYREACH_MIST {
+        let fog = if mist == SKYREACH_MIST || mist == SKYREACH_STORM_MIST {
             mist_steps
         } else {
             mist_samples

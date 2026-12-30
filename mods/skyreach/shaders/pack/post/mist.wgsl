@@ -52,7 +52,11 @@ fn lamp_air(direction: vec3<f32>, far: f32, wind: vec2<f32>, dice: f32) -> vec3<
         let color = climate[C_LAMPS + i * 2u + 1u];
         let glow = color.w * lamp.w * lamp.w * max(light, 0.0) * exp(-max(closest, 0.0) * climate[C_FOG].w * 1.4);
         if glow <= 0.02 { continue; }
-        sum += pow(color.rgb, vec3<f32>(1.3)) * glow * mix(0.45, 1.0, drifting(place * 2.6, wind)) * lamp_beam(direction, closest, d, begin, end, way, fract(dice + f32(i) * 0.618034));
+        // Several sources on a lava sheet can cross the cutoff together.
+        // Ease in the halo and keep its sampling phase when lamps reorder.
+        let weight = glow * smoothstep(0.02, 0.055, glow);
+        let phase = fract(dice + hash31(floor(lamp.xyz / 4.0)));
+        sum += pow(color.rgb, vec3<f32>(1.3)) * weight * mix(0.45, 1.0, drifting(place * 2.6, wind)) * lamp_beam(direction, closest, d, begin, end, way, phase);
     }
     // Where a hall is full of lamps the air between them must stay clear.
     return sum * strength * climate[C_SURFACE].w / (1.0 + 0.45 * max(sum.r, max(sum.g, sum.b)));

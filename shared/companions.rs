@@ -328,6 +328,18 @@ const LINKS: &[Link] = &[
         "Dodaje przysmaki dla pingwinów, fok i pardw.",
     ),
     link(
+        "betterperspective",
+        "deepwild",
+        "Shows the 3D mushroom caps above your hand.",
+        "Pokazuje trójwymiarowe kapelusze grzybów nad dłonią.",
+    ),
+    link(
+        "skyreach",
+        "trailbound",
+        "Casts softer shadows around placed packs.",
+        "Zmiękcza cienie wokół postawionych plecaków.",
+    ),
+    link(
         "skyreach",
         "deepwild",
         "Adds ice caves and hot springs with their own shading.",

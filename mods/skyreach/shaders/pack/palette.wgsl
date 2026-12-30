@@ -71,14 +71,15 @@ fn palette(h: Heavens) -> Palette {
     let sun = mix(SUN[i], SUN[j], k);
 
     let open = 1.0 - h.clouds;
+    let clear_day = smoothstep(6.0, 38.0, h.altitude) * open;
     let grey = mix(vec3<f32>(0.075, 0.10, 0.16), vec3<f32>(0.30, 0.325, 0.385), h.daylight);
     let cloud_light = mix(vec3<f32>(0.065, 0.092, 0.165), vec3<f32>(0.215, 0.250, 0.325), h.daylight);
 
     var p: Palette;
     p.top = mix(top.rgb, grey * 0.85, h.clouds);
     p.horizon = mix(horizon.rgb, grey, h.clouds);
-    p.sky_light = mix(sky_light.rgb, cloud_light, h.clouds);
-    p.ambient = ambient.rgb * (1.0 - 0.05 * h.clouds);
+    p.sky_light = mix(sky_light.rgb, cloud_light, h.clouds) * (1.0 - 0.10 * clear_day);
+    p.ambient = ambient.rgb * (1.0 - 0.05 * h.clouds - 0.12 * clear_day);
     p.glow = mix(GLOW[i], GLOW[j], k) * open;
     p.belt = mix(BELT[i], BELT[j], k) * open;
     p.stars = top.w * open;
@@ -86,7 +87,7 @@ fn palette(h: Heavens) -> Palette {
     p.exposure = sky_light.w;
     // The air of a clear day is so thin that the land would end in a hard line where the game stops drawing it. The less
     // it draws, the thicker the air.
-    p.clear = max(ambient.w, LAST_LAND / max(frame.fog_render.y, 32.0));
+    p.clear = max(ambient.w, LAST_LAND / max(frame.fog_render.y, 32.0)) * (1.0 - 0.20 * clear_day);
     p.density = mix(mix(p.clear, 0.005, h.snow), 0.012 + 0.006 * h.gust, h.blizzard);
 
     // One rose band around the whole horizon for the finale, stronger where the sun hides.
@@ -97,7 +98,7 @@ fn palette(h: Heavens) -> Palette {
 
     if h.daylight > 0.5 {
         p.light_from = h.sun;
-        p.light = sun * (1.0 - h.clouds * 0.9);
+        p.light = sun * (1.0 - h.clouds * 0.9 + 0.07 * clear_day);
     } else {
         p.light_from = h.moon;
         p.light = vec3<f32>(0.120, 0.180, 0.310) * saturate(h.moon.y * 8.0) * (1.0 - h.daylight * 0.75) * (1.0 - h.clouds * 0.7);

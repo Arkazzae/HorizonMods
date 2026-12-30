@@ -12,7 +12,7 @@ fn occupancy(block: GridBlock) -> u32 {
         id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PRISM || id == M_DROP || id == M_PLANT_TOP || id == M_VINE_STILL ||
         id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT ||
-        id == M_SLIGHT || id == M_SHAFT || id == M_SHAFT_FLASH;
+        id == M_SLIGHT || small_emitter(id) || id == M_GLOW_HANGING || id == M_SHAFT || id == M_SHAFT_FLASH;
     return select(255u, 0u, clear);
 }
 
@@ -137,7 +137,7 @@ fn moving_beam(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec3<f32> 
 
 // Keep both the filtered power and what Horizon supplied before shadows.
 // Neither value enters the history of stationary emitters.
-fn moving_light(start: vec3<i32>, first: GridBlock) -> vec4<f32> {
+fn moving_light(start: vec3<i32>, first: GridBlock, solid: bool) -> vec4<f32> {
     let center = block_corner(start) + 0.5;
     var light = vec4<f32>(0.0);
     for (var i = 0u; i < frame.dynamic_light_count; i++) {
@@ -148,11 +148,15 @@ fn moving_light(start: vec3<i32>, first: GridBlock) -> vec4<f32> {
         // As with block light, overlapping sources take the brightest
         // level. Dropping a stack of torches cannot blow out the room.
         let power = lamp_falloff(level / 15.0, 0.0);
+        // Even a solid cell receives the engine's unfiltered level.
+        // Keep its denominator as the blocked fraction approaches one.
+        light.a = max(light.a, power);
+        if solid { continue; }
         // Visibility can only reduce each channel. Skip all eight rays
         // if even an unobstructed source cannot change this cell.
         if all(light.rgb >= vec3<f32>(power)) { continue; }
         let beam = moving_beam(start, way, first);
-        light = max(light, vec4<f32>(beam, 1.0) * power);
+        light = vec4<f32>(max(light.rgb, beam * power), light.a);
     }
     return light;
 }
@@ -511,8 +515,7 @@ fn compute(input: ComputeInput) {
     let first = block_at(start);
     let mask = occupancy(first);
     if frame.dynamic_light_count > 0u {
-        var moving = vec4<f32>(0.0);
-        if mask != 255u { moving = moving_light(start, first); }
+        let moving = moving_light(start, first, mask == 255u);
         textureStore(local_light, texel + vec2<i32>(0, DYNAMIC_ROW), moving);
     }
     var absorbed = vec3<f32>(0.0);
@@ -522,14 +525,15 @@ fn compute(input: ComputeInput) {
             if item == 0u { break; }
             let delta = source_cell(item) - pos;
             var id = ((item >> 21u) & 3u) + M_LANTERN;
-            if id == M_SEA_LANTERN && block_at(start + delta).material == M_ICE_LAMP {
-                id = M_ICE_LAMP;
+            if id == M_SEA_LANTERN || id == M_LANTERN {
+                id = block_at(start + delta).material;
             }
-            if id == M_LANTERN && block_at(start + delta).material == M_GLAND { id = M_GLAND; }
             let reach = local_reach(id);
             let d = length(vec3<f32>(delta));
             if d >= reach { continue; }
-            let falloff = 1.0 - d / reach;
+            // The colour grid normalises each source to one at its centre.
+            // Preserve a small emitter's actual level in the visibility grid.
+            let falloff = select(1.0 - d / reach, (reach - d) / (15.0 * 0.84), small_emitter(id));
             var beam = vec4<f32>(1.0);
             if mask != 0u || d > 1.0 || stained(first.material) {
                 beam = transmission(start, vec3<f32>(delta), first);

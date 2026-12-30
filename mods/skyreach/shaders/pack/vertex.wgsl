@@ -13,6 +13,15 @@ fn water_rise(at: vec2<f32>, h: Heavens, sea_level: bool) -> f32 {
     return rise - 0.5 * (gap + sqrt(gap * gap + 0.001));
 }
 
+// Horizon insets the sides by 0.001 and lowers exposed tops by the same
+// amount. Weld them before applying any swell, even across sections.
+fn fluid_corner(position: vec3<f32>) -> vec3<f32> {
+    let offset = fract(frame.camera_position);
+    let p = position + offset;
+    let corner = round(p);
+    return select(position, corner - offset, abs(p - corner) < vec3<f32>(0.002));
+}
+
 fn vertex(input: VertexInput) -> vec3<f32> {
     // Section meshes cannot place a vertex below their lowest plane.
     // Lower the thin fringe here, also when the path spans two sections.
@@ -21,34 +30,34 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let fall = snow_drop(input.shaded_tint.g) * (1.0 - smoothstep(0.002, 0.12, y));
         return input.position - vec3<f32>(0.0, fall, 0.0);
     }
-    if !waving { return input.position; }
-    let p = input.position + frame.camera_position;
+    var position = input.position;
+    if input.fluid != 0u { position = fluid_corner(position); }
+    if !waving { return position; }
+    let p = position + frame.camera_position;
     if input.fluid == 2u {
         // Keep the bottom and all full-block joints pinned. Shared corners only depend on
         // their world position, so the top and the walls remain joined on flowing edges.
         let level = fract(p.y);
         let free = smoothstep(0.03, 0.20, level) * (1.0 - smoothstep(0.90, 0.995, level));
-        let near = 1.0 - smoothstep(32.0, 65.0, length(input.position));
-        if free * near == 0.0 { return input.position; }
+        let near = 1.0 - smoothstep(32.0, 65.0, length(position));
+        if free * near == 0.0 { return position; }
         let t = frame.time;
         let fold = sin(p.x * 1.27 + p.z * 0.83 - 0.56 * t + 0.6 * sin(p.z + t * 0.23));
         let roll = sin(p.z * 1.89 - p.x * 0.54 + 0.42 * t);
         let rise = clamp(fold * 0.068 + roll * 0.041 - 0.016, -level * 0.48, (1.0 - level) * 0.82);
-        // Flatten the last thin film into the ground while leaving full
-        // joints pinned. Shared side and top vertices follow the same curve.
-        let film = (1.0 - smoothstep(0.27, 0.58, level)) * smoothstep(0.0, 0.08, level);
-        let edge = (0.013 - level) * film;
-        return input.position + vec3<f32>(0.0, (rise * free * (1.0 - film) + edge) * near, 0.0);
+        // Keep enough thickness to cover a ledge even at the trough.
+        let film = 1.0 - smoothstep(0.08, 0.48, level);
+        return position + vec3<f32>(0.0, (rise * free * (1.0 - film) - 0.30 * level * film) * near, 0.0);
     }
     let h = heavens();
     if input.fluid == 1u {
         // Still water sits a ninth below its block top at any altitude.
         // Only use position so shared vertices agree across section borders.
-        let away = length(input.position);
+        let away = length(position);
         let free = 1.0 - smoothstep(0.008, 0.042, abs(fract(p.y) - 0.889));
-        if free == 0.0 || away > 120.0 || wave_height == 0.0 { return input.position; }
+        if free == 0.0 || away > 120.0 || wave_height == 0.0 { return position; }
         let rise = water_rise(p.xz, h, abs(p.y - SEA_LEVEL) < 0.25);
-        return input.position + vec3<f32>(0.0, rise * free * smoothstep(120.0, 70.0, away), 0.0);
+        return position + vec3<f32>(0.0, rise * free * smoothstep(120.0, 70.0, away), 0.0);
     }
     let id = input.material;
     if id == M_AFLOAT {

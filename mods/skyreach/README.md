@@ -57,11 +57,12 @@ moving light onto the walls and the roof around it. Solid walls stop the
 light, even without ray tracing. Ray tracing also gives the rock near the
 shaft the colour of the hour.
 
-Inside Ice Caves, local lights fall off faster and the ice between
-lamps stays dark blue. The transition follows the biome and
-the light from the sky, so daylight returns near an opening. These
-effects work with and without ray tracing and leave the light levels used
-by the game unchanged.
+Inside Ice Caves, the ice between lamps stays blue. The transition
+follows the biome and the light from the sky. Crossing the boundary
+keeps the same exposure and lamp strength. Glow lichen and small
+glowing mushrooms light nearby blocks even when outside the view.
+These effects work with and without ray tracing and leave the light
+levels used by the game unchanged.
 
 Sand and red sand darken near water and in exposed rain.
 
@@ -70,8 +71,9 @@ Sand and red sand darken near water and in exposed rain.
 - **Dynamic lights** in **Options → Video Settings → Quality → Lighting**
   lets a torch in either hand light nearby surfaces. Horizon also supplies
   dropped light sources and burning entities. Skyreach checks for walls
-  and stained glass between each source and the surface. Moving lights
-  affect rendering only. They do not change where mobs can spawn.
+  and stained glass between each source and the surface. The outline of
+  a placed [Trailbound](../trailbound) pack casts a partial shadow.
+  Moving lights affect rendering only. They do not change where mobs can spawn.
 - **Adaptive distant terrain** uses Horizon's LOD renderer. With the toggle on,
   a zero slider selects automatic range. A positive slider or a server limit
   caps it. The range grows immediately and shrinks after ten seconds.

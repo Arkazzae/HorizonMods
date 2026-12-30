@@ -166,7 +166,7 @@ fn water_film(input: MaterialInput) -> vec4<f32> {
     var color = behind_at(input.screen).color * vec3<f32>(0.66, 0.90, 0.89);
     color = mix(color, light.total * vec3<f32>(0.42, 0.72, 0.70), 0.10 + 0.42 * threads);
 
-    let share = water_fresnel(facing, WATER_INDEX);
+    let share = water_fresnel(facing, WATER_INDEX) * select(0.08, 0.45, lying);
     let grain = moving_noise(input.screen * frame.resolution);
     let away = reflect(-view, normal);
     var reflected = mirrored_rough(away, 0.06, facing, grain, input.light, light.lamps);
@@ -211,22 +211,17 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var normal = input.normal;
     var ripple = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0);
     var rushing = 0.0;
-    var foot = 0.0;
     var white = 0.0;
     var round_ = 1.0;
     if lying {
         // Flowing water leans downhill and carries its waves along.
-        let lean = input.normal.xz * sign(input.normal.y);
+        let lean = fluid_slope(p, input.fluid, distance);
         let flow = length(lean);
-        // The corners of the blocks ride the swell, so the triangles of the sea lean too. That is no current.
-        let calm = SEA_LEVEL - 0.111;
-        let riding = (abs(p.y - calm) < 0.75 && input.light.y > 0.25)
-            || (fract(p.y) > 0.67 && flow < 0.24);
-        rushing = select(smoothstep(0.02, 0.25, flow), 0.0, riding);
-        // Still water ends a ninth below the top of its block. It only stands higher right beside water that falls into it.
-        if !riding { foot = smoothstep(0.885, 0.985, fract(p.y - 0.012)); }
-        let carried = p.xz - lean / max(flow, 1e-3) * frame.time * 2.6 * rushing;
-        sea.steep = sea.steep * (1.0 + rushing * 1.5) + foot * 0.16;
+        // A position-dependent current multiplied by elapsed game time
+        // stretches ripples indefinitely. Bound the drift of each crest.
+        rushing = smoothstep(0.01, 0.16, flow);
+        let carried = p.xz - lean * (1.4 * sin(frame.time * 1.6 + p.y * 3.2));
+        sea.steep *= 1.0 + rushing * 1.5;
         ripple = waves(carried, sea, along, across, water_quality > 1u);
         if impact > 0.0 { ripple = impact_waves(ripple, fall.outward, impact, p.xz); }
         let downhill = lean * rushing;
@@ -298,9 +293,18 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let leaning = tilt / (steps + 0.8 * exp(-steps));
     let toward = normalize(view - normal * (facing - 1e-4));
     let shown = normalize(normal + toward * leaning);
-    var share = water_fresnel(dot(shown, view), WATER_INDEX);
+    // A turbulent sheet breaks up the reflected image. Keep the sky,
+    // sharp sun glints and planar mirror for still, open pools.
+    // Outside the cell map the shallow part of a stream still crosses
+    // the same sloped treads. Avoid a row of sun glints at each drop.
+    let film = 1.0 - smoothstep(0.54, 0.83, fract(p.y - 0.002));
+    let shallow = film * smoothstep(19.0, 29.0, distance) * smoothstep(0.20, 0.75, abs(p.y - (SEA_LEVEL - 0.111)));
+    let sheet = select(1.0, max(max(rushing, turn.share), shallow), lying);
+    let clear_sky = smoothstep(0.20, 0.88, input.light.y);
+    let mirror = (1.0 - sheet) * (1.0 - sheet);
+    let share = water_fresnel(dot(shown, view), WATER_INDEX) * mix(0.08, 1.0, mirror);
     var reflected = vec3<f32>(0.0);
-    {
+    if mirror > 0.0 {
         let straight = reflect(-view, shown);
         let grain = moving_noise(input.screen * frame.resolution);
         if water_quality > 1u {
@@ -308,7 +312,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         } else {
             reflected = mirrored_air(normalize(vec3<f32>(straight.x, abs(straight.y), straight.z)), input.light, near);
         }
-        if water_mirror && frame.has_reflection == 1u && lying && abs(p.y - frame.water_plane) < 0.7 {
+        if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(p.y - frame.water_plane) < 0.7 {
             let seen = textureSampleLevel(reflection, reflection_sampler, input.screen - ripple.slope * 0.12 / (1.0 + distance * 0.05), 0.0);
             reflected = mix(reflected, seen.rgb, seen.a);
         } else if water_quality > 1u && share > 0.015 {
@@ -330,6 +334,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
             reflected = mix(reflected, seen.color, seen.share);
         }
     }
+    let diffuse = body + near * 0.10;
+    reflected = mix(diffuse, reflected, mirror * mix(0.22, 1.0, clear_sky));
 
     // ---- What shines through ----
     var color: vec3<f32>;
@@ -372,10 +378,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
             // stretches, clear streaks open between the aerated strands.
             let roll = tracked * smoothstep(0.8, 2.4, turn.height)
                 * (1.0 - smoothstep(1.6, 4.5 + wet, plunge));
-            let tint = mix(0.49 + 0.25 * air + 0.19 * wet, 0.98, roll);
+            let tint = mix(0.65 + 0.17 * air + 0.15 * wet, 0.98, roll);
             let fresh = body + light.total * vec3<f32>(0.052, 0.103, 0.12) * roll;
             picture = mix(select(straight.color, refracted.color, valid), fresh, tint);
-            alpha = mix(0.68 + 0.13 * air + 0.18 * wet, 0.99, roll);
+            alpha = mix(0.81 + 0.09 * air + 0.13 * wet, 0.99, roll);
         }
         if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
         // Light came down through the water before it came back up to the eye.
@@ -440,14 +446,6 @@ fn water(input: MaterialInput) -> vec4<f32> {
                 let rim = (1.0 - smoothstep(2.0, 6.0, r)) * breaker * (0.095 + 0.905 * flecks);
                 foam = max(foam, impact * saturate(churn * (0.55 + eddies) + 0.66 * rim * saturate(wave_height)));
             }
-            if foot > 0.0 {
-                // Where a fall lands the water boils: churned white at the fall, torn into rings further out.
-                let t = frame.time;
-                let boil = textureSampleLevel(noise, noise_sampler, p.xz * 0.31 + vec2<f32>(t * 0.13, -t * 0.09), 0.0).r
-                    + textureSampleLevel(noise, noise_sampler, p.xz * 0.74 - vec2<f32>(t * 0.21, t * 0.17), 0.0).g;
-                foam = max(foam, smoothstep(0.75, 1.25, boil * 0.5 + foot * 0.85) * 0.95);
-                pale = mix(pale, luma(pale) * vec3<f32>(0.84, 0.99, 1.02) + body * 0.35, smoothstep(0.0, 0.3, foot));
-            }
         } else {
             // Thin water between the ropes is clear, the ropes are full of air.
             let spray = smoothstep(0.37, 0.88, white);
@@ -468,7 +466,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let disc = select(climate[C_BELT].w, climate[C_GLOW].w, climate[C_SUN_COLOR].w > 0.5);
         var shine = min(glitter(normal, view, from_light, ripple.lost), 24.0);
         if water_quality > 1u && shine > 0.02 { shine *= mix(1.0, sparks(p.xz, along, across), smoothstep(0.02, 0.30, shine)); }
-        color += sun_light * shine * climate[C_TOP].w * saturate(0.03 + disc);
+        color += sun_light * shine * climate[C_TOP].w * saturate(0.03 + disc) * mirror * clear_sky;
         // While the light of the day hands over to that of the night both are dark, but the sun still stands on the horizon.
         let sun = climate[C_SUN].xyz;
         let day = select(0.0, luma(climate[C_LIGHT].rgb), climate[C_SUN_COLOR].w > 0.5);
@@ -476,37 +474,34 @@ fn water(input: MaterialInput) -> vec4<f32> {
         if dusk > 0.01 {
             var last = min(glitter(normal, view, normalize(vec3<f32>(sun.x, max(sun.y, 0.02), sun.z)), ripple.lost), 24.0);
             if water_quality > 1u && last > 0.02 { last *= mix(1.0, sparks(p.xz, along, across), smoothstep(0.02, 0.30, last)); }
-            color += climate[C_SUN_COLOR].rgb * last * dusk;
+            color += climate[C_SUN_COLOR].rgb * last * dusk * mirror;
         }
         if climate[C_CEILING].r > 0.0 {
-            color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.01), 8.0) * 0.6;
+            color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.01), 8.0) * 0.6 * mirror;
         }
     }
     if turn.share > 0.0 {
-        // Keep reflected light across the lip. At the foot the falling
-        // pattern dissolves into eddies advected out over the pool.
+        // Carry the falling pattern across the lip and out over the pool.
         let rim = pow(1.0 - facing, 3.0);
         let pale = light.total * vec3<f32>(0.80, 0.94, 1.0);
         let bubbles = smoothstep(0.32, 0.86, white);
         let clear = body + light.total * vec3<f32>(0.025, 0.084, 0.11);
-        let gloss = mix(clear, reflected, 0.12 + 0.57 * rim);
+        let gloss = mix(clear, reflected, 0.04 + 0.08 * rim);
         var curved = mix(gloss, pale, (0.06 + 0.27 * bubbles) * select(0.15, 1.0, water_foam));
         if turn.landing {
             let outward = turn.normal.xz / max(length(turn.normal.xz), 0.01);
             let foam_at = p.xz - outward * turn.rise;
             let roll = lace(foam_at + outward * (0.31 * sin(frame.time * 2.2 + dot(p.xz, vec2<f32>(1.31, 1.73)))));
             let churn = smoothstep(0.17, 0.74, roll + 0.26 * bubbles);
-            curved = mix(clear, pale, select(0.12, 0.48 + 0.46 * churn, water_foam));
+            let splash = smoothstep(1.0, 3.2, turn.height);
+            curved = mix(curved, mix(clear, pale, select(0.12, 0.48 + 0.46 * churn, water_foam)), splash);
         }
         let edge = turn.share * turn.share * (3.0 - 2.0 * turn.share);
         color = mix(color, curved, edge);
         alpha = mix(alpha, select(0.99, 0.97, turn.landing), edge);
     }
     // A lake holds a rainbow on its surface.
-    if lying { color += rainbow_light(input.position, vec3<f32>(0.0, 1.0, 0.0)) * 0.085; }
-    // Keep adjoining strands sealed. Only thin the two free ends.
-    let fringe = turn.fringe * (1.0 - turn.roundness) * tracked * smoothstep(0.5, 5.0, plunge);
-    alpha *= 1.0 - fringe * (1.0 - smoothstep(0.22, 0.76, white));
+    if lying { color += rainbow_light(input.position, vec3<f32>(0.0, 1.0, 0.0)) * 0.085 * mirror; }
     return vec4<f32>(fogged(color, input.position), alpha);
 }
 

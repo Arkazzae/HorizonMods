@@ -99,23 +99,43 @@ fn moving_lamps(probe: vec4<f32>) -> vec3<f32> {
     return FLAME * sample.rgb * (probe.w * lamp_strength(0.0));
 }
 
+// A held or dropped lamp reaches Horizon's vertex light and its separate
+// coloured light channel. Keep the latter as a tint near a moving source.
+// Several dropped stacks can saturate all three channels at once.
+fn visual_residual(color: vec3<f32>, radial: f32) -> vec3<f32> {
+    let dye = color - min(color.r, min(color.g, color.b));
+    let tint = dye * (0.12 * lamp_falloff(radial / 15.0, 0.0));
+    return mix(color, tint, smoothstep(0.0, 1.5, radial));
+}
+
+// Compress intense pools in linear light before multiplying by the
+// albedo, so details of skin and stone survive the film curve.
+fn lamp_highlights(light: vec3<f32>) -> vec3<f32> {
+    let peak = max(light.r, max(light.g, light.b));
+    if peak <= 0.72 { return light; }
+    let excess = peak - 0.72;
+    return light * ((0.72 + excess / (1.0 + excess / 0.68)) / peak);
+}
+
 // Horizon has already mixed the unshadowed dynamic level into each
 // vertex (max with block light) and added its colour to the visual lights.
 // Filter both inputs before they can leak through a wall or enter the
 // room history. Keep a stronger block level and locally visible lamps.
 fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f32>) -> vec4<f32> {
-    let original = vec4<f32>(color, level);
-    if frame.dynamic_light_count == 0u { return original; }
+    if frame.dynamic_light_count == 0u { return vec4<f32>(color, level); }
     let probe = local_probe(position, face);
-    if probe.w <= 0.0 { return original; }
-    let sample = local_sample(probe.xyz, f32(DYNAMIC_ROW));
-    if sample.a <= 0.0 || all(sample.rgb >= vec3<f32>(sample.a)) { return original; }
-    let through = mix(vec3<f32>(1.0), sample.rgb / sample.a, probe.w);
+    var sample = vec4<f32>(0.0);
+    if probe.w > 0.0 { sample = local_sample(probe.xyz, f32(DYNAMIC_ROW)); }
+    let blocked = any(sample.rgb < vec3<f32>(sample.a));
+    if !blocked && all(color == vec3<f32>(0.0)) { return vec4<f32>(color, level); }
     var radial = 0.0;
     for (var i = 0u; i < frame.dynamic_light_count; i++) {
         let source = frame.dynamic_lights[i];
         radial = max(radial, source.w - distance(source.xyz, position));
     }
+    let visual = visual_residual(color, radial);
+    if !blocked { return vec4<f32>(visual, level); }
+    let through = mix(vec3<f32>(1.0), sample.rgb / sample.a, probe.w);
     // Interpolated vertex levels can straddle the edge of a light pool.
     let overlap = 1.0 - smoothstep(0.0, 1.0, level * 15.0 - radial);
     var visible = 0.84 * sqrt(local_sample(probe.xyz, 0.0).a);
@@ -132,15 +152,14 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
         }
     }
     let loss = 1.0 - min(through.r, min(through.g, through.b));
-    return vec4<f32>(color * through, mix(level, min(level, visible), overlap * loss));
+    return vec4<f32>(visual * through, mix(level, min(level, visible), overlap * loss));
 }
 
-fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source, mapped: bool, nest: bool) -> Source {
+fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source) -> Source {
     let probe = local_probe(position, normal);
     if probe.w <= 0.0 { return base; }
     let at = probe.xyz;
     let dir = local_sample(at, 200.0);
-    if mapped && !nest && dir.w <= 0.0 { return base; }
     let light = local_sample(at, 0.0);
     let weight = max(light.a, 0.0001);
     let hue = horizon_decode(light.rgb / weight);
@@ -152,9 +171,9 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base:
     // unoccluded grid there draws a staircase around every corner.
     // Keep block light stronger than all tracked sources, e.g. nearby lava.
     let explained = 1.0 - smoothstep(0.12, 0.35, level - sqrt(light.a + dir.w));
-    // The colour volume of a brood nest is full of lava from behind its walls, so there the glands always count.
-    let tracked = select(light.a + dir.w, dir.w, mapped && !nest);
-    let take = probe.w * smoothstep(0.0, 0.04, tracked) * explained;
+    // Include visible emitters even in an open room. Lichen and small
+    // fungi have a known level and hue before the first screen sample.
+    let take = probe.w * smoothstep(0.0, 0.04, light.a + dir.w) * explained;
     return Source(mix(base.color, hue, take), mix(base.level, energy, take),
         mix(base.turned, incidence, take), max(base.share, take));
 }
@@ -168,16 +187,15 @@ fn grid_light(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, fie
     let slope = (toward - behind) * 5.0;
     let turned = saturate((slope + 0.4 + soft) / (1.4 + soft));
     let radial = sqrt(field.a) * 0.84;
-    // The tint volume crosses partitions. Require block light on this face
-    // or in the surrounding room before extending a pool across a diagonal.
+    // The tint volume crosses partitions and gives a weak plant the
+    // same peak as a lantern. Bound the extension by this face's light.
+    // History can soften the last step, never light a dark room by itself.
     let nearby = room_light(position + normal * 0.5).g;
-    // Water and glass provide no opaque samples. Keep their own
-    // block light as a lower bound when the room grid is sparse.
-    let support = max(level, nearby * 0.75);
+    let support = level + min(nearby * 0.75, level);
     // A diagonal can have less than one block-light step of support.
     // Cutting into that range draws a seam between overlapping lamps.
     let room = smoothstep(0.002, 0.04, support);
-    let blocked = smoothstep(0.36, 0.68, radial - support);
+    let blocked = smoothstep(0.06, 0.32, radial - level);
     let pool = mix(level, radial, room * (1.0 - blocked));
     let peak = max(max(field.r, field.g), max(field.b, 0.04));
     let tint = field.rgb / peak;
@@ -234,9 +252,11 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
             lamp.w = local_reach(M_RED_TORCH) / 15.0;
             color = vec4<f32>(horizon_decode(local_tint(M_RED_TORCH)), 1.0);
         } else {
+            // Screen samples mix all weak lights in a four-block cell.
+            // Where the world grid has a colour, keep that stable source.
+            if mapped { break; }
             lamp = climate[C_LAMPS + (i - known) * 2u];
             if lamp.w <= 0.0 { break; }
-            if mapped && lamp.w > 0.5 { continue; }
             color = climate[C_LAMPS + (i - known) * 2u + 1u];
             if local.w < 0.0 && abs(lamp.w - 7.0 / 15.0) < 0.01 && color.r > 1.4 * color.g { continue; }
             way = lamp.xyz - frame.camera_position - position;
@@ -261,9 +281,9 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         if weights > 0.0 {
             seen = Source(sum.color / weights, saturate(sum.level / weights), sum.turned / weights, sum.share);
         }
-        return screened(position, normal, soft, level, seen, false, false);
+        return screened(position, normal, soft, level, seen);
     }
-    let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field), true, local.w == f32(M_GLAND));
+    let base = screened(position, normal, soft, level, grid_light(position, normal, level, soft, field));
     if weights <= 0.0 { return base; }
     // A weak torch can match vanilla block light while brighter lamps
     // reach the same surface diagonally. Only count light that passed
@@ -312,7 +332,9 @@ fn lamp_pool(level: f32) -> f32 {
     // Separate the pools of light from neighbouring clusters. A torch
     // close to the camera still reaches full strength on the surface.
     let pool = mix(low, pow(level, 0.9), climate[C_SURFACE].x) * lamp_falloff(level, climate[C_SURFACE].y);
-    return pool * mix(1.0, smoothstep(0.08, 0.86, level), climate[C_SURFACE].z);
+    // A small loss at the dim end keeps ice slightly cooler between
+    // lamps without extinguishing level-seven plants across the room.
+    return pool * mix(1.0, smoothstep(0.0, 0.65, level), 0.20 * climate[C_SURFACE].z);
 }
 
 // Keep the mean intensity of the old pulse for steady light sources.
@@ -322,7 +344,7 @@ fn lamp_strength(flicker: f32) -> f32 {
 
 fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
     let fixed = lamp_light_of(position, level, no_source()) * lamp_strength(0.0);
-    return max(fixed, moving_lamps(local_probe(position, vec3<f32>(0.0))));
+    return lamp_highlights(max(fixed, moving_lamps(local_probe(position, vec3<f32>(0.0)))));
 }
 
 fn lamp_light_of(position: vec3<f32>, block_level: f32, source: Source) -> vec3<f32> {
@@ -376,7 +398,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
         let source = source_of(position, normal, level, soft);
         // A hidden panel can fill both the ray budget and Horizon's 24 slots
         // per cell. Recover a visible torch only where its light level fits.
-        traced *= 1.0 - source.share * rays.missed;
+        traced *= 1.0 - max(source.share, smoothstep(0.04, 0.18, level)) * rays.missed;
         // The floor beside a torch still receives the diffuse bounce when
         // the block underneath it hides the flame.
         let local = lamp_hue(source.color, 1.0) * lamp_pool(source.level);
@@ -397,7 +419,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
 // between them (after Fernando's percentage-closer soft shadows, 2005), but only as wide as a low sun in thin mist would
 // make it. Samples lie on a sunflower spiral, turned by a different angle in every pixel. Each one slides along the surface
 // that is being lit, so a wide edge never makes a flat field shade itself.
-const SUN_SPREAD: f32 = 0.045;
+const SUN_SPREAD: f32 = 0.060;
 const WIDEST: f32 = 1.1;
 
 fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>, scatter: f32) -> f32 {
@@ -405,8 +427,9 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     let agree = climate[C_LIGHT].w;
     if !shadows || agree <= 0.0 || sky_level <= 0.02 { return gate; }
     let here = shadow_position(position);
-    let edge = smoothstep(0.93, 0.99, max(abs(here.x * 2.0 - 1.0), abs(here.y * 2.0 - 1.0)));
-    if edge >= 1.0 || here.z >= 1.0 { return gate; }
+    let extent = abs(here * 2.0 - 1.0);
+    let edge = smoothstep(0.90, 0.99, max(extent.x, max(extent.y, extent.z)));
+    if edge >= 1.0 { return gate; }
     let sunward = frame.light_direction;
     let facing = dot(normal, sunward);
     // Texels get larger away from the camera, most of all along the line from it.
@@ -488,15 +511,19 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
         // Opposite faces of a narrow passage can disagree on vertex AO.
         // A full face probes the centre plane of the adjacent cell. Its
         // open fraction varies continuously at corners and across quads.
-        if block_face && abs(dot(cell.xyz - round(cell.xyz), face)) < 0.001 {
-            occlusion = mix(vertex_ao, mix(0.16, 1.0, absorption.a), cell.w);
+        if block_face {
+            // Thin litter lies just above the grass. Let both receive
+            // the same shade, fading back to vertex AO on raised faces.
+            let lift = abs(dot(cell.xyz - round(cell.xyz), face));
+            let contact = 1.0 - smoothstep(0.02, 0.15, lift);
+            occlusion = mix(vertex_ao, mix(0.16, 1.0, absorption.a), cell.w * contact);
         }
     }
     let fixed = lamps_on(position, face, normal, levels.x, soft, shade, screen, cell, absorption.rgb);
     let lamps = max(fixed, moving_lamps(cell)) * mix(occlusion, 1.0, 0.35);
     // Daylight drowns lamps in the street, not in a room or under a deep roof.
     let boost = (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
-    var total = lamps * (1.0 + 0.9 * boost);
+    var total = lamp_highlights(lamps * (1.0 + 0.9 * boost));
     var sky = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     var scattered = vec3<f32>(0.0);
     var bounce = vec3<f32>(0.0);

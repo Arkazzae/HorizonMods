@@ -976,14 +976,27 @@ sprites = ["deepwild:block/fulgurite_flash", "deepwild:block/fulgurite_glass_fla
 id = 66
 sprites = ["deepwild:block/fulgurite*"]
 
-# What stands or lies in the Hidden Oasis without filling its block. It looks like anything else, and light gets past it.
+# Thin ground cover leaves the cell above the soil open to light.
 [[materials]]
 id = 81
 sprites = [
+    "block/leaf_litter*", "block/crimson_fungus", "block/warped_fungus",
     "deepwild:block/papyrus*", "deepwild:block/prickly_pear", "deepwild:block/sandfall", "deepwild:block/sandspray",
     "deepwild:block/loose_sand", "block/short_dry_grass", "block/tall_dry_grass",
+    "deepwild:block/inkcap", "deepwild:block/coral_fungus", "deepwild:block/hanging_hyphae",
+    "deepwild:block/red_mushroom", "deepwild:block/brown_mushroom",
+    "deepwild:block/crimson_fungus", "deepwild:block/warped_fungus",
     "foodandfestivities:block/frond", "foodandfestivities:block/fruit",
 ]
+
+# Only the small plants always emit. Some of the giant caps use unlit states.
+[[materials]]
+id = 82
+sprites = ["deepwild:block/glowcaps"]
+
+[[materials]]
+id = 83
+sprites = ["deepwild:block/chanterelle"]
 
 [[materials]]
 id = 22

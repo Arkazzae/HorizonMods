@@ -1,3 +1,20 @@
+// Store the downhill grade once per exposed cell. Its four neighbours
+// give a centred difference in ninths of a block. Banks have no outflow.
+fn liquid_height(cell: vec3<i32>, fluid: u32, level: u32) -> u32 {
+    let b = block_at(cell);
+    if b.fluid != fluid { return select(0u, level, b.filled); }
+    return select(b.fluid_level, 9u, block_at(cell + vec3<i32>(0, 1, 0)).fluid == fluid);
+}
+
+fn liquid_grade(cell: vec3<i32>, b: GridBlock) -> u32 {
+    let x = vec3<i32>(1, 0, 0);
+    let z = vec3<i32>(0, 0, 1);
+    let dx = 9u + liquid_height(cell - x, b.fluid, b.fluid_level) - liquid_height(cell + x, b.fluid, b.fluid_level);
+    let dz = 9u + liquid_height(cell - z, b.fluid, b.fluid_level) - liquid_height(cell + z, b.fluid, b.fluid_level);
+    // Two fluid bits distinguish these samples from dry surface data.
+    return dx | (dz << 5u) | (b.fluid << 10u);
+}
+
 // Only exposed surfaces need a flow direction. Find the nearest column
 // feeding this pool, including when its wall is outside the picture.
 fn lava_surface(cell: vec3<i32>, level: u32) -> u32 {
@@ -6,11 +23,14 @@ fn lava_surface(cell: vec3<i32>, level: u32) -> u32 {
     let east = vec3<i32>(1, 0, 0);
     let south = vec3<i32>(0, 0, 1);
     var shape = level;
-    if level < 8u && block_at(cell - up).filled {
-        if !block_at(cell + east).filled { shape |= 16u; }
-        if !block_at(cell - east).filled { shape |= 32u; }
-        if !block_at(cell + south).filled { shape |= 64u; }
-        if !block_at(cell - south).filled { shape |= 128u; }
+    let below = block_at(cell - up);
+    if level < 8u && below.filled && below.fluid == BLOCK_FLUID_NONE {
+        // Lava stepping down one block can have air beside it. Keep
+        // that edge full width until the lower stream has ended too.
+        if !block_at(cell + east).filled && block_at(cell + east - up).fluid != BLOCK_FLUID_LAVA { shape |= 16u; }
+        if !block_at(cell - east).filled && block_at(cell - east - up).fluid != BLOCK_FLUID_LAVA { shape |= 32u; }
+        if !block_at(cell + south).filled && block_at(cell + south - up).fluid != BLOCK_FLUID_LAVA { shape |= 64u; }
+        if !block_at(cell - south).filled && block_at(cell - south - up).fluid != BLOCK_FLUID_LAVA { shape |= 128u; }
     }
     var best = 12;
     var offset = vec3<i32>(0);
@@ -102,6 +122,9 @@ fn compute(input: ComputeInput) {
         }
     } else if id == M_ICICLE {
         surface = icicle_run(origin + pos, -1) | (icicle_run(origin + pos, 1) << 4u);
+    } else if (lava != 0u || block.fluid == BLOCK_FLUID_WATER)
+        && block_at(origin + pos + vec3<i32>(0, 1, 0)).fluid != block.fluid {
+        surface = liquid_grade(origin + pos, block);
     }
     var low = lava;
     if id == M_ECHO_ICE { low = ice_corners(origin + pos); }
@@ -120,16 +143,16 @@ fn compute(input: ComputeInput) {
         }
     }
     let weak = id == M_RED_TORCH;
-    if !weak && id != M_ICE_LAMP && id != M_GLAND && (id < M_LANTERN || id > M_TORCH) { return; }
+    if !weak && !small_emitter(id) && id != M_ICE_LAMP && id != M_GLAND && (id < M_LANTERN || id > M_TORCH) { return; }
     // A redstone torch's radial falloff extends beyond its vanilla level.
     let range = select(i32(local_reach(id)), 9, weak);
     let offset = select(0u, BIN_LIMIT, weak);
     let slots = select(BIN_LIMIT, RED_SLOTS, weak);
     let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));
     let last = min((pos + range) / 8, vec3<i32>(4));
-    // Only two type bits fit below the distance key. Both cyan lights share
-    // a slot code, and so do lanterns and glands. The receiver reads the exact material at the source.
-    let slot_id = select(select(id, M_SEA_LANTERN, id == M_ICE_LAMP), M_LANTERN, id == M_GLAND);
+    // Two type bits fit below the distance key. Read the exact material
+    // from the grid for the two codes shared by several emitters.
+    let slot_id = select(select(id, M_SEA_LANTERN, id == M_ICE_LAMP), M_LANTERN, id == M_GLAND || small_emitter(id));
     let key = u32(at.x | (at.y << 7u) | (at.z << 14u)) | (select(slot_id - M_LANTERN, 0u, weak) << 21u);
     for (var y = first.y; y <= last.y; y++) {
         for (var z = first.z; z <= last.z; z++) {

@@ -43,6 +43,26 @@ fn with_things(input: MaterialInput, polished: vec3<f32>, view: vec3<f32>, rough
     return mix(air, seen.color, seen.share * there);
 }
 
+// The mesh splits sloping tops into triangles. Sample the cell-centred
+// grades from lamps_collect on both sides of each split and block edge.
+// The 72-cell map follows the camera in 8-block steps. Fade before the
+// nearest possible boundary and keep a level surface beyond it.
+fn fluid_slope(p: vec3<f32>, fluid: u32, distance: f32) -> vec2<f32> {
+    if distance >= 30.0 { return vec2<f32>(0.0); }
+    let origin = floor(p - vec3<f32>(0.5, 0.002, 0.5));
+    let f = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), p.xz - origin.xz - 0.5);
+    var grade = vec2<f32>(0.0);
+    for (var i = 0u; i < 4u; i++) {
+        let next = vec2<u32>(i & 1u, i >> 1u);
+        let sample = surface_data(origin + vec3<f32>(f32(next.x), 0.0, f32(next.y))) >> 20u;
+        if sample >> 10u != fluid { continue; }
+        let weight = select(1.0 - f, f, next != vec2<u32>(0u));
+        let delta = vec2<f32>(f32(sample & 31u), f32((sample >> 5u) & 31u)) - 9.0;
+        grade += delta * (weight.x * weight.y);
+    }
+    return grade * ((1.0 - smoothstep(23.0, 30.0, distance)) / 18.0);
+}
+
 // Lava folds over itself much more slowly than water. Keep two independent fields for the
 // direction of the folds and the thickness of the skin, without sampling the animated atlas.
 fn lava_noise(p: vec2<f32>) -> vec2<f32> {
@@ -59,10 +79,16 @@ fn lava_noise(p: vec2<f32>) -> vec2<f32> {
 // A viscous ridge has a broad crest and narrow grooves. Stretch it down a fall, and
 // let its centre travel faster than the edges without shearing the texture apart.
 fn lava_ridge(q: vec2<f32>, falling: bool, t: f32) -> f32 {
-    let v = q.y + select(0.0, 0.48 * t, falling);
+    if !falling {
+        // On a pool the crust breaks up into cells. A plane wave here
+        // would draw long parallel stripes through the drifting skin.
+        let cells = lava_noise(q * 1.25 + vec2<f32>(0.037, -0.052) * t) - 0.5;
+        return 0.21 * cells.x + 0.094 * cells.y - 0.12 * cells.x * cells.x;
+    }
+    let v = q.y + 0.48 * t;
     let wave = q.x * 4.2 + 0.87 * sin(1.63 * v + q.x * 1.07) + 0.38 * sin(q.x * 2.8 - t * 0.55);
-    let roll = sin(wave + select(2.42 * v + 1.53 * sin(q.x - 1.15 * v + 0.26 * t) + 0.38 * t, 0.12 * v, falling));
-    let band = sin(q.x * 7.3 + 0.82 * sin(v * 2.29) - v * select(4.6, 0.41, falling));
+    let roll = sin(wave + 0.12 * v);
+    let band = sin(q.x * 7.3 + 0.82 * sin(v * 2.29) - v * 0.41);
     return (0.12 * roll - 0.032 * roll * roll + 0.029 * band) * (0.85 + 0.15 * sin(2.4 * v + wave));
 }
 
@@ -97,13 +123,12 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
         // On a slope the current follows gravity. On a pool broad eddies turn the crust.
         // Fade between two drifting samples, resetting each only while its weight is zero.
         let roll = lava_noise(at * 0.42 + vec2<f32>(t * 0.026, -t * 0.036)) - 0.5;
-        let flow = smoothstep(0.17, 0.36, length(normal.xz));
-        let current = roll * 0.88 + normal.xz * (flow / max(0.22, length(normal.xz)));
+        let current = roll * 0.88 + normal.xz / max(0.24, length(normal.xz));
         let phase = fract(vec2<f32>(0.0, 0.5) + t * 0.13);
         at += roll * 0.9 + vec2<f32>(0.35, 1.0) * height;
         let a = lava_noise((at - current * (phase.x - 0.5)) * 1.47);
         let b = lava_noise((at - current * (phase.y - 0.5)) * 1.47);
-        skin = mix(a, b, abs(2.0 * phase.x - 1.0));
+        skin = mix(a, b, smoothstep(0.0, 1.0, abs(2.0 * phase.x - 1.0)));
     }
     let fine = lava_noise(at * 4.0 + skin * 1.25);
     let grit = lava_noise(at * 10.0 + fine * 1.28);
@@ -152,7 +177,8 @@ fn lava_edge(q: vec2<f32>, shape: u32, radius: f32) -> f32 {
 }
 
 fn lava_shape(cell: vec3<f32>) -> u32 {
-    return surface_data(cell) & 0xfffffu;
+    let entry = surface_data(cell);
+    return select(0u, entry & 0xfffffu, (entry >> 30u) == 2u);
 }
 
 // Carry one surface sample from the exposed pool up the vertical wall.
@@ -163,7 +189,7 @@ struct LavaContact {
 
 fn lava_contact(p: vec3<f32>, n: vec3<f32>) -> LavaContact {
     let wall = abs(n.y) < 0.35;
-    let shift = select(vec3<f32>(0.0, 0.002, 0.0), -n * 0.02, wall);
+    let shift = select(vec3<f32>(0.0, -0.002, 0.0), -n * 0.02, wall);
     var cell = floor(p + shift);
     var shape = lava_shape(cell);
     if wall && shape == 0u {
@@ -211,8 +237,8 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
                               (shape & select(128u, 64u, q.y > 0.0)) != 0u);
         let edge = select(abs(q), vec2<f32>(0.0), free);
         let join = smoothstep(0.32, 0.50, max(edge.x, edge.y));
-        let rim = lava_edge(q, shape, 0.47 * near) + inset * (1.0 - 0.88 * join);
-        if rim > 0.38 * support && near > 0.01 { discard; }
+        let rim = lava_edge(q, shape, 0.47 * near) + inset * (1.0 - join);
+        if rim > 0.38 * support && near > 0.01 && join < 1.0 { discard; }
         let crust = smoothstep(-0.15, 0.0, rim) * near;
         result.color *= mix(vec3<f32>(1.0), vec3<f32>(0.37, 0.18, 0.13), crust);
     }
@@ -248,6 +274,7 @@ fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
     if (input.tags & 1u) != 0u { hue = FLAME; }
     if (input.tags & 2u) != 0u { hue = vec3<f32>(0.11, 0.73, 1.0); }
     if (input.tags & 4u) != 0u { hue = vec3<f32>(1.0, 0.04, 0.02); }
+    if small_emitter(input.material) { hue = horizon_decode(local_tint(input.material)); }
     if input.material == M_BROOD_VEIN || input.material == M_BROOD_BIT || input.material == M_GLAND || input.material == M_ACID { hue = NEST_LIGHT; }
     let rgb = vec3<u32>(round(saturate(hue) * 63.0));
     let level = u32(round(input.emission * 15.0));
@@ -279,11 +306,15 @@ fn material(raw: MaterialInput) -> Surface {
     if input.material == M_FILM { return Surface(water_film(input)); }
     if input.material == M_SHAFT || input.material == M_SHAFT_FLASH { return Surface(light_shaft(input)); }
 
-    // The tint with ambient occlusion, without the shade of the face.
-    // Bank tint carries lamp intensity and drop, not a dye or occlusion.
-    let tint = select(min(input.shaded_tint.rgb / vanilla_shade(normal), vec3<f32>(1.0)), vec3<f32>(1.0), bank);
-    let occlusion = max(tint.r, max(tint.g, tint.b));
-    var albedo = texel.rgb * tint / max(occlusion, 1e-3);
+    // Keep biome dye separate from corner shade. Dividing by the
+    // strongest dyed channel made every sunlit leaf equally bright.
+    // Bank vertices use the colour bytes for geometry and light.
+    let tint = select(input.tint.rgb, vec3<f32>(1.0), bank);
+    let occlusion = select(input.ao, 1.0, bank);
+    var albedo = texel.rgb * tint;
+    if id == M_LEAVES || id == M_PLANT || (id == 0u && tint.g > max(tint.r, tint.b)) {
+        albedo = daylight_foliage(albedo, input.light.y * climate[C_SUN_COLOR].w);
+    }
 
     let distance = length(input.position);
     let view = -input.position / max(distance, 1e-3);
@@ -338,8 +369,7 @@ fn material(raw: MaterialInput) -> Surface {
         leaning = normalize(leaning + powder.tilt);
         albedo *= powder.tint;
     }
-    // On tinted surfaces the vertex brightness also carries the dye.
-    let block_face = (id == 0u || (sand && !bank)) && !input.translucent && all(tint == vec3<f32>(occlusion))
+    let block_face = (id == 0u || (sand && !bank)) && !input.translucent
         && any(abs(normal) > vec3<f32>(0.999));
     let light = lit_relief(input.position, normal, leaning, levels, occlusion, soft, input.screen, 0.0, block_face);
     var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
@@ -373,10 +403,10 @@ fn material(raw: MaterialInput) -> Surface {
     }
 
     if id == M_LEAVES || id == M_PLANT || id == M_GLOW_PLANT {
-        // Against the sun leaves glow from within, a little more yellow than they are.
+        // Backlit leaves transmit a little warm daylight.
         let against = saturate(dot(-view, climate[C_LIGHT_FROM].xyz));
-        total += climate[C_LIGHT].rgb * light.reach * vec3<f32>(0.75, 0.85, 0.30) * (0.12 + 0.9 * against * against * against);
-        total += (climate[C_SKY_LIGHT].rgb * input.light.y + climate[C_AMBIENT].rgb) * 0.45 * occlusion;
+        total += climate[C_LIGHT].rgb * light.reach * vec3<f32>(0.85, 0.78, 0.48) * (0.12 + 0.75 * against * against * against);
+        total += (climate[C_SKY_LIGHT].rgb * input.light.y + climate[C_AMBIENT].rgb) * 0.36 * occlusion;
     }
     if id == M_SNOW {
         // Light spreads inside snow, so its shadows are never black, only blue.
@@ -497,7 +527,10 @@ fn material(raw: MaterialInput) -> Surface {
         // Thousands of drops hang in the Crystal Caves, so each of them shines less than amethyst.
         glow = own * mask * strength * input.emission * select(0.50, 0.13, input.material == M_DROP);
     } else if id == M_GLOW_PLANT {
-        let pulse = 0.85 + 0.15 * sin(frame.time * 0.9 + dot(floor(world(input.position)), vec3<f32>(0.9, 1.7, 1.3)));
+        var pulse = 1.0;
+        if input.material != M_GLOW_STILL && !reduced_flashing {
+            pulse = 0.85 + 0.15 * sin(frame.time * 0.9 + dot(floor(world(input.position)), vec3<f32>(0.9, 1.7, 1.3)));
+        }
         glow = albedo * glow_mask(input, 0.34) * strength * input.emission * 0.50 * pulse;
     } else if id == M_MOLTEN || input.fluid == 2u {
         // The molten sprite group also contains fire, campfires and solid magma.
@@ -508,16 +541,15 @@ fn material(raw: MaterialInput) -> Surface {
             if turn.cut { discard; }
             let radial = vec3<f32>(turn.radial.x, 0.0, turn.radial.y);
             let rounded = normalize(mix(normal, radial, turn.roundness));
-            // The fan of triangles around a spreading flow gives adjacent
-            // facets different downhill directions. Use one continuous grade.
             let wall = abs(normal.y) < 0.35;
             var contact = LavaContact();
             if distance < 29.0 && normal.y > -0.35 {
                 contact = lava_contact(pos, normal);
             }
             var grade = rounded;
-            if !wall && contact.shape >= 256u {
-                grade = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), rounded, smoothstep(18.0, 29.0, distance)));
+            if !wall {
+                let slope = fluid_slope(pos, input.fluid, distance);
+                grade = normalize(vec3<f32>(slope.x, 1.0, slope.y)) * sign(normal.y);
             }
             let lava = lava_skin(pos, grade, view, distance, sky, wall);
             slanted = lava.normal;

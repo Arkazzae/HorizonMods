@@ -57,6 +57,8 @@ const M_PRISM: u32 = 78u;
 const M_TRUNK: u32 = 79u;
 const M_DROP: u32 = 80u;
 const M_SLIGHT: u32 = 81u;
+const M_GLOWCAP: u32 = 82u;
+const M_CHANTERELLE: u32 = 83u;
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
@@ -115,6 +117,7 @@ fn looks_like(material: u32) -> u32 {
         case M_ICICLE, M_ICE_CRYSTAL, M_PRISM, M_DROP: { return M_CRYSTAL; }
         case M_GLOW_HANGING, M_GLOW_STILL: { return M_GLOW_PLANT; }
         case M_PLANT_TOP: { return M_PLANT; }
+        case M_GLOWCAP, M_CHANTERELLE: { return 0u; }
         case M_VINE_STILL: { return M_LEAVES; }
         case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH, M_RED_TORCH: { return M_LAMP; }
         case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT, M_RIPE_MOLD, M_GILLS, M_BROOD, M_BROOD_SINEW, M_BROOD_VEIN, M_GLAND, M_BROOD_BIT, M_CHITIN, M_TRUNK, M_FULGURITE, M_FULGURITE_FLASH, M_SLIGHT: { return 0u; }
@@ -247,6 +250,13 @@ fn film(color: vec3<f32>) -> vec3<f32> {
 
 fn saturated(color: vec3<f32>, amount: f32) -> vec3<f32> {
     return max(mix(vec3<f32>(luma(color)), color, amount), vec3<f32>(0.0));
+}
+
+// Soften the most saturated greens without shifting the hue of a
+// biome or greying out flowers, bark and autumn colours.
+fn daylight_foliage(color: vec3<f32>, daylight: f32) -> vec3<f32> {
+    let green = (color.g - max(color.r, color.b)) / max(color.g, 0.01);
+    return saturated(color, 1.0 - 0.22 * daylight * smoothstep(0.12, 0.70, green));
 }
 
 // Vanilla's directional shade, decoded, and the one of art/vibe. Slanted faces (plants) have none.

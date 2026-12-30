@@ -27,7 +27,6 @@ struct Turn {
     plunge: f32,
     height: f32,
     rise: f32,
-    fringe: f32,
     roundness: f32,
     radial: vec2<f32>,
     cut: bool,
@@ -160,9 +159,13 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                     let outer = -lateral * dot(join, side);
                     let end = any(join != vec2<f32>(0.0));
                     let width = select(0.34, 0.40, lava) + ripple * select(0.085, 0.042, lava);
-                    let radius = mix(0.71, width, amount);
+                    // Projection alone can put a shared corner on the
+                    // outside when looking along the sheet. Keep the
+                    // connected half full-width at every viewing angle.
+                    let free_end = select(1.0, smoothstep(0.0, 0.32, -dot(at, join)), end);
+                    let radius = mix(0.71, width, amount * free_end);
                     result.cut = abs(lateral) > radius && (!end || outer > 0.0);
-                    result.roundness = amount * select(1.0, smoothstep(-0.25, 0.16, outer), end);
+                    result.roundness = amount * free_end;
                     result.radial = (side * lateral + ray * sqrt(max(0.0, radius * radius - lateral * lateral))) / radius;
                 }
             }
@@ -186,8 +189,11 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             blend = 1.0 - smoothstep(1.18, 1.98, r);
             blend *= smoothstep(0.45, 1.4, height);
         }
+        // A short riser can be in reach of both ends. Fade the two
+        // bends into the same sheet before switching to the other end.
+        blend *= smoothstep(0.0, min(0.85, height * 0.40), abs(p.y - (top + foot) * 0.5));
         let margin = fract(along);
-        if (blend > 0.0 || (vertical && !lava)) && abs(margin - 0.5) > 0.20 {
+        if blend > 0.0 && abs(margin - 0.5) > 0.20 {
             let neighbor = cell + vec2<i32>(axis.yx) * select(-1, 1, margin > 0.5);
             let other = grid + fall_cell(neighbor);
             let next = lamp_seen[select(other, other + FALL_AREA, landing)];
@@ -196,7 +202,6 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                 // Keep the foam wrapped around both sides of a free end.
                 let cap = (lip & TURN_CAP) != 0u && !lava && landing;
                 if !cap { blend *= fade; }
-                if vertical && !lava && next == 0u && !cap { result.fringe = 1.0 - fade; }
             }
         }
         if blend <= 0.0 { continue; }
@@ -215,6 +220,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
         if blend > result.share {
             joint = vec3<f32>(on_edge.x, select(top, foot, landing), on_edge.y);
             result.share = blend;
+            result.height = height;
             result.landing = landing;
             result.rise = rise;
             if !vertical { result.plunge = max(0.0, top - flow.y); }
