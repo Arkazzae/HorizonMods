@@ -1,6 +1,6 @@
-// The first five chunk rings still have individual plants. One more
+// The first nine chunk rings still have individual plants. One more
 // ring is needed for connected models, corner light and biome blending.
-pub const OUTER: i32 = 5;
+pub const OUTER: i32 = 9;
 use std::time::{Duration, Instant};
 type Key = (i32, i32);
 
@@ -52,9 +52,11 @@ impl Extent {
 mod tests {
     use super::*;
     #[test]
-    fn benchmark_keeps_all_three_surface_rings_in_negative_chunks() {
+    fn surface_reach_in_negative_chunks_is_bounded_by_lit_neighbours() {
         let c = (-20, -29);
         assert_eq!(radius(c, 2, |p| distance(p, c) <= 6), 5);
+        assert_eq!(radius(c, 2, |p| distance(p, c) <= 10), 9);
+        assert_eq!(radius(c, 8, |p| distance(p, c) <= 10), 9);
         assert_eq!(distance((-15, -34), c), 5);
         assert_eq!(radius(c, 2, |p| p != (-14, -35)), 4);
         assert_eq!(radius(c, 2, |p| p != (-24, -29)), 2);
@@ -80,7 +82,7 @@ mod tests {
             (4000, true, 5),
         ] {
             extent.update(t + Duration::from_millis(ms), (1, 0), 2, |(x, _)| {
-                row_ready || x != 7
+                x <= 7 && (row_ready || x != 7)
             });
             assert_eq!(extent.chunks, expected);
         }

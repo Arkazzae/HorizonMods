@@ -95,12 +95,15 @@ Sand and red sand darken near water and in exposed rain.
   as you start walking or change course. It requires Full far detail
   and zoom detail. The experiment defaults to off, including on profiles
   where an earlier build wrote `travel_detail = true`.
-- With **Full** far detail and a render distance of 2–4 chunks, Skyreach
-  uses the local Overworld server's already lit columns to refine the
-  closest LOD tiles through the fifth chunk ring. These carry actual
-  tree shapes, grass, flowers, snow layers, biome tints and corner light.
-  The work runs on Horizon's far terrain pool and needs no extra chunk
-  tickets. It keeps a small band of surface meshes in memory.
+- With **Full** far detail and a render distance of 2–8 chunks, Skyreach
+  draws the local Overworld's actual tree shapes, grass, flowers, snow
+  layers, biome tints and corner light through the ninth chunk ring.
+  Full-height grass extends about 99 blocks along each axis and tapers
+  away near 129 blocks once the surrounding columns are lit.
+  The integrated server loads and can generate a wider area while this
+  view is active. This costs additional memory, generation and save work.
+  Client render distance and simulation settings stay unchanged.
+  Choose **Reduced** far detail to skip the extra work.
   Missing data, multiplayer and Reduced detail use Horizon's normal
   summaries. Farther away, those summaries can still omit small plants
   and approximate tree crowns. Ray tracing covers the near world only.

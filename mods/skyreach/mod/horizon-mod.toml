@@ -114,3 +114,10 @@ id = "terrain_relief"
 file = "crates/horizon-client/src/game/world/world_update.rs"
 name = "skyreach_relief"
 source = "src/native/relief.rs"
+
+[[native.mixin]]
+id = "vegetation_view"
+target = "horizon_client::game::world_update::Game<'_>::commit_chunk_streaming"
+kind = "HEAD"
+helper = "src/native/prepare_view.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]

@@ -77,8 +77,11 @@ Keep the player at the camera for the streaming comparison.
 
 1. At RD 2 check `horizon-ctl memory`. When standing still in this area
    the client should still hold 49 columns including the neighbour ring.
-   At most 96 extra level-zero surfaces fit between the 5×5 near square
-   and the 11×11 surface square. The outer landscape still uses summaries.
+   Up to 336 extra level-zero surfaces fit between the 5×5 near square
+   and the 19×19 surface square. A further 16 meshes may be ready for the
+   inner border. The integrated server can hold 625 columns including the
+   generation margins here. With Reduced, check the extra area is released
+   after the two-second timeout and normal streaming unloads.
 2. Fly from `-306 85 -452 -55 0` with `horizon-ctl move forward 9`.
    Check for a whole field pulsing at a chunk crossing, water turning
    flat blue and shadows from trees that disappeared. Turn around and

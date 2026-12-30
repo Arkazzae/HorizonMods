@@ -9,7 +9,7 @@ use horizon_client::{
 use horizon_threads::jobs::{self, Class, Rank, Source};
 use skyreach::surface::{Extent, OUTER, distance};
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
     sync::{
         Arc, Mutex, OnceLock, Weak,
@@ -22,7 +22,7 @@ use std::{
 type Key = (i32, i32);
 type Columns = HashMap<Key, Arc<Chunk>>;
 type Task = Box<dyn FnOnce() + Send>;
-const AHEAD: usize = 4;
+const AHEAD: usize = 6;
 const REFRESH: Duration = Duration::from_millis(300);
 
 // Share the game's far-work budget. Never generate, load or mesh a chunk
@@ -289,12 +289,15 @@ impl Surface {
                 && let Some(host) = &g.lan
             {
                 let hub = &host.hub;
-                if hub.guests.iter().any(|guest| {
+                if let Some(owner) = hub.guests.iter().find(|guest| {
                     hub.here(guest)
                         && guest.address == horizon_client::lan::conn::MEMORY_ADDRESS
                         && hub.singleplayer_owner == Some(guest.uuid)
                         && !hub.terrain_protected(guest.conn, &guest.dimension)
                 }) {
+                    // Refresh only from the integrated client while its Full
+                    // surface is active. The server owns the actual centre.
+                    VIEW.with(|v| v.set(Some((owner.uuid, Instant::now()))));
                     let r = OUTER + 1;
                     for x in center.0 - r..=center.0 + r {
                         for z in center.1 - r..=center.1 + r {
@@ -358,7 +361,7 @@ impl Surface {
         // Budget new meshes, not repairs. When several existing
         // tiles remesh together every old surface must survive the same
         // frame, otherwise the uncovered grass flashes for one frame.
-        for _ in 0..2 {
+        for _ in 0..3 {
             let Ok((region, mesh)) = self.results.try_recv() else {
                 break;
             };
@@ -418,8 +421,44 @@ impl Surface {
     }
 }
 
+// An integrated server runs in its own thread. Its streaming plan may
+// finish extra columns for drawing without sending them to the player
+// or moving the entity-ticking radius. No ticket persists in the save.
 thread_local! {
+    static VIEW: Cell<Option<(u128, Instant)>> = const { Cell::new(None) };
     static SURFACE: RefCell<Option<Surface>> = const { RefCell::new(None) };
+}
+
+// advance_chunk_streaming truncates temporary areas after each commit.
+// Follow only a local owner who is already allowed to generate terrain.
+pub fn prepare_view(game: &mut Game<'_>) {
+    let Some((owner, last)) = VIEW.with(Cell::get) else {
+        return;
+    };
+    if last.elapsed() > Duration::from_secs(2) || game.dim.id() != "minecraft:overworld" {
+        return;
+    }
+    let Some(host) = &game.lan else { return };
+    let hub = &host.hub;
+    if hub.singleplayer_owner != Some(owner) || hub.config.view_distance + 1 >= OUTER {
+        return;
+    }
+    let spectators = game
+        .ui
+        .rules
+        .bool_at(horizon_client::gamerules::vanilla::SPECTATORS_GENERATE_CHUNKS);
+    if let Some(center) = hub
+        .loading_chunks(|g| {
+            g.uuid == owner
+                && hub.here(g)
+                && g.address == horizon_client::lan::conn::MEMORY_ADDRESS
+                && !hub.terrain_protected(g.conn, &g.dimension)
+                && (spectators || !g.spectator())
+        })
+        .next()
+    {
+        game.streaming.extra.push((center, OUTER));
+    }
 }
 
 pub fn update(game: &mut Game<'_>) {
