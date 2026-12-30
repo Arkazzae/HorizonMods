@@ -192,7 +192,18 @@ fn update_source(cell: vec3<i32>, old: vec3<i32>, layer: u32, sampled: bool) {
         atomicStore(&lamp_seen[index + i], 0u);
     }
     let dt = min(frame.delta_time, 0.1);
-    if seen[3] > 0.0 {
+    // A block source needs no persistence once it is removed. Only
+    // emitters inferred from pixels need confidence across frames.
+    if middle.w > 1.0 { middle.w = 0.0; }
+    if seen[4] >= 65536.0 {
+        // lamps_collect knows the actual emitter. Averaging the visible
+        // pixels would move its centre to whichever face is in view.
+        let packed = u32(seen[4]);
+        let id = (packed >> 8u) & 255u;
+        let p = (vec3<u32>(packed) >> vec3<u32>(0u, 2u, 4u)) & vec3<u32>(3u);
+        source = vec4<f32>(horizon_decode(local_tint(id)), f32(packed >> 16u) / 15.0);
+        middle = vec4<f32>((vec3<f32>(p) + 0.5) / GRID_CELL, 2.0);
+    } else if seen[3] > 0.0 {
         let color = vec4<f32>(vec3<f32>(seen[0], seen[1], seen[2]) / (seen[3] * 255.0), seen[4] / 15.0);
         let place = vec3<f32>(seen[5], seen[6], seen[7]) / (seen[8] * 255.0);
         let fresh = middle.w <= 0.0;

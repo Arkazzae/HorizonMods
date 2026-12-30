@@ -1,9 +1,9 @@
-// Five 8-block bins per axis, centred on the camera's current bin. Each
+// Eleven 8-block bins per axis, centred on the camera's current bin. Each
 // list includes the lamps within reach of any block in it.
 const BIN_LIMIT: u32 = 32u;
 const RED_SLOTS: u32 = 8u;
 const BIN_SIZE: u32 = BIN_LIMIT + RED_SLOTS;
-const GLASS_FLAG: u32 = 125u * BIN_SIZE;
+const GLASS_FLAG: u32 = 1331u * BIN_SIZE;
 // Places where a shaft of fulgurite light meets water, nearest first. Collected behind the flag, then kept behind the
 // surface cells for pool_light.wgsl.
 const POOLS: u32 = 8u;
@@ -21,7 +21,7 @@ const NEST_CELL: u32 = GLASS_FLAG + 9u;
 // Whether there is fulgurite around the camera.
 const FULGURITE_FLAG: u32 = GLASS_FLAG + 10u;
 fn bin_start(bin: vec3<i32>) -> u32 {
-    return u32(bin.x + 5 * bin.y + 25 * bin.z) * BIN_SIZE;
+    return u32(bin.x + 11 * bin.y + 121 * bin.z) * BIN_SIZE;
 }
 
 const DYNAMIC_ROW: i32 = 1600;
@@ -32,6 +32,24 @@ fn torch_texel(bin: u32, slot: u32) -> vec2<i32> {
 
 fn source_cell(item: u32) -> vec3<i32> {
     return vec3<i32>((vec3<u32>(item) >> vec3<u32>(0u, 7u, 14u)) & vec3<u32>(127u)) - 16;
+}
+
+// The lamp scan includes one extra 16-block border on every side of
+// the 88³ field. Pools and nests still use the original surface indices.
+fn lamp_cell(item: u32) -> vec3<i32> {
+    return source_cell(item) - 24;
+}
+
+// Two half pairs per vector. Keep the wide field out of the texture
+// atlas so the filtered, close-range map fits even with both histories.
+const LIGHT_ROW: i32 = 0;
+const DIRECTION_ROW: i32 = 2;
+const BOUNCE_ROW: i32 = 1808;
+fn bounce_texel(at: vec3<i32>) -> vec2<i32> {
+    return at.xz + vec2<i32>(88 * (at.y % 4), BOUNCE_ROW + 88 * (at.y / 4));
+}
+fn lamp_index(at: vec3<i32>) -> u32 {
+    return u32(at.x + 88 * (at.z + 88 * at.y)) * 4u;
 }
 
 fn local_corner() -> vec3<f32> {

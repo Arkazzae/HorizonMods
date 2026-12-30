@@ -19,6 +19,10 @@ def pack_files():
 def rays_files():
     """What differs, name and content."""
     text = (PACK / MANIFEST).read_text()
+    # Only the traced version shares the halo's ray query with terrain and
+    # entities. The ordinary halo uses the post pass's block grid instead.
+    assert text.count('"lamp_rays.wgsl"') == 2
+    text = text.replace('"lamp_rays.wgsl"', '"post/lamp_beam.wgsl", "lamp_rays.wgsl"')
     added = (('"lamp_relief", ', '"lamp_relief", "lamp_shadows", '), ('"water_quality", ', '"water_quality", "traced_mirrors", '))
     shadows = ('files = ["post/shadow_sample.wgsl"]\nreads = ["steady_previous"]',
                'files = ["local_lamps.wgsl", "post/shadow_sample.wgsl"]\nreads = ["steady_previous", "local_light"]')

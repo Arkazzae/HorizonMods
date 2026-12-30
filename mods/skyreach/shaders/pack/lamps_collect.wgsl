@@ -105,15 +105,19 @@ fn compute(input: ComputeInput) {
     if input.cell.z == 0u && all(input.cell.xy < vec2<u32>(WEATHER_SIDE)) && precipitation_quality > 0u && climate[C_SQUALL].z > 0.0 {
         catch_precipitation(input.cell.xy);
     }
-    let at = vec3<i32>(input.cell);
+    let at = vec3<i32>(input.cell) - 24;
     let pos = at - 16;
     let origin = block_cell(local_corner() - frame.camera_position + 0.5);
     let block = block_at(origin + pos);
+    let id = block.material;
+    if id == M_RED_TORCH || small_emitter(id) || id == M_ICE_LAMP || id == M_GLAND || (id >= M_LANTERN && id <= M_TORCH) {
+        collect_lamp(id, pos);
+    }
+    if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(72)) { return; }
     var lava = 0u;
     if block.fluid == BLOCK_FLUID_LAVA {
         lava = lava_surface(origin + pos, block.fluid_level);
     }
-    let id = block.material;
     // At most six grid reads per mineral block, and twelve more for echo ice, independent of screen size.
     // The low three seam bits face -XYZ, the next three face +XYZ.
     var surface = 0u;
@@ -167,14 +171,28 @@ fn compute(input: ComputeInput) {
             item = min(item, atomicMax(&local_sources[POOL_SLOTS + i], item));
         }
     }
+}
+
+fn collect_lamp(id: u32, pos: vec3<i32>) {
     let weak = id == M_RED_TORCH;
-    if !weak && !small_emitter(id) && id != M_ICE_LAMP && id != M_GLAND && (id < M_LANTERN || id > M_TORCH) { return; }
+    let at = pos + 40;
+    // Reserve the high bits of the peak-level word. A known block
+    // anchors the halo even while a pillar hides its luminous face.
+    let relative = local_corner() + vec3<f32>(pos) - climate[C_GRID].xyz * GRID_CELL;
+    let cell = vec3<i32>(floor(relative / GRID_CELL));
+    if in_grid(cell) {
+        let level = u32(local_reach(id));
+        let slot = grid_slot(cell) + 5u + select(0u, 9u, level > 10u);
+        let p = vec3<u32>(relative) & vec3<u32>(3u);
+        let location = p.x | (p.y << 2u) | (p.z << 4u);
+        atomicMax(&lamp_seen[slot], (level << 16u) | (id << 8u) | location);
+    }
     // A redstone torch's radial falloff extends beyond its vanilla level.
     let range = select(i32(local_reach(id)), 9, weak);
     let offset = select(0u, BIN_LIMIT, weak);
     let slots = select(BIN_LIMIT, RED_SLOTS, weak);
-    let first = clamp((pos - range) / 8, vec3<i32>(0), vec3<i32>(4));
-    let last = min((pos + range) / 8, vec3<i32>(4));
+    let first = max((pos + 24 - range) / 8, vec3<i32>(0));
+    let last = min((pos + 24 + range) / 8, vec3<i32>(10));
     // Two type bits fit below the distance key. Read the exact material
     // from the grid for the two codes shared by several emitters.
     let slot_id = select(select(id, M_SEA_LANTERN, id == M_ICE_LAMP), M_LANTERN, id == M_GLAND || small_emitter(id));
@@ -183,7 +201,7 @@ fn compute(input: ComputeInput) {
         for (var z = first.z; z <= last.z; z++) {
             for (var x = first.x; x <= last.x; x++) {
                 let bin = vec3<i32>(x, y, z);
-                let d = vec3<f32>(pos - bin * 8) - 3.5;
+                let d = vec3<f32>(pos + 24 - bin * 8) - 3.5;
                 let gap = max(abs(d) - 3.5, vec3<f32>(0.0));
                 if dot(gap, gap) >= f32(range * range) { continue; }
                 let base = bin_start(bin) + offset;

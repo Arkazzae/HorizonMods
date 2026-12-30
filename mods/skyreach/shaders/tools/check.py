@@ -295,18 +295,25 @@ def check_fall_grid():
     local = (PACK / "local_lamps.wgsl").read_text()
     pools = int(re.search(r"const POOLS: u32 = (\d+)u", local)[1])
     pool_cells = int(re.search(r"const POOL_CELLS: u32 = (\d+)u", local)[1])
-    assert scan["dispatch"] == [72, 72, 72] and pool_cells == 72**3, "one surface word per scanned cell"
+    assert pool_cells == 72**3, "the central surface map retains its 72-block side"
+    assert "lamp_seen" in scan["writes"], "world emitters must reach the halo pass"
     side = int(re.search(r"const POOL_SIDE: u32 = (\d+)u", local)[1])
     assert surfaces["buffer"] == 4 * (pool_cells + pools + pools * side**2), "the pools and their maps follow the scanned cells"
     drawn = next(p for p in manifest["before_world"] if p["file"] == "lamps_visible.wgsl")
-    assert drawn["dispatch"] == [40, 40, 40] and pools * side**2 <= 40**3, "every direction of a map has a cell that draws it"
+    width = 88
+    assert drawn["dispatch"] == [width] * 3 and pools * side**2 <= 40**3
+    assert scan["dispatch"] == [width + 32] * 3, "the lamp scan needs a 16-block border"
+    light = next(r for r in manifest["resource"] if r["name"] == "local_light")
+    assert light["size"] == [4 * width, 1808 + (width // 4) * width], "bounce slices follow room and torch slots"
+    field = next(r for r in manifest["resource"] if r["name"] == "lamp_field")
+    assert field["buffer"] == width**3 * 16, "each cell holds light and direction as four pairs of half floats"
     sources = next(r for r in manifest["resource"] if r["name"] == "local_sources")
     clear = next(p for p in manifest["before_world"] if p["file"] == "lamps_clear.wgsl")
     nest = int(re.search(r"const NEST_CELL: u32 = GLASS_FLAG \+ (\d+)u", local)[1])
     assert nest == 1 + pools, "the sinew lies right behind the pools"
     flag = int(re.search(r"const FULGURITE_FLAG: u32 = GLASS_FLAG \+ (\d+)u", local)[1])
     assert flag == nest + 1, "the flag of fulgurite comes last"
-    words = 125 * (32 + 8) + flag + 1
+    words = (width // 8) ** 3 * (32 + 8) + flag + 1
     assert sources["buffer"] == 4 * words and clear["dispatch"] == [words, 1, 1], "every collected word is cleared"
     assert "surface_cells" in scan["writes"] and "surface_cells" in manifest["material"]["reads"]
     stages = {p["file"]: i for i, p in enumerate(manifest["post"])}

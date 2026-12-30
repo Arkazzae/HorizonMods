@@ -255,6 +255,11 @@ fn wall_reflectance(id: u32) -> vec3<f32> {
 }
 
 fn previous_bounce(pos: vec3<i32>, row: i32) -> vec3<f32> {
+    if row == BOUNCE_ROW {
+        let at = pos + 24;
+        if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(88)) { return vec3<f32>(0.0); }
+        return textureLoad(local_light_previous, bounce_texel(at), 0).rgb;
+    }
     if any(pos < vec3<i32>(0)) || any(pos >= vec3<i32>(40)) { return vec3<f32>(0.0); }
     return textureLoad(local_light_previous, local_texel(pos) + vec2<i32>(0, row), 0).rgb;
 }
@@ -287,7 +292,7 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
     let weight = max(light.a, 0.0001);
     let power = lamp_falloff(0.84 * sqrt(min(light.a, 1.0)), 0.0);
     let incident = horizon_decode(light.rgb / weight) * power * transmitted;
-    let scattered = previous_bounce(old, 600);
+    let scattered = previous_bounce(old, BOUNCE_ROW);
     // When a passage closes, cells in shadow can keep feeding each other
     // stale light for dozens of frames. Limit that feedback smoothly as
     // the last direct lamp fades out, keeping lit cells at full reach.
@@ -304,7 +309,7 @@ fn bounce_at(start: vec3<i32>, mask: u32, old: vec3<i32>, light: vec4<f32>, dir:
                 result += (1.0 - area) * (incident * (0.25 + 0.75 * cosine) + scattered) * wall_reflectance(block.material & 255u);
             }
             if area > 0.0 {
-                var incoming = previous_bounce(old + step, 600);
+                var incoming = previous_bounce(old + step, BOUNCE_ROW);
                 if stained(block.material) {
                     incoming *= mix(vec3<f32>(1.0), glass_tint(block.material), colored_lamps);
                 }
@@ -492,12 +497,30 @@ fn look_from_pool(at: u32) {
     surface_cells[POOL_MAP + at] = bitcast<u32>(reach);
 }
 
+fn write_lamp(index: u32, row: i32, value: vec4<f32>) {
+    lamp_field[index + u32(row)] = pack2x16float(value.xy);
+    lamp_field[index + u32(row) + 1u] = pack2x16float(value.zw);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     if all(input.cell < vec3<u32>(WEATHER_SIDE)) && near_weather() > 0.0 && climate[C_SQUALL].z > 0.0 {
         seed_particles(input.cell);
     }
-    let pos = vec3<i32>(input.cell);
+    let field = vec3<i32>(input.cell);
+    let pos = field - 24;
+    let inner = all(pos >= vec3<i32>(0)) && all(pos < vec3<i32>(40));
+    let base = bin_start(field / 8);
+    let active_bin = atomicLoad(&local_sources[base]) != 0u;
+    let tile = lamp_index(field);
+    // Outside the original room volume only static lamps are needed.
+    // Empty bins skip the block and ray work, including in the open sky.
+    if !inner && !active_bin {
+        write_lamp(tile, LIGHT_ROW, vec4<f32>(0.0));
+        write_lamp(tile, DIRECTION_ROW, vec4<f32>(0.0));
+        textureStore(local_light, bounce_texel(field), vec4<f32>(0.0));
+        return;
+    }
     let count = input.cell.x + 40u * (input.cell.y + 40u * input.cell.z);
     if count < POOLS * POOL_SIDE * POOL_SIDE { look_from_pool(count); }
     if pos.x < i32(POOLS) && pos.y == 0 && pos.z == 0 {
@@ -513,20 +536,19 @@ fn compute(input: ComputeInput) {
     var closest = vec4<f32>(0.0);
     var strongest = 0.0;
     var flicker = 0.0;
-    let base = bin_start(pos / 8);
     var bounce = vec3<f32>(0.0);
     let first = block_at(start);
     let mask = occupancy(first);
-    if frame.dynamic_light_count > 0u {
+    if inner && frame.dynamic_light_count > 0u {
         let moving = moving_light(start, first, mask == 255u);
         textureStore(local_light, texel + vec2<i32>(0, DYNAMIC_ROW), moving);
     }
     var absorbed = vec3<f32>(0.0);
-    if atomicLoad(&local_sources[base]) != 0u && mask != 255u {
+    if active_bin && mask != 255u {
         for (var i = 0u; i < BIN_LIMIT; i++) {
             let item = atomicLoad(&local_sources[base + i]);
             if item == 0u { break; }
-            let delta = source_cell(item) - pos;
+            let delta = lamp_cell(item) - pos;
             var id = ((item >> 21u) & 3u) + M_LANTERN;
             if id == M_SEA_LANTERN || id == M_LANTERN {
                 id = block_at(start + delta).material;
@@ -560,19 +582,26 @@ fn compute(input: ComputeInput) {
             absorbed += color * (vec3<f32>(1.0) - beam.rgb) * w;
             direction = vec4<f32>(direction.xyz + vec3<f32>(delta) * (w * 15.0 / (reach * max(d, 1.0))), direction.w);
         }
+    }
+    write_lamp(tile, LIGHT_ROW, light);
+    write_lamp(tile, DIRECTION_ROW, direction);
+    if active_bin && mask != 255u {
         // Filter each lamp before blending. Keep a separate ratio for
         // the traced path and the engine's own block-light colour.
         let loss = absorbed / max(light.rgb, vec3<f32>(0.0001));
         bounce = bounce_at(start, mask, old, light, direction.xyz, 1.0 - loss * colored_lamps);
     }
+    textureStore(local_light, bounce_texel(field), vec4<f32>(bounce, flicker / max(light.a, 0.0001)));
+    if !inner { return; }
     var torch_loss = 0.0;
     // Copy the eight slots once per bin. A cell can refer to several
     // flames with a bit mask instead of snapping to the nearest one.
     let slot = input.cell.x % 8u;
-    let bin = base / BIN_SIZE;
+    let core = pos / 8;
+    let bin = u32(core.x + 5 * core.y + 25 * core.z);
     if pos.y % 8 == 0 && pos.z % 8 == 0 {
         let item = atomicLoad(&local_sources[base + BIN_LIMIT + slot]);
-        textureStore(local_light, torch_texel(bin, slot), vec4<f32>(vec3<f32>(source_cell(item)) + 0.5, 0.0));
+        textureStore(local_light, torch_texel(bin, slot), vec4<f32>(vec3<f32>(lamp_cell(item)) + 0.5, 0.0));
     }
     if strongest == 0.0 && mask != 255u {
         var group = 0u;
@@ -581,7 +610,7 @@ fn compute(input: ComputeInput) {
         for (var i = 0u; i < RED_SLOTS; i++) {
             let item = atomicLoad(&local_sources[base + BIN_LIMIT + i]);
             if item == 0u { break; }
-            let d = vec3<f32>(source_cell(item) - pos);
+            let d = vec3<f32>(lamp_cell(item) - pos);
             if dot(d, d) >= 81.0 { continue; }
             group |= 1u << i;
             var through = 1.0;
@@ -622,7 +651,6 @@ fn compute(input: ComputeInput) {
     textureStore(local_light, texel + vec2<i32>(0, 1200), scatter);
     textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
     textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, f32(mask != 255u)));
-    textureStore(local_light, texel + vec2<i32>(0, 600), vec4<f32>(bounce, flicker / max(light.a, 0.0001)));
     textureStore(local_light, texel + vec2<i32>(0, 400), closest);
     textureStore(local_light, texel, light);
     textureStore(local_light, texel + vec2<i32>(0, 200), direction);

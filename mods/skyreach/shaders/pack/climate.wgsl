@@ -12,7 +12,7 @@ fn nearest_lamps() {
             let middle = textureLoad(lamp_source_previous, texel + vec2<i32>(0, 128), 0);
             place = vec4<f32>((climate[C_GRID].xyz + vec3<f32>(cell) + middle.xyz) * GRID_CELL, saturate(source.a));
             let fade = 1.0 - smoothstep(edge * 0.75, edge, lamp_distance(key));
-            color = vec4<f32>(mix(FLAME, source.rgb, colored_lamps), middle.w * fade);
+            color = vec4<f32>(mix(FLAME, source.rgb, colored_lamps), saturate(middle.w) * fade);
         }
         climate[C_LAMPS + i * 2u] = place;
         climate[C_LAMPS + i * 2u + 1u] = color;
@@ -330,7 +330,9 @@ fn compute(input: ComputeInput) {
     climate[C_WAVES] = vec4<f32>(open, open * sea_swell(h), mix(0.036, sea_steepness(h), open), open * smoothstep(0.1, 0.8, h.storm));
     climate[C_WATER_LOSS] = vec4<f32>(-log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5, 0.0);
 
-    let lamps = mix(mix(2.4, 0.75, h.daylight), 1.78, indoors);
+    // Keep an emitter's power independent of the light at the viewer.
+    // The daylight on each receiving surface controls its contrast.
+    let lamps = 1.78;
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
     climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(mix(1.5, lamps, open), 0.95, halls), 1.35, crystals));

@@ -73,14 +73,18 @@ fn radial_level(lamp: f32, distance: f32) -> f32 {
 // variation in alpha, absorbed lamp RGB with open-cell weight in alpha,
 // direct sky absorption, diffuse light from stained glass, reflected
 // daylight with partial redstone torch occlusion, and moving lights.
+fn light_pair(a: vec2<f32>, b: vec2<f32>, blend: f32) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(local_light));
+    return mix(textureSampleLevel(local_light, noise_sampler, a / size, 0.0),
+        textureSampleLevel(local_light, noise_sampler, b / size, 0.0), blend);
+}
+
 fn local_sample(at: vec3<f32>, row: f32) -> vec4<f32> {
     let y = floor(at.y);
     let uv = at.xz + vec2<f32>(0.5, 0.5 + row);
-    let size = vec2<f32>(textureDimensions(local_light));
     let a = uv + 40.0 * vec2<f32>(y % 8.0, floor(y / 8.0));
     let b = uv + 40.0 * vec2<f32>((y + 1.0) % 8.0, floor((y + 1.0) / 8.0));
-    return mix(textureSampleLevel(local_light, noise_sampler, a / size, 0.0),
-        textureSampleLevel(local_light, noise_sampler, b / size, 0.0), fract(at.y));
+    return light_pair(a, b, fract(at.y));
 }
 
 fn local_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
@@ -155,12 +159,48 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
     return vec4<f32>(visual * through, mix(level, min(level, visible), overlap * loss));
 }
 
+// The compact room map handles daylight and moving lights. Static light
+// and its bounce use the same world coordinates in the wider field.
+fn lamp_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
+    let offset = position + normal * 0.5;
+    let extent = abs(offset);
+    let share = 1.0 - smoothstep(30.0, 39.5, max(extent.x, max(extent.y, extent.z)));
+    return vec4<f32>(offset + (frame.camera_position - local_corner()) + 23.5, share);
+}
+
+fn lamp_value(index: u32) -> vec4<f32> {
+    return vec4<f32>(unpack2x16float(lamp_field[index]), unpack2x16float(lamp_field[index + 1u]));
+}
+
+fn lamp_slice(index: u32, f: vec2<f32>) -> vec4<f32> {
+    let next = index + 88u * 4u;
+    return mix(mix(lamp_value(index), lamp_value(index + 4u), f.x),
+        mix(lamp_value(next), lamp_value(next + 4u), f.x), f.y);
+}
+
+fn direct_sample(at: vec3<f32>, row: i32) -> vec4<f32> {
+    if row == BOUNCE_ROW {
+        let y = i32(floor(at.y));
+        let uv = at.xz + 0.5;
+        let a = uv + vec2<f32>(bounce_texel(vec3<i32>(0, y, 0)));
+        let b = uv + vec2<f32>(bounce_texel(vec3<i32>(0, y + 1, 0)));
+        return light_pair(a, b, fract(at.y));
+    }
+    // At arm's length the same values already occupy the filtered atlas.
+    let room = at - 24.0;
+    if all(room >= vec3<f32>(0.0)) && all(room < vec3<f32>(39.0)) {
+        return local_sample(room, f32(row * 100));
+    }
+    let base = lamp_index(vec3<i32>(floor(at))) + u32(row);
+    let f = fract(at);
+    return mix(lamp_slice(base, f.xz), lamp_slice(base + 88u * 88u * 4u, f.xz), f.y);
+}
+
 fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source) -> Source {
-    let probe = local_probe(position, normal);
+    let probe = lamp_probe(position, normal);
     if probe.w <= 0.0 { return base; }
-    let at = probe.xyz;
-    let dir = local_sample(at, 200.0);
-    let light = local_sample(at, 0.0);
+    let dir = direct_sample(probe.xyz, DIRECTION_ROW);
+    let light = direct_sample(probe.xyz, LIGHT_ROW);
     let weight = max(light.a, 0.0001);
     let hue = horizon_decode(light.rgb / weight);
     // Estimate incidence on the face half a block back from the sample.
@@ -318,10 +358,8 @@ fn no_rays() -> Traced { return Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0.0,
 // The colour a lamp's light has here, `share` is how sure it is. Under the open sky flames look redder, next to all that
 // blue. Strings of coloured bulbs add up to a pale pink there, so only a colour that is clearly one colour counts.
 fn lamp_hue(color: vec3<f32>, share: f32) -> vec3<f32> {
-    let surface = climate[C_SURFACE].x * climate[C_EASED].w;
-    let flame = mix(FLAME, vec3<f32>(1.0, 0.50, 0.17), surface);
-    let pure = 1.0 - min(color.r, min(color.g, color.b));
-    return mix(flame, color, share * colored_lamps * mix(1.0, smoothstep(0.4, 0.8, pure) * 0.4, surface));
+    // The skylight at the camera must not turn a cool lamp orange.
+    return mix(FLAME, color, share * colored_lamps);
 }
 
 // Pools of light around the lamps, not one wash over the whole village.
@@ -367,19 +405,20 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
     var glass = vec3<f32>(1.0);
     var flicker = 0.0;
     var power_in_range = level > 0.0 || block_light_color(position).a > 0.0;
-    if lamp_relief && probe.w > 0.0 {
+    let fixed = lamp_probe(position, face);
+    if lamp_relief && fixed.w > 0.0 {
         if !power_in_range {
-            power_in_range = local_sample(probe.xyz, 0.0).a > 0.0;
+            power_in_range = direct_sample(fixed.xyz, LIGHT_ROW).a > 0.0;
         }
-        if any(absorbed > vec3<f32>(0.0)) {
+        if probe.w > 0.0 && any(absorbed > vec3<f32>(0.0)) {
             let energy = local_sample(probe.xyz, 0.0).rgb;
             glass -= probe.w * colored_lamps * saturate(absorbed / max(energy, vec3<f32>(0.002)));
         }
-        let reflected = local_sample(probe.xyz, 600.0);
+        let reflected = direct_sample(fixed.xyz, BOUNCE_ROW);
         let illumination = reflected.rgb;
-        flicker = reflected.a * probe.w;
+        flicker = reflected.a * fixed.w;
         let power = max(illumination.r, max(illumination.g, illumination.b));
-        bounce = mix(FLAME * power, illumination, colored_lamps) * probe.w * climate[C_SURFACE].w;
+        bounce = mix(FLAME * power, illumination, colored_lamps) * fixed.w * climate[C_SURFACE].w;
     }
     // A cached lamp can outlive the emitting block. The colour volume
     // provides a coarse range check even beyond the vanilla light diamond.
@@ -547,8 +586,10 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     let fixed = lamps_on(position, face, normal, levels.x, soft, shade, screen, cell, absorption.rgb);
     let lamps = max(fixed, moving_lamps(cell)) * mix(occlusion, 1.0, 0.35);
     // Daylight drowns lamps in the street, not in a room or under a deep roof.
-    let boost = (1.0 - smoothstep(0.25, 0.8, levels.y)) * climate[C_SUN_COLOR].w * climate[C_SURFACE].x * climate[C_EASED].w;
-    var total = lamp_highlights(lamps * (1.0 + 0.9 * boost));
+    let daylight_at_face = smoothstep(0.12, 0.8, levels.y);
+    let daylight_gain = mix(1.0, 0.75 / 1.78, climate[C_SUN_COLOR].w);
+    let gain = mix(1.0, daylight_gain, daylight_at_face * climate[C_SURFACE].x);
+    var total = lamp_highlights(lamps * gain);
     var sky = vec4<f32>(0.0, 0.0, 0.0, 1.0);
     var scattered = vec3<f32>(0.0);
     var bounce = vec3<f32>(0.0);
