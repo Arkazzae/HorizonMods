@@ -5,9 +5,9 @@ use crate::block_timers;
 use mod_api::*;
 use std::sync::OnceLock;
 
-const FEELERS: &str = "deepwild:brood_feelers";
+pub(super) const FEELERS: &str = "deepwild:brood_feelers";
 const OUT: &str = "deepwild:brood_feelers[hidden=false]";
-const IN: &str = "deepwild:brood_feelers[hidden=true]";
+pub(super) const IN: &str = "deepwild:brood_feelers[hidden=true]";
 const STANDS: [&str; 2] = ["deepwild:brood_eggs", FEELERS];
 const HANGS: [&str; 3] = ["deepwild:acid_gland", "deepwild:cocoon", "deepwild:brood_fringe"];
 /// Feelers feel steps from so far, and wait so many ticks before they look out again.

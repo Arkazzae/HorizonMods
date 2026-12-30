@@ -11,6 +11,8 @@ pub static BROOD_MOTHER: Model = Model {
         Clip { name: "wake", seconds: 3.6, looped: false },
         Clip { name: "idle", seconds: 3.2, looped: true },
         Clip { name: "walk", seconds: 1.2, looped: true },
+        Clip { name: "turn_left", seconds: 0.6, looped: false },
+        Clip { name: "turn_right", seconds: 0.6, looped: false },
         Clip { name: "reap", seconds: 1.5, looped: false },
         Clip { name: "slam", seconds: 1.8, looped: false },
         Clip { name: "lay", seconds: 2.0, looped: false },

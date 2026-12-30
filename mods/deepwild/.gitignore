@@ -4,6 +4,8 @@
 /mod/assets/deepwild/blockstates/
 /mod/assets/deepwild/resourcepacks/
 /mod/src/block_timers.rs
+/mod/src/warrens/feeler_roots.rs
+/mod/src/warrens/bugs/mother_turn.rs
 
 # Shared mob sources copied by tools/deepwild
 /mod/src/mob_models.rs

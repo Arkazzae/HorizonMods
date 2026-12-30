@@ -36,7 +36,7 @@ Each has a file of its own here, built with `bug.mjs` and the tools in `shared/m
 | `spitter.mjs` | `idle`, `walk`, `spit`, `dodge`, `die` |
 | `burrower.mjs` | `lurk` with only the feelers above the ground, `burst`, `idle`, `walk`, `slash`, `dig`, `die` |
 | `keeper.mjs` | `shut`, `peek`, `walk`, `ram`, `die` |
-| `mother.mjs` | `sleep`, `wake`, `idle`, `walk`, `reap`, `slam`, `lay`, `die` |
+| `mother.mjs` | `sleep`, `wake`, `idle`, `walk`, `turn_left`, `turn_right`, `reap`, `slam`, `lay`, `die` |
 
 ## Rebuild and preview
 

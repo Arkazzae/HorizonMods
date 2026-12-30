@@ -224,6 +224,7 @@ impl Hooks for Deepwild {
         _: &mut ClientPlayerLoggingOutEvent,
     ) {
         halls::spores::reset();
+        warrens::reset_feelers();
         snatcher::swallow::reset();
         ore_sight::reset()
     }

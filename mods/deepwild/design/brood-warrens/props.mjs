@@ -144,12 +144,12 @@ tile('feelers', on([
 const HOLES = [[8, 8, 0], [4, 5, 60], [11.5, 4.5, 200], [5, 12, 130], [12, 11.5, 300]];
 const mounds = HOLES.map(([x, z]) => box([x - 1.5, 0, z - 1.5], [x + 1.5, 1.2, z + 1.5], { side: [8, 0, 3, 1], up: [8, 2, 4, 4] }));
 const LONG = [12, 9, 10, 7, 8];
+// The item and the moving stalks in the game share the same sockets and bends.
+export const ROOTS = HOLES.map(([x, z, yaw], i) => [x, z, yaw, Math.floor(LONG[i] / 2), 6 + i * 3]);
 const FEELERS = {
   out: [
     ...mounds,
-    ...HOLES.flatMap(([x, z, yaw], i) => {
-      const half = Math.floor(LONG[i] / 2);
-      const lean = 6 + i * 3;
+    ...ROOTS.flatMap(([x, z, yaw, half, lean]) => {
       const [sin, cos] = [Math.sin((lean * Math.PI) / 180), Math.cos((lean * Math.PI) / 180)];
       const knee = [x + Math.sin((yaw * Math.PI) / 180) * sin * half, 1 + cos * half, z + Math.cos((yaw * Math.PI) / 180) * sin * half];
       const upper = [knee, { x: lean * 2.4, y: yaw }];
@@ -161,7 +161,6 @@ const FEELERS = {
       ];
     }),
   ],
-  in: [...mounds, ...HOLES.map(([x, z]) => box([x - 0.8, 1.2, z - 0.8], [x + 0.8, 1.9, z + 0.8], { side: [2, 0, 3, 1], up: [5, 0, 3, 3] }))],
 };
 // Threads of skin that hang in tufts. They start in the tone of the roof, get lighter where they are stretched thin, and
 // end in a drop.
@@ -200,7 +199,7 @@ export const PROPS = {
   acid_gland: shape('acid_gland', 'acid_gland', GLAND),
   cocoon: shape('cocoon', 'cocoon', COCOON),
   feelers: shape('feelers', 'feelers', FEELERS.out),
-  feelers_in: shape('feelers_in', 'feelers', FEELERS.in),
+  feeler_roots: shape('feeler_roots', 'feelers', mounds),
   ...Object.fromEntries(FRINGES.map((parts, i) => ['brood_fringe' + (i ? '_' + i : ''), shape('brood_fringe' + (i ? '_' + i : ''), 'brood_fringe', parts)])),
   brood_sinew_thick: shape('brood_sinew_thick', 'brood_sinew', sinew(6.5, 4.5)),
   brood_sinew: shape('brood_sinew', 'brood_sinew', sinew(4.5, 3)),

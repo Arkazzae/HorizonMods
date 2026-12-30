@@ -11,7 +11,7 @@ import './larva.mjs';
 import './spitter.mjs';
 import './burrower.mjs';
 import './keeper.mjs';
-import './mother.mjs';
+import { heading } from './mother.mjs';
 import './export.mjs';
 
 const mod = new URL('../../mod/', import.meta.url);
@@ -23,7 +23,7 @@ const CLIPS = {
   brood_spitter: ['idle', 'walk', 'spit', 'dodge', 'die'],
   brood_burrower: ['lurk', 'burst', 'idle', 'walk', 'slash', 'dig', 'die'],
   brood_keeper: ['shut', 'peek', 'walk', 'ram', 'die'],
-  brood_mother: ['sleep', 'wake', 'idle', 'walk', 'reap', 'slam', 'lay', 'die'],
+  brood_mother: ['sleep', 'wake', 'idle', 'walk', 'turn_left', 'turn_right', 'reap', 'slam', 'lay', 'die'],
 };
 // Here the feet stay on the ground. In the other clips somebody digs, dies, or drives a blade into it.
 const STANDS = ['idle', 'walk', 'leap', 'spit', 'dodge', 'shut', 'peek'];
@@ -41,6 +41,7 @@ for (const [id, names] of Object.entries(CLIPS)) {
     }),
   );
   const mob = new Mob({ mesh() {} }, model);
+  if (id === 'brood_mother') verifyMother(mob);
   for (const [name, clip] of Object.entries(model.clips)) {
     clips++;
     for (const { bone, target, keyframes } of clip.animations) {
@@ -56,6 +57,41 @@ for (const [id, names] of Object.entries(CLIPS)) {
           for (let c = 0; c < 8; c++) lowest = Math.min(lowest, mob.point(b.name, [0, 1, 2].map((i) => ((c >> i) & 1 ? to : from)[i]))[1]);
     }
     if (STANDS.includes(name)) assert(lowest > -1.1, `${id} ${name} sinks to ${lowest.toFixed(2)}`);
+  }
+}
+
+function verifyMother(mob) {
+  const feet = mob.model.bones.filter((b) => b.name.startsWith('shin_')).map((b) => {
+    const [x, , z] = b.pivot;
+    return [b.name, [x, Math.min(...b.cubes.map((c) => c.from[1])), z]];
+  });
+  for (const [clip, direction] of [['turn_left', 1], ['turn_right', -1], ['reap', 0], ['slam', 0]]) {
+    let before = new Map();
+    for (let tick = 0; tick <= Math.round(mob.model.clips[clip].length * 20); tick++) {
+      const t = tick / 20;
+      mob.pose(clip, t, place([0, 0, 0], direction * heading(t), 1.75 / 16));
+      const planted = new Map();
+      for (const [name, point] of feet) {
+        const [x, y, z] = mob.point(name, point);
+        assert(y > -0.01, `${clip} ${name} below ground`);
+        if (y > 0.01) continue;
+        if (before.has(name)) {
+          const [a, b] = before.get(name);
+          assert(Math.hypot(x - a, z - b) < 0.01, `${clip} ${name} slips on tick ${tick}`);
+        }
+        planted.set(name, [x, z]);
+      }
+      assert(planted.size >= (direction ? feet.length / 2 : feet.length), `${clip} loses support`);
+      before = planted;
+      if (clip === 'reap' && tick === 15) {
+        for (const side of ['l', 'r']) {
+          const blade = mob.model.bones.find((b) => b.name === 'blade_' + side);
+          const [x, , z] = blade.pivot;
+          const tip = mob.point(blade.name, [x, Math.min(...blade.cubes.map((c) => c.from[1])), z]);
+          assert(Math.abs(tip[0]) < 0.5 && tip[1] > 0 && tip[1] < 1.8 && tip[2] > 5.5 && tip[2] < 6, 'scythes miss the damage window');
+        }
+      }
+    }
   }
 }
 

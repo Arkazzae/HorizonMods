@@ -2,6 +2,7 @@
 //! opens into. `acid` is what fills its pools.
 mod acid;
 mod bugs;
+mod feelers;
 mod gear;
 mod grown;
 mod layout;
@@ -27,6 +28,7 @@ use std::{
 
 pub use acid::{burn, looks, murk, steer};
 pub use bugs::{clear, damage, drops, experience, interact, join, leave, tick};
+pub use feelers::reset as reset_feelers;
 pub use gear::{click, strike, sweep};
 pub use scent::{broke, follow};
 pub use spray::providers;
@@ -53,6 +55,7 @@ pub fn register(r: &mut dyn Registrar) {
     acid::register(r);
     gear::register(r);
     grown::register(r);
+    feelers::register(r);
     spray::register(r);
     pops::register(r);
     let slime = r.block_key(SLIME);
@@ -234,7 +237,9 @@ impl StructurePiece for Piece {
                         continue;
                     }
                     let state = *states.entry(tile).or_insert_with(|| self.state(context, tile));
-                    context.set_block(pos, state);
+                    if context.set_block(pos, state) && tile == Tile::Feelers {
+                        context.block_entity(pos, feelers::saved());
+                    }
                 }
             }
         }

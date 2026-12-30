@@ -1,6 +1,7 @@
 // The Brood Mother: the queen that the whole nest grew around. In front she is a hunter with two scythes; behind, a sack of
 // eggs so big that the dark plates on her back have drifted apart. She sleeps on it. Five blocks long, three high.
-import { Legs, Rig, flaps, limb, shade, ahead, bulk, bump, clamp, down, flat, hash, hatch, heart, ink, meat, mix, over, plate, spine, stained, taut, wave } from './bug.mjs';
+import { writeFileSync } from 'node:fs';
+import { Legs, RAD, Rig, flaps, limb, shade, ahead, bulk, bump, clamp, down, flat, hash, hatch, heart, ink, meat, mix, over, plate, spine, stained, taut, wave } from './bug.mjs';
 
 const rig = new Rig();
 const PIVOT = [0, 28, 0];
@@ -135,6 +136,27 @@ const ASLEEP = { y: -13, pitch: 6, nod: 26, awake: 0, spread: 1.12, arms: [{ up:
 const between = (a, b, f) => ({ y: mix(a.y ?? 0, b.y ?? 0, f), pitch: mix(a.pitch ?? 0, b.pitch ?? 0, f), nod: mix(a.nod ?? 0, b.nod ?? 0, f), spread: mix(a.spread ?? 1, b.spread ?? 1, f), arms: [0, 1].map((i) => Object.fromEntries(Object.keys(REST).map((k) => [k, mix(a.arms?.[i][k] ?? REST[k], b.arms?.[i][k] ?? REST[k], f)]))) });
 const both = (arm) => [arm, arm];
 
+// The server turns the entity, so planted feet must turn back by exactly the same angle in model space.
+const TICKS = 12;
+export const heading = (t) => 36 * over(t, 0.1, 0.55);
+const headings = Array.from({ length: TICKS + 1 }, (_, i) => heading(i / 20).toFixed(4));
+writeFileSync(new URL('../../mod/src/warrens/bugs/mother_turn.rs', import.meta.url), 'const TURN: &[f32] = &[' + headings.join(', ') + '];\n');
+
+const pivot = (side) => [TICKS / 20, false, (t) => {
+  const step = {};
+  for (const [name, [x, , z]] of Object.entries(legs.feet)) {
+    // Alternate tripods. Each foot stays at its old world position until lifted, and at its new one once planted.
+    const start = LATE[name] < 0.5 ? 0.05 : 0.3;
+    const stride = over(t, start, start + 0.25);
+    const a = side * (heading(t) - heading(TICKS / 20) * stride) * RAD;
+    step[name] = [x * (Math.cos(a) - 1) + z * Math.sin(a), 5 * Math.sin(Math.PI * stride), z * (Math.cos(a) - 1) - x * Math.sin(a)];
+  }
+  const load = bump(t, 0, 0.6);
+  const lead = over(t, 0, 0.15) - over(t, 0.2, 0.55);
+  const drag = heading(t) - heading(t - 0.15);
+  return pose({ step, look: -side * 23 * lead, y: -2 * load, roll: -side * 3 * load, bend: side * 0.38 * drag * (1 - over(t, 0.45, 0.6)), jaws: 0.4, drool: 0.6 });
+}];
+
 hatch('brood_mother', rig, {
   sleep: [6.4, true, (t) => pose({ ...ASLEEP, y: ASLEEP.y + 0.7 * wave(t, 6.4), nod: 26 + 2 * wave(t, 6.4, 0.1), beat: heart(t), push: 0.35 * bump(t, 4, 5.6), jaws: 0.15 * bump(t, 2, 3) })],
   // One eye after the other would be too kind: she is up in two seconds and screams.
@@ -147,17 +169,20 @@ hatch('brood_mother', rig, {
   idle: [3.2, true, (t) => pose({ y: 0.8 * wave(t, 3.2), look: 10 * wave(t, 3.2, 0.1), nod: 2 * wave(t, 1.6), jaws: 0.35 + 0.35 * wave(t, 0.8), beat: heart(t * 2), drool: 0.7 + 0.3 * wave(t, 1.6), arms: [{ blade: REST.blade + 6 * wave(t, 1.6) }, { blade: REST.blade + 6 * wave(t, 1.6, 0.3) }], bend: 1.5 * wave(t, 3.2) })],
   // She drags the sack behind her.
   walk: [1.2, true, (t) => pose({ y: 1.2 * Math.abs(wave(t, 1.2)) - 1, roll: 2 * wave(t, 1.2, 0.1), pitch: 3, step: legs.gait(t, 1.2, 17, 7, LATE), look: -3 * wave(t, 1.2), bend: 2.5 * wave(t, 1.2, 0.3), beat: heart(t * 4 / 3), jaws: 0.4, drool: 0.6, arms: [{ up: REST.up + 6 * wave(t, 1.2) }, { up: REST.up - 6 * wave(t, 1.2) }] })],
-  // Both scythes from the outside in. They meet in front of her at 0.75 seconds.
+  turn_left: pivot(-1),
+  turn_right: pivot(1),
+  // She sinks onto her legs before she raises the scythes. They meet in front at 0.75 seconds.
   reap: [1.5, false, (t) => {
-    const wind = over(t, 0, 0.5) - over(t, 0.6, 0.75);
-    const cut = over(t, 0.6, 0.75) - over(t, 0.95, 1.45);
-    return pose({ pitch: -9 * wind + 11 * cut, y: 2 * wind - 4 * cut, z: -3 * wind + 6 * cut, nod: 6 * cut, jaws: 1.2 * bump(t, 0.2, 1.2), crown: wind, drool: 0.8, arms: both({ up: REST.up + 30 * wind - 28 * cut, out: REST.out + 46 * wind - 40 * cut, blade: REST.blade - 50 * wind + 4 * cut }) });
+    const brace = bump(t, 0, 0.35);
+    const wind = over(t, 0.1, 0.5) - over(t, 0.55, 0.75);
+    const cut = over(t, 0.55, 0.75) - over(t, 1.05, 1.5);
+    return pose({ pitch: -9 * wind + 11 * cut, y: -2 * brace + 2 * wind - 6 * cut, z: -3 * wind + 10 * cut, nod: 6 * cut, jaws: 1.2 * bump(t, 0.2, 1.2), crown: wind, drool: 0.8, arms: both({ up: REST.up + 30 * wind - 28 * cut, out: REST.out + 46 * wind - 36 * cut, blade: REST.blade - 50 * wind - 60 * cut }) });
   }],
   // Both blades straight down into the floor at 0.9 seconds; a wave runs through the flesh.
   slam: [1.8, false, (t) => {
     const wind = over(t, 0, 0.6) - over(t, 0.76, 0.9);
     const hit = over(t, 0.76, 0.9) - over(t, 1.25, 1.75);
-    return pose({ pitch: -20 * wind + 13 * hit, y: 5 * wind - 7 * hit, z: 4 * hit, nod: -6 * wind + 8 * hit, jaws: wind * 1.3, crown: 1.2 * wind, drool: 0.9, arms: both({ up: REST.up + 48 * wind - 22 * hit, out: 8, blade: REST.blade - 14 * wind - 12 * hit }), step: { fl: [0, 6 * bump(t, 0.1, 0.9), 0], fr: [0, 6 * bump(t, 0.14, 0.9), 0] } });
+    return pose({ pitch: -20 * wind + 13 * hit, y: -2 * bump(t, 0, 0.4) + 5 * wind - 7 * hit, z: 4 * hit, nod: -6 * wind + 8 * hit, jaws: wind * 1.3, crown: 1.2 * wind, drool: 0.9, arms: both({ up: REST.up + 48 * wind - 22 * hit, out: 8, blade: REST.blade - 14 * wind - 12 * hit }) });
   }],
   // A wave runs down the sack, and an egg drops at 1.4 seconds.
   lay: [2, false, (t) => pose({ y: -3 * bump(t, 0, 1.9), pitch: -5 * bump(t, 0.2, 1.8), push: over(t, 0.2, 1.4) - over(t, 1.45, 1.8), beat: 0.5, jaws: 0.6 * bump(t, 0.6, 1.6), nod: -8 * bump(t, 0.4, 1.6), lift: 4 * bump(t, 0.5, 1.7), drool: 0.7 })],

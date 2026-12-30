@@ -4,7 +4,7 @@ import { put } from '../../../../shared/mobs/rig.mjs';
 import { MASK, MASK_BOXES, MEMBRANE, SHIELD, SHIELD_BOXES } from './gear.mjs';
 import { BUBBLES, DROPS, FLECKS, ITEMS, SCYTHE } from './items.mjs';
 import { EGGS, MOBS, SCENT, SOUNDS } from './mobs.mjs';
-import { PROPS } from './props.mjs';
+import { PROPS, ROOTS } from './props.mjs';
 
 const mod = new URL('../../mod/', import.meta.url);
 const drawn = new URL('../../../../dist/brood-warrens/assets/deepwild/textures/block/', import.meta.url);
@@ -115,7 +115,7 @@ block('chitin_rib', SHELL, {
 
 /* ------------------------------------------------- what grows and hangs */
 
-const PICTURES = { acid_gland: 'acid_gland', cocoon: 'cocoon', feelers: 'feelers', feelers_in: 'feelers' };
+const PICTURES = { acid_gland: 'acid_gland', cocoon: 'cocoon', feelers: 'feelers', feeler_roots: 'feelers' };
 for (const [name, elements] of Object.entries(PROPS)) {
   const picture = PICTURES[name] ?? /^brood_(fringe|sinew)/.exec(name)?.[0] ?? 'brood_egg';
   texture(picture);
@@ -142,9 +142,10 @@ block('cocoon', thing(0, [3, 0, 3, 13, 15, 13]), { variants: { '': turns('cocoon
     { rolls: { type: 'minecraft:uniform', min: 1, max: 2 }, condition: { type: 'minecraft:inverted', term: silk }, entries: [some('bone', 24, 1, 3), some('leather', 16, 1, 2), some('iron_nugget', 16, 3, 9), some('gold_nugget', 12, 3, 9), some('arrow', 10, 2, 6), some('emerald', 6, 1, 3), some('experience_bottle', 5, 1, 2), some('name_tag', 3, 1, 1), some('diamond', 2, 1, 1), some('golden_apple', 1, 1, 1)] },
   ],
 });
-block('brood_feelers', thing(2, [2, 0, 2, 14, 12, 14], { ...soft, state_properties: { hidden: { type: 'boolean' } }, default_state: { hidden: 'false' } }), {
-  variants: { 'hidden=false': turns('feelers'), 'hidden=true': turns('feelers_in') },
-}, { item: 'feelers' });
+// Both states keep their roots in the terrain. The block entity draws the moving parts.
+const rows = ROOTS.map((row) => '    [' + row.map((v) => v.toFixed(1)).join(', ') + '],');
+put(mod, 'src/warrens/feeler_roots.rs', 'const ROOTS: &[[f32; 5]] = &[\n' + rows.join('\n') + '\n];\n');
+block('brood_feelers', thing(2, [2, 0, 2, 14, 12, 14], { ...soft, state_properties: { hidden: { type: 'boolean' } }, default_state: { hidden: 'false' } }), one('feeler_roots'), { item: 'feelers' });
 block('brood_fringe', thing(0, [1, 2, 1, 15, 16, 15], soft), { variants: { '': ['', '_1', '_2'].flatMap((n) => turns('brood_fringe' + n)) } });
 const WIDE = { thick: 6, middle: 4, thin: 2.5 };
 block('brood_sinew', {

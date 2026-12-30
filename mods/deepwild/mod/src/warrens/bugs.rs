@@ -136,6 +136,8 @@ struct Bug {
     /// Where it stands and which way it looks, and whether its plate is up. The damage hook needs them.
     pos: Point,
     yaw: f32,
+    /// The mother's pivot and scythes follow the heading she committed to at the start of a move.
+    move_yaw: f32,
     guarded: bool,
     pet: pet::Pet,
 }
@@ -157,6 +159,7 @@ pub fn join(id: u32, kind: &str) {
         home: ([0.; 3], 0.),
         pos: [0.; 3],
         yaw: 0.,
+        move_yaw: 0.,
         guarded: false,
         pet: pet::Pet::default(),
     };
@@ -289,6 +292,7 @@ impl Scene<'_> {
 
     fn start(&mut self, bug: &mut Bug, doing: &'static Move) {
         self.mob.stop(self.h);
+        bug.move_yaw = bug.yaw;
         let _ = mob_models::look(self.h, self.e, |look| {
             look.clip = doing.clip.into();
             look.since = self.now;
@@ -332,7 +336,11 @@ impl Scene<'_> {
             Cue::Hit { reach, around, damage, push } => {
                 let hit = |foe: &&Foe| {
                     let to = foe.player.pos;
-                    let front = around || ahead(bug.pos, bug.yaw, to) > 0.3 || flat(bug.pos, to) < 0.8;
+                    let front = if bug.kind == Mother {
+                        mother::in_sweep(bug.pos, bug.yaw, to)
+                    } else {
+                        around || ahead(bug.pos, bug.yaw, to) > 0.3 || flat(bug.pos, to) < 0.8
+                    };
                     foe.player.prey && front && flat(bug.pos, to) < reach && (-2.5..3.5).contains(&(to[1] - bug.pos[1]))
                 };
                 for foe in self.foes.iter().filter(hit) {
@@ -418,11 +426,17 @@ fn wake(s: &mut Scene<'_>, bug: &mut Bug) -> Option<()> {
 
 fn step(s: &mut Scene<'_>, bug: &mut Bug) -> Option<()> {
     bug.pos = s.e.position(s.h)?;
-    bug.yaw = s.e.body_yaw(s.h).unwrap_or(bug.yaw);
+    if bug.kind != Mother || matches!(bug.act, Act::New) {
+        bug.yaw = s.e.body_yaw(s.h).unwrap_or(bug.yaw);
+    }
     let health = LivingRef::new(s.e).health(s.h)?;
     bug.hit |= health < std::mem::replace(&mut bug.health, health);
     if let Act::Do(doing) = bug.act {
         let age = s.now - bug.since;
+        if bug.kind == Mother {
+            bug.yaw = mother::heading(doing, bug.move_yaw, age);
+            mother::pose(s, bug.yaw, 0.);
+        }
         for (_, cue) in doing.cues.iter().filter(|(at, _)| *at == age) {
             s.cue(bug, *cue);
         }
@@ -495,7 +509,11 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         .lock()
         .unwrap()
         .iter()
-        .filter(|(id, bug)| matches!(bug.act, Act::New | Act::Do(_)) || bug.kind == Keeper || (now + i64::from(**id)) % 4 == 0)
+        .filter(|(id, bug)| {
+            matches!(bug.act, Act::New | Act::Do(_)) || bug.kind == Keeper
+                || bug.kind == Mother && matches!(bug.act, Act::Hunt)
+                || (now + i64::from(**id)) % 4 == 0
+        })
         .map(|(&id, &bug)| (id, bug))
         .collect();
     if jobs.is_empty() && !sample && !spit::flying() {
@@ -536,7 +554,7 @@ mod tests {
             (Spitter, &[&spitter::SPIT, &spitter::DODGE]),
             (Burrower, &[&burrower::BURST, &burrower::SLASH, &burrower::DIG]),
             (Keeper, &[&keeper::PEEK, &keeper::RAM]),
-            (Mother, &[&mother::WAKE, &mother::REAP, &mother::SLAM, &mother::LAY]),
+            (Mother, &[&mother::WAKE, &mother::LEFT, &mother::RIGHT, &mother::REAP, &mother::SLAM, &mother::LAY]),
             (Pet, &[&larva::HATCH, &pet::CHEW, &pet::SPIT]),
         ];
         for (kind, moves) in all {
