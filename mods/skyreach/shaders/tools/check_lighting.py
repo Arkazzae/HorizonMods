@@ -249,6 +249,7 @@ def check_relief():
     # A ridge east of a meadow, seen from another chunk. The same
     # world coordinates must have the same shade after the camera moves.
     code = """
+const SEA_LEVEL = 63.0;
 struct Frame { dimension: i32, camera_position: vec3f }
 var<private> frame: Frame;
 @group(0) @binding(0) var<storage, read> far_relief: array<u32>;
@@ -256,13 +257,18 @@ var<private> frame: Frame;
 """ + source("pack/relief") + """
 @compute @workgroup_size(1)
 fn main(@builtin(global_invocation_id) id: vec3u) {
-    frame.camera_position = vec3f(-32.0*f32(id.x),64,-128);
+    frame.camera_position = vec3f(-32.0*f32(id.x), 64.0+64.0*f32(id.x), -128);
     let p = vec3f(0,64,0) - frame.camera_position;
     let east = normalize(vec3f(1,0.12,0));
     let west = normalize(vec3f(-1,0.12,0));
     let up = vec3f(0,1,0);
     samples[id.x] = vec4f(terrain_sun(p, east), terrain_sun(p, west),
         terrain_sky(p+vec3f(5,0,0), up), terrain_sun(p+vec3f(-600,0,0), east));
+    let local = vec4f(frame.camera_position.y - 1.5, 6, 0.5, 0.1);
+    samples[2u + id.x] = vec4f(mist_layer(p, local, 1.0).x,
+        mist_layer(p+vec3f(9,0,0), local, 1.0).x,
+        mist_layer(p+vec3f(-600,0,0), local, 1.0).x,
+        mist_layer(p, local, 0.0).x);
 }
 """
     cells = array("i", [-512, -512, 512, 1]) + array("i", [32769 + 64]) * (512 * 512)
@@ -270,13 +276,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         for x in range(260, 263):
             cells[4 + z * 512 + x] += 9
     def run():
-        return compute_with_buffers({0: cells}, {1: (2, 4, "f")}, code, n=2)[1].tolist()
-    before, after = run()
+        return compute_with_buffers({0: cells}, {1: (4, 4, "f")}, code, n=2)[1].tolist()
+    before, after, ground, flight = run()
+    assert ground[:3] == flight[:3] == [64, 73, 69], "sunlit mist moved with the camera"
+    assert [ground[3], flight[3]] == [62.5, 126.5], "local weather lost its original height"
+    cells[4 + 256 * 512 + 256] = 0
+    assert run()[2][:3] == [69, 73, 69], "missing tile supplied a mist height"
     assert before == after, "a fixed point changed shade with the camera"
     east, west, sky, missing = before
     assert east < 0.4 and west == missing == 1 and 0.5 < sky < 1
     cells[2] = 0
-    assert run() == [[1.0] * 4] * 2, "stale terrain shaded the standalone pack"
+    standalone = run()
+    assert standalone[:2] == [[1.0] * 4] * 2, "stale terrain shaded the standalone pack"
+    assert standalone[2][:3] == standalone[3][:3] == [69] * 3, "standalone mist followed the camera"
 
 
 def main():

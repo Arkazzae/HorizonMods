@@ -12,6 +12,19 @@ fn terrain_grid(position: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(xy, frame.camera_position.y + position.y);
 }
 
+// Keep clear daylight mist on the ground even in flight. A missing
+// height sample and the standalone pack share the same lowland layer.
+// Dense weather keeps its original local height.
+fn mist_layer(offset: vec3<f32>, layer: vec4<f32>, clear_air: f32) -> vec4<f32> {
+    if clear_air <= 0.0 { return layer; }
+    var ground = SEA_LEVEL + 6.0;
+    if far_relief[2] == 512u {
+        let height = terrain_height(vec2<i32>(floor(terrain_grid(offset).xy)), 0.0);
+        if height > -1024.0 { ground = height; }
+    }
+    return vec4<f32>(mix(layer.x, ground, clear_air), layer.yzw);
+}
+
 fn relief_weight(position: vec3<f32>) -> f32 {
     if frame.dimension != 0 || far_relief[2] != 512u { return 0.0; }
     let at = terrain_grid(position).xy;

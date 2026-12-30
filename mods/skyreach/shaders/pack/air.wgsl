@@ -31,8 +31,7 @@ fn calm_gradient(direction: vec3<f32>) -> vec3<f32> {
 }
 
 // Share of the mist near the ground between the camera and a point. The volumetric pass draws it when it is on.
-fn low_mist(position: vec3<f32>) -> f32 {
-    let shape = climate[C_LOW_SHAPE];
+fn low_mist(position: vec3<f32>, shape: vec4<f32>) -> f32 {
     let y = position.y + frame.camera_position.y;
     let thick = climate[C_LOW].w * (1.0 - exp(-length(position) * 0.07));
     return thick * smoothstep(shape.x + shape.y, shape.x, y);

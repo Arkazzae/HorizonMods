@@ -265,7 +265,8 @@ fn post(input: PostInput) -> vec4<f32> {
     if depth > 0.0 { far = min(length(view_position(input.uv, depth)), REACH); }
 
     let steps = select(7u, 14u, mist_quality > 1u);
-    let shape = climate[C_LOW_SHAPE];
+    let layer = climate[C_LOW_SHAPE];
+    let clear_air = climate[C_HORIZON].w;
     let low = climate[C_LOW];
     let wind = climate[C_WIND].zw;
     let open = climate[C_TOP].w;
@@ -279,6 +280,13 @@ fn post(input: PostInput) -> vec4<f32> {
     // the sun. The shadow map cuts each shaft at the actual canopy.
     let humidity = climate[C_JUNGLE].w;
     let phase = forward / (1.0 + forward * 2.6) + 0.003 + 0.047 * humidity;
+    // Match clear shafts to the optical density of the air. When the
+    // sun is low its longer path lights a veil around the disc.
+    let density = climate[C_FOG].w;
+    let low_sun = 1.0 - smoothstep(8.0, 34.0, climate[C_LIGHT_FROM].w);
+    let aureole = low_sun * smoothstep(0.65, 1.0, toward_light);
+    let dry = clamp(density, 0.0009, 0.0021) * (1.0 + 0.55 * aureole);
+    let scatter = mix(clamp(density, 0.0052, 0.0072), dry, clear_air);
 
     let in_sea = frame.eye_in == 1u;
     let sunk = refract(-climate[C_LIGHT_FROM].xyz, vec3<f32>(0.0, 1.0, 0.0), 0.75);
@@ -296,6 +304,7 @@ fn post(input: PostInput) -> vec4<f32> {
         let length_here = end - start;
         start = end;
         let p = direction * t + frame.camera_position;
+        let shape = mist_layer(direction * t, layer, clear_air);
         let height = smoothstep(shape.x + shape.y, shape.x, p.y);
         if height > 0.0 && low.w > 0.0 {
             thickness += 0.07 * height * height * drifting(p, wind) * length_here;
@@ -313,7 +322,7 @@ fn post(input: PostInput) -> vec4<f32> {
                     let lowland = max(humidity, smoothstep(SEA_LEVEL + 2.0, SEA_LEVEL + 14.0, p.y) * smoothstep(SEA_LEVEL + 110.0, SEA_LEVEL + 60.0, p.y));
                     // The frost is there on a clear day too, however far the air lets you see.
                     let hoar = exp(-abs(p.y - shape.x) * 0.055) * lowland * drifting(p, wind);
-                    light += sun_light * lit * phase * length_here * clamp(climate[C_FOG].w, 0.0052, 0.0072) * (0.4 + 10.0 * hoar) * exp(-t * 0.012) * cloud_shade(direction * t);
+                    light += sun_light * lit * phase * length_here * scatter * (0.4 + 10.0 * hoar) * exp(-t * 0.012) * cloud_shade(direction * t);
                 }
             }
         }

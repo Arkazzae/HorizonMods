@@ -11,7 +11,8 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     let direction = position / max(distance, 1e-3);
     var color = lit;
     if mist_quality == 0u {
-        color = mix(color, climate[C_LOW].rgb, low_mist(position));
+        let shape = mist_layer(position, climate[C_LOW_SHAPE], climate[C_HORIZON].w);
+        color = mix(color, climate[C_LOW].rgb, low_mist(position, shape));
     }
     // Terrain ends at the render distance, so the fog closes there whatever the density is.
     let reach = max(length(position.xz), abs(position.y));
@@ -61,7 +62,11 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         let weight = smoothstep(0.35, 1.0, amount) * smoothstep(90.0, 280.0, distance);
         horizon = mix(horizon, horizon * sky.a + sky.rgb, weight);
     }
-    color = mix(color, horizon, amount);
+    // The full horizon radiance belongs at the far clip. Short paths
+    // scatter less sky light, especially looking down over the canopy.
+    let clear = climate[C_HORIZON].w * (1.0 - smoothstep(0.05, 0.85, amount));
+    let scatter = mix(vec3<f32>(1.0), vec3<f32>(0.50, 0.57, 0.62), clear);
+    color = mix(color, horizon * scatter, amount);
     if snow.depth > 0.0 {
         let falls_there = curtain(frame.camera_position, direction, snow);
         color = mix(falls_there.light + FLASH * climate[C_FLASH].w * falls_there.flash, color, exp(-snow.depth));

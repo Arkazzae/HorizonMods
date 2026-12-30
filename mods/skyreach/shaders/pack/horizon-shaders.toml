@@ -459,12 +459,12 @@ reads = ["bloom_8"]
 
 [[post]]
 file = "post/mist.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl", "relief.wgsl"]
 name = "Mist"
 output = "mist"
 scale = 0.5
 option = "mist_quality"
-reads = ["climate", "cloud_shadow", "lamp_seen"]
+reads = ["climate", "cloud_shadow", "lamp_seen", "far_relief"]
 
 [[post]]
 file = "post/pillars.wgsl"

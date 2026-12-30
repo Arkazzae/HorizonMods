@@ -57,6 +57,7 @@ fn edit(files: &mut Files, path: &str, expected: u64, apply: fn(&str) -> Option<
 
 const SKYREACH_MIST: u64 = 0x8fded8ed5c2f6de0;
 const SKYREACH_STORM_MIST: u64 = 0x8397720e3d4d0b6e;
+const SKYREACH_TERRAIN_MIST: u64 = 0x93c16fe2509c522e;
 const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
 
 pub(crate) fn specialize(
@@ -194,15 +195,17 @@ pub(crate) fn specialize(
         } else {
             mist_samples
         };
-        // Canopy scattering changes the phase but keeps the same shadow taps.
-        if id == "skyreach"
-            && mist == SKYREACH_STORM_MIST
-            && edit(files, "post/mist.wgsl", 0x5f93eb59ffbad38c, mist_steps) == 1
-        {
-            count += 1;
-        } else {
-            count += edit(files, "post/mist.wgsl", mist, fog);
-        }
+        // Canopy scattering and terrain-following mist each share a
+        // vertex revision with an older pack. Check the mist file too.
+        let alternate = match (id, mist) {
+            ("skyreach", SKYREACH_STORM_MIST) => Some(0x5f93eb59ffbad38c),
+            ("skyreach", SKYREACH_WATER_MIST) => Some(SKYREACH_TERRAIN_MIST),
+            _ => None,
+        };
+        let mist_revision = alternate
+            .filter(|&rev| source(files, "post/mist.wgsl", rev).is_some())
+            .unwrap_or(mist);
+        count += edit(files, "post/mist.wgsl", mist_revision, fog);
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
         count += edit(files, "post/compose.wgsl", composition, compose);
         for (dome, shade) in [
@@ -344,9 +347,8 @@ fn mist_samples(text: &str) -> Option<String> {
     )
 }
 
-// The layer has a flat top and each sample is farther along the ray.
-// With no sunbeams an ascending ray cannot pick up more mist after
-// leaving it. Lamps and waterfall spray are added after the march.
+// An ascending ray can re-enter mist over higher terrain. Only end
+// the march early in a flat layer. Lamps and spray follow the march.
 fn mist_steps(text: &str) -> Option<String> {
     let body = mist_samples(text)?;
     let body = once(
@@ -354,11 +356,12 @@ fn mist_steps(text: &str) -> Option<String> {
         "    for (var i = 0u; i < steps; i += 1u) {",
         "    let needed = sunlit || low.w > 0.0;\n    for (var i = 0u; needed && i < steps; i += 1u) {",
     )?;
-    let body = once(
-        &body,
-        "        if sunlit {",
-        "        if !sunlit && direction.y >= 0.0 && !dense { break; }\n        if sunlit {",
-    )?;
+    let stop = if text.contains("let shape = mist_layer(") {
+        "        if !sunlit && direction.y >= 0.0 && !dense && clear_air <= 0.0 { break; }\n        if sunlit {"
+    } else {
+        "        if !sunlit && direction.y >= 0.0 && !dense { break; }\n        if sunlit {"
+    };
+    let body = once(&body, "        if sunlit {", stop)?;
     // Only the direct light term vanishes in full shadow. The current
     // step has already accumulated its local mist and advanced start.
     once(

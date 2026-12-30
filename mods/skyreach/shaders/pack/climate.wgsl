@@ -285,7 +285,10 @@ fn compute(input: ComputeInput) {
 
     climate[C_FOG] = fog;
     let land = frame.dimension == 0 && frame.eye_in == 0u && engine_fog_only() == 0.0;
-    climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), 0.0);
+    // Clear air above the terrain and airborne snow or dust have
+    // different scattering densities. Preserve the weather front.
+    let clear_air = exterior * sunlit * (1.0 - max(h.dust, max(h.snow, h.storm)));
+    climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), clear_air);
     climate[C_TOP] = vec4<f32>(top, open);
     climate[C_AMBIENT] = vec4<f32>(ambient, exposure);
     // End stone receives diffuse skylight. There is no solar disc or moving
@@ -364,5 +367,5 @@ fn compute(input: ComputeInput) {
     climate[C_MATTER] = vec4<f32>(0.0, 0.0, mix(0.16, 0.1 + 0.7 * h.snow, open), 0.0);
     climate[C_DAMP] = vec4<f32>(0.0, 0.0, local.x * open, 0.0);
     climate[C_SURFACE] = vec4<f32>(open, 0.0, ice_cave, mix(mix(mix(1.5, lamps, open), 0.95, halls), 1.35, crystals));
-    climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * 0.65, select(fog.w, p.clear, sky));
+    climate[C_BOUNCE] = vec4<f32>(climate[C_LIGHT].rgb * max(p.light_from.y, 0.0) * mix(0.65, 0.38, clear_air), select(fog.w, p.clear, sky));
 }
