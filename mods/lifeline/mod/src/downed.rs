@@ -82,6 +82,7 @@ impl Lies {
 static HELPERS: LazyLock<Mutex<HashSet<u128>>> = LazyLock::new(Default::default);
 static DOWN: LazyLock<Mutex<HashMap<u128, Lies>>> = LazyLock::new(Default::default);
 static SAFE: LazyLock<Mutex<HashMap<u32, i64>>> = LazyLock::new(Default::default);
+static CLEARING: LazyLock<Mutex<HashSet<u128>>> = LazyLock::new(Default::default);
 static LAST: LazyLock<Mutex<HashSet<u128>>> = LazyLock::new(Default::default);
 static HURT: LazyLock<Mutex<HashSet<u32>>> = LazyLock::new(Default::default);
 
@@ -154,9 +155,19 @@ fn lay(host: &mut dyn ServerHost, player: PlayerRef, down: Lies) {
     lock(&SAFE).insert(player.entity().id(), i64::MAX);
     lock(&DOWN).insert(player.uuid(), down);
 }
+fn clear_status(host: &mut dyn ServerHost, uuid: u128) {
+    // The player can be temporarily unavailable while changing levels. A
+    // failed removal must not leave the old pose on observers indefinitely.
+    if STATUS.remove(host, Holder::Player(uuid)).is_err() {
+        lock(&CLEARING).insert(uuid);
+    } else {
+        lock(&CLEARING).remove(&uuid);
+    }
+}
+
 fn clear(host: &mut dyn ServerHost, player: PlayerRef) {
     mark(host, &RESCUE, player.uuid(), false);
-    let _ = STATUS.remove(host, Holder::Player(player.uuid()));
+    clear_status(host, player.uuid());
     lock(&DOWN).remove(&player.uuid());
     lock(&SAFE).remove(&player.entity().id());
 }
@@ -195,9 +206,19 @@ pub fn visibility(event: &mut LivingVisibilityEvent) {
 }
 
 /// Belongs to `entity_size` on both sides: each knows it in its own way.
-pub fn size(event: &mut EntitySizeEvent<'_>) {
+pub fn size(h: &dyn Host, event: &mut EntitySizeEvent<'_>) {
     let id = event.entity.id();
-    if lying(id) || crate::client::down(id) {
+    // An integrated client's copy can still show the last tick of a rescue
+    // when the server refreshes the standing player's cached dimensions.
+    if lying(id)
+        || (crate::client::down(id)
+            && h.query(&STATUS).is_ok_and(|rows| {
+                rows.iter().flatten().any(|row| {
+                    matches!(row.holder, AttachmentHolder::Player(p) if p.entity() == event.entity)
+                        && row.value.seconds > 0
+                })
+            }))
+    {
         *event.size = LYING;
     }
 }
@@ -267,6 +288,14 @@ fn crawl(host: &mut dyn ServerHost, living: LivingRef, slow: bool) {
 
 pub fn tick(host: &mut dyn ServerHost, level: LevelRef, now: i64, here: &[PlayerRef]) {
     lock(&SAFE).retain(|_, until| now < *until);
+    if !lock(&CLEARING).is_empty() {
+        for p in here {
+            if lock(&CLEARING).contains(&p.uuid()) && !lies(p.uuid()) {
+                clear_status(host, p.uuid());
+                p.entity().refresh_dimensions(host);
+            }
+        }
+    }
     for &p in here {
         input(host, here, p);
     }
@@ -324,6 +353,8 @@ fn one(
     if first {
         player.entity().stop_riding(host);
         player.entity().clear_fire(host);
+        player.entity().set_swimming(host, false);
+        player.entity().refresh_dimensions(host);
         crawl(host, living, true);
         host.close_menu(who);
         let name = name(host, player);
@@ -400,6 +431,10 @@ fn publish_status(
 
 fn rise(host: &mut dyn ServerHost, player: PlayerRef, up_at: i64) {
     clear(host, player);
+    // Refresh even on dry land when vanilla's standing pose has not changed.
+    // The next movement tick chooses the pose that fits the player's surroundings.
+    player.entity().set_swimming(host, false);
+    player.entity().refresh_dimensions(host);
     crawl(host, LivingRef::new(player.entity()), false);
     let _ = FALLEN.set(
         host,
@@ -466,7 +501,7 @@ pub fn joined(host: &mut dyn ServerHost, who: u128) {
         return;
     };
     let holder = Holder::Player(who);
-    let _ = STATUS.remove(host, holder);
+    clear_status(host, who);
     if LivingRef::new(player.entity())
         .health(host)
         .is_some_and(|h| h <= 0.)
@@ -507,6 +542,7 @@ pub fn left(host: &mut dyn ServerHost, who: u128) {
     mark(host, &RESCUE, who, false);
     wire::take(who);
     lock(&LAST).remove(&who);
+    lock(&CLEARING).remove(&who);
     let gone = lock(&DOWN).remove(&who);
     if let Some(l) = gone {
         let _ = FALLEN.set(host, Holder::Player(who), l.saved());
@@ -520,6 +556,7 @@ pub fn closed() {
     lock(&DOWN).clear();
     lock(&SAFE).clear();
     lock(&LAST).clear();
+    lock(&CLEARING).clear();
     lock(&HURT).clear();
     wire::clear();
 }

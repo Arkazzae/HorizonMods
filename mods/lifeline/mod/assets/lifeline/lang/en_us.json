@@ -10,6 +10,8 @@
   "message.lifeline.dig": "Use a shovel to uncover the remains.",
   "message.lifeline.waiting": "Waiting for help · %s s",
   "message.lifeline.being_revived": "Being revived · %s s",
+  "message.lifeline.help": "Hold %s to revive",
+  "message.lifeline.reviving": "Reviving · %s",
   "message.lifeline.give_up": "Hold %s for 2 s to give up",
   "setting.lifeline.compass": "Hearts on the locator bar",
   "setting.lifeline.marker": "Overhead marker",

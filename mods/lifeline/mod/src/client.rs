@@ -1,5 +1,5 @@
 use crate::{
-    MOD_ID, config, distance, lock, message,
+    MOD_ID, config, distance, hud, lock, message,
     rescue::GIVE_UP,
     wire::{self, STATUS, Status},
 };
@@ -13,6 +13,10 @@ static CLIENT: LazyLock<Mutex<Client>> = LazyLock::new(Default::default);
 struct Client {
     me: u32,
     shown: HashMap<u32, Status>,
+    rising: HashMap<u32, u8>,
+    swim: HashMap<u32, [f32; 2]>,
+    first_person: bool,
+    target: Option<u32>,
     holding: Option<u32>,
     giving: u32,
     ticks: u32,
@@ -24,6 +28,26 @@ struct Client {
     yaw: f32,
 }
 impl Client {
+    fn update(&mut self, next: HashMap<u32, Status>) {
+        self.rising.retain(|id, ticks| {
+            *ticks += 1;
+            *ticks < crate::avatar::RISE && !next.contains_key(id)
+        });
+        for (&id, s) in &self.shown {
+            if s.by.is_some() && !next.contains_key(&id) {
+                self.rising.insert(id, 0);
+            }
+        }
+        self.shown = next;
+    }
+
+    fn outline(&self, camera: CameraType, id: u32) -> Option<u32> {
+        if !self.outline || (id == self.me && camera.is_first_person()) {
+            return None;
+        }
+        self.shown.get(&id).map(|s| self.color(s))
+    }
+
     fn color(&self, status: &Status) -> u32 {
         if status.by.is_some() {
             self.helping
@@ -79,9 +103,27 @@ pub fn tick(host: &mut dyn ClientHost) {
             .is_some_and(|k| k.down)
     });
     let give = fallen && host.is_down(MOD_ID, "give_up");
+    // Only track swim interpolation on models with a stale death roll.
+    let mut swim = std::mem::take(&mut lock(&CLIENT).swim);
+    swim.retain(|&id, [old, now]| {
+        let Some(entity) = host.entity(id) else {
+            return false;
+        };
+        *old = *now;
+        let delta = if entity.pose(host) == Some("swimming") {
+            0.09
+        } else {
+            -0.09
+        };
+        *now = (*now + delta).clamp(0., 1.);
+        *old > 0. || *now > 0.
+    });
     let mut c = lock(&CLIENT);
+    c.swim = swim;
+    c.first_person = host.camera_type().is_first_person();
     c.me = own;
-    c.shown = shown;
+    c.update(shown);
+    c.target = target;
     c.ticks = c.ticks.wrapping_add(1);
     c.marker = host.setting_choice("marker").unwrap_or(2) as usize;
     c.pulse = host.setting_bool("pulse").unwrap_or(true);
@@ -105,14 +147,28 @@ pub fn tick(host: &mut dyn ClientHost) {
     }
 }
 
-pub fn outline(event: &mut EntityOutlineEvent<'_>) {
-    let c = lock(&CLIENT);
-    if c.outline
-        && event.kind == "minecraft:player"
-        && let Some(s) = c.shown.get(&event.entity_id)
+pub fn outline(camera: CameraType, event: &mut EntityOutlineEvent<'_>) {
+    if event.kind == "minecraft:player"
+        && let Some(color) = lock(&CLIENT).outline(camera, event.entity_id)
     {
-        *event.outline = Some(c.color(s));
+        *event.outline = Some(color);
     }
+}
+
+pub fn swim(id: u32, swimming: bool, partial: f32) -> f32 {
+    let mut c = lock(&CLIENT);
+    let [old, now] = *c.swim.entry(id).or_insert([f32::from(swimming); 2]);
+    old + partial * (now - old)
+}
+
+pub fn stance(id: u32, partial: f32) -> Option<(bool, f32)> {
+    let c = lock(&CLIENT);
+    if let Some(s) = c.shown.get(&id) {
+        return Some((s.by.is_some(), 0.));
+    }
+    c.rising
+        .get(&id)
+        .map(|&elapsed| (true, f32::from(elapsed) + partial))
 }
 
 // Rows of a seven-pixel heart, bottom up. Each span becomes one narrow box.
@@ -147,7 +203,7 @@ impl EntityRenderLayer for Marker {
         let Some(s) = c.shown.get(&entity.id) else {
             return Ok(());
         };
-        if c.marker == 2 {
+        if c.marker == 2 || (entity.id == c.me && c.first_person) {
             return Ok(());
         }
         let rgb = c.color(s);
@@ -179,111 +235,98 @@ impl EntityRenderLayer for Marker {
     }
 }
 
-const SHADE: u32 = 0xdc10151d;
-const WHITE: u32 = 0xffffffff;
-
 pub fn draw(host: &dyn ClientHost, d: &mut dyn DrawContext) {
     let c = lock(&CLIENT);
-    let [w, h] = d.size();
-    let x = w / 2.;
-    if !c.shown.is_empty()
-        && !c.shown.contains_key(&c.me)
-        && host.setting_bool("compass").unwrap_or(true)
-    {
-        crate::compass::draw(host, d, &c.shown, c.me, c.pulse, c.ticks, |s| c.color(s));
+    if c.shown.is_empty() {
+        return;
     }
+    let h = d.size()[1];
+    let caption = |d: &mut dyn DrawContext, text: Text, y, icon| {
+        if let Ok(text) = host.text_string(&text) {
+            hud::caption(d, &text, y, icon);
+        }
+    };
+    let icon = |s: &Status| {
+        let helping = s.by.is_some();
+        let flash = !helping && hud::flash(c.pulse, c.ticks, s.percent);
+        Some((c.color(s), helping, flash))
+    };
     if let Some(s) = c.shown.get(&c.me) {
-        let y = (h * 0.25).round();
-        let color = c.color(s) | 0xff000000;
-        d.fill([x - 111., y - 7., 222., 55.], 0xba10151d);
+        let y = (h * 0.22).round();
         let key = if s.by.is_some() {
             "being_revived"
         } else {
             "waiting"
         };
-        line(
-            host,
+        caption(
             d,
-            &message(key, vec![Text::literal(s.seconds.to_string())]),
+            message(key, vec![Text::literal(s.seconds.to_string())]),
             y,
-            WHITE,
+            icon(s),
         );
-        bar(d, [x - 76., y + 14., 152., 5.], fraction(s), color);
-        let (key, _) = host.mod_key(MOD_ID, "give_up").unwrap_or_default();
-        let button = match key.strip_prefix("key.keyboard.") {
-            Some(short) if short.len() == 1 => Text::literal(short.to_uppercase()),
-            _ => Text::translate(key, Vec::new()),
-        };
-        line(
-            host,
-            d,
-            &message("give_up", vec![button]),
-            y + 26.,
-            0xffd5dae0,
-        );
-        if c.giving > 0 {
-            bar(
-                d,
-                [x - 32., y + 39., 64., 2.],
-                c.giving as f32 / GIVE_UP as f32,
-                c.waiting | 0xff000000,
-            );
+        hud::bar(d, y + 13., 182., fraction(s), c.color(s));
+        if let Some((key, mods)) = host.mod_key(MOD_ID, "give_up") {
+            let button = hud::shortcut(key, mods.bits);
+            caption(d, message("give_up", vec![button]), y + 25., None);
         }
-    } else if let Some(s) = c.shown.values().find(|s| s.by == Some(c.me)) {
-        bar(
-            d,
-            [x - 32., h / 2. + 14., 64., 3.],
-            fraction(s),
-            c.helping | 0xff000000,
-        );
-    }
-}
-fn line(host: &dyn ClientHost, draw: &mut dyn DrawContext, text: &Text, y: f32, colour: u32) {
-    let Ok(text) = host.text_string(text) else {
+        if c.giving > 0 {
+            hud::bar(d, y + 38., 92., c.giving as f32 / GIVE_UP as f32, c.waiting);
+        }
         return;
-    };
-    let x = ((draw.size()[0] - draw.text_width(&text)) / 2.0).round();
-    draw.text(&text, [x, y.round()], colour, true);
+    }
+    if host.setting_bool("compass").unwrap_or(true) {
+        crate::compass::draw(host, d, &c.shown, c.me, c.pulse, c.ticks, |s| c.color(s));
+    }
+    let y = (h / 2.).floor() + 15.;
+    if let Some(s) = c.shown.values().find(|s| s.by == Some(c.me)) {
+        let percent = Text::literal(format!("{}%", s.progress));
+        caption(d, message("reviving", vec![percent]), y, icon(s));
+        hud::bar(d, y + 13., 92., fraction(s), c.helping);
+    } else if let Some(s) = c.target.and_then(|id| c.shown.get(&id)) {
+        if s.by.is_some() {
+            caption(
+                d,
+                message("being_revived", vec![Text::literal(s.seconds.to_string())]),
+                y,
+                icon(s),
+            );
+        } else if let Ok(Some(key)) = host.mapping("key.use") {
+            caption(d, message("help", vec![key.label]), y, icon(s));
+        }
+    }
 }
 
-fn bar(draw: &mut dyn DrawContext, [x, y, w, h]: [f32; 4], full: f32, colour: u32) {
-    draw.fill([x - 1.0, y - 1.0, w + 2.0, h + 2.0], SHADE);
-    draw.fill([x, y, w * full.clamp(0.0, 1.0), h], colour);
-}
-pub fn pose(event: &mut LivingModelPosedEvent<'_>) {
-    if !event.layer.starts_with("minecraft:player") {
-        return;
-    }
-    let c = lock(&CLIENT);
-    let Some(down) = c.shown.get(&event.entity.id) else {
-        return;
+#[test]
+fn first_person_keeps_the_countdown_but_only_outlines_others() {
+    let mut c = Client {
+        me: 1,
+        outline: true,
+        waiting: config::RED,
+        helping: config::GREEN,
+        ..Default::default()
     };
-    let seconds = event.entity.age / 20.0;
-    let slow = (seconds * 1.2 * std::f32::consts::TAU / 6.0 * 5.0).sin();
-    // up in the air and to the side, or on the friend's shoulder
-    let (raised, aside) = if down.by.is_some() {
-        (-110.0, -10.0)
-    } else {
-        (-172.0 + slow * 10.0, -12.0 - slow * 16.0)
-    };
-    // where the part hangs, and how it is turned: x, y, z in degrees
-    let parts: [(&str, [f32; 3], [f32; 3]); 5] = [
-        ("body", [0.0, 13.37, 8.34], [-44.0, 0.0, 0.0]),
-        ("right_arm", [-5.0, 14.81, 6.95], [raised, 0.0, aside]),
-        ("left_arm", [5.0, 14.81, 6.95], [-78.0, 0.0, 26.0]),
-        ("right_leg", [-1.9, 22.0, 0.0], [-90.0, 7.0, 0.0]),
-        ("left_leg", [1.9, 22.0, 0.0], [-90.0, -9.0, 0.0]),
-    ];
-    if let Some(mut head) = event.model.pose_by_name("head") {
-        (head.x, head.y, head.z) = (0.0, 13.37, 8.34);
-        let _ = event.model.set_pose_by_name("head", head);
-    }
-    for (name, at, turned) in parts {
-        let Some(mut pose) = event.model.pose_by_name(name) else {
-            continue;
+    for by in [None, Some(3)] {
+        let status = Status {
+            seconds: 52,
+            by,
+            ..Default::default()
         };
-        [pose.x, pose.y, pose.z] = at;
-        [pose.x_rot, pose.y_rot, pose.z_rot] = turned.map(f32::to_radians);
-        let _ = event.model.set_pose_by_name(name, pose);
+        c.update(HashMap::from([(1, status.clone()), (2, status)]));
+        assert_eq!(c.shown[&1].seconds, 52);
+        let color = if by.is_some() {
+            config::GREEN
+        } else {
+            config::RED
+        };
+        assert_eq!(c.outline(CameraType::FirstPerson, 1), None);
+        assert_eq!(c.outline(CameraType::ThirdPersonBack, 1), Some(color));
+        assert_eq!(c.outline(CameraType::FirstPerson, 2), Some(color));
     }
+    c.update(HashMap::new());
+    assert_eq!(c.outline(CameraType::FirstPerson, 2), None);
+    assert_eq!(c.rising.get(&2), Some(&0));
+    for _ in 0..crate::avatar::RISE {
+        c.update(HashMap::new());
+    }
+    assert!(c.rising.is_empty());
 }

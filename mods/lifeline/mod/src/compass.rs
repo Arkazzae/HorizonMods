@@ -1,6 +1,6 @@
 //! Match the 173-pixel, ±60° span of Horizon's locator bar. When XP or a
 //! mount takes its place, move the hearts up to keep the original bar readable.
-use crate::{distance, wire::Status};
+use crate::{distance, hud, wire::Status};
 use mod_api::{ClientHost, ContextualBar, DrawContext};
 use std::collections::HashMap;
 
@@ -76,55 +76,41 @@ pub fn draw(
     }
     let [width, height] = d.size();
     let center = (width / 2.).floor();
-    let locator = matches!(host.current_contextual_bar(), ContextualBar::Locator);
-    let y = height - if locator { 27. } else { 74. };
-    if !locator {
-        d.fill([center - 91., y - 1., 182., 3.], 0xac15171c);
-        for tick in -2..=2 {
-            let x = center + (tick as f32 * 43.25).floor();
-            d.fill(
-                [x, y - 2., 1., 5.],
-                if tick == 0 { 0xfff0f3f5 } else { 0xff888c95 },
-            );
-        }
-    }
+    let y = height - marker_height(host.current_contextual_bar());
     for pin in &pins {
         let (offset, edge) = position(pin.angle);
-        let x = center + offset;
-        let rgb = 0xff000000 | color(pin.status);
-        let period = if pin.status.percent <= 25 { 10 } else { 20 };
-        let flash = pulse && pin.status.by.is_none() && ticks % period < 4;
-        heart(d, x, y, rgb, flash);
-        if edge != 0 {
-            for i in -2i32..=2 {
-                let x = x + edge as f32 * (8. - i.abs() as f32);
-                d.fill([x - 1., y + i as f32, 3., 1.], 0xff14131b);
-                d.fill([x, y + i as f32, 1., 1.], rgb);
-            }
-        }
+        let helping = pin.status.by.is_some();
+        let flash = !helping && hud::flash(pulse, ticks, pin.status.percent);
+        hud::symbol(
+            d,
+            [center + offset, y],
+            color(pin.status),
+            helping,
+            flash,
+            edge,
+        );
     }
 }
 
-fn heart(d: &mut dyn DrawContext, x: f32, y: f32, rgb: u32, flash: bool) {
-    let outline = if flash { 0xfffcece5 } else { 0xff211820 };
-    for (row, width) in [9., 9., 9., 7., 5., 3., 1.].into_iter().enumerate() {
-        let left = x - (width - 1.) / 2.;
-        d.fill([left, y - 2. + row as f32, width, 1.], outline);
-        if width > 2. {
-            d.fill([left + 1., y - 2. + row as f32, width - 2., 1.], rgb);
-        }
+// Use the game's locator while present. Otherwise draw only the markers,
+// above the level, jump charge and health rows.
+fn marker_height(bar: ContextualBar) -> f32 {
+    match bar {
+        ContextualBar::Locator | ContextualBar::Empty => 27.,
+        _ => 74.,
     }
-    for side in [-3., 1.] {
-        d.fill([x + side, y - 3., 3., 1.], outline);
-        d.fill([x + side + 1., y - 2., 1., 1.], rgb);
-    }
-    d.fill([x, y - 2., 1., 1.], outline);
-    d.fill([x - 2., y - 1., 1., 1.], 0xffffffff);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn markers_clear_the_xp_level_and_mount_bar() {
+        assert_eq!(marker_height(ContextualBar::Locator), 27.);
+        for bar in [ContextualBar::Experience, ContextualBar::JumpableVehicle] {
+            assert!(marker_height(bar) - 4. > 49.);
+        }
+    }
     #[test]
     fn aligns_with_the_locator_bar_and_wraps_at_north() {
         let here = [0.; 3];

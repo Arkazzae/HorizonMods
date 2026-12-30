@@ -1,4 +1,6 @@
 mod achievements;
+mod avatar;
+pub mod back_slot;
 mod body;
 mod client;
 mod client_config;
@@ -6,6 +8,7 @@ mod compass;
 mod config;
 mod decay;
 mod downed;
+mod hud;
 mod nbt;
 mod pose;
 mod render;
@@ -41,7 +44,6 @@ impl Hooks for Lifeline {
         for spec in config::settings() {
             let _ = r.register_setting(spec);
         }
-        // Trailbound's backpack has the same key and rests while a player is down.
         // K also switches Horizon's shader pack.
         r.register_key_mapping(
             KeyRegistration::new("give_up", "key.keyboard.u")
@@ -118,11 +120,24 @@ impl Hooks for Lifeline {
         downed::armor_hurt(event)
     }
     fn living_drops(&self, host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Flow {
+        back_slot::drop_equipped(host, event);
         body::drops(host, event);
         Flow::Continue
     }
-    fn entity_size(&self, _: &dyn Host, event: &mut EntitySizeEvent<'_>) {
-        downed::size(event);
+    fn entity_size(&self, host: &dyn Host, event: &mut EntitySizeEvent<'_>) {
+        downed::size(host, event);
+    }
+    fn can_swim_in_fluid(&self, context: &dyn LoopContext, event: &mut CanSwimInFluidEvent<'_>) {
+        // A swim tips the entire model before the rescue pose is applied.
+        if event.can_swim
+            && match context.side() {
+                LoopSide::Server => downed::lying(event.entity),
+                LoopSide::Client => client::down(event.entity),
+                _ => false,
+            }
+        {
+            event.can_swim = false;
+        }
     }
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
         if event.kind == body::BODY || blocked(host) {
@@ -240,8 +255,11 @@ impl Hooks for Lifeline {
             client::draw(host, event.draw);
         }
     }
-    fn living_model_posed(&self, _: &dyn LoopContext, event: &mut LivingModelPosedEvent<'_>) {
-        client::pose(event);
+    fn set_player_pose(&self, host: &dyn ClientHost, event: &mut SetPlayerPoseEvent<'_>) {
+        avatar::pose(host, event);
+    }
+    fn client_level_load(&self, _: &mut dyn ClientHost, _: &mut ClientLevelLoadEvent<'_>) {
+        client::clear();
     }
     fn movement_input(&self, _: &dyn ClientHost, event: &mut MovementInputEvent) {
         if client::waiting() {
@@ -255,8 +273,8 @@ impl Hooks for Lifeline {
             event.visible = false;
         }
     }
-    fn entity_outline(&self, _: &dyn ClientHost, event: &mut EntityOutlineEvent<'_>) {
-        client::outline(event);
+    fn entity_outline(&self, h: &dyn ClientHost, event: &mut EntityOutlineEvent<'_>) {
+        client::outline(h.camera_type(), event);
     }
     fn interaction_key_mapping_triggered(
         &self,

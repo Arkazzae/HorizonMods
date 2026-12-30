@@ -20,7 +20,7 @@ Lifeline runs on its own. Install it on **the host and every player's client** f
 
 A lethal hit gives you **60 seconds** to crawl to safety and wait for help. Leaving and rejoining preserves the remaining time. Void damage, world border damage and forced kills such as `/kill` skip the rescue window.
 
-Look for a red heart at the bottom of the screen. Arrows at the edges tell you which way to turn. The heart pulses faster in the last quarter of the countdown and turns green when someone starts helping. If XP or mount charge takes over the locator bar, the heart moves to a separate strip. You can see outlines through walls for downed players your client tracks in the same dimension.
+Look for a red heart at the bottom of the screen. Arrows at the edges tell you which way to turn. The heart pulses faster in the last quarter of the countdown. A green cross replaces it when someone starts helping. If XP or mount charge takes over the locator bar, only the markers move above the status rows. You can see outlines through walls for downed players your client tracks in the same dimension. Your own outline stays hidden in first person.
 
 Get within **3.5 blocks** with a clear line of sight. Only one player can help at a time. The countdown pauses while you help. Releasing **Use**, taking damage, moving out of reach or losing sight resets your progress.
 
@@ -44,7 +44,7 @@ These times follow the world clock, even while the chunk is unloaded. Digging le
 
 The pose depends on the cause of death and the surroundings. A fall leaves the body sprawled, freezing curls it up and drowning leaves the arms drifting. Fire leaves one arm reaching forward. Magic can leave the player kneeling. You may also find them on their back or seated against a wall.
 
-A body holds **54 stacks** with their item components intact. Extra stacks drop normally. Lifeline respects `keep_inventory` and leaves XP and other mods' private inventories alone.
+A body holds **54 stacks** with their item components intact. Extra stacks drop normally. Your equipped [Trailbound](../trailbound) pack and its contents, or your [Toys & Gadgets](../toysandgadgets) glider, follow the rest of your equipment. With `keep_inventory` enabled, they stay on your back. Lifeline leaves XP alone.
 
 [Essentials](../essentials) blocks inventory restores until all your bodies are
 empty, even in unloaded chunks and after a restart. Lifeline keeps one empty

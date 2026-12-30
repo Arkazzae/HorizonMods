@@ -10,6 +10,8 @@
   "message.lifeline.dig": "Użyj łopaty, żeby odkopać szczątki.",
   "message.lifeline.waiting": "Czekasz na pomoc · %s s",
   "message.lifeline.being_revived": "Ktoś Cię podnosi · %s s",
+  "message.lifeline.help": "Przytrzymaj %s, by podnieść",
+  "message.lifeline.reviving": "Podnoszenie · %s",
   "message.lifeline.give_up": "Przytrzymaj %s przez 2 s, żeby się poddać",
   "setting.lifeline.compass": "Serca na pasku lokalizatora",
   "setting.lifeline.marker": "Znacznik nad graczem",
