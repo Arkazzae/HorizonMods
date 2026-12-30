@@ -28,6 +28,17 @@ bindings = [
 ]
 
 [[native.mixin]]
+id = "approaching_terrain"
+target = "horizon_client::game::fov::Game<'_>::lod_aim"
+kind = "RETURN"
+helper = "src/native/approach.rs"
+bindings = [
+  { name = "aim", ty = "Option<horizon_client::lod::ZoomAim>", value = "$value" },
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+  { name = "camera", ty = "[f64; 3]", value = "camera" },
+]
+
+[[native.mixin]]
 id = "lamp_shapes_poll"
 target = "horizon_client::game::native_shaders::Game<'_>::poll_native_shader_pack"
 kind = "MODIFY_ARG"

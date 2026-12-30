@@ -73,6 +73,20 @@ pub(crate) fn specialize(
         return 0;
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
+        // The near radius now controls contact shade and history as well.
+        ("skyreach", 0x711d28f5eeb1615b) => (
+            0x503bb590afcdb9de,
+            SKYREACH_STORM_MIST,
+            None,
+            0x5efb5f70b4e78cfe,
+        ),
+        // Grass height follows the native near radius before the wind pass.
+        ("skyreach", 0x2e57c8d0515f850f) => (
+            0x4b54afc4d251dee3,
+            SKYREACH_STORM_MIST,
+            None,
+            0x5efb5f70b4e78cfe,
+        ),
         // Moving precipitation runs after the temporal pass. Only the
         // existing fog taps in Compose are eligible for unrolling.
         ("skyreach", 0x875f8204ca6619da) => (
@@ -145,7 +159,12 @@ pub(crate) fn specialize(
             }
         }
         if id == "skyreach" {
-            count += edit(files, "post/steady.wgsl", 0x275acb1c9d0e9973, history);
+            for rev in [0x41b902a34a0c16a0, 0xc2a492736e726c34, 0x275acb1c9d0e9973] {
+                if edit(files, "post/steady.wgsl", rev, history) == 1 {
+                    count += 1;
+                    break;
+                }
+            }
         }
         count += edit(files, "vertex.wgsl", vertex, weather);
         let fog = if mist == SKYREACH_MIST || mist == SKYREACH_STORM_MIST {

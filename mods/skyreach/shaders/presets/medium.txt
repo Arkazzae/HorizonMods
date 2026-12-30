@@ -1,5 +1,5 @@
 shadow_resolution=1
-shadow_distance=2
+shadow_distance=3
 shadow_softness=1
 entity_shadows=1
 nooks=1

@@ -1,8 +1,60 @@
 // Terrain: warm lamps against cold ambient light, soft snow, ice, crystals, plants, string lights and syrup. Water is in
 // water.wgsl.
 
+override nooks: bool = true;
+
 fn world(position: vec3<f32>) -> vec3<f32> {
     return position + frame.camera_position;
+}
+
+// Far tiles keep the block sprite and biome dye, but many pixels cover
+// several blocks of one mip colour. Restore variation on scales the eye
+// can still resolve. Use the same coordinates on both sides of a tile join.
+fn landscape(input: MaterialInput, id: u32, distance: f32, albedo: vec3<f32>) -> vec3<f32> {
+    let leaves = id == M_LEAVES;
+    let meadow = (input.tags & 16u) != 0u;
+    let earth = (input.tags & 32u) != 0u;
+    let snow = id == M_SNOW;
+    if !(leaves || meadow || earth || snow || id == M_SAND) || input.emission > 0.0 { return albedo; }
+    let sunlit = smoothstep(0.28, 0.94, input.light.y) * climate[C_TOP].w;
+    let weight = smoothstep(32.0, 130.0, distance) * sunlit;
+    if weight <= 0.0 { return albedo; }
+    let p = world(input.position);
+    // Sample a region across multiple ridges, then follow individual
+    // crowns and ledges. Fade the smaller pattern before it aliases.
+    let region = snow_noise(p.xz / 768.0).rg - 0.5;
+    let patch_at = vec2<f32>(0.8 * p.x + 0.6 * p.z, 0.8 * p.z - 0.6 * p.x)
+        + vec2<f32>(0.38, -0.51) * p.y;
+    let detail = snow_noise(patch_at / 164.0).gb - 0.5;
+    let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y));
+    // The local grain fills in as a block starts to span several pixels.
+    // It dies away before the coarser stands of trees and soil patches.
+    let fine = (detail.x + 0.55 * detail.y) * (1.0 - smoothstep(0.68, 2.1, pixel));
+    var grain = 0.0;
+    if pixel < 0.46 {
+        let small = snow_noise(patch_at / 54.0).rb - 0.5;
+        grain = (small.x + 0.45 * small.y) * (1.0 - smoothstep(0.12, 0.46, pixel));
+    }
+    let variation = 0.27 * region.x + 0.19 * region.y + 0.35 * fine + 0.22 * grain;
+    var paint = vec3<f32>(1.0 + 0.55 * variation);
+    if leaves || meadow {
+        // Drier grass catches a warmer light. Crowns have denser shade
+        // along their flanks, where far tiles lack vertex occlusion.
+        let dry = region.y + 0.48 * fine;
+        paint = (1.0 + variation) * (vec3<f32>(1.0) + vec3<f32>(0.28, -0.025, -0.19) * dry);
+        if leaves {
+            let top = saturate(input.normal.y);
+            paint *= mix(0.74, 1.0, top) * (0.92 + 0.23 * fine);
+        } else if id == 0u && input.normal.y > 0.9 {
+            // Replace the small shadows lost with the blades. Use the same
+            // ground pattern before and after the full section arrives.
+            let tuft = smoothstep(0.06, 0.44, grain + 0.22 * fine);
+            paint *= 1.0 - detail_blend(input.position) * (0.055 + 0.32 * tuft);
+        }
+    } else if snow {
+        paint = vec3<f32>(1.0) + vec3<f32>(0.32, 0.27, 0.19) * variation;
+    }
+    return albedo * mix(vec3<f32>(1.0), paint, weight);
 }
 
 // Which texels of a glowing block shine, 0-1. A map in the resources says it exactly, otherwise bright texels do.
@@ -326,7 +378,13 @@ fn material(raw: MaterialInput) -> Surface {
     // strongest dyed channel made every sunlit leaf equally bright.
     // Bank vertices use the colour bytes for geometry and light.
     let tint = select(input.tint.rgb, vec3<f32>(1.0), bank);
-    let occlusion = select(input.ao, 1.0, bank);
+    // Both meshes get the same depth-based contact shade, but only full
+    // sections have corner AO. Let it build up inside the transition ring
+    // instead of darkening an entire hillside as a chunk arrives.
+    let terrain = id == M_SNOW || id == M_LEAVES || sand || (input.tags & 48u) != 0u;
+    let open = smoothstep(0.35, 0.9, input.light.y);
+    let transition = select(0.0, detail_blend(input.position) * open, terrain && nooks);
+    let occlusion = select(mix(input.ao, 1.0, transition), 1.0, bank);
     var albedo = texel.rgb * tint;
     if id == M_LEAVES || id == M_PLANT || (id == 0u && tint.g > max(tint.r, tint.b)) {
         // Foliage kept its strongest greens at midnight. Let the dye lose
@@ -337,6 +395,7 @@ fn material(raw: MaterialInput) -> Surface {
     }
 
     let distance = length(input.position);
+    albedo = landscape(input, id, distance, albedo);
     let view = -input.position / max(distance, 1e-3);
     var alpha = texel.a;
     // Camera exposure changes as the player walks indoors. Snow belongs to the surface.

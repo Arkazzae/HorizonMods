@@ -118,14 +118,26 @@ fn post(input: PostInput) -> vec4<f32> {
     }
 
     let old = squeezed(remembered(old_uv));
-    let held = clamp(old, mean - spread * 1.25, mean + spread * 1.25);
+    let speed = length(moved * frame.resolution);
+    // When a coarse cell resolves into individual blocks, a uniform patch
+    // can change tint all at once. Allow a short transition on the same
+    // surface only. One stored log-depth bin spans roughly two percent.
+    let drift = max(abs(near_now - near_then), abs(far_now - far_then)) / max(near_now, 1.0);
+    let stable = flatness * (1.0 - smoothstep(0.012, 0.035, drift))
+        * (1.0 - smoothstep(1.0, 7.0, speed));
+    // Small render distances put the actual mesh handoff much closer
+    // than 135 blocks. Keep disocclusions and silhouettes rejected above.
+    let seam = detail_blend(position) * smoothstep(30.0, 60.0, distance_now);
+    let distant = max(seam, smoothstep(60.0, 135.0, distance_now)) * (1.0 - smoothstep(2200.0, 2700.0, distance_now));
+    let slack = 0.045 * distant * stable * (1.0 - smoothstep(0.075, 0.16, length(old - mean)));
+    let window = spread * 1.25 + vec3<f32>(slack);
+    let held = clamp(old, mean - window, mean + window);
     let ages = kept_age(textureGather(3, steady_previous, linear_sampler, old_uv));
     var age = min(min(ages.x, ages.y), min(ages.z, ages.w));
     // Old colours that don't fit any more make the place young again.
     let misfit = abs(old - held);
     age = min(age, mix(OLDEST, 1.0, smoothstep(0.04, 0.16, max(misfit.r, max(misfit.g, misfit.b)))));
     // The faster the picture moves, the less of the old one is worth keeping.
-    let speed = length(moved * frame.resolution);
     var fresh = max(mix(0.07, 0.16, saturate(speed / 24.0)), select(1.0 / (age + 2.0), 0.0, age > OLDEST - 0.5));
     // The sea moves by itself, and nothing tells how far. A long memory would smooth its ripples away.
     if frame.min_y < -1000 && abs(position.y + frame.camera_position.y - SEA_LEVEL + 0.1) < 0.6 { fresh = max(fresh, 0.22); }

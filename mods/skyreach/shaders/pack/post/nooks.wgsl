@@ -33,11 +33,35 @@ fn post(input: PostInput) -> vec4<f32> {
     let at = (floor(input.uv * frame.resolution - 0.25) + 0.5) / frame.resolution;
     let here = place_at(at);
     let distance = length(here);
-    if distance > 90.0 { return vec4<f32>(1.0); }
+    // Compose attenuates contact shade with the air along the view ray.
+    // Fade the last traces out where the terrain itself blends into sky.
+    let extent = max(length(here.xz), abs(here.y));
+    let end = max(frame.fog_render.y, 1.0);
+    let edge = smoothstep(0.78, 1.0, extent / end) * step(1.0, frame.fog_render.y);
+    let haze = smoothstep(1.55, 2.15, distance * climate[C_FOG].w * fog_scale);
+    let visible = climate[C_SURFACE].x * (1.0 - max(edge, haze));
+    if visible <= 0.0 { return vec4<f32>(1.0); }
     let water = distance < 62.0 && water_face(at);
     let px = 1.0 / frame.resolution;
-    let normal = normalize(cross(step_along(here, at, vec2<f32>(0.0, px.y)), step_along(here, at, vec2<f32>(px.x, 0.0))));
-    let reach = clamp(AROUND * 0.5 * frame.projection[1][1] / distance, 6.0 * px.y, 0.22);
+    // Distant tiles lack corner light. Gradually widen the same nine taps
+    // from a block corner to the foot of a tree and then a fold in a hill.
+    let distant = smoothstep(48.0, 144.0, distance);
+    let radius = mix(AROUND, clamp(distance * 0.016, AROUND, 16.0), distant);
+    let size = radius / AROUND;
+    let dx = step_along(here, at, vec2<f32>(px.x, 0.0));
+    let dy = step_along(here, at, vec2<f32>(0.0, px.y));
+    // Even the shorter step may cross a silhouette or an isolated leaf.
+    // Avoid projecting its normal onto a different ridge behind it.
+    let jump = max(dot(dx, dx), dot(dy, dy)) / (radius * radius);
+    let stable = 1.0 - distant * smoothstep(0.36, 1.44, jump);
+    if stable <= 0.0 { return vec4<f32>(1.0); }
+    let face = cross(dy, dx);
+    let normal = face * inverseSqrt(max(dot(face, face), 1e-20));
+    let reach = clamp(radius * 0.5 * frame.projection[1][1] / max(distance, 0.001), 6.0 * px.y, 0.22);
+    let bias = mix(0.015 + distance * 0.0015, radius * 0.045, distant);
+    // Outside the detailed shadow map a neighbour on the sunward side
+    // blocks more incident light. Under cloud cover the response is softer.
+    let sun = distant * smoothstep(0.12, 0.95, luma(climate[C_LIGHT].rgb));
     let turn = moving_noise(input.pixel) * 2.0 * PI;
     var hidden = 0.0;
     for (var i = 0; i < 9; i += 1) {
@@ -45,12 +69,16 @@ fn post(input: PostInput) -> vec4<f32> {
         let r = (f32(i) + 0.6) / 9.0 * reach;
         let uv = at + vec2<f32>(cos(angle) * frame.resolution.y / frame.resolution.x, sin(angle)) * r;
         if any(uv <= vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0)) { continue; }
-        let v = place_at(uv) - here;
+        // Measure offsets in units of the growing footprint. This keeps
+        // the falloff and the maximum contribution of one tap bounded.
+        let v = (place_at(uv) - here) / size;
         let far = dot(v, v);
-        let above = dot(v, normal) - 0.015 - distance * 0.0015;
-        if above <= 0.0 || (water && water_face(uv)) { continue; }
-        hidden += above / (far + 0.06) * smoothstep(AROUND * AROUND * 3.0, AROUND * AROUND * 0.4, far);
+        let above = dot(v, normal) - bias / size;
+        if above <= 0.0 || far >= AROUND * AROUND * 3.0 || (water && water_face(uv)) { continue; }
+        let toward = dot(v, climate[C_LIGHT_FROM].xyz) * inverseSqrt(max(far, 1e-6));
+        let weight = 1.0 + 0.75 * sun * smoothstep(0.45, 0.95, toward);
+        hidden += weight * above / (far + 0.06) * (1.0 - smoothstep(AROUND * AROUND * 0.4, AROUND * AROUND * 3.0, far));
     }
-    let open = saturate(1.0 - hidden / 9.0 * 1.6);
-    return vec4<f32>(vec3<f32>(mix(1.0, open, smoothstep(90.0, 50.0, distance) * climate[C_SURFACE].x)), 1.0);
+    let shade = min(hidden / 9.0 * 1.6, 1.0 - 0.38 * distant);
+    return vec4<f32>(vec3<f32>(1.0 - shade * visible * stable), 1.0);
 }

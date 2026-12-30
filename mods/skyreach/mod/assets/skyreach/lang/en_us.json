@@ -1,3 +1,8 @@
 {
-  "setting.skyreach.distant_land": "Adaptive distant terrain"
+  "setting.skyreach.distant_land": "Adaptive distant terrain",
+  "setting.skyreach.travel_detail": "Terrain detail ahead",
+  "setting.skyreach.travel_detail.tip": "Loads finer terrain ahead. Starting or turning can visibly rebuild tiles. Requires Full far detail and zoom detail.",
+  "setting.skyreach.experimental": "Experimental",
+  "setting.skyreach.smooth_snow": "Smooth snow banks",
+  "setting.skyreach.smooth_snow.tip": "Adds rounded slopes between snow layers. May leave gaps or seams. Snowfall and collisions stay unchanged."
 }

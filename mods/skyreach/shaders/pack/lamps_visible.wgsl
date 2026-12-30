@@ -10,7 +10,7 @@ fn occupancy(block: GridBlock) -> u32 {
     let id = block.material;
     let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_LEAVES || id == M_PLANT ||
         id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PRISM || id == M_DROP || id == M_PLANT_TOP || id == M_VINE_STILL ||
-        id == M_LANTERN || id == M_SOUL_LANTERN ||
+        id == M_GRASS || id == M_GRASS_TOP || id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT ||
         id == M_SLIGHT || small_emitter(id) || id == M_GLOW_HANGING || id == M_SHAFT || id == M_SHAFT_FLASH;
     return select(255u, 0u, clear);

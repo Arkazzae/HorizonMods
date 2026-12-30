@@ -31,6 +31,16 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         return input.position - vec3<f32>(0.0, fall, 0.0);
     }
     var position = input.position;
+    // At the full-detail boundary, transfer the grass canopy into the
+    // ground colour. Both halves of a tall plant meet at height one.
+    let grass = input.material == M_GRASS || input.material == M_GRASS_TOP;
+    let top = input.material == M_PLANT_TOP || input.material == M_GRASS_TOP;
+    let height = 1.0 - saturate(input.uv.y) + select(0.0, 1.0, top);
+    var growth = 1.0;
+    if grass {
+        growth = 1.0 - detail_blend(input.position);
+        position.y -= height * (1.0 - growth);
+    }
     if input.fluid != 0u { position = fluid_corner(position); }
     if !waving { return position; }
     let p = position + frame.camera_position;
@@ -67,10 +77,10 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let rise = water_rise(p.xz, h, abs(p.y - SEA_LEVEL - 0.3) < 0.48);
         return input.position + vec3<f32>(0.0, rise * smoothstep(120.0, 70.0, away), 0.0);
     }
-    let rooted = id == M_PLANT || id == M_PLANT_TOP || id == M_GLOW_PLANT;
+    let rooted = grass || id == M_PLANT || id == M_PLANT_TOP || id == M_GLOW_PLANT;
     let whole = id == M_LEAVES || id == M_GLOW_HANGING;
     let away = length(input.position);
-    if (!rooted && !whole) || away > 132.0 { return input.position; }
+    if (!rooted && !whole) || away > 132.0 { return position; }
 
     let outside = smoothstep(0.4, 1.0, input.light.y);
     // How much of the wind gets here. A plant has one light for all its corners. Faces of leaves that share a corner may
@@ -88,7 +98,6 @@ fn vertex(input: VertexInput) -> vec3<f32> {
     let push = vec3<f32>(wind.x, -0.15, wind.y) * (bent * 0.13 + flutter * 0.022) + tremble * 0.030;
     // A plant is rooted: the lower edge of its picture stays put, and the upper half of a tall one goes on from where the
     // lower one ends. Leaves and hanging vines move whole, but little.
-    let height = 1.0 - saturate(input.uv.y) + select(0.0, 1.0, id == M_PLANT_TOP);
-    let share = select(height, 0.68, whole);
-    return input.position + push * force * share * (1.0 - smoothstep(78.0, 132.0, away));
+    let share = select(height * growth, 0.68, whole);
+    return position + push * force * share * (1.0 - smoothstep(78.0, 132.0, away));
 }

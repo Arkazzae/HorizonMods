@@ -10,7 +10,7 @@ mod snow;
 pub mod strike;
 
 pub use shape::{Silhouette, shape_word};
-pub use snow::take_bank_updates;
+pub use snow::{take_bank_rebuild, take_bank_updates};
 
 use mod_api::{
     ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks,
@@ -33,6 +33,10 @@ pub fn distance(slider: u32, offer: Option<u32>) -> u32 {
     sight().distance(slider, offer)
 }
 
+pub fn approach([x, _, z]: [f64; 3], chunks: u32, near: u32, reduced: bool) -> Option<f32> {
+    sight().approach([x, z], chunks, near, reduced)
+}
+
 /// Where a sun prism stands that the noon sun can reach.
 fn rainbow(host: &dyn ClientHost, level: LevelRef) -> f32 {
     let Some(eye) = host
@@ -53,11 +57,19 @@ fn rainbow(host: &dyn ClientHost, level: LevelRef) -> f32 {
 }
 
 fn settings() -> Vec<SettingSpec> {
-    vec![SettingSpec::toggle(
-        "distant_land",
-        "setting.skyreach.distant_land",
-        true,
-    )]
+    vec![
+        SettingSpec::toggle("distant_land", "setting.skyreach.distant_land", true),
+        // Earlier builds wrote travel_detail=true to every client.toml.
+        // Only an explicit opt-in should enable the moving refinement cone.
+        SettingSpec::toggle(
+            "experimental_travel_detail",
+            "setting.skyreach.travel_detail",
+            false,
+        )
+        .tooltip("setting.skyreach.travel_detail.tip"),
+        SettingSpec::toggle("smooth_snow", "setting.skyreach.smooth_snow", false)
+            .tooltip("setting.skyreach.smooth_snow.tip"),
+    ]
 }
 
 #[mod_api::horizon_mod]
@@ -67,6 +79,11 @@ impl Hooks for Skyreach {
         for spec in settings() {
             let _ = registrar.register_setting(spec);
         }
+        let _ = registrar.categorize_setting("smooth_snow", "setting.skyreach.experimental");
+        let _ = registrar.categorize_setting(
+            "experimental_travel_detail",
+            "setting.skyreach.experimental",
+        );
         companions::register(registrar, cx, "skyreach");
     }
 
@@ -128,19 +145,23 @@ impl Hooks for Skyreach {
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         smoke::tick(host);
         client_config::init(host, "skyreach", settings);
+        snow::set_smooth(host.setting_bool("smooth_snow").unwrap_or(false));
         companions::tick(host, "skyreach");
         let session = host.client_session();
-        if host.setting_bool("distant_land").unwrap_or(true)
-            && let Some(level) = session.client_level()
+        if let Some(level) = session.client_level()
             && let Some(id) = level.dimension().id(host)
         {
+            let adaptive = host.setting_bool("distant_land").unwrap_or(true);
             let weather = level.weather(host).filter(|_| {
                 id == "minecraft:overworld"
                     || level.dimension_type(host).is_none_or(|ty| {
                         ty.skybox == "overworld" && ty.has_skylight && !ty.has_ceiling
                     })
             });
-            sight().step(&id, weather);
+            let travel = host
+                .setting_bool("experimental_travel_detail")
+                .unwrap_or(false);
+            sight().update(&id, weather, adaptive, travel);
         } else {
             *sight() = lod::Sight::default();
         }
@@ -159,6 +180,7 @@ impl Hooks for Skyreach {
         if id == "minecraft:overworld" {
             event.params[7][1] = rainbow(host, level);
             strike::send(event.params);
+            sight().send_radius(&mut event.params[7][2]);
             return;
         }
         strike::forget();

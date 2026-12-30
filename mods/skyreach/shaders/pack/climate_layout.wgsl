@@ -66,7 +66,7 @@ const LAMPS: u32 = 24u;
 // The client removed just this strike from the vanilla mesh list. A
 // standalone pack still lights vanilla bolts without drawing a second one.
 fn replaced_strike() -> bool {
-    return frame.dimension == 0 && frame.mods[7].z == -64012.0;
+    return frame.dimension == 0 && frame.mods[7].z <= -64012.0 && frame.mods[7].z >= -64140.0;
 }
 
 // Both mapped weather and a thunderhead can hang below the base.

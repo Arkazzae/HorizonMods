@@ -7,11 +7,16 @@ include!("../../mods/skyreach/mod/src/native/bank_sections.rs");
 include!("../../mods/weatherfront/mod/src/native/snow_sections.rs");
 
 thread_local! {
+    static REBUILD: Cell<bool> = const { Cell::new(false) };
     static BANKS: Cell<Vec<[i32; 3]>> = const { Cell::new(Vec::new()) };
     static COVER: Cell<Vec<[i32; 3]>> = const { Cell::new(Vec::new()) };
 }
 
 mod skyreach {
+    pub fn take_bank_rebuild() -> bool {
+        super::REBUILD.take()
+    }
+
     pub fn take_bank_updates() -> Vec<[i32; 3]> {
         super::BANKS.take()
     }
@@ -50,6 +55,30 @@ impl World {
     fn sections(&self) -> usize {
         24
     }
+}
+
+#[test]
+fn toggling_smooth_snow_replaces_existing_meshes_once_the_renderer_is_ready() {
+    let mut game = Game {
+        renderer: None,
+        world: &mut World::default(),
+    };
+    game.world.chunks.insert((-3, 5), Chunk(-64));
+    game.world.chunks.insert((0, -2), Chunk(0));
+    REBUILD.set(true);
+    bank_sections(&mut game);
+    assert!(game.world.dirty_sections.is_empty());
+    game.renderer = Some(());
+    bank_sections(&mut game);
+    assert_eq!(game.world.dirty_sections.len(), 48);
+    for (x, z) in [(-3, 5), (0, -2)] {
+        for y in 0..24 {
+            assert!(game.world.dirty_sections.contains(&(x, y, z)));
+        }
+    }
+    game.world.dirty_sections.clear();
+    bank_sections(&mut game);
+    assert!(game.world.dirty_sections.is_empty());
 }
 
 #[test]

@@ -220,7 +220,7 @@ jitter = "temporal"
 
 [shadow]
 resolution = 2048
-distance = 96.0
+distance = 128.0
 option = "shadows"
 resolution_option = "shadow_resolution"
 distance_option = "shadow_distance"
@@ -582,7 +582,7 @@ name = "Shadow distance"
 description = "How far shadows reach, in blocks. / Zasięg cieni w blokach."
 type = "choice"
 values = ["48", "64", "96", "128", "192"]
-default = "96"
+default = "128"
 
 [[options]]
 id = "shadow_softness"
@@ -902,8 +902,16 @@ id = 17
 sprites = ["block/glow_lichen"]
 
 [[materials]]
+id = 84
+sprites = ["block/short_grass", "block/tall_grass_bottom"]
+
+[[materials]]
+id = 85
+sprites = ["block/tall_grass_top"]
+
+[[materials]]
 id = 18
-sprites = ["block/tall_grass_top", "block/large_fern_top", "block/tall_seagrass_top"]
+sprites = ["block/large_fern_top", "block/tall_seagrass_top"]
 
 [[materials]]
 id = 19
@@ -925,7 +933,7 @@ sprites = ["block/*_leaves", "block/*vine*", "block/*kelp*"]
 # Door halves share the _bottom suffix with tall plants. Only plant stems bend.
 [[materials]]
 id = 8
-sprites = ["deepwild:block/ice_fern", "deepwild:block/frost_flower", "deepwild:block/frost_moss", "block/*fern*", "block/short_grass", "block/tall_grass_*", "block/*seagrass*", "block/*_sapling", "block/*_tulip", "block/*bush*", "block/*orchid", "block/allium", "block/*daisy", "block/azure_bluet", "block/*poppy", "block/dandelion", "block/cornflower", "block/lily_of_the_valley", "block/*orchid_*", "block/*mushroom", "block/oxeye_daisy", "block/*roots", "block/*crop*", "block/*wheat*", "block/lilac_bottom", "block/peony_bottom", "block/sunflower_bottom", "block/small_dripleaf_stem_bottom", "block/sugar_cane", "block/*_flower"]
+sprites = ["deepwild:block/ice_fern", "deepwild:block/frost_flower", "deepwild:block/frost_moss", "block/*fern*", "block/*seagrass*", "block/*_sapling", "block/*_tulip", "block/*bush*", "block/*orchid", "block/allium", "block/*daisy", "block/azure_bluet", "block/*poppy", "block/dandelion", "block/cornflower", "block/lily_of_the_valley", "block/*orchid_*", "block/*mushroom", "block/oxeye_daisy", "block/*roots", "block/*crop*", "block/*wheat*", "block/lilac_bottom", "block/peony_bottom", "block/sunflower_bottom", "block/small_dripleaf_stem_bottom", "block/sugar_cane", "block/*_flower"]
 
 # Keep the flame colour independent of which part of the sprite is visible.
 [[tags]]
@@ -943,6 +951,14 @@ sprites = ["block/redstone_torch"]
 [[tags]]
 id = "powder"
 sprites = ["block/powder_snow"]
+
+[[tags]]
+id = "meadow"
+sprites = ["block/grass_block_top", "block/grass_block_side_overlay", "block/moss_block", "block/short_grass", "block/tall_grass_*"]
+
+[[tags]]
+id = "earth"
+sprites = ["block/dirt", "block/coarse_dirt", "block/grass_block_side", "block/podzol_*", "block/gravel", "block/stone", "block/andesite", "block/tuff"]
 
 [[materials]]
 id = 55

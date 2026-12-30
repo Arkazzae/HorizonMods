@@ -59,6 +59,18 @@ const M_DROP: u32 = 80u;
 const M_SLIGHT: u32 = 81u;
 const M_GLOWCAP: u32 = 82u;
 const M_CHANTERELLE: u32 = 83u;
+const M_GRASS: u32 = 84u;
+const M_GRASS_TOP: u32 = 85u;
+
+// The native client sends the near radius separately from the fog range.
+// The sign is reserved for a lightning stroke. Keep the whole model and
+// its vertex shading when the server's full chunk radius is unknown.
+fn detail_blend(position: vec3<f32>) -> f32 {
+    let chunks = abs(frame.mods[7].z) - 64012.0;
+    if frame.dimension != 0 || chunks <= 0.0 || chunks > 128.0 { return 0.0; }
+    let edge = chunks * 16.0;
+    return smoothstep(0.52 * edge, 0.96 * edge, length(position.xz));
+}
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
@@ -116,7 +128,7 @@ fn looks_like(material: u32) -> u32 {
         case M_ECHO_ICE, M_ICE_LAMP: { return M_ICE; }
         case M_ICICLE, M_ICE_CRYSTAL, M_PRISM, M_DROP: { return M_CRYSTAL; }
         case M_GLOW_HANGING, M_GLOW_STILL: { return M_GLOW_PLANT; }
-        case M_PLANT_TOP: { return M_PLANT; }
+        case M_PLANT_TOP, M_GRASS, M_GRASS_TOP: { return M_PLANT; }
         case M_GLOWCAP, M_CHANTERELLE: { return 0u; }
         case M_VINE_STILL: { return M_LEAVES; }
         case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH, M_RED_TORCH: { return M_LAMP; }

@@ -1,3 +1,8 @@
 {
-  "setting.skyreach.distant_land": "Zasięg terenu zależny od pogody"
+  "setting.skyreach.distant_land": "Zasięg terenu zależny od pogody",
+  "setting.skyreach.travel_detail": "Szczegóły terenu przed graczem",
+  "setting.skyreach.travel_detail.tip": "Zwiększa szczegółowość w kierunku ruchu. Może powodować widoczną przebudowę terenu przy ruszaniu i skręcaniu. Wymaga pełnej jakości LOD i szczegółów przy przybliżaniu.",
+  "setting.skyreach.experimental": "Eksperymentalne",
+  "setting.skyreach.smooth_snow": "Gładkie zaspy",
+  "setting.skyreach.smooth_snow.tip": "Wygładza przejścia między warstwami śniegu. Mogą pojawiać się szczeliny lub widoczne łączenia. Nie zmienia opadów ani kolizji."
 }

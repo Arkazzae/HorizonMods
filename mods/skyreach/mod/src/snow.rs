@@ -6,13 +6,32 @@ use mod_api::{
 };
 use std::{
     collections::{HashMap, HashSet},
-    sync::{LazyLock, Mutex, OnceLock},
+    sync::{
+        LazyLock, Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 // Rounded slopes over the steps between blocks of matching sand. Off for
 // now, so sand keeps its square blocks. Snow banks do not depend on this.
 // LOOSE_SAND in sand.wgsl switches the ripples and grains.
 const SAND_BANKS: bool = false;
+
+// Mesh workers read one value per section. The client tick is the sole
+// writer and also catches a choice restored from client.toml on first join.
+static SMOOTH: AtomicBool = AtomicBool::new(false);
+static REBUILD: AtomicBool = AtomicBool::new(false);
+
+pub fn set_smooth(enabled: bool) {
+    if SMOOTH.load(Ordering::Relaxed) != enabled {
+        SMOOTH.store(enabled, Ordering::Relaxed);
+        REBUILD.store(true, Ordering::Release);
+    }
+}
+
+pub fn take_bank_rebuild() -> bool {
+    REBUILD.swap(false, Ordering::Acquire)
+}
 
 struct States {
     air: BlockState,
@@ -233,6 +252,9 @@ impl States {
 static UPDATES: LazyLock<Mutex<HashSet<[i32; 3]>>> = LazyLock::new(Default::default);
 
 pub fn changed(host: &dyn ClientHost, event: &mod_api::ClientBlockChangedEvent<'_>) {
+    if !SMOOTH.load(Ordering::Relaxed) {
+        return;
+    }
     let (x, y, z) = (event.pos.x, event.pos.y, event.pos.z);
     let offset = y.rem_euclid(16);
     let section = if (1..drifts::HEIGHT - 1).contains(&offset) {
@@ -284,23 +306,30 @@ pub struct Banks;
 impl SectionGeometry for Banks {
     fn add(&self, origin: [i32; 3], context: &mut dyn SectionGeometryContext) {
         let Some(states) = STATES.get() else { return };
+        let snow = SMOOTH.load(Ordering::Relaxed);
+        if !snow && !SAND_BANKS && states.prism.is_none() {
+            return;
+        }
         let [ox, oy, oz] = origin;
         let mut prisms = Vec::new();
         'blocks: for z in oz..oz + 16 {
             for x in ox..ox + 16 {
                 // Include banks rooted in the section just below this one.
-                let start = oy - (drifts::HEIGHT - 1);
+                let start = if snow { oy - (drifts::HEIGHT - 1) } else { oy };
                 let mut below = context.level().block_state([x, start - 1, z]);
                 for y in start..oy + 16 {
                     let level = context.level();
                     let pos = [x, y, z];
                     let state = level.block_state(pos);
-                    let support = below;
-                    let base = states.tile(state, || support);
-                    below = state;
                     if y >= oy && Some(state) == states.prism {
                         prisms.push(pos);
                     }
+                    if !snow && !SAND_BANKS {
+                        continue;
+                    }
+                    let support = below;
+                    let base = states.tile(state, || support);
+                    below = state;
                     // A layer or a tuft below a snowy ledge can rise
                     // into the next section by up to one block.
                     if y < oy
@@ -322,8 +351,8 @@ impl SectionGeometry for Banks {
                     let at = |dx, dy, dz| level.block_state([x + dx, y + dy, z + dz]);
                     // Snow takes priority. Sand only fills open air above the
                     // same kind of sand and stays inside one section cell.
-                    let (heights, sand) = if let Some(patch) =
-                        states.patch(base, stair.map(|_| upper), at)
+                    let (heights, sand) = if snow
+                        && let Some(patch) = states.patch(base, stair.map(|_| upper), at)
                     {
                         (patch, None)
                     } else if SAND_BANKS

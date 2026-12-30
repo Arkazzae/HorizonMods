@@ -113,6 +113,12 @@ def check_materials():
             return first(rules, "sprites", "block/" + name)
 
         assert material("sea_lantern") == 25
+        assert material("short_grass") == material("tall_grass_bottom") == 84
+        assert material("tall_grass_top") == 85
+        assert material("large_fern_top") == material("tall_seagrass_top") == 18
+        assert [tag["id"] for tag in manifest["tags"]][:6] == [
+            "warm_flame", "soul_flame", "red_flame", "powder", "meadow", "earth",
+        ]
         # A small mushroom or a layer of litter must leave the cell
         # above the floor open to light. Giant mushroom blocks stay solid.
         assert material("leaf_litter") == 81
@@ -171,9 +177,12 @@ def check_materials():
         for door in ("spruce", "dark_oak", "iron", "weathered_copper"):
             for half in ("bottom", "top"):
                 name = f"{door}_door_{half}"
-                assert material(name) not in (7, 8, 15, 16, 18), f"wind moves {name}"
-        for plant in ("tall_grass", "large_fern", "tall_seagrass", "sunflower", "peony", "lilac", "rose_bush", "small_dripleaf_stem"):
+                assert material(name) not in (7, 8, 15, 16, 18, 84, 85), f"wind moves {name}"
+        for plant in ("large_fern", "tall_seagrass", "sunflower", "peony", "lilac", "rose_bush", "small_dripleaf_stem"):
             assert material(plant + "_bottom") == 8, f"missing wind on {plant}"
+        vertex = (PACK / "vertex.wgsl").read_text()
+        assert "let rooted = grass ||" in vertex and "height * growth" in vertex
+        assert "let top = input.material == M_PLANT_TOP || input.material == M_GRASS_TOP" in vertex
 
 
 def check_showers():
