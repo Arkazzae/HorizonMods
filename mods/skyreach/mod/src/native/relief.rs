@@ -5,6 +5,8 @@ use horizon_client::{
     gfx::{native_pack::NativePack, native_post::kept::Held},
     lod::{Lod, TileKey},
 };
+use horizon_world::worldgen::terrain::TerrainBlockStates;
+use horizon_world::{heightmap::HeightmapType, registry::BlockStateId};
 use skyreach::relief::{HALF, MAX_LEVEL, Relief, WORDS};
 use std::{
     cell::RefCell,
@@ -19,7 +21,10 @@ struct Sweep {
 
 impl Sweep {
     fn new(lod: &Lod, center: (i32, i32)) -> Self {
-        let keys = lod.active.iter().copied().filter(|key| {
+        // Near columns cut a hole in the active far tiles. Keep those
+        // trees in the shadow field, including during the handoff.
+        let near = lod.covered.iter().map(|&(x, z)| TileKey { x, z, level: 0 });
+        let keys = lod.active.iter().copied().chain(near).filter(|key| {
             let [x, _, z] = key.origin();
             key.level <= MAX_LEVEL
                 && x < center.0 * 16 + HALF
@@ -28,7 +33,8 @@ impl Sweep {
                 && z + key.size() > center.1 * 16 - HALF
         });
         let mut keys: Vec<_> = keys.collect();
-        keys.sort_unstable_by_key(|key| key.level);
+        keys.sort_unstable_by_key(|key| (key.level, key.z, key.x));
+        keys.dedup();
         Self {
             started: Instant::now(),
             keys,
@@ -74,8 +80,26 @@ pub fn update(game: &Game<'_>) {
         // At most 32768 cells from already sampled tiles per frame.
         for _ in 0..128 {
             let Some(key) = s.keys.pop() else { break };
-            if let Some(spans) = lod.tile_top_spans(key) {
-                let [x, _, z] = key.origin();
+            let [x, _, z] = key.origin();
+            if key.level == 0
+                && let Some(chunk) = game.world.chunks.get(&(key.x, key.z))
+            {
+                // Use the same cached heightmap as rain. The fine LOD
+                // stand-in underneath a resident chunk can be empty.
+                let properties = &game.pack.assets.properties;
+                s.map.add(
+                    x,
+                    z,
+                    0,
+                    (0..256).map(|i| {
+                        let top = chunk.motion_blocking(i & 15, i >> 4, |state| {
+                            HeightmapType::MotionBlocking
+                                .is_opaque(properties.heightmap_state(BlockStateId(state)))
+                        });
+                        (top > chunk.min_y()).then_some(top as i16)
+                    }),
+                );
+            } else if let Some(spans) = lod.tile_top_spans(key) {
                 s.map
                     .add(x, z, key.level, spans.map(|span| span.map(|s| s.max)));
             }
