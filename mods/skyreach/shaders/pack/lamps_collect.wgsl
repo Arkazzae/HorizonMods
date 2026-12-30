@@ -126,6 +126,8 @@ fn compute(input: ComputeInput) {
             if lo != id && looks_like(lo) == M_ICE { surface |= 1u << axis; }
             if hi != id && looks_like(hi) == M_ICE { surface |= 8u << axis; }
         }
+    } else if id == M_ICE {
+        surface = SURFACE_ICE;
     } else if id == M_SAND {
         // Store the shoreline once per block in the same word as mineral
         // seams. Bit 9 marks submerged sand, bits 0..8 the water footprints.

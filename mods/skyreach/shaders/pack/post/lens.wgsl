@@ -17,7 +17,10 @@ fn post(input: PostInput) -> vec4<f32> {
 
     let wet = climate[C_CEILING].w * underwater_waves;
     if wet > 0.0 {
-        uv += vec2<f32>(sin(uv.y * 11.0 + t * 1.1), cos(uv.x * 9.0 + t * 0.9)) * 0.0016 * wet;
+        // Keep nearby edges still. Surface waves already refract the sky.
+        let far = select(1.0, smoothstep(1.0, 14.0, length(view_position(uv, max(input.depth, 1e-6)))), input.depth > 0.0);
+        let drift = vec2<f32>(sin(uv.y * 8.0 + t * 0.74), cos(uv.x * 6.0 + t * 0.58));
+        uv += drift * vec2<f32>(1.0 / aspect, 1.0) * (0.00058 * wet * far);
     }
 
     // Fast drops would leave ghosts in the temporal history.

@@ -15,6 +15,22 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     // Terrain ends at the render distance, so the fog closes there whatever the density is.
     let reach = max(length(position.xz), abs(position.y));
     let edge = smoothstep(frame.fog_render.x * 0.9, frame.fog_render.y, reach) * step(1.0, frame.fog_render.y);
+    if frame.eye_in == 1u && frame.dimension == 0 {
+        // Use the lake's absorption spectrum for the return path as well.
+        // Diffuse light travels farther than the direct beam through the surface.
+        let way = distance * fog_scale * (1.0 - 0.45 * frame.night_vision);
+        let loss = climate[C_WATER_LOSS].rgb * 0.36 + 0.018;
+        let clear = exp(-loss * way);
+        // More light reaches a ray looking towards the surface. Keep the
+        // far clipping plane the exact colour of the underwater sky pass.
+        let lake = climate[C_FOG].rgb;
+        let up = smoothstep(-0.75, 0.95, direction.y);
+        let access = climate[C_EASED].w * climate[C_TOP].w;
+        let scatter = lake * (1.0 + (up - 0.48) * 0.86 * access);
+        let water = mix(scatter, lit, clear) + own * exp(-loss * way * 0.62);
+        let engine = engine_fog_only();
+        return mix(mix(water, lake, edge), frame.fog_color, vanilla_fog(position) * engine);
+    }
     let clip = frame.projection * frame.view * vec4<f32>(position, 1.0);
     let pixel = (clip.xy / clip.w * 0.5 + 0.5) * frame.resolution;
     var snow = Falling(0.0, 900.0, distance);

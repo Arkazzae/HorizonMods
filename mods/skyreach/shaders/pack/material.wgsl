@@ -364,7 +364,8 @@ fn material(raw: MaterialInput) -> Surface {
         texel = block_texture(fract(world(input.position).xz));
     }
     // Keep the normal texture cutouts when the pack shapes a falling jet.
-    if texel.a < select(0.5, 0.01, input.translucent) { discard; }
+    let under_ice = frame.eye_in == 1u && input.material == M_ICE && normal.y < -0.5;
+    if !under_ice && texel.a < select(0.5, 0.01, input.translucent) { discard; }
     let filtered = filter_moving(input.position, normal, input.light.x, input.colored_light);
     input.light.x = filtered.a;
     input.colored_light = filtered.rgb;
@@ -453,12 +454,17 @@ fn material(raw: MaterialInput) -> Surface {
     let light = lit_relief(input.position, normal, leaning, levels, occlusion, soft, input.screen, 0.0, block_face);
     var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
     if id == M_ICE && !sheet {
-        if normal.y < -0.5 {
+        if under_ice {
+            albedo = submerged_ice(input, view, distance, ice_sky);
+            total += light.clouds.sky * ice_sky * 0.55;
+        } else if normal.y < -0.5 {
             albedo = mix(vec3<f32>(0.12, 0.32, 0.40), floe_below(input), ice_sky);
         } else {
             albedo = floe_side(input, ice_sky);
         }
-        alpha = select(1.0, 0.92, input.translucent);
+        // The underside already accounts for transmitted light. Blending
+        // the other face over it would draw a second moving sky.
+        alpha = select(1.0, 0.92, input.translucent && !under_ice);
         // Most of the low sun goes into the ice and comes out blue somewhere else, so no side of a floe is a white stripe.
         total = max(total - light.direct * vec3<f32>(0.84, 0.72, 0.62), light.total * 0.1);
     }
@@ -491,11 +497,17 @@ fn material(raw: MaterialInput) -> Surface {
         // Light spreads inside snow, so its shadows are never black, only blue.
         total += light.clouds.sky * vec3<f32>(0.10, 0.16, 0.28) * input.light.y;
     }
-    if frame.eye_in == 1u && climate[C_WAVES].z > 0.0 {
+    if frame.eye_in == 1u && normal.y > -0.5 && climate[C_WAVES].z > 0.0 {
         let depth = 15.0 * (1.0 - input.light.y) + 1.0;
         let shining_from = climate[C_LIGHT_FROM].xyz;
         let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z, 0.0));
-        total += (light.direct * 1.2 + light.clouds.sky * input.light.y * 0.7 * light.clouds.sun) * (pattern - 1.0) * saturate(normal.y * 0.6 + 0.4);
+        let contrast = (pattern - 1.0) / (1.0 + 0.55 * abs(pattern - 1.0));
+        let rays = light.direct + light.clouds.sky * input.light.y * 0.45 * light.clouds.sun;
+        total += rays * contrast * saturate(normal.y * 0.6 + 0.4);
+        // Red light is absorbed on the way down, before it hits the lake bed.
+        let tint = exp(-climate[C_WATER_LOSS].rgb * min(depth, 12.0) * 0.52);
+        let diffuse = max(total - light.lamps - input.colored_light * 1.2, vec3<f32>(0.0));
+        total -= (1.0 - tint) * diffuse * smoothstep(0.0, 0.65, input.light.y);
         total = max(total, vec3<f32>(0.0));
     }
     var beat = 0.0;
@@ -550,7 +562,7 @@ fn material(raw: MaterialInput) -> Surface {
         }
     }
 
-    if id == M_ICE || id == M_CRYSTAL {
+    if (id == M_ICE && !under_ice) || id == M_CRYSTAL {
         let lean = vec3<f32>(ice.slope.x, 0.0, ice.slope.y);
         let polished = normalize(normal - lean);
         let facing = saturate(dot(view, polished));
@@ -699,7 +711,7 @@ fn material(raw: MaterialInput) -> Surface {
         shining = lamp_data(input, albedo);
     }
     var smooth_as = wet;
-    if id == M_ICE { smooth_as = 0.8; }
+    if id == M_ICE && !under_ice { smooth_as = 0.8; }
     if id == M_CRYSTAL { smooth_as = 0.5; }
     // Reserve a low smoothness value below the mirror threshold for a lava wall.
     if input.fluid == 2u && abs(input.normal.y) < 0.35 {

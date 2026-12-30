@@ -206,7 +206,7 @@ fn compute(input: ComputeInput) {
     // The eased immersion value lingers in air. Match the sky and terrain
     // to the current camera medium on the first frame above the surface.
     let wet = select(0.0, 1.0, frame.eye_in == 1u);
-    let sunlit_water = vec3<f32>(0.012, 0.070, 0.095) * (0.25 + h.daylight) * exp(-0.028 * max(depth, 0.0));
+    let sunlit_water = vec3<f32>(0.012, 0.062, 0.093) * (0.18 + h.daylight) * exp(-0.038 * max(depth, 0.0));
     let dark_water = vec3<f32>(0.006, 0.015, 0.020) * (1.0 + lit);
     let lake = vec4<f32>(mix(dark_water, sunlit_water, open * daylight_access), 0.045);
     fog = mix(fog, lake, wet);
@@ -279,7 +279,8 @@ fn compute(input: ComputeInput) {
     let ribbons = min(p.aurora * sky_visible * night, max(0.0, climate[C_MOON].w) + 0.75 * frame.delta_time);
     climate[C_MOON] = vec4<f32>(h.moon, select(0.0, ribbons, polar));
     climate[C_SUN_COLOR] = select(vec4<f32>(0.0), vec4<f32>(p.sun_color, h.daylight), sky);
-    climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet * 0.7) * (1.0 - indoors));
+    // Ground mist must not add warm air colour to a submerged view.
+    climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet) * (1.0 - indoors));
     let glow_strength = mix(0.15 - 0.052 * sunlit - 0.028 * golden, 0.24, max(h.dust * 0.6, h.blizzard));
     climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, glow_strength, open));
     climate[C_WATER] = mix(vec4<f32>(0.03, 0.06, 0.068, 0.16), vec4<f32>(0.010, 0.056, 0.080, 0.10) * vec4<f32>(vec3<f32>(0.3 + 0.7 * h.daylight), 1.0), open);

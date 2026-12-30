@@ -183,6 +183,13 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let view = -input.position / max(distance, 1e-3);
     let under = frame.eye_in == 1u;
     let lying = abs(input.normal.y) > 0.35;
+    // Translucent ice leaves a water top in the mesh. It is not a
+    // water/air interface. Keep the actual ice face, including at a hole.
+    if under && lying && input.position.y > 0.0 {
+        // Tops sit 1/9 below the lid and can dip another 0.55 at sea.
+        let above = floor(p + vec3<f32>(0.0, 0.75, 0.0));
+        if (surface_data(above) >> 20u) == SURFACE_ICE { discard; }
+    }
     // The scan needs both the falling sheet and the pool it hits.
     if !under && water_quality > 1u && distance < 62.0 {
         set_surface(input.normal, 1.0, select(1.0, 0.5, lying));
@@ -531,9 +538,12 @@ fn water_from_below(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, ri
     let facing = saturate(dot(normal, view));
     let share = water_fresnel(facing, 1.0 / WATER_INDEX);
     var inside = climate[C_FOG].rgb * 0.9 + near * climate[C_WATER].rgb;
-    if water_quality > 1u {
+    if water_quality > 1u && share > 0.025 {
         let seen = on_screen(input.position, reflect(-view, normal), moving_noise(input.screen * frame.resolution));
-        inside = mix(inside, seen.color, seen.share);
+        // Reflections of the bed already include a path through water.
+        // Fade noisy intersections into the lake colour at long range.
+        let reach = 1.0 - smoothstep(10.0, 28.0, length(input.position));
+        inside = mix(inside, seen.color, seen.share * reach * smoothstep(0.025, 0.12, share));
     }
     if share > 0.995 { return fogged(inside, input.position); }
     let out_way = refract(-view, normal, WATER_INDEX);

@@ -69,10 +69,31 @@ fn ice_texel(at: vec2<f32>, distance: f32) -> vec2<f32> {
     return mix((floor(at * 16.0) + 0.5) / 16.0, at, smoothstep(14.0, 34.0, distance));
 }
 
-// A floe from under water: the light of the sky comes through where no snow lies on it.
+// The underside seen from air, for example below an overhanging shelf.
 fn floe_below(input: MaterialInput) -> vec3<f32> {
     let height = snow_height(ice_texel(world(input.position).xz, length(input.position)));
     return mix(vec3<f32>(0.62, 1.15, 1.25), vec3<f32>(0.20, 0.42, 0.52), smoothstep(-0.02, 0.06, height));
+}
+
+// Water and ice have very similar refractive indices. Light diffuses through
+// the sheet here, with the same fractures and snow cover as on its upper face.
+fn submerged_ice(input: MaterialInput, view: vec3<f32>, distance: f32, sky: f32) -> vec3<f32> {
+    let p = world(input.position).xz;
+    let pixel = 2.0 * distance / (abs(frame.projection[1][1]) * frame.resolution.y * max(-view.y, 0.035));
+    let grain = snow_noise(p / 37.0 + 0.37).r;
+    let frost = smoothstep(0.35, 0.95, grain);
+    let snow = smoothstep(-0.02, 0.07, snow_height(p)) * sky;
+    var base = mix(vec3<f32>(0.12, 0.39, 0.53), vec3<f32>(0.53, 0.84, 0.93), frost);
+    if pixel < 0.20 {
+        let width = 0.026 + pixel;
+        let fade = (0.026 / width) * (1.0 - smoothstep(0.06, 0.20, pixel));
+        let line = cracks(p, 9.7, width, 0.62);
+        let vein = cracks(p + 31.0, 3.4, width * 0.7, 0.46);
+        let air = bubbles(p, vec2<f32>(0.0)) * (1.0 - smoothstep(0.008, 0.032, pixel));
+        let white = max(max(line, vein * 0.52), air * 0.72) * fade;
+        base = mix(base, vec3<f32>(0.90, 1.12, 1.16), white);
+    }
+    return base * (1.0 - 0.48 * snow) * mix(0.72, 1.0, saturate(-view.y));
 }
 
 // Bubbles that froze on their way up: small pale discs, crowded in a few places. `shift` is how far the view moves aside
@@ -83,13 +104,16 @@ fn bubbles(at: vec2<f32>, shift: vec2<f32>) -> f32 {
     var sum = 0.0;
     for (var i = 0u; i < 3u; i += 1u) {
         let below = 0.10 + 0.22 * f32(i);
-        let q = (at + shift * below) * 9.0;
+        // Stagger the layers even at normal incidence. Otherwise the three
+        // centres crowd into the same spot in each cell and form visible rows.
+        let q = (at + shift * below) * (8.5 + 0.73 * f32(i)) + vec2<f32>(0.33, 0.61) * f32(i);
         let chance = hash33(vec3<f32>(floor(q), f32(i) + 3.0));
-        let radius = 0.05 + 0.26 * chance.z * chance.z;
-        let far = length(fract(q) - 0.5 - (chance.xy - 0.5) * 0.4);
+        let radius = 0.045 + 0.21 * chance.z * chance.z;
+        let far = length(fract(q) - 0.5 - (chance.xy - 0.5) * (0.98 - 2.0 * radius));
         // Light catches their rims.
         let disc = smoothstep(radius, radius * 0.5, far) * (0.70 + 0.30 * smoothstep(radius * 0.4, radius * 0.9, far));
-        sum = max(sum, disc * step(1.0 - 0.7 * crowd, chance.x) * (1.0 - 0.25 * f32(i)));
+        let seed = fract(chance.x * 17.0 + chance.y * 11.0);
+        sum = max(sum, disc * smoothstep(0.95 - 0.42 * crowd, 1.0, seed) * crowd * (1.0 - 0.25 * f32(i)));
     }
     return sum;
 }

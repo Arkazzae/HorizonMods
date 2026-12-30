@@ -9,6 +9,8 @@ const GLASS_FLAG: u32 = 125u * BIN_SIZE;
 const POOLS: u32 = 8u;
 const POOL_SLOTS: u32 = GLASS_FLAG + 1u;
 const POOL_CELLS: u32 = 373248u;
+// Surface tag above sand (<= 512), mineral seams and icicles, below liquid grades (>= 1024).
+const SURFACE_ICE: u32 = 768u;
 const POOL_FLASH: u32 = 0x200000u;
 // For each pool, lamps_visible.wgsl stores the distance to the first obstacle in each direction above the water.
 const POOL_MAP: u32 = POOL_CELLS + POOLS;
