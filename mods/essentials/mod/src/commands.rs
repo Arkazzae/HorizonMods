@@ -24,6 +24,7 @@ pub fn register(e: &mut RegisterCommandsEvent<'_>, takeover: bool) {
         e.commands.push(Command::new(root));
         for verb in [
             "help", "lang", "admin", "config", "access", "history", "apply", "tp", "tphere", "inv",
+            "sort", "storage",
         ] {
             e.commands
                 .push(Command::new(&format!("{root} {verb} [args:text]")));
@@ -121,7 +122,7 @@ impl Session {
     pub fn lang(&self, id: u128) -> Lang {
         self.languages.get(&id).copied().unwrap_or_default()
     }
-    fn token(&mut self) -> u64 {
+    pub(super) fn token(&mut self) -> u64 {
         self.serial = self.serial.wrapping_add(1);
         self.serial
     }
@@ -185,10 +186,32 @@ impl Session {
             _ => Err(INVALID),
         };
         match k {
+            "storage" | "sort" => {
+                a.require(h, self.cfg(), "storage")?;
+                return self.storage.request(a.who()?.uuid(), k, args);
+            }
             "inv" => return self.inventory(h, a, args),
             "admin" | "access" | "history" | "config" => return self.admin(h, a, k, args),
             "help" => {
                 let mut lines = vec!["Essentials · /essentials lang en|pl · /qol".into()];
+                if a.allows(h, self.cfg(), "storage") {
+                    lines.push(l.t(
+                        "/qol sort · /qol storage · Right-click outside the inventory or chest with an empty cursor for sorting and transfers.",
+                        "/qol sort · /qol storage · Kliknij PPM poza oknem ekwipunku lub skrzyni z pustym kursorem, aby sortować i przenosić."
+                    ).into());
+                }
+                if a.allows(h, self.cfg(), "treecapitator") {
+                    lines.push(
+                        l.t(
+                            "TreeCapitator · Chop a trunk with an axe. Sneak to cut one log.",
+                            "TreeCapitator · Zetnij pień siekierą. Kucnij, by ściąć jedną kłodę.",
+                        )
+                        .into(),
+                    );
+                }
+                if a.allows(h, self.cfg(), "cropcapitator") {
+                    lines.push(l.t("CropCapitator · Break a ripe crop with a hoe for a 5×5 harvest. Sneak for one plant.", "CropCapitator · Zniszcz dojrzałą uprawę motyką, aby zebrać plony z pola 5×5. Kucnij, by zebrać jedną roślinę.").into());
+                }
                 for &key in ACTIONS.iter().chain(OPTIONS) {
                     if !a.allows(h, self.cfg(), key) {
                         continue;

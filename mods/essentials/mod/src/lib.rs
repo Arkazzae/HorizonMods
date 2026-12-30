@@ -3,12 +3,14 @@ mod admin;
 mod commands;
 mod compat;
 mod config;
+mod harvest;
 mod inventory;
 mod landing;
 pub mod mob_rates;
 mod mobs;
 mod panel;
 pub mod server_activity;
+mod storage;
 mod store;
 mod travel;
 use commands::Pending;
@@ -98,6 +100,8 @@ struct Session {
     recovery: compat::Recovery,
     lifeline: bool,
     jobs: Vec<inventory::Job>,
+    harvests: HashMap<u128, harvest::Harvest>,
+    storage: storage::State,
     automatic: Vec<u128>,
     travel: Travel,
     languages: HashMap<u128, Lang>,
@@ -116,6 +120,8 @@ impl Session {
             recovery: Default::default(),
             lifeline: h.is_loaded("lifeline"),
             jobs: vec![],
+            harvests: Default::default(),
+            storage: Default::default(),
             automatic: vec![],
             travel: Travel::default(),
             languages: HashMap::new(),
@@ -169,6 +175,9 @@ impl Essentials {
         {
             s.travel.leave(h, id);
             s.jobs.retain(|j| !j.involves(id));
+            s.harvests.remove(&id);
+            s.storage.close(id);
+            s.storage.hinted.remove(&id);
             s.drafts
                 .retain(|issuer, d| *issuer != Some(id) && !d.concerns(id));
             s.languages.remove(&id);
@@ -221,6 +230,52 @@ impl Hooks for Essentials {
             self.hurt.lock().unwrap().insert(id);
         }
     }
+    fn player_destroyed_block(&self, h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
+        // The extra breaks run with this lock held. Their own notifications
+        // cannot enqueue another harvest.
+        if let Ok(mut lock) = self.session.try_lock()
+            && let Some(s) = lock.as_mut()
+        {
+            s.harvest(h, e);
+        }
+    }
+    fn container_click(&self, _: &mut dyn ServerHost, e: &mut ContainerClickEvent<'_>) -> Flow {
+        if e.carried.is_none() {
+            self.storage_click(e.player, e.window, e.slot, e.button, e.mode);
+        }
+        Flow::Continue
+    }
+    fn menu_clicked(&self, _: &mut dyn ServerHost, e: &mut MenuClickedEvent) {
+        self.storage_click(e.uuid, e.window, e.slot, e.button, e.mode);
+    }
+    fn player_container_open(&self, h: &mut dyn ServerHost, e: &mut PlayerContainerOpenEvent<'_>) {
+        if (e.menu.starts_with("minecraft:generic_9x") || e.menu == "minecraft:shulker_box")
+            && let Ok(mut lock) = self.session.try_lock()
+            && let Some(s) = lock.as_mut()
+            && let Some(p) = h.player(e.player)
+            && s.cfg().allows(e.player, base(h, p), "storage")
+            && s.storage.hinted.insert(e.player)
+        {
+            let _ = p.action_bar(
+                h,
+                Text::literal(s.lang(e.player).t(
+                    "Right-click outside the window with an empty cursor to sort or move stacks.",
+                    "Kliknij PPM poza oknem z pustym kursorem, aby sortować lub przenosić stosy.",
+                )),
+            );
+        }
+    }
+    fn player_container_close(
+        &self,
+        _: &mut dyn ServerHost,
+        e: &mut PlayerContainerCloseEvent<'_>,
+    ) {
+        if let Ok(mut lock) = self.session.try_lock()
+            && let Some(s) = lock.as_mut()
+        {
+            s.storage.close(e.player);
+        }
+    }
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = host
             && let Ok(mut lock) = self.session.try_lock()
@@ -232,6 +287,8 @@ impl Hooks for Essentials {
             s.travel.activity.scan(h);
             s.share_mobs(h, event.level);
             s.inventory_tick(h, event.level);
+            s.harvest_tick(h, event.level);
+            s.storage_tick(h, event.level);
         }
     }
     fn level_unload(&self, _: &mut dyn ServerHost, e: &mut LevelUnloadEvent<'_>) {

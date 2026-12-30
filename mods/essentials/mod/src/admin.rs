@@ -57,7 +57,7 @@ fn guard_changes(h: &dyn ServerHost, a: Actor, old: &Settings, next: &Settings) 
     if old.role(id, role) != next.role(id, role) {
         return Err(DENIED);
     }
-    for &k in RIGHTS.iter().chain(ACTIONS).chain(OPTIONS) {
+    for &k in RIGHTS.iter().chain(ACTIONS).chain(OPTIONS).chain(UTILITIES) {
         if next.grant(id, role, k).0 && !old.grant(id, role, k).0 {
             return Err(DENIED);
         }
@@ -525,7 +525,7 @@ impl Session {
                                 );
                             }
                         }
-                        for key in RIGHTS.iter().chain(ACTIONS).chain(OPTIONS) {
+                        for key in RIGHTS.iter().chain(ACTIONS).chain(OPTIONS).chain(UTILITIES) {
                             let label = if let Some(id) = id {
                                 let (v, reason) = c.grant(id, base_role, key);
                                 let effective = if c.commands.get(*key).is_some_and(|r| !r.enabled)

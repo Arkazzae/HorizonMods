@@ -15,6 +15,9 @@ pub const OPTIONS: &[&str] = &[
     "sethome", "delhome", "homes", "setspawn", "setwarp", "delwarp", "warps", "afk", "tpaccept",
     "tpdeny", "tpcancel", "tptoggle",
 ];
+// Passive tools have no command delay or cooldown. Existing worlds inherit
+// these permissions without adding entries to their saved command table.
+pub const UTILITIES: &[&str] = &["treecapitator", "cropcapitator", "storage"];
 pub const RIGHTS: &[&str] = &[
     "move_others",
     "nether",
@@ -33,7 +36,10 @@ pub const FIELDS: &[&str] = &[
 ];
 
 pub fn known(key: &str) -> bool {
-    RIGHTS.contains(&key) || ACTIONS.contains(&key) || OPTIONS.contains(&key)
+    RIGHTS.contains(&key)
+        || ACTIONS.contains(&key)
+        || OPTIONS.contains(&key)
+        || UTILITIES.contains(&key)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

@@ -19,6 +19,31 @@ Install `dist/essentials.hmod` on your dedicated server or in the instance hosti
 
 If dialogs are unavailable, follow the equivalent commands in chat. At the dedicated server console, omit the leading slash. Each preview supplies an `essentials apply <token>` command valid for that actor for 60 seconds. A new preview replaces the previous one. Use `essentials apply cancel` to discard it. A conflicting settings edit requires a fresh preview.
 
+## Harvesting
+
+- **TreeCapitator** follows the trunk and connected branches when you break a vertical log with an axe. It checks for soil below the trunk and natural leaves of the right species. This includes giant trunks and a stump below your cut. Scans stop at 192 logs, 40 blocks high or six blocks to either side. Leaves decay normally.
+- **CropCapitator** harvests mature wheat, carrots, potatoes, beetroot and nether wart within a 5×5 square at the same height when you break a ripe plant with a hoe. It leaves younger plants alone. Replant by hand.
+
+Sneak to break a single block. Both features skip creative mode and use your normal drops, tool wear and block permissions. They stop if the tool breaks or another mod blocks the break. Sneak near buildings that share logs with a tree.
+
+## Sorting and quick transfers
+
+Open your inventory, a chest, double chest, barrel, shulker box or Trailbound backpack. With an **empty cursor**, right-click outside the window to open **Storage**. This uses a server dialog and requires no client add-on.
+
+| Action | Shortcut |
+| --- | --- |
+| Sort the main 27 inventory slots, including while a chest is open | Hover over hotbar slot 1 and press **1**, or run `/qol sort` in chat |
+| Sort only the open container | Hover over hotbar slot 2 and press **2** |
+| Open Storage from chat | `/qol storage` |
+
+Sorting groups items by item ID and combines stacks that have identical components and damage. Armor, hotbar, crafting slots and offhand keep their layout.
+
+Choose a direction such as **Worn pack → Open storage**, then **Move all** or **Move matching**. Matching moves only items with the same properties as items already in the destination. Both modes top up existing stacks first and leave excess at the source. If you have no worn Trailbound pack, select a shulker box in the hotbar before opening the chest to use it as a second container. You can also sort a pack or box separately. Pack filters still apply.
+
+Storage reads the live slots on the server when you act. Each operation runs in one transaction. Closing or replacing a container invalidates its dialog. Put down any stack on the cursor before trying again.
+
+Hosts can grant or deny `treecapitator`, `cropcapitator` and `storage` in **Access**. All three are available to players by default.
+
 ## Travel
 
 | Commands | Behavior |

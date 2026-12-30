@@ -26,7 +26,7 @@ impl Panel {
     pub fn field(&mut self, label: &str, value: &str) {
         self.input = Some((label.into(), value.into()));
     }
-    fn dialog(&self) -> Compound {
+    pub(super) fn dialog(&self) -> Compound {
         let actions = self
             .buttons
             .iter()
