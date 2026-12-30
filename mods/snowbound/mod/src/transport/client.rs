@@ -94,6 +94,38 @@ impl Seen {
     }
 }
 
+/// The game interpolates both entities between ticks. Interpolate the difference
+/// on the same clock, so a passenger follows the drawn seat even on a turn.
+#[derive(Clone, Copy)]
+struct Passenger {
+    driver: u32,
+    mount: u32,
+    before: [f64; 3],
+    now: [f64; 3],
+}
+
+impl Passenger {
+    fn sample(previous: Option<&Self>, driver: u32, mount: u32, now: [f64; 3]) -> Self {
+        let before = previous
+            .filter(|last| last.driver == driver && last.mount == mount)
+            .map_or(now, |last| last.now);
+        Self {
+            driver,
+            mount,
+            before,
+            now,
+        }
+    }
+
+    fn at(self, partial: f32) -> (u32, [f64; 3]) {
+        let t = f64::from(partial.clamp(0.0, 1.0));
+        (
+            self.driver,
+            std::array::from_fn(|i| self.before[i] + (self.now[i] - self.before[i]) * t),
+        )
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Client {
     /// Movement after Horizon copied the local player's transform for rendering.
@@ -114,7 +146,7 @@ pub(super) struct Client {
     local: Option<u32>,
     /// Passengers: whose sled they are on, and by how much their model is moved from their entity to the drawn sled, in
     /// blocks of the world.
-    moved: HashMap<u32, (u32, [f64; 3])>,
+    moved: HashMap<u32, Passenger>,
     /// How the passenger behind this client's player leans, 1 to the left.
     pub lean: f32,
     /// What this client's player told as a passenger.
@@ -124,6 +156,10 @@ pub(super) struct Client {
 }
 
 impl Client {
+    fn seated(&self, id: u32) -> bool {
+        self.moved.contains_key(&id) || self.drivers.contains_key(&id)
+    }
+
     // The camera interpolates to the end of player_tick_post. The model still interpolates
     // to the position before that hook. Both start at the same previous position.
     pub(super) fn model_offset(&self, id: u32, partial: f32) -> [f32; 3] {
@@ -222,6 +258,14 @@ fn follow(host: &dyn ClientHost) -> Option<[f64; 3]> {
         }
     }
     let local = host.local_player().map(|p| p.entity().id());
+    {
+        let mut client = client();
+        for (&body, seen) in &mut client.seen {
+            if local != Some(body) {
+                seen.step();
+            }
+        }
+    };
     let mut moved = HashMap::new();
     for (&body, driving) in &drivers {
         let Some(mount) = host.entity(driving.mount) else {
@@ -251,7 +295,12 @@ fn follow(host: &dyn ClientHost) -> Option<[f64; 3]> {
                 seat[2] - driver_seat[2],
             ];
             if let Some(at) = passenger.position(host) {
-                moved.insert(passenger.id(), (body, [0, 1, 2].map(|i| want[i] - at[i])));
+                let by = [0, 1, 2].map(|i| want[i] - at[i]);
+                let id = passenger.id();
+                moved.insert(
+                    id,
+                    Passenger::sample(client().moved.get(&id), body, driving.mount, by),
+                );
             }
         }
     }
@@ -274,11 +323,6 @@ fn follow(host: &dyn ClientHost) -> Option<[f64; 3]> {
         *ticks -= 1;
         *ticks > 0
     });
-    for (&body, seen) in &mut client.seen {
-        if local != Some(body) {
-            seen.step();
-        }
-    }
     let mut thrown = None;
     if local.is_none_or(|local| !drivers.contains_key(&local)) {
         (client.turn, client.untold) = ([0.0; 2], None);
@@ -502,9 +546,7 @@ pub fn hud(_host: &dyn ClientHost, layer: &str, draw: &mut dyn DrawContext) {
 
 /// Somebody who rides makes no steps. Belongs to `entity_footstep`.
 pub fn footstep(event: &EntityFootstepEvent<'_>) -> Flow {
-    let client = client();
-    let rides = client.ride.is_some();
-    if client.local == Some(event.entity) && rides {
+    if client().seated(event.entity) {
         Flow::Cancel
     } else {
         Flow::Continue
@@ -590,7 +632,7 @@ pub fn pose(event: &mut LivingModelPosedEvent<'_>) {
             .map(|s| s.at(event.entity.partial).heading);
         (
             client.drivers.get(&id).map(|d| d.vehicle()),
-            client.moved.get(&id).copied(),
+            client.moved.get(&id).map(|p| p.at(event.entity.partial)),
             heading,
         )
     };
@@ -668,7 +710,7 @@ pub fn pose(event: &mut LivingModelPosedEvent<'_>) {
 pub fn camera(event: &mut CameraPoseEvent<'_>) {
     let client = client();
     let Some(local) = client.local else { return };
-    let moved = client.moved.get(&local).copied();
+    let moved = client.moved.get(&local).map(|p| p.at(event.partial));
     drop(client);
     let (driver, by) = moved.unwrap_or((local, [0.0; 3]));
     let lift = feel::lift(driver, event.partial);
@@ -727,6 +769,30 @@ pub(super) fn yaw(heading: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn passenger_tracks_the_seat_between_ticks_and_resets_on_remount() {
+        let mut client = Client::default();
+        let start = Passenger::sample(None, 1, 2, [-0.5, 0.1, 1.0]);
+        let end = Passenger::sample(Some(&start), 1, 2, [0.5, -0.3, 0.0]);
+        assert_eq!(end.at(0.0), start.at(1.0));
+        for (got, want) in end.at(1.0).1.into_iter().zip(end.now) {
+            assert!((got - want).abs() < 1e-12);
+        }
+        let middle = end.at(0.5).1;
+        assert_eq!([middle[0], middle[2]], [0.0, 0.5]);
+        assert!((middle[1] + 0.1).abs() < 1e-6);
+        for (driver, mount) in [(1, 3), (3, 2)] {
+            let other = Passenger::sample(Some(&end), driver, mount, [1.0; 3]);
+            assert_eq!(other.at(0.0), (driver, other.now));
+        }
+        client.drivers.insert(1, Driving::default());
+        client.moved.insert(4, end);
+        assert!(client.seated(1) && client.seated(4));
+        assert!(!client.seated(5));
+        client.moved.clear();
+        assert!(!client.seated(4));
+    }
 
     #[test]
     fn rider_translation_matches_the_layer_at_any_view_angle() {
