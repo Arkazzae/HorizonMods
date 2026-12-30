@@ -99,11 +99,12 @@ Sand and red sand darken near water and in exposed rain.
   as you start walking or change course. It requires Full far detail
   and zoom detail. The experiment defaults to off, including on profiles
   where an earlier build wrote `travel_detail = true`.
-- With **Full** far detail and a render distance of 2–8 chunks, Skyreach
+- With **Full** far detail and a render distance of 2–10 chunks, Skyreach
   draws the local Overworld's actual tree shapes, grass, flowers, snow
-  layers, biome tints and corner light through the ninth chunk ring.
-  Full-height grass extends about 99 blocks along each axis and tapers
-  away near 129 blocks once the surrounding columns are lit.
+  layers, biome tints and corner light through the eleventh chunk ring.
+  Grass, ferns and single flowers keep their full height for about 121
+  blocks along each axis, then taper away near 156 blocks once the
+  surrounding columns are lit.
   When you turn around, the renderer can reuse the previous two rows of
   meshes, or three while the distant terrain catches up. Trees continue
   casting distant shadows as they enter the normal render distance.

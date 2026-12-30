@@ -77,10 +77,10 @@ Keep the player at the camera for the streaming comparison.
 
 1. At RD 2 check `horizon-ctl memory`. When standing still in this area
    the client should still hold 49 columns including the neighbour ring.
-   Up to 336 extra level-zero surfaces fit between the 5×5 near square
-   and the 19×19 surface square. The two inner rows can hold 24 more
+   Up to 504 extra level-zero surfaces fit between the 5×5 near square
+   and the 23×23 surface square. The two inner rows can hold 24 more
    meshes at RD 2. On reversal up to three outer rows may still be cached.
-   The integrated server can hold 625 columns including the
+   The integrated server can hold 841 columns including the
    generation margins here. With Reduced, check the extra area is released
    after the two-second timeout and normal streaming unloads.
 2. Fly from `-306 85 -452 -55 0` with `horizon-ctl move forward 9`.
@@ -94,6 +94,12 @@ Keep the player at the camera for the streaming comparison.
 4. Fly forward through the meadow for seven seconds at time 1400. Record
    the moving camera and check the same route again with a fixed camera.
    The last blades should taper away before a row of tiles changes.
+   For a closer look at the new outer rows, return to the meadow pose,
+   set time to 6000 and use
+   `horizon-ctl camera pose 43.5 78.62 -1358.7 -70 2 --fov 10`.
+   The upper terrace below the trees should show grass and flowers.
+   Move forward for five seconds with the camera fixed. Check that the
+   grass fills in smoothly and run `horizon-ctl camera off` afterwards.
 5. At the river, pan across the skyline with the sun low and move back
    and forth across a chunk boundary. Check that the shadow stays on the
    same side of each tree. Disable LOD, then re-enable it and check that
