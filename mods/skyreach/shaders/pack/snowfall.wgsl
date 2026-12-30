@@ -2,7 +2,7 @@
 const WEATHER_SPAN: f32 = 4096.0;
 // Blocks from the camera where the curtains of a shower begin. What falls closer is the fog's business.
 const CURTAINS_FROM: f32 = 72.0;
-// The weather over a place: how much of the sky clouds take, how high they grow in blocks, how hard it snows.
+// Cloud cover, height in blocks, precipitation, and 1 + vertical development.
 fn weather_over(at: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(weather_map, noise_sampler, at / WEATHER_SPAN, 0.0);
 }

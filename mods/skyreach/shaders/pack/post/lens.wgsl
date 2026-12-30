@@ -20,7 +20,8 @@ fn post(input: PostInput) -> vec4<f32> {
         uv += vec2<f32>(sin(uv.y * 11.0 + t * 1.1), cos(uv.x * 9.0 + t * 0.9)) * 0.0016 * wet;
     }
 
-    var color = picture(uv);
+    // Fast drops would leave ghosts in the temporal history.
+    var color = precipitation(input, picture(uv));
     // Weak on purpose: the game draws a vignette of its own in dark places.
     color *= 1.0 - r2 * 0.045 * vignette;
     return vec4<f32>(max(color, vec3<f32>(0.0)), 1.0);

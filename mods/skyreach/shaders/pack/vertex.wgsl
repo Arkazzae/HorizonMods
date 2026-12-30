@@ -76,12 +76,12 @@ fn vertex(input: VertexInput) -> vec3<f32> {
     // How much of the wind gets here. A plant has one light for all its corners. Faces of leaves that share a corner may
     // have different ones, so leaves and hanging vines ask only how high they are, or they would come apart.
     let open_air = select(outside, smoothstep(SEA_LEVEL - 28.0, SEA_LEVEL, p.y), whole);
-    let storm = saturate(max(h.blizzard, frame.thunder) * (0.65 + 0.35 * h.gust) + frame.rain * 0.25);
+    let storm = saturate(max(h.storm, frame.thunder) * (0.45 + 0.55 * h.gust) + frame.rain * 0.20);
     let force = mix(0.58 + 0.22 * h.gust, select(1.0, 1.35, rooted), storm) * mix(0.07, 1.0, open_air);
     let wind = normalize(h.wind + vec2<f32>(1e-4, 0.0));
     let t = frame.time;
     // Gusts run over the land, every plant answers with its own trembling. In a storm plants stay bent with the wind.
-    let gust = 0.5 + 0.5 * sin(dot(p.xz, wind) * 0.22 - t * 1.7 + 1.3 * sin(dot(p.xz, vec2<f32>(-wind.y, wind.x)) * 0.17));
+    let gust = 0.5 + 0.5 * sin(dot(p.xz, PREVAILING) * 0.22 - t * 1.7 + 1.3 * sin(dot(p.xz, CROSSWIND) * 0.17));
     let flutter = sin(t * 6.3 + p.x * 2.7 - p.z * 2.3 + p.y * 0.9) * storm * open_air;
     let tremble = vec3<f32>(sin(t * 3.1 + p.x * 1.9 + p.y * 1.3), 0.5 * sin(t * 2.6 + p.z * 2.1 + p.x), sin(t * 2.8 + p.z * 1.7 - p.y * 1.1));
     let bent = mix(gust, 0.45 + 0.55 * gust, storm);

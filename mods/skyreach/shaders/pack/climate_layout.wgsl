@@ -42,10 +42,15 @@ const C_CLOUD_HISTORY: u32 = 34u; // stable frames, tile mask in halves, samples
 const C_HORIZON: u32 = 35u;    // outside air seen through a window
 const C_CLOUD_TILES: u32 = 36u;   // last two visibility masks, two halves each
 const C_HALLS: u32 = 37u;      // how much this is Mushroom Halls, eased; free
+const C_SQUALL: u32 = 38u;     // horizontal velocity in blocks/s, local shower strength, thunder
+const C_FINE: u32 = 39u;       // travel of the fine particles in blocks, flutter phase
+const C_COARSE: u32 = 40u;     // travel of the large particles in blocks, flutter phase
+const C_SPRAY: u32 = 41u;      // motion of the finest windblown droplets
+const C_DROP_WIND: u32 = 42u;  // horizontal speeds after drag, small drops then heavy ones
 const C_FLASH: u32 = 44u;      // lightning: the middle of its light in the world, how bright it is now (0 most of the time)
 const C_BOLT: u32 = 45u;       // world y of what it strikes (0: it stays among the clouds), seed, how much of a bolt it shows, brightness of the light a frame ago
-const C_SHADE: u32 = 46u;      // underground: the cast of what is dark, eased; free
-const C_SHINE: u32 = 47u;      // the same for what is bright, free
+const C_SHADE: u32 = 46u;      // shadow tint, outdoor contrast
+const C_SHINE: u32 = 47u;      // highlight tint, midtone chroma gain
 const C_MATTER: u32 = 48u;     // how well the air of the cave shows the light of lamps (eased), how much the lamps breathe, how well the air shows it now, free
 const C_DAMP: u32 = 49u;       // running water next to the camera: world y of its surface, how much it lights up the rock, how wet the rock is, free
 const C_NEST: u32 = 50u;       // the middle of the sinews over a brood mother in the world, whether one is known
@@ -58,9 +63,15 @@ const C_CELLS: u32 = 64u;       // the weather the client simulated: 64 x 64 cel
 const C_LAMPS: u32 = 1088u;     // the lamps nearest to the camera, two rows each, nearest first: place in the world, light level 0-1 (0 ends the list) | colour, how much of it is there: a lamp far away or just found is less
 const LAMPS: u32 = 24u;
 
-// Only mapped weather can hang 24 blocks below the base.
+// The client removed just this strike from the vanilla mesh list. A
+// standalone pack still lights vanilla bolts without drawing a second one.
+fn replaced_strike() -> bool {
+    return frame.dimension == 0 && frame.mods[7].z == -64012.0;
+}
+
+// Both mapped weather and a thunderhead can hang below the base.
 fn cloud_floor() -> f32 {
-    return climate[C_CLOUDS].x - mix(6.0, HANGS, climate[C_CLOUD_FROM].w);
+    return climate[C_CLOUDS].x - mix(6.0, HANGS, max(climate[C_CLOUD_FROM].w, climate[C_SQUALL].w));
 }
 
 // One bit per tile, rows running from top to bottom.

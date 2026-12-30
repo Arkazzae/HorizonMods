@@ -73,15 +73,26 @@ pub(crate) fn specialize(
         return 0;
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
+        // Moving precipitation runs after the temporal pass. Only the
+        // existing fog taps in Compose are eligible for unrolling.
+        ("skyreach", 0x875f8204ca6619da) => (
+            0x38d143ba2a0fe20c,
+            SKYREACH_STORM_MIST,
+            None,
+            0x5efb5f70b4e78cfe,
+        ),
         // Keep the vertex revision paired with its weather and snow helpers.
         // Skyreach now uses no_source() and no_rays() on all backends.
         // Smoothed fluid joins and local light sources.
-        ("skyreach", 0x4c577558b323f7f6) => {
-            (0xd64c55b0a96a229f, SKYREACH_STORM_MIST, None, 0xa39d124a34fed51e)
-        }
+        ("skyreach", 0x4c577558b323f7f6) => (
+            0xd64c55b0a96a229f,
+            SKYREACH_STORM_MIST,
+            None,
+            0xa39d124a34fed51e,
+        ),
         // Surface weather.
         ("skyreach", 0x29a7cc6866c3a25e) => {
-            (0xc52085aef1b0de93, 0x8fded8ed5c2f6de0, None, 0xa39d124a34fed51e)
+            (0xc52085aef1b0de93, SKYREACH_MIST, None, 0xa39d124a34fed51e)
         }
         ("skyreach", 0xec783a7152efe746) => {
             (0xcc47805808970032, SKYREACH_MIST, None, 0x43655ae2bf3c436a)
@@ -126,7 +137,7 @@ pub(crate) fn specialize(
     }
     if enabled {
         if id == "skyreach" && weather_group == Some([8, 8, 1]) {
-            for rev in [0xf02cfa2579d27071, 0x93c99dd0d6d15d23] {
+            for rev in [0xd9af866b587a56a5, 0xf02cfa2579d27071, 0x93c99dd0d6d15d23] {
                 if edit(files, "weather_map.wgsl", rev, weather_map) == 1 {
                     count += 1;
                     break;
@@ -145,8 +156,15 @@ pub(crate) fn specialize(
         count += edit(files, "post/mist.wgsl", mist, fog);
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
         count += edit(files, "post/compose.wgsl", composition, compose);
-        if source(files, "sky_dome.wgsl", 0xbf4ebeea94afea87).is_some() {
-            count += edit(files, "cloud_shade.wgsl", 0xdc0d670287200884, cloud_shade);
+        for (dome, shade) in [
+            (0x73f7ec53d6b8d56f, 0xf96ec3df4f0baa93),
+            (0xe47850cb1b12c4a4, 0xdc0d670287200884),
+            (0xbf4ebeea94afea87, 0xdc0d670287200884),
+        ] {
+            if source(files, "sky_dome.wgsl", dome).is_some() {
+                count += edit(files, "cloud_shade.wgsl", shade, cloud_shade);
+                break;
+            }
         }
     }
     count
@@ -187,11 +205,17 @@ fn compute(input: ComputeInput) {
     }
     workgroupBarrier();",
     )?;
+    let target = if body.contains("let tap = cell_at(") {
+        "let tap ="
+    } else {
+        "sum +="
+    };
     once(
         &body,
-        "sum += cell_at(low + o - 1) *",
-        "let delta = low - anchor + o;
-            sum += pulse_cells[delta.x + 7 * delta.y] *",
+        &format!("{target} cell_at(low + o - 1) *"),
+        &format!(
+            "let delta = low - anchor + o;\n            {target} pulse_cells[delta.x + 7 * delta.y] *"
+        ),
     )
 }
 
@@ -238,8 +262,8 @@ fn mirror(text: &str) -> Option<String> {
     )
 }
 
-// sky_dome stores a weighted mean of 14 non-negative midpoint heights,
-// at most 13.5/14 of layer.y. Even after half-float storage and filtering,
+// sky_dome stores a weighted mean of non-negative heights up to layer.y.
+// Even after half-float storage and filtering,
 // 2.1 * layer.y comfortably bounds twice the mean. Above that bound
 // pow(max(seen.x, 1e-3), 0) is one for both shadow maps.
 fn cloud_shade(text: &str) -> Option<String> {

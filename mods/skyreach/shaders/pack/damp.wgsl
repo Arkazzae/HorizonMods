@@ -1,19 +1,63 @@
 // What running water does to a cave: the rock next to it is wet, dark and shiny, and the light it throws back wanders over
 // the walls and the ceiling. The mod says where the surface of the water is, see `C_DAMP`.
 
-// How wet the rock is, 0-1: all along the water, and in streaks where it seeps through.
-fn wetness(at: vec3<f32>, sky: f32, normal_y: f32, distance: f32) -> f32 {
+// Direct skylight stays at level 15 down a shaft. Even one lateral
+// step drops to 14. Fade across that last step at the edge of a roof.
+fn rain_access(position: vec3<f32>, sky: f32, distance: f32) -> f32 {
+    let sun = smoothstep(14.0 / 15.0, 1.0, sky);
+    // Glass passes full skylight. Use the same roof as the falling drops,
+    // allowing for partial blocks and wave displacement at the surface.
+    if precipitation_quality > 0u && climate[C_SQUALL].z > 0.0 && distance < 15.0
+        && rain_height[weather_column(position)] > position.y + 0.55 {
+        return sun * smoothstep(13.0, 15.0, distance);
+    }
+    return sun;
+}
+
+fn wetness(position: vec3<f32>, sky: f32, normal_y: f32, distance: f32) -> f32 {
+    let at = world(position);
     let most = climate[C_DAMP].z * smoothstep(56.0, 30.0, distance);
-    // Direct skylight stays at level 15 down a shaft. Even one lateral
-    // step drops to 14. Fade across that last step at the edge of a roof.
     // Rain cannot reach an underside, but river banks can still get wet.
-    let exposed = smoothstep(14.0 / 15.0, 1.0, sky) * step(-0.01, normal_y);
+    let exposed = rain_access(position, sky, distance) * step(-0.01, normal_y);
     if most <= 0.0 || (exposed <= 0.0 && climate[C_DAMP].y <= 0.0) { return 0.0; }
     let flat_noise = textureSampleLevel(noise, noise_sampler, (at.xz + at.yy * vec2<f32>(0.31, 0.17)) / 19.0, 0.0);
     let height = at.y - climate[C_DAMP].x;
     let bank = climate[C_DAMP].y * smoothstep(2.0, 0.2, height + 2.6 * (flat_noise.r - 0.35)) * step(-0.2, height);
     let seep = smoothstep(0.56, 0.80, flat_noise.r * 0.7 + flat_noise.g * 0.4);
-    return most * max(bank, seep * 0.7 * exposed);
+    let puddle = smoothstep(0.92, 0.99, normal_y) * smoothstep(0.46, 0.69, flat_noise.b);
+    return most * max(bank, max(seep * 0.7, puddle) * exposed);
+}
+
+// Two staggered sets of impacts. The expanding crest and its trailing
+// trough fit inside their cell until the last ripple dies away. XY is
+// the slope for reflections, Z the brief glint of the splash.
+fn rain_ripples(position: vec3<f32>, sky: f32, distance: f32) -> vec3<f32> {
+    if precipitation_quality == 0u || climate[C_DAMP].z <= 0.0 || distance >= 15.0 { return vec3<f32>(0.0); }
+    let rain = climate[C_DAMP].z * rain_access(position, sky, distance) * (1.0 - smoothstep(7.0, 15.0, distance));
+    if rain <= 0.0 { return vec3<f32>(0.0); }
+    let p = vec2<f32>(frame.camera_block.xz & vec2<i32>(255)) + frame.camera_fraction.xz + position.xz;
+    let pixel = distance * 2.0 / (frame.resolution.y * frame.projection[1].y);
+    var sum = vec3<f32>(0.0);
+    for (var i = 0u; i < precipitation_quality; i++) {
+        let tile = p * 2.0 + f32(i) * 0.5;
+        let hit = rain_impact(vec2<i32>(floor(tile)), i, false);
+        let age = hit.age;
+        let delta = (fract(tile) - hit.centre) * 0.5;
+        let r = length(delta);
+        let radial = delta / max(0.003, r);
+        let front = (0.091 + 0.038 * hit.size) * sqrt(age);
+        let width = 0.005 + pixel * 0.52;
+        let crest = (r - front) / width;
+        let trough = (r - front * 0.69) / width;
+        let wave = (1.0 - age) * hit.force * (0.005 / width);
+        let leading = exp(-crest * crest);
+        let tilt = wave * (crest * leading - 0.56 * trough * exp(-trough * trough));
+        // Only the lip facing the eye returns a bright sliver of sky.
+        let toward = dot(radial, position.xz / max(length(position.xz), 0.01));
+        let glint = smoothstep(0.25, 0.94, toward) * (0.068 + 0.23 * exp(-age * 19.0));
+        sum += vec3<f32>(radial * tilt * 0.69, wave * leading * glint);
+    }
+    return sum * rain;
 }
 
 // The pattern of light above the water: what a mirror that ripples would throw at a wall, 0 between the lines.

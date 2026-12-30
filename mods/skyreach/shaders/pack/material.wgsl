@@ -329,7 +329,11 @@ fn material(raw: MaterialInput) -> Surface {
     let occlusion = select(input.ao, 1.0, bank);
     var albedo = texel.rgb * tint;
     if id == M_LEAVES || id == M_PLANT || (id == 0u && tint.g > max(tint.r, tint.b)) {
-        albedo = daylight_foliage(albedo, input.light.y * climate[C_SUN_COLOR].w);
+        // Foliage kept its strongest greens at midnight. Let the dye lose
+        // colour in moonlight, but retain it where a lamp illuminates it.
+        let day = climate[C_SUN_COLOR].w;
+        let moonlit = (1.0 - day) * climate[C_TOP].w * (1.0 - smoothstep(0.10, 0.70, input.light.x));
+        albedo = daylight_foliage(albedo, input.light.y * (day + 2.85 * moonlit));
     }
 
     let distance = length(input.position);
@@ -422,17 +426,17 @@ fn material(raw: MaterialInput) -> Surface {
         // Backlit leaves transmit a little warm daylight.
         let against = saturate(dot(-view, climate[C_LIGHT_FROM].xyz));
         total += climate[C_LIGHT].rgb * light.reach * vec3<f32>(0.85, 0.78, 0.48) * (0.12 + 0.75 * against * against * against);
-        total += (climate[C_SKY_LIGHT].rgb * input.light.y + climate[C_AMBIENT].rgb) * 0.36 * occlusion;
+        total += (light.clouds.sky * input.light.y + climate[C_AMBIENT].rgb) * 0.36 * occlusion;
     }
     if id == M_SNOW {
         // Light spreads inside snow, so its shadows are never black, only blue.
-        total += climate[C_SKY_LIGHT].rgb * vec3<f32>(0.10, 0.16, 0.28) * input.light.y;
+        total += light.clouds.sky * vec3<f32>(0.10, 0.16, 0.28) * input.light.y;
     }
     if frame.eye_in == 1u && climate[C_WAVES].z > 0.0 {
         let depth = 15.0 * (1.0 - input.light.y) + 1.0;
         let shining_from = climate[C_LIGHT_FROM].xyz;
         let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z, 0.0));
-        total += (light.direct * 1.2 + climate[C_SKY_LIGHT].rgb * input.light.y * 0.7) * (pattern - 1.0) * saturate(normal.y * 0.6 + 0.4);
+        total += (light.direct * 1.2 + light.clouds.sky * input.light.y * 0.7 * light.clouds.sun) * (pattern - 1.0) * saturate(normal.y * 0.6 + 0.4);
         total = max(total, vec3<f32>(0.0));
     }
     var beat = 0.0;
@@ -441,7 +445,7 @@ fn material(raw: MaterialInput) -> Surface {
     var slanted = normal;
     if water_quality > 0u && climate[C_DAMP].y + climate[C_DAMP].z > 0.01 && id == 0u && !input.translucent && input.emission <= 0.0 && frame.eye_in == 0u {
         let at = world(input.position);
-        wet = wetness(at, levels.y, normal.y, distance);
+        wet = wetness(input.position, levels.y, normal.y, distance);
         total += (total * 1.1 + climate[C_AMBIENT].rgb * 0.5) * climate[C_WATER_TINT].rgb * shimmer(at, normal, distance);
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
@@ -463,7 +467,11 @@ fn material(raw: MaterialInput) -> Surface {
         // Every texel of a rock leans its own way. Water that stands in a hollow is nearly flat.
         let grain = hash33(floor((world(input.position) - normal * 0.01) * 16.0)) - 0.5;
         let still = smoothstep(0.7, 1.0, wet) * step(0.9, normal.y);
-        let polished = normalize(normal + grain * mix(0.34, 0.05, still) * smoothstep(40.0, 6.0, distance));
+        var rings = vec3<f32>(0.0);
+        if still > 0.0 { rings = rain_ripples(input.position, levels.y, distance) * still; }
+        let polished = normalize(normal + grain * mix(0.34, 0.05, still) * smoothstep(40.0, 6.0, distance)
+            - vec3<f32>(rings.x, 0.0, rings.y));
+        color += rings.z * light.clouds.sky * 0.5;
         slanted = polished;
         let facing = saturate(dot(view, polished));
         let share = fresnel(facing, 0.04) * wet;
@@ -475,8 +483,8 @@ fn material(raw: MaterialInput) -> Surface {
 
     if cover > 0.0 && snow_sparkle {
         let crystal_face = select(normal, vec3<f32>(0.0, 1.0, 0.0), bank);
-        let bright = (climate[C_LIGHT].rgb * smoothstep(0.3, 0.9, input.light.y) * 0.10 + light.direct * 0.8) * cover;
-        color += cover * glints(input.position, crystal_face, climate[C_LIGHT_FROM].xyz) * (bright * 2.4 + climate[C_SKY_LIGHT].rgb * input.light.y * 0.7);
+        let bright = (climate[C_LIGHT].rgb * smoothstep(0.3, 0.9, input.light.y) * 0.10 * light.clouds.sun + light.direct * 0.8) * cover;
+        color += cover * glints(input.position, crystal_face, climate[C_LIGHT_FROM].xyz) * (bright * 2.4 + light.clouds.sky * input.light.y * 0.7);
         if levels.x > 0.3 {
             // Lamps close by make the snow glitter too, from above.
             color += glints(input.position, crystal_face, normalize(vec3<f32>(0.3, 1.0, 0.2))) * lamp_light(input.position, levels.x) * 0.5 * cover;

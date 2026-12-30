@@ -6,6 +6,10 @@
 const SHADOW_SPAN: f32 = 1024.0;
 const FAR_SHADOW_SPAN: f32 = 4096.0;
 
+fn cloud_column(uv: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(cloud_shadow, noise_sampler, uv, 0.0);
+}
+
 // The share of sunlight that clouds let through to a point, which is relative to the camera.
 fn cloud_shade(position: vec3<f32>) -> f32 {
     let strength = climate[C_CLOUD_DRIFT].z;
@@ -15,12 +19,16 @@ fn cloud_shade(position: vec3<f32>) -> f32 {
     let way = from_light.xz / max(from_light.y, 0.09);
     let foot = position.xz + frame.camera_position.xz - way * (position.y + frame.camera_position.y - SEA_LEVEL);
     let aside = abs(position.xz - way * position.y);
-    let far = smoothstep(SHADOW_SPAN * 0.36, SHADOW_SPAN * 0.48, max(aside.x, aside.y));
+    let radius = max(aside.x, aside.y);
+    let far = smoothstep(SHADOW_SPAN * 0.36, SHADOW_SPAN * 0.48, radius);
+    // At grazing angles even a nearby summit can project past the last
+    // valid texel. Fade before the map would repeat on the other side.
+    let rim = smoothstep(FAR_SHADOW_SPAN * 0.39, FAR_SHADOW_SPAN * 0.48, radius);
     var seen = vec2<f32>(0.0);
-    if far < 1.0 { seen = textureSampleLevel(cloud_shadow, noise_sampler, foot / SHADOW_SPAN, 0.0).rb * (1.0 - far); }
-    if far > 0.0 { seen += textureSampleLevel(cloud_shadow, noise_sampler, foot / FAR_SHADOW_SPAN, 0.0).ga * far; }
+    if far < 1.0 { seen = cloud_column(foot / SHADOW_SPAN).rb * (1.0 - far); }
+    if far > 0.0 { seen += cloud_column(foot / FAR_SHADOW_SPAN).ga * far; }
     // A summit stands among the clouds or over them, and what lies below it casts no shadow on it.
     let over = position.y + frame.camera_position.y - climate[C_CLOUDS].x;
     if over > 0.0 { seen.x = pow(max(seen.x, 1e-3), saturate(1.0 - over / max(seen.y * 2.0, 1.0))); }
-    return 1.0 - strength * (1.0 - seen.x);
+    return 1.0 - strength * (1.0 - rim) * (1.0 - seen.x);
 }

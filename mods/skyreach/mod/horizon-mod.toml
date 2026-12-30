@@ -56,6 +56,17 @@ bindings = [
 ]
 
 [[native.mixin]]
+id = "visible_strike"
+target = "horizon_client::game::lightning::Game<'_>::drawn_bolts"
+kind = "RETURN"
+helper = "src/native/strike.rs"
+bindings = [
+  { name = "bolts", ty = "Vec<horizon_client::gfx::lightning::Bolt>", value = "$value" },
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+  { name = "camera", ty = "glam::DVec3", value = "camera" },
+]
+
+[[native.mixin]]
 id = "bank_sections"
 target = "horizon_client::game::world_update::Game<'_>::handle_dropped_sections"
 kind = "HEAD"

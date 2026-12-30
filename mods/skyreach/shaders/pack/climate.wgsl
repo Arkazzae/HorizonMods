@@ -96,6 +96,9 @@ fn noon_rainbow(h: Heavens) {
     climate[C_PRISM_MAP] = vec4<f32>(shown, select(0.0, 1.0, shown != old), 0.0, 0.0);
 }
 
+override cloud_quality: u32 = 2u;
+override cloud_lighting: f32 = 1.0;
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
@@ -120,8 +123,6 @@ fn compute(input: ComputeInput) {
     // air layer on exit so it does not rise through the view for seconds.
     let surfaced = frame.eye_in == 0u && climate[C_CEILING].w > 0.5;
     let fresh = old.x < 0.5 || surfaced;
-    climate[C_SHADE] = vec4<f32>(0.93, 0.98, 1.0, 0.0);
-    climate[C_SHINE] = vec4<f32>(1.0, 0.97, 0.90, 0.0);
 
     // ---- How much of the sky belongs here ----
     let eye_sky = max(frame.eye_light.y, frame.eye_light_smooth.y);
@@ -142,6 +143,18 @@ fn compute(input: ComputeInput) {
     let response = ease(select(0.24, 0.045, daylight < old.w));
     let daylight_access = mix(old.w, daylight, select(response, 1.0, fresh));
     climate[C_EASED] = vec4<f32>(1.0, hidden, ground, daylight_access);
+
+    // Keep the cave palette and lamp-lit interiors independent of the hour.
+    // Compute the outdoor grade once, before the hand and world are shaded.
+    let exterior = select(0.0, open * daylight_access * (1.0 - engine_fog_only()), frame.dimension == 0 && frame.eye_in == 0u);
+    let sunlit = h.daylight * (1.0 - h.clouds);
+    let golden = sunlit * (1.0 - smoothstep(10.0, 38.0, h.altitude));
+    let shade = mix(vec3<f32>(0.93, 0.98, 1.0), vec3<f32>(1.0), open);
+    let shine = mix(vec3<f32>(1.0, 0.97, 0.90), vec3<f32>(1.0), open);
+    let cool = mix(vec3<f32>(0.99, 1.015, 1.0), vec3<f32>(0.935, 1.006, 1.048), sunlit);
+    let warm = mix(vec3<f32>(1.0), vec3<f32>(1.068, 1.006, 0.902), 0.30 * sunlit + 0.70 * golden);
+    climate[C_SHADE] = vec4<f32>(mix(shade, cool, exterior), exterior * (0.32 + 0.68 * h.daylight));
+    climate[C_SHINE] = vec4<f32>(mix(shine, warm, exterior), exterior * (0.04 + 0.11 * sunlit));
     // ---- Indoors on the surface: a warm room, or a dark cave in a mountain ----
     let indoors = open * (1.0 - daylight_access);
     let lit = smoothstep(0.15, 0.45, frame.eye_light_smooth.x);
@@ -157,7 +170,10 @@ fn compute(input: ComputeInput) {
     fog = mix(fog, room, indoors);
 
     let haze = open * smoothstep(0.22, 0.78, eye_sky);
-    fog.w += haze * (local.z * 0.006 + local.w * 0.012 + local.x * 0.0015);
+    // Morning mist gathers near the ground. Above the tree line it leaves a
+    // clear foreground with the haze still visible between distant ridges.
+    let dawn_mist = local.z * mix(1.0, 0.47, smoothstep(SEA_LEVEL + 6.0, SEA_LEVEL + 64.0, feet));
+    fog.w += haze * (dawn_mist * 0.0042 + local.w * 0.012 + local.x * 0.0015);
     let dust = vec3<f32>(0.54, 0.34, 0.17) * (0.25 + 0.75 * h.daylight);
     fog = vec4<f32>(mix(fog.rgb, dust, haze * local.w), fog.w);
     let horizon = mix(outside, dust, haze * local.w);
@@ -225,7 +241,7 @@ fn compute(input: ComputeInput) {
     ambient *= 1.0 - 0.7 * frame.darkness;
 
     // ---- Mist near the ground: the layer's, or snow the wind drags along ----
-    let drift = mix(0.05 - 0.022 * h.daylight, 0.45, h.blizzard) + 0.10 * h.snow + 0.55 * local.z + 0.25 * local.w;
+    let drift = mix(0.036 - 0.021 * h.daylight, 0.12 + 0.17 * h.gust, h.blizzard) + 0.07 * h.snow + 0.27 * dawn_mist + 0.25 * local.w;
     let twilight = 1.0 - smoothstep(0.0, 12.0, abs(h.altitude));
     let ground_air = p.horizon + p.glow * (0.16 * twilight);
     let low = mix(vec4<f32>(0.05, 0.048, 0.044, 0.06), vec4<f32>(ground_air, drift), open);
@@ -264,7 +280,8 @@ fn compute(input: ComputeInput) {
     climate[C_MOON] = vec4<f32>(h.moon, select(0.0, ribbons, polar));
     climate[C_SUN_COLOR] = select(vec4<f32>(0.0), vec4<f32>(p.sun_color, h.daylight), sky);
     climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet * 0.7) * (1.0 - indoors));
-    climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, mix(0.15, 0.24, max(h.dust * 0.6, h.blizzard)), open));
+    let glow_strength = mix(0.15 - 0.052 * sunlit - 0.028 * golden, 0.24, max(h.dust * 0.6, h.blizzard));
+    climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, glow_strength, open));
     climate[C_WATER] = mix(vec4<f32>(0.03, 0.06, 0.068, 0.16), vec4<f32>(0.010, 0.056, 0.080, 0.10) * vec4<f32>(vec3<f32>(0.3 + 0.7 * h.daylight), 1.0), open);
     climate[C_WATER_TINT] = mix(vec4<f32>(0.62, 0.84, 0.88, 0.06), vec4<f32>(0.58, 0.87, 0.90, 1.0), open);
     climate[C_SHAFTS] = vec4<f32>(vec3<f32>(0.0), h.dust * open);
@@ -273,7 +290,9 @@ fn compute(input: ComputeInput) {
     let wall_from = select(vec2<f32>(-1.0, 0.0), normalize(h.wall_from + vec2<f32>(1e-5, 0.0)), dot(h.wall_from, h.wall_from) > 0.1);
     climate[C_WALL] = vec4<f32>(wall_from, h.wall * sky_visible, open * smoothstep(0.3, 0.9, eye_sky));
     climate[C_WALL_COLOR] = vec4<f32>(mix(vec3<f32>(0.10, 0.125, 0.19), vec3<f32>(0.42, 0.45, 0.52), h.daylight), 0.0);
-    let blown = climate[C_WIND].zw + h.wind * (2.0 + 16.0 * h.blizzard) * frame.delta_time;
+    let mapped = mod_is_live() && frame.mods[0].x > 0.5;
+    transport(h, local, mapped);
+    let blown = climate[C_WIND].zw + mix(h.wind * 2.0, climate[C_SQUALL].xy, h.storm) * frame.delta_time;
     climate[C_WIND] = vec4<f32>(h.wind, blown - floor(blown / 1024.0) * 1024.0);
 
     // ---- Clouds: every day has its own weather, and a snowfall closes the sky ----
@@ -282,27 +301,32 @@ fn compute(input: ComputeInput) {
     let fair = mix(0.26, 0.46, mix(today, tomorrow, smoothstep(0.55, 1.0, frame.day_time))) * (1.0 - 0.5 * h.dust);
     let foot: f32 = 192.0;
     let cover = mix(fair * cloud_amount, 1.36, smoothstep(0.0, 0.8, h.clouds));
-    let mapped = mod_is_live() && frame.mods[0].x > 0.5;
     if mapped {
         let first = u32(frame.mods[0].x) - 1u;
-        for (var i = 1u; i < 24u; i += 1u) {
+        // A visible stroke borrows the last row for one upload.
+        let end = select(24u, 20u, replaced_strike());
+        for (var i = 1u; i < end; i += 1u) {
             let cell = (first + i - 1u) % 4096u;
             climate[C_CELLS + cell / 4u][cell % 4u] = frame.mods[i / 4u][i % 4u] + 1.0;
         }
     }
-    climate[C_CLOUDS] = vec4<f32>(foot, select(185.0, 300.0, mapped), max(cover, select(0.0, 0.01, mapped)), mix(1.0, 0.8, h.clouds));
-    climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, mix(mix(1.0 / 3300.0, 1.0 / 900.0, h.snow), 1.0 / 160.0, h.blizzard));
+    climate[C_CLOUDS] = vec4<f32>(foot, 344.0, max(cover, select(0.0, 0.01, mapped)), mix(1.0, 0.8, h.clouds));
+    let cloud_range = mix(mix(3300.0, 1260.0, h.snow), mix(940.0, 435.0, h.gust), h.blizzard);
+    climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, 1.0 / cloud_range);
     climate[C_CLOUD_FROM] = vec4<f32>(p.cloud_from, select(0.0, 1.0, mapped));
     cloud_history();
     climate[C_CLOUD_SKY] = vec4<f32>(mix(p.top * 0.55 + p.horizon * 0.60, p.sky_light, 0.35) * mix(vec3<f32>(1.22, 1.02, 1.16), vec3<f32>(0.92, 0.96, 1.04), h.clouds), mix(0.45, 0.9, h.daylight) * (1.0 - h.clouds) * min(cloud_amount, 1.0));
     // Whole tiles in a turn of the game's clock, see clouds.wgsl. Billows rise by one tile a day.
     let carried = -frame.game_time * vec2<f32>(2.0, 1.0) * 2400.0;
-    climate[C_CLOUD_DRIFT] = vec4<f32>(carried, 0.62 * open * (1.0 - h.clouds) * min(cloud_amount * 4.0, 1.0), frame.game_time);
+    // The palette already dims the light in rain. Keep the local contrast
+    // of breaks and storm cores even when the whole horizon is overcast.
+    let active_clouds = cloud_quality > 0u && (cloud_amount > 0.0 || cover > 0.0);
+    let shade_strength = select(0.0, open * cloud_lighting, active_clouds);
+    climate[C_CLOUD_DRIFT] = vec4<f32>(carried, shade_strength, frame.game_time);
 
-    climate[C_FLASH] = vec4<f32>(0.0);
-    climate[C_BOLT] = vec4<f32>(0.0);
+    lightning(h, foot);
     // ---- Water ----
-    climate[C_WAVES] = vec4<f32>(open, open * sea_swell(h), mix(0.036, sea_steepness(h), open), open * smoothstep(0.1, 0.8, h.blizzard));
+    climate[C_WAVES] = vec4<f32>(open, open * sea_swell(h), mix(0.036, sea_steepness(h), open), open * smoothstep(0.1, 0.8, h.storm));
     climate[C_WATER_LOSS] = vec4<f32>(-log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5, 0.0);
 
     let lamps = mix(mix(2.4, 0.75, h.daylight), 1.78, indoors);

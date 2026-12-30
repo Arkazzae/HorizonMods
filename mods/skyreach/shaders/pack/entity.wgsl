@@ -20,8 +20,9 @@ fn entity(raw: EntityInput) -> Surface {
         color = flashed * (1.0 + strength * climate[C_LOW_SHAPE].z);
     } else if input.kind == 4u {
         // Particles face the camera, so their normal says nothing. Light them from all sides.
+        let clouds = cloud_light(input.position, input.light.y);
         let light = lamp_light(input.position, input.light.x) + climate[C_AMBIENT].rgb
-            + climate[C_SKY_LIGHT].rgb * input.light.y + climate[C_LIGHT].rgb * smoothstep(0.75, 1.0, input.light.y) * 0.5
+            + clouds.sky * input.light.y + climate[C_LIGHT].rgb * smoothstep(0.75, 1.0, input.light.y) * 0.5 * clouds.sun
             + climate[C_CEILING].rgb * 0.35 + climate[C_FOG].rgb * 2.0 * climate[C_CEILING].w;
         color = flashed * (light + input.colored_light);
     } else {

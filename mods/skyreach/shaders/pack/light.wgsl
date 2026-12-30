@@ -486,6 +486,30 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     return mix(gate, mix(lit, gate, edge), agree);
 }
 
+struct CloudLight {
+    // Direct transmission along the solar ray and diffuse sky colour.
+    sun: f32,
+    sky: vec3<f32>,
+}
+
+fn cloud_light(position: vec3<f32>, level: f32) -> CloudLight {
+    let sky = climate[C_SKY_LIGHT].rgb;
+    let strength = climate[C_CLOUD_DRIFT].z;
+    if strength <= 0.0 || level <= 0.0 { return CloudLight(1.0, sky); }
+    let world_at = frame.camera_position + position;
+    let over = world_at.y - climate[C_CLOUDS].x;
+    if over > climate[C_CLOUDS].y { return CloudLight(1.0, sky); }
+    let sun = cloud_shade(position);
+    let field = textureSampleLevel(cloud_skylight, noise_sampler, world_at.xz / FAR_SHADOW_SPAN, 0.0);
+    // The map wraps around the camera. Fade its outer rim before reaching
+    // the opposite side, and let peaks rise out of the low cloud layer.
+    let far = max(abs(position.x), abs(position.z)) / FAR_SHADOW_SPAN;
+    let nearby = 1.0 - smoothstep(0.39, 0.48, far);
+    let under = 1.0 - smoothstep(0.0, max(2.0 * field.w, 1.0), over);
+    let tint = mix(vec3<f32>(1.0), field.rgb, strength * nearby * under);
+    return CloudLight(sun, sky * tint);
+}
+
 struct Lit {
     // Everything that lights the surface, and the part that came straight from the sun or moon.
     total: vec3<f32>,
@@ -493,6 +517,7 @@ struct Lit {
     direct: vec3<f32>,
     // The share of the sun or moon that gets past walls and clouds, whichever way the surface faces.
     reach: f32,
+    clouds: CloudLight,
 }
 
 // `soft` lets light creep around the edge, as it does in snow and leaves. `occlusion` is ambient occlusion.
@@ -557,19 +582,21 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     // little of the sky. Keep some contact shade at the join.
     // At the last skylight vertex, fade the fill before the probe switches off.
     let daylight = smoothstep(0.0, 0.4, levels.y);
+    let clouds = cloud_light(position, levels.y);
     let fill = mix(0.26 * (1.0 - sky.a) * levels.y, 0.82, daylight * smoothstep(0.0, 0.65, power));
     let contact = mix(occlusion, 1.0, fill);
     total += climate[C_AMBIENT].rgb * contact * shade;
     // Under the open sky the side towards the sun is warmer than the other one, and lit snow throws some light back up.
     let side = dot(normal.xz, climate[C_SUN].xz);
-    var above = climate[C_SKY_LIGHT].rgb * (1.0 - 0.18 * side) + climate[C_GLOW].rgb * (0.10 + 0.20 * max(side, 0.0));
+    var above = clouds.sky * (1.0 - 0.18 * side) + climate[C_GLOW].rgb * (0.10 + 0.20 * max(side, 0.0)) * clouds.sun;
     let openness = sky.a * (1.45 - 0.45 * sky.a);
     let diffuse = mix(0.35, 1.0, openness);
     above *= diffuse;
     let reflected = mix(0.12, 1.0, openness);
-    above += climate[C_BOUNCE].rgb * (0.5 - 0.5 * normal.y) * levels.y * reflected;
+    let ground = climate[C_BOUNCE].rgb * mix(0.22, 1.0, clouds.sun);
+    above += ground * (0.5 - 0.5 * normal.y) * levels.y * reflected;
     above *= 1.0 - scattered * 0.94;
-    above += climate[C_BOUNCE].rgb * (power - scattered) * mix(0.18, 0.31, saturate(normal.y));
+    above += ground * (power - scattered) * mix(0.18, 0.31, saturate(normal.y));
     // Let weak lateral daylight reach a ceiling. Only a sealed path
     // should lose the last of the diffuse sky term.
     let skylight = smoothstep(0.0, 0.035, sky.a);
@@ -577,7 +604,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
 
     // Reflected sunlight arrives from the room and already accounts for
     // blocked faces. Fade it out when the last opening closes.
-    total += climate[C_LIGHT].rgb * bounce * 1.5 * daylight;
+    total += climate[C_LIGHT].rgb * bounce * 1.5 * daylight * clouds.sun;
 
     var direct = vec3<f32>(0.0);
     var reach = 0.0;
@@ -588,7 +615,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
         let thin = soft > 0.6;
         let probe = position + frame.light_direction * select(sun_offset, 0.9, thin);
         reach = sun_shadow(probe, select(face, frame.light_direction, thin), levels.y, screen, power);
-        reach *= cloud_shade(position);
+        reach *= clouds.sun;
         direct = climate[C_LIGHT].rgb * facing * reach;
         direct *= saturate(beam);
     }
@@ -596,5 +623,5 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     let ceiling = saturate(dot(normal, vec3<f32>(0.520, 0.720, 0.460)) + soft * 0.3);
     direct += climate[C_CEILING].rgb * ceiling * occlusion;
     total += direct + flash_light(position, normal, levels.y) * occlusion;
-    return Lit(total, lamps, direct, reach);
+    return Lit(total, lamps, direct, reach, clouds);
 }

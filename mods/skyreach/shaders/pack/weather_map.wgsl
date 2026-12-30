@@ -2,7 +2,8 @@
 const CELLS: i32 = 64;
 const MAP: f32 = 192.0;
 
-// Cover, height, snowfall, and 1 once the client sent anything about this cell.
+// Cover, height, precipitation and 1 + vertical development. Zero in
+// the last channel means that the client hasn't sent this cell yet.
 fn cell_at(at: vec2<i32>) -> vec4<f32> {
     let cell = ((at % CELLS) + CELLS) % CELLS;
     let index = u32(cell.x + cell.y * CELLS);
@@ -10,7 +11,12 @@ fn cell_at(at: vec2<i32>) -> vec4<f32> {
     if sent < 0.5 { return vec4<f32>(0.0); }
     // Whole numbers up to 2^24, just what a float can hold: no halves here.
     let bits = u32(sent) - 1u;
-    return vec4<f32>(vec3<f32>(f32(bits & 255u), f32((bits >> 8u) & 255u), f32((bits >> 16u) & 255u)) / 255.0, 1.0);
+    let profile = (bits >> 8u) & 255u;
+    // An integral cursor is a Weatherfront v1 map with a full height byte.
+    let split = fract(frame.mods[0].x) > 0.25;
+    let height = select(f32(profile) / 255.0, f32(profile >> 3u) / 31.0, split);
+    let growth = select(0.45, f32(profile & 7u) / 7.0, split);
+    return vec4<f32>(f32(bits & 255u) / 255.0, height, f32(bits >> 16u) / 255.0, 1.0 + growth);
 }
 
 // Cubic B-spline weights: the only smooth ones that never overshoot.
@@ -23,31 +29,43 @@ fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let texel = vec2<i32>(input.cell.xy);
     // The weather everywhere, when nobody tells more.
-    var wanted = vec4<f32>(climate[C_CLOUDS].z, mix(98.0, 92.0, climate[C_WEATHER].x), 0.0, 0.0);
+    var wanted = vec4<f32>(climate[C_CLOUDS].z, mix(98.0, 92.0, climate[C_WEATHER].x), 0.0, 1.45);
     let at = (vec2<f32>(texel) + 0.5) / MAP * f32(CELLS) - 0.5;
     let low = vec2<i32>(floor(at));
     let x = spline(fract(at.x));
     let y = spline(fract(at.y));
     var sum = vec4<f32>(0.0);
+    var weight = 0.0;
     if climate[C_CLOUD_FROM].w > 0.5 {
         for (var i = 0; i < 16; i += 1) {
             let o = vec2<i32>(i & 3, i >> 2u);
-            sum += cell_at(low + o - 1) * x[o.x] * y[o.y];
+            let tap = cell_at(low + o - 1) * x[o.x] * y[o.y];
+            sum += tap;
+            if tap.w > 0.0 { weight += x[o.x] * y[o.y]; }
         }
     }
-    if sum.w > 0.01 {
-        let cell = sum.rgb / sum.w;
+    if weight > 0.01 {
+        let cell = sum / weight;
         let cover = (mix(0.14, 0.98, cell.r) + (local_weather().x + local_weather().y) * 0.38) * cloud_amount;
-        wanted = mix(wanted, vec4<f32>(cover, mix(62.0, 165.0, cell.g), cell.b, 0.0), saturate(sum.w));
+        wanted = mix(wanted, vec4<f32>(cover, mix(62.0, 165.0, cell.g), cell.b, cell.w), saturate(weight));
     }
+
+    // Broad bands of rising and sinking air persist when the solver has
+    // dried out. The same field drives the standalone pack. Whole periods
+    // along both axes keep the air continuous across map and clock wraps.
+    let uv = (vec2<f32>(texel) + 0.5) / MAP;
+    let wind = frame.game_time * vec2<f32>(2.0, 1.0);
+    let bank = textureSampleLevel(cloud_map, cloud_map_sampler, uv - wind + 0.17, 0.0).r;
+    let wave = textureSampleLevel(cloud_map, cloud_map_sampler, uv * 2.0 - wind * 2.0 + 0.56, 0.0).r;
+    wanted.w = 1.0 + saturate(wanted.w - 1.0 + (bank - 0.5) * 0.88 + (wave - 0.5) * 0.37);
 
     // What was here a moment ago stands a little further down the wind now.
     let old_uv = (vec2<f32>(texel) + 0.5) / MAP - climate[C_CLOUD_FROM].w * vec2<f32>(4.0, 2.0) * frame.delta_time / 4096.0;
     let old = textureSampleLevel(weather_map_previous, noise_sampler, old_uv, 0.0);
     let k = select(1.0 - exp2(-frame.delta_time / 1.2), 1.0, old.w < 0.5 || frame.delta_time <= 0.0);
-    let next = mix(old.rgb, wanted.rgb, k);
+    let next = mix(old, wanted, k);
     // Include fading storms. Leave room for half-float storage and filtering
     // below the 0.02 threshold in falling().
     if next.z > 0.019 { atomicStore(&showers[0], 1u); }
-    textureStore(weather_map, texel, vec4<f32>(next, 1.0));
+    textureStore(weather_map, texel, next);
 }

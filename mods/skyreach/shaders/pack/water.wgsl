@@ -210,6 +210,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let open = climate[C_WAVES].x;
     var normal = input.normal;
     var ripple = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0);
+    var splashes = 0.0;
     var rushing = 0.0;
     var white = 0.0;
     var round_ = 1.0;
@@ -224,6 +225,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
         sea.steep *= 1.0 + rushing * 1.5;
         ripple = waves(carried, sea, along, across, water_quality > 1u);
         if impact > 0.0 { ripple = impact_waves(ripple, fall.outward, impact, p.xz); }
+        if !under && input.normal.y > 0.9 && water_quality > 0u {
+            let rings = rain_ripples(input.position, input.light.y, distance) * (1.0 - rushing);
+            ripple.slope += rings.xy;
+            splashes = rings.z;
+        }
         let downhill = lean * rushing;
         let up = normalize(vec3<f32>(downhill.x - ripple.slope.x, max(sqrt(1.0 - min(dot(downhill, downhill), 0.8)), 0.3), downhill.y - ripple.slope.y));
         normal = up * sign(input.normal.y);
@@ -282,7 +288,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     if under {
         // Exposed sides of the last loaded water column are not windows to the sky.
         if !lying && behind_at(input.screen).sky { return vec4<f32>(climate[C_FOG].rgb, 1.0); }
-        return vec4<f32>(water_from_below(input, view, normal, ripple, near), 1.0);
+        return vec4<f32>(water_from_below(input, view, normal, ripple, near, light.clouds.sun), 1.0);
     }
 
     // ---- What it mirrors ----
@@ -409,7 +415,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let crest = select(lifted, 1.0 - 0.45 * exp((0.55 - lifted) / 0.45), lifted > 0.55);
     {
         let thin = own * mix(vec3<f32>(1.0), vec3<f32>(1.5, 1.6, 1.30), open);
-        let through = sun_light * (0.35 + 2.2 * against) + climate[C_SKY_LIGHT].rgb * input.light.y * 0.8;
+        let through = sun_light * (0.35 + 2.2 * against) + light.clouds.sky * input.light.y * 0.8;
         color += through * thin * crest * crest * 1.05 * smoothstep(0.2, 2.0, deep);
         // The lamps of the Inner Earth shine from above, so there the light only shifts between crests and troughs.
         color += climate[C_CEILING].rgb * own * (crest * crest - 0.12) * 0.9 * smoothstep(0.2, 2.0, deep);
@@ -474,7 +480,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         if dusk > 0.01 {
             var last = min(glitter(normal, view, normalize(vec3<f32>(sun.x, max(sun.y, 0.02), sun.z)), ripple.lost), 24.0);
             if water_quality > 1u && last > 0.02 { last *= mix(1.0, sparks(p.xz, along, across), smoothstep(0.02, 0.30, last)); }
-            color += climate[C_SUN_COLOR].rgb * last * dusk * mirror;
+            color += climate[C_SUN_COLOR].rgb * last * dusk * mirror * light.clouds.sun;
         }
         if climate[C_CEILING].r > 0.0 {
             color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.01), 8.0) * 0.6 * mirror;
@@ -500,6 +506,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         color = mix(color, curved, edge);
         alpha = mix(alpha, select(0.99, 0.97, turn.landing), edge);
     }
+    color += splashes * (light.clouds.sky + light.total * 0.35);
     // A cascade crosses several short treads. Carry one moving veil
     // over the entire run instead of painting a shoreline on each tread.
     let drop = cascade(p, input.normal, input.fluid, distance);
@@ -520,7 +527,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
 }
 
 // Looking up from under water: a round window with the whole sky in it, and around it the underside mirrors the deep.
-fn water_from_below(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, ripple: Waves, near: vec3<f32>) -> vec3<f32> {
+fn water_from_below(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, ripple: Waves, near: vec3<f32>, transmission: f32) -> vec3<f32> {
     let facing = saturate(dot(normal, view));
     let share = water_fresnel(facing, 1.0 / WATER_INDEX);
     var inside = climate[C_FOG].rgb * 0.9 + near * climate[C_WATER].rgb;
@@ -535,7 +542,7 @@ fn water_from_below(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, ri
     var above = outside.color;
     if outside.sky && climate[C_SURFACE].x > 0.0 {
         let body = saturate(dot(out_way, climate[C_LIGHT_FROM].xyz));
-        above = mirrored_sky(out_way) + climate[C_LIGHT].rgb * (smoothstep(0.996, 0.999, body) * 6.0 + pow(body, 60.0) * 0.8);
+        above = mirrored_sky(out_way) + climate[C_LIGHT].rgb * transmission * (smoothstep(0.996, 0.999, body) * 6.0 + pow(body, 60.0) * 0.8);
     }
     return fogged(mix(above, inside, share), input.position);
 }

@@ -135,6 +135,7 @@ override reduced_flashing: bool = false;
 override colored_lamps: f32 = 1.0;
 override temporal: bool = true;
 override cloud_amount: f32 = 1.0;
+override precipitation_quality: u32 = 2u;
 
 // ---- What the mod sends ----
 
@@ -147,6 +148,7 @@ struct Heavens {
     sun_disc: f32,
     moon_disc: f32,
     snow: f32,
+    storm: f32,
     blizzard: f32,
     dust: f32,
     // How much of the sky the clouds hide.
@@ -167,10 +169,20 @@ fn local_weather() -> vec4<f32> {
     let snow = select(0.0, frame.rain, frame.precipitation == 2u);
     return select(vec4<f32>(rain, snow, 0.0, 0.0), frame.mods[6], mod_is_live());
 }
+// Weatherfront tests precipitation at eye height (including the snow line).
+// Its storm channel is already limited by rain and the local biome.
+fn local_storm() -> f32 {
+    return select(frame.thunder, frame.mods[7].x, mod_is_live());
+}
+
+const PREVAILING = vec2<f32>(0.8944272, 0.4472136);
+const CROSSWIND = vec2<f32>(-0.4472136, 0.8944272);
+
 // Full sky light at the eyes keeps the near weather out of rooms and tunnels.
 // Horizon still handles distant columns through openings with its height map.
 fn near_weather() -> f32 {
-    return select(0.0, smoothstep(0.94, 1.0, frame.eye_light.y), frame.eye_in == 0u && frame.dimension == 0);
+    if precipitation_quality == 0u || frame.eye_in != 0u || frame.dimension != 0 { return 0.0; }
+    return smoothstep(0.94, 1.0, frame.eye_light.y) * (1.0 - engine_fog_only());
 }
 
 fn heavens() -> Heavens {
@@ -179,12 +191,22 @@ fn heavens() -> Heavens {
     h.sun = frame.sun_direction;
     h.moon = frame.moon_direction;
     h.snow = local.y;
-    h.blizzard = local.y * frame.thunder;
-    h.wind = vec2<f32>(0.8944, 0.4472);
-    h.gust = saturate(0.45 + 0.25 * sin(frame.time * 0.55) + 0.3 * frame.thunder);
+    h.storm = min(local.x + local.y, local_storm());
+    h.blizzard = min(local.y, h.storm);
+    // Let successive fronts overtake one another. Keep the phase axes fixed
+    // so a small wind shift doesn't swing a distant forest around the origin.
+    let time = frame.time;
+    let along = dot(frame.camera_position.xz, PREVAILING);
+    let pulse = sin(along * 0.059 - time * 0.59 + 0.8 * sin(time * 0.31));
+    let eddy = sin(along * 0.137 - time * 1.59 + sin(time * 0.83));
+    h.gust = smoothstep(-0.88, 0.85, 0.66 * pulse + 0.34 * eddy);
+    let turn = 0.31 * sin(0.38 * time) + 0.16 * eddy;
+    h.wind = normalize(PREVAILING + CROSSWIND * turn * (0.32 + 0.68 * h.storm));
+    h.wall_from = -h.wind;
+    h.wall = h.blizzard * (0.35 + 0.65 * h.gust);
     h.altitude = degrees(asin(clamp(h.sun.y, -1.0, 1.0)));
     h.daylight = saturate((h.altitude + 9.0) / 16.0);
-    h.clouds = saturate(max(local.x + local.y, local.w) * 0.85 + frame.thunder * 0.15);
+    h.clouds = saturate(max(local.x + local.y, local.w) * 0.85 + max(h.storm, local.w) * 0.15);
     let open = 1.0 - h.clouds;
     h.sun_disc = open * open * smoothstep(-1.0, 1.0, h.altitude);
     h.moon_disc = saturate(h.moon.y * 8.0) * (1.0 - h.daylight * 0.75) * open;
@@ -227,14 +249,14 @@ fn moving_noise(pixel: vec2<f32>) -> f32 {
     return fract(screen_noise(pixel) + turn * 0.6180340);
 }
 
-// How steep the open sea is (root mean square slope): a light breeze, three times as much in a blizzard.
+// A gust roughens the surface without changing the course of long waves.
 fn sea_steepness(h: Heavens) -> f32 {
-    return 0.115 * (1.0 + 1.1 * h.blizzard + 0.35 * h.snow);
+    return 0.115 * (1.0 + (0.90 + 0.40 * h.gust) * h.storm + 0.35 * h.snow);
 }
 
 // How much long swell runs under the ripples: little on a fair day, all of it in a blizzard.
 fn sea_swell(h: Heavens) -> f32 {
-    return saturate(0.56 + 0.14 * h.snow + 0.44 * h.blizzard);
+    return saturate(0.56 + 0.14 * h.snow + 0.44 * h.storm);
 }
 
 fn bell(x: f32, width: f32) -> f32 {

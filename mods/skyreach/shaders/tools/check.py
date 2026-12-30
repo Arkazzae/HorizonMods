@@ -187,12 +187,81 @@ def check_showers():
     assert "atomicStore(&showers[0], 0u)" in (PACK / "climate.wgsl").read_text()
     weather = (PACK / "weather_map.wgsl").read_text()
     snow = (PACK / "snowfall.wgsl").read_text()
-    assert weather.index("mix(old.rgb, wanted.rgb, k)") < weather.index("atomicStore(&showers[0], 1u)")
+    assert weather.index("mix(old, wanted, k)") < weather.index("atomicStore(&showers[0], 1u)")
     threshold = float(re.search(r"if next.z > ([0-9.]+)", weather)[1])
     visible = float(re.search(r"if weather.z > ([0-9.]+)", snow)[1])
     # Bilinear sampling cannot exceed the largest rounded RGBA16F texel.
     rounded = struct.unpack("e", struct.pack("e", threshold))[0]
     assert 0 < rounded < visible, "fading showers can disappear too early"
+
+
+def check_cloud_lighting():
+    """Keep both lighting fields aligned and available to blocks and entities."""
+    dome = (PACK / "sky_dome.wgsl").read_text()
+    cells = int(re.search(r"const SHADOW_CELLS: f32 = (\d+)\.0;", dome)[1])
+    fields = {"cloud_shadow", "cloud_skylight"}
+    for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
+        manifest = tomllib.loads(text)
+        lighting = next(o for o in manifest["options"] if o["id"] == "cloud_lighting")
+        assert lighting["min"] == 0 and lighting["default"] == lighting["max"] == 1
+        extra = next(o for o in manifest["options"] if o["id"] == "experimental_clouds")
+        assert extra["type"] == "bool" and extra["default"] is False
+        pages = {p["id"]: p["items"] for p in manifest["pages"]}
+        assert "page:experimental" in pages["main"]
+        assert {"experimental_clouds", "cloud_form"}.issubset(pages["experimental"])
+        assert "cloud_form" not in pages["sky"] and "cloud_lighting" in pages["sky"]
+        resources = {r["name"]: r for r in manifest["resource"]}
+        for field in fields:
+            assert resources[field]["size"] == [cells, cells]
+            assert resources[field]["format"] == "rgba16float"
+        passes = {p["file"]: p for p in manifest["before_world"]}
+        assert list(passes).index("weather_map.wgsl") < list(passes).index("sky_dome.wgsl")
+        sky = passes["sky_dome.wgsl"]
+        assert min(sky["dispatch"][:2]) >= cells and fields.issubset(sky["writes"])
+        for receiver in ("material", "entity"):
+            assert fields.issubset(manifest[receiver]["reads"]), receiver
+
+
+def check_precipitation():
+    """Keep the moving grids in bounds and draw them outside temporal history."""
+    layout = (PACK / "precipitation.wgsl").read_text()
+    lens = (PACK / "post/precipitation.wgsl").read_text()
+    climate = (PACK / "climate_layout.wgsl").read_text()
+    # particle_motion looks up the displacement by adding the layer to C_FINE.
+    slots = dict(re.findall(r"const (C_\w+): u32 = (\d+)u", climate))
+    layers = ("DROPS", "HEAVY", "SPRAY")
+    for index, (layer, slot) in enumerate(zip(layers, ("C_FINE", "C_COARSE", "C_SPRAY"))):
+        assert f"const {layer} = {index}u;" in layout
+        assert int(slots[slot]) == int(slots["C_FINE"]) + index
+    side = int(re.search(r"const WEATHER_SIDE = (\d+)u", layout)[1])
+    reach = float(re.search(r"let far = min\(reach, ([0-9.]+) \* scale\)", lens)[1])
+    steps = int(re.search(r"for \(var i = 0; i < (\d+);", lens)[1])
+    # Starting anywhere inside a cell costs up to three extra intersections.
+    # A unit ray moves at most sqrt(3) cells along all three axes combined.
+    assert reach + 1 <= side / 2 and steps >= 3 + 3**0.5 * reach
+    # The impact grid has half-block tiles. A fractional camera offset
+    # can move its origin two tiles away from the centre of the grid.
+    impacts = lens.split("fn splashes(", 1)[1]
+    span = 2 * float(re.search(r"let far = min\(reach, ([0-9.]+)\)", impacts)[1])
+    crossings = int(re.search(r"for \(var i = 0; i < (\d+);", impacts)[1])
+    assert span + 2 <= side / 2 and crossings >= 2 + 2**0.5 * span
+    for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
+        manifest = tomllib.loads(text)
+        buffers = {r["name"]: r.get("buffer") for r in manifest["resource"]}
+        assert buffers["rain_height"] == side**2 * 4
+        moving = len(layers) * side**3 * 2
+        contacts = side**2 * 4
+        assert buffers["particles"] == (moving + contacts) * 16
+        passes = {p["file"]: p for p in manifest["before_world"]}
+        stages = list(passes)
+        assert stages.index("climate.wgsl") < stages.index("lamps_collect.wgsl") < stages.index("lamps_visible.wgsl")
+        scan, seed = passes["lamps_collect.wgsl"], passes["lamps_visible.wgsl"]
+        assert min(scan["dispatch"][:2]) >= side and min(seed["dispatch"]) >= side
+        assert "rain_height" in scan["writes"] and "rain_height" in seed["reads"]
+        assert "rain_height" in manifest["material"]["reads"] and "particles" in seed["writes"]
+        post = {p["file"]: p for p in manifest["post"]}
+        assert list(post).index("post/steady.wgsl") < list(post).index("post/lens.wgsl")
+        assert {"rain_height", "particles", "climate"} <= set(post["post/lens.wgsl"]["reads"])
 
 
 def check_fall_grid():
@@ -273,6 +342,8 @@ def main():
     check_materials()
     check_fall_grid()
     check_showers()
+    check_cloud_lighting()
+    check_precipitation()
     check_rainbow()
     check_bloom()
     if sys.argv[1:2] == ["--copy"]:
@@ -283,11 +354,23 @@ def main():
         for preset in PRESETS:
             copy_pack(preset.stem, Path(tmp) / preset.stem)
             jobs.append((preset.stem, Path(tmp) / preset.stem))
-        # The extremes: everything that can be off is off, then everything is at its most expensive.
         options = tomllib.loads((PACK / "horizon-shaders.toml").read_text())["options"]
+        # The choice indices are also the weights selected in formation().
+        forms = next(o for o in options if o["id"] == "cloud_form")
+        assert forms["default"] == "Auto"
+        assert forms["values"] == ["Auto", "Stratus", "Stratocumulus", "Cumulus",
+                                   "Altocumulus", "Lenticularis", "Cumulonimbus"]
+        for index, name in enumerate(forms["values"]):
+            folder = Path(tmp) / name
+            shutil.copytree(PACK, folder)
+            manifest = folder / "horizon-shaders.toml"
+            manifest.write_text(with_defaults(manifest.read_text(), {"experimental_clouds": "1", "cloud_form": index}))
+            jobs.append((f"experimental {name}", folder))
+        # The extremes: everything that can be off is off, then everything is at its most expensive.
         lowest = {o["id"]: {"bool": "0", "choice": "0"}.get(o["type"], str(o.get("min"))) for o in options}
         highest = {o["id"]: {"bool": "1", "choice": str(len(o.get("values", "1")) - 1)}.get(o["type"], str(o.get("max"))) for o in options}
-        for name, values in (("everything off", lowest), ("everything on", highest)):
+        for name, values in (("cloud lighting off", {"cloud_lighting": 0}),
+                             ("everything off", lowest), ("everything on", highest)):
             folder = Path(tmp) / name.replace(" ", "-")
             shutil.copytree(PACK, folder)
             (folder / "horizon-shaders.toml").write_text(with_defaults((PACK / "horizon-shaders.toml").read_text(), values))

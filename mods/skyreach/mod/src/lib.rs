@@ -7,6 +7,7 @@ mod prism;
 mod shape;
 mod smoke;
 mod snow;
+pub mod strike;
 
 pub use shape::{Silhouette, shape_word};
 pub use snow::take_bank_updates;
@@ -157,8 +158,10 @@ impl Hooks for Skyreach {
         };
         if id == "minecraft:overworld" {
             event.params[7][1] = rainbow(host, level);
+            strike::send(event.params);
             return;
         }
+        strike::forget();
         // Horizon groups all extra dimensions under one shader ID. The End
         // has skylight too, so it takes the skybox to tell them apart.
         if matches!(id.as_str(), "minecraft:the_nether" | "minecraft:the_end") {
@@ -184,6 +187,7 @@ impl Hooks for Skyreach {
     ) {
         *sight() = lod::Sight::default();
         smoke::forget();
+        strike::forget();
         prism::forget();
     }
 }

@@ -28,10 +28,10 @@ reach = 64
 
 [[before_world]]
 file = "climate.wgsl"
-files = ["palette.wgsl", "climate_layout.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
+files = ["palette.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "storm.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
-reads = ["lamp_source_previous"]
+reads = ["lamp_source_previous", "weather_map_previous"]
 writes = ["climate", "lamp_seen", "showers", "local_sources"]
 
 # Clouds are worked out before the world draws: once for the picture and once as a map of the sky for reflections.
@@ -50,6 +50,12 @@ keep = "world"
 
 [[resource]]
 name = "cloud_shadow"
+format = "rgba16float"
+size = [128, 128]
+keep = "world"
+
+[[resource]]
+name = "cloud_skylight"
 format = "rgba16float"
 size = [128, 128]
 keep = "world"
@@ -74,7 +80,7 @@ files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "cir
 dispatch = [256, 256, 1]
 workgroup = [8, 8, 1]
 reads = ["climate", "weather_map", "sky_dome_previous"]
-writes = ["sky_dome", "cloud_shadow"]
+writes = ["sky_dome", "cloud_shadow", "cloud_skylight"]
 
 [[before_world]]
 file = "cloud_view.wgsl"
@@ -138,27 +144,41 @@ dispatch = [5011, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 
+# Heights, three moving grids and a fixed grid of surface impacts.
+[[resource]]
+name = "rain_height"
+buffer = 4096
+element = "f32"
+keep = "world"
+
+[[resource]]
+name = "particles"
+buffer = 3211264
+element = "vec4<f32>"
+keep = "world"
+
 [[before_world]]
 file = "lamps_collect.wgsl"
-files = ["local_lamps.wgsl"]
+files = ["local_lamps.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "roofs.wgsl"]
 dispatch = [72, 72, 72]
 workgroup = [8, 4, 4]
-writes = ["local_sources", "surface_cells"]
+reads = ["climate"]
+writes = ["local_sources", "surface_cells", "rain_height"]
 
 [[before_world]]
 file = "lamps_visible.wgsl"
-files = ["local_lamps.wgsl"]
+files = ["local_lamps.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "particles.wgsl"]
 dispatch = [40, 40, 40]
 workgroup = [8, 4, 4]
-reads = ["local_light_previous"]
-writes = ["local_sources", "local_light", "surface_cells"]
+reads = ["local_light_previous", "climate", "rain_height"]
+writes = ["local_sources", "local_light", "surface_cells", "particles"]
 
 [material]
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -187,7 +207,7 @@ biomes = ["deepwild:hidden_oasis"]
 [entity]
 file = "entity.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "light.wgsl", "shaft.wgsl", "post/lamp_beam.wgsl", "lamp_rays.wgsl"]
-reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "local_light", "lamp_tint_previous", "showers"]
+reads = ["climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_tint_previous", "showers"]
 
 [weather]
 file = "weather.wgsl"
@@ -462,9 +482,9 @@ option = "smooth_edges"
 
 [[post]]
 file = "post/lens.wgsl"
-files = ["climate_layout.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "precipitation.wgsl", "post/precipitation.wgsl"]
 name = "Lens"
-reads = ["climate"]
+reads = ["climate", "rain_height", "particles"]
 
 [tonemap]
 file = "tonemap.wgsl"
@@ -497,7 +517,7 @@ wrap = "repeat"
 id = "main"
 name = "Skyreach"
 columns = 2
-items = ["page:lighting", "page:sky", "page:air", "page:screen"]
+items = ["page:lighting", "page:sky", "page:air", "page:screen", "page:experimental"]
 
 [[pages]]
 id = "lighting"
@@ -511,14 +531,21 @@ id = "sky"
 name = "Sky"
 description = "Clouds and the aurora. / Chmury i zorza."
 columns = 2
-items = ["cloud_quality", "cloud_amount", "aurora_quality", "aurora_brightness"]
+items = ["cloud_quality", "cloud_amount", "cloud_lighting", "aurora_quality", "aurora_brightness"]
+
+[[pages]]
+id = "experimental"
+name = "Experimental"
+description = "Optional features under development. / Opcjonalne funkcje w trakcie prac."
+columns = 1
+items = ["experimental_clouds", "cloud_form"]
 
 [[pages]]
 id = "air"
 name = "Fog and mist"
 description = "How thick the air is. / Gęstość powietrza."
 columns = 2
-items = ["mist_quality", "fog_scale"]
+items = ["mist_quality", "fog_scale", "precipitation_quality"]
 
 [[pages]]
 id = "screen"
@@ -656,9 +683,17 @@ type = "bool"
 default = false
 
 [[options]]
+id = "precipitation_quality"
+name = "Rain and snow"
+description = "Wind-driven drops and flakes near you. High adds heavy drops, spray, larger flakes and windblown ice crystals. / Krople i płatki niesione wiatrem. Wysoka jakość dodaje duże krople, rozbryzgi wody, większe płatki i kryształki lodu porywane przez wiatr."
+type = "choice"
+values = ["Vanilla", "Medium", "High"]
+default = "High"
+
+[[options]]
 id = "cloud_quality"
 name = "Clouds"
-description = "Clouds with a real volume. They mirror in water and their shadows run over the land. / Chmury z prawdziwą objętością. Odbijają się w wodzie, a ich cienie płyną po ziemi."
+description = "Volumetric clouds with sunlit edges, storm towers, moving shadows and water reflections. / Chmury przestrzenne z podświetlonymi brzegami, rozbudowane chmury burzowe, ruchome cienie i odbicia w wodzie."
 type = "choice"
 values = ["Off", "Low", "Medium", "High"]
 default = "Medium"
@@ -672,6 +707,31 @@ default = 1.0
 min = 0.0
 max = 2.0
 step = 0.1
+
+[[options]]
+id = "experimental_clouds"
+name = "Extra cloud formations"
+description = "Off keeps the classic Skyreach clouds. Turn on to use the formation selected below. / Domyślnie widać klasyczne chmury Skyreach. Włącz, aby użyć formacji wybranej poniżej."
+type = "bool"
+default = false
+
+[[options]]
+id = "cloud_form"
+name = "Cloud formation"
+description = "Requires Extra cloud formations. Auto follows the weather. Fixed shapes leave precipitation alone. / Wymaga włączenia dodatkowych formacji. Auto zmienia je wraz z pogodą. Stały kształt nie zmienia opadów."
+type = "choice"
+values = ["Auto", "Stratus", "Stratocumulus", "Cumulus", "Altocumulus", "Lenticularis", "Cumulonimbus"]
+default = "Auto"
+
+[[options]]
+id = "cloud_lighting"
+name = "Cloud lighting"
+description = "How strongly passing clouds shade the sun, moon and diffuse sky. Zero keeps the clouds visible. / Jak mocno chmury tłumią światło słońca, księżyca i nieba. Przy zerze chmury pozostają widoczne."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.05
 
 [[options]]
 id = "aurora_quality"

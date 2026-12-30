@@ -7,6 +7,7 @@ water_quality=0
 cloud_quality=1
 aurora_quality=1
 mist_quality=0
+precipitation_quality=1
 temporal=0
 smooth_edges=1
 lamp_relief=0

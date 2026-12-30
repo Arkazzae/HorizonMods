@@ -102,6 +102,9 @@ fn ice_corners(cell: vec3<i32>) -> u32 {
 
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
+    if input.cell.z == 0u && all(input.cell.xy < vec2<u32>(WEATHER_SIDE)) && precipitation_quality > 0u && climate[C_SQUALL].z > 0.0 {
+        catch_precipitation(input.cell.xy);
+    }
     let at = vec3<i32>(input.cell);
     let pos = at - 16;
     let origin = block_cell(local_corner() - frame.camera_position + 0.5);

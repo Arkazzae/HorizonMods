@@ -494,6 +494,9 @@ fn look_from_pool(at: u32) {
 
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
+    if all(input.cell < vec3<u32>(WEATHER_SIDE)) && near_weather() > 0.0 && climate[C_SQUALL].z > 0.0 {
+        seed_particles(input.cell);
+    }
     let pos = vec3<i32>(input.cell);
     let count = input.cell.x + 40u * (input.cell.y + 40u * input.cell.z);
     if count < POOLS * POOL_SIDE * POOL_SIDE { look_from_pool(count); }

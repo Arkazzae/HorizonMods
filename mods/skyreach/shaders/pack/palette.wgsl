@@ -1,4 +1,5 @@
-// Colours of the sky by the height of the sun: the table BARWY and the mixing of art/vibe/pogoda.js.
+// Linear light at seven solar elevations, from deep night to a clear high sun.
+// The low sun also depends on which side of the sky it occupies.
 
 struct Palette {
     top: vec3<f32>,
@@ -29,34 +30,34 @@ const LAST_LAND: f32 = 0.55;
 const STOPS: u32 = 7u;
 var<private> HEIGHT: array<f32, 7> = array<f32, 7>(-14.0, -7.0, -2.5, 1.0, 6.0, 14.0, 45.0);
 var<private> TOP: array<vec4<f32>, 7> = array<vec4<f32>, 7>( // w: stars
-    vec4<f32>(0.004, 0.010, 0.035, 1.0), vec4<f32>(0.012, 0.034, 0.11, 0.6), vec4<f32>(0.022, 0.065, 0.22, 0.15),
-    vec4<f32>(0.035, 0.11, 0.32, 0.03), vec4<f32>(0.045, 0.145, 0.40, 0.0), vec4<f32>(0.05, 0.17, 0.47, 0.0),
-    vec4<f32>(0.05, 0.18, 0.54, 0.0));
+    vec4<f32>(0.003, 0.008, 0.021, 1.0), vec4<f32>(0.009, 0.024, 0.070, 0.6), vec4<f32>(0.018, 0.047, 0.134, 0.15),
+    vec4<f32>(0.026, 0.079, 0.196, 0.03), vec4<f32>(0.032, 0.110, 0.255, 0.0), vec4<f32>(0.036, 0.136, 0.318, 0.0),
+    vec4<f32>(0.021, 0.105, 0.315, 0.0));
 var<private> HORIZON: array<vec4<f32>, 7> = array<vec4<f32>, 7>( // w: aurora
-    vec4<f32>(0.055, 0.098, 0.19, 1.1), vec4<f32>(0.10, 0.15, 0.32, 0.6), vec4<f32>(0.13, 0.155, 0.33, 0.15),
-    vec4<f32>(0.18, 0.20, 0.36, 0.03), vec4<f32>(0.21, 0.265, 0.42, 0.0), vec4<f32>(0.23, 0.33, 0.52, 0.0),
-    vec4<f32>(0.24, 0.39, 0.62, 0.0));
+    vec4<f32>(0.032, 0.056, 0.098, 1.1), vec4<f32>(0.072, 0.094, 0.173, 0.6), vec4<f32>(0.135, 0.126, 0.216, 0.15),
+    vec4<f32>(0.178, 0.169, 0.238, 0.03), vec4<f32>(0.196, 0.222, 0.289, 0.0), vec4<f32>(0.195, 0.284, 0.392, 0.0),
+    vec4<f32>(0.149, 0.273, 0.453, 0.0));
 var<private> SKY_LIGHT: array<vec4<f32>, 7> = array<vec4<f32>, 7>( // w: exposure
-    vec4<f32>(0.036, 0.068, 0.150, 1.12), vec4<f32>(0.070, 0.108, 0.230, 1.08), vec4<f32>(0.115, 0.150, 0.300, 1.02),
-    vec4<f32>(0.125, 0.165, 0.310, 0.98), vec4<f32>(0.130, 0.185, 0.330, 0.95), vec4<f32>(0.140, 0.205, 0.345, 0.92),
-    vec4<f32>(0.150, 0.215, 0.340, 0.90));
+    vec4<f32>(0.039, 0.062, 0.104, 1.16), vec4<f32>(0.062, 0.095, 0.173, 1.12), vec4<f32>(0.096, 0.128, 0.209, 1.06),
+    vec4<f32>(0.112, 0.152, 0.225, 1.00), vec4<f32>(0.121, 0.170, 0.254, 0.96), vec4<f32>(0.133, 0.195, 0.276, 0.93),
+    vec4<f32>(0.149, 0.210, 0.305, 0.90));
 var<private> AMBIENT: array<vec4<f32>, 7> = array<vec4<f32>, 7>( // w: density of the fog, as in mod/src/sky/src/palette.rs
-    vec4<f32>(0.022, 0.036, 0.072, 0.0042), vec4<f32>(0.036, 0.052, 0.102, 0.0040), vec4<f32>(0.054, 0.070, 0.128, 0.0036),
-    vec4<f32>(0.056, 0.070, 0.122, 0.0022), vec4<f32>(0.058, 0.073, 0.120, 0.0016), vec4<f32>(0.060, 0.076, 0.118, 0.0013),
-    vec4<f32>(0.062, 0.076, 0.110, 0.0012));
+    vec4<f32>(0.023, 0.034, 0.050, 0.0033), vec4<f32>(0.034, 0.046, 0.078, 0.0032), vec4<f32>(0.045, 0.057, 0.093, 0.0029),
+    vec4<f32>(0.045, 0.059, 0.087, 0.0019), vec4<f32>(0.046, 0.061, 0.086, 0.0014), vec4<f32>(0.049, 0.065, 0.088, 0.0011),
+    vec4<f32>(0.051, 0.067, 0.085, 0.0010));
 var<private> SUN: array<vec3<f32>, 7> = array<vec3<f32>, 7>(
-    vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(1.70, 0.60, 0.19), vec3<f32>(2.15, 1.02, 0.36),
-    vec3<f32>(2.10, 1.28, 0.58), vec3<f32>(1.45, 1.28, 1.02));
+    vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(1.54, 0.49, 0.18), vec3<f32>(2.05, 0.96, 0.37),
+    vec3<f32>(2.04, 1.32, 0.67), vec3<f32>(1.49, 1.32, 1.10));
 var<private> GLOW: array<vec3<f32>, 7> = array<vec3<f32>, 7>(
-    vec3<f32>(0.0), vec3<f32>(0.34, 0.12, 0.20), vec3<f32>(0.62, 0.20, 0.17), vec3<f32>(0.85, 0.30, 0.09),
-    vec3<f32>(0.62, 0.29, 0.11), vec3<f32>(0.30, 0.19, 0.10), vec3<f32>(0.0));
+    vec3<f32>(0.0), vec3<f32>(0.14, 0.042, 0.050), vec3<f32>(0.61, 0.163, 0.067), vec3<f32>(1.04, 0.335, 0.053),
+    vec3<f32>(0.84, 0.350, 0.066), vec3<f32>(0.44, 0.224, 0.061), vec3<f32>(0.0));
 var<private> BELT: array<vec3<f32>, 7> = array<vec3<f32>, 7>(
     vec3<f32>(0.0), vec3<f32>(0.05, 0.03, 0.10), vec3<f32>(0.17, 0.07, 0.14), vec3<f32>(0.20, 0.09, 0.15),
     vec3<f32>(0.13, 0.065, 0.10), vec3<f32>(0.04, 0.02, 0.03), vec3<f32>(0.0));
 
 var<private> CLOUD_SUN: array<vec3<f32>, 7> = array<vec3<f32>, 7>(
-    vec3<f32>(0.0), vec3<f32>(0.03, 0.012, 0.03), vec3<f32>(0.62, 0.20, 0.19), vec3<f32>(1.02, 0.42, 0.21),
-    vec3<f32>(0.98, 0.60, 0.36), vec3<f32>(0.86, 0.66, 0.49), vec3<f32>(0.80, 0.75, 0.67));
+    vec3<f32>(0.0), vec3<f32>(0.025, 0.012, 0.020), vec3<f32>(0.63, 0.198, 0.113), vec3<f32>(1.09, 0.443, 0.163),
+    vec3<f32>(1.04, 0.612, 0.289), vec3<f32>(0.96, 0.718, 0.444), vec3<f32>(0.84, 0.804, 0.736));
 
 fn palette(h: Heavens) -> Palette {
     var i = 0u;
@@ -70,49 +71,56 @@ fn palette(h: Heavens) -> Palette {
     let ambient = mix(AMBIENT[i], AMBIENT[j], k);
     let sun = mix(SUN[i], SUN[j], k);
 
+    // The sun rises in the east (+X). Take the colour from its direction
+    // so the morning stays continuous when the game clock wraps.
+    let low = smoothstep(-12.0, -2.0, h.altitude) * (1.0 - smoothstep(10.0, 40.0, h.altitude));
+    let evening = low * smoothstep(0.0, 0.65, -h.sun.x);
+    let morning = low * smoothstep(0.0, 0.65, h.sun.x);
+    let warmth = vec3<f32>(1.0) + vec3<f32>(0.12, -0.07, -0.27) * evening
+        + vec3<f32>(-0.045, 0.035, 0.16) * morning;
     let open = 1.0 - h.clouds;
     let clear_day = smoothstep(6.0, 38.0, h.altitude) * open;
-    let grey = mix(vec3<f32>(0.075, 0.10, 0.16), vec3<f32>(0.30, 0.325, 0.385), h.daylight);
-    let cloud_light = mix(vec3<f32>(0.065, 0.092, 0.165), vec3<f32>(0.215, 0.250, 0.325), h.daylight);
+    let squall = (h.storm - h.blizzard) * (0.74 + 0.26 * h.gust);
+    let grey = mix(vec3<f32>(0.043, 0.066, 0.093), vec3<f32>(0.232, 0.274, 0.308), h.daylight)
+        * mix(vec3<f32>(1.0), vec3<f32>(0.46, 0.58, 0.66), squall);
+    let cloud_light = mix(vec3<f32>(0.055, 0.079, 0.106), vec3<f32>(0.196, 0.234, 0.268), h.daylight)
+        * (1.0 - 0.53 * squall);
 
     var p: Palette;
     p.top = mix(top.rgb, grey * 0.85, h.clouds);
-    p.horizon = mix(horizon.rgb, grey, h.clouds);
+    let lit_air = horizon.rgb + vec3<f32>(0.038, 0.009, -0.033) * evening
+        + vec3<f32>(0.016, 0.014, 0.023) * morning;
+    p.horizon = mix(lit_air, grey, h.clouds);
     p.sky_light = mix(sky_light.rgb, cloud_light, h.clouds) * (1.0 - 0.10 * clear_day);
     p.ambient = ambient.rgb * (1.0 - 0.05 * h.clouds - 0.12 * clear_day);
-    p.glow = mix(GLOW[i], GLOW[j], k) * open;
+    p.glow = mix(GLOW[i], GLOW[j], k) * warmth * open;
     p.belt = mix(BELT[i], BELT[j], k) * open;
     p.stars = top.w * open;
     p.aurora = select(h.aurora, horizon.w * open, h.aurora < 0.0);
     p.exposure = sky_light.w;
     // The air of a clear day is so thin that the land would end in a hard line where the game stops drawing it. The less
     // it draws, the thicker the air.
-    p.clear = max(ambient.w, LAST_LAND / max(frame.fog_render.y, 32.0)) * (1.0 - 0.20 * clear_day);
-    p.density = mix(mix(p.clear, 0.005, h.snow), 0.012 + 0.006 * h.gust, h.blizzard);
-
-    // One rose band around the whole horizon for the finale, stronger where the sun hides.
-    let finale = 0.0 * open;
-    p.glow += vec3<f32>(0.34, 0.07, 0.15) * finale;
-    p.belt += vec3<f32>(0.26, 0.07, 0.15) * finale;
-    p.horizon += vec3<f32>(0.075, 0.016, 0.040) * finale;
+    p.clear = max(ambient.w, LAST_LAND / max(frame.fog_render.y, 32.0)) * (1.0 - 0.26 * clear_day - 0.13 * evening * open);
+    p.density = max(p.clear, mix(0.005 * h.snow, 0.010 + 0.029 * h.gust * h.gust, h.blizzard));
+    p.density += squall * (0.004 + 0.005 * h.gust);
 
     if h.daylight > 0.5 {
         p.light_from = h.sun;
-        p.light = sun * (1.0 - h.clouds * 0.9 + 0.07 * clear_day);
+        p.light = sun * warmth * (1.0 - h.clouds * 0.9 + 0.07 * clear_day);
     } else {
         p.light_from = h.moon;
-        p.light = vec3<f32>(0.120, 0.180, 0.310) * saturate(h.moon.y * 8.0) * (1.0 - h.daylight * 0.75) * (1.0 - h.clouds * 0.7);
+        p.light = vec3<f32>(0.125, 0.174, 0.236) * saturate(h.moon.y * 8.0) * (1.0 - h.daylight * 0.75) * (1.0 - h.clouds * 0.7);
     }
     // Between the last pink of the sun and the first silver of the moon the clouds are dark, so nobody sees the change.
     if h.altitude > -7.0 {
         p.cloud_from = normalize(vec3<f32>(h.sun.x, max(h.sun.y, 0.02), h.sun.z));
-        p.cloud_sun = mix(CLOUD_SUN[i], CLOUD_SUN[j], k);
+        p.cloud_sun = mix(CLOUD_SUN[i], CLOUD_SUN[j], k) * warmth;
     } else {
         p.cloud_from = normalize(vec3<f32>(h.moon.x, max(h.moon.y, 0.05), h.moon.z));
         p.cloud_sun = vec3<f32>(0.115, 0.15, 0.235) * saturate(h.moon.y * 6.0) * smoothstep(-7.0, -10.0, h.altitude);
     }
     p.cloud_sun *= mix(1.0, 0.42, h.clouds);
-    p.sun_color = mix(vec3<f32>(1.1, 0.52, 0.24), vec3<f32>(1.1, 0.86, 0.60), saturate(h.altitude / 14.0));
-    if h.altitude > 20.0 { p.sun_color = vec3<f32>(1.0, 0.97, 0.90); }
+    let gold = mix(vec3<f32>(1.14, 0.48, 0.18), vec3<f32>(1.08, 0.84, 0.55), saturate(h.altitude / 14.0));
+    p.sun_color = mix(gold * warmth, vec3<f32>(1.0, 0.97, 0.90), smoothstep(14.0, 32.0, h.altitude));
     return p;
 }
