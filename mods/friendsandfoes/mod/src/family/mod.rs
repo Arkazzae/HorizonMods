@@ -20,6 +20,8 @@ type Pos = [i32; 3];
 type World<'a> = &'a mut dyn ServerHost;
 const MINUTE: i64 = 1200;
 const RAPTOR: &str = "friendsandfoes:feathered_raptor";
+// Cancel the adult's 25% enlargement on top of the game's baby scaling.
+const HATCHLING: f64 = 0.8;
 const WHISTLE: &str = "friendsandfoes:keeper_whistle";
 const EGG: &str = "friendsandfoes:raptor_egg";
 const SADDLE: &str = "friendsandfoes:raptor_saddle";
@@ -292,7 +294,7 @@ pub fn tick(h: World, l: LevelRef) {
     }
 }
 
-pub fn step(h: World, l: LevelRef, e: EntityRef, k: Kind, now: i64) -> bool {
+pub fn step(h: World, l: LevelRef, e: EntityRef, k: Kind, now: i64, loaded: bool) -> bool {
     if !family(k.name()) {
         return false;
     }
@@ -302,6 +304,25 @@ pub fn step(h: World, l: LevelRef, e: EntityRef, k: Kind, now: i64) -> bool {
     if let Some(t) = read::<i64>(&tags, "cff_grown_") {
         if LivingRef::new(e).baby(h) != Some(baby) {
             mob.set_baby(h, baby);
+        }
+        if k.id == RAPTOR && (loaded || !baby) {
+            let id = Identifier::parse("friendsandfoes:hatchling").unwrap();
+            let living = LivingRef::new(e);
+            if baby {
+                let modifier = AttributeModifier::new(
+                    id,
+                    HATCHLING - 1.,
+                    AttributeOperation::AddMultipliedTotal,
+                );
+                living.add_attribute_modifier(
+                    h,
+                    "minecraft:scale",
+                    modifier,
+                    ModifierLifetime::Transient,
+                );
+            } else {
+                living.remove_attribute_modifier(h, "minecraft:scale", &id);
+            }
         }
         if !baby {
             e.remove_tag(h, &format!("cff_grown_{t}"));
@@ -450,6 +471,25 @@ mod tests {
         assert!(!young(&tags, 24000));
         assert!(active(&tags, "cff_rest_", 24000));
         assert!(!active(&tags, "cff_rest_", 25200));
+    }
+
+    #[test]
+    fn adult_raptor_carries_the_rider_on_the_saddle_and_keeps_hatchling_size() {
+        let kind = Kind::from(RAPTOR).unwrap();
+        let model = crate::models::all().find(|m| m.id == kind.name()).unwrap();
+        let pad = model.bones[model.bone("saddle").unwrap()].cubes[0];
+        let unit = model.scale / 16.;
+        let [x, y, z] = crate::species::RAPTOR_SEAT;
+        // The pad rises and falls a fraction of a texel at rest.
+        assert!((y - pad.to[1] * unit).abs() < unit);
+        for (i, seat) in [(0, x), (2, z)] {
+            let middle = (pad.from[i] + pad.to[i]) * 0.5 * unit;
+            assert!((seat - middle).abs() < unit);
+        }
+        assert!((1.8..2.).contains(&kind.height));
+        assert!((model.scale as f64 * HATCHLING - 0.97).abs() < 0.001);
+        assert!((kind.width * HATCHLING - 0.91).abs() < 0.001);
+        assert!((kind.height * HATCHLING - 1.46).abs() < 0.001);
     }
 
     #[test]

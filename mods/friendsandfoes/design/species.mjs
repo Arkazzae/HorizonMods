@@ -10,12 +10,14 @@ export function registerSpecies(root,ns,put){
   const types=root+registry+'entity_type/';
   const pending=new Set(readdirSync(types).filter(file=>file.endsWith('.json')));
   const eggs=[],kinds=[],models=[],modules=[];
+  let seat;
   for(const id of species){
     if(!/^[a-z][a-z0-9_]*$/.test(id)||!pending.delete(id+'.json')){
       throw Error('Invalid, missing or duplicate entity type '+id);
     }
     const type=JSON.parse(readFileSync(types+id+'.json'));
     const {width,height,attributes}=type;
+    if(id==='feathered_raptor')seat=type.passenger_attachments[0].map(decimal);
     const damage=attributes['minecraft:attack_damage'];
     // Tamed raptors can stay in a peaceful world. Wild raptors remain hostile.
     const peaceful=type.allowed_in_peaceful&&id!=='feathered_raptor';
@@ -34,7 +36,8 @@ export function registerSpecies(root,ns,put){
   }
   if(pending.size)throw Error('Missing from species.txt: '+[...pending].join(', '));
   writeFileSync(root+'src/kinds.rs',
-    'pub static SPECIES: [Kind; '+kinds.length+'] = [\n'+kinds.join('\n')+'\n];\n');
+    'pub static SPECIES: [Kind; '+kinds.length+'] = [\n'+kinds.join('\n')+'\n];\n'+
+    '#[cfg(test)] pub const RAPTOR_SEAT: [f32; 3] = ['+seat.join(', ')+'];\n');
   writeFileSync(root+'src/models/species_models.rs',modules.join('\n')+'\n'+
     'pub static MODELS: [&Model; '+models.length+'] = [\n'+models.join('\n')+'\n];\n');
   return eggs;

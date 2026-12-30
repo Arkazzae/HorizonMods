@@ -396,7 +396,8 @@ impl Brain {
             }
         }
         let mut rng = Rng::new(now as u64 ^ (e.id() as u64).rotate_left(29));
-        if !self.ready {
+        let loaded = !self.ready;
+        if loaded {
             mob.set_no_ai(h, true);
             mob.set_navigation_ticks(h, true);
             let rooted = name == "glow_bud";
@@ -475,7 +476,7 @@ impl Brain {
             self.patrol_at = now + 35;
             self.ready = true;
         }
-        if crate::family::step(h, l, e, k, now) {
+        if crate::family::step(h, l, e, k, now, loaded) {
             return Some(());
         }
         if crate::field::step(h, l, e, k, now, pos) {

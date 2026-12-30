@@ -2,9 +2,9 @@ use super::*;
 
 pub static FEATHERED_RAPTOR: Model = Model {
     id: "feathered_raptor",
-    scale: 0.97,
+    scale: 1.2125,
     lift: 0.0,
-    pace: 2.45,
+    pace: 3.0625,
     atlas: [4, 4],
     glow_atlas: None,
     skins: &["default", "cherry", "blue"],

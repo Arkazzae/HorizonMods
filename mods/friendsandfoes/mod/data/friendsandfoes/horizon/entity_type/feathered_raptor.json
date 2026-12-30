@@ -1,7 +1,8 @@
 {
   "template": "minecraft:zombie",
-  "width": 0.91,
-  "height": 1.46,
+  "width": 1.1375,
+  "height": 1.825,
+  "passenger_attachments": [[0, 1.24, -0.144]],
   "attributes": {
     "minecraft:max_health": 18,
     "minecraft:movement_speed": 0.2358,
@@ -15,6 +16,6 @@
     "death": "friendsandfoes:entity.feathered_raptor.death",
     "step": "minecraft:entity.chicken.step"
   },
-  "shadow_radius": 0.5642,
+  "shadow_radius": 0.70525,
   "allowed_in_peaceful": true
 }
