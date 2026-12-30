@@ -110,16 +110,33 @@ impl Air {
         for c in 0..AREA {
             let mut mass = 0.;
             let mut height = 0.;
+            let mut second = 0.;
+            let mut lift = 0.;
             for l in 0..LEVELS {
-                let v = self.cloud[c + l * AREA];
+                let i = c + l * AREA;
+                let v = self.cloud[i];
                 mass += v;
                 height += v * l as f32;
+                second += v * (l * l) as f32;
+                lift += v * self.wind[1][i];
             }
-            let top = height / (mass.max(0.001) * (LEVELS - 1) as f32);
+            // Two columns with the same centre can have very different
+            // profiles. Measure the vertical spread in grid levels and
+            // the rising air within the cloud. Dry air has no defined
+            // centre, so ease toward the wind in the lower cloud layer.
+            let centre = height / mass.max(0.001);
+            let spread = (second / mass.max(0.001) - centre * centre).max(0.).sqrt();
+            let filled = (mass / 0.1).min(1.);
+            let rising = self.wind[1][c + 3 * AREA] * (1. - filled) + lift / mass.max(0.1);
+            let growth = 0.45 + filled * (0.32 * spread - 0.40) + (rising * 15.).clamp(-0.3, 0.3);
             let coverage = (mass * 1.35 + rain * 0.17).min(1.);
             let shower = rain * (0.22 + 0.78 * coverage + self.fallen[c] * 12.).min(1.);
             let byte = |x: f32| (x.clamp(0., 1.) * 255.).round() as u32;
-            self.map[c] = byte(coverage) | (byte(top) << 8) | (byte(shower) << 16);
+            // The five high bits still approximate the old height byte.
+            // Neither coverage nor the shower used by ground snow loses a bit.
+            let level = byte(centre / (LEVELS - 1) as f32) & 0xf8;
+            let profile = level | (growth.clamp(0., 1.) * 7.).round() as u32;
+            self.map[c] = byte(coverage) | (profile << 8) | (byte(shower) << 16);
         }
     }
 
@@ -198,7 +215,9 @@ impl Air {
 
     // 24 bits per cell fit exactly in an f32. Rows 6 and 7 carry the local weather.
     pub fn send(&mut self, rows: &mut [[f32; 4]; 8]) {
-        rows[0][0] = (self.first + 1) as f32;
+        // A half step marks the split height byte. Older Skyreach packs
+        // truncate the one-based cursor and keep reading the same cells.
+        rows[0][0] = (self.first + 1) as f32 + 0.5;
         for i in 1..24 {
             rows[i / 4][i % 4] = self.map[self.first] as f32;
             self.first = (self.first + 1) % AREA;
@@ -209,6 +228,38 @@ impl Air {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn profile_separates_layers_and_towers_at_equal_height_and_rain() {
+        let mut air = Air::default();
+        air.cloud[4 * AREA] = 0.5;
+        air.cloud[AREA + 1] = 0.25;
+        air.cloud[7 * AREA + 1] = 0.25;
+        air.cloud[4 * AREA + 2] = 0.5;
+        air.wind[1][4 * AREA + 2] = 0.02;
+        air.project(0.75);
+        let [sheet, tower, rising] = [air.map[0], air.map[1], air.map[2]];
+        assert_eq!(sheet & !0x700, tower & !0x700);
+        assert_eq!(sheet & !0x700, rising & !0x700);
+        assert!((sheet & 0x700) < (rising & 0x700));
+        assert!((rising & 0x700) < (tower & 0x700));
+        assert_eq!(sheet & 255, 205);
+        assert_eq!(sheet >> 16, 162);
+        assert_eq!(air.shower(0, 0), air.shower(64, 0));
+    }
+
+    #[test]
+    fn profile_marker_preserves_the_last_cursor_and_full_cells() {
+        let mut air = Air::default();
+        air.first = AREA - 1;
+        air.map[AREA - 1] = 0xffffff;
+        let mut rows = [[0.; 4]; 8];
+        air.send(&mut rows);
+        assert_eq!(rows[0][0].fract(), 0.5);
+        assert_eq!(rows[0][0] as usize, AREA);
+        assert_eq!(rows[0][1] + 1., 16777216.);
+        assert_eq!(air.first, 22);
+    }
+
     #[test]
     fn showers_use_the_correct_side_of_the_origin() {
         let mut air = Air::default();
