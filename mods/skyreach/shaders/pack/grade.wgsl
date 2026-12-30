@@ -28,7 +28,11 @@ fn graded(color: vec3<f32>) -> vec3<f32> {
     let peak = max(color.r, max(color.g, color.b));
     let low = min(color.r, min(color.g, color.b));
     let chroma = (peak - low) / max(peak, 0.001);
-    let vivid = shine.w * (1.0 - smoothstep(0.32, 0.82, chroma)) * (4.0 * tone * (1.0 - tone));
+    // Sunlit grass already has a strong green component. Ease its
+    // chroma around the same luminance without dimming highlights.
+    let green = smoothstep(0.12, 0.64, (color.g - max(color.r, color.b)) / max(peak, 0.001));
+    let vivid = shine.w * (1.0 - smoothstep(0.32, 0.82, chroma)) * (4.0 * tone * (1.0 - tone))
+        - 0.14 * green * climate[C_HORIZON].w;
     let tint = mix(lean, vec3<f32>(1.0), shade.w * smoothstep(0.48, 1.05, y));
     return (color + (color - vec3<f32>(y)) * vivid) * tint * contrast;
 }

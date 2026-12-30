@@ -138,6 +138,11 @@ Sand and red sand darken near water and in exposed rain.
   of GPU memory. Each cell represents two blocks per side. Shadows soften
   toward the edge, roughly 500 blocks from the player. This approximation
   cannot resolve gaps under overhangs or between individual leaves.
+- In clear daylight the same height grid anchors mist to hills and tree
+  crowns as you fly. Missing cells and the standalone shader use a layer
+  six blocks above sea level. The sun casts a warmer light than the open
+  sky, with stronger scattering near the low sun. The distant horizon
+  still fades into the sky. Storms retain their denser, local mist.
 - **Shader Packs** controls the visual effects, including reflections, waves,
   cracked ice and drifting snow. The shader pack is optional. Horizon's
   explicit Ray Tracing setting selects the ray-traced variant on startup.

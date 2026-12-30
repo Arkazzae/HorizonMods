@@ -105,6 +105,12 @@ Keep the player at the camera for the streaming comparison.
    same side of each tree. Disable LOD, then re-enable it and check that
    no old silhouettes remain. Run `uv run mods/skyreach/shaders/tools/check_lighting.py`
    for a GPU comparison with a known ridge and two camera origins.
+6. Use `tp @s 304.96362 106.30784 -1408.07127 55.867615 1.050012` at
+   times 3091, 6000, 11000 and 12000. Compare the shaded forest on the
+   left and the island across the river. Both should retain relief while
+   the horizon fades. Fly up 40 blocks and back. Look for an opaque veil
+   following the camera. Repeat with low and high mist quality, then with
+   rain to confirm the denser weather still obscures distant hills.
 
 ### Cave below the mineshaft
 

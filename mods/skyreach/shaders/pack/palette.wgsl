@@ -91,8 +91,8 @@ fn palette(h: Heavens) -> Palette {
     let lit_air = horizon.rgb + vec3<f32>(0.038, 0.009, -0.033) * evening
         + vec3<f32>(0.016, 0.014, 0.023) * morning;
     p.horizon = mix(lit_air, grey, h.clouds);
-    p.sky_light = mix(sky_light.rgb, cloud_light, h.clouds) * (1.0 - 0.10 * clear_day);
-    p.ambient = ambient.rgb * (1.0 - 0.05 * h.clouds - 0.12 * clear_day);
+    p.sky_light = mix(sky_light.rgb, cloud_light, h.clouds) * (1.0 - 0.20 * clear_day);
+    p.ambient = ambient.rgb * (1.0 - 0.05 * h.clouds - 0.27 * clear_day);
     p.glow = mix(GLOW[i], GLOW[j], k) * warmth * open;
     p.belt = mix(BELT[i], BELT[j], k) * open;
     p.stars = top.w * open;
@@ -106,7 +106,8 @@ fn palette(h: Heavens) -> Palette {
 
     if h.daylight > 0.5 {
         p.light_from = h.sun;
-        p.light = sun * warmth * (1.0 - h.clouds * 0.9 + 0.07 * clear_day);
+        let daylight = mix(vec3<f32>(1.0), vec3<f32>(1.04, 0.96, 0.82), clear_day);
+        p.light = sun * warmth * daylight * (1.0 - h.clouds * 0.9 + 0.07 * clear_day);
     } else {
         p.light_from = h.moon;
         p.light = vec3<f32>(0.125, 0.174, 0.236) * saturate(h.moon.y * 8.0) * (1.0 - h.daylight * 0.75) * (1.0 - h.clouds * 0.7);
