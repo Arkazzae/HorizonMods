@@ -80,28 +80,36 @@ fn small_emitter(id: u32) -> bool {
     return id == M_GLOW_STILL || id == M_CHANTERELLE || id == M_GLOWCAP;
 }
 
-fn local_reach(id: u32) -> f32 {
-    if id == M_GLOW_STILL { return 7.0; }
-    if id == M_CHANTERELLE { return 5.0; }
-    if id == M_GLOWCAP { return 8.0; }
-    if id == M_SOUL_LANTERN { return 10.0; }
-    if id == M_ICE_LAMP { return 11.0; }
-    if id == M_TORCH || id == M_GLAND { return 14.0; }
-    if id == M_RED_TORCH { return 7.0; }
-    return 15.0;
+// Keep each emitter's colour and light level in one place. Both the
+// visibility field and the ray path read this table.
+const LICHEN = vec4<f32>(0.72, 1.0, 0.66, 7.0);
+const CHANTERELLE = vec4<f32>(1.0, 0.83, 0.46, 5.0);
+const GLOWCAP = vec4<f32>(0.88, 1.0, 0.94, 8.0);
+const RED_TORCH = vec4<f32>(1.0, 0.2, 0.14, 7.0);
+const TORCH = vec4<f32>(1.0, 0.71, 0.38, 14.0);
+const SOUL_LANTERN = vec4<f32>(0.36, 0.86, 1.0, 10.0);
+const GLAND = vec4<f32>(0.94, 1.0, 0.72, 14.0);
+const SEA_LANTERN = vec4<f32>(0.62, 0.95, 1.0, 15.0);
+const ICE_LAMP = vec4<f32>(0.62, 0.95, 1.0, 11.0);
+const LANTERN = vec4<f32>(1.0, 0.84, 0.57, 15.0);
+
+fn local_emission(id: u32) -> vec4<f32> {
+    switch id {
+        case M_GLOW_STILL: { return LICHEN; }
+        case M_CHANTERELLE: { return CHANTERELLE; }
+        case M_GLOWCAP: { return GLOWCAP; }
+        case M_RED_TORCH: { return RED_TORCH; }
+        case M_TORCH: { return TORCH; }
+        case M_SOUL_LANTERN: { return SOUL_LANTERN; }
+        case M_GLAND: { return GLAND; }
+        case M_SEA_LANTERN: { return SEA_LANTERN; }
+        case M_ICE_LAMP: { return ICE_LAMP; }
+        default: { return LANTERN; }
+    }
 }
 
-fn local_tint(id: u32) -> vec3<f32> {
-    if id == M_GLOW_STILL { return vec3<f32>(0.72, 1.0, 0.66); }
-    if id == M_CHANTERELLE { return vec3<f32>(1.0, 0.83, 0.46); }
-    if id == M_GLOWCAP { return vec3<f32>(0.88, 1.0, 0.94); }
-    if id == M_RED_TORCH { return vec3<f32>(1.0, 0.2, 0.14); }
-    if id == M_TORCH { return vec3<f32>(1.0, 0.71, 0.38); }
-    if id == M_SOUL_LANTERN { return vec3<f32>(0.36, 0.86, 1.0); }
-    if id == M_GLAND { return vec3<f32>(0.94, 1.0, 0.72); }
-    if id == M_SEA_LANTERN || id == M_ICE_LAMP { return vec3<f32>(0.62, 0.95, 1.0); }
-    return vec3<f32>(1.0, 0.84, 0.57);
-}
+fn local_reach(id: u32) -> f32 { return local_emission(id).w; }
+fn local_tint(id: u32) -> vec3<f32> { return local_emission(id).rgb; }
 
 fn local_texel(pos: vec3<i32>) -> vec2<i32> {
     return pos.xz + vec2<i32>(pos.y % 8, pos.y / 8) * 40;

@@ -3,6 +3,7 @@
 use super::Game;
 use horizon_client::{
     chunk::Chunk,
+    gfx::{block_light::SectionSources, native_pack::NativePack, native_post::kept::Held},
     lod::{self, TileKey},
     mesher::{self, MeshScratch, Mesher, Region, SectionMesh, TerrainVertex},
 };
@@ -11,6 +12,7 @@ use skyreach::surface::{Depth, Extent, OUTER, distance, observation_order, retai
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
+    hash::{DefaultHasher, Hash, Hasher},
     sync::{
         Arc, Mutex, OnceLock, Weak,
         atomic::{AtomicUsize, Ordering},
@@ -105,6 +107,7 @@ fn build(game: &Game<'_>, region: Region, depth: Depth, done: mpsc::Sender<(Regi
         scratch.better_grass_mode = grass;
         let mut tile = SectionMesh::default();
         let mut part = SectionMesh::default();
+        let mut lights = Vec::new();
         let neighbours = mesher::borrow(&region);
         let chunk = neighbours[1][1].unwrap();
         let first = depth.first_section(|| {
@@ -124,6 +127,9 @@ fn build(game: &Game<'_>, region: Region, depth: Depth, done: mpsc::Sender<(Regi
                 continue;
             }
             part = mesher.mesh_reusing(&neighbours, index as i32, part, &mut scratch);
+            if !part.lights.is_empty() {
+                lights.push(SectionSources::from(part.lights.as_slice()));
+            }
             // Section vertices are local in all axes. Far tiles have y=0
             // and use 32 fixed-point UV steps per repeated sprite.
             let y = (chunk.min_y() + index as i32 * 16) as f32;
@@ -155,6 +161,7 @@ fn build(game: &Game<'_>, region: Region, depth: Depth, done: mpsc::Sender<(Regi
                 dirty: false,
                 depth,
                 mesh: tile,
+                lights,
             },
         ));
     }));
@@ -196,9 +203,135 @@ struct Cached {
     dirty: bool,
     depth: Depth,
     mesh: SectionMesh,
+    lights: Vec<SectionSources>,
+}
+
+// Merge the same per-section source lists as the near renderer. No pixel
+// history or screen visibility is required, even for an off-screen lamp.
+#[derive(Default)]
+struct Lighting {
+    pending: Option<mpsc::Receiver<Vec<u32>>>,
+    buffer_id: Option<u64>,
+    requested: Option<([i32; 3], u64, Instant)>,
+    dirty: bool,
+}
+
+impl Lighting {
+    fn update(&mut self, game: &Game<'_>, tiles: &HashMap<Key, Cached>) {
+        let Some([x, y, z]) = game.camera_eye_position() else {
+            return;
+        };
+        let center = [x, y, z].map(|v| v.floor() as i32 >> 4);
+        let Some(renderer) = game.renderer.as_ref() else {
+            return;
+        };
+        let Some(pack) = native_pack(renderer) else {
+            return;
+        };
+        let Some(Held::Buffer(buffer, _)) = lamp_store(pack) else {
+            return;
+        };
+        // A pack reload replaces world resources even at a fixed camera.
+        let mut id = DefaultHasher::new();
+        buffer.hash(&mut id);
+        let id = id.finish();
+        if self.buffer_id != Some(id) {
+            self.buffer_id = Some(id);
+            self.pending = None;
+            self.requested = None;
+        }
+        if let Some(rx) = &self.pending {
+            match rx.try_recv() {
+                Ok(words) => renderer
+                    .queue
+                    .write_buffer(buffer, 0, bytemuck::cast_slice(&words)),
+                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Disconnected) => self.dirty = true,
+            }
+            self.pending = None;
+        }
+        let revision = renderer.light_revision;
+        if self.requested.is_some_and(|(at, rev, when)| {
+            at == center
+                && ((!self.dirty && rev == revision) || when.elapsed() < Duration::from_millis(100))
+        }) {
+            return;
+        }
+        let lod = game.lod.as_ref().unwrap();
+        let mut sections = Vec::new();
+        for (key, tile) in tiles {
+            if !lod.full.contains(key) {
+                sections.extend(tile.lights.iter().cloned());
+            }
+        }
+        for (&(x, _, z), sources) in &renderer.light_blocks {
+            if lod.full.contains(&(x, z)) || !tiles.contains_key(&(x, z)) {
+                sections.push(sources.clone());
+            }
+        }
+        let table = pack.frame.block_light.table.clone();
+        let (tx, rx) = mpsc::channel();
+        self.pending = Some(rx);
+        self.requested = Some((center, revision, Instant::now()));
+        self.dirty = false;
+        submit(Box::new(move || {
+            let mut field = skyreach::lamps::Lamps::new(center);
+            for section in sections {
+                // A lava lake contains thousands of identical sources. Keep
+                // one sample per colour and four-block cube in dense sections.
+                let mut dense = HashMap::<_, u64>::new();
+                for (pos, state) in section.iter() {
+                    let Some(&(tint, level)) = table.get(&state) else {
+                        continue;
+                    };
+                    if section.len() > 64 && level == 15 {
+                        let [x, y, z] = pos.map(|v| (v & 15) >> 2);
+                        let bit = 1u64 << (x + 4 * y + 16 * z);
+                        let cubes = dense.entry(tint.map(f32::to_bits)).or_default();
+                        if *cubes & bit != 0 {
+                            continue;
+                        }
+                        *cubes |= bit;
+                    }
+                    field.add(pos, tint, level);
+                }
+            }
+            let _ = tx.send(field.pack());
+        }));
+    }
+}
+
+fn native_pack(renderer: &horizon_client::gfx::Renderer) -> Option<&NativePack> {
+    let pipeline = renderer.external.as_deref()?;
+    (pipeline as &dyn std::any::Any).downcast_ref::<NativePack>()
+}
+
+fn lamp_store(pack: &NativePack) -> Option<&Held> {
+    let store = pack.post.kept.as_ref()?;
+    let index = store
+        .kept
+        .resources
+        .iter()
+        .position(|resource| resource.name == "far_lamps")?;
+    let resource = store.held.get(index)?;
+    match resource {
+        Held::Buffer(buffer, _) if buffer.size() == (skyreach::lamps::WORDS * 4) as u64 => {
+            Some(resource)
+        }
+        _ => None,
+    }
+}
+
+fn clear_lamps(game: &Game<'_>) {
+    if let Some(renderer) = &game.renderer
+        && let Some(Held::Buffer(buffer, _)) = native_pack(renderer).and_then(lamp_store)
+    {
+        renderer.queue.write_buffer(buffer, 0, &[0; 16]);
+    }
 }
 
 struct Surface {
+    lighting: Lighting,
     owner: Weak<lod::Shared>,
     requested: Option<(Key, Instant)>,
     pending: Option<mpsc::Receiver<Columns>>,
@@ -216,6 +349,7 @@ impl Surface {
     fn new(lod: &lod::Lod) -> Self {
         let (send, results) = mpsc::channel();
         Self {
+            lighting: Lighting::default(),
             owner: Arc::downgrade(&lod.shared),
             requested: None,
             pending: None,
@@ -263,6 +397,7 @@ impl Surface {
                     self.reach
                         .update(Instant::now(), center, near, |key| next.contains_key(&key));
                     let lod = game.lod.as_mut().unwrap();
+                    let previous = self.installed.len();
                     self.installed.retain(|&(x, z), tile| {
                         let d = distance((x, z), center);
                         let key = TileKey { x, z, level: 0 };
@@ -285,6 +420,7 @@ impl Surface {
                         }
                         false
                     });
+                    self.lighting.dirty |= self.installed.len() != previous;
                     self.columns = next;
                 }
                 Err(mpsc::TryRecvError::Empty) => return,
@@ -398,6 +534,10 @@ impl Surface {
             if (near - 1..=OUTER).contains(&distance(key, center))
                 && current(&region, &self.columns)
             {
+                self.lighting.dirty |= self
+                    .installed
+                    .get(&key)
+                    .is_none_or(|old| old.lights != tile.lights);
                 self.installed.insert(key, tile);
             }
         }
@@ -435,6 +575,7 @@ impl Surface {
             let mesh = &self.installed[&(x, z)].mesh;
             renderer.upload_lod(TileKey { x, z, level: 0 }, mesh, false);
         }
+        self.lighting.update(game, &self.installed);
         for (_, key) in todo {
             if self.work.len() >= AHEAD {
                 break;
@@ -503,6 +644,9 @@ pub fn update(game: &mut Game<'_>) {
         }) else {
             // A change to Reduced can leave the same level-zero tiles
             // active. Release any surviving replacements back to Horizon.
+            if state.is_some() {
+                clear_lamps(game);
+            }
             if let Some(old) = state.take()
                 && let Some(lod) = &mut game.lod
                 && old.owner.as_ptr() == Arc::as_ptr(&lod.shared)
@@ -524,6 +668,7 @@ pub fn update(game: &mut Game<'_>) {
             .as_ref()
             .is_none_or(|s| s.owner.as_ptr() != Arc::as_ptr(&lod.shared))
         {
+            clear_lamps(game);
             *state = Some(Surface::new(lod));
         }
         state
@@ -544,6 +689,8 @@ pub fn reach(game: &Game<'_>, near: i32) -> i32 {
     })
 }
 
-pub fn clear() {
-    SURFACE.with_borrow_mut(|state| *state = None);
+pub fn clear(game: &Game<'_>) {
+    if SURFACE.with_borrow_mut(|state| state.take().is_some()) {
+        clear_lamps(game);
+    }
 }

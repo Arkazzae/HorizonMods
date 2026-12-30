@@ -180,6 +180,13 @@ workgroup = [8, 4, 4]
 reads = ["local_light_previous", "climate", "rain_height"]
 writes = ["local_sources", "local_light", "lamp_field", "surface_cells", "particles"]
 
+# Static emitters for nearby and detailed far tiles. See lamps.rs.
+[[resource]]
+name = "far_lamps"
+buffer = 5013520
+element = "u32"
+keep = "world"
+
 # Local Overworld heights, a four-word header and 512² two-block cells.
 [[resource]]
 name = "far_relief"
@@ -192,7 +199,7 @@ coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
-reads = ["far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height"]
+reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -229,7 +236,7 @@ biomes = ["minecraft:sparse_jungle"]
 [entity]
 file = "entity.wgsl"
 files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
-reads = ["far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "showers"]
+reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "showers"]
 
 [weather]
 file = "weather.wgsl"

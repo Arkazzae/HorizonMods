@@ -196,6 +196,13 @@ fn direct_sample(at: vec3<f32>, row: i32) -> vec4<f32> {
     return mix(lamp_slice(base, f.xz), lamp_slice(base + 88u * 88u * 4u, f.xz), f.y);
 }
 
+// Apply the same angular response and radial falloff to both light fields.
+fn lamp_shape(slope: f32, soft: f32, power: f32) -> vec2<f32> {
+    let incidence = saturate((slope + 0.1 * (1.0 - saturate(slope)) + 0.4 + soft) / (1.4 + soft));
+    let energy = max(0.0, sqrt(min(power, 1.0)) - 0.0333 * saturate(slope)) * 0.84;
+    return vec2<f32>(incidence, energy);
+}
+
 fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base: Source) -> Source {
     let probe = lamp_probe(position, normal);
     if probe.w <= 0.0 { return base; }
@@ -205,8 +212,7 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base:
     let hue = horizon_decode(light.rgb / weight);
     // Estimate incidence on the face half a block back from the sample.
     let slope = dot(normal, dir.xyz) / weight;
-    let incidence = saturate((slope + 0.1 * (1.0 - saturate(slope)) + 0.4 + soft) / (1.4 + soft));
-    let energy = max(0.0, sqrt(min(light.a, 1.0)) - 0.0333 * saturate(slope)) * 0.84;
+    let shape = lamp_shape(slope, soft, light.a);
     // A fully blocked cell has zero visible weight. Falling back to the
     // unoccluded grid there draws a staircase around every corner.
     // Keep block light stronger than all tracked sources, e.g. nearby lava.
@@ -214,8 +220,8 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, level: f32, base:
     // Include visible emitters even in an open room. Lichen and small
     // fungi have a known level and hue before the first screen sample.
     let take = probe.w * smoothstep(0.0, 0.04, light.a + dir.w) * explained;
-    return Source(mix(base.color, hue, take), mix(base.level, energy, take),
-        mix(base.turned, incidence, take), max(base.share, take));
+    return Source(mix(base.color, hue, take), mix(base.level, shape.y, take),
+        mix(base.turned, shape.x, take), max(base.share, take));
 }
 
 // Horizon stores the sum of squared radial falloffs in the alpha channel.
@@ -261,10 +267,56 @@ fn torch_center(bin: u32, slot: u32) -> vec3<f32> {
     return emitter_at(torch_texel(bin, slot)).xyz + (local_corner() - frame.camera_position);
 }
 
+// The camera-relative position of a face is independent of which mesh
+// drew it. Look up the actual lights even when Horizon's near sections
+// stop short of the source. Never light an unlit wall from a cached lamp.
+fn tile_source(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
+    if level <= 0.0 || far_lamps[3u] == 0u { return no_source(); }
+    let origin = vec3<f32>(bitcast<vec3<i32>>(vec3<u32>(far_lamps[0], far_lamps[1], far_lamps[2])));
+    let probe = (frame.camera_position - origin) + position + normal * 0.5;
+    let bin = vec3<i32>(floor(probe / 8.0));
+    if any(bin < vec3<i32>(0)) || any(bin >= vec3<i32>(48, 32, 48)) { return no_source(); }
+    let list = far_lamps[4u + u32(bin.x + 48 * (bin.y + 32 * bin.z))];
+    var rgb = vec3<f32>(0.0);
+    var total = 0.0;
+    var slope = 0.0;
+    var weak = 0.0;
+    for (var i = 0u; i < (list & 15u); i++) {
+        let slot = (list >> 4u) + i * 2u;
+        let item = far_lamps[slot];
+        let at = (vec3<u32>(item) >> vec3<u32>(0u, 9u, 18u)) & vec3<u32>(511u);
+        let way = vec3<f32>(at) + 0.5 - probe;
+        let reach = f32(item >> 27u);
+        let d = length(way);
+        if d >= reach { continue; }
+        // Match the near visibility field's curve for small emitters.
+        let radial = (reach - d) / max(reach, 15.0 * 0.84);
+        let weight = radial * radial * reaches(level, way, reach / 15.0);
+        rgb += unpack4x8unorm(far_lamps[slot + 1u]).rgb * weight;
+        slope += dot(normal, way) * (weight * 15.0 / (reach * max(d, 1.0)));
+        total += weight;
+        if reach <= 9.0 { weak += weight; }
+    }
+    if total < 0.00001 { return no_source(); }
+    let shape = lamp_shape(slope / total, soft, total);
+    let small = weak / total;
+    // The block level already integrates a luminous sheet. Do not
+    // count every lava cell again or introduce per-bin steps in its pool.
+    let strength = mix(level, min(shape.y * 0.87, level * 1.35), small);
+    let extent = max(abs(position.x), max(abs(position.y), abs(position.z)));
+    let take = smoothstep(12.0, 24.0, extent) * smoothstep(0.0, 0.008, total);
+    return Source(without_lava(horizon_decode(rgb / total)), strength, mix(0.55, shape.x, small), take);
+}
+
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
-    if !lamp_relief { return no_source(); }
     let field = block_light_color(position);
     let mapped = field.a > 0.0;
+    var tile = no_source();
+    if !mapped { tile = tile_source(position, normal, level, soft); }
+    if !lamp_relief { return Source(tile.color, level, 0.0, tile.share); }
+    if tile.share > 0.0 {
+        return screened(position, normal, soft, level, tile);
+    }
     var sum = Source(vec3<f32>(0.0), 0.0, 0.0, 0.0);
     var weights = 0.0;
     let local = local_emitters(position + normal * 0.05);
@@ -443,7 +495,8 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
         let local = lamp_hue(source.color, 1.0) * lamp_pool(source.level);
         let fill = smoothstep(0.10, 0.34, source.level) * (1.0 - smoothstep(0.45, 0.75, source.level));
         indirect = mix(indirect, local * (1.0 + 0.75 * fill), source.share * faint);
-        light = lamp_light_of(position, level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, source.share);
+        let relief = select(0.0, source.share, lamp_relief);
+        light = lamp_light_of(position, level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, relief);
     }
     if traced > 0.0 {
         let rest = indirect * LAMP_REST * mix(shade, 1.0, 0.5);
@@ -460,6 +513,12 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32,
 // that is being lit, so a wide edge never makes a flat field shade itself.
 const SUN_SPREAD: f32 = 0.060;
 const WIDEST: f32 = 1.1;
+
+// The blocker search and penumbra filter sample the same spiral.
+fn sun_tap(i: u32, count: u32, turn: f32, radius: f32, right: vec3<f32>, up: vec3<f32>) -> vec3<f32> {
+    let angle = f32(i) * 2.39996 + turn;
+    return (right * cos(angle) + up * sin(angle)) * sqrt((f32(i) + 0.5) / f32(count)) * radius;
+}
 
 fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>, scatter: f32) -> f32 {
     let gate = smoothstep(0.72, 1.0, sky_level);
@@ -500,8 +559,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
         var gap = 0.0;
         var hits = 0.0;
         for (var i = 0u; i < looks; i += 1u) {
-            let angle = f32(i) * 2.39996 + turn;
-            let o = (right * cos(angle) + up * sin(angle)) * sqrt((f32(i) + 0.5) / f32(looks)) * WIDEST;
+            let o = sun_tap(i, looks, turn, WIDEST, right, up);
             let p = shadow_position(start + o + sunward * dot(slide, o));
             let there = textureLoad(shadow_map, clamp(vec2<i32>(p.xy * frame.shadow_resolution), vec2<i32>(0), vec2<i32>(i32(frame.shadow_resolution) - 1)), 0);
             if there < p.z - 0.15 / blocks {
@@ -515,8 +573,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
         let radius = clamp(gap / max(hits, 1.0) * spread, least, max(WIDEST, least));
         let samples = select(6u, 12u, shadow_softness > 1u || scatter > 0.2);
         for (var i = 0u; i < samples; i += 1u) {
-            let angle = f32(i) * 2.39996 + turn;
-            let o = (right * cos(angle) + up * sin(angle)) * sqrt((f32(i) + 0.5) / f32(samples)) * radius;
+            let o = sun_tap(i, samples, turn, radius, right, up);
             let p = shadow_position(start + o + sunward * dot(slide, o));
             lit += textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z);
         }

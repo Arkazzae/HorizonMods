@@ -134,8 +134,9 @@ def check_materials():
             sprite = "block/" + block if ":" not in block else block.replace(":", ":block/")
             tag = int(re.search(rf"const {symbol}: u32 = (\d+)u", common)[1])
             assert first(rules, "sprites", sprite) == tag
-            hue = re.search(rf"id == {symbol} .*?return vec3<f32>\((.*?)\)", local)[1]
-            assert list(map(float, hue.split(","))) == glow(block), f"local and distant light disagree on {block}"
+            key = re.search(rf"case {symbol}: .*?return (\w+);", local)[1]
+            rgba = re.search(rf"const {key} = vec4<f32>\((.*?)\)", local)[1]
+            assert list(map(float, rgba.split(",")[:3])) == glow(block), f"local and distant light disagree on {block}"
         assert first(rules, "sprites", "deepwild:block/chanterelle_side") == 0
         assert first(rules, "sprites", "deepwild:block/glowcap_block") == 0
         assert material("calcite") == 52
@@ -227,6 +228,8 @@ def check_cloud_lighting():
         resources = {r["name"]: r for r in manifest["resource"]}
         assert resources["far_relief"]["buffer"] == 4 * (4 + 512 * 512)
         assert resources["far_relief"]["keep"] == "world"
+        assert resources["far_lamps"]["buffer"] == 4 * (4 + 48 * 32 * 48 * (1 + 8 * 2))
+        assert resources["far_lamps"]["keep"] == "world"
         for field in fields:
             assert resources[field]["size"] == [cells, cells]
             assert resources[field]["format"] == "rgba16float"
@@ -237,6 +240,7 @@ def check_cloud_lighting():
         for receiver in ("material", "entity"):
             assert fields.issubset(manifest[receiver]["reads"]), receiver
             assert "far_relief" in manifest[receiver]["reads"]
+            assert "far_lamps" in manifest[receiver]["reads"]
             assert "relief.wgsl" in manifest[receiver]["files"]
 
 

@@ -19,10 +19,6 @@ def pack_files():
 def rays_files():
     """What differs, name and content."""
     text = (PACK / MANIFEST).read_text()
-    # Only the traced version shares the halo's ray query with terrain and
-    # entities. The ordinary halo uses the post pass's block grid instead.
-    assert text.count('"lamp_rays.wgsl"') == 2
-    text = text.replace('"lamp_rays.wgsl"', '"post/lamp_beam.wgsl", "lamp_rays.wgsl"')
     added = (('"lamp_relief", ', '"lamp_relief", "lamp_shadows", '), ('"water_quality", ', '"water_quality", "traced_mirrors", '))
     shadows = ('files = ["post/shadow_sample.wgsl"]\nreads = ["steady_previous"]',
                'files = ["local_lamps.wgsl", "post/shadow_sample.wgsl"]\nreads = ["steady_previous", "local_light"]')
@@ -33,6 +29,11 @@ def rays_files():
     table, option = changes.split("\n\n", 1)
     text = text.replace("\n[budget]\n", f"\n{table}\n\n[budget]\n").rstrip("\n") + f"\n\n{option}"
     files = {p.relative_to(RAYS).as_posix(): p.read_text() for p in sorted(RAYS.rglob("*.wgsl"))}
+    # The halo and surface stages share only the occlusion query. Keep
+    # the halo integrator out of the material stage's expression budget.
+    occlusion = files.pop("lamp_occlusion.wgsl")
+    for name in ("lamp_rays.wgsl", "post/lamp_beam.wgsl"):
+        files[name] = occlusion + "\n" + files[name]
     assert all((PACK / name).is_file() for name in files), "a file of rays/ has no plain version in pack/"
     return {MANIFEST: text, **files}
 

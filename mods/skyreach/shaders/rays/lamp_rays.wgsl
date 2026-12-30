@@ -71,55 +71,24 @@ fn missing_light(total: f32, sampled: f32, whole: f32, cutoff: f32, peak: f32, s
     return max(tail, crowded) * (1.0 - seen * strong);
 }
 
-// The same light with one ray, to the lamp that matters most. A list of the best ones, as below, would slow down every
-// pixel of water, mirrored lamps or not.
-fn quick_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, away: f32) -> Traced {
-    let known = quick_worth * (1.0 - smoothstep(QUICK_FADE, QUICK_END, away));
-    if known <= 0.0 { return no_rays(); }
-    let list = ray_lights_near(position + face * 0.05);
-    if list.y == 0u { return no_rays(); }
-    var best = vec4<f32>(0.0);
-    var best_color = FLAME;
-    var best_level = 0.0;
-    var around = vec4<f32>(0.0);
-    var whole = 0.0;
-    var strongest = 0.0;
-    for (var i = 0u; i < min(list.y, 24u); i += 1u) {
-        let lamp = ray_light(ray_light_at(list.x + i));
-        if is_shaft(lamp.material) { continue; }
-        let way = lamp.position - position;
-        let far = length(way);
-        let there = radial_level(lamp.level / 15.0, far);
-        if there <= 0.0 { continue; }
-        strongest = max(strongest, there);
-        let plain = all(lamp.color > vec3<f32>(0.99));
-        let color = select(lamp.color / max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 1e-3)), FLAME, plain);
-        let confidence = reaches(level, way, lamp.level / 15.0);
-        let pool = lamp_pool(there) * confidence;
-        around += vec4<f32>(color, 1.0) * pool * telling(color, lamp.level);
-        let turned = saturate((dot(normal, way) / max(far, 0.1) + soft) / (1.0 + soft));
-        let weight = pool * beam_weight(turned, soft);
-        whole += weight;
-        if weight > best.w {
-            best = vec4<f32>(lamp.position, weight);
-            best_color = color;
-            best_level = there;
-        }
-    }
+// Water and reflections share the candidate scan but only trace the
+// strongest lamp. A single blocked ray shadows the whole group.
+fn quick_lamps(position: vec3<f32>, face: vec3<f32>, level: f32, known: f32, slots: u32,
+    best: Candidate, around: vec4<f32>, whole: f32, strongest: f32) -> Traced {
     if strongest <= 0.0 { return no_rays(); }
     var direct = vec3<f32>(0.0);
     var radial = level;
     var bounce = select(FLAME, around.rgb / max(around.a, 1e-4), around.a > 1e-4);
     // The single ray represents the group. Subtracting just the blocked
     // lamp would let every other lamp behind that wall light the water.
-    if best.w > 0.004 && sees_lamp(position + face * 0.02, best.xyz, vec3<f32>(0.5)) {
-        let energy = min(whole, 2.0 * best.w);
-        direct = lamp_hue(best_color, 1.0) * MOST * (1.0 - exp(-1.3 * energy / MOST));
-        bounce = best_color;
-        radial = best_level;
+    if best.weight > 0.004 && sees_lamp(position + face * 0.02, best.center, vec3<f32>(0.5)) {
+        let energy = min(whole, 2.0 * best.weight);
+        direct = lamp_hue(best.color, 1.0) * MOST * (1.0 - exp(-1.3 * energy / MOST));
+        bounce = best.color;
+        radial = best.level;
     }
-    radial = mix(level, radial, smoothstep(0.004, 0.012, best.w));
-    let missed = f32(list.y > 1u && all(direct == vec3<f32>(0.0)));
+    radial = mix(level, radial, smoothstep(0.004, 0.012, best.weight));
+    let missed = f32(slots > 1u && all(direct == vec3<f32>(0.0)));
     return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)), missed, radial);
 }
 
@@ -248,13 +217,14 @@ fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
     if lamp_shadows == 0u || frame.has_ray_tracing == 0u || (quick && away >= QUICK_END) { return no_rays(); }
-    if quick { return quick_lamps(position, face, normal, level, soft, away); }
+    let worth = quick_worth * (1.0 - smoothstep(QUICK_FADE, QUICK_END, away));
+    if quick && worth <= 0.0 { return no_rays(); }
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return no_rays(); }
 
     let fades = 1.0 - smoothstep(RAYS_FADE, RAYS_END, away);
     var shafts = Shaft(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0u);
-    if climate[C_FULGURITE].w > 0.5 { shafts = shafts_on(position, face, normal, level, soft, screen, list, fades); }
+    if !quick && climate[C_FULGURITE].w > 0.5 { shafts = shafts_on(position, face, normal, level, soft, screen, list, fades); }
     let lamps = list.y - min(list.y, shafts.count);
     if lamps == 0u || fades <= 0.0 { return only_shafts(shafts, level); }
     // Trace small groups in full, including a 3 by 3 panel. Larger groups
@@ -270,7 +240,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     // flames first, leaving at least one ray for other lights.
     var local = vec4<f32>(0.0);
     let close_view = temporal && away < 18.0;
-    if lamps > budget || (close_view && lamps > 1u) {
+    if !quick && (lamps > budget || (close_view && lamps > 1u)) {
         local = local_emitters(position + face * 0.05);
     }
     let clear_group = local.w < 0.0 && local.z > 0.0;
@@ -323,6 +293,15 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         // there becomes a hard edge when seen through moving water.
         let spread = select(1.0, 1.55, lamp.level == local_reach(M_RED_TORCH));
         let next = Candidate(lamp.position, pool * beam_weight(turned, soft), color, telling(color, lamp.level), there, spread);
+        if quick {
+            let weight = next.weight * confidence;
+            total_weight += weight;
+            if weight > best[0].weight {
+                best[0] = next;
+                best[0].weight = weight;
+            }
+            continue;
+        }
         if next.weight <= 0.001 { continue; }
         if i < extra {
             reserved += 1u;
@@ -343,6 +322,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
             if next.weight > best[least].weight { best[least] = next; }
         }
     }
+    if quick { return quick_lamps(position, face, level, worth, list.y, best[0], glow, total_weight, strongest); }
     if strongest <= 0.0 { return only_shafts(shafts, level); }
 
     let dice = flame_sample(vec2<u32>(screen * frame.resolution));

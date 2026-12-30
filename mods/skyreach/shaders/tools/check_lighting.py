@@ -37,7 +37,7 @@ def shader():
         source("pack/lamps_visible").split("fn sky_open")[0],
         light[light.index("const NEST_LIGHT"):light.index("fn light_pair")],
         light[light.index("fn local_probe"):light.index("fn lamp_value")],
-        light[light.index("fn screened"):light.index("fn emitter_at")],
+        light[light.index("fn lamp_shape"):light.index("fn emitter_at")],
         light[light.index("fn local_emitters"):light.index("struct Traced")],
         functions(light, "lamp_pool lamp_strength"),
         functions(rays, "beam_weight missing_light"),
@@ -71,6 +71,7 @@ var<private> obstruction: GridBlock;
 var<private> moving: vec4f;
 var<private> stationary: vec4f;
 var<private> field: vec4f;
+var<private> far_lamps: array<u32, 7>;
 fn block_at(cell: vec3i) -> GridBlock {
     if cell.x == 1 { return obstruction; }
     return GridBlock();
@@ -94,7 +95,7 @@ fn block_light_color(p: vec3f) -> vec4f { return field; }
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let n = id.x;
     let t = f32(n) / 32.0;
-    let start = 7u * n;
+    let start = 8u * n;
     frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
     frame.fog_render = vec2f(180.0, 256.0);
     climate[C_SURFACE] = vec4f(0.0, 0.0, 0.0, 1.5);
@@ -140,6 +141,22 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let later = source_of(pos, normal, level, 0.0);
     results[start + 2u] = vec4f(first.color.g - first.color.r, first.level,
         distance(first.color, later.color), abs(first.level - later.level));
+
+    // A real tile source beyond both colour volumes must beat an old
+    // warm screen sample. Moving the camera must keep the same world tint.
+    field = vec4f(0.0);
+    stationary = vec4f(0.0);
+    frame.camera_position = vec3f(-48.0 - 32.0 * t, 0.0, 0.0);
+    let far = vec3f(0.5, 0.0, 0.5) - frame.camera_position;
+    far_lamps[3] = 1u;
+    far_lamps[4] = (5u << 4u) | 1u;
+    far_lamps[5] = 7u << 27u;
+    far_lamps[6] = 0xa8ffb8u;
+    let known = source_of(far, normal, level, 0.0);
+    let dark = tile_source(far, normal, 0.0, 0.0);
+    far_lamps[3] = 0u;
+    let cleared = tile_source(far, normal, level, 0.0);
+    results[start + 7u] = vec4f(known.color.g - known.color.r, known.level, dark.share, cleared.share);
 
     let cave = lamp_pool(level);
     climate[C_SURFACE].z = t;
@@ -236,8 +253,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 def main():
     check_jungle()
     check_relief()
-    captures = compute_with_buffers({}, {0: (33, 7, 4, "f")}, shader(), n=33)[0].tolist()
-    drops, walls, lichen, cave, leaves, day, beams = zip(*captures)
+    captures = compute_with_buffers({}, {0: (33, 8, 4, "f")}, shader(), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day, beams, distant = zip(*captures)
+    for green, level, dark, cleared in distant:
+        assert green > 0.45 and 0.38 < level < 0.45, "missing or overbright far lichen"
+        assert dark == cleared == 0, "a stale emitter lit a dark face"
+    assert len(set(map(tuple, distant))) == 1, "distant light changed across a camera cell"
     for channel in list(zip(*drops))[:3]:
         assert max(channel) - min(channel) < 0.05, "dropped stacks change the exposure"
         assert max(channel) < 0.90, "lost highlights"
