@@ -160,8 +160,16 @@ struct Heavens {
 // Weatherfront v1. Without it, use the game’s own precipitation.
 fn mod_is_live() -> bool { return frame.mods[7].w == 64010.0 && frame.dimension == 0; }
 fn local_weather() -> vec4<f32> {
-    return select(vec4<f32>(frame.rain, 0.0, 0.0, 0.0), frame.mods[6], mod_is_live());
+    let rain = select(0.0, frame.rain, frame.precipitation == 1u);
+    let snow = select(0.0, frame.rain, frame.precipitation == 2u);
+    return select(vec4<f32>(rain, snow, 0.0, 0.0), frame.mods[6], mod_is_live());
 }
+// Full sky light at the eyes keeps the near weather out of rooms and tunnels.
+// Horizon still handles distant columns through openings with its height map.
+fn near_weather() -> f32 {
+    return select(0.0, smoothstep(0.94, 1.0, frame.eye_light.y), frame.eye_in == 0u && frame.dimension == 0);
+}
+
 fn heavens() -> Heavens {
     var h: Heavens;
     let local = local_weather();

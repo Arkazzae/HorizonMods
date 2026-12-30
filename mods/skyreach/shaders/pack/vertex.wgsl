@@ -61,14 +61,14 @@ fn vertex(input: VertexInput) -> vec3<f32> {
     let rooted = id == M_PLANT || id == M_PLANT_TOP || id == M_GLOW_PLANT;
     let whole = id == M_LEAVES || id == M_GLOW_HANGING;
     let away = length(input.position);
-    if (!rooted && !whole) || away > 90.0 { return input.position; }
+    if (!rooted && !whole) || away > 132.0 { return input.position; }
 
     let outside = smoothstep(0.4, 1.0, input.light.y);
     // How much of the wind gets here. A plant has one light for all its corners. Faces of leaves that share a corner may
     // have different ones, so leaves and hanging vines ask only how high they are, or they would come apart.
-    let open_air = select(outside, smoothstep(880.0, 940.0, p.y), whole);
-    let storm = saturate(h.blizzard * (0.65 + 0.35 * h.gust) + h.snow * 0.25);
-    let force = mix(0.30, select(1.0, 1.5, rooted), storm) * mix(0.25, 1.0, open_air);
+    let open_air = select(outside, smoothstep(SEA_LEVEL - 28.0, SEA_LEVEL, p.y), whole);
+    let storm = saturate(max(h.blizzard, frame.thunder) * (0.65 + 0.35 * h.gust) + frame.rain * 0.25);
+    let force = mix(0.58 + 0.22 * h.gust, select(1.0, 1.35, rooted), storm) * mix(0.07, 1.0, open_air);
     let wind = normalize(h.wind + vec2<f32>(1e-4, 0.0));
     let t = frame.time;
     // Gusts run over the land, every plant answers with its own trembling. In a storm plants stay bent with the wind.
@@ -80,6 +80,6 @@ fn vertex(input: VertexInput) -> vec3<f32> {
     // A plant is rooted: the lower edge of its picture stays put, and the upper half of a tall one goes on from where the
     // lower one ends. Leaves and hanging vines move whole, but little.
     let height = 1.0 - saturate(input.uv.y) + select(0.0, 1.0, id == M_PLANT_TOP);
-    let share = select(height, 0.42, whole);
-    return input.position + push * force * share * smoothstep(90.0, 60.0, away);
+    let share = select(height, 0.68, whole);
+    return input.position + push * force * share * (1.0 - smoothstep(78.0, 132.0, away));
 }

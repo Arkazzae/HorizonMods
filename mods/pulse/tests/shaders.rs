@@ -138,7 +138,7 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
     for (part, gate) in [
         (water, "away > 120.0"),
         (afloat, "away > 120.0"),
-        (foliage, "away > 90.0"),
+        (foliage, "away > 132.0"),
     ] {
         assert!(part.find(gate).unwrap() < part.find("let h = heavens();").unwrap());
     }

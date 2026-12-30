@@ -1618,3 +1618,16 @@ The wall should warm gradually and start cooling when the fog switches back.
 ```sh
 python3 mods/skyreach/shaders/tools/check_fog.py /path/to/frames --box 966 210 1018 250
 ```
+
+## Cold nights, foliage and local precipitation
+
+Keep the same camera and compare Skyreach alone with Weatherfront enabled.
+In the Overworld at clear midnight, cross from snowy plains into plains.
+The aurora should fade in on the cold side only. Repeat at dawn and midday
+and check the sky and its reflection in water. During rain, walk past a post
+and watch individual near drops pass behind it. Step under a solid roof.
+Look straight up during a blizzard, both standing and seated under a spruce
+slab and then out in the open. Snow should never converge into radial rays.
+At sea level, compare a tree, short grass and a double fern from 5 and 70
+blocks away, with Waving off and on. Check the roots and the seam between
+the halves of the fern while the wind moves its tips.

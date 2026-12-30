@@ -74,6 +74,10 @@ pub(crate) fn specialize(
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // Keep the vertex revision paired with its weather and snow helpers.
         // Skyreach now uses no_source() and no_rays() on all backends.
+        // Surface weather, continuous fluids and local lights.
+        ("skyreach", 0x29a7cc6866c3a25e) => {
+            (0xc52085aef1b0de93, 0x8fded8ed5c2f6de0, None, 0xa39d124a34fed51e)
+        }
         ("skyreach", 0xec783a7152efe746) => {
             (0xcc47805808970032, SKYREACH_MIST, None, 0x43655ae2bf3c436a)
         }

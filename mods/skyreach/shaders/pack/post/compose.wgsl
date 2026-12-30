@@ -30,6 +30,37 @@ fn air_at(uv: vec2<f32>, depth: f32) -> Air {
     return Air(sum / weights, nook / weights);
 }
 
+// Intersect the ray with two sets of world-space planes. Each cell has
+// one moving drop, with a round head and a short tapered tail. Horizontal
+// position and speed belong to the plane, so moving the camera gives parallax.
+fn rain_planes(origin: vec3<f32>, ray: vec3<f32>, reach: f32, seed: f32) -> f32 {
+    let facing = abs(ray.z);
+    if facing < 0.18 { return 0.0; }
+    let side = sign(ray.z);
+    let start = floor(origin.z) + select(0.0, 1.0, side > 0.0);
+    var amount = 0.0;
+    for (var i = 0; i < 5; i++) {
+        let plane = start + f32(i) * side;
+        let t = (plane - origin.z) / ray.z;
+        if t >= reach || t > 5.0 { break; }
+        let point = origin.xy + ray.xy * t;
+        let lane = floor(point.x * 4.0);
+        let speed = 5.2 + 2.5 * hash21(vec2<f32>(plane + seed, lane));
+        let cell = vec2<f32>(point.x * 4.0, point.y + frame.time * speed);
+        let shift = hash33(vec3<f32>(floor(cell), plane + seed));
+        let d = (fract(cell) - 0.5 - (shift.xy - 0.5) * 0.75) * vec2<f32>(0.25, 1.0);
+        let size = 0.72 + 0.45 * shift.z;
+        let tail = smoothstep(-0.02, 0.07, d.y / size);
+        let shape = vec2<f32>(d.x + 0.08 * d.y, d.y - clamp(d.y, 0.0, 0.065 * size));
+        let radius = mix(0.0065, 0.0015, tail) * size;
+        let pixel = max(0.0007, t / (frame.resolution.y * frame.projection[1].y));
+        let edge = 1.0 - smoothstep(radius - pixel, radius + pixel, length(shape));
+        let fade = smoothstep(0.7, 1.4, t) * (1.0 - smoothstep(3.3, 5.0, t)) * saturate((reach - t) * 4.0);
+        amount += fade * edge * (1.0 - tail * 0.8);
+    }
+    return amount * smoothstep(0.18, 0.75, facing);
+}
+
 fn post(input: PostInput) -> vec4<f32> {
     var color = input.color.rgb;
     let seen = mirror(input.uv, input.depth, input.pixel);
@@ -68,12 +99,29 @@ fn post(input: PostInput) -> vec4<f32> {
         color += streak.rgb * climate[C_FLASH].w;
     }
 
-    let storm = climate[C_WEATHER].y * climate[C_WALL].w;
+    let weather = near_weather();
+    let rain = local_weather().x * weather;
+    if rain > 0.0 && frame.precipitation == 1u {
+        let ray = horizon_view_direction(input.uv);
+        var reach = 6.0;
+        if input.depth > 0.0 { reach = length(view_position(input.uv, input.depth)); }
+        let drops = rain_planes(frame.camera_position, ray, reach, 0.0)
+                  + rain_planes(frame.camera_position.zyx, ray.zyx, reach, 19.0);
+        let glint = climate[C_SKY_LIGHT].rgb * 2.1 + climate[C_AMBIENT].rgb;
+        color = mix(color, glint, 0.48 * rain * saturate(drops));
+    }
+
+    let storm = climate[C_WEATHER].y * climate[C_WALL].w * weather;
     if storm > 0.0 {
         // Sheets of snow that the gusts carry past, in the direction of the wind on the screen.
         let direction = horizon_view_direction(input.uv);
         let wind = climate[C_WIND];
-        let around = atan2(direction.x, -direction.z) / PI;
+        // Longitude is undefined straight up. Fade before the pole and
+        // before any solid surface close enough to shelter the camera.
+        let horizon = smoothstep(0.16, 0.55, length(direction.xz));
+        var room = 1.0;
+        if input.depth > 0.0 { room = smoothstep(2.5, 10.0, length(view_position(input.uv, input.depth))); }
+        let around = atan2(direction.x, -direction.z + 1e-6) / PI;
         let across = dot(normalize(direction.xz + vec2<f32>(1e-5, 0.0)), vec2<f32>(-wind.y, wind.x));
         // To one side of the wind they run left, to the other right. Where you look along the wind the two melt together.
         let rightward = smoothstep(-0.45, 0.45, across);
@@ -84,7 +132,7 @@ fn post(input: PostInput) -> vec4<f32> {
             let streaks = textureSampleLevel(noise, noise_sampler, vec2<f32>(around * 3.0 - fract(run * 2.3), direction.y * 9.0 + fract(run * 0.5)), 0.0).g;
             blown += (0.30 * smoothstep(0.35, 0.95, sheet) + 0.14 * smoothstep(0.6, 1.0, streaks)) * select(1.0 - rightward, rightward, i == 1);
         }
-        let share = storm * (0.10 + blown) * (0.6 + 0.4 * climate[C_WEATHER].z);
+        let share = storm * horizon * room * (0.10 + blown) * (0.6 + 0.4 * climate[C_WEATHER].z);
         color = mix(color, climate[C_FOG].rgb * 1.25, share);
     }
 

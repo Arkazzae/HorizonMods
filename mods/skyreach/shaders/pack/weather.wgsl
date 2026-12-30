@@ -11,6 +11,9 @@ fn weather(input: WeatherInput) -> vec4<f32> {
     let air = p.horizon;
     var color: vec3<f32>;
     var alpha = input.color.a;
+    let sheet = cross(dpdx(input.position), dpdy(input.position));
+    let faces = abs(dot(sheet, input.position)) / max(length(sheet) * distance, 1e-9);
+    alpha *= smoothstep(0.65, 2.2, distance) * smoothstep(0.13, 0.42, faces);
     if input.snow {
         let flake = mix(vec3<f32>(0.62, 0.70, 0.84), vec3<f32>(0.95, 0.97, 1.0), h.daylight);
         let gust = 0.5 + 0.5 * sin(dot(input.position.xz + frame.camera_position.xz, h.wind) * 0.8 - frame.time * 2.7);
@@ -18,12 +21,12 @@ fn weather(input: WeatherInput) -> vec4<f32> {
         alpha *= mix(0.65, 1.0, gust);
         // Nearest flakes would cover the screen, so they thin out. The game hangs them on upright sheets around you, and a
         // sheet seen from its edge squeezes them into streaks from the ground to the sky, so it fades.
-        let sheet = cross(dpdx(input.position), dpdy(input.position));
-        let faces = abs(dot(sheet, input.position)) / max(length(sheet) * distance, 1e-9);
-        alpha *= smoothstep(0.6, 2.5, distance) * mix(0.85, 1.0, h.blizzard) * smoothstep(0.06, 0.30, faces);
+        alpha *= mix(0.85, 1.0, h.blizzard);
     } else {
-        color = input.color.rgb * lit;
-        alpha *= 0.7;
+        // Blend into the individual drops drawn in the composition pass.
+        let local = near_weather() * select(0.0, 1.0, frame.precipitation == 1u);
+        color = mix(lit, air, 0.35) * vec3<f32>(0.62, 0.76, 0.88);
+        alpha *= mix(0.32, 0.32 * smoothstep(3.0, 6.0, distance), local);
     }
     let fog = fog_amount(distance, p.density);
     color = mix(color, air, fog);

@@ -248,7 +248,12 @@ fn compute(input: ComputeInput) {
     climate[C_GLOW] = vec4<f32>(p.glow * glow, select(h.sun_disc * sky_visible, 0.0, (mask & 1u) != 0u));
     climate[C_BELT] = vec4<f32>(p.belt * glow, select(h.moon_disc * sky_visible, 0.0, (mask & 2u) != 0u));
     climate[C_SUN] = vec4<f32>(select(vec3<f32>(0.0, 1.0, 0.0), h.sun, sky), p.stars * sky_visible);
-    climate[C_MOON] = vec4<f32>(h.moon, p.aurora * sky_visible);
+    // The biome precipitation class includes cold biomes on clear nights.
+    // Fade in on entry. Leaving the snow line or reaching dawn cuts the light.
+    let polar = frame.dimension == 0 && frame.precipitation == 2u && h.altitude < -6.0;
+    let night = smoothstep(6.0, 15.0, -h.altitude);
+    let ribbons = min(p.aurora * sky_visible * night, max(0.0, climate[C_MOON].w) + 0.75 * frame.delta_time);
+    climate[C_MOON] = vec4<f32>(h.moon, select(0.0, ribbons, polar));
     climate[C_SUN_COLOR] = select(vec4<f32>(0.0), vec4<f32>(p.sun_color, h.daylight), sky);
     climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet * 0.7) * (1.0 - indoors));
     climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, mix(0.15, 0.24, max(h.dust * 0.6, h.blizzard)), open));
