@@ -1,5 +1,5 @@
 //! Two support faces hold a strand. No blocks occupy the space between them.
-use crate::interactive::MAX_SPAN;
+use crate::interactive::{MAX_SPAN, STRANDS};
 use mod_api::*;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -15,12 +15,33 @@ pub const FACES: [(&str, Pos); 6] = [
     ("north", [0, 0, -1]),
     ("south", [0, 0, 1]),
 ];
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Hook {
     pub pos: Pos,
     pub face: usize,
 }
 impl Hook {
+    fn on_face(cell: Pos, normal: Pos) -> Option<Self> {
+        Some(Self {
+            pos: std::array::from_fn(|i| cell[i] + normal[i]),
+            face: FACES.iter().position(|f| f.1 == normal)?,
+        })
+    }
+
+    pub fn ordered(self, other: Self) -> (Self, Self) {
+        if self.pos < other.pos {
+            (self, other)
+        } else {
+            (other, self)
+        }
+    }
+    fn link(self) -> Compound {
+        Compound::from([
+            ("other_hook".into(), Tag::IntArray(self.pos.to_vec())),
+            ("other_face".into(), Tag::Int(self.face as i32)),
+        ])
+    }
+
     pub fn point(self) -> [f64; 3] {
         std::array::from_fn(|i| self.pos[i] as f64 + 0.5 - 0.42 * FACES[self.face].1[i] as f64)
     }
@@ -49,91 +70,187 @@ struct Selection {
 }
 static SELECTIONS: LazyLock<Mutex<HashMap<u128, Selection>>> = LazyLock::new(Default::default);
 #[derive(Clone, Copy, Debug, PayloadCodec)]
-struct Preview {
-    x: i32,
-    y: i32,
-    z: i32,
-    face: i32,
-    style: i32,
+struct Anchor(i32, i32, i32, u8);
+
+impl From<Hook> for Anchor {
+    fn from(hook: Hook) -> Self {
+        let [x, y, z] = hook.pos;
+        Self(x, y, z, hook.face as u8)
+    }
 }
-static GUIDE: OnceLock<ToClient<Preview>> = OnceLock::new();
+impl Anchor {
+    fn hook(self) -> Option<Hook> {
+        let face = self.3 as usize;
+        FACES.get(face)?;
+        Some(Hook {
+            pos: [self.0, self.1, self.2],
+            face,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PayloadCodec)]
+enum Guide {
+    Start(Anchor, u8),
+    Attached(Anchor, Anchor, u8),
+    Clear,
+}
+
+#[derive(Clone, Copy)]
+struct Preview {
+    start: Hook,
+    style: usize,
+    attached: Option<Hook>,
+    ticks: u16,
+}
+
+impl Guide {
+    fn preview(self) -> Option<Preview> {
+        let (start, style, attached, ticks) = match self {
+            Self::Start(a, style) => (a.hook()?, style, None, 1200),
+            // The final strand can arrive a few frames after the confirmation
+            // and after the last item has already left the player's hand.
+            Self::Attached(a, b, style) => {
+                let (a, b) = a.hook()?.ordered(b.hook()?);
+                if !valid_length(a, b) {
+                    return None;
+                }
+                (a, style, Some(b), 20)
+            }
+            Self::Clear => return None,
+        };
+        let style = style as usize;
+        STRANDS.get(style)?;
+        Some(Preview {
+            start,
+            style,
+            attached,
+            ticks,
+        })
+    }
+}
+static GUIDE: OnceLock<ToClient<Guide>> = OnceLock::new();
 static VISIBLE: Mutex<Option<Preview>> = Mutex::new(None);
 pub fn reset_preview() {
     *VISIBLE.lock().unwrap() = None;
 }
 
-fn guide(host: &mut dyn ServerHost, player: PlayerRef, hook: Hook, item: Option<&str>) {
-    let [x, y, z] = hook.pos;
-    let style = item
-        .and_then(|id| crate::interactive::STRANDS.iter().position(|p| p.0 == id))
-        .map_or(-1, |i| i as i32);
-    if let Some(sender) = GUIDE.get() {
-        let _ = sender.send(
-            host,
-            player,
-            &Preview {
-                x,
-                y,
-                z,
-                style,
-                face: hook.face as i32,
-            },
-        );
+pub fn client_tick() {
+    let mut visible = VISIBLE.lock().unwrap();
+    if let Some(p) = visible.as_mut() {
+        p.ticks -= 1;
+        if p.ticks == 0 {
+            *visible = None;
+        }
     }
 }
 
-// Until the second click the free end follows the targeted face, or the hand
-// when the player looks out into the air. Only the builder sees the guide.
-pub fn preview(host: &dyn ClientHost) -> Option<(Hook, [f64; 3], usize)> {
-    let p = (*VISIBLE.lock().ok()?)?;
-    let style = p.style as usize;
-    let name = crate::interactive::STRANDS.get(style)?.0;
-    let entity = host.local_player()?.entity();
-    let item = LivingRef::new(entity).hand_item(host, Hand::Main)?;
-    if item.item().id(host) != format!("furnitureanddecor:{name}") {
-        return None;
+fn guide(host: &mut dyn ServerHost, player: PlayerRef, packet: Guide) {
+    if let Some(sender) = GUIDE.get() {
+        let _ = sender.send(host, player, &packet);
     }
-    let start = Hook {
-        pos: [p.x, p.y, p.z],
-        face: p.face as usize,
-    };
-    let eye = entity.eye_position(host)?;
-    let hand = || {
-        let [yaw, _] = host.local_rotation().unwrap_or_default();
-        let angle = (yaw as f64).to_radians();
-        [
-            eye[0] - angle.sin() * 0.8 - angle.cos() * 0.32,
-            eye[1] - 0.45,
-            eye[2] + angle.cos() * 0.8 - angle.sin() * 0.32,
-        ]
-    };
-    let end = if let Some(CrosshairTarget::Block { pos, hit, .. }) = host.crosshair_target() {
-        let cell = [pos.x, pos.y, pos.z];
-        let target = Hook {
-            pos: std::array::from_fn(|i| cell[i] + hit.face[i]),
-            face: FACES.iter().position(|f| f.1 == hit.face)?,
-        };
-        if target.pos == start.pos {
-            hand()
-        } else {
-            target.point()
-        }
+}
+
+fn strand(host: &dyn Host, item: &ItemStack) -> Option<usize> {
+    let id = item.item().id(host);
+    let name = id.strip_prefix("furnitureanddecor:")?;
+    STRANDS.iter().position(|s| s.0 == name)
+}
+
+// The strand is also a block item. Only predict a single row when sneaking
+// without an active selection. Otherwise the server handles both clicks.
+pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
+    let click = event.click;
+    if event.phase == UsePhase::ItemBeforeBlock
+        && let Some(style) = click.stack.and_then(|s| strand(host, s))
+        && let Some(player) = host.local_player()
+        && (player.is_secondary_use_active(host) == Some(false)
+            || VISIBLE
+                .lock()
+                .unwrap()
+                .is_some_and(|p| p.attached.is_none() && p.style == style))
+    {
+        *event.cancellation_result = InteractionResult::Consume;
+        return Flow::Cancel;
+    }
+    Flow::Continue
+}
+
+fn hand_point(eye: [f64; 3], [yaw, pitch]: [f32; 2], hand: Hand, main: MainHand) -> [f64; 3] {
+    let (sy, cy) = f64::from(yaw).to_radians().sin_cos();
+    let (sp, cp) = f64::from(pitch).to_radians().sin_cos();
+    let side = if (hand == Hand::Main) == (main == MainHand::Right) {
+        0.32
     } else {
-        hand()
+        -0.32
     };
-    Some((start, end, style))
+    let forward = 0.8 * cp - 0.38 * sp;
+    [
+        eye[0] - sy * forward - cy * side,
+        eye[1] - 0.8 * sp - 0.38 * cp,
+        eye[2] + cy * forward - sy * side,
+    ]
+}
+
+pub enum FreeEnd {
+    Held([f64; 3]),
+    Target(Hook),
+}
+
+// Only the builder receives the guide. It follows either hand and snaps to
+// exactly the face the server would use for the second click.
+pub fn preview(host: &dyn ClientHost, view: &WorldRenderView) -> Option<(Hook, FreeEnd, usize)> {
+    let p = (*VISIBLE.lock().ok()?)?;
+    if let Some(end) = p.attached {
+        return Some((p.start, FreeEnd::Target(end), p.style));
+    }
+    let entity = host.local_player()?.entity();
+    let living = LivingRef::new(entity);
+    let hand = Hand::BOTH.into_iter().find(|&hand| {
+        living.hand_item(host, hand).and_then(|s| strand(host, &s)) == Some(p.style)
+    })?;
+    if let Some(CrosshairTarget::Block { pos, hit, .. }) = host.crosshair_target()
+        && let Some(end) = Hook::on_face([pos.x, pos.y, pos.z], hit.face)
+        && end.pos != p.start.pos
+        && valid_length(p.start, end)
+        && let Some(level) = host.client_session().client_level()
+        && level
+            .block_state(host, end.pos)
+            .and_then(|s| host.block_states().is_air(s))
+            == Some(true)
+    {
+        let (a, b) = p.start.ordered(end);
+        return Some((a, FreeEnd::Target(b), p.style));
+    }
+    let eye = if host.camera_type().is_first_person() {
+        view.camera
+    } else {
+        let mut eye = entity.eye_position(host)?;
+        if let (Some(at), Some(old)) = (entity.position(host), entity.previous_position(host)) {
+            for i in 0..3 {
+                eye[i] += (old[i] - at[i]) * (1. - f64::from(view.partial_tick));
+            }
+        }
+        eye
+    };
+    let pos = hand_point(
+        eye,
+        host.local_rotation()?,
+        hand,
+        entity.main_arm(host).unwrap_or(MainHand::Right),
+    );
+    Some((p.start, FreeEnd::Held(pos), p.style))
 }
 
 static MARKER: OnceLock<ParticleKey> = OnceLock::new();
 
 pub fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
-    let mut handler = payloads.registrar("1");
-    let down = handler.play_to_client_typed::<Preview>(
+    let mut handler = payloads.registrar("2");
+    let down = handler.play_to_client_typed::<Guide>(
         PayloadId("furnitureanddecor:guide".into()),
         |packet, _| {
-            *VISIBLE.lock().unwrap() =
-                (packet.style >= 0 && (packet.face as usize) < FACES.len()).then_some(packet);
+            *VISIBLE.lock().unwrap() = packet.preview();
             Ok(())
         },
     );
@@ -141,10 +258,10 @@ pub fn register(r: &mut dyn Registrar) {
     drop(handler);
     drop(payloads);
     let _ = MARKER.set(r.particle_key("minecraft:end_rod"));
-    for &(name, _) in crate::interactive::STRANDS {
+    for (style, &(name, _)) in STRANDS.iter().enumerate() {
         let id = format!("furnitureanddecor:{name}");
         let key = r.item_key(&id);
-        r.item_part(key, Spool(name));
+        r.item_part(key, Spool(name, style as u8));
         let kind = r.block_entity_type(name).blocks(&[&id]).build();
         r.block_entity_part(&kind, Connection)
             .expect("strand connection");
@@ -167,11 +284,14 @@ pub fn expire(host: &mut dyn ServerHost, level: LevelRef) {
         .extract_if(|_, s| s.world == level.dimension_id() && s.until <= now)
         .collect();
     drop(pending);
-    for (uuid, selection) in expired {
+    for (uuid, _) in expired {
         if let Some(player) = host.player(uuid) {
-            guide(host, player, selection.hook, None);
+            guide(host, player, Guide::Clear);
         }
     }
+}
+pub fn leave(player: u128) {
+    SELECTIONS.lock().unwrap().remove(&player);
 }
 pub fn close() {
     SELECTIONS.lock().unwrap().clear();
@@ -200,6 +320,22 @@ pub fn saved_peer(data: &Compound) -> Option<Hook> {
 struct Connection;
 #[mod_api::horizon_part]
 impl BlockEntityPart for Connection {
+    fn block_entity_on_load(&self, side: HostSide<'_>, event: &mut BlockEntityOnLoadEvent) {
+        if let HostSide::Client(_) = side {
+            crate::lights::locate(event.pos);
+        }
+    }
+
+    fn block_entity_data_received(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut BlockEntityDataReceivedEvent<'_>,
+    ) {
+        if let Some(pos) = event.entity.position(host) {
+            crate::lights::locate(pos);
+        }
+    }
+
     fn block_entity_update_tag(
         &self,
         event: &mut BlockEntityUpdateTagEvent<'_>,
@@ -209,16 +345,8 @@ impl BlockEntityPart for Connection {
 }
 
 fn message(host: &mut dyn ServerHost, player: PlayerRef, key: &str) -> InteractionResult {
-    if matches!(key, "cancel" | "done") {
-        guide(
-            host,
-            player,
-            Hook {
-                pos: [0; 3],
-                face: 0,
-            },
-            None,
-        );
+    if key == "cancel" {
+        guide(host, player, Guide::Clear);
     }
     let _ = player.action_bar(
         host,
@@ -239,15 +367,22 @@ fn distance(a: Hook, b: Hook) -> f64 {
         .sqrt()
 }
 
-fn valid_length(a: Hook, b: Hook) -> bool {
+pub fn valid_length(a: Hook, b: Hook) -> bool {
     (1.0..=f64::from(MAX_SPAN)).contains(&distance(a, b))
+}
+
+// Shared by collision checks, the targeted preview and the finished strand.
+pub fn settled(a: Hook, b: Hook) -> crate::rope::Rope {
+    let (a, b) = a.ordered(b);
+    let (start, end) = (a.point(), b.point());
+    let delta = std::array::from_fn(|i| (end[i] - start[i]) as f32);
+    crate::rope::Rope::between(distance(a, b).round() as usize, delta)
 }
 
 // Test the settled curve, including its sag, before consuming a strand.
 fn clear_path(host: &dyn ServerHost, level: LevelRef, a: Hook, b: Hook) -> bool {
-    let base = a.point();
-    let delta = std::array::from_fn(|i| (b.point()[i] - base[i]) as f32);
-    let rope = crate::rope::Rope::between(distance(a, b).round() as usize, delta);
+    let base = a.ordered(b).0.point();
+    let rope = settled(a, b);
     rope.at.windows(2).all(|pair| {
         let bounds = std::array::from_fn(|index| {
             let i = index % 3;
@@ -265,7 +400,7 @@ fn clear_path(host: &dyn ServerHost, level: LevelRef, a: Hook, b: Hook) -> bool 
     })
 }
 
-struct Spool(&'static str);
+struct Spool(&'static str, u8);
 #[mod_api::horizon_part]
 impl ItemPart for Spool {
     fn on_item_use_first(
@@ -285,17 +420,14 @@ impl ItemPart for Spool {
         let first = first.filter(|s| {
             let valid = s.item == self.0 && s.world == world && s.until >= time;
             if !valid {
-                guide(host, player, s.hook, None);
+                guide(host, player, Guide::Clear);
             }
             valid
         });
         if player.is_secondary_use_active(host)? {
             return first.map(|_| message(host, player, "cancel"));
         }
-        let end = Hook {
-            pos: std::array::from_fn(|i| click.pos[i] + click.hit.face[i]),
-            face: FACES.iter().position(|f| f.1 == click.hit.face)?,
-        };
+        let end = Hook::on_face(click.pos, click.hit.face)?;
         if first.as_ref().is_some_and(|s| s.hook.pos == end.pos) {
             return Some(message(host, player, "cancel"));
         }
@@ -315,7 +447,7 @@ impl ItemPart for Spool {
                     until: time + 1200,
                 },
             );
-            guide(host, player, end, Some(self.0));
+            guide(host, player, Guide::Start(end.into(), self.1));
             if let Some(&key) = MARKER.get() {
                 level.send_particles(
                     host,
@@ -361,18 +493,16 @@ impl ItemPart for Spool {
                 if host.block_states().is_air(old) != Some(true) {
                     return None;
                 }
-                level.set_block(host, hook.pos, state, flags).ok()?;
+                level
+                    .set_block(host, hook.pos, state, flags)
+                    .ok()?
+                    .then_some(())?;
                 placed.push((hook.pos, old));
                 let entity = host.block_entity(level, hook.pos)?;
-                let data = Compound::from([
-                    ("other_hook".into(), Tag::IntArray(other.pos.to_vec())),
-                    ("other_face".into(), Tag::Int(other.face as i32)),
-                ]);
-                entity.merge_data(host, data).ok()?;
-                if peer(&entity.data(host)?) != Some(other.pos) {
+                entity.merge_data_quiet(host, other.link()).ok()?;
+                if saved_peer(&entity.data(host)?) != Some(other) {
                     return None;
                 }
-                host.block_entity_sync(hook.pos);
             }
             if !player.has_infinite_materials(host)? {
                 LivingRef::new(player.entity())
@@ -383,11 +513,14 @@ impl ItemPart for Spool {
             Some(())
         })();
         if ok.is_none() {
-            guide(host, player, start, None);
+            guide(host, player, Guide::Clear);
             for (pos, old) in placed {
                 let _ = level.set_block(host, pos, old, flags);
             }
             return Some(message(host, player, "blocked"));
+        }
+        for hook in [start, end] {
+            level.send_block_updated(host, hook.pos);
         }
         level.play_sound(
             host,
@@ -400,8 +533,25 @@ impl ItemPart for Spool {
         if distance(start, end).round() >= LONG_SPAN {
             crate::achievements::earn(host, player, "furnitureanddecor:strand");
         }
+        guide(
+            host,
+            player,
+            Guide::Attached(start.into(), end.into(), self.1),
+        );
         Some(message(host, player, "done"))
     }
+}
+
+// Block and block entity data can arrive on different ticks when a chunk
+// loads. Only a confirmed replacement or a different partner breaks a link.
+fn disconnected(
+    pos: Pos,
+    other: Option<Pos>,
+    lookup: impl FnOnce(Pos) -> Option<(bool, Option<Pos>)>,
+) -> bool {
+    other
+        .and_then(lookup)
+        .is_some_and(|(same, back)| !same || back.is_some_and(|p| p != pos))
 }
 
 #[mod_api::horizon_part]
@@ -426,16 +576,16 @@ impl BlockPart for Connection {
                 .block_state(support)
                 .and_then(|s| level.block_states().is_air(s))
                 == Some(true);
-        let lost = level
-            .block_entity_data_at(pos)
-            .and_then(|d| peer(&d))
-            .is_none_or(|p| {
-                level.is_loaded(p)
-                    && (level
-                        .block_state(p)
-                        .is_none_or(|s| s.block() != e.state.block())
-                        || level.block_entity_data_at(p).and_then(|d| peer(&d)) != Some(pos))
-            });
+        let other = level.block_entity_data_at(pos).and_then(|d| peer(&d));
+        let lost = disconnected(pos, other, |p| {
+            if !level.is_loaded(p) {
+                return None;
+            }
+            let state = level.block_state(p)?;
+            let same = state.block() == e.state.block()
+                && level.state_property(state, "mount") != Some("row");
+            Some((same, level.block_entity_data_at(p).and_then(|d| peer(&d))))
+        });
         if gone || lost {
             level.remove_block(pos, false);
         } else {
@@ -505,5 +655,53 @@ fn span_limit_counts_height_and_lateral_distance() {
         assert!(valid_length(start, end));
         end.pos[(axis + 1) % 3] += 1;
         assert!(!valid_length(start, end));
+    }
+}
+
+#[test]
+fn keep_links_while_loading_but_remove_the_other_half_after_a_break() {
+    let pos = [15, 69, -1];
+    let other = Some([16, 74, 3]);
+    assert!(!disconnected(pos, None, |_| unreachable!()));
+    assert!(!disconnected(pos, other, |_| None));
+    assert!(!disconnected(pos, other, |_| Some((true, None))));
+    assert!(!disconnected(pos, other, |_| Some((true, Some(pos)))));
+    assert!(disconnected(pos, other, |_| Some((false, None))));
+    assert!(disconnected(pos, other, |_| Some((
+        true,
+        Some([12, 74, 3])
+    ))));
+}
+
+#[test]
+fn preview_and_saved_hooks_span_the_same_curve_in_either_direction() {
+    let a = Hook::on_face([18, 78, -1], [-1, 0, 0]).unwrap();
+    let b = Hook::on_face([12, 74, 3], [0, 1, 0]).unwrap();
+    let first = Guide::Start(a.into(), 0).preview().unwrap();
+    assert_eq!((first.start, first.attached), (a, None));
+    let placed = Guide::Attached(a.into(), b.into(), 0).preview().unwrap();
+    let saved_a = saved_peer(&a.link()).unwrap();
+    let saved_b = saved_peer(&b.link()).unwrap();
+    assert_eq!(
+        (placed.start, placed.attached.unwrap()),
+        saved_a.ordered(saved_b)
+    );
+    assert_eq!(settled(a, b).at, settled(saved_b, saved_a).at);
+    assert!(Guide::Clear.preview().is_none());
+    assert!(Guide::Start(Anchor(0, 0, 0, 255), 0).preview().is_none());
+    assert!(Guide::Attached(a.into(), a.into(), 0).preview().is_none());
+}
+
+#[test]
+fn the_free_end_tracks_look_pitch_and_the_hand_holding_the_strand() {
+    let eye = [0., 1.62, 0.];
+    let right = hand_point(eye, [0., 0.], Hand::Main, MainHand::Right);
+    let left = hand_point(eye, [0., 0.], Hand::Off, MainHand::Right);
+    assert!(right[0] < 0. && right[0] == -left[0]);
+    assert_eq!(left, hand_point(eye, [0., 0.], Hand::Main, MainHand::Left));
+    for pitch in [-90., 90.] {
+        let p = hand_point(eye, [39., pitch], Hand::Off, MainHand::Left);
+        assert!(p.into_iter().all(f64::is_finite));
+        assert_eq!(p[1] > eye[1], pitch < 0.);
     }
 }

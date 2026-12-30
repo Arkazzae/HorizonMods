@@ -5,9 +5,10 @@ use std::sync::Mutex;
 
 use crate::{achievements::earn, interactive::SEATS};
 use mod_api::{
-    BlockKey, BlockPart, BlockState, BlockUpdateFlags, Compound, EntityJoinLevelEvent, Hand,
-    HostBlockStates, InteractionResult, LevelRef, Registrar, ServerHost, SoundSource, Tag,
-    UseWithoutItemEvent,
+    BlockPart, BlockState, BlockUpdateFlags, ClientHost, Compound, EntityJoinLevelEvent, Flow,
+    Hand, Host, HostBlockStates, HumanoidPart, InteractionResult, LevelRef, PlayerBodyPose,
+    Registrar, ServerHost, SetPlayerPoseEvent, SoundSource, Tag, UseItemOnBlockEvent,
+    UseItemOnEvent, UsePhase, UseWithoutItemEvent,
 };
 
 /// Marks our seat entities.
@@ -49,32 +50,66 @@ pub fn register(registrar: &mut dyn Registrar) {
 /// One kind of seat.
 struct Furniture(f64);
 
+fn handles(hand: Hand, holding: bool, sneaking: bool) -> bool {
+    hand == Hand::Main && !(holding && sneaking)
+}
+
+// Stop client-side placement, eating and off-hand prediction on a seat click.
+pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
+    let c = event.click;
+    if event.phase == UsePhase::Block
+        && let Some(player) = host.player(c.player)
+        && let Some(level) = player.level(host)
+        && is_seat(host, level, c.pos)
+        && player
+            .is_secondary_use_active(host)
+            .is_some_and(|s| handles(c.hand, c.stack.is_some(), s))
+    {
+        *event.cancellation_result = InteractionResult::Consume;
+        return Flow::Cancel;
+    }
+    Flow::Continue
+}
+
 #[mod_api::horizon_part]
 impl BlockPart for Furniture {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let c = event.click;
+        let sneak = host.player(c.player)?.is_secondary_use_active(host)?;
+        handles(c.hand, c.stack.is_some(), sneak).then_some(InteractionResult::TryWithEmptyHand)
+    }
+
     fn use_without_item(
         &self,
         host: &mut dyn ServerHost,
         event: &mut UseWithoutItemEvent<'_>,
     ) -> Option<InteractionResult> {
         let click = event.click;
-        if click.hand != Hand::Main || click.stack.is_some() {
+        let player = host.player(click.player)?;
+        let slide = player.is_secondary_use_active(host)?;
+        if !handles(click.hand, click.stack.is_some(), slide) {
             return None;
         }
-        let player = host.player(click.player)?;
+        if player.is_spectator(host)? || player.entity().is_passenger(host)? {
+            return Some(InteractionResult::Consume);
+        }
         let level = player.entity().level(host)?;
         let dimension = level.dimension_id();
         let mut block = click.pos;
         let mut state = event.state;
         let current = host.block_state_string(state)?;
         if current.starts_with("furnitureanddecor:spruce_chair[") {
-            if player.is_spectator(host)?
-                || player.entity().is_passenger(host)?
-                || occupied(host, dimension, block, 0)
-            {
-                return None;
+            if occupied(host, dimension, block, 0) {
+                return Some(InteractionResult::Consume);
             }
-            let slide = player.is_secondary_use_active(host)?;
-            (block, state) = move_chair(host, level, block, state, &current, slide)?;
+            let Some(moved) = move_chair(host, level, block, state, &current, slide) else {
+                return Some(InteractionResult::Consume);
+            };
+            (block, state) = moved;
             if slide {
                 return Some(InteractionResult::SuccessServer);
             }
@@ -386,13 +421,43 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef) {
     });
 }
 
-fn is_seat(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+fn is_seat(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
     let Some(block) = level.block(host, pos) else {
         return false;
     };
-    SEATS
-        .iter()
-        .any(|(name, _)| host.block_key(name) == Some::<BlockKey>(block))
+    let id = block.id(host);
+    SEATS.iter().any(|(name, _)| *name == id)
+}
+
+// Entity tags are server-only. Clients can identify the display mount by the
+// seat directly at its feet, including either outside cushion of a sofa.
+pub fn pose(host: &dyn ClientHost, event: &mut SetPlayerPoseEvent<'_>) {
+    if event.player.pitch < -40.
+        && let Some(mount) = event.player_ref.entity().vehicle(host)
+        && mount
+            .kind(host)
+            .is_some_and(|k| k.id(host) == "minecraft:block_display")
+        && let Some(level) = host.client_session().client_level()
+        && let Some(at) = mount.position(host)
+        && is_seat(host, level, at.map(|x| x.floor() as i32))
+    {
+        tip_head(event.pose);
+    }
+}
+
+fn tip_head(pose: &mut PlayerBodyPose) {
+    let part = HumanoidPart::Head;
+    let Some(mut head) = pose.get(part) else {
+        return;
+    };
+    // Ease the last 50 degrees of upward look into a shorter neck rotation.
+    // Lift the helmet clear of the collar. Only change the rendered pose.
+    let t = ((-head.x_rot.to_degrees() - 40.) / 50.).clamp(0., 1.);
+    if t > 0. {
+        head.x_rot = -(40. + 50. / 3. * (1. - (1. - t).powi(3))).to_radians();
+        head.y -= 2.5 * t * t * (3. - 2. * t);
+        let _ = pose.set(part, head);
+    }
 }
 
 pub fn close() {
@@ -407,6 +472,40 @@ pub fn close() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn main_hand_sits_with_any_item_and_sneak_reserves_item_use() {
+        for holding in [false, true] {
+            assert!(handles(Hand::Main, holding, false));
+            assert_eq!(handles(Hand::Main, holding, true), !holding);
+            assert!(!handles(Hand::Off, holding, false));
+        }
+    }
+
+    #[test]
+    fn head_eases_up_smoothly_without_moving_the_body_or_turning_sideways() {
+        let mut last_pitch = 0.;
+        for degrees in 0..=90 {
+            let mut initial = [0.; 9];
+            initial[3] = -(degrees as f32).to_radians();
+            initial[4] = 0.6;
+            let mut pose = PlayerBodyPose::from_model([initial; 6], [initial; 6]);
+            tip_head(&mut pose);
+            let head = pose.get(HumanoidPart::Head).unwrap();
+            let pitch = -head.x_rot.to_degrees();
+            assert!(pitch >= last_pitch - 0.001 && pitch <= last_pitch + 1.001);
+            if degrees <= 40 {
+                assert_eq!(head, pose.vanilla(HumanoidPart::Head).unwrap());
+            }
+            assert_eq!(head.y_rot, initial[4]);
+            assert_eq!(
+                pose.get(HumanoidPart::Body),
+                pose.vanilla(HumanoidPart::Body)
+            );
+            last_pitch = pitch;
+        }
+        assert!((50.0..60.0).contains(&last_pitch));
+    }
 
     #[test]
     fn a_sitter_looks_where_the_front_does() {

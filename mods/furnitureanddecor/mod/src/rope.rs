@@ -24,6 +24,10 @@ fn long(a: Point) -> f32 {
 }
 
 impl Rope {
+    pub fn width(&self) -> usize {
+        (self.at.len() - 1) / LINKS
+    }
+
     pub fn new(width: usize) -> Self {
         Self::between(width, [width as f32, 0., 0.])
     }

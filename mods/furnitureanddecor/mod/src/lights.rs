@@ -1,6 +1,6 @@
 //! The terrain mesher locates strands, including in an integrated world.
 //! Draw the cable and the individual hanging models from the simulated joints.
-use crate::hooks::{FACES, Hook, peer};
+use crate::hooks::{FACES, FreeEnd, Hook, peer, settled, valid_length};
 use crate::interactive::{MAX_SPAN, STRANDS};
 use crate::rope::{LINKS, Rope, STEP};
 use mod_api::*;
@@ -24,7 +24,8 @@ struct Span {
 struct Scene {
     models: Vec<Option<ModelRef>>,
     spans: HashMap<(Pos, usize, usize), Span>,
-    cables: HashMap<(Pos, Pos, usize, usize), Span>,
+    cables: HashMap<(Hook, Hook), Span>,
+    target: Option<(Hook, Hook, Rope)>,
     last: f64,
 }
 static SCENE: Mutex<Option<Scene>> = Mutex::new(None);
@@ -100,6 +101,26 @@ pub fn load(host: &dyn ClientHost) {
         models,
         ..Scene::default()
     });
+}
+
+// A hook can be synchronized before the terrain worker rebuilds its section.
+// The worker also finds old standalone rows without a block entity.
+pub fn locate(pos: Pos) {
+    let origin = pos.map(|v| v & !15);
+    let mut sections = SECTIONS.lock().unwrap();
+    let points = sections.entry(origin).or_default();
+    if !points.contains(&pos) {
+        points.push(pos);
+    }
+}
+
+pub fn reset() {
+    SECTIONS.lock().unwrap().clear();
+    if let Some(scene) = SCENE.lock().unwrap().as_mut() {
+        scene.spans.clear();
+        scene.cables.clear();
+        scene.target = None;
+    }
 }
 
 pub struct Locate;
@@ -218,13 +239,12 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
         };
         let Some(other) = peer(&data) else { continue };
         let end = if let Some(&(end, last)) = ends.get(&other) {
-            if pos >= other
-                || last.style != lamp.style
+            if last.style != lamp.style
                 || host
                     .block_entity(level, other)
                     .and_then(|e| e.data(host))
                     .and_then(|d| peer(&d))
-                    != Some(pos)
+                    .is_some_and(|back| back != pos)
             {
                 continue;
             }
@@ -236,23 +256,19 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
             saved
         };
         // Keep the same simulation and pendant order as either end enters view.
-        let (start, end) = if pos < other {
-            (start, end)
-        } else {
-            (end, start)
-        };
-        let key = (start.pos, end.pos, start.face, end.face);
-        let base = start.point();
-        let delta: [f32; 3] = std::array::from_fn(|i| (end.point()[i] - base[i]) as f32);
-        let [dx, dy, dz] = delta;
-        let distance = dx.hypot(dz).hypot(dy);
-        if !(0.99..=MAX_SPAN + 0.01).contains(&distance) {
+        let (start, end) = start.ordered(end);
+        let key = (start, end);
+        // Either endpoint can supply the link while the other tag is in flight.
+        if cables.contains_key(&key) || !valid_length(start, end) {
             continue;
         }
-        let width = distance.round().max(1.) as usize;
+        let base = start.point();
         let mut cable = scene.cables.remove(&key).unwrap_or_else(|| {
-            let mut rope = Rope::between(width, delta);
-            rope.jostle(width / 2);
+            let mut rope = scene
+                .target
+                .take_if(|(a, b, _)| (*a, *b) == key)
+                .map_or_else(|| settled(start, end), |(_, _, rope)| rope);
+            rope.jostle(rope.width() / 2);
             Span {
                 rope,
                 switches: vec![lamp.touched],
@@ -261,33 +277,52 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
         });
         if cable.switches[0] != lamp.touched {
             cable.switches[0] = lamp.touched;
-            cable.rope.jostle(width / 2);
+            cable.rope.jostle(cable.rope.width() / 2);
             cable.remaining = 480;
         }
         cable.advance(ticks);
-        draw_cable(&mut batches, &cable.rope, base, lamp, width);
+        draw_cable(&mut batches, &cable.rope, base, lamp);
         cables.insert(key, cable);
     }
     scene.cables = cables;
-    if let Some((hook, end, style)) = crate::hooks::preview(host) {
+    if let Some((hook, end, style)) = crate::hooks::preview(host, event.view) {
+        let lamp = Lamp {
+            style,
+            turn: 0,
+            touched: false,
+            face: Some(hook.face),
+        };
         let base = hook.point();
-        let d: [f32; 3] = std::array::from_fn(|i| (end[i] - base[i]) as f32);
-        let length = d[0].hypot(d[2]).hypot(d[1]);
-        if (0.25..=MAX_SPAN).contains(&length) {
-            let width = length.round().max(1.) as usize;
-            batches[clasp].push(instance(base, 0, [1., 0., 0.], 0.));
-            draw_cable(
-                &mut batches,
-                &Rope::guide(width, d),
-                base,
-                Lamp {
-                    style,
-                    turn: 0,
-                    touched: false,
-                    face: Some(hook.face),
-                },
-                width,
-            );
+        match end {
+            FreeEnd::Held(point) => {
+                let d: [f32; 3] = std::array::from_fn(|i| (point[i] - base[i]) as f32);
+                let length = d[0].hypot(d[2]).hypot(d[1]);
+                if (0.25..=MAX_SPAN).contains(&length) {
+                    let width = length.round().max(1.) as usize;
+                    batches[clasp].push(instance(base, 0, [1., 0., 0.], 0.));
+                    draw_cable(&mut batches, &Rope::guide(width, d), base, lamp);
+                }
+            }
+            FreeEnd::Target(end) => {
+                if scene.cables.contains_key(&(hook, end)) {
+                    crate::hooks::reset_preview();
+                } else {
+                    // Reuse the settled path while the aim stays on the same face.
+                    if !scene
+                        .target
+                        .as_ref()
+                        .is_some_and(|(a, b, _)| *a == hook && *b == end)
+                    {
+                        scene.target = Some((hook, end, settled(hook, end)));
+                    }
+                    for anchor in [hook, end] {
+                        if !ends.contains_key(&anchor.pos) {
+                            batches[clasp].push(instance(anchor.point(), 0, [1., 0., 0.], 0.));
+                        }
+                    }
+                    draw_cable(&mut batches, &scene.target.as_ref().unwrap().2, base, lamp);
+                }
+            }
         }
     }
     let mut active = HashMap::new();
@@ -353,13 +388,8 @@ pub fn draw(host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
 
 // Render the cable in the plane of the hooks. Only its first basis vector
 // stretches along a link. The lanterns keep their vertical axis under gravity.
-fn draw_cable(
-    batches: &mut [Vec<ModelInstance>],
-    rope: &Rope,
-    base: [f64; 3],
-    lamp: Lamp,
-    width: usize,
-) {
+fn draw_cable(batches: &mut [Vec<ModelInstance>], rope: &Rope, base: [f64; 3], lamp: Lamp) {
+    let width = rope.width();
     let joints = &rope.at;
     let [dx, _, dz] = *joints.last().unwrap();
     let length = dx.hypot(dz);

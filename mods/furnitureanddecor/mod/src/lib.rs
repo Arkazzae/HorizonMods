@@ -36,6 +36,7 @@ impl Hooks for FurnitureAndDecor {
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         companions::tick(host, "furnitureanddecor");
+        hooks::client_tick();
     }
     fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
         lights::declare(event);
@@ -50,6 +51,8 @@ impl Hooks for FurnitureAndDecor {
     }
     fn client_level_unload(&self, _: &mut dyn ClientHost, _: &mut ClientLevelUnloadEvent<'_>) {
         household::reset();
+        hooks::reset_preview();
+        lights::reset();
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         companions::setup(host, "furnitureanddecor");
@@ -83,6 +86,9 @@ impl Hooks for FurnitureAndDecor {
         event: &mut SubmitCustomGeometryEvent<'_>,
     ) {
         lights::draw(host, event);
+    }
+    fn set_player_pose(&self, host: &dyn ClientHost, event: &mut SetPlayerPoseEvent<'_>) {
+        seats::pose(host, event);
     }
 
     fn block_animate_tick(&self, host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
@@ -124,6 +130,8 @@ impl Hooks for FurnitureAndDecor {
         match host {
             HostSide::Client(host) => {
                 for predict in [
+                    hooks::predict,
+                    seats::predict,
                     serving::predict,
                     exhibits::predict,
                     gramophone::predict,
@@ -177,6 +185,16 @@ impl Hooks for FurnitureAndDecor {
     }
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut ServerStartedEvent) {
         furniture::load(host);
+    }
+    fn player_logged_out(&self, _: &mut dyn ServerHost, e: &mut PlayerLoggedOutEvent<'_>) {
+        hooks::leave(e.player);
+    }
+    fn player_changed_dimension(
+        &self,
+        _: &mut dyn ServerHost,
+        e: &mut PlayerChangedDimensionEvent<'_>,
+    ) {
+        hooks::leave(e.player);
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         seats::close();

@@ -13,7 +13,8 @@ The host and all players need the mod.
 
 Craft a carpentry table in Survival, open **Furniture & Decor** in Creative or run
 `/give @s furnitureanddecor:table_feast`. Right-click the block you placed
-with an empty main hand. Use the sneak key (Left Shift by default) to stand up.
+with an empty main hand. You can sit while holding an item in either hand.
+Sneak (Left Shift by default) to stand up or to place a block against a seat.
 
 ### Crafting at the carpentry table
 
@@ -157,8 +158,9 @@ disabled mob spawning and player-placed gifts all bypass the ambush.
 ### Using decorations
 
 Right-click the first support with a strand, then walk to the second
-support and right-click again with the same design. A preview follows
-your aim. The two hooks snap to face centers and need an empty cell
+support and right-click again with the same design. Only you see the
+preview. Look into the air to draw the strand to your hand, or aim at
+another support to see its sag. The two hooks snap to face centers and need an empty cell
 each. Space them 1–64 blocks apart, including the height difference.
 Leave room for the curve below the hooks. Only the two ends occupy
 cells and emit block light. Right-click either hook with an empty hand
@@ -282,8 +284,13 @@ the table and check that the other drops. Open and close a curtain, then verify 
 and the emitted light of the fireplace. Walk into each side, extinguish
 it from a corner and relight it. Add a chimney block and check the outlet.
 
-Hang a strand diagonally between two posts of different heights. Reload
-the world, switch it off at one end and back on at the other. Remove a
+With one strand in the off hand, click a post and walk across a chunk
+boundary. Aim at the sky, then at a second post of a different height.
+Have another player verify the preview is private. Cancel, repeat in
+the main hand and attach the strand. Check that the first click left
+the stack intact and the second spent one strand. Both players should
+see it after a second, after reloading each chunk and after rejoining.
+Switch it off at one end and back on at the other. Remove a
 post and check that both hooks disappear. Try again with a wall across
 the gap and check that the second click leaves both cells empty.
 
@@ -297,8 +304,11 @@ twice, then run `/time add 1d` and open the next one.
 Fill the upper half of the ice box, reload the world and break that half. Check
 that one full ice box drops and still has its contents when you place it again.
 
-Sit on a chair at ordinary building height. Check that the dismount hint
-appears, press the sneak key and sit again. Put an item in a stocking,
+Sit on a chair, stool and sofa holding a tool, food, a block and then
+an off-hand item alone. Verify the stacks stay intact. Look straight up
+in a helmet and have another player check the head and backpack. Try
+to slide the occupied chair, dismount, then slide it empty. Sneak to
+place a block next to the chair. Put an item in a stocking,
 reload the world and check that both the item and filled model persist.
 Open a present twice and check that only one reward drops. Reload the
 world and check that the box stays open. Breaking the empty box in
