@@ -108,6 +108,11 @@ Sand and red sand darken near water and in exposed rain.
   When you turn around, the renderer can reuse the previous two rows of
   meshes, or three while the distant terrain catches up. Trees continue
   casting distant shadows as they enter the normal render distance.
+  In caves the same tiles include the walls, floors and ceilings down
+  to the bottom of the world. Skyreach checks the stored skylight at
+  the camera and around it, so a shaft can stay open to daylight.
+  Deep meshes take extra memory and can take a moment to fill in after
+  a teleport. They also contain the surface and can be reused on ascent.
   The integrated server loads and can generate a wider area while this
   view is active. This costs additional memory, generation and save work.
   Client render distance and simulation settings stay unchanged.

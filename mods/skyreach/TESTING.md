@@ -106,6 +106,20 @@ Keep the player at the camera for the streaming comparison.
    no old silhouettes remain. Run `uv run mods/skyreach/shaders/tools/check_lighting.py`
    for a GPU comparison with a known ridge and two camera origins.
 
+### Cave below the mineshaft
+
+Use the same seed and settings in spectator mode. At time 214101, run
+`tp @s 549.20023 -35.97845 -939.21965 -173.10367 -0.9`. Compare RD 2 to
+RD 12. The lava should continue up the left slope, the mine supports
+should reach the rock and the far wall should close the chamber. Look
+for a grey opening or black void at the edge of the near chunks.
+
+At RD 12, teleport to `549.20023 148 -939.21965` and return to RD 2.
+Let the surface settle. Repeat the underground teleport without moving
+sideways. The existing tiles should gain the cave walls while the client
+still has 49 columns. Fly forward for four seconds, reverse and check
+both sides of the handoff. Return to the surface and check the canopy.
+
 ### Jungle flight and canopy shadows
 
 In a copy of the same world, use spectator mode at RD 2 and Full detail.
