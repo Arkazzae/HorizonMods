@@ -1,0 +1,88 @@
+// The first five chunk rings still have individual plants. One more
+// ring is needed for connected models, corner light and biome blending.
+pub const OUTER: i32 = 5;
+use std::time::{Duration, Instant};
+type Key = (i32, i32);
+
+pub fn distance((x, z): Key, (cx, cz): Key) -> i32 {
+    (x - cx).abs().max((z - cz).abs())
+}
+
+// The first surface ring draws on neighbours back into the near area.
+fn radius((x, z): Key, near: i32, ready: impl Fn(Key) -> bool) -> i32 {
+    if near >= OUTER {
+        return near;
+    }
+    for r in near..=OUTER + 1 {
+        if (-r..=r).any(|i| {
+            !ready((x + i, z - r))
+                || !ready((x + i, z + r))
+                || !ready((x - r, z + i))
+                || !ready((x + r, z + i))
+        }) {
+            return (r - 2).max(near);
+        }
+    }
+    OUTER
+}
+
+// When crossing a chunk boundary the server can be one row short
+// until its light jobs finish. Avoid pulsing the entire field of grass.
+#[derive(Default)]
+pub struct Extent {
+    pub chunks: i32,
+    missing_since: Option<Instant>,
+}
+
+impl Extent {
+    pub fn update(&mut self, now: Instant, center: Key, near: i32, ready: impl Fn(Key) -> bool) {
+        let wanted = radius(center, near, ready);
+        if wanted < self.chunks {
+            let since = self.missing_since.get_or_insert(now);
+            if now.saturating_duration_since(*since) < Duration::from_secs(2) {
+                return;
+            }
+        }
+        self.chunks = wanted;
+        self.missing_since = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn benchmark_keeps_all_three_surface_rings_in_negative_chunks() {
+        let c = (-20, -29);
+        assert_eq!(radius(c, 2, |p| distance(p, c) <= 6), 5);
+        assert_eq!(distance((-15, -34), c), 5);
+        assert_eq!(radius(c, 2, |p| p != (-14, -35)), 4);
+        assert_eq!(radius(c, 2, |p| p != (-24, -29)), 2);
+        assert_eq!(radius(c, 2, |p| p != (-23, -29)), 2);
+    }
+    #[test]
+    fn no_extra_range_without_neighbours_or_at_normal_distances() {
+        assert_eq!(radius((0, 0), 2, |_| false), 2);
+        assert_eq!(radius((0, 0), 12, |_| panic!()), 12);
+    }
+
+    #[test]
+    fn a_late_row_does_not_change_the_grass_or_shadow_range() {
+        let mut extent = Extent::default();
+        let t = Instant::now();
+        for (ms, row_ready, expected) in [
+            (0, true, 5),
+            (100, false, 5),
+            (400, true, 5),
+            (1800, false, 5),
+            (2200, false, 5),
+            (3810, false, 4),
+            (4000, true, 5),
+        ] {
+            extent.update(t + Duration::from_millis(ms), (1, 0), 2, |(x, _)| {
+                row_ready || x != 7
+            });
+            assert_eq!(extent.chunks, expected);
+        }
+    }
+}

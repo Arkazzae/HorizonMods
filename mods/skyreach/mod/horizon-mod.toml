@@ -85,3 +85,26 @@ helper = "src/native/bank_sections.rs"
 bindings = [
   { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
 ]
+
+[[native.module]]
+id = "surface"
+file = "crates/horizon-client/src/game/world/world_update.rs"
+name = "skyreach_surface"
+source = "src/native/surface.rs"
+
+[[native.mixin]]
+id = "surface_tiles"
+target = "horizon_client::game::world_update::Game<'_>::update_world"
+kind = "RETURN"
+helper = "src/native/surface_tiles.rs"
+bindings = [
+  { name = "value", ty = "()", value = "$value" },
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+]
+
+[[native.mixin]]
+id = "clear_surface_tiles"
+target = "horizon_client::game::world_update::Game<'_>::clear_lod"
+kind = "HEAD"
+helper = "src/native/clear_surface.rs"
+bindings = [{ name = "game", ty = "&Game<'_>", value = "&*self" }]

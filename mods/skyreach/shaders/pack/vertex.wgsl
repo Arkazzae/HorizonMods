@@ -31,15 +31,17 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         return input.position - vec3<f32>(0.0, fall, 0.0);
     }
     var position = input.position;
-    // At the full-detail boundary, transfer the grass canopy into the
-    // ground colour. Both halves of a tall plant meet at height one.
-    let grass = input.material == M_GRASS || input.material == M_GRASS_TOP;
+    // Let the last row finish loading while the plants are still below
+    // the ground. Both halves meet at the same height, even in shadows.
+    let grass = meadow_sprite(input.material);
     let top = input.material == M_PLANT_TOP || input.material == M_GRASS_TOP;
     let height = 1.0 - saturate(input.uv.y) + select(0.0, 1.0, top);
     var growth = 1.0;
     if grass {
-        growth = 1.0 - detail_blend(input.position);
-        position.y -= height * (1.0 - growth);
+        let blend = detail_blend(input.position);
+        growth = 1.0 - smoothstep(0.0, 0.78, blend);
+        let buried = 0.08 * smoothstep(0.56, 0.82, blend);
+        position.y -= height * (1.0 - growth) + buried;
     }
     if input.fluid != 0u { position = fluid_corner(position); }
     if !waving { return position; }

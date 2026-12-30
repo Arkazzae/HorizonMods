@@ -8,6 +8,7 @@ mod shape;
 mod smoke;
 mod snow;
 pub mod strike;
+pub mod surface;
 
 pub use shape::{Silhouette, shape_word};
 pub use snow::{take_bank_rebuild, take_bank_updates};

@@ -62,14 +62,17 @@ const M_CHANTERELLE: u32 = 83u;
 const M_GRASS: u32 = 84u;
 const M_GRASS_TOP: u32 = 85u;
 
-// The native client sends the near radius separately from the fog range.
+// The native client sends the surface detail radius separately from fog.
 // The sign is reserved for a lightning stroke. Keep the whole model and
 // its vertex shading when the server's full chunk radius is unknown.
 fn detail_blend(position: vec3<f32>) -> f32 {
     let chunks = abs(frame.mods[7].z) - 64012.0;
     if frame.dimension != 0 || chunks <= 0.0 || chunks > 128.0 { return 0.0; }
     let edge = chunks * 16.0;
-    return smoothstep(0.52 * edge, 0.96 * edge, length(position.xz));
+    // Both the full chunks and the finest surface tiles cover a square.
+    // Measure against its sides without snapping to a chunk as we walk.
+    let side = max(abs(position.x), abs(position.z));
+    return smoothstep(0.69 * edge, edge, side);
 }
 
 // Fraction of linear RGB transmitted by a single thickness. The block
@@ -118,6 +121,11 @@ fn snow_bank(tint: vec3<f32>) -> bool {
 
 fn snow_drop(green: f32) -> f32 {
     return clamp(250.0 - round(pow(green, 1.0 / 2.2) * 255.0), 0.0, 8.0) / 16.0;
+}
+
+// The same sprites need a rooted height fade and a softer mip cutoff.
+fn meadow_sprite(material: u32) -> bool {
+    return material == M_GRASS || material == M_GRASS_TOP;
 }
 
 // The number whose look a surface has. Moss blocks are plain ground, they only must not be taken for leaves.

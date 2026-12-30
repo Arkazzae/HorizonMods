@@ -45,7 +45,7 @@ fn post(input: PostInput) -> vec4<f32> {
     let px = 1.0 / frame.resolution;
     // Distant tiles lack corner light. Gradually widen the same nine taps
     // from a block corner to the foot of a tree and then a fold in a hill.
-    let distant = smoothstep(48.0, 144.0, distance);
+    let distant = max(smoothstep(48.0, 144.0, distance), detail_blend(here) * 0.72);
     let radius = mix(AROUND, clamp(distance * 0.016, AROUND, 16.0), distant);
     let size = radius / AROUND;
     let dx = step_along(here, at, vec2<f32>(px.x, 0.0));
@@ -58,7 +58,7 @@ fn post(input: PostInput) -> vec4<f32> {
     let face = cross(dy, dx);
     let normal = face * inverseSqrt(max(dot(face, face), 1e-20));
     let reach = clamp(radius * 0.5 * frame.projection[1][1] / max(distance, 0.001), 6.0 * px.y, 0.22);
-    let bias = mix(0.015 + distance * 0.0015, radius * 0.045, distant);
+    let bias = mix(0.015 + distance * 0.0015, radius * 0.036, distant);
     // Outside the detailed shadow map a neighbour on the sunward side
     // blocks more incident light. Under cloud cover the response is softer.
     let sun = distant * smoothstep(0.12, 0.95, luma(climate[C_LIGHT].rgb));

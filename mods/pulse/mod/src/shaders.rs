@@ -73,8 +73,15 @@ pub(crate) fn specialize(
         return 0;
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
+        // The meadow fade finishes before the outer surface tiles change hands.
+        ("skyreach", 0xac58008c76ddcbd5) => (
+            0x8abdeedbae4aecd7,
+            SKYREACH_STORM_MIST,
+            None,
+            0x5efb5f70b4e78cfe,
+        ),
         // The near radius now controls contact shade and history as well.
-        ("skyreach", 0x711d28f5eeb1615b) => (
+        ("skyreach", 0x711d28f5eeb1615b | 0x5d30e06650f34bb4) => (
             0x503bb590afcdb9de,
             SKYREACH_STORM_MIST,
             None,

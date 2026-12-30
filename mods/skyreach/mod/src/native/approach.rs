@@ -19,7 +19,7 @@ fn approach(
     let heading = skyreach::approach(
         camera,
         chunks,
-        near.max(0) as u32,
+        crate::game::world_update::skyreach_surface::reach(game, near).max(0) as u32,
         reduced || !game.settings.extras.lod_zoom_detail,
     );
     aim.or_else(|| horizon_client::lod::ZoomAim::new(heading?, 0.0, 20.0, 2.0))

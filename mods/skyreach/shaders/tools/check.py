@@ -180,6 +180,8 @@ def check_materials():
                 assert material(name) not in (7, 8, 15, 16, 18, 84, 85), f"wind moves {name}"
         for plant in ("large_fern", "tall_seagrass", "sunflower", "peony", "lilac", "rose_bush", "small_dripleaf_stem"):
             assert material(plant + "_bottom") == 8, f"missing wind on {plant}"
+        for plant in ("short_grass", "tall_grass_bottom", "fern", "red_tulip", "poppy", "dandelion"):
+            assert material(plant) == 84, f"missing meadow fade on {plant}"
         vertex = (PACK / "vertex.wgsl").read_text()
         assert "let rooted = grass ||" in vertex and "height * growth" in vertex
         assert "let top = input.material == M_PLANT_TOP || input.material == M_GRASS_TOP" in vertex

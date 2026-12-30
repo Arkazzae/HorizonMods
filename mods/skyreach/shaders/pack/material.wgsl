@@ -365,7 +365,11 @@ fn material(raw: MaterialInput) -> Surface {
     }
     // Keep the normal texture cutouts when the pack shapes a falling jet.
     let under_ice = frame.eye_in == 1u && input.material == M_ICE && normal.y < -0.5;
-    if !under_ice && texel.a < select(0.5, 0.01, input.translucent) { discard; }
+    // Keep fine blades covered when mip filtering starts to average
+    // them with the transparent texels around them.
+    let blade = meadow_sprite(input.material);
+    let cutoff = select(0.5, 0.5 - 0.12 * smoothstep(18.0, 48.0, length(input.position)), blade);
+    if !under_ice && texel.a < select(cutoff, 0.01, input.translucent) { discard; }
     let filtered = filter_moving(input.position, normal, input.light.x, input.colored_light);
     input.light.x = filtered.a;
     input.colored_light = filtered.rgb;
@@ -379,9 +383,8 @@ fn material(raw: MaterialInput) -> Surface {
     // strongest dyed channel made every sunlit leaf equally bright.
     // Bank vertices use the colour bytes for geometry and light.
     let tint = select(input.tint.rgb, vec3<f32>(1.0), bank);
-    // Both meshes get the same depth-based contact shade, but only full
-    // sections have corner AO. Let it build up inside the transition ring
-    // instead of darkening an entire hillside as a chunk arrives.
+    // Full sections and the first surface tiles share corner AO. Hand
+    // it over to the depth-based shade where column summaries begin.
     let terrain = id == M_SNOW || id == M_LEAVES || sand || (input.tags & 48u) != 0u;
     let open = smoothstep(0.35, 0.9, input.light.y);
     let transition = select(0.0, detail_blend(input.position) * open, terrain && nooks);

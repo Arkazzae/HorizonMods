@@ -1,0 +1,484 @@
+// The first few far tiles can use the integrated world's actual surface.
+// Keep the planner, near cutout and fade ownership entirely with Horizon.
+use super::Game;
+use horizon_client::{
+    chunk::Chunk,
+    lod::{self, TileKey},
+    mesher::{self, MeshScratch, Mesher, Region, SectionMesh, TerrainVertex},
+};
+use horizon_threads::jobs::{self, Class, Rank, Source};
+use skyreach::surface::{Extent, OUTER, distance};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet, VecDeque},
+    sync::{
+        Arc, Mutex, OnceLock, Weak,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
+    time::{Duration, Instant},
+};
+
+type Key = (i32, i32);
+type Columns = HashMap<Key, Arc<Chunk>>;
+type Task = Box<dyn FnOnce() + Send>;
+const AHEAD: usize = 4;
+const REFRESH: Duration = Duration::from_millis(300);
+
+// Share the game's far-work budget. Never generate, load or mesh a chunk
+// on the window or server thread. Each outstanding task owns one 3x3 view.
+#[derive(Default)]
+struct Workers {
+    count: AtomicUsize,
+    queue: Mutex<VecDeque<Task>>,
+}
+
+impl Source for Workers {
+    fn next(&self) -> Option<Rank> {
+        (self.count.load(Ordering::Acquire) > 0).then_some(Rank::new(Class::Far, 0))
+    }
+
+    fn run(&self, _: usize) -> bool {
+        let task = {
+            let mut queue = self.queue.lock().unwrap();
+            let task = queue.pop_front();
+            self.count.store(queue.len(), Ordering::Release);
+            task
+        };
+        if let Some(task) = task {
+            task();
+            return true;
+        }
+        false
+    }
+}
+
+fn submit(task: Task) {
+    static POOL: OnceLock<(Arc<Workers>, jobs::Registration)> = OnceLock::new();
+    let (source, reg) = POOL.get_or_init(|| {
+        let source = Arc::new(Workers::default());
+        let registration = jobs::pool().register(source.clone());
+        (source, registration)
+    });
+    {
+        let mut queue = source.queue.lock().unwrap();
+        queue.push_back(task);
+        source.count.store(queue.len(), Ordering::Release);
+    }
+    reg.notify();
+}
+
+fn build(game: &Game<'_>, region: Region, done: mpsc::Sender<(Region, SectionMesh)>) {
+    let context = game.worker_context();
+    let s = &game.streaming;
+    // Native packs encode the fluid bit differently from GLSL packs.
+    let shader_pack = s.shader_pack;
+    let (lighting, separate, looks) = (s.shader_pack_lighting, s.separate_ao, s.looks);
+    let (zoom, blend, smooth) = (s.biome_zoom, s.biome_blend, s.smooth_lighting);
+    let (leaves, culling, ice) = (s.cutout_leaves, s.leaf_culling, s.opaque_ice);
+    let layers = s.translucent_layers.clone();
+    let grass = s.better_grass_mode;
+    submit(Box::new(move || {
+        let mut mesher = Mesher {
+            nether_shading: false,
+            shader_pack_lighting: lighting,
+            separate_ao: separate,
+            shader_pack,
+            looks,
+            zoom,
+            blend_radius: blend,
+            smooth_lighting: smooth,
+            cutout_leaves: leaves,
+            opaque_ice: ice,
+            translucent_layers: &layers,
+            leaf_culling: culling,
+            hidden_states: &context.hidden_states,
+            part_tables: &context.part_tables,
+            model_data: &[],
+            assets: &context.assets,
+            render: &context.render,
+            tables: &context.tables,
+            biomes: &context.biomes,
+            visibility: context.tables.visibility.clone(),
+        };
+        let mut scratch = MeshScratch::default();
+        scratch.better_grass_mode = grass;
+        let mut tile = SectionMesh::default();
+        let mut part = SectionMesh::default();
+        let neighbours = mesher::borrow(&region);
+        let chunk = neighbours[1][1].unwrap();
+        // Keep the layer immediately below the lowest skylit section too.
+        // This includes ridges at section boundaries and shaded cliff faces.
+        let first = neighbours
+            .iter()
+            .flatten()
+            .flatten()
+            .filter_map(|c| {
+                c.sections
+                    .iter()
+                    .position(|section| section.light.any(0xf0))
+            })
+            .min()
+            .unwrap_or(0)
+            .saturating_sub(1);
+        for (index, section) in chunk.sections.iter().enumerate().skip(first) {
+            if section.is_uniform(0) {
+                continue;
+            }
+            part = mesher.mesh_reusing(&neighbours, index as i32, part, &mut scratch);
+            // Section vertices are local in all axes. Far tiles have y=0
+            // and use 32 fixed-point UV steps per repeated sprite.
+            let y = (chunk.min_y() + index as i32 * 16) as f32;
+            let convert = |v: &TerrainVertex| {
+                let [x, dy, z] = v.pos;
+                TerrainVertex::tiled([x, y + dy, z], v.uv(), v.layer, v.color, v.light)
+            };
+            tile.solid.extend(part.solid.iter().map(convert));
+            tile.translucent
+                .extend(part.translucent.iter().map(convert));
+            tile.solid_looks.extend_from_slice(&part.solid_looks);
+            tile.translucent_looks
+                .extend_from_slice(&part.translucent_looks);
+            // Some models omit the trailing default looks of a section.
+            // Preserve the quad indices of the next section in the tile.
+            if looks {
+                tile.solid_looks
+                    .resize(tile.solid.len() / 4, Default::default());
+                tile.translucent_looks
+                    .resize(tile.translucent.len() / 4, Default::default());
+            }
+        }
+        tile.sort_solid_for_lod();
+        lod::packed::lay_out(&mut tile);
+        let _ = done.send((region, tile));
+    }));
+}
+
+fn neighbourhood((x, z): Key, columns: &Columns) -> Option<Region> {
+    let mut region = Region::default();
+    for (dz, row) in region.iter_mut().enumerate() {
+        for (dx, cell) in row.iter_mut().enumerate() {
+            *cell = Some(
+                columns
+                    .get(&(x + dx as i32 - 1, z + dz as i32 - 1))?
+                    .clone(),
+            );
+        }
+    }
+    Some(region)
+}
+
+fn same_terrain(a: &Arc<Chunk>, b: &Arc<Chunk>) -> bool {
+    Arc::ptr_eq(a, b)
+        || (a.sections.len() == b.sections.len()
+            && a.sections
+                .iter()
+                .zip(&b.sections)
+                .all(|(l, r)| Arc::ptr_eq(l, r)))
+}
+
+fn current(region: &Region, columns: &Columns) -> bool {
+    region.iter().flatten().flatten().all(|c| {
+        columns
+            .get(&(c.x, c.z))
+            .is_some_and(|latest| same_terrain(latest, c))
+    })
+}
+
+struct Cached {
+    revision: Option<u64>,
+    dirty: bool,
+    mesh: SectionMesh,
+}
+
+struct Surface {
+    owner: Weak<lod::Shared>,
+    requested: Option<(Key, Instant)>,
+    pending: Option<mpsc::Receiver<Columns>>,
+    columns: Columns,
+    seen: HashSet<Key>,
+    work: HashSet<Key>,
+    installed: HashMap<Key, Cached>,
+    reach: Extent,
+    send: mpsc::Sender<(Region, SectionMesh)>,
+    results: mpsc::Receiver<(Region, SectionMesh)>,
+}
+
+impl Surface {
+    fn new(lod: &lod::Lod) -> Self {
+        let (send, results) = mpsc::channel();
+        Self {
+            owner: Arc::downgrade(&lod.shared),
+            requested: None,
+            pending: None,
+            columns: Columns::new(),
+            seen: HashSet::new(),
+            work: HashSet::new(),
+            installed: HashMap::new(),
+            reach: Extent::default(),
+            send,
+            results,
+        }
+    }
+
+    fn refresh(&mut self, game: &mut Game<'_>, center: Key, near: i32) {
+        if let Some(rx) = &self.pending {
+            match rx.try_recv() {
+                Ok(_)
+                    if self
+                        .requested
+                        .is_some_and(|(at, _)| distance(at, center) > 1) => {}
+                Ok(next) => {
+                    let unchanged = |key: &Key| {
+                        self.columns
+                            .get(key)
+                            .zip(next.get(key))
+                            .is_some_and(|(a, b)| same_terrain(a, b))
+                    };
+                    self.seen.retain(unchanged);
+                    self.reach
+                        .update(Instant::now(), center, near, |key| next.contains_key(&key));
+                    // A departing surface returns to its regular summary. Invalidate
+                    // only if the renderer still holds our exact revision. Already
+                    // replaced or retired tiles belong to the planner again.
+                    let lod = game.lod.as_mut().unwrap();
+                    self.installed.retain(|&(x, z), tile| {
+                        let d = distance((x, z), center);
+                        // The inner border may be handed back to LOD on
+                        // the next step. Keep its exact mesh ready. A
+                        // relight only marks it for replacement, since
+                        // evicting now exposes a bare tile between jobs.
+                        if (near..=OUTER).contains(&d) && !next.is_empty() {
+                            tile.dirty |=
+                                !(-1..=1).all(|dx| (-1..=1).all(|dz| unchanged(&(x + dx, z + dz))));
+                            return true;
+                        }
+                        let key = TileKey { x, z, level: 0 };
+                        if d > near
+                            && (d > OUTER || !next.contains_key(&(x, z)))
+                            && tile.revision.is_some()
+                            && lod.shown_version.get(&key).copied() == tile.revision
+                            && lod.active.contains(&key)
+                        {
+                            lod.invalidate_chunk(x, z);
+                        }
+                        false
+                    });
+                    self.columns = next;
+                }
+                Err(mpsc::TryRecvError::Empty) => return,
+                Err(mpsc::TryRecvError::Disconnected) => {}
+            }
+            self.pending = None;
+        }
+        if self
+            .requested
+            .is_some_and(|(at, when)| at == center && when.elapsed() < REFRESH)
+        {
+            return;
+        }
+        let Some(server) = &game.integrated else {
+            return;
+        };
+        let dim = game.dim;
+        let (tx, rx) = mpsc::sync_channel(1);
+        self.requested = Some((center, Instant::now()));
+        if server.post(move |g| {
+            let mut columns = Columns::new();
+            if g.dim == dim
+                && let Some(host) = &g.lan
+            {
+                let hub = &host.hub;
+                if hub.guests.iter().any(|guest| {
+                    hub.here(guest)
+                        && guest.address == horizon_client::lan::conn::MEMORY_ADDRESS
+                        && hub.singleplayer_owner == Some(guest.uuid)
+                        && !hub.terrain_protected(guest.conn, &guest.dimension)
+                }) {
+                    let r = OUTER + 1;
+                    for x in center.0 - r..=center.0 + r {
+                        for z in center.1 - r..=center.1 + r {
+                            if g.streaming.full_column_ready(&g.world, (x, z))
+                                && let Some(chunk) = g.world.chunks.get(&(x, z))
+                            {
+                                columns.insert((x, z), chunk.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            let _ = tx.try_send(columns);
+        }) {
+            self.pending = Some(rx);
+        }
+    }
+
+    fn tick(&mut self, game: &mut Game<'_>, center: Key, near: i32) {
+        self.refresh(game, center, near);
+        let lod = game.lod.as_mut().unwrap();
+        for (&key, chunk) in &self.columns {
+            if lod.observing() >= lod::OBSERVE_AHEAD {
+                break;
+            }
+            // Outside the mesh band, give the regular terrain planner
+            // accurate canopy and snow summaries before the next step.
+            if distance(key, center) == OUTER + 1 && self.seen.insert(key) {
+                lod.observe(chunk, game.res.facts());
+            }
+        }
+        let renderer = game.renderer.as_mut().unwrap();
+        // Only replace an existing, stable finest tile. Never introduce a
+        // new tile, override a cutout, or disturb either half of a fade.
+        let version = |(x, z): Key| {
+            let key = TileKey { x, z, level: 0 };
+            if !lod.active.contains(&key)
+                || lod.full.contains(&(x, z))
+                || renderer.lod_cutout.contains(&(x, z))
+                || renderer
+                    .lod_pending
+                    .as_ref()
+                    .is_some_and(|p| p.meshes.contains_key(&key) || p.removed.contains(&key))
+            {
+                return None;
+            }
+            // Fine cells are 128 blocks wide in the pinned renderer.
+            let t = renderer
+                .lods
+                .fine
+                .get(&(x.div_euclid(8), z.div_euclid(8)))?
+                .tiles
+                .get(&key)?;
+            // upload_lod(false) preserves the outgoing mesh and timer.
+            // Prepare its replacement before the fade completes.
+            if t.dying.is_some() {
+                return None;
+            }
+            lod.shown_version.get(&key).copied()
+        };
+        // Budget new meshes, not repairs. When several existing
+        // tiles remesh together every old surface must survive the same
+        // frame, otherwise the uncovered grass flashes for one frame.
+        for _ in 0..2 {
+            let Ok((region, mesh)) = self.results.try_recv() else {
+                break;
+            };
+            let c = region[1][1].as_ref().unwrap();
+            let key = (c.x, c.z);
+            self.work.remove(&key);
+            if (near..=OUTER).contains(&distance(key, center)) && current(&region, &self.columns) {
+                self.installed.insert(
+                    key,
+                    Cached {
+                        revision: None,
+                        dirty: false,
+                        mesh,
+                    },
+                );
+            }
+        }
+        let mut uploads = Vec::new();
+        for (&key, cached) in &mut self.installed {
+            if let Some(v) = version(key)
+                && Some(v) != cached.revision
+            {
+                cached.revision = Some(v);
+                uploads.push(key);
+            }
+        }
+        let mut todo = Vec::new();
+        if self.work.len() < AHEAD {
+            for &key in self.columns.keys() {
+                let d = distance(key, center);
+                if (near..=OUTER).contains(&d)
+                    && !self.work.contains(&key)
+                    && self.installed.get(&key).is_none_or(|tile| tile.dirty)
+                {
+                    // Fill visible gaps first, then prepare the inner border.
+                    let rank = if d == near { OUTER + 1 } else { d };
+                    todo.push((rank, key));
+                }
+            }
+            todo.sort_unstable();
+        }
+        for (x, z) in uploads {
+            let mesh = &self.installed[&(x, z)].mesh;
+            if mesh.bounds.is_some() {
+                renderer.upload_lod(TileKey { x, z, level: 0 }, mesh, false);
+            }
+        }
+        for (_, key) in todo {
+            if self.work.len() >= AHEAD {
+                break;
+            }
+            if let Some(region) = neighbourhood(key, &self.columns) {
+                self.work.insert(key);
+                build(game, region, self.send.clone());
+            }
+        }
+    }
+}
+
+thread_local! {
+    static SURFACE: RefCell<Option<Surface>> = const { RefCell::new(None) };
+}
+
+pub fn update(game: &mut Game<'_>) {
+    if game.renderer.is_none() || game.integrated.is_none() {
+        return;
+    }
+    SURFACE.with_borrow_mut(|state| {
+        let near = game.streaming.radius;
+        let Some(lod) = game.lod.as_ref().filter(|l| {
+            !l.reduced_detail
+                && !l.active.is_empty()
+                && (2..OUTER).contains(&near)
+                && game.dim.id() == "minecraft:overworld"
+                && game.lod_request.is_none()
+                && game.renderer.as_ref().unwrap().native_pack_name() == Some("Skyreach")
+        }) else {
+            // A change to Reduced can leave the same level-zero tiles
+            // active. Release any surviving replacements back to Horizon.
+            if let Some(old) = state.take()
+                && let Some(lod) = &mut game.lod
+                && old.owner.as_ptr() == Arc::as_ptr(&lod.shared)
+            {
+                for ((x, z), tile) in old.installed {
+                    let key = TileKey { x, z, level: 0 };
+                    if distance((x, z), game.streaming.center) > near
+                        && tile.revision.is_some()
+                        && lod.shown_version.get(&key).copied() == tile.revision
+                        && lod.active.contains(&key)
+                    {
+                        lod.invalidate_chunk(x, z);
+                    }
+                }
+            }
+            return;
+        };
+        if state
+            .as_ref()
+            .is_none_or(|s| s.owner.as_ptr() != Arc::as_ptr(&lod.shared))
+        {
+            *state = Some(Surface::new(lod));
+        }
+        state
+            .as_mut()
+            .unwrap()
+            .tick(game, game.streaming.center, near);
+    });
+}
+
+// Feed the grass and corner-light transition only. The streaming radius,
+// terrain planner and remote view distance stay where the player set them.
+pub fn reach(game: &Game<'_>, near: i32) -> i32 {
+    let Some(lod) = &game.lod else { return near };
+    SURFACE.with_borrow(|slot| {
+        slot.as_ref()
+            .filter(|s| s.owner.as_ptr() == Arc::as_ptr(&lod.shared))
+            .map_or(near, |s| near.max(s.reach.chunks))
+    })
+}
+
+pub fn clear() {
+    SURFACE.with_borrow_mut(|state| *state = None);
+}
