@@ -103,6 +103,51 @@ fn queue(player: u128, action: Deed) {
     }
 }
 
+fn pending_actions(host: &mut dyn ServerHost, players: &[PlayerRef]) -> Vec<(u128, Deed)> {
+    let mut actions: Vec<_> = lock(&ACTIONS)
+        .extract_if(.., |(id, _)| players.iter().any(|p| p.uuid() == *id))
+        .collect();
+    // A lethal hit can land between a click and this level's post-tick.
+    // Consume stale requests now so they cannot reopen a menu after rescue.
+    actions.retain(|(id, action)| match action {
+        Deed::Pack | Deed::Equip(_) | Deed::HeldPack(_) | Deed::GroundPack(_) => {
+            !server_activity::fallen(host, *id)
+        }
+        _ => true,
+    });
+    actions
+}
+
+#[test]
+fn a_fall_cancels_pending_pack_actions_without_replaying_them_after_rescue() {
+    use mod_api::{prelude::PlayersHost, testing::FakeHost};
+
+    let mut host = FakeHost::new();
+    host.registries.loaded("lifeline");
+    let status = AttachmentType {
+        namespace: "lifeline",
+        name: "status",
+        default: || (),
+        codec: None,
+        sync: false,
+        copy_on_death: false,
+    };
+    host.join(31, 51);
+    let players = [host.player(31).unwrap()];
+    queue(31, Deed::Equip(Hand::Main));
+    queue(31, Deed::HeldPack(Hand::Off));
+    queue(31, Deed::GroundPack([1, 2, 3]));
+    queue(31, Deed::Pack);
+    server_activity::mark(&mut host, &status, 31, true);
+    assert!(pending_actions(&mut host, &players).is_empty());
+    server_activity::mark(&mut host, &status, 31, false);
+    assert!(pending_actions(&mut host, &players).is_empty());
+    server_activity::mark(&mut host, &server_activity::RESCUE, 31, true);
+    queue(31, Deed::Pack);
+    let actions = pending_actions(&mut host, &players);
+    assert!(matches!(actions.as_slice(), [(31, Deed::Pack)]));
+}
+
 #[derive(PayloadCodec)]
 struct OpenPack {
     key: u8,
@@ -225,10 +270,7 @@ impl Hooks for Trailbound {
         let l = event.level;
         let players = l.online_players(h).unwrap_or_default();
         chalk::cleanup(h, l);
-        let actions: Vec<_> = lock(&ACTIONS)
-            .extract_if(.., |(id, _)| players.iter().any(|p| p.uuid() == *id))
-            .collect();
-        for (id, action) in actions {
+        for (id, action) in pending_actions(h, &players) {
             let Some(p) = players.iter().copied().find(|p| p.uuid() == id) else {
                 continue;
             };

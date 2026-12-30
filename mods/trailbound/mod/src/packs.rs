@@ -755,7 +755,10 @@ mod tests {
             LOOK.set(&mut h.attachments, holder, 1).unwrap();
             for equipped in [pack, wing] {
                 assert!(extract(&mut h, player, [0.; 3], true).is_none());
+                h.attachments = h.attachments.copy_on_death().unwrap();
                 assert_eq!(back.stack(&mut h), Some(equipped.clone()));
+                assert!(!LOOK.has(&mut h.attachments, holder).unwrap());
+                LOOK.set(&mut h.attachments, holder, 1).unwrap();
                 let drop = extract(&mut h, player, [0.; 3], false).unwrap();
                 assert_eq!(drop.stack, equipped);
                 assert!(back.stack(&mut h).is_none());
@@ -765,6 +768,9 @@ mod tests {
                     LOOK.get_existing(&mut h.attachments, holder).unwrap(),
                     Some(0)
                 );
+                h.attachments = h.attachments.copy_on_death().unwrap();
+                assert!(back.stack(&mut h).is_none());
+                assert!(!LOOK.has(&mut h.attachments, holder).unwrap());
                 if let Some(item) = h.players.get_mut(7).unwrap().slots.remove(&0) {
                     assert!(set_worn(&mut h, holder, Some(item)));
                 }

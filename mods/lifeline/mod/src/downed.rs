@@ -538,17 +538,30 @@ pub fn joined(host: &mut dyn ServerHost, who: u128) {
     );
 }
 
-pub fn left(host: &mut dyn ServerHost, who: u128) {
+// On disconnect, player_leaving is the last hook with a writable player.
+pub fn leaving(host: &mut dyn ServerHost, who: u128) {
+    let saved = lock(&DOWN).get(&who).map(Lies::saved);
+    if let Some(saved) = saved {
+        let _ = FALLEN.set(host, Holder::Player(who), saved);
+    }
     mark(host, &RESCUE, who, false);
+    if let Some(p) = host.player(who) {
+        lock(&SAFE).remove(&p.entity().id());
+        lock(&HURT).remove(&p.entity().id());
+    }
+}
+
+pub fn left(who: u128) {
     wire::take(who);
     lock(&LAST).remove(&who);
     lock(&CLEARING).remove(&who);
-    let gone = lock(&DOWN).remove(&who);
-    if let Some(l) = gone {
-        let _ = FALLEN.set(host, Holder::Player(who), l.saved());
-    }
-    if let Some(p) = host.player(who) {
-        lock(&SAFE).remove(&p.entity().id());
+    lock(&HELPERS).remove(&who);
+    let mut down = lock(&DOWN);
+    down.remove(&who);
+    for l in down.values_mut() {
+        if l.state.help.is_some_and(|h| h.by == who) {
+            l.state.help = None;
+        }
     }
 }
 pub fn closed() {
@@ -565,6 +578,66 @@ pub fn closed() {
 mod tests {
     use super::*;
     use mod_api::{prelude::PlayersHost, testing::FakeHost};
+
+    #[test]
+    fn leaving_saves_the_last_tick_before_player_removal_and_releases_the_old_id() {
+        let mut host = FakeHost::new();
+        host.join(81, 93);
+        let player = host.player(81).unwrap();
+        let holder = Holder::Player(player.uuid());
+        let down = Lies {
+            state: Downed::fall(None, rules()),
+            cause: "minecraft:fall".into(),
+            by: None,
+            settled: true,
+            gives_up: false,
+        };
+        FALLEN
+            .set(&mut host.attachments, holder, down.saved())
+            .unwrap();
+        lay(&mut host, player, down);
+        // A helper who reconnects before the next tick must start again.
+        {
+            let mut down = lock(&DOWN);
+            let state = &mut down.get_mut(&81).unwrap().state;
+            state.hold(82);
+            state.step(true, 100);
+        }
+        crate::Lifeline.player_logged_out(
+            &mut host,
+            &mut PlayerLoggedOutEvent {
+                player: 82,
+                name: "Guide",
+            },
+        );
+        assert!(lock(&DOWN)[&81].state.help.is_none());
+        // Disconnect between two periodic saves.
+        for _ in 0..13 {
+            lock(&DOWN).get_mut(&81).unwrap().state.step(false, 100);
+        }
+        crate::Lifeline.player_leaving(
+            &mut host,
+            &mut PlayerLeavingEvent {
+                player: 81,
+                name: "Scout",
+                reason: "Disconnected",
+            },
+        );
+        let saved = FALLEN
+            .get_existing(&mut host.attachments, holder)
+            .unwrap()
+            .unwrap();
+        host.players = Default::default();
+        crate::Lifeline.player_logged_out(
+            &mut host,
+            &mut PlayerLoggedOutEvent {
+                player: 81,
+                name: "Scout",
+            },
+        );
+        assert_eq!(saved.remaining, saved.whole - 13);
+        assert!(!lying(93) && !lies(81));
+    }
 
     #[test]
     fn fallen_status_is_visible_before_the_first_tick_and_removed_on_clear() {

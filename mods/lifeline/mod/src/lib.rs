@@ -77,8 +77,11 @@ impl Hooks for Lifeline {
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         downed::joined(host, event.player);
     }
-    fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
-        downed::left(host, event.player);
+    fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) {
+        downed::leaving(host, event.player);
+    }
+    fn player_logged_out(&self, _: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
+        downed::left(event.player);
         body::left(event.player);
     }
     fn entity_join_level(

@@ -140,17 +140,25 @@ pub fn closed() {
     lock(&FIRM).clear();
 }
 
+fn spill(host: &mut dyn ServerHost, id: u32, at: [f64; 3], drops: &mut Vec<ItemDrop>) {
+    let holder = Holder::Entity(id);
+    // A window can still reference this body until the engine removes it.
+    // Decode before clearing so a failed read leaves the stored data alone.
+    if let Ok(Some(items)) = THINGS.get_existing(host, holder)
+        && THINGS.set(host, holder, Vec::new()).is_ok()
+    {
+        for (resource, n) in items.into_iter().flatten() {
+            if let Some(stack) = resource.to_stack(n) {
+                drops.push(ItemDrop::new(stack, at, [0.; 3], 10));
+            }
+        }
+    }
+}
+
 pub fn drops(host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
     if event.kind == BODY {
-        let holder = Holder::Entity(event.entity);
-        if let Ok(Some(items)) = THINGS.get_existing(host, holder)
-            && let Some(at) = host.entity(event.entity).and_then(|e| e.position(host))
-        {
-            for (resource, n) in items.into_iter().flatten() {
-                if let Some(stack) = resource.to_stack(n) {
-                    event.drops.push(ItemDrop::new(stack, at, [0.; 3], 10));
-                }
-            }
+        if let Some(at) = host.entity(event.entity).and_then(|e| e.position(host)) {
+            spill(host, event.entity, at, event.drops);
         }
         return;
     }
@@ -477,6 +485,35 @@ pub fn use_body(host: &mut dyn ServerHost, player: PlayerRef, id: u32) {
         lock(&SEEN).insert(id, count(items.as_deref()));
     }
     let _ = player.action_bar(host, message("take_all", vec![]));
+}
+
+#[test]
+fn destroying_a_body_leaves_no_second_pack_for_an_open_menu() {
+    use mod_api::{prelude::ItemsHost, testing::FakeHost};
+
+    let mut host = FakeHost::new();
+    let id = Identifier::parse("trailbound:rescue_backpack").unwrap();
+    host.registries.resolve_items([id.clone()]).unwrap();
+    let mut pack = ItemStack::of(host.item_key(&id).unwrap());
+    pack.set_components(Compound::from([(
+        "minecraft:custom_name".into(),
+        Tag::String("Scout".into()),
+    )]))
+    .unwrap();
+    let item = ItemResource::of(&pack);
+    let holder = Holder::Entity(63);
+    THINGS
+        .set(&mut host.attachments, holder, vec![Some((item.clone(), 1))])
+        .unwrap();
+    let menu = AttachedItems::new(&THINGS, holder, SLOTS, 99, |_| false).unwrap();
+    assert_eq!(menu.resource(&mut host, 0), Some(item.clone()));
+    let mut drops = Vec::new();
+    spill(&mut host, 63, [0.; 3], &mut drops);
+    assert_eq!(drops.len(), 1);
+    assert_eq!(drops[0].stack, pack);
+    let server = &mut host as &mut dyn ServerHost;
+    let taken = server.transaction(|host, tx| Ok::<_, ()>(menu.extract(host, tx, 0, &item, 1)));
+    assert_eq!(taken, Ok(0));
 }
 
 #[test]
