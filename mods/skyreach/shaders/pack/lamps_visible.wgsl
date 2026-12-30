@@ -504,6 +504,7 @@ fn write_lamp(index: u32, row: i32, value: vec4<f32>) {
 
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
+    advance_water(vec3<i32>(input.cell));
     if all(input.cell < vec3<u32>(WEATHER_SIDE)) && near_weather() > 0.0 && climate[C_SQUALL].z > 0.0 {
         seed_particles(input.cell);
     }

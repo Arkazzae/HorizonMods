@@ -3,6 +3,8 @@
 
 noise.png  256x256, tiles in both directions, four independent channels:
            R soft clouds, G finer clouds, B ridges (curtains, veins), A white noise per texel
+sheet.png  512x512, periodic wave surface for fast currents:
+           RG signed slopes, B height, A convergence of the slopes
 cloud.png  64x64x64, tiles in all three directions, the slices one below another:
            R billows of a cloud, G small billows that eat into its edge, B wisps
 cloud_map.png  512x512, tiles in both directions, the sky seen from below:
@@ -57,6 +59,31 @@ def noise(size=256):
         rng.random((size, size)),
     ]
     return Image.fromarray((np.stack(channels, -1) * 255 + 0.5).astype(np.uint8), "RGBA")
+
+
+def sheet(size=512):
+    """A periodic patch of short waves. All four channels describe the same moving folds."""
+    rng = np.random.default_rng(8731)
+    k = np.fft.fftfreq(size) * size
+    x, y = np.meshgrid(k, k)
+    radius = np.hypot(x, y)
+    # Most energy is in the large rolls. Cut off the smallest waves well
+    # before Nyquist so the specular lobe stays continuous under motion.
+    spectrum = np.fft.fft2(rng.standard_normal((size, size)))
+    amplitude = np.exp(-(radius / 35)**2 - (5 / np.maximum(radius, 0.1))**2) / (1 + radius**2)
+    surface = np.fft.ifft2(spectrum * amplitude).real
+    surface /= surface.std()
+    # Sharpen the crests and broaden the troughs before differentiating.
+    height = surface + 0.23 * (surface**2 - 1)
+
+    def slope(a, axis):
+        return (np.roll(a, -1, axis) - np.roll(a, 1, axis)) * 0.5
+
+    dx, dy = slope(height, 1), slope(height, 0)
+    convergence = -(slope(dx, 1) + slope(dy, 0))
+    spread = 0.5 * (dx.std() + dy.std())
+    field = np.stack((dx / spread, dy / spread, surface, convergence / convergence.std()), -1)
+    return Image.fromarray(np.uint8(np.clip(128 + 36 * field, 0, 255) + 0.5))
 
 
 def gradient_noise_3d(size, cells, rng):
@@ -192,6 +219,9 @@ def cloud_map(size=512):
     return Image.fromarray((np.stack([heaps(size), feathers(size), ripples(size), tall], -1) * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
-for name, image in (("noise.png", noise()), ("cloud.png", cloud()), ("cloud_map.png", cloud_map())):
-    image.save(OUT / name, optimize=True)
-    print(name, image.size, (OUT / name).stat().st_size, "bytes")
+if __name__ == "__main__":
+    for name, make in (("noise", noise), ("sheet", sheet), ("cloud", cloud), ("cloud_map", cloud_map)):
+        image = make()
+        path = OUT / (name + ".png")
+        image.save(path, optimize=True)
+        print(path.name, image.size, path.stat().st_size, "bytes")

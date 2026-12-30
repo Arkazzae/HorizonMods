@@ -6,6 +6,7 @@ const REACH: f32 = 90.0;
 const HALO: f32 = 7.0;
 
 override lamp_halos: f32 = 1.0;
+override water_foam: bool = true;
 
 fn drifting(p: vec3<f32>, wind: vec2<f32>) -> f32 {
     let wide = textureSampleLevel(noise, noise_sampler, (p.xz - wind) / 72.0, 0.0).r;
@@ -96,6 +97,82 @@ fn splash(p: vec3<f32>, fall: Fall, direction: vec3<f32>, far: f32, power: f32) 
     return coverage;
 }
 
+// The foot boils up above the mesh. Intersect the view ray with
+// overlapping bursts of aerated water. Their centres move out and down
+// in short arcs, so even the side view has a broken, moving waterline.
+fn billows(p: vec3<f32>, fall: Fall, direction: vec3<f32>, far: f32, power: f32) -> f32 {
+    let edge = p.xz - fall.outward;
+    let outward = normalize(fall.outward);
+    let tangent = vec2<f32>(-outward.y, outward.x);
+    let cell = floor(edge - 0.02 * outward);
+    let start = cell + 0.5 + 0.5 * outward;
+    var coverage = 0.0;
+    for (var i = 0; i < 3; i++) {
+        let seed = hash33(vec3<f32>(cell, f32(i) + 32.0));
+        let duration = (0.46 + 0.32 * seed.x) * (0.65 + 0.35 * power);
+        let cycle = frame.time / duration + seed.y;
+        let phase = fract(cycle);
+        let roll = hash33(vec3<f32>(cell + seed.z, floor(cycle)));
+        let age = phase * duration;
+        let y = 4.905 * age * (duration - age) * 0.62;
+        let xz = start + tangent * ((f32(i) + roll.x) / 3.0 - 0.5)
+            + outward * (0.05 + age * (0.58 + roll.z));
+        let center = vec3<f32>(xz.x, fall.foot + y, xz.y) - frame.camera_position;
+        let near = clamp(dot(center, direction), 0.0, far);
+        let d = center - direction * near;
+        let radius = (0.23 + 0.24 * roll.y) * power * (0.67 + 0.54 * phase);
+        let local = d / max(0.01, radius);
+        let swell = textureSampleLevel(noise, noise_sampler, (local.xz + vec2<f32>(0.6, -0.7) * local.y) * 0.42 + seed.xy, 0.0).rg;
+        let r = length(local) + dot(swell - 0.5, vec2<f32>(0.42, 0.22));
+        let crest = (1.0 - smoothstep(0.40, 1.08, r)) * (0.54 + 0.46 * swell.y);
+        coverage = max(coverage, crest * smoothstep(0.0, 0.23, phase) * (1.0 - smoothstep(0.55, 1.0, phase)));
+    }
+    return coverage;
+}
+
+// A round jet pushes a collar of entrained air up over the pool. Aim
+// the lobes along diverging ballistic paths, with a low central swell
+// under them. Test the whole ray segment, including between march steps.
+fn impact_crown(fall: Fall, direction: vec3<f32>, far: f32, power: f32) -> vec2<f32> {
+    let center = vec3<f32>(fall.axis.x, fall.foot, fall.axis.y) - frame.camera_position;
+    let t = dot(center, direction);
+    if t < -1.5 || t > far + 1.8 || length(center - direction * t) > 1.95 { return vec2<f32>(0.0); }
+    let scale = vec3<f32>(1.0, 1.86, 1.0);
+    let ray = direction * scale;
+    let core = (center + vec3<f32>(0.0, 0.12, 0.0)) * scale;
+    let closest = ray * clamp(dot(ray, core) / dot(ray, ray), 0.0, far) - core;
+    let around = closest.xz + closest.y * vec2<f32>(-0.58, 0.52);
+    let swell = textureSampleLevel(noise, noise_sampler, around * 0.43 + frame.time * vec2<f32>(0.31, -0.47), 0.0).rg - 0.5;
+    let d = length(closest) + 0.35 * swell.x + 0.22 * swell.y;
+    var coverage = 0.35 * (1.0 - smoothstep(0.28 + 0.30 * power, 0.55 + 0.52 * power, d));
+    var drops = 0.0;
+    for (var k = 0; k < 12; k++) {
+        let seed = hash33(vec3<f32>(fall.axis, f32(k)));
+        let duration = (0.53 + 0.36 * seed.y) * (0.64 + 0.36 * power);
+        let cycle = frame.time / duration + seed.z;
+        let phase = fract(cycle);
+        let jitter = hash33(vec3<f32>(seed.xy, floor(cycle)));
+        let angle = (f32(k) + jitter.x) * 0.523599;
+        let axis = vec3<f32>(cos(angle), 0.0, sin(angle));
+        let age = phase * duration;
+        let height = 4.905 * age * (duration - age);
+        let reach = 0.22 + age * (0.78 + 1.12 * jitter.y);
+        let lobe = center + axis * reach + vec3<f32>(0.0, 0.72 * height, 0.0);
+        let off = lobe - direction * clamp(dot(lobe, direction), 0.0, far);
+        let width = (0.14 + 0.18 * jitter.z) * power;
+        let weight = smoothstep(0.0, 0.29, phase) * (1.0 - smoothstep(0.43, 0.91, phase));
+        if length(off) < width * 1.34 {
+            let curl = textureSampleLevel(noise, noise_sampler, (off.xz + off.y) * 1.15 + seed.xy, 0.0).rb;
+            let f = length(off) / width + dot(curl - 0.5, vec2<f32>(0.44, 0.30));
+            coverage = max(coverage, (1.0 - smoothstep(0.35, 1.05, f)) * weight);
+        }
+        let bead = lobe + axis * (0.19 + 0.29 * age) + vec3<f32>(0.0, height * 0.47, 0.0);
+        let gap = bead - direction * clamp(dot(bead, direction), 0.0, far);
+        drops = max(drops, (1.0 - smoothstep(0.005, 0.027, length(gap))) * weight);
+    }
+    return vec2<f32>(coverage * (0.88 + 0.19 * swell.y), drops);
+}
+
 // Intersect the view ray with the bounds of all visible impacts, clipped by
 // the nearest surface. The mist can drift over open sky without crossing walls.
 fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
@@ -115,6 +192,9 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
     var amount = 0.0;
     var lit = 0.0;
     var drops = 0.0;
+    var foam = 0.0;
+    var foam_light = 0.0;
+    var last_axis = vec2<f32>(1e20);
     for (var i = 0u; i < 20u; i++) {
         let t = near + (f32(i) + grain) * stride;
         if t >= stop || amount > 2.8 { break; }
@@ -124,11 +204,29 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
         if fall.drop < 3.0 || y < -0.35 || y > 6.0 { continue; }
         let power = smoothstep(2.0, 13.0, fall.drop);
         let h = y / (1.0 + 5.0 * power);
+        if fall.isolated && mist_quality > 1u && power > 0.12 && t < 25.0
+            && any(last_axis != fall.axis) && length(fall.outward) < 3.0 && y < 3.0 {
+            last_axis = fall.axis;
+            let spray = impact_crown(fall, direction, far, power) * (1.0 - smoothstep(14.0, 25.0, t));
+            if water_foam && spray.x > foam {
+                foam = spray.x;
+                foam_light = fall.light;
+            }
+            drops = max(drops, spray.y * fall.light);
+        }
         // Only the straight reaches have an unambiguous launch edge.
         // Overlap samples with max so a droplet never lights up twice.
         if mist_quality > 1u && power > 0.4 && t < 25.0 && y < 2.2
             && max(abs(fall.outward.x), abs(fall.outward.y)) < 2.5
             && (fall.outward.x == 0.0) != (fall.outward.y == 0.0) {
+            if water_foam && y < 1.45 && length(fall.outward) < 1.65 {
+                let crest = billows(p, fall, direction, far, power);
+                let visible = crest * (1.0 - smoothstep(14.0, 25.0, t));
+                if visible > foam {
+                    foam = visible;
+                    foam_light = fall.light;
+                }
+            }
             let shine = splash(p, fall, direction, far, power);
             drops = max(drops, shine * fall.light * (1.0 - smoothstep(14.0, 25.0, t)));
         }
@@ -148,14 +246,16 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
             * edge * (1.0 - smoothstep(3.5, 4.8, radius));
         // Keep the foamy impact visible through spray, especially
         // when looking along a sheet from just above the waterline.
-        let density = (0.018 + 0.27 * puff * puff) * smoothstep(0.65, 4.2, t);
+        let density = (0.012 + 0.22 * puff * puff) * smoothstep(0.65, 4.2, t);
         let fog = power * plume * density * stride * (1.0 - smoothstep(48.0, 58.0, t));
         amount += fog;
         lit += fog * fall.light;
     }
     let alpha = 0.76 * (1.0 - exp(-amount / 0.76));
     let color = vec3<f32>(0.87, 0.96, 1.0) * lit / max(amount, 1e-5);
-    return vec4<f32>(color * alpha + vec3<f32>(0.75, 0.92, 1.0) * drops * 0.92, alpha);
+    let body = vec3<f32>(0.66, 0.85, 0.91) * foam_light;
+    let visible = 0.82 * foam * (1.0 - alpha);
+    return vec4<f32>(color * alpha + body * visible + vec3<f32>(0.75, 0.92, 1.0) * drops * 0.92, alpha + visible);
 }
 
 fn post(input: PostInput) -> vec4<f32> {

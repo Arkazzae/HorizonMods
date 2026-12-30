@@ -123,7 +123,7 @@ buffer = 213004
 element = "atomic<u32>"
 keep = "world"
 
-# Bits 0–19 hold lava. Above them, store either ice seams or the icicle span.
+# Bits 0–19 hold water or lava contact data. Above them, store either ice seams or the icicle span.
 # The eight pools under a shaft of light follow the 72³ cells, then a map of 64 × 64 directions for each.
 [[resource]]
 name = "surface_cells"
@@ -172,13 +172,20 @@ workgroup = [8, 4, 4]
 reads = ["climate"]
 writes = ["local_sources", "surface_cells", "rain_height", "lamp_seen"]
 
+# 56³ blocks × (four two-word samples plus one arrival clock) × two frames.
+[[resource]]
+name = "currents"
+buffer = 12644352
+element = "u32"
+keep = "world"
+
 [[before_world]]
 file = "lamps_visible.wgsl"
-files = ["local_lamps.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl"]
+files = ["local_lamps.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl", "current_grid.wgsl", "currents.wgsl"]
 dispatch = [88, 88, 88]
 workgroup = [8, 4, 4]
 reads = ["local_light_previous", "climate", "rain_height"]
-writes = ["local_sources", "local_light", "lamp_field", "surface_cells", "particles"]
+writes = ["local_sources", "local_light", "lamp_field", "surface_cells", "particles", "currents"]
 
 # Static emitters for nearby and detailed far tiles. See lamps.rs.
 [[resource]]
@@ -198,8 +205,8 @@ keep = "world"
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
-reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
+reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height", "currents"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -235,7 +242,7 @@ biomes = ["minecraft:sparse_jungle"]
 
 [entity]
 file = "entity.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
 reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "showers"]
 
 [weather]
@@ -479,9 +486,9 @@ reads = ["climate"]
 
 [[post]]
 file = "post/compose.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl", "local_lamps.wgsl", "surface_grid.wgsl", "post/rapids.wgsl"]
 name = "Compose"
-reads = ["climate", "weather_map", "cloud_view", "showers"]
+reads = ["climate", "weather_map", "cloud_view", "showers", "surface_cells"]
 
 [[resource]]
 name = "steady"
@@ -524,6 +531,12 @@ gpu_ms = 4.0
 [[textures]]
 id = "noise"
 file = "noise.png"
+filter = "linear"
+wrap = "repeat"
+
+[[textures]]
+id = "sheet"
+file = "sheet.png"
 filter = "linear"
 wrap = "repeat"
 
@@ -682,10 +695,11 @@ default = true
 [[options]]
 id = "water_quality"
 name = "Water"
-description = "Clear water shows the bottom and the light on it. Reflecting water also mirrors what is on the screen, and the highest setting has the most waves. / Przejrzysta woda pokazuje dno i światło na nim. Odbijająca pokazuje też to, co widać na ekranie, a najwyższa ma najwięcej fal."
+description = "Clear shows the bed and rounds shallow streams. Reflecting adds reflections and local currents. Realistic adds finer waves. / Przejrzysta woda odsłania dno i zaokrągla brzegi rozlewisk. Odbijająca dodaje odbicia i lokalne prądy. Realistyczna dodaje też drobniejsze fale."
 type = "choice"
 values = ["Simple", "Clear", "Reflecting", "Realistic"]
 default = "Realistic"
+resets = "world"
 
 [[options]]
 id = "wave_height"
@@ -700,7 +714,7 @@ step = 0.1
 [[options]]
 id = "water_foam"
 name = "Foam"
-description = "Foam at the shore, in falls and in a storm. / Piana przy brzegu, w wodospadach i w czasie zamieci."
+description = "Foam on falls, around obstacles and on breaking waves. / Piana w wodospadach, wokół przeszkód i na grzbietach fal."
 type = "bool"
 default = true
 

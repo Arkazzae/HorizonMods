@@ -1,4 +1,5 @@
-// What the air between the camera and a surface does to its colour. Needs what summits.wgsl needs.
+// Air between the camera and a surface. Foreground clouds use the final depth in compose.wgsl.
+override cloud_quality: u32 = 2u;
 
 fn fogged(lit: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
     return fogged_lamp(lit, vec3<f32>(0.0), position);
@@ -65,14 +66,12 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         let falls_there = curtain(frame.camera_position, direction, snow);
         color = mix(falls_there.light + FLASH * climate[C_FLASH].w * falls_there.flash, color, exp(-snow.depth));
     }
-    let clouded = clouds_before(position, pixel);
-    color = color * clouded.a + clouded.rgb;
 
     let engine = engine_fog_only();
     if engine > 0.0 {
         color = mix(color, frame.fog_color, vanilla_fog(position) * engine);
     }
-    return color + through_fog(own, position) * clouded.a;
+    return color + through_fog(own, position);
 }
 
 // What is left of a lamp's own light at a distance. It gets through fog better than a lit wall does, so a lantern

@@ -32,6 +32,95 @@ fn liquid_grade(cell: vec3<i32>, b: GridBlock) -> u32 {
     return dx | (dz << 5u) | (b.fluid << 10u);
 }
 
+// A level decreases once per cardinal move, so a point source fills
+// a diamond. Look only on the possible source ring and compensate for
+// the extra reach along its axes. Bends without a direct feed keep their
+// local depth. Four spare bits hold the correction in eighths of a level.
+fn stream_reach(cell: vec3<i32>, level: u32) -> u32 {
+    let steps = 8 - i32(level);
+    var shortest = 100;
+    for (var i = 0; i < 7; i++) {
+        if i >= steps { break; }
+        let j = steps - i;
+        let r2 = i*i + j*j;
+        if r2 >= shortest { continue; }
+        for (var side = 0; side < 4; side++) {
+            let pair = select(vec2<i32>(i, j), vec2<i32>(j, -i), (side & 1) != 0);
+            let d = select(pair, -pair, side >= 2);
+            let b = block_at(cell + vec3<i32>(d.x, 0, d.y));
+            if b.fluid == BLOCK_FLUID_WATER && b.fluid_level == 8u { shortest = r2; break; }
+        }
+    }
+    if shortest == 100 { return 0u; }
+    return u32(clamp(round(8.0 * (sqrt(2.0 * f32(shortest)) - f32(steps))), 0.0, 15.0));
+}
+
+// Water owns the low 20 bits on its tops. Three four-bit masks in
+// +X, -X, +Z, -Z order mark banks, free edges on land and incoming falls.
+// Checking the height here lets a jet keep feeding a pool behind the eye.
+fn water_bed(cell: vec3<i32>, level: u32) -> u32 {
+    let up = vec3<i32>(0, 1, 0);
+    let floor_block = block_at(cell - up);
+    let supported = floor_block.fluid == BLOCK_FLUID_NONE && floor_block.filled;
+    var bed = level;
+    var drop = 0u;
+    var spill = 0u;
+    var air = 0u;
+    for (var i = 0u; i < 4u; i++) {
+        let axis = select(vec3<i32>(1, 0, 0), vec3<i32>(0, 0, 1), i >= 2u);
+        let side = cell + select(axis, -axis, (i & 1u) != 0u);
+        let b = block_at(side);
+        if b.fluid == BLOCK_FLUID_WATER {
+            if block_at(side + up).fluid != BLOCK_FLUID_WATER { continue; }
+            bed |= 4096u << i;
+            var h = 1u;
+            while h < 15u && block_at(side + i32(h + 1u) * up).fluid == BLOCK_FLUID_WATER { h++; }
+            drop = max(drop, h);
+        } else if b.filled {
+            bed |= 16u << i;
+        } else {
+            air |= 1u << i;
+            let below = block_at(side - up);
+            if supported && below.filled && below.fluid == BLOCK_FLUID_NONE { bed |= 256u << i; }
+            if below.fluid == BLOCK_FLUID_WATER { spill |= 4096u << (i ^ 1u); }
+        }
+    }
+    // A one-block run uses the upstream mask even on the first ledge,
+    // where only the open downstream face identifies its direction.
+    if drop == 0u && spill != 0u {
+        bed |= spill;
+        drop = 1u;
+    }
+    // On steps the outlet uses the same bit as its upstream feed.
+    // The perpendicular pair records the two free sides of the run.
+    if drop == 1u {
+        let feed = (bed >> 12u) & 15u;
+        var sides = 0u;
+        if countOneBits(feed) == 1u { sides = air & select(3u, 12u, feed < 4u); }
+        // A lateral spill is encoded opposite its outflow, whereas
+        // exposed sides point outwards. Keep only the downstream spill
+        // or a wet neighbour below will mirror a rim inside the sheet.
+        let outlet = (spill >> 12u) & feed;
+        bed = (bed & ~0xf00u) | ((outlet | sides) << 8u);
+    }
+    if supported && drop == 0u && level <= 4u {
+        // Values 9..12 mark a tapering film (ordinary levels end at 8).
+        // Even a cell with no open faces can share the moving contour.
+        bed |= 8u | (stream_reach(cell, level) << 12u);
+    }
+    // At a free lip the inlet nibble instead names the faces open to
+    // air. Keep a square joint wherever the lip rests against rock.
+    if drop == 0u && floor_block.fluid == BLOCK_FLUID_WATER && (bed & 0xf0u) == 0u {
+        // One open face rolls over the cliff. Two perpendicular faces
+        // form an end cap. Opposite faces belong to a straight channel.
+        if countOneBits(air) >= 3u || (air != 0u && air != 3u && air != 12u
+            && block_at(cell - 2 * up).fluid == BLOCK_FLUID_WATER) {
+            bed |= air << 12u;
+        }
+    }
+    return bed | (drop << 16u);
+}
+
 // Only exposed surfaces need a flow direction. Find the nearest column
 // feeding this pool, including when its wall is outside the picture.
 fn lava_surface(cell: vec3<i32>, level: u32) -> u32 {
@@ -153,10 +242,30 @@ fn compute(input: ComputeInput) {
         surface = liquid_grade(origin + pos, block);
     }
     var low = lava;
-    if surface >> 10u == block.fluid && block.fluid != 0u {
+    if surface >> 10u == BLOCK_FLUID_WATER {
+        low = water_bed(origin + pos, block.fluid_level);
+    } else if block.fluid == BLOCK_FLUID_WATER {
+        // A submerged cell is not bare ground, even when it rests on rock.
+        low = 0x40000u;
+        // A falling wall can end on a shelf without feeding a pool.
+        // Mark only its exposed outlets so a flooded cave stays dark.
+        let cell = origin + pos;
+        let up = vec3<i32>(0, 1, 0);
+        let below = block_at(cell - up);
+        if below.filled && below.fluid == BLOCK_FLUID_NONE && block_at(cell + 2 * up).fluid == BLOCK_FLUID_WATER {
+            for (var i = 0u; i < 4u; i++) {
+                let axis = select(vec3<i32>(1, 0, 0), vec3<i32>(0, 0, 1), i >= 2u);
+                let out = block_at(cell + select(axis, -axis, (i & 1u) != 0u));
+                if !out.filled && out.fluid == BLOCK_FLUID_NONE { low |= 1u << i; }
+            }
+        }
+    } else if surface >> 10u == BLOCK_FLUID_LAVA {
         low |= stepped(origin + pos, block.fluid);
     }
     if id == M_ECHO_ICE { low = ice_corners(origin + pos); }
+    // Reserve bit 19 on non-liquid cells for the shore stencil. Each
+    // tap must see the same bank from either side of a cell boundary.
+    if block.filled && block.fluid == BLOCK_FLUID_NONE { low |= 0x80000u; }
     surface_cells[surface_index(at)] = low | (surface << 20u);
     if id == M_BROOD_SINEW {
         atomicMax(&local_sources[NEST_CELL], u32(at.x | (at.y << 7u) | (at.z << 14u)) + 1u);

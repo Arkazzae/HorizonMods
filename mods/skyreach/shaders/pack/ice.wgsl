@@ -167,12 +167,6 @@ fn ice_sheet(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, sky: f32)
     return ice;
 }
 
-fn surface_data(cell: vec3<f32>) -> u32 {
-    let grid = vec3<i32>(cell - local_corner()) + 16;
-    if any(grid < vec3<i32>(0)) || any(grid >= vec3<i32>(72)) { return 0u; }
-    return surface_cells[surface_index(grid)];
-}
-
 // The crystal sprite grows from its bottom edge on all six faces. On a
 // multi-block icicle, measure from the support, or both supports for joined tips.
 fn ice_point(id: u32, position: vec3<f32>, normal: vec3<f32>, tangent: vec4<f32>,

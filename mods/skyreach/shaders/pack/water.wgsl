@@ -73,27 +73,47 @@ fn screen_of(position: vec3<f32>) -> vec2<f32> {
     return (clip.xy / max(clip.w, 0.01) + frame.jitter) * vec2<f32>(0.5, -0.5) + 0.5;
 }
 
-// Threads of foam: two sheets of ridged noise that slide over each other.
-fn lace(at: vec2<f32>) -> f32 {
-    let t = frame.time * 0.05;
-    let one = textureSampleLevel(noise, noise_sampler, at / 7.0 + vec2<f32>(t, t * 0.6), 0.0).b;
-    let two = textureSampleLevel(noise, noise_sampler, at / 4.3 - vec2<f32>(t * 0.7, -t), 0.0).b;
-    let fine = textureSampleLevel(noise, noise_sampler, at / 1.9 + vec2<f32>(-t, t), 0.0).g;
-    return saturate(one * two * 1.5) * (0.55 + 0.75 * fine);
+// A refracted ray can leave the sheet over an adjacent rock. Never
+// project a foreground object onto water in front of its silhouette.
+fn sheet_background(p: vec3<f32>, view: vec3<f32>, depth: f32, fallback: vec3<f32>) -> vec3<f32> {
+    let bed = behind_at(screen_of(p));
+    return select(fallback, bed.color, bed.sky || dot(bed.position, -view) > depth);
 }
 
-// A coherent sheet at the top breaks into shorter, airy ribbons.
-// All octaves move down the same path, including the small bubbles.
+// Air gets into the folds as the sheet accelerates. Bend the fine
+// filaments around the larger cords in travel-time coordinates.
+fn veil_warp(q: vec2<f32>) -> vec2<f32> {
+    return textureSampleLevel(noise, noise_sampler, q * vec2<f32>(0.094, 0.036), 0.0).rg - 0.5;
+}
+
 fn veil(side: f32, phase: f32, breakup: f32, detail: f32) -> f32 {
-    let eddy = textureSampleLevel(noise, noise_sampler, vec2<f32>(side * 0.076, phase * 0.042), 0.0).rg - 0.5;
-    let s = side + eddy.x * (0.35 + 0.65 * breakup);
-    let v = phase + 1.8 * eddy.y;
-    let sheet = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.12, v * 0.025), 0.0).r;
-    let ribbon = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 0.40, v * 0.081), 0.0).g;
-    let bubbles = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.12, v * 0.34), 0.0).rg;
-    let fine = textureSampleLevel(noise, noise_sampler, vec2<f32>(s * 1.8, v * 0.49), 0.0).b;
-    let torn = (bubbles.x + bubbles.y - 1.0) * 0.44 + (fine - 0.5) * 0.32 * detail;
-    return saturate(0.22 + 0.26 * sheet + 0.34 * ribbon + torn * (0.29 + 0.63 * breakup) + eddy.y * 0.16);
+    let q = vec2<f32>(side, phase);
+    return veil_air(q, veil_warp(q), breakup, detail);
+}
+
+fn veil_air(q: vec2<f32>, sweep: vec2<f32>, breakup: f32, detail: f32) -> f32 {
+    let at = q + sweep * vec2<f32>(0.34 + 0.52 * breakup, 1.35);
+    let fold = textureSampleLevel(noise, noise_sampler, at * vec2<f32>(0.22, 0.046), 0.0).rb;
+    let cord = textureSampleLevel(noise, noise_sampler, at * vec2<f32>(0.68, 0.11), 0.0).rgb;
+    let beads = textureSampleLevel(noise, noise_sampler, at * vec2<f32>(1.32, 0.48), 0.0).gb - 0.5;
+    let airy = 0.44 * fold.x + 0.17 * fold.y + 0.25 * cord.g + 0.14 * cord.b;
+    return saturate(airy + 0.16 * sweep.y + (0.08 + 0.21 * breakup) * (beads.x + 0.58 * beads.y) * detail);
+}
+
+// A parcel carries thickness, surface slopes and curvature together.
+// Keep the wavelength independent of the local speed. Scaling a phase
+// that includes elapsed time would shear the pattern at a change of slope.
+fn sheet_wave(q: vec2<f32>, breakup: f32, detail: f32) -> vec4<f32> {
+    let spill = veil_warp(q);
+    // A broad undulation sets the course. Much thinner, faster
+    // ripples break its reflection into separate glints.
+    let uv = q * vec2<f32>(1.0, 0.189) + spill * vec2<f32>(0.36, 0.22);
+    let wide = textureSampleLevel(sheet, noise_sampler, uv * 0.19, 0.0) - 0.5;
+    let fine = textureSampleLevel(sheet, noise_sampler, uv * vec2<f32>(1.12, 1.31)
+        + wide.xy * 0.081 + vec2<f32>(0.034, 0.081) * frame.time, 0.0) - 0.5;
+    let wave = 0.67 * wide + (0.76 + 0.46 * spill.x) * detail * fine;
+    let beads = veil_air(q, spill, breakup, detail) - 0.5;
+    return vec4<f32>(wave.xy, 0.25 * wave.z + beads, wave.a);
 }
 
 // Light on the floor under water: 1 on average, more where waves gather the sun or the light of lamps close to the water.
@@ -163,8 +183,8 @@ fn water_film(input: MaterialInput) -> vec4<f32> {
 
     let light = lit_surface(input.position, input.normal, input.light, 1.0, 0.0, input.screen);
     let threads = smoothstep(0.52, 0.86, strand);
-    var color = behind_at(input.screen).color * vec3<f32>(0.66, 0.90, 0.89);
-    color = mix(color, light.total * vec3<f32>(0.42, 0.72, 0.70), 0.10 + 0.42 * threads);
+    var color = behind_at(input.screen).color * vec3<f32>(0.78, 0.87, 0.90);
+    color = mix(color, light.total * vec3<f32>(0.60, 0.68, 0.71), 0.036 + 0.23 * threads);
 
     let share = water_fresnel(facing, WATER_INDEX) * select(0.08, 0.45, lying);
     let grain = moving_noise(input.screen * frame.resolution);
@@ -190,23 +210,34 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let above = floor(p + vec3<f32>(0.0, 0.75, 0.0));
         if (surface_data(above) >> 20u) == SURFACE_ICE { discard; }
     }
-    // The scan needs both the falling sheet and the pool it hits.
-    if !under && water_quality > 1u && distance < 62.0 {
-        set_surface(input.normal, 1.0, select(1.0, 0.5, lying));
+    var run = Runoff();
+    run.edge = 1.0;
+    if !under && water_quality > 0u {
+        run = water_runoff(p, input.normal, distance);
+        if run.edge <= 0.001 { discard; }
     }
     var fall = Fall();
-    if water_quality > 1u && !under && distance < 58.0 {
-        fall = fall_at(p - input.normal * 0.10);
-    }
-    let force = smoothstep(1.5, 12.0, fall.drop) * (1.0 - smoothstep(48.0, 58.0, distance));
     var turn = Turn();
-    if water_quality > 1u && !under { turn = liquid_turn(p, input.normal, distance, false); }
-    if turn.cut { discard; }
-    let impact = force * (1.0 - smoothstep(0.55, 1.65, abs(p.y - fall.foot)));
-    let plunge = turn.plunge;
+    if !under && water_quality > 1u {
+        if distance < 62.0 {
+            set_surface(input.normal, 1.0, select(1.0, 0.5, lying));
+        }
+        if distance < 58.0 {
+            fall = fall_at(p - input.normal * select(0.10, 0.0, lying));
+        }
+        turn = liquid_turn(p, input.normal, distance, false);
+        if turn.cut { discard; }
+    }
     let tracked = 1.0 - smoothstep(28.0, 36.0, distance);
-    let breakup = mix(0.5, smoothstep(0.0, 5.5, plunge), tracked);
-    let air = mix(0.10, 0.64, breakup);
+    let plunge = turn.plunge;
+    let rapid = length(run.chute);
+    let breakup = mix(mix(0.5, smoothstep(0.0, 6.5, plunge), tracked), 0.30, rapid);
+    let force = smoothstep(1.0, 12.0, fall.drop) * (1.0 - smoothstep(48.0, 58.0, distance));
+    let radius = length(fall.outward);
+    let outward = fall.outward / max(radius, 0.18);
+    let impact = force * (1.0 - smoothstep(0.44, 1.38, abs(p.y - fall.foot)));
+    let landing = select(0.0, turn.share * smoothstep(0.8, 4.5, turn.height), turn.landing);
+    let air = 0.023 + 0.45 * breakup;
     // ---- The surface ----
     // The sides of a pixel on the water: narrow across the view and long along it.
     let pixel = distance * 2.0 / (frame.projection[1][1] * frame.resolution.y);
@@ -218,52 +249,91 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var normal = input.normal;
     var ripple = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0);
     var splashes = 0.0;
-    var rushing = 0.0;
+    // The visible fall field also works beyond the simulated patch.
+    // Inside it, turn the outward surge along the actual banks.
+    let distant = smoothstep(17.0, 23.0, distance);
+    let surge = impact * (1.0 - smoothstep(0.1, 4.8, radius));
+    let velocity = run.velocity + outward * (2.1 * surge * distant);
+    let rushing = max(rapid, smoothstep(0.08, 1.65, length(velocity)));
+    let turbulence = max(rushing, max(surge, max(run.foam, landing)));
+    var parcel = vec4<f32>(0.0, 0.0, 0.5, 0.5);
     var white = 0.0;
-    var round_ = 1.0;
+    var fold = 1.0;
+    var compression = 0.0;
+    var bend_ray = vec3<f32>(0.0);
+    var ramp = p;
     if lying {
-        // Flowing water leans downhill and carries its waves along.
-        let lean = fluid_slope(p, input.fluid, distance);
-        let flow = length(lean);
-        // A position-dependent current multiplied by elapsed game time
-        // stretches ripples indefinitely. Bound the drift of each crest.
-        rushing = smoothstep(0.01, 0.16, flow);
-        let carried = p.xz - lean * (1.4 * sin(frame.time * 1.6 + p.y * 3.2));
-        sea.steep *= 1.0 + rushing * 1.5;
-        ripple = waves(carried, sea, along, across, water_quality > 1u);
+        sea.steep *= 1.0 - 0.54 * run.film;
+        ripple = waves(p.xz, sea, along, across, water_quality > 1u);
         if impact > 0.0 { ripple = impact_waves(ripple, fall.outward, impact, p.xz); }
         if !under && input.normal.y > 0.9 && water_quality > 0u {
             let rings = rain_ripples(input.position, input.light.y, distance) * (1.0 - rushing);
             ripple.slope += rings.xy;
             splashes = rings.z;
         }
-        let downhill = lean * rushing;
-        let up = normalize(vec3<f32>(downhill.x - ripple.slope.x, max(sqrt(1.0 - min(dot(downhill, downhill), 0.8)), 0.3), downhill.y - ripple.slope.y));
-        normal = up * sign(input.normal.y);
-    }
-    if !lying || turn.share > 0.0 {
-        let flow = select(p, turn.position, turn.share > 0.0);
-        let side = flow.x + flow.z;
-        let phase = falling_phase(flow.y, plunge);
-        let detail = 1.0 / (1.0 + distance * 0.045);
-        let strand = veil(side, phase, breakup, detail);
-        white = strand;
-        // Fade to uniform flow outside the column map without stretching
-        // the phase across the last few blocks of the tracked sheet.
-        if tracked < 1.0 && plunge > 0.0 {
-            white = mix(veil(side, falling_phase(flow.y, 0.0), breakup, detail), white, tracked);
+        if turbulence > 0.001 || run.bank > 0.0 || climate[C_WAVES].w > 0.0 {
+            let drift = velocity + WAVE_WIND * (0.19 * (1.0 - rushing));
+            parcel = drift_water(p.xz - ripple.broad * 0.36, drift, length(along), select(0.0, max(run.foam, surge), water_foam));
+            // Small transverse ripples catch the sky on the forward face.
+            let along_flow = velocity / max(length(velocity), 0.2);
+            let push = along_flow * (run.front * 0.32 + 0.11 * run.bank);
+            let chop = (parcel.xy * (turbulence * 0.43 + run.foam * 0.19) - push) * wave_height;
+            ripple.slope += chop;
+            ripple.broad += chop * 0.52;
+            ripple.lost += turbulence * 0.007;
+            ripple.height += run.lift;
         }
-        let bump = vec2<f32>(veil(side + 0.065, phase, breakup, detail), veil(side, phase + 0.15, breakup, detail)) - strand;
-        let tilt = -bump * vec2<f32>(3.6, 2.4) * detail;
+        let lean = run.slope - ripple.slope;
+        normal = normalize(vec3<f32>(lean.x, 1.0, lean.y)) * sign(input.normal.y);
+    }
+    let curtain = max(rapid, select(1.0, turn.share * (1.0 - landing), lying));
+    if curtain > 0.0 {
+        var flow = select(p, turn.position, turn.share > 0.0);
+        if turn.jet > 0.0 {
+            // Both perpendicular quads see the same point on the stream.
+            // Carry the cords around that cylinder instead of folding
+            // their phase in a chevron along the shared block edge.
+            let center = floor(p.xz - input.normal.xz * 0.10) + 0.5;
+            let point = center + turn.radial * 0.39;
+            flow = mix(flow, vec3<f32>(point.x, p.y, point.y), turn.jet);
+        }
+        // Measure travel down the whole staircase, including the
+        // horizontal part of each step in the falling sheet's phase.
+        let downhill = run.chute / max(rapid, 1e-6);
+        // Intersect the eye ray with the tangent plane of the run so
+        // a single cord does not zigzag on every horizontal tread.
+        let cosine = dot(view.xz, downhill) + view.y;
+        let shift = (run.plane - p.y - dot(p.xz, downhill)) / max(0.12, cosine);
+        ramp = p + view * (clamp(shift, -2.0, 2.0) * smoothstep(0.035, 0.22, cosine));
+        let step_phase = ramp.y - dot(ramp.xz, downhill) + frame.time * 3.46;
+        let phase = select(falling_phase(flow.y, plunge), step_phase, rapid > 0.0);
+        let transverse = dot(ramp.xz, vec2<f32>(downhill.y, -downhill.x));
+        let lane = select(flow.x + flow.z, transverse, rapid > 0.0);
+        let bend = sin(phase * 1.37 + sin(phase * 0.71 + lane));
+        let side = lane + 0.052 * bend * max(breakup, rapid);
+        let detail = 1.0 - smoothstep(0.012, 0.11, pixel);
+        var wave = sheet_wave(vec2<f32>(side, phase), breakup, detail);
+        // Beyond the scanned volume the lip height is unknown. Blend
+        // samples, never the phases, so crossing it cannot reverse flow.
+        if tracked < 1.0 && plunge > 0.0 && rapid == 0.0 {
+            wave = mix(sheet_wave(vec2<f32>(side, falling_phase(flow.y, 0.0)), breakup, detail), wave, tracked);
+        }
+        compression = wave.a;
+        white = saturate(0.5 + wave.z + 0.27 * compression);
         let radial = vec3<f32>(turn.radial.x, 0.0, turn.radial.y);
         let rounded = mix(normal, radial, turn.roundness);
-        let curved = normalize(mix(rounded, turn.normal, turn.share));
-        let lateral = vec3<f32>(abs(curved.z), 0.0, abs(curved.x));
-        let bend = lateral * tilt.x + vec3<f32>(0.0, tilt.y, 0.0);
-        let sheet = select(1.0, turn.share, lying);
-        normal = normalize(curved + bend * sheet);
-        round_ = 1.0 + clamp(bump.x * 1.6 + bump.y, -0.22, 0.22);
-        ripple.lost = mix(ripple.lost, 0.009 + 0.041 * air, sheet);
+        let arc = mix(rounded, turn.normal, turn.share);
+        let curved = normalize(mix(arc, vec3<f32>(downhill.x, 1.12 + 0.98 * run.jump, downhill.y), rapid));
+        let lateral = normalize(vec3<f32>(curved.z, 0.0, -curved.x) + vec3<f32>(1e-5, 0.0, 0.0));
+        let uphill = cross(curved, lateral);
+        let tilt = -wave.xy * vec2<f32>(2.46, 1.45 + 0.87 * rapid);
+        normal = normalize(curved + (lateral * tilt.x + uphill * tilt.y) * curtain);
+        bend_ray = normal - curved;
+        fold = clamp(1.0 + 0.84 * wave.z, 0.68, 1.32);
+        ripple.lost = mix(ripple.lost, 0.003 + 0.017 * air + 0.016 * (1.0 - detail), curtain);
+    }
+    if run.cap.w > 0.0 {
+        normal = normalize(mix(normal, run.cap.xyz, 0.85 * run.cap.w));
     }
     // A wave that leans away from the eye would show its back.
     let away = dot(normal, view);
@@ -306,15 +376,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let leaning = tilt / (steps + 0.8 * exp(-steps));
     let toward = normalize(view - normal * (facing - 1e-4));
     let shown = normalize(normal + toward * leaning);
-    // A turbulent sheet breaks up the reflected image. Keep the sky,
-    // sharp sun glints and planar mirror for still, open pools.
-    // Outside the cell map the shallow part of a stream still crosses
-    // the same sloped treads. Avoid a row of sun glints at each drop.
-    let film = 1.0 - smoothstep(0.54, 0.83, fract(p.y - 0.002));
-    let shallow = film * smoothstep(19.0, 29.0, distance) * smoothstep(0.20, 0.75, abs(p.y - (SEA_LEVEL - 0.111)));
-    let sheet = select(1.0, max(max(rushing, turn.share), shallow), lying);
+    // A fast stream still reflects a broken image, especially at grazing angles.
     let clear_sky = smoothstep(0.20, 0.88, input.light.y);
-    let mirror = (1.0 - sheet) * (1.0 - sheet);
+    let mirror = mix(1.0 - 0.39 * turbulence, 0.94 - air * 0.41, curtain);
     let share = water_fresnel(dot(shown, view), WATER_INDEX) * mix(0.08, 1.0, mirror);
     var reflected = vec3<f32>(0.0);
     if mirror > 0.0 {
@@ -351,66 +415,50 @@ fn water(input: MaterialInput) -> vec4<f32> {
     reflected = mix(diffuse, reflected, mirror * mix(0.22, 1.0, clear_sky));
 
     // ---- What shines through ----
+    let cap = max(run.cap.w, select(turn.share, 0.0, turn.landing));
+    let coverage = max(cap, select(1.0, rapid, lying));
     var color: vec3<f32>;
-    var alpha = 1.0;
+    let alpha = select(1.0, mix(0.80, 1.0, share), water_quality == 0u);
     var deep = 3.0;
-    // How far the straight view ray goes on under water.
-    var way = 3.0;
+    var ground = vec3<f32>(0.0);
     if water_quality == 0u {
         color = body;
-        alpha = mix(0.80, 1.0, share);
+    } else if coverage >= 1.0 {
+        // A full sheet resolves its own background below.
+        color = body;
+        if run.edge < 1.0 { ground = behind_at(input.screen).color; }
     } else {
         // Straight on nothing moves, so blocks under water stay where they are. Only the waves bend the picture.
         let straight = behind_at(input.screen);
-        way = length(straight.position - input.position);
+        ground = straight.color;
+        let way = length(straight.position - input.position);
         var floor_seen = straight;
-        if lying {
-            let flat_way = refract(-view, vec3<f32>(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
-            let broad = mix(ripple.slope, ripple.broad, 0.90) * 1.35;
-            let bent_way = refract(-view, normalize(vec3<f32>(-broad.x, 1.0, -broad.y)), 1.0 / WATER_INDEX);
-            let moved = behind_at(screen_of(straight.position + (bent_way - flat_way) * min(way, 9.0)));
-            // Not the things in front of the water, nor those that stand above it.
-            if dot(moved.position, -view) > distance - 0.05 && (moved.sky || moved.position.y < input.position.y + 0.05) { floor_seen = moved; }
-        }
-        var path = select(clamp(length(floor_seen.position - input.position), 0.0, 90.0), 90.0, floor_seen.sky);
+        // A vertical face always has full coverage above. Only a
+        // horizontal surface can expose the bed through the pool.
+        let flat_way = refract(-view, vec3<f32>(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
+        let broad = mix(ripple.slope, ripple.broad, 0.90) * 1.35 - run.slope * 0.68;
+        let bent_way = refract(-view, normalize(vec3<f32>(-broad.x, 1.0, -broad.y)), 1.0 / WATER_INDEX);
+        let moved = behind_at(screen_of(straight.position + (bent_way - flat_way) * min(way, 9.0)));
+        // Not the things in front of the water, nor those that stand above it.
+        if dot(moved.position, -view) > distance - 0.05 && (moved.sky || moved.position.y < input.position.y + 0.05) { floor_seen = moved; }
+        let path = select(min(length(floor_seen.position - input.position), 90.0), 90.0, floor_seen.sky);
         deep = select(max(input.position.y - floor_seen.position.y, 0.0), 90.0, floor_seen.sky);
-        if !lying {
-            // Falling water is a block thick, whatever lies behind it, and full of small bubbles.
-            path = min(path, 1.2);
-            deep = 0.0;
-        }
-        // A thin sheet refracts scenery behind it. The translucent pass
-        // still supplies the pool and other sheets missing from opaque depth.
         var picture = floor_seen.color;
-        if !lying {
-            let wet = smoothstep(0.25, 0.82, white);
-            let bend = normal - input.normal;
-            let refracted = behind_at(screen_of(input.position - view * 1.15 - bend * 0.88));
-            let valid = refracted.sky || dot(refracted.position, -view) > distance + 0.03;
-            // The lip carries a thick, continuous roll of water. As it
-            // stretches, clear streaks open between the aerated strands.
-            let roll = tracked * smoothstep(0.8, 2.4, turn.height)
-                * (1.0 - smoothstep(1.6, 4.5 + wet, plunge));
-            let tint = mix(0.65 + 0.17 * air + 0.15 * wet, 0.98, roll);
-            let fresh = body + light.total * vec3<f32>(0.052, 0.103, 0.12) * roll;
-            picture = mix(select(straight.color, refracted.color, valid), fresh, tint);
-            alpha = mix(0.81 + 0.09 * air + 0.13 * wet, 0.99, roll);
-        }
-        if lying && !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
+        if !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
         // Light came down through the water before it came back up to the eye.
         // Preserve the colour of the bank in ankle-deep water. As the
         // bottom recedes, red falls away first and the basin goes dark.
         let basin = smoothstep(0.45, 5.2, deep) * sky_access;
-        let clear = exp(-loss * (path + deep * (0.32 + 0.84 * basin)) - murk * path);
+        let clear = exp(-loss * (path * mix(0.63, 1.0, basin) + deep * (0.30 + 0.86 * basin)) - murk * path);
         let filled = 1.0 - exp(-(loss * 0.45 + 0.085) * path);
         color = picture * clear + body * filled * (1.0 - 0.66 * basin);
         // Lime scatters the light back long before the floor does, so even a shallow pool is turquoise.
         let lime = lime_in(input);
-        if lime > 0.0 && lying {
+        if lime > 0.0 {
             color = mix(color, light.total * vec3<f32>(0.075, 0.47, 0.45), lime * 0.52 * (1.0 - exp(-0.9 * path)));
         }
         // The river of a garden glows from within and is still clear at its banks.
-        if garden > 0.0 && lying {
+        if garden > 0.0 {
             color = mix(color, glow * vec3<f32>(0.030, 0.40, 0.37), garden * 0.50 * (1.0 - exp(-0.55 * path)));
         }
     }
@@ -427,51 +475,40 @@ fn water(input: MaterialInput) -> vec4<f32> {
         // The lamps of the Inner Earth shine from above, so there the light only shifts between crests and troughs.
         color += climate[C_CEILING].rgb * own * (crest * crest - 0.12) * 0.9 * smoothstep(0.2, 2.0, deep);
     }
-    color = mix(color, reflected, share);
-
-    // ---- Foam ----
-    if water_foam && water_quality > 0u {
-        var foam = 0.0;
-        var pale = light.total + vec3<f32>(0.01);
-        if lying {
-            let threads = lace(p.xz + ripple.slope * 0.8);
-            // A thin torn seam where the water meets something, moving in and out. Still pools have next to none.
-            let lap = 0.20 + 0.08 * sin(frame.time * 0.8 + dot(p.xz, vec2<f32>(0.31, 0.23))) + ripple.height * 0.3;
-            let shore = 1.0 - smoothstep(0.0, max(lap * mix(0.7, 2.4, open), 0.04), way);
-            foam = shore * smoothstep(0.16, 0.55, threads + shore * 0.25) * mix(0.45, 1.0, open);
-            // White horses, in a storm only.
-            // They break where the crests are, and trail torn threads behind.
-            let breaking = smoothstep(0.75, 1.05, crest * 0.85 + (threads - 0.35) * 0.55);
-            foam = max(foam, climate[C_WAVES].w * saturate(wave_height) * breaking * (0.35 + 0.65 * threads));
-            let streaks = textureSampleLevel(noise, noise_sampler, p.xz * 0.23, 0.0).g;
-            foam = max(foam, rushing * smoothstep(0.62, 0.95, streaks) * 0.6);
-            if impact > 0.0 {
-                let r = length(fall.outward);
-                let current = fall.outward / max(r, 0.12);
-                let churn_at = p.xz - current * (0.22 * sin(impact_phase(r, p.xz)));
-                let eddies = lace(churn_at + vec2<f32>(0.31, 0.23) * sin(frame.time + r));
-                let edge = r + 1.15 * (eddies - 0.45);
-                let churn = 1.0 - smoothstep(0.1, 0.6 + force * 3.2, edge);
-                let pulse = impact_phase(r, p.xz);
-                let breaker = smoothstep(0.15, 0.96, sin(pulse + 1.35 * (threads - 0.4)));
-                let burst = sin(pulse * 0.59 + dot(p.xz, vec2<f32>(1.3, -0.78)) + frame.time * 2.4);
-                let flecks = smoothstep(0.24, 0.83, threads + streaks * 0.24 + 0.18 * burst);
-                let rim = (1.0 - smoothstep(2.0, 6.0, r)) * breaker * (0.095 + 0.905 * flecks);
-                foam = max(foam, impact * saturate(churn * (0.55 + eddies) + 0.66 * rim * saturate(wave_height)));
-            }
-        } else {
-            // Thin water between the ropes is clear, the ropes are full of air.
-            let spray = smoothstep(0.37, 0.88, white);
-            foam = 0.02 + air * (0.08 + 0.86 * spray);
-            if force > 0.0 && water_quality > 1u {
-                let lift = 0.5 + 0.3 * sin((p.x + p.z) * 2.7 + frame.time * 3.2) + 0.2 * (white - 0.5);
-                let froth = 1.0 - smoothstep(0.05, 0.45 + 2.4 * lift, p.y - fall.foot);
-                foam = max(foam, force * froth);
-            }
-            pale = pale * round_ * vec3<f32>(0.86, 0.97, 1.0) * (0.72 + 0.45 * smoothstep(0.40, 0.95, white)) + body * 0.35;
-        }
-        color = mix(color, pale * 0.80, saturate(foam) * 0.88);
+    // Transmit one distorted image through the entire sheet. Measure
+    // the optical path inside the fluid, not all the way to a distant
+    // cliff. At the lip the turning sheet still hides its supporting rock.
+    if coverage > 0.0 && water_quality > 0u {
+        let start = select(input.position, ramp - frame.camera_position, rapid > 0.0);
+        let ray = refract(-view, normal, 1.0 / WATER_INDEX);
+        let path = fold * (1.24 - 0.54 * breakup) / max(0.56, -dot(normal, ray));
+        // Exit through the back of the folded sheet. The two
+        // interfaces bend in opposite directions around a crest.
+        let exit = start + (ray - bend_ray * 0.60) * path * 1.63;
+        // Short optical paths preserve the stone's colour. Light
+        // scattered in the roll obscures the ledge just below the lip.
+        let clear = exp(-path * (0.45 * loss + 0.096 + 0.39 * air));
+        let roll = smoothstep(1.7, 3.2, turn.height) * (1.0 - smoothstep(1.2, 5.7, plunge)) * tracked;
+        let volume = light.total * vec3<f32>(0.044, 0.084, 0.104) * (0.65 + 0.81 * white);
+        // A bundle of diverging rays spreads along the current.
+        // On a slope it samples both sides of a submerged step.
+        let spread = vec3<f32>(run.chute.x, -1.0, run.chute.y) * (0.12 + 0.24 * rapid);
+        let through = sheet_background(exit - spread, view, distance, volume)
+                    + sheet_background(exit + spread, view, distance, volume);
+        let tint = mix(through * (0.5 * clear), volume, mix(0.25 + 0.26 * air, 0.87, max(cap, roll)));
+        // A compressed crest presents small facets to the sky. Let
+        // their reflection break up as each ripple turns away.
+        let crests = smoothstep(0.08, 0.46, compression);
+        let facet = saturate(dot(bend_ray, from_light) + 0.29);
+        let sheen = crests * (0.12 + 0.52 * facet);
+        // Even in a cloud shadow the upper hem of a thin sheet
+        // receives diffuse skylight. Scale it by the opening above.
+        let sky = climate[C_SKY_LIGHT].rgb * clear_sky;
+        let scatter = (0.086 * sky + light.total * (0.007 + 0.053 * air)) * smoothstep(0.23, 0.93, white);
+        let stream = tint + scatter;
+        color = mix(color, mix(stream, reflected + 0.31 * sky, sheen), coverage);
     }
+    color = mix(color, reflected, share);
 
     // ---- The sun's road ----
     {
@@ -493,44 +530,91 @@ fn water(input: MaterialInput) -> vec4<f32> {
             color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.01), 8.0) * 0.6 * mirror;
         }
     }
-    if turn.share > 0.0 {
-        // Carry the falling pattern across the lip and out over the pool.
-        let rim = pow(1.0 - facing, 3.0);
-        let pale = light.total * vec3<f32>(0.80, 0.94, 1.0);
-        let bubbles = smoothstep(0.32, 0.86, white);
-        let clear = body + light.total * vec3<f32>(0.025, 0.084, 0.11);
-        let gloss = mix(clear, reflected, 0.04 + 0.08 * rim);
-        var curved = mix(gloss, pale, (0.06 + 0.27 * bubbles) * select(0.15, 1.0, water_foam));
-        if turn.landing {
-            let outward = turn.normal.xz / max(length(turn.normal.xz), 0.01);
-            let foam_at = p.xz - outward * turn.rise;
-            let roll = lace(foam_at + outward * (0.31 * sin(frame.time * 2.2 + dot(p.xz, vec2<f32>(1.31, 1.73)))));
-            let churn = smoothstep(0.17, 0.74, roll + 0.26 * bubbles);
-            let splash = smoothstep(1.0, 3.2, turn.height);
-            curved = mix(curved, mix(clear, pale, select(0.12, 0.48 + 0.46 * churn, water_foam)), splash);
+    // Thin water on stone darkens and lenses the bed. The contact line
+    // tapers into the dry floor instead of leaving a row of vertical faces.
+    if lying && run.film > 0.0 {
+        color = mix(color, color * vec3<f32>(0.85, 0.90, 0.92) + reflected * (0.017 + 0.09 * run.front), run.film * (1.0 - rapid));
+    }
+    // White water is produced by breakup, impingement and compression.
+    // Resolve the small bubbles only on top of the moving aerated volume.
+    if water_foam && water_quality > 0u {
+        let pale = (light.total + vec3<f32>(0.006)) * vec3<f32>(0.76, 0.89, 0.94);
+        var foam = 0.0;
+        var flecks = parcel.w;
+        if lying {
+            let froth = parcel.z;
+            let wet = smoothstep(0.25, 0.79, froth);
+            let plume = surge * (1.0 - smoothstep(0.0, 1.8, radius));
+            let dam = run.bank * rushing * (0.45 + 0.42 * smoothstep(0.0, 0.13, run.lift));
+            let load = saturate(max(run.foam * 1.53 + 0.48 * dam, max(plume, landing * 0.75)));
+            let blown = smoothstep(0.56, 0.91, froth + 0.19 * parcel.x);
+            let wake = saturate(1.9 * run.foam + 0.35 * surge + 0.32 * rushing * (run.bank + run.film));
+            let fringe = smoothstep(0.61, 1.06, load + 0.78 * (froth - 0.28));
+            foam = load * (0.07 + 0.28 * flecks) + fringe * (0.12 + 0.28 * wet + 0.36 * flecks) + 0.48 * wake * blown;
+            // Sheltered water has no white outline. Waves leave broken
+            // flecks against solid banks and on the crests in a storm.
+            let breaker = smoothstep(0.54, 1.0, crest + 0.41 * (froth - 0.5));
+            let breakers = climate[C_WAVES].w * saturate(wave_height) * breaker;
+            let shore = run.bank * smoothstep(0.055, 0.25, ripple.height + 0.08 * open + 0.14 * rushing);
+            foam = max(foam, max(shore, breakers) * wet * (0.22 + 0.67 * flecks));
         }
-        let edge = turn.share * turn.share * (3.0 - 2.0 * turn.share);
-        color = mix(color, curved, edge);
-        alpha = mix(alpha, select(0.99, 0.97, turn.landing), edge);
+        if curtain > 0.0 {
+            let spray = smoothstep(0.29, 0.84, white);
+            let strands = air * smoothstep(0.48, 1.06, white + 0.40 * compression) * (0.31 + 0.36 * fold);
+            let height = max(0.0, p.y - fall.foot);
+            let boil = force * (1.0 - smoothstep(0.05, 0.44 + 2.45 * white * white, height));
+            let roll = smoothstep(0.0, 0.62, height);
+            foam = mix(foam, max(strands, (1.0 - rapid) * max(landing, boil) * mix(0.92, 0.45 + 0.51 * spray, roll)), curtain);
+            flecks = mix(flecks, white, curtain);
+        }
+        // Both sides of the collision share one volume of churned water.
+        // Measure from the footprint, with bubbles rising out of the pool.
+        // This keeps the straight mesh joint out of the optical boundary.
+        let foot = max(0.0, p.y - fall.foot);
+        if force > 0.0 && radius < 1.7 && foot < 2.5 {
+            // The pool and the falling faces must sample the same
+            // parcel along a sightline, including at a diagonal corner.
+            var pos = p;
+            var shell = 0.0;
+            if fall.isolated {
+                let stretch = vec3<f32>(1.0, 1.45, 1.0);
+                let center = vec3<f32>(fall.axis.x, fall.foot + 0.14, fall.axis.y);
+                let offset = (p - center) * stretch;
+                let ray = view * stretch;
+                let mid = -dot(ray, offset) / dot(ray, ray);
+                let near = offset + ray * mid;
+                let h = 0.90 - dot(near, near);
+                let t = mid + sqrt(max(h, 0.0) / dot(ray, ray));
+                shell = smoothstep(-0.15, 0.39, h) * smoothstep(-0.21, 0.06, t)
+                    * (1.0 - smoothstep(0.52, 1.32, radius));
+                pos += view * mix(mid, t, 0.24);
+            }
+            let rise = pos.y - fall.foot;
+            let whirl = vec2<f32>(0.62, -0.75) * rise;
+            let at = pos.xz + whirl + vec2<f32>(0.16, 0.29) * frame.time;
+            let curl = textureSampleLevel(noise, noise_sampler, at * 0.72, 0.0).rg;
+            let beads = textureSampleLevel(noise, noise_sampler, (pos.xz - whirl) * 2.85 + curl * 0.64 - frame.time * 0.72, 0.0).rb;
+            let foamlet = dot(curl - 0.5, vec2<f32>(0.44, 0.32)) + dot(beads - 0.5, vec2<f32>(0.34, 0.24));
+            let span = length(vec2<f32>(radius, foot * 0.73)) - 0.64 * foamlet;
+            let core = smoothstep(0.12, 0.64, force) * max(shell, 1.0 - smoothstep(0.31, 0.96, span));
+            foam = mix(foam, 0.58 + foamlet * 1.24, core);
+            flecks = mix(flecks, 0.31 + 1.25 * foamlet, core);
+            color = mix(color, body + pale * 0.25, core);
+        }
+        let foam_cover = saturate(foam);
+        let scatter = mix(body * 1.4, pale * (0.70 + 0.33 * flecks), 0.54 + 0.44 * foam_cover);
+        color = mix(color, scatter, foam_cover);
     }
     color += splashes * (light.clouds.sky + light.total * 0.35);
-    // A cascade crosses several short treads. Carry one moving veil
-    // over the entire run instead of painting a shoreline on each tread.
-    let drop = cascade(p, input.normal, input.fluid, distance);
-    let cascade_mix = drop.x;
-    if cascade_mix > 0.0 && !under {
-        let phase = p.y * 1.45 + 0.18 * sin(p.x - p.z) + 4.3 * frame.time;
-        let film = veil(drop.y, phase, 0.44, 1.0 / (1.0 + distance * 0.045));
-        let froth = smoothstep(0.38, 0.93, film);
-        let pale = light.total * vec3<f32>(0.53, 0.70, 0.79);
-        let sheet = body + light.total * vec3<f32>(0.016, 0.062, 0.088);
-        let streak = mix(sheet, pale, 0.055 + select(0.045, 0.31, water_foam) * froth);
-        color = mix(color, streak, cascade_mix * 0.99);
-        alpha = mix(alpha, 0.89, cascade_mix);
+    if run.front > 0.0 {
+        // Grazing light on the meniscus outlines the moving front.
+        let glint = pow(run.front, 3.0) * (0.075 + 0.34 * pow(1.0 - facing, 3.0));
+        color = mix(color, light.total * vec3<f32>(0.73, 0.83, 0.87), glint);
     }
     // A lake holds a rainbow on its surface.
     if lying { color += rainbow_light(input.position, vec3<f32>(0.0, 1.0, 0.0)) * 0.085 * mirror; }
-    return vec4<f32>(fogged(color, input.position), alpha);
+    // The dry bed in the opaque buffer already includes the air path.
+    return vec4<f32>(mix(ground, fogged(color, input.position), run.edge), alpha);
 }
 
 // Looking up from under water: a round window with the whole sky in it, and around it the underside mirrors the deep.

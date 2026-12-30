@@ -328,8 +328,16 @@ def check_fall_grid():
     assert flag == nest + 1, "the flag of fulgurite comes last"
     words = (width // 8) ** 3 * (32 + 8) + flag + 1
     assert sources["buffer"] == 4 * words and clear["dispatch"] == [words, 1, 1], "every collected word is cleared"
+    flow = (PACK / "current_grid.wgsl").read_text()
+    width = int(re.search(r"const FLOW_SIDE: i32 = (\d+)", flow)[1])
+    currents = next(r for r in manifest["resource"] if r["name"] == "currents")
+    assert currents["buffer"] == width**3 * (4 * 8 + 4) * 2, "water grids and arrival clocks must fit"
+    assert currents["keep"] == "world" and min(drawn["dispatch"]) >= width
+    assert "currents" in drawn["writes"] and "currents" in manifest["material"]["reads"]
     assert "surface_cells" in scan["writes"] and "surface_cells" in manifest["material"]["reads"]
     stages = {p["file"]: i for i, p in enumerate(manifest["post"])}
+    compose = manifest["post"][stages["post/compose.wgsl"]]
+    assert "surface_cells" in compose["reads"] and "post/rapids.wgsl" in compose["files"]
     clear = stages["post/fall_clear.wgsl"]
     assert clear < stages["post/lamp_seen.wgsl"] < stages["post/lamp_spread.wgsl"] < stages["post/mist.wgsl"]
     x, y, z = manifest["post"][clear]["dispatch"]

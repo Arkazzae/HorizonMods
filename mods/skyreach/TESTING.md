@@ -671,11 +671,127 @@ the camera or entering the cloud layer restores full updates.
 ### Spray regression
 
 The optional GPU check runs the pack's WGSL against synthetic streams,
-slopes, section boundaries and camera medium changes. It samples a full
-lava animation cycle and crosses the 18–29 block transition.
+slopes, section boundaries and camera medium changes. It checks the
+rounded footprint of a source, both shoulders of a narrow jet just
+above the pool, the landing and bank masks and foam
+transport at 30 and 120 FPS. It crosses a grid boundary, dries the pool,
+checks a stone divider for leaks and samples a full lava animation cycle.
 
 ```sh
 uv run mods/skyreach/shaders/tools/check_fluid_flow.py
+```
+
+For a close view of runoff, use a separate stone platform in the
+disposable test world. In spectator mode, move to the platform first
+and let the water settle before taking the following views.
+
+```mcfunction
+tp @s 70 153 89 180 19
+fill 49 143 53 94 145 94 stone
+setblock 56 146 80 water
+fill 81 155 80 83 155 82 stone
+setblock 82 155 81 water
+```
+
+```sh
+horizon-ctl camera pose 56.5 156 80.5 0 90 --fov 70
+horizon-ctl camera pose 82.5 149 76 0 16 --fov 70
+horizon-ctl camera pose 85.5 148.7 78.5 45 21 --fov 70
+horizon-ctl command 'fill 83 146 77 84 147 78 stone'
+horizon-ctl camera pose 88 155 76 44 55 --fov 70
+```
+
+Look for a continuous shoreline across diagonal block boundaries,
+clear water at the toe and a current that splits around the stone.
+The isolated jet should narrow in mid-air and widen into the foam
+without a bright horizontal cut. Toggle **Foam** with mist still on.
+The fine foam and white bursts should disappear together.
+
+For a cascade, build a second run on the north side of the platform.
+
+```mcfunction
+fill 50 146 55 89 149 66 stone
+fill 50 146 67 89 148 67 andesite
+fill 50 146 68 89 147 68 stone
+fill 50 146 69 89 146 69 andesite
+fill 64 150 61 74 150 65 stone
+fill 65 150 62 73 150 65 water
+fill 65 146 72 66 147 73 stone
+fill 71 146 71 72 148 72 stone
+```
+
+```sh
+horizon-ctl camera pose 78 151 77 133 20 --fov 70
+horizon-ctl camera pose 77.3 149.7 71.8 122 13 --fov 70
+horizon-ctl camera pose 78 152 67.6 90 23 --fov 70
+horizon-ctl camera pose 76 147.45 72.6 127 -5 --fov 70
+```
+
+Follow individual ripples down several steps. They should cross the
+risers without reversing direction. Check the right margin for triangular
+folds and the foot for an abrupt white stripe. Stone in front of the run
+should still hide the water.
+
+For a close view, use `horizon-ctl camera pose 73.8 149.6 72.3 155 18 --fov 70`.
+Look for highlights moving with the folds and a distorted view of the
+riverbed between them. Turn **Foam** off and back on. The reflections
+and refraction should remain visible in both cases. Check again in
+shadow for horizontal bands where the steps show through.
+
+Move from the close view towards `77.3 149.7 71.8 122 13` and watch the
+upper corner against the sky. The highlight should cross the first tread
+without tracing a diagonal triangle. The outer edge should meet the stone
+in a single curve. Look for a second bright outline over the dry steps.
+Check the same corner from below at `74.8 149.4 69.5 142 6`.
+
+To check transmission, replace the treads at x = 67–68 with red terracotta
+and those at x = 70–71 with yellow terracotta, keeping the same heights.
+From the front, both stripes should show through the sheet and bend with
+the ripples. The foreground stone should keep its own outline. Restore
+the stone and andesite before recording the motion check.
+
+In the low view, follow the last strand alongside the stone. Its foam
+should fan out into the pool without a triangular patch or a square
+corner. Face the run head on for a motion check at 30 FPS. Allow the
+camera to settle, then run the check once the export finishes.
+
+```sh
+horizon-ctl camera pose 70.5 152.8 78 180 21 --fov 70
+horizon-ctl export start steps --size 1280x720 --fps 30 --frames 75
+python3 mods/skyreach/shaders/tools/check_waterfall.py --steps exports/steps
+```
+
+The test tracks seven bands between the rocks. All should move downhill
+and slow gradually at the pool. It finds both edges by comparing brightness
+changes over 12 frames with those on each side of the dry steps. Contrast
+in the centre sets the detection threshold in shade. The test measures
+each edge against a local straight line over 16 rows. Repeating teeth at the height of each
+tread should fail even when the centre moves smoothly. Look for an extra
+bright patch one lane in from the left near the last tread, where water
+can also spill sideways. Only the outer edge should roll over.
+
+For a vertical curtain ending on a shelf,
+the GPU test in `check_fluid_flow.py` varies the lowest sampled row over
+the edge of the shelf, then repeats the scan with an adjoining shallow pool.
+
+With **Reflecting** or **Realistic**, replay the initial spread on
+the dry platform in clear weather. Wait for dry stone before exporting
+and for the first 18 frames to finish before placing the source.
+Watch the first two seconds from the fixed camera. The first visible
+drop should grow into one rounded sheet. Check for a single-frame
+cube, isolated triangles and a cross-shaped leading edge.
+
+```sh
+horizon-ctl camera pose 56.5 154.7 76.5 0 64 --fov 70
+horizon-ctl command 'time set 5700'
+horizon-ctl command 'fill 49 146 73 63 146 87 air'
+horizon-ctl export start spread --size 1280x720 --fps 30 --frames 126 --hold
+horizon-ctl export step 18
+horizon-ctl export status
+horizon-ctl command 'setblock 56 146 80 water'
+horizon-ctl export step 108
+horizon-ctl export status
+python3 mods/skyreach/shaders/tools/check_water_spread.py /path/to/exports/spread
 ```
 
 In the game, compare a free fall with a stream against a stepped cliff.
@@ -705,7 +821,8 @@ python3 mods/skyreach/shaders/tools/check_spray.py /path/to/exports/spray
 For the front view, place the camera at `70.5 153 23 0 -5` with a vertical
 field of view of 70. Keep the same pool, time and pack settings. Wait for
 each export to finish before checking it. The script tracks the vertical
-motion of the strands in two bands. They should move faster near the pool.
+motion of the strands in two bands. The lower band sits below the visible
+horizon and above the spray. The strands should move faster near the pool.
 
 ```sh
 horizon-ctl camera pose 70.5 153 23 0 -5 --fov 70

@@ -57,6 +57,7 @@ fn edit(files: &mut Files, path: &str, expected: u64, apply: fn(&str) -> Option<
 
 const SKYREACH_MIST: u64 = 0x8fded8ed5c2f6de0;
 const SKYREACH_STORM_MIST: u64 = 0x8397720e3d4d0b6e;
+const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
 
 pub(crate) fn specialize(
     id: &str,
@@ -73,6 +74,17 @@ pub(crate) fn specialize(
         return 0;
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
+        // The runoff and spray revision shares the meadow pack's common code.
+        ("skyreach", 0xac58008c76ddcbd5)
+            if source(files, "vertex.wgsl", 0x2cd5a66071b4dcd2).is_some() =>
+        {
+            (
+                0x2cd5a66071b4dcd2,
+                SKYREACH_WATER_MIST,
+                None,
+                0x3c09a4545caca6ec,
+            )
+        }
         // The meadow fade finishes before the outer surface tiles change hands.
         ("skyreach", 0xac58008c76ddcbd5) => (
             0x8abdeedbae4aecd7,
@@ -174,7 +186,10 @@ pub(crate) fn specialize(
             }
         }
         count += edit(files, "vertex.wgsl", vertex, weather);
-        let fog = if mist == SKYREACH_MIST || mist == SKYREACH_STORM_MIST {
+        let fog = if matches!(
+            mist,
+            SKYREACH_MIST | SKYREACH_STORM_MIST | SKYREACH_WATER_MIST
+        ) {
             mist_steps
         } else {
             mist_samples

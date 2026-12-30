@@ -53,21 +53,47 @@ fn liquid_source(at: vec2<u32>, measured: u32, fluid: u32) -> u32 {
 // A cap narrows the silhouette. It needs clearance on every exposed
 // side, including behind a one-block-wide stream against a cliff.
 fn row_cap(cell: vec3<i32>, fluid: u32) -> u32 {
-    if block_at(cell).fluid != fluid { return 0u; }
+    // Distinguish a missing row from a row joined to a bank.
+    if block_at(cell).fluid != fluid { return 1u; }
     let x = vec3<i32>(1, 0, 0);
     let z = vec3<i32>(0, 0, 1);
     let east = block_at(cell + x);
     let west = block_at(cell - x);
-    if east.fluid == fluid && west.fluid == fluid { return 0u; }
     let south = block_at(cell + z);
     let north = block_at(cell - z);
-    if north.fluid == fluid && south.fluid == fluid { return 0u; }
-    let join_x = east.fluid == fluid || west.fluid == fluid;
-    let join_z = south.fluid == fluid || north.fluid == fluid;
-    if (east.filled && east.fluid != fluid) || (west.filled && west.fluid != fluid)
-        || (north.filled && north.fluid != fluid) || (south.filled && south.fluid != fluid) { return 0u; }
-    return TURN_CAP | select(0u, TURN_JOIN_X, join_x) | select(0u, TURN_JOIN_Z, join_z)
-        | select(0u, TURN_WEST, west.fluid == fluid) | select(0u, TURN_NORTH, north.fluid == fluid);
+    let joined = vec4<u32>(east.fluid, west.fluid, south.fluid, north.fluid) == vec4<u32>(fluid);
+    let filled = vec4<bool>(east.filled, west.filled, south.filled, north.filled);
+    if all(joined.xy) || all(joined.zw) || any(filled & !joined) { return 0u; }
+    return TURN_CAP | select(0u, TURN_JOIN_X, any(joined.xy)) | select(0u, TURN_JOIN_Z, any(joined.zw))
+        | select(0u, TURN_WEST, joined.y) | select(0u, TURN_NORTH, joined.w);
+}
+
+// A clipped corner can hide the last sample on one face on alternate
+// frames. Both faces need the same anchor. Where the sheet hits a shelf,
+// use the actual top of the rock, independent of the screen sample phase.
+fn shelf_foot(at: vec2<u32>, measured: u32) -> u32 {
+    if block_grid.w == 0.0 { return measured; }
+    let xz = column_offset(at);
+    let y = f32(measured / 8u) - 4096.0;
+    let here = block_cell(vec3<f32>(xz.x, y + 0.5 - frame.camera_position.y, xz.y));
+    let up = vec3<i32>(0, 1, 0);
+    for (var i = 0; i < 2; i++) {
+        let cell = here - i * up;
+        if block_at(cell).fluid != BLOCK_FLUID_WATER { break; }
+        let bed = block_at(cell - up);
+        if bed.fluid != BLOCK_FLUID_NONE || !bed.filled { continue; }
+        // A pool on a shallow bed must still meet the surface of the
+        // adjoining water, even if the floor is less than a block away.
+        for (var j = 0u; j < 4u; j++) {
+            let axis = select(vec3<i32>(1,0,0), vec3<i32>(0,0,1), j >= 2u);
+            let side = cell + select(axis, -axis, (j & 1u) != 0u);
+            if block_at(side).fluid == BLOCK_FLUID_WATER && block_at(side + up).fluid != BLOCK_FLUID_WATER {
+                return measured;
+            }
+        }
+        return (measured / 8u - u32(i)) * 8u;
+    }
+    return measured;
 }
 
 // Lip and foot are extrema of a sparse screen scan. They can span
@@ -79,13 +105,33 @@ fn stream_cap(at: vec2<u32>, lip: u32, foot: u32, fluid: u32) -> u32 {
     let first = (foot + 7u) / 8u;
     let bottom = f32(first) - 4096.0;
     let base = block_cell(vec3<f32>(xz.x, bottom + 0.5 - frame.camera_position.y, xz.y));
-    let cap = row_cap(base, fluid);
-    if cap == 0u { return 0u; }
-    // Exclude the last partial row at the lip where the stream opens out.
-    for (var y = 1u; y < lip / 8u - first; y++) {
-        if row_cap(base + vec3<i32>(0, i32(y), 0), fluid) != cap { return 0u; }
+    // A projecting rock or the shelf supporting a source should only
+    // square off the part touching it. Keep the longest continuous span
+    // with the same neighbours. A hole still disqualifies the column.
+    let rows = lip / 8u - first;
+    var longest = 0u;
+    var span = 0u;
+    var last = 0u;
+    var cap = 0u;
+    var end = 0u;
+    for (var y = 0u; y < 64u; y++) {
+        if y >= rows { break; }
+        let cell = base + vec3<i32>(0, i32(y), 0);
+        let tag = row_cap(cell, fluid);
+        if tag == 1u { return 0u; }
+        span = select(1u, span + 1u, tag == last);
+        last = tag;
+        if tag != 0u && span > longest {
+            longest = span;
+            end = y + 1u;
+            cap = tag;
+        }
     }
-    return cap;
+    if longest != rows && (fluid == BLOCK_FLUID_LAVA || longest < 3u) { return 0u; }
+    let lo = end - longest;
+    let hi = rows - end;
+    if lo >= 32u || hi >= 16u { return 0u; }
+    return cap | (lo << 23u) | (hi << 28u);
 }
 
 fn spread_drop(at: vec2<u32>) {
@@ -98,7 +144,10 @@ fn spread_drop(at: vec2<u32>) {
 
     let sample = atomicLoad(&lamp_seen[cell + FALL_AREA]);
     let bottom = 65535u - (sample >> 16u);
+    var isolated = false;
     if top > bottom + 3u { top = liquid_source(at, top, BLOCK_FLUID_WATER); }
+    var anchor = bottom;
+    if top > bottom + 16u { anchor = shelf_foot(at, bottom); }
     for (var axis = 0u; axis < 2u; axis++) {
         let index = select(TURN_GRID, TURN_Z, axis == 1u) + column;
         let tag = atomicLoad(&lamp_seen[index]);
@@ -112,12 +161,23 @@ fn spread_drop(at: vec2<u32>) {
         } else if fluid == BLOCK_FLUID_LAVA && lip > 65535u - (base >> 2u) + 3u {
             lip = liquid_source(at, lip, fluid);
         }
-        let cap = stream_cap(at, lip, 65535u - (base >> 2u), fluid);
+        var foot = 65535u - (base >> 2u);
+        if fluid == BLOCK_FLUID_WATER && top > bottom + 16u {
+            foot = anchor;
+            atomicStore(&lamp_seen[index + FALL_AREA], ((65535u - foot) << 2u) | (base & 3u));
+        }
+        let cap = stream_cap(at, lip, foot, fluid);
+        if fluid == BLOCK_FLUID_WATER && (cap & (TURN_CAP | TURN_JOIN_X | TURN_JOIN_Z)) == TURN_CAP {
+            isolated = ((cap >> 23u) & 31u) == 0u;
+        }
         atomicStore(&lamp_seen[index], (lip << 2u) | (tag & 3u) | cap);
     }
     if top == 0u && remaining == 0u { return; }
     var pool = 65535u;
     if top >= bottom + 16u { pool = pool_height(at, bottom); }
+    // On sloping ground the lowest sample in the neighbourhood may
+    // lie well below the actual junction. Launch the splash at the jet.
+    if isolated && pool < bottom { pool = max(pool, bottom - 1u); }
     let last = unpack2x16float(atomicLoad(&lamp_seen[history + FALL_AREA]));
     let nearby = length(frame.camera_motion) < 4.0 && frame.eye_in == 0u;
     var foot = fall_foot(state);
@@ -172,7 +232,9 @@ fn spread_drop(at: vec2<u32>) {
             let offset = u32(span - x) + 16u * u32(span - z);
             // A slightly taller sample must not steal a neighbour's impact.
             let priority = (64u - u32(r2)) * 256u + u32(min(height, 14.0));
-            atomicMax(&lamp_seen[FALL_GRID + 2u * FALL_AREA + index], priority * 256u + offset);
+            // Bit 12 is above the four-bit height tie breaker.
+            let point = select(0u, 4096u, isolated);
+            atomicMax(&lamp_seen[FALL_GRID + 2u * FALL_AREA + index], priority * 256u + offset + point);
         }
     }
 }

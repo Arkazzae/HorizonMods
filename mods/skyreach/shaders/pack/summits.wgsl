@@ -1,9 +1,8 @@
-// Clouds in front of land that reaches up to them. cloud_view.wgsl works the clouds out before the world draws, so its
-// picture can only lie behind the land. For a summit in the clouds the ray walks once more, and only as far as the rock.
-// It does so where the rock gets its colour, so flakes stay in front. Needs what clouds.wgsl needs.
+// Only march to the summit. The full column in cloud_view includes
+// clouds behind it. Compose this before the nearby flakes in the lens pass.
 
 // Whether a point, relative to the camera, lies so high that clouds can be around it. While it snows around a camera up
-// there, all land counts: compose.wgsl would lay the clouds over the flakes.
+// there, trace to the land below too so distant snowfall is attenuated at its own depth.
 fn among_clouds(position: vec3<f32>) -> bool {
     let foot = climate[C_CLOUDS].x;
     let eye = frame.camera_position.y;
@@ -14,7 +13,7 @@ fn among_clouds(position: vec3<f32>) -> bool {
 // fog hides all there is.
 fn clouds_before(position: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
     let calm = 1.0 - climate[C_WEATHER].y;
-    if !among_clouds(position) || cloud_quality == 0u || climate[C_TOP].w <= 0.01 || calm <= 0.0 || frame.eye_in == 1u {
+    if climate[C_TOP].w <= 0.01 || calm <= 0.0 || frame.eye_in == 1u {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
     // Plain noise: the ordered one leaves stripes in clouds.

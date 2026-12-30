@@ -31,9 +31,23 @@ fn air_at(uv: vec2<f32>, depth: f32) -> Air {
 }
 
 fn post(input: PostInput) -> vec4<f32> {
-    var color = input.color.rgb;
+    var color = rapid_surface(input, input.color.rgb);
     let seen = mirror(input.uv, input.depth, input.pixel);
     color = mix(color, seen.rgb, seen.a);
+    // March only to the nearest visible surface. Sky pixels and the
+    // foreground precipitation drawn after composition need no second pass.
+    if input.depth > 0.0 && climate[C_TOP].w > 0.0 && cloud_quality > 0u {
+        let uv = input.uv - frame.jitter * vec2<f32>(0.5, -0.5);
+        let point = view_position(uv, input.depth);
+        if among_clouds(point) {
+            let over = clouds_before(point, input.pixel);
+            color = color * over.a + over.rgb;
+        } else if frame.camera_position.y > climate[C_CLOUDS].x - HANGS {
+            // Looking down from the cloud layer, the whole column is in view.
+            let over = textureSampleLevel(cloud_view, linear_sampler, input.uv, 0.0);
+            color = color * over.a + over.rgb;
+        }
+    }
     if mist_quality > 0u || nooks {
         let air = air_at(input.uv, input.depth);
         if nooks && input.depth > 0.0 {
@@ -46,14 +60,6 @@ fn post(input: PostInput) -> vec4<f32> {
             color *= pow(vec3<f32>(mix(1.0, air.nook, contact)), vec3<f32>(1.0, 0.96, 0.86));
         }
         if mist_quality > 0u { color = color * air.mist.a + air.mist.rgb; }
-    }
-
-    if input.depth > 0.0 && frame.camera_position.y > climate[C_CLOUDS].x - HANGS && climate[C_TOP].w > 0.0
-        && !among_clouds(horizon_view_direction(input.uv) * length(view_position(input.uv, input.depth))) {
-        // From up in the clouds they lie in front of the land below. Behind it the sky stage draws them. What stands among
-        // them has its share already, see summits.wgsl.
-        let over = textureSampleLevel(cloud_view, linear_sampler, input.uv, 0.0);
-        color = color * over.a + over.rgb;
     }
 
     if climate[C_BOLT].z > 0.0 && (climate[C_BOLT].x == 0.0 || replaced_strike()) {

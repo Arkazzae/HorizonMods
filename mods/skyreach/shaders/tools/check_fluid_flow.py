@@ -7,6 +7,7 @@
 from math import isfinite
 from pathlib import Path
 import re
+import tomllib
 
 from wgpu.utils.compute import compute_with_buffers
 
@@ -32,10 +33,14 @@ var<private> fluid: u32;
 var<private> scene: u32;
 const block_grid = vec4<f32>(0.0, 0.0, 0.0, 1.0);
 const BLOCK_FLUID_NONE = 0u;
+const BLOCK_FLUID_WATER = 1u;
 const BLOCK_FLUID_LAVA = 2u;
 fn lamp_entry(index: u32) -> u32 {
     let tag = select(0u, 2u, fluid == BLOCK_FLUID_LAVA);
-    if index == TURN_Z { return (32832u << 2u) | tag | TURN_CAP | TURN_JOIN_X; }
+    if index == TURN_Z {
+        if scene == 12u { return (32832u << 2u) | tag | TURN_CAP; }
+        return (32832u << 2u) | tag | TURN_CAP | select(TURN_JOIN_X, TURN_JOIN_Z, scene == 11u);
+    }
     if index == TURN_Z + FALL_AREA { return (32767u << 2u) | tag; }
     return 0u;
 }
@@ -43,6 +48,42 @@ fn block_cell(pos: vec3<f32>) -> vec3<i32> {
     return vec3<i32>(floor(pos + frame.camera_position));
 }
 fn block_at(p: vec3<i32>) -> GridBlock {
+    if scene == 15u || scene == 16u {
+        // A curtain ends on rock at y=0. In scene 16 a shallow pool
+        // also abuts the front and sets the visible waterline.
+        if p.x <= 0 && p.z == 0 && p.y >= 0 { return GridBlock(0u, 1u, 8u, true); }
+        if scene == 16u && p.z == -1 && p.y == 0 { return GridBlock(0u, 1u, 6u, true); }
+        return GridBlock(0u, 0u, 0u, p.y < 0);
+    }
+    if scene == 14u {
+        // The last lane of a tall sheet fed from the south. The east
+        // and north faces are in air and the west face joins the sheet.
+        if p.y <= 0 && p.x <= 0 && p.z >= 0 { return GridBlock(0u, 1u, 7u, true); }
+        return GridBlock();
+    }
+    if scene == 13u || scene == 17u {
+        // Two steps down +Z, then a pool with a side outlet in +X.
+        // In the wide version the -X side joins another wet lane.
+        let lane = p.x == 0 || (scene == 17u && p.x < 0);
+        if lane && abs(p.z) <= 1 && p.y >= -p.z && p.y <= 1 - p.z {
+            return GridBlock(0u, 1u, 7u, true);
+        }
+        if all(p == vec3<i32>(1, 0, 0)) { return GridBlock(0u, 1u, 7u, true); }
+        return GridBlock(0u, 0u, 0u, p.y < 0);
+    }
+    if scene == 10u {
+        if p.y != 0 || p.z == 1 { return GridBlock(0u, 0u, 0u, p.y <= 0); }
+        return GridBlock(0u, 1u, 2u, true);
+    }
+    if scene == 9u {
+        if p.x == -1 && p.z == 0 && p.y >= 0 && p.y <= 9 { return GridBlock(0u, 1u, 8u, true); }
+        return GridBlock(0u, 0u, 0u, p.y < 0 || p.z == 1);
+    }
+    if scene == 8u {
+        let level = 8 - abs(p.x) - abs(p.z);
+        if p.y == 0 && level > 0 { return GridBlock(0u, 1u, u32(level), true); }
+        return GridBlock(0u, 0u, 0u, p.y < 0);
+    }
     if scene == 7u {
         if p.y == -p.x { return GridBlock(0u, fluid, 7u, true); }
         return GridBlock(0u, 0u, 0u, p.y < -p.x);
@@ -68,13 +109,20 @@ fn block_at(p: vec3<i32>) -> GridBlock {
 fn surface_data(at: vec3<f32>) -> u32 {
     let pos = vec3<i32>(at);
     let b = block_at(pos);
-    if b.fluid == 0u { return 0u; }
-    return (liquid_grade(pos, b) << 20u) | stepped(pos, b.fluid);
+    if b.fluid == 0u { return select(0u, 0x80000u, b.filled); }
+    let high = liquid_grade(pos, b) << 20u;
+    if b.fluid == BLOCK_FLUID_WATER { return high | water_bed(pos, b.fluid_level); }
+    return high | stepped(pos, b.fluid);
 }
 @group(0) @binding(0) var<storage, read_write> results: array<vec4<f32>>;
 """
 
 TEST = """
+fn depth(at: vec2<f32>) -> f32 {
+    let cell = vec3<f32>(floor(at.x), 0.0, floor(at.y));
+    return wet_depth(cell, fract(at));
+}
+
 fn pool(p: vec3<f32>, distance: f32) -> vec3<f32> {
     let s = fluid_slope(p, fluid, distance);
     let grade = normalize(vec3<f32>(s.x, 1.0, s.y));
@@ -92,7 +140,14 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     var errors = select(0u, 1u, any(wall != top) || any(wall != joint));
     for (scene = 0u; scene < 5u; scene++) {
         let cap = stream_cap(vec2<u32>(0u), 32832u, 32768u, fluid);
-        if (cap != 0u) != (scene == 0u) { errors |= 2u << scene; }
+        var expected = select(0u, TURN_CAP, scene == 0u);
+        if fluid == BLOCK_FLUID_WATER {
+            // A single support at row 1 leaves six free rows above it.
+            // A widening at row 5 keeps the bottom five free.
+            if scene == 2u { expected = TURN_CAP | (2u << 23u); }
+            if scene == 3u { expected = TURN_CAP | (3u << 28u); }
+        }
+        if cap != expected { errors |= 2u << scene; }
     }
     frame.eye_in = i % 2u;
     frame.in_water = 1.0 - f32(frame.eye_in);
@@ -113,6 +168,78 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     frame.camera_position = edge + 9.0 * vec3<f32>(cos(angle), -0.5, -sin(angle));
     let turn = liquid_turn(edge, vec3<f32>(0., 0., -1.), 10.0, fluid == BLOCK_FLUID_LAVA);
     if turn.cut || turn.height != 8.0 { errors |= 256u; }
+    scene = 11u;
+    frame.camera_position = edge + vec3<f32>(0.0, 0.0, -9.0);
+    let end = liquid_turn(edge, vec3<f32>(0., 0., -1.), 9.0, fluid == BLOCK_FLUID_LAVA);
+    if end.cut || end.height != 8.0 { errors |= 524288u; }
+    // A single column must keep its round neck right down to the
+    // impact. Check both shoulders as the falling water oscillates.
+    if fluid == BLOCK_FLUID_WATER {
+        scene = 12u;
+        frame.camera_position = vec3<f32>(0.50, 0.44, -6.0);
+        let front = vec3<f32>(0.0, 0.0, -1.0);
+        let x = select(0.96, 0.04, (i & 2u) != 0u);
+        let outside = liquid_turn(vec3<f32>(x, 0.44, 0.0), front, 6.0, false);
+        let core = liquid_turn(vec3<f32>(0.54, 0.44, 0.0), front, 6.0, false);
+        if !outside.cut || core.cut || core.jet < 0.99 { errors |= 1048576u; }
+        // Looking down the diagonal, the ray at the extreme right
+        // exits the column almost immediately, above the waterline.
+        frame.camera_position = vec3<f32>(-5.0, 2.4, -5.0);
+        let corner = liquid_turn(vec3<f32>(0.97, 0.20, 0.0), front, 8.0, false);
+        if !corner.cut { errors |= 2097152u; }
+        scene = 13u;
+        let a = vec3<f32>(0.0, 1.0, 0.0);
+        let b = vec3<f32>(0.0, 0.0, 1.0);
+        let c = vec3<f32>(1.0, 0.0, 0.0);
+        let upper = rapid_at(a, surface_data(a));
+        let pool_step = rapid_at(b, surface_data(b));
+        let side = rapid_at(c, surface_data(c));
+        let hit = vec3<f32>(0.5, 1.0, 1.08);
+        if !upper.upper || upper.through || pool_step.upper || !side.sideways
+            || length(jump_offset(hit, a, upper)) > 0.001
+            || length(jump_offset(hit, b, pool_step)) > 0.001 { errors |= 4194304u; }
+        // A ray starting on either triangle must find the same point
+        // on the rounded inlet, including both ends of the parabola.
+        let s = -0.5 + 1.75 * f32((i / 2u) % 1025u) / 1024.0;
+        let u = clamp(s + 0.25, 0.0, 1.16);
+        let height = -0.03 - u * u / 2.32 - max(0.0, s - 0.91);
+        let t = select(-0.26, 0.33, (i & 2u) != 0u);
+        let ray = vec2<f32>(0.8, 0.6);
+        let q = vec2<f32>(s, height) - t * ray;
+        let shift = crest_offset(q.x, q.y, ray.x, ray.y);
+        if !(abs(shift - t) < 0.0001) { errors |= 268435456u; }
+        scene = 17u;
+        // The extra discharge to the east must not create another
+        // curved edge on the west, in the middle of unbroken water.
+        let lip = (surface_data(a) >> 8u) & 15u;
+        let inside = (surface_data(a - vec3<f32>(1, 0, 0)) >> 8u) & 15u;
+        if lip != 9u || inside != 8u { errors |= 134217728u; }
+        scene = 14u;
+        let tip = water_bed(vec3<i32>(0), 7u);
+        let middle = water_bed(vec3<i32>(-1, 0, 0), 7u);
+        if tip != 0x9007u || middle != 0x8007u
+            || !free_lip(tip | 0x40000000u) || free_lip(middle | 0x40000000u) {
+            errors |= 8388608u;
+        }
+        // Move the lowest visible sample over a whole row boundary.
+        // A change of projection must not switch which rows are cut.
+        scene = 15u;
+        let scan = 32768u + (i / 2u) % 16u;
+        let anchor = shelf_foot(vec2<u32>(0), scan);
+        let attached = stream_cap(vec2<u32>(0), 32832u, anchor, fluid);
+        if anchor != 32768u || attached != (TURN_CAP | TURN_JOIN_X | TURN_WEST) {
+            errors |= 16777216u;
+        }
+        scene = 16u;
+        if shelf_foot(vec2<u32>(0), scan) != scan { errors |= 33554432u; }
+        // The middle of a broad fall must retain both shoulders.
+        scene = 0u;
+        frame.camera_position = vec3<f32>(0.50, 4.0, -6.0);
+        let shoulder = liquid_turn(vec3<f32>(0.16, 4.0, 0.0), front, 6.0, false);
+        let rim = liquid_turn(vec3<f32>(0.004, 4.0, 0.0), front, 6.0, false);
+        if shoulder.cut || !rim.cut { errors |= 67108864u; }
+    }
+    scene = 5u;
     let d = vec3<f32>(0.00001, 0.0, 0.0);
     let spatial = abs(pool(p + d, distance) - pool(p - d, distance));
     frame.time = f32(i % 3u) * 0.5 / 0.13 - 0.00001;
@@ -125,26 +252,161 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     scene = 7u;
     let ledge = vec3<f32>(1.0, 0.4, 0.5);
     let forward = vec3<f32>(1.0, 0.0, 0.0);
-    if any(cascade(ledge, forward, fluid, 5.0) != vec2<f32>(1.0, ledge.z))
-        || cascade(ledge, -forward, fluid, 5.0).x != 1.0
-        || cascade(ledge - forward * 0.1, vec3<f32>(0.0, 1.0, 0.0), fluid, 5.0).x != 1.0
-        || cascade(ledge, forward, 3u - fluid, 5.0).x != 0.0 { errors |= 1024u; }
-    scene = 5u;
-    if cascade(ledge, forward, fluid, 5.0).x != 0.0 { errors |= 2048u; }
+    if fluid == BLOCK_FLUID_LAVA {
+        if any(cascade(ledge, forward, fluid, 5.0) != vec2<f32>(1.0, ledge.z))
+            || cascade(ledge, -forward, fluid, 5.0).x != 1.0
+            || cascade(ledge - forward * 0.1, vec3<f32>(0.0, 1.0, 0.0), fluid, 5.0).x != 1.0
+            || cascade(ledge, forward, 3u - fluid, 5.0).x != 0.0 { errors |= 1024u; }
+        scene = 5u;
+        if cascade(ledge, forward, fluid, 5.0).x != 0.0 { errors |= 2048u; }
+    } else {
+        let tread = water_bed(vec3<i32>(0), 7u);
+        if (tread & 0xfff00u) != 0x12200u { errors |= 4096u; }
+        scene = 8u;
+        // The fluid contour crosses the sample centreline and diagonal
+        // at similar distances even though the game fills a diamond.
+        let angle = f32(i) * 0.031;
+        let radial = vec2<f32>(cos(angle), sin(angle));
+        if depth(0.5 + radial * 4.45) < 1.3 || depth(0.5 + radial * 5.55) > 0.88 { errors |= 8192u; }
+        let edge = vec2<f32>(5.0, f32(i % 499u) / 499.0);
+        if abs(depth(edge - d.xz) - depth(edge + d.xz)) > 0.001 { errors |= 16384u; }
+        scene = 9u;
+        // A nine-block fall to the west, a stone bank to the south
+        // and open ground on the two remaining sides.
+        if water_bed(vec3<i32>(0), 4u) != 0x92944u { errors |= 32768u; }
+        // Between a bank and three wet cells no face sees dry land.
+        // The contour can still cross the common corner of these cells.
+        scene = 10u;
+        let coast = water_bed(vec3<i32>(0), 2u);
+        if (coast & 0xfffu) != 0x4au { errors |= 65536u; }
+        // All four sides of a free source may round over. A single
+        // stone support must keep the rim sealed against that block.
+        scene = 0u;
+        if water_bed(vec3<i32>(0), 8u) != 0xf008u { errors |= 131072u; }
+        scene = 1u;
+        if water_bed(vec3<i32>(0), 8u) != 0x48u { errors |= 262144u; }
+    }
     results[i] = vec4<f32>(max(spatial, temporal), f32(errors));
 }
 """
 
 
+# A workgroup covers a pool and a stone divider. Run the actual packed
+# update, including camera rebasing and clearing dry cells, at two rates.
+CURRENT_TEST = """
+struct Frame {
+    camera_position: vec3<f32>, camera_motion: vec3<f32>, frame_index: u32, delta_time: f32, time: f32,
+}
+var<private> frame: Frame;
+var<private> surface_cells: array<u32, 1>;
+fn surface_index(cell: vec3<i32>) -> u32 { return 0u; }
+@group(0) @binding(0) var<storage, read_write> samples: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read_write> currents: array<u32>;
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(local_invocation_id) id: vec3<u32>) {
+    let i = id.x + 8u * id.y;
+    let rate = RATEu;
+    let flat = ((1u << 10u | 9u << 5u | 9u) << 20u) | 8u;
+    // Feed the pool on the west, stop the jet with a long north-south
+    // wall and leave still water behind it on the east.
+    let cell = vec3<i32>(i32(id.x) + 24, 24, i32(id.y) + 24);
+    let at = cell * vec3<i32>(2, 1, 2);
+    frame.delta_time = 1.0 / f32(rate);
+    frame.camera_position = vec3<f32>(7.99, 0.0, 0.0);
+    for (var k = 0u; k < 3u * rate; k++) {
+        frame.frame_index = k;
+        frame.time = f32(k) * frame.delta_time;
+        surface_cells[0] = flat;
+        if id.x == 0u { surface_cells[0] |= 2u << 12u | 15u << 16u; }
+        if id.x == 3u { surface_cells[0] |= 16u; }
+        if id.x == 4u { surface_cells[0] = 0u; }
+        if id.x == 5u { surface_cells[0] |= 32u; }
+        advance_water(cell);
+        storageBarrier();
+    }
+    let before = current_at(at, frame.frame_index & 1u);
+    samples[i] = before;
+    frame.camera_position.x += 0.02;
+    frame.camera_motion.x = 0.02;
+    frame.frame_index++;
+    frame.delta_time = 0.0;
+    let moved = cell - vec3<i32>(8, 0, 0);
+    advance_water(moved);
+    storageBarrier();
+    let q = at - vec3<i32>(16, 0, 0);
+    samples[i + 64u] = abs(current_at(q, frame.frame_index & 1u) - before);
+    surface_cells[0] = 0u;
+    frame.frame_index++;
+    advance_water(moved);
+    storageBarrier();
+    samples[i + 128u] = current_at(q, frame.frame_index & 1u);
+
+    // Let a source fill a ring every other step. Pause at ring six so
+    // the three-cell forecast reaches its limit on bare ground. A stone
+    // column at x=4 separates an unconnected stream from the source.
+    let shore = cell + vec3<i32>(0, 3, 0);
+    frame.camera_motion = vec3<f32>(0.0);
+    for (var k = 0u; k < 17u; k++) {
+        let next = k & 1u;
+        var word = 0u;
+        if id.x < 4u && id.x + id.y <= min(6u, k / 2u) { word = (flat & ~15u) | 7u; }
+        if i == 0u { word = flat | 0xf00u; }
+        if id.x == 5u { word = (flat & ~15u) | 5u; }
+        let clock = flood_clock(word, shore, 1u - next, 0.03125, word == 0u && id.x < 4u);
+        currents[wet_index(shore, next)] = clock;
+        storageBarrier();
+    }
+    let clock = wet_clock(shore, 0u);
+    samples[i + 192u] = vec4<f32>(vec2<f32>(source_delta(clock)), f32(clock & 65535u),
+                                  f32((clock >> 24u) + flood_clock(0u, shore, 0u, 0.0, false)));
+}
+"""
+
+
+def check_currents():
+    manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
+    size = next(r["buffer"] for r in manifest["resource"] if r["name"] == "currents")
+    shader = "\n".join([(PACK / f"{name}.wgsl").read_text() for name in ("current_grid", "currents")])
+    rates = []
+    for rate in (30, 120):
+        kernel = shader + CURRENT_TEST.replace("RATEu", f"{rate}u")
+        result = compute_with_buffers({}, {0: (4 * 64 * 4, "f"), 1: size}, kernel, n=1)
+        data = list(result[0])
+        assert all(map(isfinite, data)), "non-finite current"
+        assert not any(data[256:768]), "history shifted on a grid crossing or survived in a dry cell"
+        clocks = data[768:]
+        for i in range(64):
+            x, z = i % 8, i // 8
+            dx, dz, age, dry = clocks[4 * i:4 * i + 4]
+            if x < 4 and x + z <= 9:
+                assert (dx, dz, age) == (-x, -z, 17 * 128), "source jumped across a moving front"
+                assert dry == max(0, x + z - 6), "wrong distance to the water"
+            else:
+                assert age == int(x == 5) and dry == 0, "clock leaked across a wall or past the forecast"
+        row = data[128:160]
+        assert row[0] > 0.5 and row[3] > 0.45, "no momentum or foam below the inlet"
+        assert row[4] > 0.05 and 0.01 < row[7] < row[3], "foam should travel and disperse"
+        assert not any(row[16:]), "a wall leaked into the still pool"
+        rates.append(row)
+    error = max(abs(a - b) for a, b in zip(*rates))
+    print(f"Maximum difference in currents at 30 and 120 fps {error:.5f}")
+    assert error < 0.09, "excessive frame rate dependence"
+
+
 def main():
+    check_currents()
     climate = (PACK / "climate.wgsl").read_text()
     turns = (PACK / "fall_field.wgsl").read_text()
     shader = "\n".join([
         FIXTURE, (PACK / "fall_grid.wgsl").read_text(),
         functions("common", "hash33"), functions("vertex", "fluid_corner"),
-        functions("lamps_collect", "liquid_height", "stepped", "liquid_grade", "lava_surface"),
+        functions("lamps_collect", "liquid_height", "stepped", "liquid_grade", "lava_surface",
+                  "stream_reach", "water_bed"),
+        functions("surface_grid", "Rapid", "rapid_at"), functions("post/rapids", "jump_offset", "crest_offset"),
+        functions("water_flow", "bed_weights", "wet_depth", "free_lip"),
         re.sub(r"lamp_seen\[([^\]]+)\]", r"lamp_entry(\1)", turns),
-        functions("post/lamp_spread", "column_offset", "row_cap", "stream_cap"),
+        functions("post/lamp_spread", "column_offset", "row_cap", "shelf_foot", "stream_cap"),
         functions("material", "fluid_slope", "cascade", "lava_noise", "lava_ridge", "Lava", "lava_skin"),
         TEST.replace("WET", re.search(r"let wet = [^;]+;", climate)[0]),
     ])

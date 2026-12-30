@@ -67,6 +67,16 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         // Only use position so shared vertices agree across section borders.
         let away = length(position);
         let free = 1.0 - smoothstep(0.008, 0.042, abs(fract(p.y) - 0.889));
+        // Flatten the toes of running water onto the bed. The level
+        // belongs to the welded corner, including on the vertical face.
+        let level = fract(p.y);
+        if level > 0.005 && level < 0.80 && away < 32.0 {
+            let shallow = 1.0 - smoothstep(0.07, 0.42, level);
+            let hurry = sin(4.2 * p.y + frame.time * 2.7 + 0.36 * sin(p.x + p.z));
+            let motion = 0.035 * hurry * wave_height * smoothstep(0.07, 0.38, level);
+            let weight = (1.0 - smoothstep(23.0, 32.0, away)) * (1.0 - smoothstep(0.67, 0.80, level));
+            return position + vec3<f32>(0.0, (motion - 0.48 * level * shallow) * weight, 0.0);
+        }
         if free == 0.0 || away > 120.0 || wave_height == 0.0 { return position; }
         let rise = water_rise(p.xz, h, abs(p.y - SEA_LEVEL) < 0.25);
         return position + vec3<f32>(0.0, rise * free * smoothstep(120.0, 70.0, away), 0.0);

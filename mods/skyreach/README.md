@@ -229,13 +229,26 @@ Sand and red sand darken near water and in exposed rain.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
   bank and deeper basins absorb more light.
-- With **Reflecting** or **Realistic**, water accelerates over the lip and
-  breaks into foamy strands as it falls. If the lip is out of view, the
-  shader checks up to 32 blocks above the visible water to find it.
-  Taller drops send stronger waves across the pool.
-  Turn on foam to see it ride the crests. Enable mist to see spray rise into
-  the wind. Spray starts where a visible sheet meets a nearby pool. It
-  fades out of view when the camera loses sight of the impact.
+- From **Clear** up, shallow water spreads over stone with a moving,
+  rounded edge. A thin film darkens the bed. The shader follows changes
+  in the water level across neighbouring blocks and keeps the water
+  against solid banks. This detail fades between 22 and 30 blocks.
+- With **Reflecting** or **Realistic**, a falling stream narrows as it
+  accelerates. If the lip is out of view, the shader looks up to 32 blocks
+  above the visible water to find it. Near the player a shallow-water
+  simulation carries ripples and foam away from the impact, around rocks
+  and down steps. It samples each exposed block at four points. Between
+  18 and 23 blocks the current blends into the slope of the game surface.
+- Down a flight of steps the current follows one sloping surface.
+  Two sets of waves move through the falling water at different speeds.
+  The same folds bend the image of the bed, catch sunlight and gather
+  air. The sides curl over the rock, and foam gathers where the current
+  slows at the foot.
+  The curl and wet streaks on adjacent stone fade from 17 to 23 blocks.
+- **Foam** shows air caught in the falling sheet, the pool and breaking
+  waves. The bubbles travel with the current and dissipate downstream.
+  Enable mist to see spray drift with the wind. It fades when the camera
+  loses sight of the impact.
 - **Lava** forms slow folds on a drop and a darker crust over pools.
   At the base of a fall, hot folds spread across the pool before a
   darker crust forms. Thin flows on stone taper into rounded tips.
@@ -250,7 +263,9 @@ the same curve. The shader keeps the corner square where the block grid
 detects a solid bank. Streams widen as they leave a ledge and reach the
 pool. With **Moving with sunbeams**, high waterfalls also throw small
 drops above the foam. The outline returns to the original mesh between
-22 and 36 blocks away. Shadows still follow the block mesh.
+22 and 36 blocks away. Shadows and collisions still follow the block
+mesh. The visible spray and curls can extend past its edges.
+Minecraft controls which blocks fill and drain.
 
 ## Build on Linux
 
