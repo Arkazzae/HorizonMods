@@ -4,6 +4,10 @@ Leave directions at a fork, draw on the ceiling of a cave and set up camp
 with a temporary respawn point. Trailbound adds 47 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
+Collect leather to discover packs in the crafting table's recipe book.
+White wool unlocks sleeping bags and quilts. Turn off the craftable-only
+filter to see what else each recipe needs.
+
 ![A caver's backpack and lantern beneath a chalk map, with a campfire beside the trail](../../docs/trailbound-skyreach.webp)
 
 *Captured with [Skyreach](../skyreach) at a mountain campsite.*

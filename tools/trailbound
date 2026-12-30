@@ -10,6 +10,7 @@ case ${1:-pack} in
 esac
 python3 design/build.py
 node ../../shared/achievements/write.mjs trailbound
+python3 design/discover.py
 cd mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/trailbound.hmod
