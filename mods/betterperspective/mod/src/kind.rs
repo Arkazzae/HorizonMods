@@ -34,8 +34,10 @@ pub enum Kind {
     Shield,
     Spyglass,
     Brush,
-    /// Gripped by the side pocket of an upright bag.
+    /// Hangs below the fist from the top strap.
     Backpack,
+    Bedroll,
+    Mushroom,
     /// Also saddles and whatever else is too large for a fist.
     Block,
     Thing,
@@ -64,6 +66,11 @@ fn named(id: &str) -> Kind {
         "sailcloth_sack" | "miner_pack_frame" | "diver_pack" | "caver_backpack"
         | "rescue_backpack" | "stove_backpack" | "traveler_backpack"
             if id.starts_with("trailbound:") => return Backpack,
+        "travel_sleeping_bag" | "fur_sleeping_bag" | "crew_quilt"
+            if id.starts_with("trailbound:") => return Bedroll,
+        "brown_mushroom" | "red_mushroom" if id.starts_with("minecraft:") => return Mushroom,
+        "chanterelle" | "inkcap" | "coral_fungus" | "oyster_mushroom"
+            if id.starts_with("deepwild:") => return Mushroom,
         _ if id.starts_with("angler:") && ends("rod") => return Rod,
         _ => {}
     }
@@ -340,6 +347,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         Brush => ([3.4, 3.4, 8.], [1., 1., 0.], [-1., 1., 0.]),
         // Drawn from a corner, with the handle behind the board.
         Shield => ([0., 0., -3.], [0., 1., 0.], [0., 0., 1.]),
+        Mushroom => ([8., 3., 8.], Y, [-1., 0., 0.]),
         _ if look.handheld => ([3.6, 3.6, 8.], [1., 1., 0.], [-1., 1., 0.]),
         _ => ([8., 2.6, 8.], [0., 1., 0.], [-1., 0., 0.]),
     };
@@ -382,6 +390,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
             [-0.05, 0.72, -0.69],
             [-0.55, -0.60, -0.58],
         ),
+        Mushroom => Pose::new([0.49, -0.35, -0.84], Y, [-0.87, 0., -0.5]),
         Lantern => Pose::new([0.54, -0.21, -0.94], Y, [0., 0., -1.]),
         Brush => Pose::new(
             [0.53, -0.48, -0.86],
@@ -407,30 +416,33 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
     // Sprites are laid along the pose. A modelled shape keeps the angle its author gave it.
     let cut_out = look.cut_out(kind);
     let natural = !(look.flat || cut_out || matches!(kind, Trident | Empty | Lantern | Shield));
-    if natural && (kind == Backpack || (kind == Block && !look.thin())) {
+    if natural && matches!(kind, Backpack | Bedroll | Mushroom) {
+        // Anchor in model space so the hand still meets the strap or stalk
+        // when a resource pack moves or tilts the entire model.
+        let (height, span, at) = match kind {
+            Backpack => (0.94, 1., [0.71, 0.015, -1.40]),
+            Bedroll => (0.18, 0.62, [0.56, -0.33, -0.94]),
+            _ => (0.10, 0.38, rest.at),
+        };
+        let grip = add(look.base, [0., height * look.size[1], 0.]);
+        let mounts = look.sides.map(|side| Mount {
+            grip: side.point(grip),
+            size: look.fit(span),
+            frame: Turn::NONE,
+            natural,
+        });
+        return (mounts, Pose::new(at, rest.tip, rest.edge));
+    }
+    if natural && kind == Block && !look.thin() {
         // Held by its side, or the block would hide the hand.
         let scale = look.sides[0].scale[0] / 16.;
         let out = 0.5 * look.width() * scale;
         let low = look.base[1] + (0.5 * look.size[1]).min(4.);
         let grip = |side: &Display, x: f32| {
-            if kind == Backpack {
-                // A bag can be twice as wide as it is deep. Follow its turned
-                // side seam so the fist stays clear of the front pockets.
-                return side.point([
-                    look.base[0] + x * 0.41 * look.size[0],
-                    look.base[1] + 0.44 * look.size[1],
-                    look.base[2],
-                ]);
-            }
             let middle = side.point([look.base[0], low, look.base[2]]);
             add(middle, [x * out, 0., 0.5 * out])
         };
-        // The tall bag needs clearance above the hotbar at the default FOV.
-        let origin = if kind == Backpack {
-            sub([0.76, -0.10, -1.38], look.sides[0].offset)
-        } else {
-            [0.45, -0.40, -0.88]
-        };
+        let origin = [0.45, -0.40, -0.88];
         let rest = Pose::new(
             add(grip(&look.sides[0], 1.), origin),
             rest.tip,
@@ -439,7 +451,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         let [right, left] = &look.sides;
         let mounts = [(right, 1.), (left, -1.)].map(|(side, x)| Mount {
             grip: grip(side, x),
-            size: look.fit(if kind == Backpack { 1.0 } else { 0.40 }),
+            size: look.fit(0.40),
             frame: Turn::NONE,
             natural,
         });
@@ -448,6 +460,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
     // Next to a fist a snowball as wide as a sword is long looks like a toy.
     let size = match kind {
         Shield => 0.62,
+        Mushroom | Bedroll => 0.82,
         Bucket | Igniter | Shears => 0.85,
         Thrown | Thing | Chalk | Rocket | Crystal | Backpack if look.flat && !look.handheld => 0.72,
         // As long as the game's own tools.
@@ -601,7 +614,8 @@ impl Kind {
             Mace | Shield => 1.5,
             Axe | Trident => 1.2,
             Sword | Pickaxe | Shovel | Hoe | Spear | Crossbow => 1.,
-            Block | Backpack | Bucket | Lantern => 0.8,
+            Backpack => 1.3,
+            Block | Bucket | Lantern => 0.8,
             _ => 0.7,
         }
     }
@@ -738,7 +752,7 @@ pub(crate) mod tests {
         assert!(dot(tip, rest.tip) > 0.999);
     }
     #[test]
-    fn trailbound_bags_are_gripped_at_the_outer_seam_in_either_hand() {
+    fn trailbound_bags_hang_from_the_top_in_either_hand() {
         for name in [
             "sailcloth_sack", "miner_pack_frame", "diver_pack", "caver_backpack",
             "rescue_backpack", "stove_backpack", "traveler_backpack",
@@ -750,11 +764,30 @@ pub(crate) mod tests {
         bag.sides[0].offset = [0.125, 0.25, -0.5];
         bag.sides[0].turn = [0., -25., 0.];
         bag.sides[1] = bag.sides[0].mirrored();
-        let ([right, left], _) = hold(Backpack, &bag);
-        assert!(right.grip[0] > 0.3 && right.grip[2] > -0.5);
+        let ([right, left], rest) = hold(Backpack, &bag);
+        assert_eq!(right.grip, bag.sides[0].point([8., 15.04, 8.]));
+        let base = add(rest.at, sub(bag.sides[0].point(bag.base), right.grip));
+        assert!(base[1] < -0.90 && base[1] > -0.96);
+        assert!(Backpack.weight() > Block.weight());
         assert_eq!([right.size, left.size], [1., 1.]);
         assert_eq!(left.grip, [-right.grip[0], right.grip[1], right.grip[2]]);
         assert!(!hold(Backpack, &plain()).0[0].natural);
+    }
+    #[test]
+    fn fingers_stay_below_the_cap_and_bedroll_straps() {
+        assert_eq!(named("other:inkcap"), Thing);
+        assert_eq!(named("minecraft:brown_mushroom"), Mushroom);
+        assert_eq!(named("deepwild:inkcap"), Mushroom);
+        assert_eq!(named("trailbound:crew_quilt"), Bedroll);
+        for kind in [Mushroom, Bedroll] {
+            let item = shape([12., 10., 8.], 0.68);
+            let ([mount, _], rest) = hold(kind, &item);
+            let top = item.sides[0].point([8., 10., 8.]);
+            assert!(mount.natural && (top[1] - mount.grip[1]) * mount.size > 0.2);
+            assert!(rest.at[1] >= -0.36);
+        }
+        let ([sprite, _], rest) = hold(Mushroom, &plain());
+        assert!(!sprite.natural && rest.at[1] >= -0.36);
     }
     #[test]
     fn signs_stand_in_the_fist_and_blocks_beside_it() {

@@ -570,7 +570,7 @@ impl Actor {
         if kind == Kind::Empty {
             self.fought = Some(now);
         }
-        track.play(now, clip, (0.8 * delay / clip.ticks).clamp(0.8, 1.25));
+        track.play(now, clip, (0.72 * delay / clip.ticks).clamp(0.8, 1.25));
     }
     /// The blow that just started hits something. The heavier it is, the longer it sticks.
     pub fn connect(&mut self, now: f64) {
@@ -667,7 +667,7 @@ impl Actor {
         match track.mode {
             Mode::Work(clip) if clip.whole => {}
             Mode::Work(_) if on => self.acted[0] = now,
-            Mode::Work(_) if now - track.since > 5. => track.start(now, Mode::Rest, 5.),
+            Mode::Work(_) if now - track.since > 4. => track.start(now, Mode::Rest, 3.8),
             Mode::Hold(_) => {}
             _ if on && !track.busy(now, 0.4) => {
                 self.acted[0] = now;
@@ -717,6 +717,8 @@ impl Actor {
         match self.kind(Hand::Main) {
             Kind::Block
             | Kind::Backpack
+            | Kind::Bedroll
+            | Kind::Mushroom
             | Kind::Bucket
             | Kind::Thrown
             | Kind::Igniter

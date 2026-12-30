@@ -58,36 +58,36 @@
     },
     "firstperson_righthand": {
       "rotation": [
-        0,
-        45,
-        0
+        8,
+        -22,
+        -8
       ],
       "translation": [
         0,
-        0,
+        2,
         0
       ],
       "scale": [
-        0.4,
-        0.4,
-        0.4
+        0.68,
+        0.68,
+        0.68
       ]
     },
     "firstperson_lefthand": {
       "rotation": [
-        0,
-        225,
-        0
+        8,
+        158,
+        8
       ],
       "translation": [
         0,
-        0,
+        2,
         0
       ],
       "scale": [
-        0.4,
-        0.4,
-        0.4
+        0.68,
+        0.68,
+        0.68
       ]
     }
   },

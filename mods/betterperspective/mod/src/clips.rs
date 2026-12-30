@@ -238,8 +238,8 @@ impl Clip {
 
 const fn clip(ticks: f32, keys: &'static [Key]) -> Clip {
     Clip {
-        ticks,
-        join: 2.0,
+        ticks: ticks * 0.90,
+        join: 1.75,
         looped: false,
         whole: false,
         snap: SNAP,
@@ -248,8 +248,8 @@ const fn clip(ticks: f32, keys: &'static [Key]) -> Clip {
 }
 const fn cycle(ticks: f32, keys: &'static [Key]) -> Clip {
     Clip {
-        ticks,
-        join: 3.0,
+        ticks: ticks * 0.90,
+        join: 2.5,
         looped: true,
         whole: false,
         snap: 0.,
@@ -589,7 +589,7 @@ pub const GUARD: V3 = [-0.46, -0.48, -0.68];
 pub static PUNCH: Clip = clip(
     7.,
     &[
-        key(0.09, [0.58, -0.42, -0.52], [0., 1., 0.], [0., 0., -1.]).off([-0.46, -0.48, -0.68]),
+        key(0.06, [0.58, -0.42, -0.52], [0., 1., 0.], [0., 0., -1.]).off([-0.46, -0.48, -0.68]),
         key(0.33, [0.16, -0.30, -1.18], [0., 1., 0.], [0., 0., -1.])
             .off([-0.50, -0.48, -0.58])
             .kick([0., 0.3, 0.7])
@@ -603,7 +603,7 @@ pub static PUNCH: Clip = clip(
 pub static CROSS: Clip = clip(
     7.,
     &[
-        key(0.09, [0.48, -0.48, -0.68], [0., 1., 0.], [0., 0., -1.]).off([-0.58, -0.42, -0.52]),
+        key(0.06, [0.48, -0.48, -0.68], [0., 1., 0.], [0., 0., -1.]).off([-0.58, -0.42, -0.52]),
         key(0.33, [0.52, -0.47, -0.58], [0., 1., 0.], [0., 0., -1.])
             .off([-0.14, -0.30, -1.18])
             .kick([0., -0.3, -0.7])
@@ -1201,7 +1201,7 @@ pub static RECOIL: Clip = Clip {
 
 /// Taken into the hand: up from the hip with a turn of the wrist.
 pub static DRAW: Clip = Clip {
-    ticks: 9.,
+    ticks: 7.,
     join: 0.01,
     looped: false,
     whole: false,
