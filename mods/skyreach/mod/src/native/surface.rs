@@ -1,4 +1,4 @@
-// The first few far tiles can use the integrated world's actual surface.
+// The first few far tiles can use the integrated world's actual blocks.
 // Keep the planner, near cutout and fade ownership entirely with Horizon.
 use super::Game;
 use horizon_client::{
@@ -7,7 +7,7 @@ use horizon_client::{
     mesher::{self, MeshScratch, Mesher, Region, SectionMesh, TerrainVertex},
 };
 use horizon_threads::jobs::{self, Class, Rank, Source};
-use skyreach::surface::{Extent, OUTER, distance, observation_order, retain_surface};
+use skyreach::surface::{Depth, Extent, OUTER, distance, observation_order, retain_surface};
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
@@ -68,7 +68,7 @@ fn submit(task: Task) {
     reg.notify();
 }
 
-fn build(game: &Game<'_>, region: Region, done: mpsc::Sender<(Region, SectionMesh)>) {
+fn build(game: &Game<'_>, region: Region, depth: Depth, done: mpsc::Sender<(Region, Cached)>) {
     let context = game.worker_context();
     let s = &game.streaming;
     // Native packs encode the fluid bit differently from GLSL packs.
@@ -107,20 +107,18 @@ fn build(game: &Game<'_>, region: Region, done: mpsc::Sender<(Region, SectionMes
         let mut part = SectionMesh::default();
         let neighbours = mesher::borrow(&region);
         let chunk = neighbours[1][1].unwrap();
-        // Keep the layer immediately below the lowest skylit section too.
-        // This includes ridges at section boundaries and shaded cliff faces.
-        let first = neighbours
-            .iter()
-            .flatten()
-            .flatten()
-            .filter_map(|c| {
-                c.sections
-                    .iter()
-                    .position(|section| section.light.any(0xf0))
-            })
-            .min()
-            .unwrap_or(0)
-            .saturating_sub(1);
+        let first = depth.first_section(|| {
+            neighbours
+                .iter()
+                .flatten()
+                .flatten()
+                .filter_map(|c| {
+                    c.sections
+                        .iter()
+                        .position(|section| section.light.any(0xf0))
+                })
+                .min()
+        });
         for (index, section) in chunk.sections.iter().enumerate().skip(first) {
             if section.is_uniform(0) {
                 continue;
@@ -150,7 +148,15 @@ fn build(game: &Game<'_>, region: Region, done: mpsc::Sender<(Region, SectionMes
         }
         tile.sort_solid_for_lod();
         lod::packed::lay_out(&mut tile);
-        let _ = done.send((region, tile));
+        let _ = done.send((
+            region,
+            Cached {
+                revision: None,
+                dirty: false,
+                depth,
+                mesh: tile,
+            },
+        ));
     }));
 }
 
@@ -188,6 +194,7 @@ fn current(region: &Region, columns: &Columns) -> bool {
 struct Cached {
     revision: Option<u64>,
     dirty: bool,
+    depth: Depth,
     mesh: SectionMesh,
 }
 
@@ -201,8 +208,8 @@ struct Surface {
     work: HashSet<Key>,
     installed: HashMap<Key, Cached>,
     reach: Extent,
-    send: mpsc::Sender<(Region, SectionMesh)>,
-    results: mpsc::Receiver<(Region, SectionMesh)>,
+    send: mpsc::Sender<(Region, Cached)>,
+    results: mpsc::Receiver<(Region, Cached)>,
 }
 
 impl Surface {
@@ -332,6 +339,12 @@ impl Surface {
 
     fn tick(&mut self, game: &mut Game<'_>, center: Key, near: i32) {
         self.refresh(game, center, near);
+        // Vertical movement changes neither column keys nor terrain revisions.
+        // Check the view even when no new server snapshot has arrived.
+        let depth = game.camera_eye_position().map_or(Depth::Surface, |eye| {
+            let [x, y, z] = eye.map(|v| v.floor() as i32);
+            Depth::at(|dx, dy, dz| game.world.light(x + dx, y + dy, z + dz))
+        });
         let lod = game.lod.as_mut().unwrap();
         // A fine mesh and the far planner must describe the same
         // trees. Supply the actual column before its mesh leaves our
@@ -376,7 +389,7 @@ impl Surface {
         // tiles remesh together every old surface must survive the same
         // frame, otherwise the uncovered grass flashes for one frame.
         for _ in 0..3 {
-            let Ok((region, mesh)) = self.results.try_recv() else {
+            let Ok((region, tile)) = self.results.try_recv() else {
                 break;
             };
             let c = region[1][1].as_ref().unwrap();
@@ -385,14 +398,7 @@ impl Surface {
             if (near - 1..=OUTER).contains(&distance(key, center))
                 && current(&region, &self.columns)
             {
-                self.installed.insert(
-                    key,
-                    Cached {
-                        revision: None,
-                        dirty: false,
-                        mesh,
-                    },
-                );
+                self.installed.insert(key, tile);
             }
         }
         let mut uploads = Vec::new();
@@ -413,7 +419,10 @@ impl Surface {
                 let d = distance(key, center);
                 if (near - 1..=OUTER).contains(&d)
                     && !self.work.contains(&key)
-                    && self.installed.get(&key).is_none_or(|tile| tile.dirty)
+                    && self
+                        .installed
+                        .get(&key)
+                        .is_none_or(|tile| tile.dirty || !tile.depth.covers(depth))
                 {
                     // The inner row can be exposed on the very next
                     // step. Prepare it before spending work on the horizon.
@@ -432,7 +441,7 @@ impl Surface {
             }
             if let Some(region) = neighbourhood(key, &self.columns) {
                 self.work.insert(key);
-                build(game, region, self.send.clone());
+                build(game, region, depth, self.send.clone());
             }
         }
     }

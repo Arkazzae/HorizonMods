@@ -8,6 +8,46 @@ pub fn distance((x, z): Key, (cx, cz): Key) -> i32 {
     (x - cx).abs().max((z - cz).abs())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Depth {
+    Surface,
+    Full,
+}
+
+impl Depth {
+    // Use stored skylight, independent of the hour and of local light
+    // sources. A shaft can light the eye even deep inside a cave. Check
+    // for a roof one section up on three sides before treating it as sky.
+    pub fn at(light: impl Fn(i32, i32, i32) -> u8) -> Self {
+        let covered = |x, y, z| light(x, y, z) >> 4 <= 4;
+        if covered(0, 0, 0)
+            || [(16, 0), (-16, 0), (0, 16), (0, -16)]
+                .into_iter()
+                .filter(|&(x, z)| covered(x, 16, z))
+                .count()
+                >= 3
+        {
+            Self::Full
+        } else {
+            Self::Surface
+        }
+    }
+
+    pub fn first_section(self, lowest_sky: impl FnOnce() -> Option<usize>) -> usize {
+        match self {
+            // Include shaded cliff faces just below the first skylit layer.
+            Self::Surface => lowest_sky().unwrap_or(0).saturating_sub(1),
+            Self::Full => 0,
+        }
+    }
+
+    // Upgrade in place on descent. A deep mesh already contains the
+    // surface, so crossing a skylight shaft need not rebuild it.
+    pub fn covers(self, requested: Self) -> bool {
+        self == Self::Full || requested == Self::Surface
+    }
+}
+
 // A newly lit column has a real canopy even before all neighbours
 // needed to mesh it arrive. The boundary gets first use of the shared
 // observation queue. The client already handles the inner columns.
@@ -65,6 +105,36 @@ impl Extent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cave_depth_uses_stored_sky_even_beside_lava_or_under_a_shaft() {
+        assert_eq!(Depth::at(|_, _, _| 0xf0), Depth::Surface);
+        assert_eq!(Depth::at(|_, _, _| 0x0f), Depth::Full);
+        let shaft = Depth::at(|x, y, z| {
+            if y == 0 || (x == 16 && z == 0) {
+                0xf0
+            } else {
+                0
+            }
+        });
+        assert_eq!(shaft, Depth::Full);
+        let cliff = Depth::at(|x, _, z| if x > 0 || z > 0 { 0 } else { 0xf0 });
+        assert_eq!(cliff, Depth::Surface);
+    }
+
+    #[test]
+    fn descending_in_the_same_column_extends_the_mesh_to_the_world_floor() {
+        // With a floor of -64, the old first section was at Y=32.
+        // The chamber at Y=-36 needs section 1 and the lava below it.
+        let daylight = || Some(7);
+        assert_eq!(Depth::Surface.first_section(daylight), 6);
+        assert!(!Depth::Surface.covers(Depth::Full));
+        assert_eq!(Depth::Full.first_section(daylight), 0);
+        assert!(Depth::Full.covers(Depth::Surface));
+        assert!(Depth::Full.covers(Depth::Full));
+        assert_eq!(Depth::Surface.first_section(|| None), 0);
+        assert_eq!(Depth::Surface.first_section(|| Some(0)), 0);
+    }
+
     #[test]
     fn canopy_survives_a_turn_and_a_delayed_summary_but_not_a_teleport() {
         assert!(retain_surface(1, 2, true));
