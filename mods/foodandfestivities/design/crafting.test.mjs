@@ -9,7 +9,7 @@ const recipe=id=>book.find(r=>r.id===id);
 const ingredients=r=>[...new Set(r.slots.flat().filter(Boolean))];
 test('each food has a source or a recipe and each kitchen station can be built',()=>{
   for(const entry of catalog)assert.ok(recipe(entry.id)?.source,entry.id);
-  for(const id of [...kitchenStations,'wooden_plate']){
+  for(const id of [...kitchenStations,'food_journal']){
     assert.equal(recipe(id).station,'crafting_table');
   }
   assert.ok(!book.some(r=>r.id==='blind_fish'));

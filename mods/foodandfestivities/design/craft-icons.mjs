@@ -21,6 +21,9 @@ draw('furnace','kkkkkkkkkkkk/kUiiiUUUUiUk/kuuuuuuuuuuk/kuukkkkkkuuk/kUuuuuuuuuUk
 const plate='kuuuuuuuuuuk/kUiUUUiUUiuk/kkkkkkkkkkkk/kuukkkkkkuuk/kukkkOkkkkuk/kukOaYaOkkuk/kuuOOOOOuuuk/kkkkkkkkkkkk';
 draw('hotplate','kUiiiiiiiiUk/'+plate);
 draw('stove','.........db/........bd/........cb/..beeffedb../kubrRsRrbduk/.bfeeeeeedb/.bdddccddcb/..bbbbbbbb../'+plate);
+const cover=['.kkkkkkkkkkk','kecdddddddek','kdcffffffffk','kdcffffblLfk','kfcfffrrgrfk','kecffrSsRRrk','kdcffrsRRRrk','kdcfffRRRrfk','kfcffffrrffk','kecdddddddek','kbkkkkkkkkkk','kwWWWWWWwRwk','kfffffffeRek','.kkkkkkkkRkk'];
+draw('food_journal',cover.join('/'));
+draw('book',cover.map(row=>row.replace(/[blLrgsSR]/g,'f')).join('/'));
 draw('wooden_plate','..bbbbbbbbbb/.beffffffffeb/bfecccccccceeb/bebddddddddbdb/.bcffffffffcb/..bbbbbbbbbb');
 draw('bowl','..bbbbbbbb/.beccccccdb/bfbbbbbbbceb/beeeeeeedddb/.bddddddccb/..bcccccbb/...bbbbbb');
 draw('wheat','...........n/.........nyY/.......ynyYn/.......YyYyy/.....ynyyynn/....nYyyYyy/....nyyynnn/..LnYyyYyy/...Lyyynn/...ngyy...l/..gGyn.llG/.gglGlGG/..glg/.lg/g');

@@ -34,15 +34,15 @@ const registered=new Set();
 const mineable={axe:[],pickaxe:[],hoe:[key('leaves')]};
 const item=id=>catalog.find(i=>i.id===id);
 const foods=catalog.filter(i=>!i.vanilla);
-const gear=[...kitchenStations,'wooden_plate'];
+const gear=[...kitchenStations,'food_journal'];
 const crops=['pineapple','sunflower_seeds'];
 const full=id=>id.includes(':')?id:registered.has(id)?key(id):'minecraft:'+id;
 const label={
-  table:'Kitchen Table',oven:'Bread Oven',stove:'Copper Pot Stove',hotplate:'Griddle',wooden_plate:'Wooden Plate',
+  table:'Kitchen Table',oven:'Bread Oven',stove:'Copper Pot Stove',hotplate:'Griddle',wooden_plate:'Wooden Plate',food_journal:'Food Journal',
   mint:'Mint',giant_sunflower:'Giant Sunflower',barrel_cactus:'Barrel Cactus',palm_sapling:'Date Palm Sapling',
   trunk:'Date Palm Log',leaves:'Date Palm Leaves',cluster:'Date Cluster',sunflower_head:'Sunflower Head',
 };
-const polish={palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika'};
+const polish={wooden_plate:'Drewniany talerz',palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika'};
 for(const {id,en,pl} of pantry){label[id]=en;polish[id]=pl;}
 function declare(id,definition,block=false){
   if(registered.has(id))throw Error('Duplicate registration '+key(id));
@@ -52,7 +52,7 @@ function declare(id,definition,block=false){
   if(!en||!pl)throw Error('Missing translation '+id);
   text(type+'.'+ns+'.'+id,en,pl);
   if(block)text('item.'+ns+'.'+id,en,pl);
-  if(id!=='sunflower_head')tab.push(key(id));
+  if(id!=='sunflower_head'&&id!=='wooden_plate')tab.push(key(id));
   json(d+'horizon/'+type+'/'+id,definition);
   const tool=block&&{spruce_planks:'axe',oak_log:'axe',stone:'pickaxe'}[definition.properties.sounds.slice(10)];
   if(tool)mineable[tool].push(key(id));
@@ -78,7 +78,8 @@ for(const [id,[en,,,,...stats]] of Object.entries(meals))nutrition[id]=[en,...st
 function edible({id,style,kind,seconds}){
   const [,nutritionValue,saturation,effect,duration,amplifier=0]=nutrition[id];
   const drink=kind==='drink',endless=id==='everlasting_candy';
-  const remainder=endless?key(id):style==='plate'?key('wooden_plate'):style==='bowl'?'minecraft:bowl':
+  // The model style controls the eating animation. Both dish shapes use one bowl.
+  const remainder=endless?key(id):style==='plate'||style==='bowl'?'minecraft:bowl':
     style==='bottle'?'minecraft:glass_bottle':null;
   const consume={consume_seconds:seconds};
   if(drink)Object.assign(consume,{animation:'drink',sound:'minecraft:entity.generic.drink',has_consume_particles:false});
@@ -181,6 +182,9 @@ function station(id){
 }
 for(const id of kitchenStations)station(id);
 const pantryCode=buildPantry({ns,assets:a,data:d,write,json,text,declare,recipe,props});
+declare('food_journal',{template:'minecraft:book',max_stack_size:1});
+display('food_journal');
+// Keep old stacks in inventories and chests readable until crafted into bowls.
 for(const id of ['wooden_plate','mint']){
   declare(id,{template:'minecraft:feather'});
   display(id,id==='mint'?null:'block/wooden_plate');
@@ -270,8 +274,7 @@ text('itemGroup.'+ns+'.kitchen','Food & Festivities','Jedzenie i święta');
 json(d+'horizon/creative_tab/kitchen',{title:'itemGroup.'+ns+'.kitchen',icon:key('gingerbread_cookie'),items:tab});
 for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['fuel','Coal','Węgiel'],['need','Missing ingredients','Brak składników'],['full','No room in inventory','Brak miejsca'],['bag','Inventory','Ekwipunek'],['near','In cupboards nearby: %s','W szafkach w pobliżu: %s'],['water','Water Bottle','Butelka wody'],['fire','Fire Resistance','Odporność na ogień'],['angler','%s more fish with Angler','Dodatkowe ryby z modem Angler: %s']])
   text('container.'+ns+'.'+id,en,pl);
-text('key.categories.'+ns,'Food & Festivities','Jedzenie i święta');
-text('key.'+ns+'.journal','Open food journal','Otwórz dziennik smakosza');
+text('journal.'+ns+'.recycle','Craft this plate into a bowl.','Przerób talerz na miskę w polu wytwarzania.');
 for(const [id,en,pl] of [
   ['tooltips','Food information in tooltips','Wartości odżywcze w opisach'],
   ['stars','Stars on untried recipes','Gwiazdki przy nowych daniach'],
@@ -297,7 +300,8 @@ for(const [id,en,pl] of [
 for(const [locale,entries] of Object.entries(lang))json(a+'lang/'+locale,entries);
 
 function recipe(id,data){json(d+'recipe/'+id,data);}
-for(const r of book.filter(r=>r.group==='gear'&&gear.includes(r.id))){
+recipe('bowl_from_plate',{type:'minecraft:crafting_shapeless',category:'misc',ingredients:[key('wooden_plate')],result:{id:'minecraft:bowl',count:1}});
+for(const r of book.filter(r=>r.group==='gear'&&gear.includes(r.id)&&r.method==='shaped')){
   const pattern=[],keys={};
   for(let i=0;i<9;i+=3)pattern.push(r.slots.slice(i,i+3).map(ingredient=>{
     if(!ingredient)return ' ';
@@ -310,7 +314,7 @@ for(const r of book.filter(r=>r.group==='gear'&&gear.includes(r.id))){
   recipe(r.id,{type:'minecraft:crafting_shaped',category:'misc',pattern:rows,
     key:Object.fromEntries(Object.entries(keys).map(([v,k])=>[k,v])),result:{id:key(r.id)}});
 }
-for(const r of book.filter(r=>r.group==='kitchen'&&r.station==='crafting_table')){
+for(const r of book.filter(r=>r.station==='crafting_table'&&(r.group==='kitchen'||(gear.includes(r.id)&&r.method==='shapeless')))){
   recipe(r.id,{type:'minecraft:crafting_shapeless',category:'misc',ingredients:r.slots.filter(Boolean).map(full),result:{id:key(r.id),count:r.count}});
 }
 recipe('expedition_flask',{type:'minecraft:crafting_shaped',category:'misc',pattern:['I ','CL','C '],

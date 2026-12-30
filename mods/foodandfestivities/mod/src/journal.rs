@@ -1,4 +1,4 @@
-//! J opens a personal, read-only copy of the world's journal.
+//! Using a book shows the reader's discoveries, even if somebody else crafted it.
 use crate::{
     ID,
     diet::{HISTORY, MILESTONES},
@@ -190,13 +190,28 @@ fn client() -> MutexGuard<'static, Option<Client>> {
     CLIENT.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+struct Book;
+
+#[mod_api::horizon_part]
+impl ItemPart for Book {
+    fn use_item(&self, side: HostSide<'_>, _: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
+        if let HostSide::Client(h) = side
+            && h.current_screen().is_none()
+            && h.mod_screen_open(ID)
+        {
+            let entries = catalog(h);
+            let mut guard = client();
+            let state = guard.get_or_insert_with(Client::default);
+            state.entries = entries;
+            state.page = 0;
+        }
+        Some(InteractionResult::Consume)
+    }
+}
+
 pub fn register(r: &mut dyn Registrar) {
-    r.register_key_mapping(
-        KeyRegistration::new("journal", "key.keyboard.j")
-            .label("key.foodandfestivities.journal")
-            .category("key.categories.foodandfestivities")
-            .context(KeyConflictContext::InGame),
-    );
+    let book = r.item_key("foodandfestivities:food_journal");
+    r.item_part(book, Book);
     for setting in ["tooltips", "stars", "toast"] {
         let _ = r.register_setting(SettingSpec::toggle(
             setting,
@@ -216,16 +231,7 @@ pub fn tick(h: &mut dyn ClientHost) {
         return;
     }
     let profile = meals::local(h);
-    let open =
-        h.consume_click(ID, "journal") && h.current_screen().is_none() && h.mod_screen_open(ID);
-    let entries = open.then(|| catalog(h));
-    let mut guard = client();
-    let state = guard.get_or_insert_with(Client::default);
-    state.update(profile);
-    if let Some(entries) = entries {
-        state.entries = entries;
-        state.page = 0;
-    }
+    client().get_or_insert_with(Client::default).update(profile);
 }
 
 fn nutrition(h: &dyn ClientHost, meal: Food, percent: u8) -> String {
@@ -243,10 +249,14 @@ fn appetite(h: &dyn ClientHost, percent: u8) -> String {
 }
 
 pub fn tooltip(h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
+    let id = e.stack.item().id(h).to_string();
+    if id == "foodandfestivities:wooden_plate" {
+        e.lines.push((Text::literal(tr(h, "recycle")), GOLD));
+        return;
+    }
     if !h.setting_bool("tooltips").unwrap_or(true) {
         return;
     }
-    let id = e.stack.item().id(h).to_string();
     let Some(food) = meals::food(h, e.stack, &id) else {
         return;
     };

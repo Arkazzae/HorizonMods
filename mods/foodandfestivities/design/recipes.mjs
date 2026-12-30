@@ -14,8 +14,7 @@ const pantry={
   berries:['Słodkie jagody','Zbierz owoce z krzewu w tajdze.'],
   beet:['Burak','Zasiej nasiona buraka na polu i zbierz plon.'],
   carrot:['Marchew','Zbierz marchew z pola w wiosce. Kolejną możesz zasadzić u siebie.'],
-  plate:['Drewniany talerz','Ułóż dwie drewniane półpłytki obok siebie. Po zjedzeniu porcji odzyskasz talerz.'],
-  bowl:['Miska','Ułóż trzy deski w kształcie litery V na stole rzemieślniczym.'],
+  bowl:['Miska','Ułóż trzy deski w kształcie litery V na stole rzemieślniczym. Po zjedzeniu porcji odzyskasz miskę.'],
   cocoa:['Ziarna kakaowe','Zbierz dojrzałe kakao z pnia drzewa w dżungli.'],
   milk:['Wiadro mleka','Użyj pustego wiadra na krowie. Po gotowaniu odzyskasz wiadro.'],
   apple:['Jabłko','Zbierz jabłko z rozpadających się liści dębu lub ciemnego dębu.'],
@@ -38,7 +37,7 @@ function recipe(id,needs,source,action){
 }
 export const stations=[
   {id:'table',name:'Stół kuchenny',size:'1 × 1',recipes:[
-    recipe('pierogi',{wheat:2,potato:1,egg:1,plate:1},'Pokrój ziemniaka, nałóż farsz i zlep brzegi ciasta.','Ulep pierogi'),
+    recipe('pierogi',{wheat:2,potato:1,egg:1,bowl:1},'Pokrój ziemniaka, nałóż farsz i zlep brzegi ciasta.','Ulep pierogi'),
     recipe('bread_with_dripping',{bread:1,pork:1},'Odetnij kromkę i rozsmaruj na niej tłuszcz z pieczonej wieprzowiny.','Posmaruj chleb'),
     recipe('gingerbread_piece',{cookie:1},'Odłam nóżkę upieczonego piernikowego ludzika.','Odłam kawałek'),
     recipe('honeyberry',{berries:2,honey:1},'Obtocz słodkie jagody w miodzie.','Polej miodem'),
@@ -51,7 +50,7 @@ export const stations=[
     recipe('honeyberry_bun',{wheat:2,berries:1,honey:1},'Napełnij bułkę jagodami i posmaruj miodem przed pieczeniem.'),
     recipe('bread',{wheat:3},'Uformuj bochenek. Nadal możesz zrobić chleb na zwykłym stole rzemieślniczym.'),
     recipe('poppy_seed_roll',{wheat:2,poppy:1,sugar:1},'Zawiń słodkie nadzienie makowe w ciasto i upiecz roladę.'),
-    recipe('carp_feast',{fish:1,potato:1,carrot:1,plate:1},'Piecz rybę z warzywami i podaj na drewnianym półmisku. Z Anglerem możesz użyć karpia lub pstrąga.'),
+    recipe('carp_feast',{fish:1,potato:1,carrot:1,bowl:1},'Piecz rybę z warzywami i podaj w misce. Z Anglerem możesz użyć karpia lub pstrąga.'),
     recipe('baked_fish',{fish:1},'Piecz rybę na blasze, aż skórka się zrumieni.'),
   ]},
   {id:'stove',name:'Kuchenka z garnkiem',size:'1 × 1',action:'Ugotuj',recipes:[
@@ -62,7 +61,7 @@ export const stations=[
     recipe('syrup_bottle',{sugar:2,water:1},'Odparuj część wody i przelej gęsty syrop do tej samej butelki.'),
     recipe('gummies',{berries:1,sugar:1,honey:1},'Zagotuj jagody z miodem i cukrem. Przelej do foremek i ostudź.'),
     recipe('sulfur_tea',{potion:1,honey:1},'Wymieszaj miksturę z miodem. Za efekt odpowiada alchemia z Netheru.','Zaparz napar'),
-    recipe('syrup_pancakes',{wheat:1,egg:1,milk:1,syrup:1,plate:1},'Usmaż naleśniki na płycie i polej syropem.','Usmaż naleśniki'),
+    recipe('syrup_pancakes',{wheat:1,egg:1,milk:1,syrup:1,bowl:1},'Usmaż naleśniki na płycie i polej syropem.','Usmaż naleśniki'),
   ]},
   {id:'palm',outdoor:true,name:'Palma daktylowa',size:'8 bloków wysokości',action:'Zbierz kiść',recipes:[
     {id:'dates',ingredients:[],source:'Zerwij kiść z palmy na piasku przy wodzie na pustyni. Daje 2–4 daktyle i z czasem odrasta.'},

@@ -1,7 +1,7 @@
 # ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
 The native Horizon mod adds 44 foods and drinks, four kitchen stations,
-a pantry with six kinds of storage, wooden plates, crops and a date palm.
+a pantry with six kinds of storage, a food journal, crops and a date palm.
 Install it on the host and each player's client. Open **Food & Festivities**
 in the creative inventory or craft the equipment in survival. Worlds made with the old
 `christmasfestivities` mod ID do not migrate. Keep them on their original build.
@@ -12,8 +12,10 @@ in the creative inventory or craft the equipment in survival. Worlds made with t
 
 ## Food journal
 
-Press **J** to open your journal and **Esc** to close it. You can rebind
-the key in Controls. Hover over a dish or a recent meal to see its name,
+Combine a book and an apple anywhere in the crafting grid to make a
+**Food Journal**. Right-click with it in either hand to read it. Press
+**Esc** to close it. Each copy shows the current reader's progress.
+Hover over a dish or a recent meal to see its name,
 nutrition and where to find or prepare it. A gold star marks foods you
 haven't tried yet, including in the kitchen's recipe row.
 
@@ -55,10 +57,14 @@ Baked fish always takes raw cod or salmon. With [Angler](../angler) the same ove
 
 ### Two meals with fish
 
-* Bake **Fish Platter** with a fish, a baked potato, a carrot and a wooden plate. Angler also supplies Christmas carp, rainbow trout and iced crucian.
+* Bake **Fish Platter** with a fish, a baked potato, a carrot and a bowl. Angler also supplies Christmas carp, rainbow trout and iced crucian.
 * Make **Fish Chowder** in the pot with a fish, a carrot, a milk bucket and a bowl. Angler also supplies burbot, wolffish and silver herring.
 
-Both recipes accept raw cod or salmon. Cooking returns the bucket. Eating returns the plate or bowl.
+Both recipes accept raw cod or salmon. Cooking returns the bucket.
+
+Recipes with a bowl use one per portion. You get the bowl back when you
+finish eating. To reuse wooden plates from older saves, place a plate
+by itself in the crafting grid to make one bowl.
 
 ## Polar kitchen
 
@@ -69,23 +75,23 @@ Angler fish in the chowder, pierogi and husky ration.
 | Dish | Station | Ingredients | Effect |
 | --- | --- | --- | --- |
 | Glacier Chowder | Pot | Burbot, milk, carrot, spores, bowl | +35 warmth |
-| Polar Pierogi | Table | 2 wheat, egg, ice pike, ice fern, wooden plate | 25% slower cooling for 5 min |
+| Polar Pierogi | Table | 2 wheat, egg, ice pike, ice fern, bowl | 25% slower cooling for 5 min |
 | Echo Blossom Tea | Pot | Stamen, honey bottle, water bottle | Echo Ice reaches 12 blocks for 2 min |
 | Frost Bun | Oven | 2 wheat, sugar, mimosa seeds, sweet berries | Regeneration I for 8 s |
-| Ice Pancakes | Griddle | Wheat, egg, milk, syrup, frost flower, wooden plate | Better grip on foot for 90 s |
+| Ice Pancakes | Griddle | Wheat, egg, milk, syrup, frost flower, bowl | Better grip on foot for 90 s |
 | Polar Sorbet | Table | Pineapple, mint, syrup, winter petal, bowl | Fire resistance for 60 s |
 | 2 Candied Ice Fans | Pot | Fan rim, honey bottle, sugar | Half fall damage for 45 s |
 | 4 Resonant Candies | Table | Sugar, echo pollen | Night vision for 45 s |
-| Fern Rolls | Table | 2 fern shoots, raw cod or salmon, wheat, wooden plate | Quiet steps for 2 min |
+| Fern Rolls | Table | 2 fern shoots, raw cod or salmon, wheat, bowl | Quiet steps for 2 min |
 | Snatcher Juice | Pot | Snatcher fruit, sugar, water bottle | Vine Snatchers ignore you for 2 min |
-| Stuffed Glowcap | Oven | 2 glowcaps, fern shoot, egg, wooden plate | Nearby mobs glow through walls for 10 s |
+| Stuffed Glowcap | Oven | 2 glowcaps, fern shoot, egg, bowl | Nearby mobs glow through walls for 10 s |
 | Forager's Soup | Pot | Chanterelle, oyster mushroom, lion's mane, carrot, bowl | Mold spores do nothing to you for 3 min |
-| Black Pasta | Pot | 2 inkcaps, 2 wheat, oyster mushroom, wooden plate | Ink in the face of whoever hits you, for 2 min |
-| Eggs with Chanterelles | Griddle | 2 eggs, 2 chanterelles, wooden plate | Very filling |
-| Crispy Larvae | Griddle | 2 raw larvae, wheat, wooden plate | You take on half as much scent for 2 min |
+| Black Pasta | Pot | 2 inkcaps, 2 wheat, oyster mushroom, bowl | Ink in the face of whoever hits you, for 2 min |
+| Eggs with Chanterelles | Griddle | 2 eggs, 2 chanterelles, bowl | Very filling |
+| Crispy Larvae | Griddle | 2 raw larvae, wheat, bowl | You take on half as much scent for 2 min |
 | 4 Sour Jellies | Table | Acid bucket, 2 sugar | Acid doesn't hurt you for 30 s |
 | Burrower Broth | Pot | Burrower claw, carrot, water bottle, bowl | Haste I for 60 s |
-| Brood Egg Omelette | Griddle | Brood eggs, milk, wooden plate | The most filling dish of all |
+| Brood Egg Omelette | Griddle | Brood eggs, milk, bowl | The most filling dish of all |
 | 2 Geode Cookies | Oven | Wheat, honey bottle, sugar, a violet, a rose and a honey shard | Ores within 12 blocks shine through walls for 10 s |
 
 Fern Rolls, Snatcher Juice and Stuffed Glowcap use ingredients from

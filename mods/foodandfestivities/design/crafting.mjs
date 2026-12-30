@@ -5,7 +5,7 @@ export const names={
   ...Object.fromEntries(catalog.map(i=>[i.id,i.name])),
   ...Object.fromEntries(stations.map(s=>[s.id,s.name])),
   giant_sunflower:'Olbrzymi słonecznik',barrel_cactus:'Kaktus beczkowaty',mint:'Mięta',
-  crafting_table:'Stół rzemieślniczy',wooden_plate:'Drewniany talerz',hotplate:'Kuchenka z płytą',
+  crafting_table:'Stół rzemieślniczy',book:'Książka',food_journal:'Dziennik smakosza',hotplate:'Kuchenka z płytą',
   furnace:'Piec',spruce_planks:'Świerkowe deski',spruce_slab:'Świerkowa półpłytka',bricks:'Cegły',
   wheat:'Pszenica',egg:'Jajko',sugar:'Cukier',bowl:'Miska',cocoa_beans:'Ziarna kakaowe',
   water_bottle:'Butelka wody',poppy:'Mak',fire_resistance:'Mikstura odporności na ogień',
@@ -16,7 +16,7 @@ export const names={
   clay_ball:'Grudka gliny',sand:'Piasek',raw_copper:'Surowa miedź',raw_iron:'Surowe żelazo',raw_gold:'Surowe złoto',
 };
 const alias={
-  potato:'baked_potato',honey:'honey_bottle',berries:'sweet_berries',beet:'beetroot',plate:'wooden_plate',
+  potato:'baked_potato',honey:'honey_bottle',berries:'sweet_berries',beet:'beetroot',
   cocoa:'cocoa_beans',milk:'milk_bucket',fruit:['dates','sweet_berries'],water:'water_bottle',
   pork:'cooked_porkchop',cookie:'gingerbread_cookie',syrup:'syrup_bottle',fish:['cod','salmon'],potion:'fire_resistance',
 };
@@ -61,7 +61,7 @@ pattern('table',['sss','ptp','p p'],wood,'Połóż półpłytki nad stołem rzem
 pattern('oven',['bbb','bfb','bib'],metal,'Obuduj piec cegłami i umieść pod nim sztabkę żelaza.');
 pattern('hotplate',['iii','bfb','b b'],metal,'Na piecu ułóż żelazną płytę do smażenia naleśników.');
 pattern('stove',['c c',' c ',' h '],{...metal,h:'hotplate'},'Dodaj miedziany garnek do kuchenki z płytą.');
-pattern('wooden_plate',['   ','ss ','   '],wood,'Po posiłku odzyskasz talerz.');
+add('gear','food_journal','crafting_table',loose(['book','apple']),'Połącz książkę z jabłkiem.',1,'shapeless');
 pattern('bowl',['   ','p p',' p '],wood,'Ułóż trzy deski w kształcie litery V.',4);
 pattern('bucket',['   ','i i',' i '],metal,'Napełnij wiadro mlekiem, używając go na krowie.');
 pattern('glass_bottle',['   ','g g',' g '],{g:'glass'},'Napełnij butelkę wodą lub miodem.',3);

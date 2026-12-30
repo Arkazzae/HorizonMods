@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {book,kitchenStations,heatedStations} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
+import {foods as polarFoods} from './polar.mjs';
 import {blocks,liquids} from './blocks.mjs';
 import {pantry} from './pantry.mjs';
 
@@ -19,12 +20,35 @@ test('both journal translations cover controls, preferences, categories and hint
     'spring','summer','autumn','winter','earned','empty','waiting','recent','untasted',
     'tasted','next','complete','collection','palm','jungle','sunflower','fishing','oak',
     'village','recipes'].map(id=>'journal.'+ns+'.'+id);
-  keys.push('key.categories.'+ns,'key.'+ns+'.journal');
+  keys.push('item.'+ns+'.food_journal','journal.'+ns+'.recycle');
   for(const setting of ['stars','toast','tooltips'])keys.push('setting.'+ns+'.'+setting);
   for(const locale of ['en_us','pl_pl']){
     const lang=json(assets+'lang/'+locale);
     for(const key of keys)assert.ok(lang[key]?.trim(),locale+' '+key);
   }
+});
+
+test('the journal is a craftable, reusable book with no separate key binding',()=>{
+  const item=json(data+'horizon/item/food_journal');
+  assert.equal(item.template,'minecraft:book');
+  assert.equal(item.max_stack_size,1);
+  const recipe=json(data+'recipe/food_journal');
+  assert.equal(recipe.type,'minecraft:crafting_shapeless');
+  assert.deepEqual(recipe.ingredients.sort(),['minecraft:apple','minecraft:book']);
+  assert.ok(json(data+'horizon/creative_tab/kitchen').items.includes(ns+':food_journal'));
+  for(const locale of ['en_us','pl_pl'])assert.equal(json(assets+'lang/'+locale)['key.'+ns+'.journal'],undefined);
+});
+
+test('legacy plates survive loading and convert one way into single bowls',()=>{
+  const plate=ns+':wooden_plate';
+  assert.ok(json(data+'horizon/item/wooden_plate'));
+  assert.ok(json(assets+'items/wooden_plate'));
+  assert.ok(!json(data+'horizon/creative_tab/kitchen').items.includes(plate));
+  for(const file of readdirSync(data+'recipe'))assert.notEqual(json(data+'recipe/'+file.slice(0,-5)).result.id,plate);
+  const conversion=json(data+'recipe/bowl_from_plate');
+  assert.equal(conversion.type,'minecraft:crafting_shapeless');
+  assert.deepEqual(conversion.ingredients,[plate]);
+  assert.deepEqual(conversion.result,{id:'minecraft:bowl',count:1});
 });
 
 test('the pot shows the correct liquid and a tilted spoon for every serving and facing',()=>{
@@ -104,7 +128,7 @@ test('survival crafting and station menus cover the kitchen book',()=>{
     const owner=id==='bread'?'minecraft':ns;
     assert.ok(rust.includes('output:"'+owner+':'+id+'",count:'+count+','),id);
   }
-  for(const id of ['table','oven','hotplate','stove','wooden_plate','sunflower_seeds','cactus_juice']){
+  for(const id of ['table','oven','hotplate','stove','food_journal','sunflower_seeds','cactus_juice']){
     assert.equal(json(data+'recipe/'+id).result.id,ns+':'+id);
   }
   for(const id of ['pineapple','sunflower_seeds']){
@@ -121,9 +145,28 @@ test('the oven accepts Angler catches after the two standalone options',()=>{
   assert.doesNotMatch(oven,/pufferfish|precooked|blind_fish|friendsandfoes:/);
 });
 
+test('each bowl stays with its dish until the last bite',()=>{
+  const recipes=readFileSync(root+'src/generated.rs','utf8');
+  assert.doesNotMatch(recipes,/wooden_plate/);
+  const rows=recipes.split('\n');
+  for(const {id,style} of [...catalog.filter(food=>!food.vanilla),...polarFoods]){
+    const row=rows.find(s=>s.includes('output:"'+ns+':'+id+'"'));
+    const remainder=json(data+'horizon/'+(['sunflower_seeds','pineapple'].includes(id)?'block/':'item/')+id).components['minecraft:use_remainder'];
+    if(style==='bowl'||style==='plate'){
+      assert.ok(row?.includes('count:1,'),id);
+      assert.equal(row.split('output:')[0].match(/"minecraft:bowl"/g)?.length,1,id);
+      assert.doesNotMatch(row.split('returns:')[1],/minecraft:bowl/,id);
+      assert.deepEqual(remainder,{id:'minecraft:bowl'},id);
+    }else{
+      assert.doesNotMatch(row??'',/minecraft:bowl/,id);
+      assert.notEqual(remainder?.id,'minecraft:bowl',id);
+    }
+  }
+});
+
 test('fish dishes have standalone recipes and give their containers back',()=>{
   const generated=readFileSync(root+'src/generated.rs','utf8').split('\n');
-  for(const [id,fish,remainder] of [['carp_feast','christmas_carp','foodandfestivities:wooden_plate'],['burbot_soup','burbot','minecraft:bowl']]){
+  for(const [id,fish,remainder] of [['carp_feast','christmas_carp','minecraft:bowl'],['burbot_soup','burbot','minecraft:bowl']]){
     const recipe=generated.find(row=>row.includes('output:"foodandfestivities:'+id+'"'));
     assert.ok(recipe.includes('"minecraft:cod","minecraft:salmon","angler:'+fish+'"'));
     if(id==='burbot_soup')assert.ok(recipe.includes('returns:&["minecraft:bucket"]'));
@@ -136,23 +179,23 @@ test('polar dishes keep their portions, cookware, hunger and shelf height',()=>{
   const rows=readFileSync(root+'src/generated.rs','utf8').split('\n');
   const coldDishes=[
     ['glacier_chowder',9,1,'bowl',['bucket']],
-    ['polar_pierogi',10,1,'wooden_plate',[]],
+    ['polar_pierogi',10,1,'bowl',[]],
     ['echo_blossom_tea',2,1,null,['glass_bottle','glass_bottle']],
     ['frost_bun',6,1,null,[]],
-    ['ice_pancakes',8,1,'wooden_plate',['bucket','glass_bottle']],
+    ['ice_pancakes',8,1,'bowl',['bucket','glass_bottle']],
     ['polar_sorbet',4,1,'bowl',['glass_bottle']],
     ['candied_fan',3,2,null,['glass_bottle']],
     ['echo_candy',2,4,null,[]],
-    ['fern_rolls',7,1,'wooden_plate',[]],
+    ['fern_rolls',7,1,'bowl',[]],
     ['snatcher_juice',3,1,null,['glass_bottle']],
-    ['stuffed_cap',9,1,'wooden_plate',[]],
+    ['stuffed_cap',9,1,'bowl',[]],
     ['foragers_soup',9,1,'bowl',[]],
-    ['ink_pasta',8,1,'wooden_plate',[]],
-    ['chanterelle_scramble',11,1,'wooden_plate',[]],
-    ['crispy_larvae',8,1,'wooden_plate',[]],
+    ['ink_pasta',8,1,'bowl',[]],
+    ['chanterelle_scramble',11,1,'bowl',[]],
+    ['crispy_larvae',8,1,'bowl',[]],
     ['sour_jelly',2,4,null,['bucket']],
     ['burrower_broth',8,1,'bowl',['glass_bottle']],
-    ['brood_omelette',14,1,'wooden_plate',['bucket']],
+    ['brood_omelette',14,1,'bowl',['bucket']],
     ['geode_cookie',5,2,null,['glass_bottle']],
   ];
   for(const [id,nutrition,count,remainder,returns] of coldDishes){
