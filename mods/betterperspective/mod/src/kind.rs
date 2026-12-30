@@ -68,7 +68,8 @@ fn named(id: &str) -> Kind {
             if id.starts_with("trailbound:") => return Backpack,
         "travel_sleeping_bag" | "fur_sleeping_bag" | "crew_quilt"
             if id.starts_with("trailbound:") => return Bedroll,
-        "brown_mushroom" | "red_mushroom" if id.starts_with("minecraft:") => return Mushroom,
+        "brown_mushroom" | "red_mushroom" | "crimson_fungus" | "warped_fungus"
+            if id.starts_with("minecraft:") => return Mushroom,
         "chanterelle" | "inkcap" | "coral_fungus" | "oyster_mushroom"
             if id.starts_with("deepwild:") => return Mushroom,
         _ if id.starts_with("angler:") && ends("rod") => return Rod,
@@ -347,7 +348,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         Brush => ([3.4, 3.4, 8.], [1., 1., 0.], [-1., 1., 0.]),
         // Drawn from a corner, with the handle behind the board.
         Shield => ([0., 0., -3.], [0., 1., 0.], [0., 0., 1.]),
-        Mushroom => ([8., 3., 8.], Y, [-1., 0., 0.]),
+        Mushroom => ([8., 0.5, 8.], Y, [-1., 0., 0.]),
         _ if look.handheld => ([3.6, 3.6, 8.], [1., 1., 0.], [-1., 1., 0.]),
         _ => ([8., 2.6, 8.], [0., 1., 0.], [-1., 0., 0.]),
     };
@@ -390,7 +391,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
             [-0.05, 0.72, -0.69],
             [-0.55, -0.60, -0.58],
         ),
-        Mushroom => Pose::new([0.49, -0.35, -0.84], Y, [-0.87, 0., -0.5]),
+        Mushroom => Pose::new([0.49, -0.36, -0.93], Y, [-0.87, 0., -0.5]),
         Lantern => Pose::new([0.54, -0.21, -0.94], Y, [0., 0., -1.]),
         Brush => Pose::new(
             [0.53, -0.48, -0.86],
@@ -420,7 +421,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         // Anchor in model space so the hand still meets the strap or stalk
         // when a resource pack moves or tilts the entire model.
         let (height, span, at) = match kind {
-            Backpack => (0.94, 1., [0.71, 0.015, -1.40]),
+            Backpack => (0.94, 0.95, [0.79, 0.015, -1.29]),
             Bedroll => (0.18, 0.62, [0.56, -0.33, -0.94]),
             _ => (0.10, 0.38, rest.at),
         };
@@ -460,7 +461,8 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
     // Next to a fist a snowball as wide as a sword is long looks like a toy.
     let size = match kind {
         Shield => 0.62,
-        Mushroom | Bedroll => 0.82,
+        Mushroom => 1.08,
+        Bedroll => 0.82,
         Bucket | Igniter | Shears => 0.85,
         Thrown | Thing | Chalk | Rocket | Crystal | Backpack if look.flat && !look.handheld => 0.72,
         // As long as the game's own tools.

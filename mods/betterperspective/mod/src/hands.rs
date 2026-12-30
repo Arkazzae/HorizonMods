@@ -427,6 +427,29 @@ fn point_arm(side: f32, fist: V3, tip: V3, wide: bool) -> Turn {
     Turn::onto(cross(down, back), down, back)
 }
 
+/// A high grip brings the sleeve in from the side of the screen.
+fn pack_arm(side: f32) -> Turn {
+    let down = unit([-side * 0.68, 0.28, -0.72], Y);
+    let back = unit(across(Y, down), Y);
+    Turn::onto(cross(down, back), down, back)
+}
+
+// Deepwild models the placed plant, but the inventory item is a sprite.
+// Find the bottom of the main stem in model pixels.
+fn stem(id: &str) -> Option<(V3, f32)> {
+    let (x, z, scale) = match id {
+        "minecraft:brown_mushroom" => (7., 8.5, 0.78),
+        "minecraft:red_mushroom" => (7., 7., 0.78),
+        "minecraft:crimson_fungus" => (7.5, 7.5, 0.68),
+        "minecraft:warped_fungus" => (7., 8., 0.76),
+        "deepwild:chanterelle" => (6., 6., 0.80),
+        "deepwild:inkcap" => (5., 6., 0.68),
+        "deepwild:coral_fungus" => (8., 8., 0.72),
+        _ => return None,
+    };
+    Some((times([x, 0.5, z], 1. / 16.), scale))
+}
+
 /// The middle of the fist in the arm's own model.
 fn palm(side: f32, slim: bool) -> V3 {
     let middle = if slim { 0.5 } else { 1. };
@@ -601,7 +624,23 @@ pub fn draw(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, f: &Frame) -
             .with(Place::moved(times(mount.grip, -1.)));
             // Only the game knows how far a bow is drawn or whether a line is out.
             let special = f.using.is_some_and(|u| u.takes_both()) || f.held.kind == Kind::Rod;
-            let drawn = !special && {
+            let cap = if !special && f.held.kind == Kind::Mushroom
+                && host.is_loaded("deepwild")
+                && let Some((grip, scale)) = stem(&f.held.id)
+                && let Some(block) = host.item_block(stack.item())
+            {
+                draw.push();
+                let turn = Turn::frame(pose.tip, pose.edge)
+                    .then(Turn::frame(f.rest.tip, f.rest.edge).back());
+                put(draw, &Place { at: pose.at, turn, scale });
+                draw.translate(times(grip, -1.));
+                let ok = draw.block(block, &[]);
+                draw.pop();
+                ok
+            } else {
+                false
+            };
+            let drawn = cap || !special && {
                 let yaw = host.local_rotation().map(|[yaw, _]| yaw);
                 let context = if f.side > 0. {
                     ItemDisplayContext::FirstPersonRightHand
@@ -616,7 +655,11 @@ pub fn draw(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, f: &Frame) -
                 drawn
             };
             if !hidden {
-                let turn = point_arm(f.side, pose.at, pose.tip, false);
+                let turn = if f.held.kind == Kind::Backpack {
+                    pack_arm(f.side)
+                } else {
+                    point_arm(f.side, pose.at, pose.tip, false)
+                };
                 arm(draw, &arms, f.side, pose.at, turn);
             }
             if drawn {
@@ -634,6 +677,24 @@ pub fn draw(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, f: &Frame) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pack_is_supported_from_outside_the_view() {
+        for side in [-1., 1.] {
+            let axis = pack_arm(side).apply(Y);
+            let root = sub([side * 0.79, 0.015, -1.29], times(axis, 0.66));
+            assert!(root[0] * side > -root[2] * 1.25);
+        }
+    }
+
+    #[test]
+    fn mushroom_caps_clear_the_wrists() {
+        for (id, height) in [("minecraft:brown_mushroom", 7.), ("deepwild:inkcap", 13.)] {
+            let (grip, scale) = stem(id).unwrap();
+            assert!((height / 16. - grip[1]) * scale > 0.3);
+        }
+        assert!(stem("other:inkcap").is_none());
+    }
 
     #[test]
     fn a_calm_body_leaves_the_hands_alone() {
