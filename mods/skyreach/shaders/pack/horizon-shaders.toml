@@ -535,6 +535,12 @@ filter = "linear"
 wrap = "repeat"
 
 [[textures]]
+id = "basalt"
+file = "basalt.png"
+filter = "linear"
+wrap = "repeat"
+
+[[textures]]
 id = "sheet"
 file = "sheet.png"
 filter = "linear"

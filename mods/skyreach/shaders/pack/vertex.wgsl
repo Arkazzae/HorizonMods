@@ -57,9 +57,12 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let fold = sin(p.x * 1.27 + p.z * 0.83 - 0.56 * t + 0.6 * sin(p.z + t * 0.23));
         let roll = sin(p.z * 1.89 - p.x * 0.54 + 0.42 * t);
         let rise = clamp(fold * 0.068 + roll * 0.041 - 0.016, -level * 0.48, (1.0 - level) * 0.82);
-        // Keep enough thickness to cover a ledge even at the trough.
-        let film = 1.0 - smoothstep(0.08, 0.48, level);
-        return position + vec3<f32>(0.0, (rise * free * (1.0 - film) - 0.30 * level * film) * near, 0.0);
+        // A thin tongue cools against the rock. Settle its outer ring
+        // close to the floor before trimming the contact line, otherwise
+        // the cut leaves a ledge floating above the ground.
+        let film = 1.0 - smoothstep(0.18, 0.53, level);
+        let height = mix(level + rise * free, min(level, 0.012), film);
+        return position + vec3<f32>(0.0, (height - level) * near, 0.0);
     }
     let h = heavens();
     if input.fluid == 1u {

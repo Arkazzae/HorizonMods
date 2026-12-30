@@ -11,12 +11,16 @@ fn liquid_height(cell: vec3<i32>, fluid: u32, level: u32) -> u32 {
 // The top and the short exposed riser beside it should share one skin.
 fn stepped(cell: vec3<i32>, fluid: u32) -> u32 {
     let up = vec3<i32>(0, 1, 0);
+    if block_at(cell - 2 * up).fluid == fluid { return 0u; }
     for (var i = 0u; i < 4u; i++) {
         let dir = select(vec3<i32>(1, 0, 0), vec3<i32>(0, 0, 1), i >= 2u);
         let side = cell + select(dir, -dir, (i & 1u) != 0u);
         let other = block_at(side);
-        if (other.fluid == fluid && block_at(side + up).fluid == fluid)
-            || (!other.filled && block_at(side - up).fluid == fluid) {
+        // A tall jet feeds a pool. Only a single riser belongs to a run.
+        if (other.fluid == fluid && block_at(side + up).fluid == fluid
+                && block_at(side + 2 * up).fluid != fluid)
+            || (!other.filled && block_at(side - up).fluid == fluid
+                && block_at(side - 3 * up).fluid != fluid) {
             return select(0x800u, 0x8800u, i >= 2u);
         }
     }

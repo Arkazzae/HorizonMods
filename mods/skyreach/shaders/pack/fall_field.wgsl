@@ -78,10 +78,11 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             // At grazing angles a side can be less than one scan
             // sample wide. Both axes see the same free jet. Project
             // every face onto it, including the two edge-on slivers.
-            if !lava && (lip & TURN_CAP) == 0u {
+            let medium_cap = TURN_CAP | select(0u, 2u, lava);
+            if (lip & TURN_CAP) == 0u {
                 let other = select(TURN_Z, TURN_GRID, along_z) + fall_cell(here);
                 let cap = lamp_seen[other];
-                if (cap & (TURN_CAP | 2u)) == TURN_CAP {
+                if (cap & (TURN_CAP | 2u)) == medium_cap {
                     lip = (cap & ~1u) | select(0u, 1u, dot(n.xz, axis) > 0.0);
                     base = (lamp_seen[other + FALL_AREA] & ~1u) | (lip & 1u);
                 }
@@ -96,7 +97,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                 let other = select(TURN_Z, TURN_GRID, along_z) + fall_cell(inside);
                 let corner = lamp_seen[other];
                 let both = TURN_JOIN_X | TURN_JOIN_Z;
-                if (corner & both) == both || (!lava && (corner & (TURN_CAP | 2u)) == TURN_CAP) {
+                if (corner & both) == both || (corner & (TURN_CAP | 2u)) == medium_cap {
                     reverse = other;
                     near = corner;
                 }
@@ -132,7 +133,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
         let face = axis * select(-1.0, 1.0, (tag & 1u) != 0u);
         let center = vec2<f32>(cell) + 0.5;
         let offset = dot(p.xz - center, face) - 0.5;
-        let free_jet = !lava && (lip & TURN_CAP) != 0u;
+        let free_jet = (lip & TURN_CAP) != 0u;
         if vertical && abs(offset) > 0.05 && !free_jet { continue; }
         if vertical {
             result.plunge = max(top - p.y, 0.0);

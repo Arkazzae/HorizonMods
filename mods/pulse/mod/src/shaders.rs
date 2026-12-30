@@ -75,24 +75,21 @@ pub(crate) fn specialize(
         return 0;
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
-        // The runoff and spray revision shares the meadow pack's common code.
-        ("skyreach", 0xac58008c76ddcbd5)
-            if source(files, "vertex.wgsl", 0x2cd5a66071b4dcd2).is_some() =>
-        {
-            (
-                0x2cd5a66071b4dcd2,
-                SKYREACH_WATER_MIST,
-                None,
-                0x3c09a4545caca6ec,
-            )
+        // The water and lava revisions share the meadow pack's common code.
+        ("skyreach", 0xac58008c76ddcbd5) => {
+            let vertex = files.get("vertex.wgsl").map(|data| revision(data));
+            match vertex {
+                Some(rev @ (0x2cd5a66071b4dcd2 | 0xd80780c488b5a6a2)) => {
+                    (rev, SKYREACH_WATER_MIST, None, 0x3c09a4545caca6ec)
+                }
+                _ => (
+                    0x8abdeedbae4aecd7,
+                    SKYREACH_STORM_MIST,
+                    None,
+                    0x5efb5f70b4e78cfe,
+                ),
+            }
         }
-        // The meadow fade finishes before the outer surface tiles change hands.
-        ("skyreach", 0xac58008c76ddcbd5) => (
-            0x8abdeedbae4aecd7,
-            SKYREACH_STORM_MIST,
-            None,
-            0x5efb5f70b4e78cfe,
-        ),
         // The near radius now controls contact shade and history as well.
         ("skyreach", 0x711d28f5eeb1615b | 0x5d30e06650f34bb4) => (
             0x503bb590afcdb9de,

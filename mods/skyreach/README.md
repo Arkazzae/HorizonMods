@@ -254,9 +254,10 @@ Sand and red sand darken near water and in exposed rain.
   waves. The bubbles travel with the current and dissipate downstream.
   Enable mist to see spray drift with the wind. It fades when the camera
   loses sight of the impact.
-- **Lava** forms slow folds on a drop and a darker crust over pools.
-  At the base of a fall, hot folds spread across the pool before a
-  darker crust forms. Thin flows on stone taper into rounded tips.
+- **Lava** stretches into slow folds over drops and staircases.
+  At the base of a fall the folds spread out and slow down. Dark
+  plates drift on the pool, with molten rock visible in the cracks.
+  On stone the outer edge settles into thin, rounded tongues.
   The close-up effect fades between 18 and 29 blocks. The edges can
   look narrower than the area where Minecraft applies lava damage.
   Enable **Wind in plants and water** to see the surface rise and settle.

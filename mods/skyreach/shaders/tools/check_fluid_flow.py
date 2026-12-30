@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["wgpu==0.33.0"]
+# dependencies = ["wgpu==0.33.0", "pillow"]
 # ///
 """Exercise Skyreach's WGSL on synthetic water and lava grids."""
 from math import isfinite
@@ -9,6 +9,9 @@ from pathlib import Path
 import re
 import tomllib
 
+from PIL import Image
+import wgpu
+from wgpu.utils import get_default_device
 from wgpu.utils.compute import compute_with_buffers
 
 PACK = Path(__file__).resolve().parents[1] / "pack"
@@ -112,9 +115,17 @@ fn surface_data(at: vec3<f32>) -> u32 {
     if b.fluid == 0u { return select(0u, 0x80000u, b.filled); }
     let high = liquid_grade(pos, b) << 20u;
     if b.fluid == BLOCK_FLUID_WATER { return high | water_bed(pos, b.fluid_level); }
-    return high | stepped(pos, b.fluid);
+    return high;
+}
+// Every tread has the same neighbours. Collect the packed sample once
+// and reuse it across the slope, as we do in the surface buffer.
+var<private> tread_data: u32;
+fn stair_sample(at: vec3<f32>) -> u32 {
+    return select(0u, tread_data, scene == 7u && at.y == -at.x);
 }
 @group(0) @binding(0) var<storage, read_write> results: array<vec4<f32>>;
+@group(0) @binding(1) var basalt: texture_2d<f32>;
+@group(0) @binding(2) var noise_sampler: sampler;
 """
 
 TEST = """
@@ -249,17 +260,31 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     scene = 6u;
     let rim = lava_surface(vec3<i32>(0), 3u);
     if (rim & 16u) != 0u || (rim & 32u) == 0u { errors |= 512u; }
-    scene = 7u;
     let ledge = vec3<f32>(1.0, 0.4, 0.5);
     let forward = vec3<f32>(1.0, 0.0, 0.0);
     if fluid == BLOCK_FLUID_LAVA {
-        if any(cascade(ledge, forward, fluid, 5.0) != vec2<f32>(1.0, ledge.z))
-            || cascade(ledge, -forward, fluid, 5.0).x != 1.0
-            || cascade(ledge - forward * 0.1, vec3<f32>(0.0, 1.0, 0.0), fluid, 5.0).x != 1.0
-            || cascade(ledge, forward, 3u - fluid, 5.0).x != 0.0 { errors |= 1024u; }
+        // A grazing side has no scan of its own. It must still be
+        // clipped by the cap from the perpendicular face.
+        scene = 12u;
+        frame.camera_position = vec3<f32>(0.50, 4.0, -6.0);
+        let side = liquid_turn(vec3<f32>(1.0, 4.0, 0.1), forward, 6.0, true);
+        if !side.cut || side.height != 8.0 { errors |= 1073741824u; }
+        scene = 7u;
+        let origin = vec3<i32>(0);
+        tread_data = (liquid_grade(origin, block_at(origin)) << 20u) | stepped(origin, fluid);
+        let eye = vec3<f32>(0.8, 0.6, 0.0);
+        let start = cascade(ledge, forward, fluid, 5.0, eye);
+        let next = cascade(ledge + vec3<f32>(1.0, -1.0, 0.0), forward, fluid, 5.0, eye);
+        if any(start.xy != vec2<f32>(1.0, ledge.z))
+            || cascade(ledge, -forward, fluid, 5.0, eye).x != 1.0
+            || cascade(ledge - forward * 0.1, vec3<f32>(0.0, 1.0, 0.0), fluid, 5.0, eye).x != 1.0
+            || cascade(ledge, forward, 3u - fluid, 5.0, eye).x != 0.0 { errors |= 1024u; }
+        // One step carries a fold sqrt(2) blocks along the projected slope.
+        if any(start.xy != next.xy) || abs(start.z - next.z - sqrt(2.0)) > 0.001 { errors |= 536870912u; }
         scene = 5u;
-        if cascade(ledge, forward, fluid, 5.0).x != 0.0 { errors |= 2048u; }
+        if stepped(origin, fluid) != 0u || cascade(ledge, forward, fluid, 5.0, eye).x != 0.0 { errors |= 2048u; }
     } else {
+        scene = 7u;
         let tread = water_bed(vec3<i32>(0), 7u);
         if (tread & 0xfff00u) != 0x12200u { errors |= 4096u; }
         scene = 8u;
@@ -394,6 +419,35 @@ def check_currents():
     assert error < 0.09, "excessive frame rate dependence"
 
 
+def sample_fluids(shader, n):
+    # Exercise the actual repeating fracture map at the phase and cell seams.
+    device = get_default_device()
+    with Image.open(PACK / "basalt.png") as image:
+        assert image.mode == "RGBA"
+        size = (*image.size, 1)
+        texture = device.create_texture(size=size, format="rgba8unorm",
+                                        usage=wgpu.TextureUsage.COPY_DST | wgpu.TextureUsage.TEXTURE_BINDING)
+        device.queue.write_texture({"texture": texture}, image.tobytes(), {"bytes_per_row": image.width * 4}, size)
+    sampler = device.create_sampler(address_mode_u="repeat", address_mode_v="repeat",
+                                    min_filter="linear", mag_filter="linear")
+    results = device.create_buffer(size=16 * n, usage=wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_SRC)
+    module = device.create_shader_module(code=shader)
+    pipeline = device.create_compute_pipeline(layout="auto", compute={"module": module, "entry_point": "main"})
+    bindings = device.create_bind_group(layout=pipeline.get_bind_group_layout(0), entries=[
+        {"binding": 0, "resource": {"buffer": results}},
+        {"binding": 1, "resource": texture.create_view()},
+        {"binding": 2, "resource": sampler},
+    ])
+    encoder = device.create_command_encoder()
+    compute = encoder.begin_compute_pass()
+    compute.set_pipeline(pipeline)
+    compute.set_bind_group(0, bindings)
+    compute.dispatch_workgroups(n)
+    compute.end()
+    device.queue.submit([encoder.finish()])
+    return device.queue.read_buffer(results).cast("f")
+
+
 def main():
     check_currents()
     climate = (PACK / "climate.wgsl").read_text()
@@ -407,11 +461,12 @@ def main():
         functions("water_flow", "bed_weights", "wet_depth", "free_lip"),
         re.sub(r"lamp_seen\[([^\]]+)\]", r"lamp_entry(\1)", turns),
         functions("post/lamp_spread", "column_offset", "row_cap", "shelf_foot", "stream_cap"),
-        functions("material", "fluid_slope", "cascade", "lava_noise", "lava_ridge", "Lava", "lava_skin"),
+        functions("material", "cascade").replace("surface_data(", "stair_sample("),
+        functions("material", "fluid_slope", "lava_noise", "lava_ridge", "Lava", "lava_plate", "lava_skin"),
         TEST.replace("WET", re.search(r"let wet = [^;]+;", climate)[0]),
     ])
     n = 4096
-    values = list(compute_with_buffers({}, {0: (4 * n, "f")}, shader, n=n)[0])
+    values = list(sample_fluids(shader, n))
     assert all(map(isfinite, values)), "non-finite current or skin colour"
     assert not any(values[3::4]), f"joint, cap, medium or slope failed with flags {set(values[3::4])}"
     jump = max(values)

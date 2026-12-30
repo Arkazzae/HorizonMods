@@ -5,6 +5,8 @@ noise.png  256x256, tiles in both directions, four independent channels:
            R soft clouds, G finer clouds, B ridges (curtains, veins), A white noise per texel
 sheet.png  512x512, periodic wave surface for fast currents:
            RG signed slopes, B height, A convergence of the slopes
+basalt.png 512x512, periodic cooling crust on lava:
+           RG signed slopes, B exposed fissures, A plate age and grain
 cloud.png  64x64x64, tiles in all three directions, the slices one below another:
            R billows of a cloud, G small billows that eat into its edge, B wisps
 cloud_map.png  512x512, tiles in both directions, the sky seen from below:
@@ -219,8 +221,51 @@ def cloud_map(size=512):
     return Image.fromarray((np.stack([heaps(size), feathers(size), ripples(size), tall], -1) * 255 + 0.5).astype(np.uint8), "RGBA")
 
 
+def basalt(size=512):
+    """Tile a broken skin. Distort both fracture scales with the same flow."""
+    rng = np.random.default_rng(42)
+    y, x = np.indices((size, size)) / size
+
+    def field(n, layers):
+        a = sum(gradient_noise(size, n << k, rng) * 0.53**k for k in range(layers))
+        return a / a.std()
+
+    def fractures(cells):
+        # The two nearest seeds meet along a cooling joint. Keep a
+        # separate age for each plate so its interior cools as a unit.
+        u, v = x * cells, y * cells
+        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+        points = rng.uniform(0.06, 0.94, (cells, cells, 3))
+        first = second = np.full_like(u, np.inf)
+        age = np.zeros_like(u)
+        for a, b in np.ndindex(5, 5):
+            ix, iy = i + a - 2, j + b - 2
+            seed = points[iy % cells, ix % cells]
+            d = (ix + seed[..., 0] - u)**2 + (iy + seed[..., 1] - v)**2
+            age = np.where(d < first, seed[..., 2], age)
+            second = np.minimum(second, np.maximum(first, d))
+            first = np.minimum(first, d)
+        return np.sqrt(second) - np.sqrt(first), age
+
+    x += 0.017 * field(4, 4) + 0.0016 * field(29, 3)
+    y += 0.017 * field(4, 4) + 0.0016 * field(29, 3)
+    edge, age = fractures(9)
+    branch, _ = fractures(26)
+    grain = field(58, 3)
+    fissure = np.exp(-edge * (15.0 + 9.0 * age))
+    hairline = np.exp(-branch * 19.0) * np.clip(0.49 + 0.41 * field(7, 4), 0.0, 1.0)
+    folds = field(12, 4)
+    height = 0.36 * folds - fissure - 0.57 * hairline + 0.22 * age + 0.065 * grain
+    heat = 0.89 * fissure + 0.51 * hairline + 0.12 * np.exp(-edge * 5.0)
+    cool = 0.23 + 0.52 * age + 0.11 * folds + 0.071 * grain
+    dx = np.roll(height, -1, 1) - np.roll(height, 1, 1)
+    dy = np.roll(height, -1, 0) - np.roll(height, 1, 0)
+    out = np.stack((0.5 + 0.53 * dx, 0.5 + 0.53 * dy, heat, cool), -1)
+    return Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255 + 0.5))
+
+
 if __name__ == "__main__":
-    for name, make in (("noise", noise), ("sheet", sheet), ("cloud", cloud), ("cloud_map", cloud_map)):
+    for name, make in (("noise", noise), ("sheet", sheet), ("basalt", basalt), ("cloud", cloud), ("cloud_map", cloud_map)):
         image = make()
         path = OUT / (name + ".png")
         image.save(path, optimize=True)

@@ -681,7 +681,9 @@ slopes, section boundaries and camera medium changes. It checks the
 rounded footprint of a source, both shoulders of a narrow jet just
 above the pool, the landing and bank masks and foam
 transport at 30 and 120 FPS. It crosses a grid boundary, dries the pool,
-checks a stone divider for leaks and samples a full lava animation cycle.
+checks a stone divider for leaks and samples a full lava animation cycle
+with the pack's `basalt.png`. It also checks the distance a fold travels
+between successive steps of a lava cascade.
 
 ```sh
 uv run mods/skyreach/shaders/tools/check_fluid_flow.py
@@ -967,6 +969,37 @@ horizon-ctl camera pose 70.5 152 40.5 0 73 --fov 70
 horizon-ctl screenshot /tmp/overhead.png
 python3 mods/skyreach/shaders/tools/check_lava_pool.py /tmp/jet.png /tmp/ground.png /tmp/overhead.png
 ```
+
+Check the ground from `72.5 146.96 39 32 9` as well. The thin edge should
+rest on the stone all the way around, without bright vertical slivers.
+
+### Lava over steps
+
+On a separate part of the disposable platform, build a four-step descent.
+The blocks at the foot split the flow into several tongues.
+
+```mcfunction
+tp @s 70 154 78
+fill 50 143 66 89 145 98 stone
+fill 50 146 55 89 149 66 stone
+fill 50 146 67 89 148 67 andesite
+fill 50 146 68 89 147 68 stone
+fill 50 146 69 89 146 69 andesite
+fill 64 150 61 74 150 65 stone
+fill 65 150 62 73 150 65 lava
+fill 65 146 72 66 147 73 stone
+fill 71 146 71 72 148 72 stone
+fill 65 150 66 73 150 66 lava[level=2]
+fill 65 149 67 73 150 67 lava[level=8]
+fill 65 148 68 73 149 68 lava[level=8]
+fill 65 147 69 73 148 69 lava[level=8]
+fill 65 146 70 73 147 70 lava[level=8]
+fill 65 146 71 73 146 71 lava[level=2]
+```
+
+After the flow settles, follow a dark fold from `70.5 152.8 78 180 21`,
+then from the side at `77.3 149.7 71.8 122 13`. Check that it moves
+downhill across the risers and blends into the crust at the foot.
 
 ### Ice seen from below
 
