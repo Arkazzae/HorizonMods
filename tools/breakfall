@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+cp shared/{harvest_access,server_activity}.rs mods/breakfall/mod/src/
+cd mods/breakfall/mod
+case ${1:-pack} in
+  test)
+    cargo +1.99.1 test --lib --locked --features horizon-mod-api/testing
+    ;;
+  pack)
+    cargo +1.99.1 horizon-mod build
+    file=target/horizon-mod/breakfall.hmod
+    cargo +1.99.1 horizon-mod check "$file"
+    mkdir -p "$repo/dist"
+    cp "$file" "$repo/dist/"
+    ;;
+  *) echo "usage: tools/breakfall [test|pack]" >&2; exit 2 ;;
+esac

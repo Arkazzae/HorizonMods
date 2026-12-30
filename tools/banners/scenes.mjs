@@ -1,4 +1,4 @@
-// Draws the README banners: one winter valley, nineteen small stories.
+// Draws the README banners for the winter valley.
 // Run node tools/banners/scenes.mjs [mod…]; without a name it draws all of them.
 import { mkdirSync } from 'node:fs';
 import {
@@ -122,6 +122,81 @@ const dashes = (L, x0, y0, x1, y1, c, on = 2, off = 2) => {
 const heart = (L, x, y, c = '#e0405a', hi = '#ffb0b8') => stamp(L, ['.a.a.', 'abaaa', 'aaaaa', '.aaa.', '..a..'], x, y, { a: c, b: hi });
 
 const scenes = {
+  breakfall(L) {
+    const g = 48;
+    sky(L, ['#463369', '#ba5885', '#fc9261', '#ffdf91'], 41);
+    cloud(L, 83, 9, 24, '#f59d8a', '#d97583');
+    cloud(L, 157, 5, 28, '#ed8e8a', '#c66682');
+    orb(L, 67, 27, 6, '#fff5ce', '#ffb060');
+    peak(L, 34, 41, 11, 2.4, '#a46080', '#66436e', 2);
+    peak(L, 102, 41, 10, 2.6, '#a46080', '#66436e', 2);
+    peak(L, 184, 41, 15, 2.3, '#a46080', '#66436e', 3);
+    ridge(L, 37, 2, 5, '#643968');
+    forest(L, 40, 42, '#393459', '#624267', 31, [46, 71]);
+    L.rect(0, 40, W, 9, '#b7b3d6');
+    spruce(L, 24, 46, [[21, 5], [17, 5], [13, 5], [9, 5], [5, 4]]);
+    spruce(L, 37, 46, [[15, 4], [11, 4], [7, 4], [3, 3]]);
+    ground(L, 0, W, g);
+    snowfall(L, 48, 26);
+
+    // Back at the farm, the dog is first to sound the alarm.
+    cabin(L, -6, 20, g, 25);
+    roof(L, -6, 20, 24);
+    pane(L, 3, 30, 7, 8, '#ffd078');
+    L.rect(3, 33, 7, 1, '#8a5533').rect(6, 30, 1, 8, '#8a5533');
+    outlined(L, (T) => {
+      for (const [x, y] of [[15, 40], [23, 40], [19, 32]]) {
+        T.rect(x, y, 8, 8, '#d78a37').rect(x, y, 8, 6, '#f7be4d');
+        for (const i of [1, 6]) T.rect(x + i, y, 1, 8, '#ac4530');
+        T.rect(x + 2, y + 1, 4, 1, '#ffe891');
+      }
+    });
+    husky(L, 47, g, 'run');
+    L.rect(55, 42, 1, 1, '#5ffcea').rect(57, 42, 1, 1, '#5ffcea');
+    L.line(61, 41, 63, 39, INK).line(62, 43, 64, 43, INK).line(61, 45, 63, 46, INK);
+
+    // The bottom corner of the moving trunk still touches the stump.
+    const tree = new Layer();
+    tree.rect(37, 28, 6, 25, tex.log()).rect(37, 51, 6, 2, '#ffc76b');
+    spruce(tree, 40, 37, [[25, 6], [21, 6], [17, 6], [13, 5], [9, 4], [5, 4]]);
+    L.line(116, 6, 122, 7, '#ffd078').line(123, 7, 129, 10, '#ffd078');
+    L.line(125, 3, 131, 5, CREAM).line(132, 5, 138, 9, CREAM);
+    outlined(L, (T) => {
+      T.each((x, y) => {
+        const px = 40 + Math.round(0.6 * (x - 111) + 0.8 * (y - 40));
+        const py = 52 + Math.round(0.6 * (y - 40) - 0.8 * (x - 111));
+        const i = (py * W + px) * 4;
+        if (tree.has(px, py)) T.set(x, y, tree.d.subarray(i, i + 3));
+      });
+    });
+    outlined(L, (T) => T.rect(106, 43, 7, 5, tex.log()).rect(106, 42, 7, 2, '#ffc76b'));
+    for (const [x, y] of [[105, 34], [110, 30], [117, 44], [122, 39]]) {
+      stamp(L, ['.y', 'bb'], x, y, { y: '#ffcf7e', b: '#c4793f' });
+    }
+    person(L, ALEX, 90, g, { scarf: true, eyes: 'wide', mouth: 'o', walk: true, hands: [[-8, -3], [6, 0]] });
+    stamp(L, ['....bb..', '...bwwb.', '....bwwl', '...ahwwl', '..ahbll.', '.ah..l..', 'ah......'], 96, 43, {
+      b: '#7384a3', w: CREAM, l: '#b3d9eb', a: '#efac55', h: '#9b5630',
+    });
+    stamp(L, ['ww', 'ww', 'ww', 'yy', '..', 'yy'], 89, 29, { w: CREAM, y: '#ffd463' });
+
+    // Steve has eyes only for the diamonds.
+    const ore = { w: CREAM, c: '#5ffcea', d: '#138395' };
+    for (const [x, y] of [[168, 40], [176, 32], [184, 24], [192, 16]]) {
+      L.rect(x, y, 8, H - y, tex.rock('#565678', '#252840'));
+      snowTop(L, x, 8, y - 2);
+    }
+    L.light([1, 1, 1], [{ x: 177, y: 40, r: 19, c: [0, 0.62, 0.37], clip: (x, y) => (x >= 168 && y >= 40) || (x >= 176 && y >= 32) }]);
+    for (const [x, y] of [[168, 40], [176, 32], [176, 40], [184, 40], [184, 48], [192, 48]]) {
+      L.art(['...wc.', '.c.cd.', '.d..d.', '...c..', 'wc..wc', 'cd..cd'], x + 1, y + 1, ore);
+    }
+    for (const [x, y] of [[169, 30], [172, 36], [162, 47]]) stamp(L, ['.wc', 'wcc', 'dd.'], x, y, ore);
+    person(L, STEVE, 151, g, { scarf: true, snowy: true, eyes: 'happy', hands: [[-5, 1], [6, 0]] });
+    stamp(L, ['....wcc..', '......cc.', '.....ahcd', '....ah..d', '...ah...d', '..ah.....', '.ah......', 'ah.......'], 157, 43, {
+      ...ore, a: '#ffb850', h: '#9b5630',
+    });
+    heart(L, 157, 29, '#eb3b47', CREAM);
+    title(L, 'BREAKFALL');
+  },
   essentials(L) {
     const [hx, hw, fl] = [94, 103, 46];
     const inside = (x, y) => x >= hx && x < hx + hw && y >= 12 && y < fl + 2;

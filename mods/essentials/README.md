@@ -19,12 +19,11 @@ Install `dist/essentials.hmod` on your dedicated server or in the instance hosti
 
 If dialogs are unavailable, follow the equivalent commands in chat. At the dedicated server console, omit the leading slash. Each preview supplies an `essentials apply <token>` command valid for that actor for 60 seconds. A new preview replaces the previous one. Use `essentials apply cancel` to discard it. A conflicting settings edit requires a fresh preview.
 
-## Harvesting
+## Harvesting with Breakfall
 
-- **TreeCapitator** follows the trunk and connected branches when you break a vertical log with an axe. It checks for soil below the trunk and natural leaves of the right species. This includes giant trunks and a stump below your cut. Scans stop at 192 logs, 40 blocks high or six blocks to either side. Leaves decay normally.
-- **CropCapitator** harvests mature wheat, carrots, potatoes, beetroot and nether wart within a 5×5 square at the same height when you break a ripe plant with a hoe. It leaves younger plants alone. Replant by hand.
+TreeCapitator and CropCapitator moved to [Breakfall](../breakfall), which also adds VeinMiner. **If you used harvesting in Essentials, install the matching Breakfall build on the host when you update.** Existing role and player overrides still apply.
 
-Sneak to break a single block. Both features skip creative mode and use your normal drops, tool wear and block permissions. They stop if the tool breaks or another mod blocks the break. Sneak near buildings that share logs with a tree.
+Open `/breakfall` to choose tools. Sneak to break a single block. Hosts can grant or deny `treecapitator`, `cropcapitator` and `veinminer` in **Access**. A personal setting cannot override a host denial.
 
 ## Sorting and quick transfers
 
@@ -42,7 +41,7 @@ Choose a direction such as **Worn pack → Open storage**, then **Move all** or 
 
 Storage reads the live slots on the server when you act. Each operation runs in one transaction. Closing or replacing a container invalidates its dialog. Put down any stack on the cursor before trying again.
 
-Hosts can grant or deny `treecapitator`, `cropcapitator` and `storage` in **Access**. All three are available to players by default.
+Players have `storage` by default. Hosts can grant or deny it in **Access**.
 
 ## Travel
 
@@ -151,6 +150,7 @@ Open **Integrations** for installed mod IDs. Build and install matching versions
 
 | Mod | Interaction |
 | --- | --- |
+| [Breakfall](../breakfall) | The host controls access to tree felling, crop harvesting and vein mining. |
 | [Lifeline](../lifeline) | Travel and inventory actions wait for a rescue to finish. A body with gear blocks its owner's inventory restore even after chunk unload or a restart. Bodies from older saves enter the index when first loaded after the update. Check older graves and items other players took before restoring. |
 | [Trailbound](../trailbound) | A crystal charge blocks concurrent Essentials travel and inventory operations. TPA leaves Meeting Crystal grants and costs untouched. Standard slots preserve backpack components. |
 | [Wardrobe](../wardrobe) | Preview shows equipped item IDs. Essentials leaves clothing and Trailbound's worn pack in their own slots and refuses to recreate an extra item of a worn type. |

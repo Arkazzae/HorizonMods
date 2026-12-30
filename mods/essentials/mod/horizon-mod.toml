@@ -1,7 +1,7 @@
 id = "essentials"
 name = "Essentials"
 version = "0.1.0"
-description = "Harvest trees and crops, sort storage and manage travel, permissions, sleep, mob spawning and inventory backups."
+description = "Sort storage and manage travel, permissions, sleep, mob spawning and inventory backups."
 authors = ["Arkazzae"]
 credits = "HorizonMods"
 license = "MIT"

@@ -274,6 +274,10 @@ impl Session {
                             "Ładowanie kryształów i plecaki",
                         ),
                     ),
+                    (
+                        "breakfall",
+                        l.t("Trees, crops and ore veins", "Drzewa, uprawy i żyły rud"),
+                    ),
                     ("wardrobe", l.t("Worn clothing", "Założone stroje")),
                     (
                         "snowbound",

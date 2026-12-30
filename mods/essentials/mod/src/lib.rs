@@ -3,7 +3,7 @@ mod admin;
 mod commands;
 mod compat;
 mod config;
-mod harvest;
+pub mod harvest_access;
 mod inventory;
 mod landing;
 pub mod mob_rates;
@@ -100,7 +100,6 @@ struct Session {
     recovery: compat::Recovery,
     lifeline: bool,
     jobs: Vec<inventory::Job>,
-    harvests: HashMap<u128, harvest::Harvest>,
     storage: storage::State,
     automatic: Vec<u128>,
     travel: Travel,
@@ -120,7 +119,6 @@ impl Session {
             recovery: Default::default(),
             lifeline: h.is_loaded("lifeline"),
             jobs: vec![],
-            harvests: Default::default(),
             storage: Default::default(),
             automatic: vec![],
             travel: Travel::default(),
@@ -175,7 +173,6 @@ impl Essentials {
         {
             s.travel.leave(h, id);
             s.jobs.retain(|j| !j.involves(id));
-            s.harvests.remove(&id);
             s.storage.close(id);
             s.storage.hinted.remove(&id);
             s.drafts
@@ -230,15 +227,6 @@ impl Hooks for Essentials {
             self.hurt.lock().unwrap().insert(id);
         }
     }
-    fn player_destroyed_block(&self, h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
-        // The extra breaks run with this lock held. Their own notifications
-        // cannot enqueue another harvest.
-        if let Ok(mut lock) = self.session.try_lock()
-            && let Some(s) = lock.as_mut()
-        {
-            s.harvest(h, e);
-        }
-    }
     fn container_click(&self, _: &mut dyn ServerHost, e: &mut ContainerClickEvent<'_>) -> Flow {
         if e.carried.is_none() {
             self.storage_click(e.player, e.window, e.slot, e.button, e.mode);
@@ -285,9 +273,8 @@ impl Hooks for Essentials {
                 s.recovery.scan(h);
             }
             s.travel.activity.scan(h);
-            s.share_mobs(h, event.level);
+            s.share_settings(h, event.level);
             s.inventory_tick(h, event.level);
-            s.harvest_tick(h, event.level);
             s.storage_tick(h, event.level);
         }
     }

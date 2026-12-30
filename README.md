@@ -1,6 +1,6 @@
 # HorizonMods
 
-Nineteen native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
+Twenty native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-28-a397cae`**.
 
@@ -39,10 +39,17 @@ Water, lava, ice and sky shaders with weather-dependent terrain distance<br>
 
 ## Host only
 
-Install this on the dedicated server or the computer hosting the world.
-Joining players can use the commands and dialogs without installing Essentials.
+Install these on the dedicated server or the computer hosting the world.
+Joining players can use the commands, dialogs and effects without installing either mod.
 
 <table>
+<tr>
+<td width="50%"><a href="mods/breakfall"><img src="docs/banners/breakfall.png" alt="Breakfall"></a></td>
+<td width="50%">
+Falling trees, ore veins that crack and scatter fragments, and 5×5 crop harvesting<br>
+<code>tools/breakfall pack</code>
+</td>
+</tr>
 <tr>
 <td width="50%"><a href="mods/essentials"><img src="docs/banners/essentials.png" alt="Essentials"></a></td>
 <td width="50%">
@@ -155,7 +162,7 @@ cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --r
 
 | Additional requirement | Where you need it |
 | --- | --- |
-| Node.js 24+ | All mods except Essentials, Pulse, Sightline and Skyreach |
+| Node.js 24+ | All mods except Breakfall, Essentials, Pulse, Sightline and Skyreach |
 | Python 3.9+ | Deepwild, Trailbound, Wardrobe, Furniture & Decor model archives, Angler model exports and selected Pulse tools |
 | Python 3.11+ and rsync | Skyreach. Its [shader tests](mods/skyreach#build-on-linux) also require `horizon-shader`. |
 | pkg-config and ALSA development headers | Voxtrail on Linux |
@@ -193,6 +200,10 @@ export omits native archives. Extract the files directly into a fresh
 instance and build native mods before connecting.
 
 ## Settings
+
+Use `/breakfall` to choose which tools harvest multiple blocks. Tree and crop
+harvesting moved from Essentials to [Breakfall](mods/breakfall). Install both
+host packages to keep harvesting with your existing Essentials permissions.
 
 For [Essentials](mods/essentials), open `/essentials admin` in the world.
 Use `/essentials help` for available commands and `/essentials lang pl` for Polish.

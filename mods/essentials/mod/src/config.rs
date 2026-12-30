@@ -1,3 +1,4 @@
+use crate::harvest_access::{Access, KEYS};
 use crate::{
     Bad, INVALID, Result,
     mobs::{Mobs, parse_rate, rate_label},
@@ -17,7 +18,7 @@ pub const OPTIONS: &[&str] = &[
 ];
 // Passive tools have no command delay or cooldown. Existing worlds inherit
 // these permissions without adding entries to their saved command table.
-pub const UTILITIES: &[&str] = &["treecapitator", "cropcapitator", "storage"];
+pub const UTILITIES: &[&str] = &[KEYS[0], KEYS[1], KEYS[2], "storage"];
 pub const RIGHTS: &[&str] = &[
     "move_others",
     "nether",
@@ -259,10 +260,13 @@ impl Settings {
             .unwrap_or(base)
     }
     pub fn grant(&self, id: u128, base: &str, key: &str) -> (bool, &'static str) {
-        if let Some(&v) = self.members.get(&id).and_then(|m| m.grants.get(key)) {
+        self.member_grant(self.members.get(&id), base, key)
+    }
+    fn member_grant(&self, member: Option<&Member>, base: &str, key: &str) -> (bool, &'static str) {
+        if let Some(&v) = member.and_then(|m| m.grants.get(key)) {
             return (v, "UUID");
         }
-        let role = self.role(id, base);
+        let role = member.and_then(|m| m.role.as_deref()).unwrap_or(base);
         if let Some(&v) = self.roles.get(role).and_then(|r| r.get(key)) {
             return (v, "role");
         }
@@ -273,6 +277,23 @@ impl Settings {
     }
     pub fn allows(&self, id: u128, base: &str, key: &str) -> bool {
         self.commands.get(key).is_none_or(|r| r.enabled) && self.grant(id, base, key).0
+    }
+    pub fn harvest_access(&self) -> Access {
+        let grants = |member| {
+            ["player", "admin"].map(|role| {
+                KEYS.map(|key| {
+                    self.commands.get(key).is_none_or(|r| r.enabled)
+                        && self.member_grant(member, role, key).0
+                })
+            })
+        };
+        (
+            grants(None),
+            self.members
+                .iter()
+                .map(|(&id, m)| (id, grants(Some(m))))
+                .collect(),
+        )
     }
     pub fn entry(&self, id: u128, base: &str, dimension: &str) -> bool {
         let (mode, key) = match dimension {
@@ -399,6 +420,39 @@ pub fn name(s: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn harvest_snapshot_matches_live_access_for_roles_and_players() {
+        let mut c = Settings::default();
+        for key in KEYS {
+            assert!(c.allows(1, "player", key));
+            change(c.roles.entry("player".into()).or_default(), key, "deny").unwrap();
+        }
+        c.members.entry(2).or_default().role = Some("moderator".into());
+        change(
+            &mut c.members.entry(3).or_default().grants,
+            "veinminer",
+            "allow",
+        )
+        .unwrap();
+        change(
+            &mut c.members.entry(0).or_default().grants,
+            "cropcapitator",
+            "deny",
+        )
+        .unwrap();
+        let rights = c.harvest_access();
+        for id in 0..4 {
+            for role in ["player", "admin"] {
+                for key in KEYS {
+                    assert_eq!(
+                        crate::harvest_access::allows(&rights, id, role == "admin", key),
+                        c.allows(id, role, key)
+                    );
+                }
+            }
+        }
+        assert!(!crate::harvest_access::allows(&rights, 1, true, "storage"));
+    }
     #[test]
     fn sleep_rounds_up_and_caps_fixed_count() {
         assert_eq!(Sleep::Percent(30).needed(5, 5), 2);

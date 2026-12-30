@@ -200,17 +200,11 @@ impl Session {
                         "/qol sort · /qol storage · Kliknij PPM poza oknem ekwipunku lub skrzyni z pustym kursorem, aby sortować i przenosić."
                     ).into());
                 }
-                if a.allows(h, self.cfg(), "treecapitator") {
-                    lines.push(
-                        l.t(
-                            "TreeCapitator · Chop a trunk with an axe. Sneak to cut one log.",
-                            "TreeCapitator · Zetnij pień siekierą. Kucnij, by ściąć jedną kłodę.",
-                        )
-                        .into(),
-                    );
-                }
-                if a.allows(h, self.cfg(), "cropcapitator") {
-                    lines.push(l.t("CropCapitator · Break a ripe crop with a hoe for a 5×5 harvest. Sneak for one plant.", "CropCapitator · Zniszcz dojrzałą uprawę motyką, aby zebrać plony z pola 5×5. Kucnij, by zebrać jedną roślinę.").into());
+                if h.is_loaded("breakfall") {
+                    lines.push(l.t(
+                        "/breakfall · Choose which tools gather multiple blocks. Sneak to break one.",
+                        "/breakfall · Wybierz narzędzia do zbierania wielu bloków. Kucnij, by rozbić jeden.",
+                    ).into());
                 }
                 for &key in ACTIONS.iter().chain(OPTIONS) {
                     if !a.allows(h, self.cfg(), key) {

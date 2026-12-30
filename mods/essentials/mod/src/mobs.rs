@@ -331,8 +331,8 @@ impl Levels {
     }
 }
 impl Session {
-    /// Hands the current rates to the level in place, once per settings revision.
-    pub fn share_mobs(&mut self, h: &mut dyn ServerHost, level: LevelRef) {
+    /// Publish level-local rules once per settings revision, before Breakfall runs.
+    pub fn share_settings(&mut self, h: &mut dyn ServerHost, level: LevelRef) {
         let dimension = h.dimension();
         let revision = self.store.revision();
         if self.levels.revisions.get(dimension) == Some(&revision) {
@@ -357,6 +357,14 @@ impl Session {
         } else {
             RATES.set(h, Holder::Level, rates)
         };
+        if h.is_loaded("breakfall")
+            && harvest_access::ACCESS
+                .set(h, Holder::Level, self.cfg().harvest_access())
+                .is_err()
+        {
+            let _ = harvest_access::ACCESS.remove(h, Holder::Level);
+            return;
+        }
         if shared.is_ok() {
             self.levels.revisions.insert(dimension.into(), revision);
         }

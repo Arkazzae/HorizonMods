@@ -43,3 +43,6 @@ __pycache__/
 /mods/*/mod/src/achievements.rs
 /mods/*/mod/data/*/advancement/
 /mods/*/mod/assets/*_achievements/
+
+# Host permissions shared by Essentials and Breakfall.
+/mods/*/mod/src/harvest_access.rs

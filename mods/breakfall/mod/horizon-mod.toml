@@ -1,0 +1,18 @@
+id = "breakfall"
+name = "Breakfall"
+version = "0.1.0"
+description = "Fell trees with gravity and collisions, mine connected ore veins and harvest ripe crops with one swing."
+authors = ["Arkazzae"]
+credits = "HorizonMods"
+license = "MIT"
+license_url = "https://github.com/Arkazzae/HorizonMods/blob/main/LICENSE"
+homepage = "https://github.com/Arkazzae/HorizonMods/tree/main/mods/breakfall"
+issues = "https://github.com/Arkazzae/HorizonMods/issues"
+api = "0.2"
+side = "server"
+capabilities = ["registries"]
+
+[native]
+game = "26.4.1"
+horizon = "a397caeaceaf33013856fcc42e439022effa5edb"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
