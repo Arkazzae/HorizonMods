@@ -90,6 +90,10 @@ Sand and red sand darken near water and in exposed rain.
   to roughly 256 blocks, two to 512 and four to 1024. The boundaries
   overlap to avoid switching levels repeatedly at the same spot.
   Zooming in with a spyglass can request finer tiles.
+  In the local Overworld, the two finest levels check saved chunks and
+  cached decoration before showing a preview. This adds disk reads on
+  sampling workers. Unexplored terrain can still change as generation
+  finishes.
 - **Mods → Skyreach → Experimental → Terrain detail ahead** extends
   those distances along your route. It can visibly rebuild large areas
   as you start walking or change course. It requires Full far detail
@@ -100,6 +104,9 @@ Sand and red sand darken near water and in exposed rain.
   layers, biome tints and corner light through the ninth chunk ring.
   Full-height grass extends about 99 blocks along each axis and tapers
   away near 129 blocks once the surrounding columns are lit.
+  When you turn around, the renderer can reuse the previous two rows of
+  meshes, or three while the distant terrain catches up. Trees continue
+  casting distant shadows as they enter the normal render distance.
   The integrated server loads and can generate a wider area while this
   view is active. This costs additional memory, generation and save work.
   Client render distance and simulation settings stay unchanged.

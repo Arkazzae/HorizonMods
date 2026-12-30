@@ -78,8 +78,9 @@ Keep the player at the camera for the streaming comparison.
 1. At RD 2 check `horizon-ctl memory`. When standing still in this area
    the client should still hold 49 columns including the neighbour ring.
    Up to 336 extra level-zero surfaces fit between the 5×5 near square
-   and the 19×19 surface square. A further 16 meshes may be ready for the
-   inner border. The integrated server can hold 625 columns including the
+   and the 19×19 surface square. The two inner rows can hold 24 more
+   meshes at RD 2. On reversal up to three outer rows may still be cached.
+   The integrated server can hold 625 columns including the
    generation margins here. With Reduced, check the extra area is released
    after the two-second timeout and normal streaming unloads.
 2. Fly from `-306 85 -452 -55 0` with `horizon-ctl move forward 9`.
@@ -98,6 +99,24 @@ Keep the player at the camera for the streaming comparison.
    same side of each tree. Disable LOD, then re-enable it and check that
    no old silhouettes remain. Run `uv run mods/skyreach/shaders/tools/check_lighting.py`
    for a GPU comparison with a known ridge and two camera origins.
+
+### Jungle flight and canopy shadows
+
+In a copy of the same world, use spectator mode at RD 2 and Full detail.
+Set clear weather, freeze time at 4237 and start at
+`tp @s 467.726 156.25 -1453.085 7.646 10.5`. Fly forward across the river
+and back. Check the tall trunks on the left skyline and the small trees
+on the point by the water. Repeat after reopening the world.
+
+To separate a change of mesh from camera motion, use
+`horizon-ctl camera pose 467.726 157.87 -1453.085 7.646 22 --fov 70`.
+Move the player with `horizon-ctl tp` while keeping the camera there.
+For steps 0 through 63 and back, set X to 468 minus half the step
+rounded down, Y to 156.25 and Z to −1453 plus four times the step.
+Capture each pose at 1440×810. Watch for extra crowns above the river
+and blocks of shadow disappearing under the trees as the near mesh
+takes over. Run `horizon-ctl camera off` afterwards. A first visit to
+unexplored terrain may still refine a preview when generation finishes.
 
 ### Jungle light
 
