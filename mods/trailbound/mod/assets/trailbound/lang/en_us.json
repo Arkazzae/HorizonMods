@@ -125,6 +125,7 @@
   "message.trailbound.meeting_pearl": "You need two Ender Pearls.",
   "message.trailbound.meeting_blocked": "No safe place beside that player.",
   "message.trailbound.meeting_charge": "Meeting in %s…",
+  "message.trailbound.meeting_wait": "You can visit again in %s s.",
   "message.trailbound.meeting_arrival": "Arrived beside %s",
   "message.trailbound.meeting_visitor": "%s arrived beside you.",
   "tip.trailbound.meeting_panel": "Sneak and use in the air for visits and targets",

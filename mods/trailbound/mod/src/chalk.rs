@@ -504,7 +504,14 @@ fn store(h: &mut dyn ServerHost, holder: Holder, marks: Vec<Mark>) -> bool {
         MARKS.set(h, holder, marks).is_ok()
     }
 }
-fn commit(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, site: Surface, mut page: Page) {
+fn commit(
+    h: &mut dyn ServerHost,
+    l: LevelRef,
+    p: PlayerRef,
+    hand: Hand,
+    site: Surface,
+    mut page: Page,
+) {
     let holder = site.holder();
     let Ok(old) = MARKS.get_existing(h, holder) else {
         return;
@@ -512,6 +519,11 @@ fn commit(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, site: Surface, mut 
     let mut all = old.unwrap_or_default();
     let old = all.extract_if(.., |m| m.site == site).last();
     let old = old.map(|m| m.page);
+    // Both stamps and editor pages are in world coordinates here. Preserve
+    // the old preset and rotation if no pixel actually changed.
+    let Some(inks) = edit_inks(&page, old.as_ref()) else {
+        return;
+    };
     let at = site.center();
     page.serial = 0;
     if page.pixels.iter().any(|v| *v > 0) {
@@ -524,11 +536,34 @@ fn commit(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, site: Surface, mut 
             page: page.clone(),
         });
     }
-    if store(h, holder, all) {
+    // Inventory writes are transactional. Save the chunk last so a refused
+    // save rolls wear back and a refused slot write leaves the page alone.
+    let saved = h.transaction(|h, _| {
+        if !inks.is_empty() {
+            let held = match hand {
+                Hand::Main => p.selected_slot(h).ok_or(())? as u32,
+                Hand::Off => 40,
+            };
+            let slots = p.inventory_slots(h).ok_or(())?;
+            let sticks = select_sticks(&inks, held, &slots, |s| color(&ours(h, s)?)).ok_or(())?;
+            if !p.has_infinite_materials(h).ok_or(())? {
+                for (slot, stick) in sticks {
+                    let remaining = stick.hurt_and_break(h, l, 1, Some(p)).map_err(|_| ())?;
+                    p.set_inventory_slot(h, slot, remaining).map_err(|_| ())?;
+                }
+            }
+        }
+        store(h, holder, all).then_some(()).ok_or(())
+    });
+    if saved.is_ok() {
         if page.pixels.iter().any(|v| *v > 0) {
             drawn(h, p, &site, old.as_ref(), &page);
         }
-        refresh_sites(h, l);
+        // Track the new support even before the next residency query.
+        lock(&SITES)
+            .entry(h.dimension())
+            .or_default()
+            .insert(site.pos);
         sound(h, l, at, "minecraft:item.book.page_turn")
     } else {
         say(h, p, "changed", vec![])
@@ -566,7 +601,7 @@ pub fn mark(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, hand: Hand, pos: 
         left(p.uuid());
         page.cycle(ink);
         page.rotate_pixels(turns);
-        commit(h, l, p, site, page)
+        commit(h, l, p, hand, site, page)
     }
 }
 pub fn save(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, mut page: Page) {
@@ -593,31 +628,41 @@ pub fn save(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, mut page: Page) {
         return;
     }
     page.rotate_pixels(session.surface_turn);
-    // Compare in world coordinates, even when the player turned between edits.
-    let inks = carried_inks(h, p, session.ink);
-    match edit_changed(&page, session.old.as_ref(), &inks) {
-        None => say(h, p, "changed", vec![]),
-        Some(false) => {} // Preserve the preset and rotation on an unchanged page.
-        Some(true) => {
-            page.preset = FREE;
-            page.turn = 0;
-            commit(h, l, p, s, page);
-        }
-    }
+    page.preset = FREE;
+    page.turn = 0;
+    commit(h, l, p, session.hand, s, page);
 }
 
-// Existing colours may stay. Check only new strokes against the player's current inventory.
-fn edit_changed(page: &Page, old: Option<&Page>, inks: &[u8]) -> Option<bool> {
+// None means unchanged. Erasing pixels alone changes the drawing for free.
+fn edit_inks(page: &Page, old: Option<&Page>) -> Option<Vec<u8>> {
+    let mut inks = Vec::new();
     let mut changed = false;
     for (i, &color) in page.pixels.iter().enumerate() {
         if color != old.map_or(0, |p| p.pixels[i]) {
             if color != 0 && !inks.contains(&color) {
-                return None;
+                inks.push(color);
             }
             changed = true;
         }
     }
-    Some(changed)
+    changed.then_some(inks)
+}
+
+fn select_sticks<'a, T>(
+    inks: &[u8],
+    held: u32,
+    slots: &'a [(u32, T)],
+    ink: impl Fn(&T) -> Option<u8>,
+) -> Option<Vec<(u32, &'a T)>> {
+    inks.iter()
+        .map(|&wanted| {
+            slots
+                .iter()
+                .filter(|(slot, s)| (*slot < 36 || *slot == 40) && ink(s) == Some(wanted))
+                .min_by_key(|(slot, _)| *slot != held)
+                .map(|(slot, s)| (*slot, s))
+        })
+        .collect()
 }
 pub fn left(player: u128) {
     lock(&SESSIONS).remove(&player);
@@ -629,9 +674,11 @@ pub fn closed() {
     lock(&REINDEX).clear()
 }
 
-// Only marked coordinates can schedule a cleanup. No chunk loads or world writes inside block_changed.
-static SITES: LazyLock<Mutex<HashMap<String, HashSet<Pos>>>> = LazyLock::new(Default::default);
-static DIRTY: Mutex<Vec<(String, Pos)>> = Mutex::new(Vec::new());
+// Keep the event cheap. Check the actual support again on load and once
+// per second to repair old saves and catch changes outside Level.setBlock.
+type Locations = LazyLock<Mutex<HashMap<&'static str, HashSet<Pos>>>>;
+static SITES: Locations = LazyLock::new(Default::default);
+static DIRTY: Locations = LazyLock::new(Default::default);
 static REINDEX: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
 pub fn reindex(dimension: &str) {
     lock(&REINDEX).insert(dimension.to_owned());
@@ -640,44 +687,95 @@ pub fn changed(e: &BlockChangedEvent) {
     if e.old.block() == e.new.block() {
         return;
     }
-    let pos = [e.pos.x, e.pos.y, e.pos.z];
     let dimension = e.dimension.key().id();
     if lock(&SITES)
         .get(dimension)
-        .is_some_and(|v| v.contains(&pos))
+        .is_some_and(|v| v.contains(&[e.pos.x, e.pos.y, e.pos.z]))
+        || lock(&REINDEX).contains(dimension)
     {
-        lock(&DIRTY).push((dimension.to_owned(), pos));
+        removed(e.dimension, e.pos);
     }
 }
+pub fn removed(level: LevelDimension, p: BlockPos) {
+    lock(&DIRTY)
+        .entry(level.key().id())
+        .or_default()
+        .insert([p.x, p.y, p.z]);
+}
+
+fn supported(h: &dyn Host, level: LevelRef, site: &Surface) -> Option<bool> {
+    if level.block(h, site.pos)?.id(h) != site.block.as_str() {
+        return Some(false);
+    }
+    if site.kind >= 3 {
+        let facing = level.block_property(h, site.pos, "facing")?;
+        return Some(
+            ["south", "west", "north", "east"]
+                .iter()
+                .position(|v| *v == facing)
+                .is_some_and(|i| i + 2 == site.face as usize),
+        );
+    }
+    level.block_face_sturdy(h, site.pos, FACES[site.face as usize], SupportType::Full)
+}
+
+fn purge(
+    marks: &mut Vec<Mark>,
+    removed: &HashSet<Pos>,
+    mut valid: impl FnMut(&Surface) -> Option<bool>,
+) {
+    // A block replaced with the same material before the next tick is new.
+    // Unknown support (e.g. unloaded chunk) is never evidence of removal.
+    marks.retain(|m| !removed.contains(&m.site.pos) && valid(&m.site) != Some(false));
+}
+
 pub fn cleanup(h: &mut dyn ServerHost, l: LevelRef) {
-    let Some(dimension) = l.dimension().id(h) else {
+    let dimension = h.dimension();
+    let removed = lock(&DIRTY).remove(dimension).unwrap_or_default();
+    let audit = lock(&REINDEX).remove(dimension) || l.game_time(h).is_some_and(|t| t % 20 == 0);
+    if removed.is_empty() && !audit {
         return;
-    };
-    let keys: Vec<_> = lock(&DIRTY)
-        .extract_if(.., |(id, _)| *id == dimension)
-        .collect();
-    let changed = !keys.is_empty();
-    for (_, p) in keys {
-        let holder = Holder::Chunk([p[0] >> 4, p[2] >> 4]);
-        if let Ok(Some(mut chunk)) = MARKS.get_existing(h, holder) {
-            chunk.retain(|m| m.site.pos != p);
-            store(h, holder, chunk);
-        }
     }
-    if changed || lock(&REINDEX).remove(&dimension) {
-        refresh_sites(h, l)
-    }
-}
-fn refresh_sites(h: &dyn ServerHost, l: LevelRef) {
-    let Some(dimension) = l.dimension().id(h) else {
-        return;
-    };
-    if let Ok(rows) = h.query(&MARKS) {
-        let mut tracked = lock(&SITES);
-        let set = tracked.entry(dimension).or_default();
-        set.clear();
+    let chunk_of = |p: &Pos| [p[0] >> 4, p[2] >> 4];
+    let mut chunks: HashSet<_> = removed.iter().map(chunk_of).collect();
+    if audit && let Ok(rows) = h.query(&MARKS) {
+        // Borrow pages for inspection. Clone a chunk only if a mark needs removing.
+        let mut tracked = HashSet::new();
         for row in rows.iter().flatten() {
-            set.extend(row.value.iter().map(|m| m.site.pos));
+            for mark in row.value {
+                let site = &mark.site;
+                tracked.insert(site.pos);
+                if supported(h, l, site) == Some(false) {
+                    chunks.insert(chunk_of(&site.pos));
+                }
+            }
+        }
+        lock(&SITES).insert(dimension, tracked);
+    }
+    for chunk in chunks {
+        let holder = Holder::Chunk(chunk);
+        let Ok(Some(mut marks)) = MARKS.get_existing(h, holder) else {
+            continue;
+        };
+        let before = marks.len();
+        purge(&mut marks, &removed, |site| supported(h, l, site));
+        if marks.len() == before {
+            continue;
+        }
+        let faces: HashSet<_> = marks.iter().map(|m| (m.site.pos, m.site.face)).collect();
+        if store(h, holder, marks) {
+            // Also publish removal of the last drawing to current watchers.
+            let _ = MARKS.sync_data(h, holder);
+            if let Ok(Some(mut authors)) = AUTHORS.get_existing(h, holder) {
+                authors.retain(|&(pos, face, _)| faces.contains(&(pos, face)));
+                let _ = AUTHORS.set(h, holder, authors);
+            }
+        } else {
+            lock(&DIRTY)
+                .entry(dimension)
+                .or_default()
+                .extend(removed.iter().filter(|pos| chunk_of(pos) == chunk));
+            reindex(dimension);
         }
     }
 }
@@ -773,7 +871,9 @@ pub fn client(h: &dyn ClientHost) {
     let mut prev = lock(&VISIBLE);
     for row in rows.iter().flatten() {
         for m in row.value {
-            if distance(cam.position, m.site.center()) > 48. {
+            if distance(cam.position, m.site.center()) > 48.
+                || supported(h, level, &m.site) != Some(true)
+            {
                 continue;
             }
             let cell = light_cell(&m.site);
@@ -857,6 +957,43 @@ mod tests {
             },
             page,
         }
+    }
+    #[test]
+    fn breaking_a_block_purges_all_its_faces_and_never_its_neighbors() {
+        let mut all: Vec<_> = (0..6).map(sample).collect();
+        all[0].page = Page::blank(1, GLOW);
+        all[0].page.pixels[10] = GLOW;
+        let pos = all[0].site.pos;
+        let mut neighbor = sample(0);
+        neighbor.site.pos[0] -= 1;
+        all.push(neighbor.clone());
+        let mut stale = all.clone();
+        purge(&mut all, &HashSet::from([pos]), |_| Some(true));
+        assert_eq!(all, [neighbor.clone()]);
+        purge(&mut stale, &HashSet::new(), |s| {
+            (s.pos == pos).then_some(false)
+        });
+        assert_eq!(stale, [neighbor]);
+    }
+    #[test]
+    fn removing_the_last_mark_publishes_a_deletion_to_watchers() {
+        let mut h = mod_api::testing::FakeHost::new();
+        let mark = sample(1);
+        let holder = mark.site.holder();
+        assert!(store(&mut h, holder, vec![mark]));
+        let updates = h.attachments.take_sync_changes();
+        assert_eq!(updates.len(), 1);
+        assert!(updates[0].value.is_some());
+        assert!(store(&mut h, holder, vec![]));
+        let updates = h.attachments.take_sync_changes();
+        assert_eq!(updates.len(), 1);
+        assert!(updates[0].value.is_none());
+        assert!(
+            MARKS
+                .get_existing(&mut h.attachments, holder)
+                .unwrap()
+                .is_none()
+        );
     }
     #[test]
     fn separate_faces_and_negative_chunks() {
@@ -963,16 +1100,33 @@ mod tests {
         page.ink = 4;
         page.rotate_pixels(3);
         page.rotate_pixels(1);
-        assert_eq!(edit_changed(&page, Some(&old), &[4]), Some(false));
+        assert_eq!(edit_inks(&page, Some(&old)), None);
         page.pixels[0] = 4;
-        assert_eq!(edit_changed(&page, Some(&old), &[4]), Some(true));
-        assert_eq!(edit_changed(&page, None, &[4]), None);
+        assert_eq!(edit_inks(&page, Some(&old)), Some(vec![4]));
         page.pixels[1] = 6;
-        assert_eq!(edit_changed(&page, Some(&old), &[4, 6]), Some(true));
-        assert_eq!(edit_changed(&page, Some(&old), &[4]), None);
+        page.pixels[2] = 4;
+        let inks = edit_inks(&page, Some(&old)).unwrap();
+        assert_eq!(inks, [4, 6]);
+        let slots = [(0, 4), (3, 4), (38, 6), (40, 6)];
+        assert_eq!(
+            select_sticks(&inks, 3, &slots, |&c| Some(c)).unwrap(),
+            [(3, &4), (40, &6)]
+        );
+        assert!(select_sticks(&inks, 3, &slots[..3], |&c| Some(c)).is_none());
         page.pixels.fill(0);
-        assert_eq!(edit_changed(&page, Some(&old), &[4]), Some(true));
-        assert_eq!(edit_changed(&page, None, &[4]), Some(false));
+        assert_eq!(edit_inks(&page, Some(&old)), Some(vec![]));
+        assert_eq!(edit_inks(&page, None), None);
+    }
+    #[test]
+    fn each_preset_uses_one_stick_of_the_new_color() {
+        for ink in 1..=GLOW {
+            let mut page = Page::blank(0, ink);
+            for _ in 0..FREE {
+                let old = page.clone();
+                page.cycle(ink);
+                assert_eq!(edit_inks(&page, Some(&old)), Some(vec![ink]));
+            }
+        }
     }
     #[test]
     fn joining_in_needs_new_strokes_next_to_old_ones() {

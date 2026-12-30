@@ -1,10 +1,12 @@
 //! Shared travel, safe landing and payment for both kinds of crystal.
+pub mod activation;
 mod book;
 use crate::achievements::{earn, step};
 use crate::landing::{is_air, landing_offset};
 use crate::server_activity::{CRYSTAL as CHARGING, fallen, mark};
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
 use crate::{meeting, panel};
+use activation::Effect;
 pub use book::{Book, SignChange};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
@@ -14,11 +16,33 @@ const BOND: &str = "trailbound:bond";
 const WAYPOINT: &str = "trailbound:waypoint";
 const CUSTOM: &str = "minecraft:custom_data";
 const CHARGE: i64 = 60;
+const COOLDOWN: i64 = 60 * 20;
+// Keep the deadline on the visitor, including across relogs. A vanilla item
+// cooldown would also block the permissions screen and remaining-time message.
+static NEXT_VISIT: AttachmentType<i64> = AttachmentType {
+    namespace: crate::MOD_ID,
+    name: "next_visit",
+    default: || 0,
+    copy_on_death: true,
+    sync: false,
+    codec: Some(AttachmentCodec {
+        encode: |tick| Ok(Compound::from([("tick".into(), Tag::Long(*tick))])),
+        decode: |data| match data.get(&"tick".into()) {
+            Some(Tag::Long(tick)) => Ok(*tick),
+            _ => Err(AttachmentError::Decode),
+        },
+    }),
+};
+
+fn remaining(deadline: i64, now: i64) -> u64 {
+    (deadline.saturating_sub(now).max(0) as u64).div_ceil(20)
+}
 static CONTROLLER: OnceLock<TicketController> = OnceLock::new();
 static PARTICLE: OnceLock<ParticleKey> = OnceLock::new();
 static PENDING: Mutex<Vec<Return>> = Mutex::new(Vec::new());
 
 pub fn register(r: &mut dyn Registrar) {
+    activation::register(r);
     let _ = CONTROLLER.set(r.register_ticket_controller("return_crystal", false));
     let _ = PARTICLE.set(r.particle_key("minecraft:portal"));
     let item = r.item_key("trailbound:return_crystal");
@@ -255,10 +279,6 @@ pub fn activate(
             say(h, p, "meeting_unbound", vec![]);
             return;
         };
-        if let Err(why) = meeting::partner(h, p, to) {
-            say(h, p, why, vec![]);
-            return;
-        }
         start(h, l, p, hand, item, Destination::Player(to));
         return;
     }
@@ -326,12 +346,34 @@ fn start(
     if lock(&PENDING).iter().any(|r| r.player == p.uuid()) {
         return;
     }
+    let Some(start) = l.game_time(h) else { return };
+    let partner = if let Destination::Player(to) = target {
+        if let Ok(Some(deadline)) = NEXT_VISIT.get_existing(h, Holder::Player(p.uuid()))
+            && remaining(deadline, start) > 0
+        {
+            say(
+                h,
+                p,
+                "meeting_wait",
+                vec![Text::literal(remaining(deadline, start).to_string())],
+            );
+            return;
+        }
+        match meeting::partner(h, p, to) {
+            Ok(other) => Some(other),
+            Err(why) => {
+                say(h, p, why, vec![]);
+                return;
+            }
+        }
+    } else {
+        None
+    };
     let cost = target.cost(&item);
     if cost > 0 && p.has_infinite_materials(h) != Some(true) && pearls(h, p, cost).is_none() {
         say(h, p, target.missing(), vec![]);
         return;
     }
-    let Some(start) = l.game_time(h) else { return };
     // A player's position is resolved at arrival. Only distant signs need tickets.
     let ticket = if let Destination::Sign(at) = &target
         && !l.is_loaded(h, at.pos())
@@ -349,6 +391,22 @@ fn start(
         None
     };
     mark(h, &CHARGING, p.uuid(), true);
+    if let Some(other) = partner {
+        other.play_sound(
+            h,
+            "minecraft:block.amethyst_block.chime",
+            SoundSource::Players,
+            0.6,
+            1.15,
+        );
+        activation::send(
+            h,
+            p,
+            Effect::Charge {
+                offhand: hand == Hand::Off,
+            },
+        );
+    }
     lock(&PENDING).push(Return {
         player: p.uuid(),
         level: l,
@@ -409,7 +467,17 @@ impl Return {
                     },
                     vec![Text::literal(((CHARGE - age) / 20).to_string())],
                 );
-                sound(h, l, here, "minecraft:block.amethyst_block.hit");
+                if matches!(self.target, Destination::Player(_)) {
+                    p.play_sound(
+                        h,
+                        "minecraft:block.amethyst_block.hit",
+                        SoundSource::Players,
+                        0.8,
+                        1.,
+                    );
+                } else {
+                    sound(h, l, here, "minecraft:block.amethyst_block.hit");
+                }
             }
             if age % 5 == 0 {
                 sparkle(h, l, here, 5);
@@ -480,6 +548,8 @@ impl Return {
         sound(h, l, dest, "minecraft:entity.enderman.teleport");
         sparkle(h, l, dest, 36);
         if let Some(other) = partner {
+            let _ = NEXT_VISIT.set(h, Holder::Player(p.uuid()), self.start + age + COOLDOWN);
+            activation::send(h, p, Effect::Arrive);
             let theirs = Text::literal(other.name(h).unwrap_or_default());
             let mine = Text::literal(p.name(h).unwrap_or_default());
             say(h, p, "meeting_arrival", vec![theirs]);
@@ -613,6 +683,11 @@ pub fn cancel(h: &mut dyn ServerHost, player: u128) {
         .extract_if(.., |r| r.player == player)
         .collect::<Vec<_>>();
     for r in pending {
+        if matches!(r.target, Destination::Player(_))
+            && let Some(p) = h.player(player)
+        {
+            activation::send(h, p, Effect::Cancel);
+        }
         r.release(h);
     }
 }
@@ -634,7 +709,12 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef, players: &[PlayerRef]) {
                     lock(&PENDING).push(r);
                     continue;
                 }
-                Err(why) => say(h, p, why, vec![]),
+                Err(why) => {
+                    if matches!(r.target, Destination::Player(_)) {
+                        activation::send(h, p, Effect::Cancel);
+                    }
+                    say(h, p, why, vec![]);
+                }
                 Ok(true) => {}
             }
         }
@@ -645,6 +725,21 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef, players: &[PlayerRef]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn visit_wait_counts_from_arrival_and_rounds_up_the_last_second() {
+        let arrival = 100 + CHARGE;
+        let deadline = arrival + COOLDOWN;
+        assert_eq!(remaining(deadline, arrival), 60);
+        assert_eq!(remaining(deadline, arrival + 20), 59);
+        assert_eq!(remaining(deadline, deadline - 1), 1);
+        assert_eq!(remaining(deadline, deadline), 0);
+        assert_eq!(remaining(deadline, deadline + 1), 0);
+        let codec = NEXT_VISIT.codec.as_ref().unwrap();
+        assert_eq!(
+            (codec.decode)(&(codec.encode)(&deadline).unwrap()).unwrap(),
+            deadline
+        );
+    }
     #[test]
     fn crystal_round_trips_signed_coordinates_and_sign_kind() {
         for block in [

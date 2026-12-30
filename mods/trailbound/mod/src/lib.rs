@@ -268,6 +268,13 @@ impl Hooks for Trailbound {
     fn block_changed(&self, _: &dyn LevelHost, event: &mut BlockChangedEvent) {
         chalk::changed(event)
     }
+    fn block_drops(&self, _: &dyn LevelHost, e: &mut BlockDropsEvent<'_>) -> Flow {
+        // A confirmed player break can precede the chunk's first index pass.
+        if e.breaker.is_some() {
+            chalk::removed(e.dimension, e.pos);
+        }
+        Flow::Continue
+    }
     fn entity_place(&self, host: &mut dyn ServerHost, e: &mut EntityPlaceEvent) -> Flow {
         if obstructed(host, e) {
             return Flow::Cancel;
@@ -340,9 +347,19 @@ impl Hooks for Trailbound {
         panel::tick(h);
     }
     fn client_level_load(&self, _: &mut dyn ClientHost, _: &mut ClientLevelLoadEvent<'_>) {
+        crystal::activation::reset();
+        signals::view::reset();
         chalk::reset();
         panel::closed();
         editor::closed()
+    }
+    fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
+        crystal::activation::hand(h, e.render);
+        signals::view::hand(h, e.render);
+        Flow::Continue
+    }
+    fn gui_render_post(&self, h: &dyn ClientHost, e: &mut GuiRenderPostEvent<'_>) {
+        crystal::activation::sparks(h, e);
     }
     fn render_living_pre(&self, host: &dyn ClientHost, e: &mut RenderLivingPreEvent<'_>) -> Flow {
         beds::watch_sleeper(host, e.entity);
@@ -364,9 +381,17 @@ impl Hooks for Trailbound {
         e: &mut RegisterRenderPipelinesEvent<'_>,
     ) {
         stroke::register(e);
+        signals::view::pipeline(e);
+    }
+    fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
+        signals::view::models(e);
+    }
+    fn model_baking_completed(&self, h: &mut dyn ClientHost, _: &mut ModelBakingCompletedEvent) {
+        signals::view::baked(h);
     }
     fn submit_custom_geometry(&self, h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
-        chalk::draw(h, e)
+        chalk::draw(h, e);
+        signals::view::draw(h, e);
     }
     fn screen_render_post(&self, h: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
         if h.mod_screen() == Some(MOD_ID) && !panel::draw(h, e.draw, e.screen.mouse) {

@@ -18,6 +18,7 @@ SIGNS = dict(village='wheat', mine='iron_ingot', harbour='oak_boat', pines='spru
              lake='lily_pad', observatory='spyglass', house='dark_oak_log', wreck='oak_planks',
              glacier='ice', well='bucket', cave='cobblestone')
 CHALK = ['white', 'red', 'yellow', 'green', 'blue', 'glow']
+CHALK_USES = 32
 TRAIL = ['red', 'blue', 'green', 'yellow', 'black']
 SIGNALS = ['red', 'golden', 'green', 'blue']
 FACING = ['south', 'west', 'north', 'east']
@@ -95,6 +96,8 @@ def content():
             info = {'template': MC+'feather', 'max_stack_size': 1 if name.endswith(('_chalk', '_crystal')) else 16}
         if name == 'return_crystal':
             info['components'] = {MC+'enchantable': {'value': 15}}
+        if name.endswith('_chalk'):
+            info['components'] = {MC+'max_damage': CHALK_USES, MC+'damage': 0}
         if tip:
             info.setdefault('components', {})[MC+'lore'] = [
                 {'translate': 'tip.trailbound.'+tip, 'color': 'gray', 'italic': False}]
@@ -161,6 +164,11 @@ def verify(entries):
     assert len(entries) == 47
     assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
     assert all('lantern' not in key for key in entries)
+    for color in CHALK:
+        stick = json.loads((DATA / f'horizon/item/{color}_chalk.json').read_text())
+        assert stick['max_stack_size'] == 1
+        assert stick['components'][MC+'damage'] == 0
+        assert stick['components'][MC+'max_damage'] == CHALK_USES > 0
     bond = json.loads((DATA/'enchantment/bond.json').read_text())
     assert bond['supported_items'] == [T+'return_crystal'] and bond['max_level'] == 1
     table = json.loads((DATA.parent/'minecraft/tags/enchantment/in_enchanting_table.json').read_text())
@@ -177,6 +185,7 @@ def verify(entries):
         lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))
         languages.append(set(lang))
         assert bond['description']['translate'] in lang
+        assert '%s' in lang['message.trailbound.meeting_wait']
         for tip in ('chalk','sleep','stone','pack','crystal','meeting','meeting_panel','return_list'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint', 'visits', 'visits_hint', 'visits_empty', 'visits_wait',

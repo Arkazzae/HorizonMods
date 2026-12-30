@@ -125,6 +125,7 @@
   "message.trailbound.meeting_pearl": "Potrzebujesz dwóch pereł Endu.",
   "message.trailbound.meeting_blocked": "Brak bezpiecznego miejsca obok gracza.",
   "message.trailbound.meeting_charge": "Spotkanie za %s…",
+  "message.trailbound.meeting_wait": "Kolejna wizyta za %s s.",
   "message.trailbound.meeting_arrival": "Teleportacja do gracza %s",
   "message.trailbound.meeting_visitor": "Gracz %s pojawił się obok Ciebie.",
   "tip.trailbound.meeting_panel": "Shift + PPM w powietrzu – zgody i cele",
