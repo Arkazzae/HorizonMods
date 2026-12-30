@@ -1,6 +1,6 @@
-// The first nine chunk rings still have individual plants. One more
+// The first eleven chunk rings still have individual plants. One more
 // ring is needed for connected models, corner light and biome blending.
-pub const OUTER: i32 = 9;
+pub const OUTER: i32 = 11;
 use std::time::{Duration, Instant};
 type Key = (i32, i32);
 
@@ -68,14 +68,14 @@ mod tests {
     #[test]
     fn canopy_survives_a_turn_and_a_delayed_summary_but_not_a_teleport() {
         assert!(retain_surface(1, 2, true));
-        assert!(retain_surface(10, 2, true));
-        assert!(retain_surface(11, 2, true));
-        assert!(retain_surface(12, 2, false));
-        assert!(!retain_surface(12, 2, true));
-        assert!(!retain_surface(13, 2, false));
+        assert!(retain_surface(OUTER + 1, 2, true));
+        assert!(retain_surface(OUTER + 2, 2, true));
+        assert!(retain_surface(OUTER + 3, 2, false));
+        assert!(!retain_surface(OUTER + 3, 2, true));
+        assert!(!retain_surface(OUTER + 4, 2, false));
         assert!(!retain_surface(50, 2, false));
-        assert!(observation_order(9) < observation_order(10));
-        assert!(observation_order(10) < observation_order(7));
+        assert!(observation_order(OUTER) < observation_order(OUTER + 1));
+        assert!(observation_order(OUTER + 1) < observation_order(OUTER - 2));
     }
 
     #[test]
@@ -89,6 +89,16 @@ mod tests {
         assert_eq!(radius(c, 2, |p| p != (-24, -29)), 2);
         assert_eq!(radius(c, 2, |p| p != (-23, -29)), 2);
     }
+    #[test]
+    fn extended_meadow_requires_the_outer_neighbours_even_at_rd_two() {
+        let c = (2, -85);
+        for near in [2, 8, 9, 10] {
+            assert_eq!(radius(c, near, |p| distance(p, c) <= 11), 10);
+            assert_eq!(radius(c, near, |p| distance(p, c) <= 12), 11);
+        }
+        assert_eq!(radius(c, 11, |_| panic!()), 11);
+    }
+
     #[test]
     fn no_extra_range_without_neighbours_or_at_normal_distances() {
         assert_eq!(radius((0, 0), 2, |_| false), 2);
