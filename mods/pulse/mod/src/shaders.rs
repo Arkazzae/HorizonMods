@@ -183,6 +183,7 @@ pub(crate) fn specialize(
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
         count += edit(files, "post/compose.wgsl", composition, compose);
         for (dome, shade) in [
+            (0xda44d4a9ab2e056, 0xf96ec3df4f0baa93),
             (0x73f7ec53d6b8d56f, 0xf96ec3df4f0baa93),
             (0xe47850cb1b12c4a4, 0xdc0d670287200884),
             (0xbf4ebeea94afea87, 0xdc0d670287200884),

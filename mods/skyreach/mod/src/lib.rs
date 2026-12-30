@@ -4,6 +4,7 @@ mod drifts;
 mod lod;
 mod pack;
 mod prism;
+pub mod relief;
 mod shape;
 mod smoke;
 mod snow;

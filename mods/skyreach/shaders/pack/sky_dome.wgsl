@@ -4,6 +4,12 @@ const SHADOW_CELLS: f32 = 128.0;
 const SHADOW_SPAN: f32 = 1024.0;
 const FAR_SHADOW_SPAN: f32 = 4096.0;
 
+fn dome_direction(uv: vec2<f32>) -> vec3<f32> {
+    let p = uv * 2.0 - 1.0;
+    let flat_direction = vec2<f32>(p.x + p.y, p.x - p.y) * 0.5;
+    return normalize(vec3<f32>(flat_direction.x, 1.0 - abs(flat_direction.x) - abs(flat_direction.y), flat_direction.y));
+}
+
 // How much sun or moon reaches a place at sea level, and how high over their feet the clouds in its way have their middle.
 fn shadow_at(place: vec2<f32>) -> vec2<f32> {
     let layer = climate[C_CLOUDS];

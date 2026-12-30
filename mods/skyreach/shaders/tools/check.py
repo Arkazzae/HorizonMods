@@ -222,6 +222,8 @@ def check_cloud_lighting():
         assert {"experimental_clouds", "cloud_form"}.issubset(pages["experimental"])
         assert "cloud_form" not in pages["sky"] and "cloud_lighting" in pages["sky"]
         resources = {r["name"]: r for r in manifest["resource"]}
+        assert resources["far_relief"]["buffer"] == 4 * (4 + 512 * 512)
+        assert resources["far_relief"]["keep"] == "world"
         for field in fields:
             assert resources[field]["size"] == [cells, cells]
             assert resources[field]["format"] == "rgba16float"
@@ -231,6 +233,8 @@ def check_cloud_lighting():
         assert min(sky["dispatch"][:2]) >= cells and fields.issubset(sky["writes"])
         for receiver in ("material", "entity"):
             assert fields.issubset(manifest[receiver]["reads"]), receiver
+            assert "far_relief" in manifest[receiver]["reads"]
+            assert "relief.wgsl" in manifest[receiver]["files"]
 
 
 def check_precipitation():
@@ -280,7 +284,7 @@ def check_fall_grid():
     manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
     buffer = next(r["buffer"] for r in manifest["resource"] if r["name"] == "lamp_seen")
     grid = (PACK / "fall_grid.wgsl").read_text()
-    lamps = (PACK / "lamp_grid.wgsl").read_text()
+    lamps = (PACK / "lamp_grid.wgsl").read_text() + (PACK / "lamp_bins.wgsl").read_text()
     start = int(re.search(r"FALL_GRID: u32 = (\d+)u", grid)[1])
     area = int(re.search(r"FALL_AREA: u32 = (\d+)u", grid)[1])
     nearest = int(re.search(r"NEAREST: u32 = (\d+)u", lamps)[1])

@@ -8,9 +8,3 @@ fn dome_uv(direction: vec3<f32>) -> vec2<f32> {
     let uv = vec2<f32>(p.x + p.y, p.x - p.y) * 0.5 + 0.5;
     return clamp(uv, vec2<f32>(0.5 / DOME), vec2<f32>(1.0 - 0.5 / DOME));
 }
-
-fn dome_direction(uv: vec2<f32>) -> vec3<f32> {
-    let p = uv * 2.0 - 1.0;
-    let flat_direction = vec2<f32>(p.x + p.y, p.x - p.y) * 0.5;
-    return normalize(vec3<f32>(flat_direction.x, 1.0 - abs(flat_direction.x) - abs(flat_direction.y), flat_direction.y));
-}

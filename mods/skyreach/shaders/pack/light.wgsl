@@ -467,8 +467,10 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     if !shadows || agree <= 0.0 || sky_level <= 0.02 { return gate; }
     let here = shadow_position(position);
     let extent = abs(here * 2.0 - 1.0);
-    let edge = smoothstep(0.90, 0.99, max(extent.x, max(extent.y, extent.z)));
-    if edge >= 1.0 { return gate; }
+    let edge = smoothstep(0.84, 0.985, max(extent.x, max(extent.y, extent.z)));
+    var beyond = gate;
+    if edge > 0.0 { beyond *= terrain_sun(position, frame.light_direction); }
+    if edge >= 1.0 { return mix(gate, beyond, agree); }
     let sunward = frame.light_direction;
     let facing = dot(normal, sunward);
     // Texels get larger away from the camera, most of all along the line from it.
@@ -522,7 +524,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     }
     // Light doesn't reach where the sky doesn't, even past the edge of the map.
     lit *= smoothstep(0.0, 0.25, sky_level);
-    return mix(gate, mix(lit, gate, edge), agree);
+    return mix(gate, mix(lit, beyond, edge), agree);
 }
 
 struct CloudLight {
@@ -625,7 +627,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     let daylight = smoothstep(0.0, 0.4, levels.y);
     let clouds = cloud_light(position, levels.y);
     let fill = mix(0.26 * (1.0 - sky.a) * levels.y, 0.82, daylight * smoothstep(0.0, 0.65, power));
-    let contact = mix(occlusion, 1.0, fill);
+    let contact = mix(occlusion, 1.0, fill) * terrain_sky(position, face);
     total += climate[C_AMBIENT].rgb * contact * shade;
     // Under the open sky the side towards the sun is warmer than the other one, and lit snow throws some light back up.
     let side = dot(normal.xz, climate[C_SUN].xz);

@@ -5,6 +5,7 @@
 # ///
 """Exercise Skyreach's lighting functions on the GPU with synthetic block and light samples."""
 import re
+from array import array
 from pathlib import Path
 
 from wgpu.utils.compute import compute_with_buffers
@@ -30,7 +31,7 @@ def shader():
         functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount film"),
         source("pack/local_lamps"), source("pack/lamp_grid"), source("pack/palette"),
         source("pack/climate_layout"),
-        source("pack/dome"),
+        source("pack/dome"), functions(source("pack/sky_dome"), "dome_direction"),
         functions(source("pack/snowfall"), "forward"),
         functions(source("pack/cloud_view"), "sunbeams"),
         source("pack/lamps_visible").split("fn sky_open")[0],
@@ -178,7 +179,42 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 """
 
 
+def check_relief():
+    # A ridge east of a meadow, seen from another chunk. The same
+    # world coordinates must have the same shade after the camera moves.
+    code = """
+struct Frame { dimension: i32, camera_position: vec3f }
+var<private> frame: Frame;
+@group(0) @binding(0) var<storage, read> far_relief: array<u32>;
+@group(0) @binding(1) var<storage, read_write> samples: array<vec4f>;
+""" + source("pack/relief") + """
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    frame.camera_position = vec3f(-32.0*f32(id.x),64,-128);
+    let p = vec3f(0,64,0) - frame.camera_position;
+    let east = normalize(vec3f(1,0.12,0));
+    let west = normalize(vec3f(-1,0.12,0));
+    let up = vec3f(0,1,0);
+    samples[id.x] = vec4f(terrain_sun(p, east), terrain_sun(p, west),
+        terrain_sky(p+vec3f(5,0,0), up), terrain_sun(p+vec3f(-600,0,0), east));
+}
+"""
+    cells = array("i", [-512, -512, 512, 1]) + array("i", [32769 + 64]) * (512 * 512)
+    for z in range(236, 276):
+        for x in range(260, 263):
+            cells[4 + z * 512 + x] += 9
+    def run():
+        return compute_with_buffers({0: cells}, {1: (2, 4, "f")}, code, n=2)[1].tolist()
+    before, after = run()
+    assert before == after, "a fixed point changed shade with the camera"
+    east, west, sky, missing = before
+    assert east < 0.4 and west == missing == 1 and 0.5 < sky < 1
+    cells[2] = 0
+    assert run() == [[1.0] * 4] * 2, "stale terrain shaded the standalone pack"
+
+
 def main():
+    check_relief()
     captures = compute_with_buffers({}, {0: (33, 7, 4, "f")}, shader(), n=33)[0].tolist()
     drops, walls, lichen, cave, leaves, day, beams = zip(*captures)
     for channel in list(zip(*drops))[:3]:
@@ -206,7 +242,7 @@ def main():
     assert min(contrast) > 5 and max(night) == max(unlit) == 0
     for shaft, off_axis, opaque, sunset in beams:
         assert shaft > 0.001 and off_axis == opaque == sunset == 0, "sunbeam missed the cloud gap"
-    print("Skyreach lighting passed with lamps, obstacles, lichen, ice, ray budgets, daylight and sunbeams")
+    print("Skyreach lighting passed with lamps, obstacles, lichen, ice, ray budgets, daylight, sunbeams and distant terrain")
 
 
 if __name__ == "__main__":
