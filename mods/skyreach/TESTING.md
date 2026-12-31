@@ -720,7 +720,25 @@ For underwater light shafts, use seed 24, clear weather, time 4600 and
 high mist quality. In spectator mode run
 `tp @s 1147.4058 57.209474 -64.61913 -267.898 -2.1`. Look across the
 water at 77° and 42° FOV. The light shafts should move with the waves
-without a band of diagonal stripes below the distant surface.
+without a band of diagonal stripes below the distant surface. Then swim
+forwards for a few seconds. The shafts should be straight and soft and
+stay in their place in the lake while you pass them. Smoky curtains that
+change shape with every move mean the march takes too few samples. Look
+up as well. The bed should mirror in the surface as one soft picture
+without loose dots or contour lines.
+
+For the surface itself, fly 100 blocks above a lake at time 380 and 350
+blocks above it at time 1150, with the morning sun in front of you and a
+render distance of 24 or more. Move sideways. There should be one soft,
+irregular path of light and no grid or rows that repeat. Then look across
+the water from a block and a half above it. The reflections of posts
+should stay upright, without thin horizontal streaks.
+
+Turn on **Water mirror** and look across open water at the sunrise, at
+times 23330 and 23560, with hills at the end of the render distance.
+The water should mirror the pale sky and its clouds, darker but in the
+same hue. Check for flat orange patches with the outline of a hill. At
+noon snowy peaks should keep their reflection.
 
 In a disposable world on seed 24, use clear weather and a raised pool
 with a pale bed, dark stripes and a post crossing the surface.
@@ -901,6 +919,30 @@ horizon-ctl command 'tp @s 1440 144 71 125 15'
 horizon-ctl camera pose 1441.35 146.35 71.8 125 15 --fov 60
 horizon-ctl camera pose 1439.87 145.40 70.63 96.75 25.65 --fov 72
 ```
+
+For a tall fall onto a stepped slope, build a wall with stairs below it
+in the disposable world and wait for the water to run down.
+
+```mcfunction
+tp @s 108 155 80 180 10
+fill 100 140 40 116 170 50 stone
+fill 107 170 48 109 170 50 water
+fill 100 140 51 116 149 51 stone
+fill 100 140 52 116 148 52 stone
+fill 100 140 53 116 147 53 stone
+fill 100 140 54 116 146 54 stone
+fill 100 140 55 116 145 55 stone
+fill 100 140 56 116 144 56 stone
+```
+
+```sh
+horizon-ctl camera pose 108.5 150 88 180 0 --fov 60
+horizon-ctl camera pose 111 151 65 166 14 --fov 60
+```
+
+Foam should gather at the landing and end on the first step below it.
+Further down the stream should look like the fall above. Look for steps
+with solid white faces, mainly from beyond 20 blocks.
 
 For a cave in the same world, wait for the waterfall to
 reach the floor after teleporting. Look up along its right edge while

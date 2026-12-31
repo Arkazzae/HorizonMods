@@ -32,17 +32,27 @@ fn indoors_at(p: vec3<f32>) -> f32 {
 
 // Under water waves gather the sun into beams that wander with them. `p` is a point in the sea, `down` the way the light
 // goes there. The result is the light left after its way through the water, which loses its red first.
-fn sea_beams(p: vec3<f32>, down: vec3<f32>) -> vec3<f32> {
+// The beams are narrower than a step of the march. Single samples show slices of them, like smoke that changes with every
+// move of the camera, so this takes the mean of three along `stride`, the whole step. `away` blurs the finest ones.
+fn sea_beams(p: vec3<f32>, down: vec3<f32>, stride: vec3<f32>, away: f32) -> vec3<f32> {
     let depth = SEA_LEVEL - p.y;
     if depth <= 0.0 { return vec3<f32>(0.0); }
+    let fall = down.xz / max(-down.y, 0.3);
     let slant = depth / max(-down.y, 0.3);
-    let top = p.xz - down.xz * slant;
+    let top = p.xz - fall * depth;
+    let across = (stride.xz + fall * stride.y) / 3.0;
+    let sharp = 0.55 / (1.0 + 0.01 * away * away);
     let t = frame.time;
-    let wide = textureSampleLevel(noise, noise_sampler, top / 31.0 + vec2<f32>(0.011, 0.005) * t, 0.0).r;
-    let fine = textureSampleLevel(noise, noise_sampler, top / 11.0 - vec2<f32>(0.012, -0.017) * t, 0.0).g;
-    let beam = smoothstep(0.45, 0.95, wide * 0.55 + fine * 0.55);
+    var beam = 0.0;
+    for (var i = -1.0; i < 2.0; i += 1.0) {
+        let at = top + across * i;
+        let wide = textureSampleLevel(noise, noise_sampler, at / 31.0 + vec2<f32>(0.011, 0.005) * t, 0.0).r;
+        let fine = textureSampleLevel(noise, noise_sampler, at / 11.0 - vec2<f32>(0.012, -0.017) * t, 0.0).g;
+        let ray = smoothstep(0.45, 0.95, wide * 0.55 + 0.275 + (fine - 0.5) * sharp);
+        beam += ray * ray;
+    }
     // Deep down the beams run into each other.
-    return exp(-climate[C_WATER_LOSS].rgb * slant * 0.8) * mix(beam * beam * 2.6 + 0.12, 0.5, smoothstep(8.0, 45.0, depth));
+    return exp(-climate[C_WATER_LOSS].rgb * slant * 0.8) * mix(beam * 0.53 + 0.30, 0.5, smoothstep(8.0, 45.0, depth));
 }
 
 // The light that lamps throw at the air between the eye and what it sees. A ray passes a lamp at the distance `d`, and the
@@ -344,7 +354,7 @@ fn post(input: PostInput) -> vec4<f32> {
                 let lit = textureSampleCompareLevel(shadow_map, shadow_sampler, s.xy, s.z);
                 if in_sea {
                     let ahead = 0.30 + 0.70 * pow(saturate(dot(direction, -sunk) * 0.5 + 0.5), 3.0);
-                    light += sun_light * lit * sea_beams(p, sunk) * exp(-loss * t) * vec3<f32>(0.50, 0.84, 1.12) * ahead * length_here * 0.026 * cloud_shade(direction * t);
+                    light += sun_light * lit * sea_beams(p, sunk, direction * length_here, t) * exp(-loss * t) * vec3<f32>(0.50, 0.84, 1.12) * ahead * length_here * 0.026 * cloud_shade(direction * t);
                 } else if lit > 0.0 {
                     // Frost hangs low, in drifting swathes, so beams are thickest between the trunks and the houses. Not over
                     // the sea and not up in the mountains: nothing there cuts the light into beams, it would only be a veil.

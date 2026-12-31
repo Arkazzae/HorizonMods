@@ -261,7 +261,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let force = smoothstep(1.0, 12.0, fall.drop) * (1.0 - smoothstep(48.0, 58.0, distance));
     let radius = length(fall.outward);
     let outward = fall.outward / max(radius, 0.18);
-    let impact = force * (1.0 - smoothstep(0.44, 1.38, abs(p.y - fall.foot)));
+    // On a slope the water runs on below the landing. Only the first
+    // step down still belongs to the splash, so measure it faster there.
+    let over = p.y - fall.foot;
+    let foot = max(over, -2.5 * over);
+    let impact = force * (1.0 - smoothstep(0.44, 1.38, abs(over)));
     let landing = select(0.0, turn.share * smoothstep(0.8, 4.5, turn.height), turn.landing);
     let air = 0.023 + 0.45 * breakup;
     // ---- The surface ----
@@ -433,11 +437,18 @@ fn water(input: MaterialInput) -> vec4<f32> {
         if water_quality > 1u {
             reflected = mirrored_rough(straight, tilt, facing, grain, input.light, near);
         } else {
-            reflected = mirrored_air(normalize(vec3<f32>(straight.x, abs(straight.y), straight.z)), input.light, near);
+            reflected = mirrored_air(straight, input.light, near);
         }
         if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(p.y - frame.water_plane) < 0.7 {
-            let seen = textureSampleLevel(reflection, reflection_sampler, input.screen - ripple.slope * 0.12 / (1.0 + distance * 0.05), 0.0);
-            reflected = mix(reflected, seen.rgb, seen.a);
+            // A crest that leans towards the eye lifts the mirrored ray. One that leans aside turns it only as much as the
+            // view points down, so far away the picture is drawn out upwards and not torn sideways.
+            let lean = vec2<f32>(dot(ripple.slope, vec2<f32>(ahead.y, -ahead.x)) * view.y, dot(ripple.slope, ahead));
+            let seen = textureSampleLevel(reflection, reflection_sampler, input.screen + lean * 0.12 / (1.0 + distance * 0.05), 0.0);
+            // The game draws this picture itself. Land at the end of its fog is a flat shape in vanilla's fog colour,
+            // orange at dawn and dusk. Leave our own sky there: it is what the land fades into above the water.
+            let fog = sqrt(frame.fog_color);
+            let clear = length(sqrt(seen.rgb) - fog) / length(fog);
+            reflected = mix(reflected, seen.rgb, seen.a * smoothstep(0.03, 0.70 - 0.60 * fog.b, clear));
         } else if water_quality > 1u && share > 0.015 {
             // Rays into the picture leave a rough surface in all directions it allows. The noise is smoothed over time.
             let turn = grain * 6.2831853;
@@ -511,9 +522,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
     {
         let thin = own * mix(vec3<f32>(1.0), vec3<f32>(1.5, 1.6, 1.30), open);
         let through = sun_light * (0.35 + 2.2 * against) + light.clouds.sky * input.light.y * 0.8;
-        color += through * thin * crest * crest * 1.05 * smoothstep(0.2, 2.0, deep);
+        let sunk = smoothstep(0.2, 2.0, deep);
+        color += through * thin * crest * crest * 1.05 * sunk;
         // The lamps of the Inner Earth shine from above, so there the light only shifts between crests and troughs.
-        color += climate[C_CEILING].rgb * own * (crest * crest - 0.12) * 0.9 * smoothstep(0.2, 2.0, deep);
+        color += climate[C_CEILING].rgb * own * (crest * crest - 0.12) * 0.9 * sunk;
     }
     // Transmit one distorted image through the entire sheet. Measure
     // the optical path inside the fluid, not all the way to a distant
@@ -597,16 +609,14 @@ fn water(input: MaterialInput) -> vec4<f32> {
         if curtain > 0.0 {
             let spray = smoothstep(0.29, 0.84, white);
             let strands = air * smoothstep(0.48, 1.06, white + 0.40 * compression) * (0.31 + 0.36 * fold);
-            let height = max(0.0, p.y - fall.foot);
-            let boil = force * (1.0 - smoothstep(0.05, 0.44 + 2.45 * white * white, height));
-            let roll = smoothstep(0.0, 0.62, height);
+            let boil = force * (1.0 - smoothstep(0.05, 0.44 + 2.45 * white * white, foot));
+            let roll = smoothstep(0.0, 0.62, foot);
             foam = mix(foam, max(strands, (1.0 - rapid) * max(landing, boil) * mix(0.92, 0.45 + 0.51 * spray, roll)), curtain);
             flecks = mix(flecks, white, curtain);
         }
         // Both sides of the collision share one volume of churned water.
         // Measure from the footprint, with bubbles rising out of the pool.
         // This keeps the straight mesh joint out of the optical boundary.
-        let foot = max(0.0, p.y - fall.foot);
         if force > 0.0 && radius < 1.7 && foot < 2.5 {
             // The pool and the falling faces must sample the same
             // parcel along a sightline, including at a diagonal corner.
@@ -657,17 +667,23 @@ fn water(input: MaterialInput) -> vec4<f32> {
 fn water_from_below(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, ripple: Waves, near: vec3<f32>, transmission: f32) -> vec3<f32> {
     let facing = saturate(dot(normal, view));
     let share = water_fresnel(facing, 1.0 / WATER_INDEX);
-    var inside = climate[C_FOG].rgb * 0.9 + near * climate[C_WATER].rgb;
+    let distance = length(input.position);
+    // A facet that mirrors the deep is darker than one that mirrors the bright water under the surface.
+    var inside = climate[C_FOG].rgb * (1.0 + 0.6 * reflect(-view, normal).y) + near * climate[C_WATER].rgb;
     if water_quality > 1u && share > 0.025 {
-        let seen = on_screen(input.position, reflect(-view, normal), moving_noise(input.screen * frame.resolution));
+        // Bounced off every small ripple, the bed breaks into loose dots. Follow the longer waves more than those, and spread
+        // the rays a little, so what is left of the steps between them blurs.
+        let grain = moving_noise(input.screen * frame.resolution);
+        let flat = (ripple.broad - ripple.slope) * 0.6 + (grain - 0.5) * 0.09;
+        let seen = on_screen(input.position, reflect(-view, normalize(normal + vec3<f32>(flat.x, 0.0, flat.y))), grain);
         // Reflections of the bed already include a path through water.
         // Fade noisy intersections into the lake colour at long range.
-        let reach = 1.0 - smoothstep(10.0, 28.0, length(input.position));
+        let reach = 0.5 * smoothstep(28.0, 10.0, distance);
         inside = mix(inside, seen.color, seen.share * reach * smoothstep(0.025, 0.12, share));
     }
     if share > 0.995 { return fogged(inside, input.position); }
     let out_way = refract(-view, normal, WATER_INDEX);
-    let shift = ripple.slope * 0.35 / (1.0 + length(input.position) * 0.12);
+    let shift = ripple.slope * 0.35 / (1.0 + distance * 0.12);
     let outside = behind_at(input.screen + shift);
     var above = outside.color;
     if outside.sky && climate[C_SURFACE].x > 0.0 {

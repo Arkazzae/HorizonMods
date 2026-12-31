@@ -33,19 +33,22 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
     // Even right before the eye there are ripples finer than the finest band.
     sum.lost = 0.035 * sea.steep * sea.steep;
     var q = at;
+    let long_side = length(along);
+    let short_side = length(across);
     if sea.swell > 0.0 {
         let long = swell(at, sea);
-        sum.slope = long.slope;
-        sum.broad = long.slope;
+        // From high up or far away its crests would line up in rows to the horizon. There it only roughens the surface.
+        let near = smoothstep(0.45, 0.08, short_side);
+        sum.slope = long.slope * near;
+        sum.broad = sum.slope;
         sum.height = long.height;
+        sum.lost += 0.26 * pow(sea.steep * sea.swell, 2.0) * (1.0 - near * near);
         q += long.drift;
     }
     // Gusts roughen the small waves in patches that wander with the wind.
     let gusts = textureSampleLevel(noise, noise_sampler, (at - WAVE_WIND * frame.time * 1.4) / 210.0, 0.0).r;
     let puffs = textureSampleLevel(noise, noise_sampler, (at - WAVE_WIND * frame.time * 0.9) / 61.0, 0.0).b;
     let gust = mix(0.45, 1.25, smoothstep(0.15, 0.85, gusts)) * mix(0.75, 1.25, puffs);
-    let long_side = length(along);
-    let short_side = length(across);
     for (var i = BANDS; i > 0u; ) {
         i -= 1u;
         let slope = band_slope(i, sea, gust);
@@ -54,25 +57,20 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
         // Sides of the pixel in waves of this band.
         let a = long_side * 16.0 / size;
         let b = short_side * 16.0 / size;
-        let kept = smoothstep(select(0.7, 1.5, best), select(0.3, 0.7, best), a) * smoothstep(0.7, 0.35, b);
+        // A low view presses waves together. Drawn a few pixels high they are streaks across the picture, like the strokes of
+        // a brush, so they fade out before that.
+        let kept = smoothstep(select(0.22, 0.30, best), 0.06, a) * smoothstep(0.30, 0.10, b);
         if kept <= 0.0 {
             sum.lost += slope * slope;
             continue;
         }
         let turn = band_turn(i);
-        var seen: vec4<f32>;
-        if best && a > 0.3 {
-            // The pixel is long and narrow. Four reads along it leave the waves that run across it alone.
-            seen = 0.25 * (band_at(q - along * 0.375, i, turn, size) + band_at(q - along * 0.125, i, turn, size)
-                + band_at(q + along * 0.125, i, turn, size) + band_at(q + along * 0.375, i, turn, size));
-        } else {
-            seen = band_at(q, i, turn, size);
-        }
+        let seen = band_at(q, i, turn, size);
         sum.slope += seen.xy * (slope * kept);
         sum.height += seen.z * slope * kept;
         q += WAVE_WIND * (seen.w * slope);
         if i >= 4u { sum.broad = sum.slope; }
-        sum.lost += slope * slope * (1.0 - kept * kept / sqrt(1.0 + 10.0 * a * a));
+        sum.lost += slope * slope * (1.0 - kept * kept);
     }
     return sum;
 }

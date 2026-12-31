@@ -61,7 +61,7 @@ const SKYREACH_TERRAIN_MIST: u64 = 0x93c16fe2509c522e;
 const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
 const SKYREACH_OPTIONAL_SPRAY: u64 = 0x724c9e06d987b958;
 const SKYREACH_SEA_MIST: u64 = 0xa72002f1eff29db8;
-const SKYREACH_ROOM_MIST: u64 = 0x42815c4e9cb0878c;
+const SKYREACH_ROOM_MIST: u64 = 0x65ffe3defb0c2674;
 
 pub(crate) fn specialize(
     id: &str,
