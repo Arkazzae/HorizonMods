@@ -69,6 +69,7 @@ struct GridBlock { material: u32, fluid: u32, fluid_level: u32, filled: bool }
 var<private> obstruction: GridBlock;
 var<private> moving: vec4f;
 var<private> stationary: vec4f;
+var<private> small_light: vec4f;
 var<private> intercepted: f32;
 var<private> field: vec4f;
 var<private> far_lamps: array<u32, 7>;
@@ -80,6 +81,7 @@ fn block_corner(cell: vec3i) -> vec3f { return vec3f(cell); }
 fn horizon_decode(color: vec3f) -> vec3f { return pow(color, vec3f(2.2)); }
 fn local_sample(at: vec3f, row: f32) -> vec4f {
     if row == f32(DYNAMIC_ROW) { return moving; }
+    if row == f32(SMALL_LIGHT_ROW) { return small_light; }
     if row == 0.0 { return stationary; }
     return vec4f(0.0);
 }
@@ -98,7 +100,7 @@ fn block_light_color(p: vec3f) -> vec4f { return field; }
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let n = id.x;
     let t = f32(n) / 32.0;
-    let start = 10u * n;
+    let start = 11u * n;
     frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
     frame.fog_render = vec2f(180.0, 256.0);
     climate[C_SURFACE] = vec4f(0.0, 0.0, 0.0, 1.5);
@@ -186,6 +188,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     far_lamps[3] = 0u;
     let cleared = tile_source(far, normal, level, 0.0);
     results[start + 7u] = vec4f(known.color.g - known.color.r, known.level, dark.share, cleared.share);
+
+    // At a shared edge both faces see the same lichen. Vary the mesh
+    // light and the fraction of the interpolation footprint inside rock.
+    let probe = local_probe(receiver, normal);
+    field = vec4f(horizon_decode(hue), 1.0);
+    intercepted = 0.0;
+    let covered = length(lamps_on(receiver, normal, normal, 0.0, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0)));
+    let open = 0.5 + 0.5 * t;
+    small_light = vec4f(4.0 / 15.0, 1.0, 0.0, 0.0) * open;
+    stationary = vec4f(hue, 1.0) * 0.09;
+    let stepped = floor(t * 3.0) / 15.0;
+    let face = lamps_on(receiver, normal, normal, stepped, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0));
+    results[start + 10u] = vec4f(face, covered);
 
     let cave = lamp_pool(level);
     climate[C_SURFACE].z = t;
@@ -294,8 +309,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 def main():
     check_jungle()
     check_relief()
-    captures = compute_with_buffers({}, {0: (33, 10, 4, "f")}, shader(), n=33)[0].tolist()
-    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition = zip(*captures)
+    captures = compute_with_buffers({}, {0: (33, 11, 4, "f")}, shader(), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light = zip(*captures)
+    for red, green, blue, covered in edge_light:
+        assert green > max(red, blue, 0.001) and covered == 0
+        assert abs(green - edge_light[0][1]) < 0.0001, "lichen exposed a block-light step"
     for green, level, dark, cleared in distant:
         assert green > 0.45 and abs(level - 7 / 15) < 0.001, "missing or overbright far lichen"
         assert dark == cleared == 0, "a stale emitter lit a dark face"

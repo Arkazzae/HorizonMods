@@ -24,6 +24,7 @@ fn bin_start(bin: vec3<i32>) -> u32 {
     return u32(bin.x + 11 * bin.y + 121 * bin.z) * BIN_SIZE;
 }
 
+const SMALL_LIGHT_ROW: i32 = 600;
 const DYNAMIC_ROW: i32 = 1600;
 
 fn torch_texel(bin: u32, slot: u32) -> vec2<i32> {

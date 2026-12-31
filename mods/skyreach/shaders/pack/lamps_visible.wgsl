@@ -536,6 +536,7 @@ fn compute(input: ComputeInput) {
     var direction = vec4<f32>(0.0);
     var closest = vec4<f32>(0.0);
     var strongest = 0.0;
+    var small_level = 0.0;
     var flicker = 0.0;
     var bounce = vec3<f32>(0.0);
     let first = block_at(start);
@@ -568,6 +569,11 @@ fn compute(input: ComputeInput) {
             direction.w += falloff * falloff * (1.0 - open);
             let w = falloff * falloff * open;
             if w <= 0.0 { continue; }
+            // Block light takes the strongest emitter, even on a wall
+            // covered in lichen. Store its visible level before filtering.
+            if small_emitter(id) {
+                small_level = max(small_level, (reach - d) * open / 15.0);
+            }
             if w > strongest {
                 closest = vec4<f32>(vec3<f32>(delta + pos) + 0.5, f32(id));
                 strongest = w;
@@ -652,6 +658,7 @@ fn compute(input: ComputeInput) {
     textureStore(local_light, texel + vec2<i32>(0, 1200), scatter);
     textureStore(local_light, texel + vec2<i32>(0, 1000), vec4<f32>(sky, access));
     textureStore(local_light, texel + vec2<i32>(0, 800), vec4<f32>(absorbed, f32(mask != 255u)));
+    textureStore(local_light, texel + vec2<i32>(0, SMALL_LIGHT_ROW), vec4<f32>(small_level, f32(mask != 255u), 0.0, 0.0));
     textureStore(local_light, texel + vec2<i32>(0, 400), closest);
     textureStore(local_light, texel, light);
     textureStore(local_light, texel + vec2<i32>(0, 200), direction);

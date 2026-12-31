@@ -370,12 +370,21 @@ fn lamp_light_of(block_level: f32, source: Source) -> vec3<f32> {
 // without them a guess from the side the lamp must be on.
 const LAMP_REST: f32 = 0.34;
 
-fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, shade: f32, screen: vec2<f32>, probe: vec4<f32>, absorbed: vec3<f32>) -> vec3<f32> {
+fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level: f32, soft: f32, shade: f32, screen: vec2<f32>, probe: vec4<f32>, absorbed: vec3<f32>) -> vec3<f32> {
+    var level = block_level;
     var bounce = vec3<f32>(0.0);
     var glass = vec3<f32>(1.0);
     var flicker = 0.0;
     let fixed = lamp_probe(position, face);
     if lamp_relief && fixed.w > 0.0 {
+        // Fill steps in the vertex light on diagonals around small emitters.
+        // The visibility atlas fades out before the camera moves its grid.
+        if probe.w > 0.0 {
+            // Solid neighbours already darken the corner through ambient occlusion.
+            let sample = local_sample(probe.xyz, f32(SMALL_LIGHT_ROW));
+            let visible = sample.r / max(sample.g, 0.5);
+            level = mix(block_level, max(block_level, visible), probe.w);
+        }
         if probe.w > 0.0 && any(absorbed > vec3<f32>(0.0)) {
             let energy = local_sample(probe.xyz, 0.0).rgb;
             glass -= probe.w * colored_lamps * saturate(absorbed / max(energy, vec3<f32>(0.002)));

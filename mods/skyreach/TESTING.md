@@ -1090,6 +1090,11 @@ and settings for each capture. Repeat with lamp shadows off, on and high.
   Stop near the 16-block boundary. Check the plant and the wall separately
   for changes after stopping or turning. Repeat beside a ring of glowing
   mushrooms in Mushroom Halls and check the floor between the mushrooms.
+- On seed 24 in spectator mode run
+  `tp @s 1303.116096 59.33852 -24.677 38.25172 13.499925`.
+  Check both patches of lichen. Light should fade across the stone
+  without rectangular steps. Look along the wall from the side with
+  `tp @s 1303.02 57.88 -22.5 90 0` to check the recessed corner.
 - Walk across the edge of Ice Caves while facing the same distant light.
   Compare the wall and the held item with and without lava behind you.
   The local orange glow should fade while the distant light stays visible.

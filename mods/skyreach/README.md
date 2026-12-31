@@ -65,6 +65,7 @@ Inside Ice Caves, the ice between lamps stays blue. The transition
 follows the biome and the light from the sky. Crossing the boundary
 keeps the same exposure and lamp strength. Glow lichen and small
 glowing mushrooms light nearby blocks even when outside the view.
+Their light fades smoothly across the joints in a stone wall.
 These effects work with and without ray tracing and leave the light
 levels used by the game unchanged.
 
