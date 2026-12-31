@@ -75,20 +75,22 @@ fn water_bed(cell: vec3<i32>, level: u32) -> u32 {
         let side = cell + select(axis, -axis, (i & 1u) != 0u);
         let b = block_at(side);
         if b.fluid == BLOCK_FLUID_WATER {
-            if block_at(side + up).fluid != BLOCK_FLUID_WATER { continue; }
+            if !experimental_water || block_at(side + up).fluid != BLOCK_FLUID_WATER { continue; }
             bed |= 4096u << i;
             var h = 1u;
             while h < 15u && block_at(side + i32(h + 1u) * up).fluid == BLOCK_FLUID_WATER { h++; }
             drop = max(drop, h);
         } else if b.filled {
             bed |= 16u << i;
-        } else {
+        } else if experimental_water {
             air |= 1u << i;
             let below = block_at(side - up);
             if supported && below.filled && below.fluid == BLOCK_FLUID_NONE { bed |= 256u << i; }
             if below.fluid == BLOCK_FLUID_WATER { spill |= 4096u << (i ^ 1u); }
         }
     }
+    // Both styles need the same solid-bank mask for waves at the shore.
+    if !experimental_water { return bed; }
     // A one-block run uses the upstream mask even on the first ledge,
     // where only the open downstream face identifies its direction.
     if drop == 0u && spill != 0u {
@@ -208,7 +210,7 @@ fn compute(input: ComputeInput) {
     }
     if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(72)) { return; }
     var lava = 0u;
-    if block.fluid == BLOCK_FLUID_LAVA {
+    if experimental_lava && block.fluid == BLOCK_FLUID_LAVA {
         lava = lava_surface(origin + pos, block.fluid_level);
     }
     // At most six grid reads per mineral block, and twelve more for echo ice, independent of screen size.
@@ -248,7 +250,7 @@ fn compute(input: ComputeInput) {
     var low = lava;
     if surface >> 10u == BLOCK_FLUID_WATER {
         low = water_bed(origin + pos, block.fluid_level);
-    } else if block.fluid == BLOCK_FLUID_WATER {
+    } else if experimental_water && block.fluid == BLOCK_FLUID_WATER {
         // A submerged cell is not bare ground, even when it rests on rock.
         low = 0x40000u;
         // A falling wall can end on a shelf without feeding a pool.

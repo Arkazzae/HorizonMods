@@ -59,6 +59,7 @@ const SKYREACH_MIST: u64 = 0x8fded8ed5c2f6de0;
 const SKYREACH_STORM_MIST: u64 = 0x8397720e3d4d0b6e;
 const SKYREACH_TERRAIN_MIST: u64 = 0x93c16fe2509c522e;
 const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
+const SKYREACH_OPTIONAL_SPRAY: u64 = 0x724c9e06d987b958;
 
 pub(crate) fn specialize(
     id: &str,
@@ -75,6 +76,20 @@ pub(crate) fn specialize(
         return 0;
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
+        // Native stream vertices and open-water swell use different sprites.
+        ("skyreach", 0x432393a57a0a0676) => (
+            0x0941d5797a662aef,
+            SKYREACH_OPTIONAL_SPRAY,
+            None,
+            0x3c09a4545caca6ec,
+        ),
+        // Independent switches for the water and lava simulations.
+        ("skyreach", 0xcfb1ebf27fc79423 | 0xe3b789e413f160e4) => (
+            0x756145d9aae14a86,
+            SKYREACH_OPTIONAL_SPRAY,
+            None,
+            0x3c09a4545caca6ec,
+        ),
         // The water and lava revisions share the meadow pack's common code.
         ("skyreach", 0xac58008c76ddcbd5) => {
             let vertex = files.get("vertex.wgsl").map(|data| revision(data));
@@ -186,7 +201,10 @@ pub(crate) fn specialize(
         count += edit(files, "vertex.wgsl", vertex, weather);
         let fog = if matches!(
             mist,
-            SKYREACH_MIST | SKYREACH_STORM_MIST | SKYREACH_WATER_MIST
+            SKYREACH_MIST
+                | SKYREACH_STORM_MIST
+                | SKYREACH_WATER_MIST
+                | SKYREACH_OPTIONAL_SPRAY
         ) {
             mist_steps
         } else {

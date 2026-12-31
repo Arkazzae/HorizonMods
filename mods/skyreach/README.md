@@ -233,11 +233,27 @@ Sand and red sand darken near water and in exposed rain.
   simultaneous extra bolts and all strikes with the standalone pack.
   **Less flashing** replaces the Skyreach bolt with a soft glow and
   turns off extra flashes between clouds.
+- **Lighting and water → Water quality** controls lakes, seas and streams.
+  **Clear** reveals the bed, **Reflecting** adds reflections of the world
+  and **Realistic** resolves finer ripples. By default, streams and
+  waterfalls use the game's mesh and animated texture. The rock and sand
+  behind the stream stay in place as translucent streaks pass over them.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
   bank and deeper basins absorb more light. Sunlight gathers into moving
   lines on the bed. Set **Waves** to 0 in calm weather for a steady
   reflection and an undistorted view of the bottom.
+- **Foam** adds flecks along the shore and on breaking waves. With
+  rounded streams enabled, it also shows bubbles in the falling sheet
+  and the pool below.
+
+### Experimental water and lava
+
+The shader pack's **Experimental** page has two independent switches.
+Both start off in every preset. **Rounded streams and waterfalls** adds
+curved edges and local currents to flowing water. The swell, reflections
+and colour of open water stay the same with either setting.
+
 - From **Clear** up, shallow water spreads over stone with a moving,
   rounded edge. A thin film darkens the bed. The shader follows changes
   in the water level across neighbouring blocks and keeps the water
@@ -260,11 +276,11 @@ Sand and red sand darken near water and in exposed rain.
   and spreads as it lands. This works on successive drops of up to
   five blocks each and fades from 15 to 20 blocks away. The game still
   determines which blocks fill with water.
-- **Foam** shows air caught in the falling sheet, the pool and breaking
-  waves. The bubbles travel with the current and dissipate downstream.
+- With **Foam**, bubbles travel with the current and dissipate downstream.
   Enable mist to see spray drift with the wind. It fades when the camera
   loses sight of the impact.
-- **Lava** stretches into slow folds over drops and staircases.
+- **Experimental lava** replaces the game's animated lava texture with
+  slow folds over drops and staircases.
   At the base of a fall the folds spread out and slow down. Dark
   plates drift on the pool, with molten rock visible in the cracks.
   On stone the outer edge settles into thin, rounded tongues.

@@ -359,7 +359,7 @@ fn inlet_outline(eye: vec3<f32>, distance: f32, color: vec3<f32>) -> vec4<f32> {
 }
 
 fn rapid_surface(input: PostInput, color: vec3<f32>) -> vec3<f32> {
-    if water_quality < 2u || frame.eye_in != 0u { return color; }
+    if !experimental_water || water_quality < 2u || frame.eye_in != 0u { return color; }
     let point = view_position(input.uv - frame.jitter * vec2<f32>(0.5, -0.5), max(input.depth, 0.000001));
     let distance = length(point);
     let p = frame.camera_position + point;

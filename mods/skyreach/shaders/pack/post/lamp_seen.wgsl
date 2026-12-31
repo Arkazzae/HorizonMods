@@ -6,10 +6,11 @@ fn measure_drop(uv: vec2<f32>) {
     var face = translucent_surface_at(texel);
     var lava = false;
     if !face.present {
+        if !experimental_lava { return; }
         face = surface_at(texel);
         lava = face.present && abs(face.smoothness - 0.063) < 0.01;
         if !lava { return; }
-    }
+    } else if !experimental_water { return; }
     let pool = !lava && abs(face.data - 0.5) < 0.02;
     if !lava && ((!pool && face.data < 0.98) || face.smoothness < 0.98) { return; }
     let center = (vec2<f32>(texel) + 0.5) / frame.resolution;
@@ -48,7 +49,7 @@ fn mark_sky(uv: vec2<f32>) {
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let uv0 = (vec2<f32>(input.cell.xy) + 0.5) / vec2<f32>(input.size.xy);
-    if frame.eye_in == 0u { measure_drop(uv0); }
+    if (experimental_water || experimental_lava) && frame.eye_in == 0u { measure_drop(uv0); }
     // Direction and halos need lamp positions even when colour is disabled.
     let shift = vec2<f32>(hash21(vec2<f32>(input.cell.xy) + f32(frame.frame_index % 511u)), hash21(vec2<f32>(input.cell.yx) * 1.7 + f32(frame.frame_index % 509u) + 40.0));
     let uv = (vec2<f32>(input.cell.xy) + shift) / vec2<f32>(input.size.xy);

@@ -3,6 +3,10 @@
 const SEA_LEVEL: f32 = 63.0;
 const PI: f32 = 3.14159265;
 
+// Keep the saved option id. Only the runoff and falls use the simulation.
+override experimental_water: bool = false;
+override experimental_lava: bool = false;
+
 // [[materials]] ids, the same numbers as in horizon-shaders.toml.
 const M_SNOW: u32 = 1u;
 const M_ICE: u32 = 2u;
@@ -61,6 +65,12 @@ const M_GLOWCAP: u32 = 82u;
 const M_CHANTERELLE: u32 = 83u;
 const M_GRASS: u32 = 84u;
 const M_GRASS_TOP: u32 = 85u;
+const M_WATER_FLOW: u32 = 86u;
+
+// Use the same sprite and face in both stages, even outside the block grid.
+fn block_stream(material: u32, face: u32) -> bool {
+    return !experimental_water && (material == M_WATER_FLOW || face >= 2u);
+}
 
 // The native client sends the surface detail radius separately from fog.
 // The sign is reserved for a lightning stroke. Keep the whole model and
@@ -271,12 +281,12 @@ fn moving_noise(pixel: vec2<f32>) -> f32 {
 
 // A gust roughens the surface without changing the course of long waves.
 fn sea_steepness(h: Heavens) -> f32 {
-    return 0.115 * (1.0 + (0.90 + 0.40 * h.gust) * h.storm + 0.35 * h.snow);
+    return 0.098 * (1.0 + (1.02 + 0.48 * h.gust) * h.storm + 0.35 * h.snow);
 }
 
 // How much long swell runs under the ripples: little on a fair day, all of it in a blizzard.
 fn sea_swell(h: Heavens) -> f32 {
-    return saturate(0.56 + 0.14 * h.snow + 0.44 * h.storm);
+    return saturate(0.48 + 0.14 * h.snow + 0.52 * h.storm);
 }
 
 fn bell(x: f32, width: f32) -> f32 {

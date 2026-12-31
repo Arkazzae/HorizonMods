@@ -305,7 +305,9 @@ fn update_source(cell: vec3<i32>, old: vec3<i32>, layer: u32, sampled: bool) {
 }
 
 fn compute(input: ComputeInput) {
-    if input.cell.x < 128u && input.cell.y < 128u { spread_drop(input.cell.xy); }
+    if (experimental_water || experimental_lava) && input.cell.x < 128u && input.cell.y < 128u {
+        spread_drop(input.cell.xy);
+    }
     if !input.in_bounds { return; }
     let texel = vec2<i32>(input.cell.xy);
     let cell = grid_cell(texel);

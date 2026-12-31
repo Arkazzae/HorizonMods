@@ -116,6 +116,8 @@ def check_materials():
             return first(rules, "sprites", "block/" + name)
 
         assert material("sea_lantern") == 25
+        assert material("water_flow") == material("water_overlay") == 86
+        assert material("water_still") == 0
         assert material("short_grass") == material("tall_grass_bottom") == 84
         assert material("tall_grass_top") == 85
         assert material("large_fern_top") == material("tall_seagrass_top") == 18
@@ -286,6 +288,24 @@ def check_precipitation():
         assert {"rain_height", "particles", "climate"} <= set(post["post/lens.wgsl"]["reads"])
 
 
+def check_fluid_options():
+    common = (PACK / "common.wgsl").read_text()
+    switches = {"experimental_water", "experimental_lava"}
+    for key in switches:
+        assert f"override {key}: bool = false;" in common
+        for preset in PRESETS:
+            assert preset_values(preset).get(key, "0") == "0", preset
+    for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
+        manifest = tomllib.loads(text)
+        pages = {p["id"]: p["items"] for p in manifest["pages"]}
+        assert switches.issubset(pages["experimental"])
+        assert {"water_quality", "wave_height", "water_mirror", "water_foam"}.issubset(pages["lighting"])
+        for key in switches:
+            option = next(o for o in manifest["options"] if o["id"] == key)
+            assert option["type"] == "bool" and option["default"] is False
+            assert option["resets"] == "world", "discard flow history when changing styles"
+
+
 def check_fall_grid():
     """A valid pack can still lose the spray if the GPU buffer is short or the scan runs before the clear."""
     manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
@@ -383,6 +403,7 @@ def check_bloom():
 
 def main():
     check_materials()
+    check_fluid_options()
     check_fall_grid()
     check_showers()
     check_cloud_lighting()
@@ -412,7 +433,9 @@ def main():
         # The extremes: everything that can be off is off, then everything is at its most expensive.
         lowest = {o["id"]: {"bool": "0", "choice": "0"}.get(o["type"], str(o.get("min"))) for o in options}
         highest = {o["id"]: {"bool": "1", "choice": str(len(o.get("values", "1")) - 1)}.get(o["type"], str(o.get("max"))) for o in options}
-        for name, values in (("cloud lighting off", {"cloud_lighting": 0}),
+        for name, values in (("rounded streams", {"experimental_water": "1"}),
+                             ("experimental lava", {"experimental_lava": "1"}),
+                             ("cloud lighting off", {"cloud_lighting": 0}),
                              ("everything off", lowest), ("everything on", highest)):
             folder = Path(tmp) / name.replace(" ", "-")
             shutil.copytree(PACK, folder)
@@ -424,7 +447,10 @@ def main():
             write_rays_pack(folder)
             manifest = folder / "horizon-shaders.toml"
             values = next(o["values"] for o in tomllib.loads(manifest.read_text())["options"] if o["id"] == "lamp_shadows")
-            manifest.write_text(with_defaults(manifest.read_text(), {"lamp_shadows": values.index(value), "traced_mirrors": str(int(value != "Off"))}))
+            settings = {"lamp_shadows": values.index(value), "traced_mirrors": str(int(value != "Off"))}
+            if value == "High":
+                settings.update(experimental_water="1", experimental_lava="1")
+            manifest.write_text(with_defaults(manifest.read_text(), settings))
             jobs.append((f"ray tracing {value.lower()}", folder))
         # Three at a time: each takes seconds of one core.
         with ThreadPoolExecutor(3) as pool:

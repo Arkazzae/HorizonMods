@@ -29,12 +29,17 @@ def functions(file, *names):
 FIXTURE = """
 struct Frame {
     camera_position: vec3<f32>, time: f32, eye_in: u32, in_water: f32,
-    view: mat4x4<f32>, projection: mat4x4<f32>,
+    view: mat4x4<f32>, projection: mat4x4<f32>, frame_index: u32,
 }
 struct GridBlock { material: u32, fluid: u32, fluid_level: u32, filled: bool }
 var<private> frame: Frame;
 var<private> fluid: u32;
 var<private> scene: u32;
+var<private> experimental_water: bool;
+const water_quality = 3u;
+// Stale simulation data must never move a block-shaped stream.
+fn wet_clock(cell: vec3<i32>, bank: u32) -> u32 { return 64u; }
+fn current_at(q: vec3<i32>, bank: u32) -> vec4<f32> { return vec4<f32>(1.0); }
 const block_grid = vec4<f32>(0.0, 0.0, 0.0, 1.0);
 const BLOCK_FLUID_NONE = 0u;
 const BLOCK_FLUID_WATER = 1u;
@@ -75,9 +80,10 @@ fn block_at(p: vec3<i32>) -> GridBlock {
         if all(p == vec3<i32>(1, 0, 0)) { return GridBlock(0u, 1u, 7u, true); }
         return GridBlock(0u, 0u, 0u, p.y < 0);
     }
-    if scene == 10u {
+    if scene == 10u || scene == 18u {
+        // Same bank next to a thin tread and a full lake.
         if p.y != 0 || p.z == 1 { return GridBlock(0u, 0u, 0u, p.y <= 0); }
-        return GridBlock(0u, 1u, 2u, true);
+        return GridBlock(0u, 1u, select(2u, 8u, scene == 18u), true);
     }
     if scene == 9u {
         if p.x == -1 && p.z == 0 && p.y >= 0 && p.y <= 9 { return GridBlock(0u, 1u, 8u, true); }
@@ -145,6 +151,7 @@ fn pool(p: vec3<f32>, distance: f32) -> vec3<f32> {
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = id.x;
     fluid = 1u + i % 2u;
+    experimental_water = true;
     frame.camera_position = vec3<f32>(-3.75, 4.5, 6.125);
     let joint = vec3<f32>(-16.0, 32.0, 0.0) - frame.camera_position;
     let wall = fluid_corner(joint + vec3<f32>(0.001, 0.0, 0.0));
@@ -311,6 +318,24 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         if water_bed(vec3<i32>(0), 8u) != 0xf008u { errors |= 131072u; }
         scene = 1u;
         if water_bed(vec3<i32>(0), 8u) != 0x48u { errors |= 262144u; }
+        // The block style keeps the same solid bank but never records
+        // a rounded lip, a tapering film or a simulated drop.
+        experimental_water = false;
+        if water_bed(vec3<i32>(0), 8u) != 0x48u { errors |= 262144u; }
+        scene = 0u;
+        if water_bed(vec3<i32>(0), 8u) != 8u { errors |= 131072u; }
+        scene = 9u;
+        if water_bed(vec3<i32>(0), 4u) != 0x44u { errors |= 32768u; }
+        scene = 10u;
+        if water_bed(vec3<i32>(0), 2u) != 0x42u { errors |= 65536u; }
+        let full = (i & 2u) != 0u;
+        if full { scene = 18u; }
+        let sample = vec3<f32>(0.5, select(0.22, 0.81, full), 0.99);
+        let flow = water_runoff(sample, vec3<f32>(0.0, 1.0, 0.0), 5.0);
+        if flow.block_flow == full || flow.bank < 0.98
+            || flow.edge != 1.0 || flow.film != 0.0 || flow.lift != 0.0
+            || any(flow.slope != vec2<f32>(0.0))
+            || any(flow.velocity != vec2<f32>(0.0)) { errors |= 2147483648u; }
     }
     results[i] = vec4<f32>(max(spatial, temporal), f32(errors));
 }
@@ -603,7 +628,9 @@ def main():
         functions("lamps_collect", "liquid_height", "stepped", "liquid_grade", "lava_surface",
                   "stream_reach", "water_bed"),
         functions("surface_grid", "Rapid", "rapid_at"), functions("post/rapids", "jump_offset", "crest_offset"),
-        functions("water_flow", "bed_weights", "wet_depth", "free_lip"),
+        functions("current_grid", "current_origin", "water_faces", "source_delta"),
+        functions("water_flow", "Runoff", "bed_weights", "wet_depth", "bank_contact", "free_lip"),
+        functions("water_flow", "water_runoff").replace("textureSampleLevel(noise,", "textureSampleLevel(basalt,"),
         re.sub(r"lamp_seen\[([^\]]+)\]", r"lamp_entry(\1)", turns),
         functions("post/lamp_spread", "column_offset", "row_cap", "shelf_foot", "stream_cap"),
         functions("material", "cascade").replace("surface_data(", "stair_sample("),

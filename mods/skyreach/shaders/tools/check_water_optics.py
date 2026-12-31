@@ -80,7 +80,69 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 """
 
 
+def check_water_styles():
+    """Run the vertex stage on a lake and on inset stream corners."""
+    common = (PACK / "common.wgsl").read_text()
+    shader = "\n".join([
+        *(line for line in common.splitlines() if line.startswith((
+            "const PI:", "const SEA_LEVEL:", "const M_", "const PREVAILING", "const CROSSWIND",
+            "override experimental_"))),
+        functions("common", "Heavens", "sea_steepness", "sea_swell", "block_stream",
+                  "snow_bank", "snow_drop", "meadow_sprite"),
+        """
+        struct Frame { camera_position: vec3f, time: f32, thunder: f32, rain: f32 }
+        struct VertexInput {
+            position: vec3f, material: u32, face: u32, fluid: u32,
+            uv: vec2f, light: vec2f, shaded_tint: vec4f,
+        }
+        var<private> frame: Frame;
+        var<private> weather: Heavens;
+        fn heavens() -> Heavens { return weather; }
+        fn detail_blend(position: vec3f) -> f32 { return 0.0; }
+        """,
+        (PACK / "waves.wgsl").read_text(), (PACK / "vertex.wgsl").read_text(),
+        """
+        @group(0) @binding(0) var<storage, read_write> heights: array<vec4f>;
+        @compute @workgroup_size(1)
+        fn main(@builtin(global_invocation_id) id: vec3u) {
+            frame.time = f32(id.x) * 0.125;
+            frame.camera_position = vec3f(918.25, 65, -391.5);
+            var input: VertexInput;
+            input.fluid = 1u;
+            input.face = 1u;
+            input.position = vec3f(-0.25, -2.112, -6.5);
+            let fair = vertex(input).y;
+            weather.storm = 1.0;
+            let storm = vertex(input).y;
+            // A moving top can be as high as a still neighbour. Its
+            // side has a 0.001 inset that the native mesh must retain.
+            input.material = M_WATER_FLOW;
+            let top = distance(vertex(input), input.position);
+            input.face = 2u + id.x % 4u;
+            input.position = vec3f(-0.249, -2.001, -6.5);
+            let wall = distance(vertex(input), input.position);
+            heights[id.x] = vec4f(fair, storm, top, wall);
+        }
+        """,
+    ])
+
+    def heights(**settings):
+        return compute_with_buffers({}, {0: (256, 4, "f")}, shader, constants=settings, n=256)[0].tolist()
+
+    default = heights()
+    rounded = heights(experimental_water=True)
+    assert all(a[:2] == b[:2] for a, b in zip(default, rounded)), "rounded streams changed open water"
+    assert all(top == wall == 0 for _, _, top, wall in default), "native stream corner moved"
+    assert any(top > 0.01 and wall > 0.0 for _, _, top, wall in rounded)
+    assert default == heights(experimental_lava=True)
+    assert rounded == heights(experimental_water=True, experimental_lava=True)
+    calm, storm = map(pstdev, list(zip(*default))[:2])
+    assert 0.0 < calm < storm
+    print(f"Sea level variation for all four settings: calm {calm:.3f}, storm {storm:.3f} blocks")
+
+
 def main():
+    check_water_styles()
     water = (PACK / "water.wgsl").read_text()
     shader = "\n".join([
         next(line for line in water.splitlines() if line.startswith("const WATER_INDEX")),

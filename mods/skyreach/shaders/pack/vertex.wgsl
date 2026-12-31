@@ -43,6 +43,10 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let buried = 0.08 * smoothstep(0.56, 0.82, blend);
         position.y -= height * (1.0 - growth) + buried;
     }
+    // Keep the original insets and heights of the moving mesh.
+    // Still tops retain the same positions and swell in both modes.
+    if input.fluid == 1u && block_stream(input.material, input.face) { return input.position; }
+    if input.fluid == 2u && !experimental_lava { return position; }
     if input.fluid != 0u { position = fluid_corner(position); }
     if !waving { return position; }
     let p = position + frame.camera_position;
@@ -73,7 +77,7 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         // Flatten the toes of running water onto the bed. The level
         // belongs to the welded corner, including on the vertical face.
         let level = fract(p.y);
-        if level > 0.005 && level < 0.80 && away < 32.0 {
+        if experimental_water && level > 0.005 && level < 0.80 && away < 32.0 {
             let shallow = 1.0 - smoothstep(0.07, 0.42, level);
             let hurry = sin(4.2 * p.y + frame.time * 2.7 + 0.36 * sin(p.x + p.z));
             let motion = 0.035 * hurry * wave_height * smoothstep(0.07, 0.38, level);

@@ -588,7 +588,7 @@ id = "experimental"
 name = "Experimental"
 description = "Optional features under development. / Opcjonalne funkcje w trakcie prac."
 columns = 1
-items = ["experimental_clouds", "cloud_form"]
+items = ["experimental_water", "experimental_lava", "experimental_clouds", "cloud_form"]
 
 [[pages]]
 id = "air"
@@ -702,8 +702,8 @@ default = true
 
 [[options]]
 id = "water_quality"
-name = "Water"
-description = "Clear shows the bed and rounds shallow streams. Reflecting adds reflections and local currents. Realistic adds finer waves. / Przejrzysta woda odsłania dno i zaokrągla brzegi rozlewisk. Odbijająca dodaje odbicia i lokalne prądy. Realistyczna dodaje też drobniejsze fale."
+name = "Water quality"
+description = "Clear shows the bed. Reflecting adds reflections of the world. Realistic adds finer waves. / Przejrzysta woda odsłania dno. Odbijająca dodaje odbicia świata. Realistyczna dodaje drobniejsze fale."
 type = "choice"
 values = ["Simple", "Clear", "Reflecting", "Realistic"]
 default = "Realistic"
@@ -718,6 +718,22 @@ default = 1.0
 min = 0.0
 max = 2.0
 step = 0.1
+
+[[options]]
+id = "experimental_water"
+name = "Rounded streams and waterfalls"
+description = "Off keeps the game's stream mesh and texture without bending the view through them. Turn on for curved flows and spray. Lakes and seas keep their waves. / Domyślnie spływy zachowują kształt i teksturę z gry bez załamywania obrazu. Włącz zaokrąglenia i rozbryzgi. Fale na jeziorach i morzu pozostają bez zmian."
+type = "bool"
+default = false
+resets = "world"
+
+[[options]]
+id = "experimental_lava"
+name = "Experimental lava"
+description = "Replace the game's lava texture with moving crust and rounded flows. / Zastąp teksturę lawy z gry ruchomą skorupą i zaokrąglonymi strumieniami."
+type = "bool"
+default = false
+resets = "world"
 
 [[options]]
 id = "water_foam"
@@ -898,6 +914,11 @@ name = "Less flashing"
 description = "String lights fade slowly, nothing pulses, and lightning is a soft glow. / Lampki zmieniają się powoli, nic nie pulsuje, a piorun to łagodna poświata."
 type = "bool"
 default = false
+
+# Horizon uses water_flow for moving tops and sides, water_overlay against glass.
+[[materials]]
+id = 86
+sprites = ["block/water_flow", "block/water_overlay"]
 
 [[materials]]
 id = 21

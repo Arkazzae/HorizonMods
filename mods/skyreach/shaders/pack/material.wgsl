@@ -671,7 +671,7 @@ fn material(raw: MaterialInput) -> Surface {
         glow = albedo * glow_mask(input, 0.34) * strength * input.emission * 0.50 * pulse;
     } else if id == M_MOLTEN || input.fluid == 2u {
         // The molten sprite group also contains fire, campfires and solid magma.
-        if input.fluid == 2u {
+        if experimental_lava && input.fluid == 2u {
             let pos = world(input.position);
             let sky = input.light.y * climate[C_TOP].w;
             let turn = liquid_turn(pos, input.normal, distance, true);
@@ -754,7 +754,7 @@ fn material(raw: MaterialInput) -> Surface {
     if id == M_ICE && !under_ice { smooth_as = 0.8; }
     if id == M_CRYSTAL { smooth_as = 0.5; }
     // Reserve a low smoothness value below the mirror threshold for a lava wall.
-    if input.fluid == 2u && abs(input.normal.y) < 0.35 {
+    if experimental_lava && input.fluid == 2u && abs(input.normal.y) < 0.35 {
         set_surface(input.normal, 0.063, shining);
     } else {
         set_surface(slanted, smooth_as, shining);

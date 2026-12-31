@@ -4,6 +4,7 @@ struct Runoff {
     foam: f32,
     lift: f32,
     bank: f32,
+    block_flow: bool,
     film: f32,
     edge: f32,
     front: f32,
@@ -62,6 +63,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     flow.edge = 1.0;
     if distance >= 30.0 { return flow; }
     let wall = abs(n.y) < 0.35;
+    if wall && !experimental_water { return flow; }
     let shift = select(vec3<f32>(0.0, 0.002, 0.0), n * 0.018, wall);
     let up = vec3<f32>(0.0, 1.0, 0.0);
     let first = floor(p - shift);
@@ -72,7 +74,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         cell = floor(p + shift);
         bed = surface_data(cell);
     }
-    let local = (1.0 - smoothstep(18.0, 23.0, distance)) * select(0.0, 1.0, water_quality > 1u);
+    let local = (1.0 - smoothstep(18.0, 23.0, distance)) * select(0.0, 1.0, experimental_water && water_quality > 1u);
     let origin = current_origin(frame.camera_position);
     let bank = frame.frame_index & 1u;
     if local > 0.0 && empty && bed == 0u && (surface_data(first - up) & 0xc0080000u) == 0x80000u {
@@ -99,7 +101,18 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     }
     let uv = p.xz - cell.xz;
     let near = 1.0 - smoothstep(22.0, 30.0, distance);
-    flow.film = (1.0 - smoothstep(0.25, 0.86, p.y - cell.y)) * near;
+    if !wall {
+        flow.bank = bank_contact(uv, bed >> 4u) * near;
+    }
+    if !experimental_water {
+        // A shallow step can have the still sprite where opposing
+        // currents cancel. Never mistake a wave trough for such a step.
+        flow.block_flow = (bed & 15u) != 8u;
+        return flow;
+    }
+    if !wall { flow.slope = fluid_slope(p, 1u, distance); }
+    // A trough in a full lake cell is still deep water.
+    if (bed & 15u) != 8u { flow.film = (1.0 - smoothstep(0.25, 0.86, p.y - cell.y)) * near; }
     if free_lip(bed) {
         // A free spout ends in a dome. Project the same half-cylinder
         // through the top and the walls so a grazing ray sees one rim.
@@ -161,8 +174,6 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         }
     }
     if wall { return flow; }
-    flow.bank = bank_contact(uv, bed >> 4u) * near;
-    flow.slope = fluid_slope(p, 1u, distance);
     flow.velocity = 5.2 * flow.slope;
     if local <= 0.0 { return flow; }
     let at = (p.xz - origin.xz) * 2.0 - 0.5;

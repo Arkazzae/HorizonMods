@@ -20,7 +20,16 @@ weather with a thunderstorm in a snowy biome after 11 seconds.
 For sheltered ice, extend a roof over half of the same three strips. Move
 under the roof and check that the cracks stay in place as the snow fades.
 
-For waterfalls, let an 11-block-wide sheet fall 18 blocks into a pool. View
+Start with both fluid switches off on the shader pack's **Experimental**
+page. Check the swell, reflections and visible sand at the lake. Inspect a
+stepped stream from both sides. The outline should follow the blocks and
+the animated streaks should travel down the faces. Look through the moving
+water at straight seams in a brick wall. The seams should stay straight
+across the slopes and the vertical faces, including beyond 30 blocks.
+Lava should use the animated block texture. Turn on **Rounded streams
+and waterfalls** alone and keep **Water quality** at **Realistic**.
+The lake and lava should look
+the same. Let an 11-block-wide sheet fall 18 blocks into a pool. View
 it from 20 blocks away and then from the side. Check that the pool stays
 visible through the moving strands and that foam spreads outside the sheet.
 Look down across the top corner and check that each strand continues over
@@ -28,10 +37,14 @@ the lip. Follow it into the pool and check for straight lines in the foam.
 Repeat with a two-block drop. It should have little spray. Look away and
 back again to check that old patches of foam do not linger.
 
+Turn **Rounded streams and waterfalls** off and **Experimental lava** on.
+The stream should return to its block outline and all spray should clear.
 View a lava stream from the front and from above. The folds should move
 downhill and continue into the pool. Check both faces of an outside
 corner, then watch the crust turn on the level surface. Place magma blocks
 and a campfire nearby to check that neither takes on the flowing pattern.
+Enable both effects together and then disable both. Check that the two
+switches remain independent after reloading the world.
 
 ### Approaching distant terrain
 
@@ -680,6 +693,11 @@ Run the optical check with a WebGPU adapter. It checks that a calm pool
 leaves the bed and post in place, compares wave refraction with Snell's law
 at 64 angles and checks for stretching at the bottom of the screen. It also
 measures how light on the bed varies with sun angle and viewing distance.
+All four combinations of the two experimental switches should produce
+the same open-water waves in calm weather and the same swell in a storm.
+The vertex check also passes a moving top at lake height and four inset
+side faces through the shader. All should keep their original coordinates
+when rounding is off.
 
 ```sh
 uv run mods/skyreach/shaders/tools/check_water_optics.py
@@ -712,6 +730,10 @@ of sunlight should settle above and below the water.
 
 ### Spray regression
 
+For the in-game water tests in this section, turn on **Experimental →
+Rounded streams and waterfalls** and **Lighting and water → Foam**.
+Select **Realistic** water quality.
+
 The optional GPU check runs the pack's WGSL against synthetic streams,
 slopes, section boundaries and camera medium changes. It checks the
 rounded footprint of a source, both shoulders of a narrow jet just
@@ -723,7 +745,10 @@ between successive steps of a lava cascade. For short cascades it builds
 the packed field, checks a fork and an intermediate shelf, then probes
 the surface, normals and current through eight orientations of a bend.
 It also traces 256 grazing rays along a rounded rim from both sides,
-first with a clear view and then with a foreground rock.
+first with a clear view and then with a foreground rock. With rounding
+off, a thin step and a full lake should both detect the same bank.
+Only the step should show the moving texture. Neither should inherit
+displacement or velocity from the simulation.
 
 ```sh
 uv run mods/skyreach/shaders/tools/check_fluid_flow.py
@@ -982,6 +1007,9 @@ edge should keep moving. Orbit the fall from yaw 18 to 88 with
 lava in the pool and column. Watch for flashes along either edge.
 
 ### Lava flow regression
+
+Turn on **Experimental → Experimental lava** for the lava flow,
+landing and staircase tests.
 
 On the same disposable seed, set clear weather and time 3000. Use the
 default field of view in spectator mode. The fill commands replace blocks

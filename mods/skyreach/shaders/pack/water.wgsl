@@ -214,13 +214,15 @@ fn water(input: MaterialInput) -> vec4<f32> {
     }
     var run = Runoff();
     run.edge = 1.0;
-    if !under && water_quality > 0u {
+    if block_stream(input.material, input.face) {
+        run.block_flow = true;
+    } else if !under && water_quality > 0u {
         run = water_runoff(p, input.normal, distance);
         if run.edge <= 0.001 { discard; }
     }
     var fall = Fall();
     var turn = Turn();
-    if !under && water_quality > 1u {
+    if experimental_water && !under && water_quality > 1u {
         if distance < 62.0 {
             set_surface(input.normal, 1.0, select(1.0, 0.5, lying));
         }
@@ -264,7 +266,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var compression = 0.0;
     var bend_ray = vec3<f32>(0.0);
     var ramp = p;
-    if lying {
+    if lying && !run.block_flow {
         sea.steep *= 1.0 - 0.54 * run.film;
         ripple = waves(p.xz, sea, along, across, water_quality > 1u);
         if impact > 0.0 { ripple = impact_waves(ripple, fall.outward, impact, p.xz); }
@@ -288,7 +290,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let lean = run.slope - ripple.slope;
         normal = normalize(vec3<f32>(lean.x, 1.0, lean.y)) * sign(input.normal.y);
     }
-    let curtain = max(rapid, select(1.0, turn.share * (1.0 - landing), lying));
+    let curtain = select(0.0, max(rapid, select(1.0, turn.share * (1.0 - landing), lying)), experimental_water);
     if curtain > 0.0 {
         var flow = select(p, turn.position, turn.share > 0.0);
         if turn.jet > 0.0 {
@@ -362,7 +364,16 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let soft = light.total - light.lamps + lamp_light(input.position, input.light.x);
         glow = mix(glow, soft, 0.85 * garden);
     }
-    let body = own * (0.30 * sky_access + 1.5 * glow);
+    let tint = input.shaded_tint.rgb / vanilla_shade(input.normal);
+    let body = own * (0.30 * sky_access + 1.5 * glow) + glow * tint * vec3<f32>(0.021, 0.045, 0.019);
+    if run.block_flow {
+        // Blend the animated sprite over the original view of the bed.
+        let sheen = 0.075 * water_fresnel(facing, WATER_INDEX);
+        let sprite = input.albedo.rgb * tint;
+        let stream = 0.28 * body + glow * (sprite * 0.82 + sheen);
+        let opacity = 0.46 + 0.43 * input.albedo.r + sheen;
+        return vec4<f32>(fogged(stream, input.position), saturate(opacity));
+    }
 
     if under {
         // Exposed sides of the last loaded water column are not windows to the sky.

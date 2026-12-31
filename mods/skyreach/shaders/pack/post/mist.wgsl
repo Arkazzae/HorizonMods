@@ -331,7 +331,7 @@ fn post(input: PostInput) -> vec4<f32> {
     let share = low.w * (1.0 - exp(-thickness));
     var seen = vec4<f32>(low.rgb * share + light, 1.0 - share);
 
-    if frame.eye_in == 0u && lamp_seen[FALL_BOUNDS] != 0u {
+    if experimental_water && frame.eye_in == 0u && lamp_seen[FALL_BOUNDS] != 0u {
         let spray = fall_spray(direction, far, screen_noise(input.pixel));
         seen = vec4<f32>(seen.rgb + seen.a * spray.rgb, seen.a * (1.0 - spray.a));
     }
