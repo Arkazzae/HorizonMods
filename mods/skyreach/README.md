@@ -248,7 +248,9 @@ Sand and red sand darken near water and in exposed rain.
   more of the bed. The tint deepens over the first few blocks, so a
   waterfall stays translucent even with a distant cliff behind it.
   The sky catches the bright streaks at grazing angles. Rock and sand
-  behind the stream stay in place as the water passes over them.
+  behind the stream stay in place as the water passes over them. From 7
+  to 22 blocks away the steps under a cascade blur along the current,
+  so from afar it reads as falling water and not as a staircase.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
   bank and deeper basins absorb more light. Sunlight gathers into moving

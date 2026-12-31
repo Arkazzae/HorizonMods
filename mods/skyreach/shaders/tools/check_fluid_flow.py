@@ -621,6 +621,7 @@ def main():
     check_currents()
     check_cascades()
     climate = (PACK / "climate.wgsl").read_text()
+    water = (PACK / "water.wgsl").read_text()
     turns = (PACK / "fall_field.wgsl").read_text()
     shader = "\n".join([
         FIXTURE, (PACK / "fall_grid.wgsl").read_text(),
@@ -630,7 +631,8 @@ def main():
         functions("surface_grid", "Rapid", "rapid_at"), functions("post/rapids", "jump_offset", "crest_offset"),
         functions("current_grid", "current_origin", "water_faces", "source_delta"),
         functions("water_flow", "Runoff", "bed_weights", "wet_depth", "bank_contact", "free_lip"),
-        functions("water_flow", "water_runoff").replace("textureSampleLevel(noise,", "textureSampleLevel(basalt,"),
+        next(line for line in water.splitlines() if line.startswith("const UP")),
+        functions("water", "noise_at").replace("(noise,", "(basalt,"), functions("water_flow", "water_runoff"),
         re.sub(r"lamp_seen\[([^\]]+)\]", r"lamp_entry(\1)", turns),
         functions("post/lamp_spread", "column_offset", "row_cap", "shelf_foot", "stream_cap"),
         functions("material", "cascade").replace("surface_data(", "stair_sample("),

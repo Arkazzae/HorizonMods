@@ -65,7 +65,6 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     let wall = abs(n.y) < 0.35;
     if wall && !experimental_water { return flow; }
     let shift = select(vec3<f32>(0.0, 0.002, 0.0), n * 0.018, wall);
-    let up = vec3<f32>(0.0, 1.0, 0.0);
     let first = floor(p - shift);
     var cell = first;
     var bed = surface_data(cell);
@@ -77,7 +76,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     let local = (1.0 - smoothstep(18.0, 23.0, distance)) * select(0.0, 1.0, experimental_water && water_quality > 1u);
     let origin = current_origin(frame.camera_position);
     let bank = frame.frame_index & 1u;
-    if local > 0.0 && empty && bed == 0u && (surface_data(first - up) & 0xc0080000u) == 0x80000u {
+    if local > 0.0 && empty && bed == 0u && (surface_data(first - UP) & 0xc0080000u) == 0x80000u {
         // Mesh vertices can arrive before their grid update. Extend
         // the same moving contour across them using the forecast.
         let clock = wet_clock(vec3<i32>(first - origin), bank);
@@ -91,10 +90,10 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         if !wall { return flow; }
         // The side of a step extends below the exposed top. Pick up
         // the same sloping sheet on the submerged part of that block.
-        cell = floor(p - shift) + up;
+        cell = floor(p - shift) + UP;
         bed = surface_data(cell);
         if (bed >> 30u) != 1u {
-            cell = floor(p + shift) + up;
+            cell = floor(p + shift) + UP;
             bed = surface_data(cell);
         }
         if (bed >> 30u) != 1u || (((bed >> 16u) & 15u) != 1u && !free_lip(bed)) { return flow; }
@@ -151,7 +150,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     }
     if (bed & 15u) > 8u {
         let depth = wet_depth(cell, uv);
-        let wash = textureSampleLevel(noise, noise_sampler, p.xz * 0.14 + vec2<f32>(0.041, -0.027) * frame.time, 0.0).rg - 0.5;
+        let wash = noise_at(p.xz * 0.14 + vec2<f32>(0.041, -0.027) * frame.time).rg - 0.5;
         let swell = sin(dot(p.xz, vec2<f32>(1.38, 0.81)) + 1.65 * frame.time + wash.x);
         let rim = depth + 0.29 * wash.x + 0.115 * wash.y + 0.085 * swell - 1.04;
         flow.edge = mix(1.0, smoothstep(0.0, 0.24, rim), near);
@@ -166,7 +165,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
             let age = f32(clock & 65535u) / 4096.0;
             let radius = max(0.21 + 0.81 * age, 2.86 * age - 0.87);
             let d = uv - 0.5 - vec2<f32>(source_delta(clock));
-            let fold = textureSampleLevel(noise, noise_sampler, p.xz * 0.23 + frame.time * 0.055, 0.0).rg - 0.5;
+            let fold = noise_at(p.xz * 0.23 + frame.time * 0.055).rg - 0.5;
             let rim = radius - length(d) + dot(fold, vec2<f32>(0.12, 0.07));
             let running = local * (1.0 - smoothstep(2.07, 2.48, age));
             flow.edge = min(flow.edge, mix(1.0, smoothstep(0.0, 0.14, rim), running));
@@ -213,10 +212,10 @@ fn bubble_film(q: vec2<f32>) -> f32 {
 // A parcel carries a rolling fold, smaller knots of bubbles and a broken
 // filament. The warp travels with the parcel, even around a bend.
 fn water_parcel(q: vec2<f32>, detail: f32, foam: f32) -> vec4<f32> {
-    let wide = textureSampleLevel(noise, noise_sampler, q * 0.117, 0.0).rg - 0.5;
+    let wide = noise_at(q * 0.117).rg - 0.5;
     let at = q + vec2<f32>(wide.y, -wide.x) * 0.43;
-    let folds = textureSampleLevel(noise, noise_sampler, at * 0.37, 0.0).rgb;
-    let beads = textureSampleLevel(noise, noise_sampler, at * 1.22, 0.0).gb;
+    let folds = noise_at(at * 0.37).rgb;
+    let beads = noise_at(at * 1.22).gb;
     var flecks = mix(0.5, beads.x * 0.55 + beads.y * 0.45, detail);
     if foam > 0.0 {
         let film = bubble_film(q * 7.3 + wide * 1.67 + 0.38 * folds.br);

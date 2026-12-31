@@ -26,6 +26,16 @@ stepped stream from both sides. The outline should follow the blocks and
 the animated streaks should travel down the faces. Look through the moving
 water at straight seams in a brick wall. The seams should stay straight
 across the slopes and the vertical faces, including beyond 30 blocks.
+From 7 to 22 blocks away the seams across the current should fade into
+the water. The ones along it should stay in place.
+
+Compare a cascade over at least eight steps from 60, 35, 20 and 7 blocks,
+then move towards it without stopping. From 20 blocks on it should read as
+falling water. Faint streaks should run down the treads and the risers in
+one line and no stripes of the steps should show. The stream should not
+become brighter or darker on the way. Let a second stream fall freely in
+front of a lake with a sandy bed. The water of the lake should stay
+visible behind it, without pale patches.
 Lava should use the animated block texture. Turn on **Rounded streams
 and waterfalls** alone and keep **Water quality** at **Realistic**.
 The lake and lava should look

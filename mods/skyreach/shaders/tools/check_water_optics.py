@@ -145,7 +145,7 @@ def check_stream_optics():
     """Look along and across a shallow run, a falling wall and an open drop."""
     water = (PACK / "water.wgsl").read_text()
     shader = "\n".join([
-        next(line for line in water.splitlines() if line.startswith("const WATER_INDEX")),
+        *(line for line in water.splitlines() if line.startswith(("const WATER_INDEX", "const UP"))),
         functions("water", "StreamOptics", "water_fresnel", "stream_optics"),
         """
         struct Frame { eye_in: u32 }
@@ -190,7 +190,7 @@ def main():
     check_stream_optics()
     water = (PACK / "water.wgsl").read_text()
     shader = "\n".join([
-        next(line for line in water.splitlines() if line.startswith("const WATER_INDEX")),
+        *(line for line in water.splitlines() if line.startswith(("const WATER_INDEX", "const UP"))),
         next(line for line in water.splitlines() if line.startswith("struct Behind ")),
         functions("reflect", "screen_uv"), functions("water", "refracted_bed", "water_fresnel"),
         (PACK / "waves.wgsl").read_text().split("struct Swell")[0], (PACK / "wave_bands.wgsl").read_text(),

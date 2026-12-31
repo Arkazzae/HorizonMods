@@ -46,8 +46,8 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
         q += long.drift;
     }
     // Gusts roughen the small waves in patches that wander with the wind.
-    let gusts = textureSampleLevel(noise, noise_sampler, (at - WAVE_WIND * frame.time * 1.4) / 210.0, 0.0).r;
-    let puffs = textureSampleLevel(noise, noise_sampler, (at - WAVE_WIND * frame.time * 0.9) / 61.0, 0.0).b;
+    let gusts = noise_at((at - WAVE_WIND * frame.time * 1.4) / 210.0).r;
+    let puffs = noise_at((at - WAVE_WIND * frame.time * 0.9) / 61.0).b;
     let gust = mix(0.45, 1.25, smoothstep(0.15, 0.85, gusts)) * mix(0.75, 1.25, puffs);
     for (var i = BANDS; i > 0u; ) {
         i -= 1u;
@@ -81,7 +81,7 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
 fn caustics(floor_at: vec3<f32>, depth: f32, light_from: vec3<f32>, sea: Sea) -> f32 {
     if depth <= 0.02 || sea.steep <= 0.0 { return 1.0; }
     let eta = 1.0 / WATER_INDEX;
-    let down = refract(-light_from, vec3<f32>(0.0, 1.0, 0.0), eta);
+    let down = refract(-light_from, UP, eta);
     let toward = down.xz / min(down.y, -0.3);
     let slant = dot(toward, toward);
     var q = floor_at.xz + toward * depth;
