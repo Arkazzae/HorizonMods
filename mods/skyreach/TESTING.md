@@ -1118,6 +1118,11 @@ tp @s 15.658 57 -27.70 91.35 6.60
 give @s torch
 ```
 
+On a fresh test profile, check that **Dynamic lights** starts on. Turn
+it off and restart. It should stay off. Also check a profile whose
+`horizon-extras.txt` exists without a `dynamicLights` entry. Lights should
+start on and the rest of the profile should keep its saved preferences.
+
 Allow one second to settle before each capture. Start with **Dynamic lights**
 off in **Video Settings → Quality**. Hold the torch and save `disabled.png`.
 Enable the setting and save `held.png`. Select an empty slot for `empty.png`,

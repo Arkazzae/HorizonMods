@@ -18,6 +18,13 @@ horizon = "a397caeaceaf33013856fcc42e439022effa5edb"
 mixins = "4b21053b491513f3991272cca1898e39889de06c"
 
 [[native.mixin]]
+id = "dynamic_light_default"
+target = "horizon_client::game::loading_screen::unclean_start_recovery"
+kind = "HEAD"
+helper = "src/native/dynamic_light.rs"
+bindings = [{ name = "settings", ty = "&mut Settings", value = "&mut *settings" }]
+
+[[native.mixin]]
 id = "far_choice"
 target = "horizon_client::game::render_settings::Game<'_>::far_terrain_choice"
 kind = "RETURN"

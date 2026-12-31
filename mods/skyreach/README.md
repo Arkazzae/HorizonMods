@@ -73,7 +73,8 @@ Sand and red sand darken near water and in exposed rain.
 ## Settings
 
 - **Dynamic lights** in **Options → Video Settings → Quality → Lighting**
-  lets a torch in either hand light nearby surfaces. Horizon also supplies
+  lets a torch in either hand light nearby surfaces. Skyreach turns this
+  on for players without a saved choice. A saved Off stays off. Horizon also supplies
   dropped light sources and burning entities. Skyreach checks for walls
   and stained glass between each source and the surface. The outline of
   a placed [Trailbound](../trailbound) pack casts a partial shadow.
