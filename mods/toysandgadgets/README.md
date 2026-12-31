@@ -5,8 +5,8 @@
 *All eight gadgets in game, with the [Skyreach](../skyreach) shaders and ray tracing on.*
 
 Eight craftable items for Horizon 26.4.1. Install the mod on both the host and the players' clients.
-The first-person models animate on their own. Installing [Better Perspective](../betterperspective)
-on a client adds hands using the player's skin and third-person arm movements.
+The first-person models animate on their own. Install [Better Perspective](../betterperspective#resource-packs)
+and enable Dynamics for hands using the player's skin and third-person arm movements.
 
 ![The musket on its own on the left and with Better Perspective on the right](../../docs/toysandgadgets.webp)
 

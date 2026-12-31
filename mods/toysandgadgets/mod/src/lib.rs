@@ -93,7 +93,7 @@ impl Hooks for Gadgets {
     }
     fn client_setup(&self, h: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         companions::setup(h, "toysandgadgets");
-        PERSPECTIVE.store(h.is_loaded("betterperspective"), Ordering::Relaxed);
+        PERSPECTIVE.store(crate::carry::perspective_active(h), Ordering::Relaxed);
         gear_models::load(h)
     }
     fn client_resources_reloaded(
@@ -101,6 +101,7 @@ impl Hooks for Gadgets {
         h: &mut dyn ClientHost,
         _: &mut ClientResourcesReloadedEvent,
     ) {
+        PERSPECTIVE.store(crate::carry::perspective_active(h), Ordering::Relaxed);
         in_hand::forget_arms();
         gear_models::load(h)
     }

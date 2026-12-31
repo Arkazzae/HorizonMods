@@ -303,13 +303,16 @@ fn noise(host: &dyn ClientHost, s: &State, partial: f32) -> (f32, f64) {
 }
 /// Pitch, yaw and roll that a blow gives the view.
 fn kick(host: &dyn ClientHost) -> V3 {
+    if !crate::animated() {
+        return [0.; 3];
+    }
     let part = if host.camera_type().is_first_person() {
         1.
     } else {
         0.5
     };
     let [pitch, yaw, roll] = times(
-        actor::with(SELF, |a| a.kick(actor::now(0.))),
+        actor::with(SELF, |a| a.kick(crate::now(0.))),
         part * setting(host, "kick", 60.) as f32,
     );
     let left = host
@@ -511,7 +514,7 @@ pub fn camera(host: &dyn ClientHost, e: &mut CameraPoseEvent<'_>) {
         let eye = *e.position;
         let view = way(o.yaw, o.pitch);
         let want = Want {
-            now: actor::now(e.partial),
+            now: crate::now(e.partial),
             eye,
             view,
             yaw: o.yaw,
@@ -568,7 +571,7 @@ pub fn crosshair(host: &dyn ClientHost, e: &mut GuiLayerPreEvent<'_>) {
     if e.layer != "minecraft:hotbar" || s.steers().is_none() {
         return;
     }
-    s.hud = actor::now(0.);
+    s.hud = crate::now(0.);
     if !host.setting_bool("crosshair").unwrap_or(true) {
         return;
     }
@@ -602,7 +605,7 @@ pub fn outline(host: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
     );
     if s.steers().is_some()
         && builds
-        && actor::now(0.) - s.hud < 3.
+        && crate::now(0.) - s.hud < 3.
         && let Some((at, block)) = s.target
     {
         drop(s);

@@ -4,6 +4,15 @@
 use mod_api::*;
 use std::f32::consts::PI;
 
+/// Only hand off slot changes while the player has selected the animation pack.
+pub(crate) fn perspective_active(host: &dyn ClientHost) -> bool {
+    host.is_loaded("betterperspective")
+        && Identifier::parse("betterperspective:animations/clips.json")
+            .ok()
+            .and_then(|id| host.resource(PackType::ClientResources, &id))
+            .is_some()
+}
+
 /// How long a hand takes to put something away.
 const AWAY: f64 = 2.2;
 

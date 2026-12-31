@@ -256,7 +256,7 @@ pub fn told(host: &dyn ClientHost, e: &GetArmPoseEvent<'_>) {
     let id = whose(host, e.entity_id);
     let h = e.humanoid;
     actor::with(id, |a| {
-        a.gait.told = actor::now(0.);
+        a.gait.told = crate::now(0.);
         a.gait.poses = [Some(h.main_arm_pose), Some(h.off_arm_pose)];
         if id != SELF {
             let using = h.use_hand.map(|hand| Using {
@@ -265,7 +265,7 @@ pub fn told(host: &dyn ClientHost, e: &GetArmPoseEvent<'_>) {
                 ticks: h.ticks_using_item as f32,
                 total: 25.,
             });
-            a.using(actor::now(0.), using);
+            a.using(crate::now(0.), using);
         }
     });
 }
@@ -289,11 +289,11 @@ const PARTS: [HumanoidPart; 6] = [
 ];
 
 pub fn pose(host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
-    if !host.setting_bool("body").unwrap_or(true) || e.player.death_time > 0 {
+    if e.player.death_time > 0 {
         return;
     }
     let id = if e.who.local { SELF } else { e.player.id };
-    let now = actor::now(e.player.partial);
+    let now = crate::now(e.player.partial);
     let entity = e.player_ref.entity();
     let stacks = if e.who.local {
         [Hand::Main, Hand::Off].map(|h| host.local_held_stack(h))

@@ -1,7 +1,7 @@
 import {expedition,polarSampler} from './polar.mjs';
-import {mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {pose,duration,useStart,ease,clamp} from './motion.mjs';
+import {readFileSync} from 'node:fs';
+import {pack,display,heldItem,modelFor} from '../../../resourcepacks/pack.mjs';
+import {pose,duration,useStart,ease} from './motion.mjs';
 import {catches,fillet} from './fish.mjs';
 import {catalog} from '../../foodandfestivities/design/catalog.mjs';
 import {mealPose,pickup} from '../../foodandfestivities/design/meals.mjs';
@@ -11,18 +11,14 @@ import {vanillaModels,glassPane,itemStates} from '../../foodandfestivities/desig
 import {swatch} from '../../foodandfestivities/design/food/swatches.mjs';
 import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 
-const root=fileURLToPath(new URL('../mod/',import.meta.url));
-const ns='betterperspective',assets=root+'assets/'+ns+'/';
+const items=pack('Handcrafted','3D items\nPrzedmioty 3D w dłoni');
+const animations=pack('Dynamics','Motion / Animacje\nFor / do Better Perspective');
+items.put('pack.png',readFileSync(new URL('../../foodandfestivities/mod/icon.png',import.meta.url)));
+animations.put('pack.png',readFileSync(new URL('../mod/icon.png',import.meta.url)));
+const ns='betterperspective',assets='assets/'+ns+'/';
 const models=[],textures=new Set(),meals=[];
-const third=root+'assets/minecraft/items/';
-mkdirSync(third,{recursive:true});
 const foods=catalog.filter(i=>i.style!=='cake');
 for(const fish of catches)foods.push({...fish,owner:'angler',part:'caveFish',style:'snack',kind:'eat',seconds:1.6});
-for(const dir of ['models','textures']){
-  const path=assets+dir+(dir==='models'?'/meal/':'/block/meal/');
-  rmSync(path,{recursive:true,force:true});
-  mkdirSync(path,{recursive:true});
-}
 
 function model(id,boxes,display){
   const mesh=vanillaModels([{id}],()=>[boxes])[id];
@@ -35,9 +31,12 @@ function model(id,boxes,display){
   return save(id,mesh);
 }
 function save(id,mesh){
-  writeFileSync(assets+'models/meal/'+id+'.json',JSON.stringify(mesh));
-  if(mesh.display)return ns+':meal/'+id;
-  return models.push(ns+':meal/'+id)-1;
+  const name=ns+':meal/'+id;
+  items.json(assets+'models/meal/'+id+'.json',mesh);
+  if(mesh.display)return name;
+  // Item model components let Horizon resolve optional parts after a pack reload.
+  items.json(assets+'items/meal/'+id+'.json',{model:modelFor(name)});
+  return models.push(name)-1;
 }
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
 const middle=[8,8,8],zero=[0,0,0];
@@ -50,7 +49,7 @@ function parts(item){
   const make=(key,boxes)=>model(id+'_'+key,boxes);
   if(item.owner==='angler'){
     const {png,stages}=fillet(item);
-    writeFileSync(assets+'textures/block/meal/angler_'+id+'.png',png);
+    items.put(assets+'textures/block/meal/angler_'+id+'.png',png);
     textures.add('angler_'+id);
     const pieces=stages.map((mesh,n)=>save('angler_'+id+'_'+n,mesh));
     return (p,m)=>[pieces[m.bitten]];
@@ -128,30 +127,24 @@ const quantize=(values,scale)=>values.map(v=>{
   if(!Number.isFinite(n)||Math.abs(n)>32767)throw Error('Pose outside fixed point range '+v);
   return n;
 });
-// Keep inventory and ground sprites. Only the two third-person display
-// contexts use the volumetric model. Potions retain their native tint.
-function thirdPerson(item){
+// Angler supplies its own held fish. Potions keep the game's tint.
+function heldFood(item){
   if(!item.vanilla||item.id==='potion')return;
   const {id,style}=item;
-  // Angler owns the display models. Meal frames below are still animated here.
-  if(['cod','cooked_cod','salmon','cooked_salmon','tropical_fish','pufferfish'].includes(id)){
-    rmSync(third+id+'.json',{force:true});
-    return;
-  }
-  const blocks=itemStates(item)[0];
+  if(['cod','cooked_cod','salmon','cooked_salmon','tropical_fish','pufferfish'].includes(id))return;
   const dish=style==='bowl'||style==='bucket';
-  const transform={rotation:[dish?62:42,0,0],translation:[0,dish?2:2.5,1],scale:Array(3).fill(dish?.49:.45)};
-  const held=model(id+'_held',blocks,{thirdperson_righthand:transform,thirdperson_lefthand:transform});
-  const modelFor=name=>({type:'minecraft:model',model:name});
-  const replacement={type:'minecraft:select',property:'minecraft:display_context',
-    cases:[{when:['thirdperson_righthand','thirdperson_lefthand'],model:modelFor(held)}],
-    fallback:modelFor('minecraft:item/'+id)};
-  writeFileSync(third+id+'.json',JSON.stringify({model:replacement}));
+  const first={rotation:[dish?20:12,18,-6],translation:[-1.2,dish?5.6:4.9,-.6],scale:[.46,.46,.46]};
+  const third={rotation:[dish?62:42,0,0],translation:[0,dish?2:2.5,1],scale:Array(3).fill(dish?.49:.45)};
+  // Draw translucent glass after the contents so it cannot hide the liquid.
+  const [whole]=itemStates(item);
+  const blocks=style==='bottle'?whole.toSorted((a,b)=>Number(a[6]==='pane')-Number(b[6]==='pane')):whole;
+  const held=model(id+'_held',blocks,display(first,third));
+  items.json('assets/minecraft/items/'+id+'.json',heldItem(held,'minecraft:item/'+id));
 }
 
-const polar=polarSampler(save,(name,data)=>writeFileSync(assets+'textures/block/meal/'+name,data));
+const polar=polarSampler(save,(name,data)=>items.put(assets+'textures/block/meal/'+name,data));
 for(const item of [...foods,...expedition]){
-  thirdPerson(item);
+  heldFood(item);
   const sampler=expedition.includes(item)?polar(item):parts(item),frames=[];
   for(let n=0;n<=60;n++){
     const p=pose(item,(useStart+item.seconds*n/60)/duration(item),true);
@@ -167,20 +160,19 @@ for(const item of [...foods,...expedition]){
       ...quantize([m.size],1000),...quantize(hand(m.hand??m.grip),10000),
       ...quantize(m.other?hand(m.other):zero,10000),
       ...quantize(by,100),...quantize(scale,1000),...quantize(capBy,100)];
-    frames.push('['+frame+']');
+    frames.push(frame);
   }
   const owner=item.owner??(item.vanilla?'minecraft':'foodandfestivities');
-  meals.push('Meal { id:"'+owner+':'+item.id+'",style:Style::'+item.style[0].toUpperCase()+item.style.slice(1)+
-    ',frames:&[\n'+frames.join(',\n')+'\n] }');
+  meals.push({id:owner+':'+item.id,style:item.style,frames});
 }
 for(const name of textures){
   if(name.startsWith('angler_'))continue;
   const mat=name.startsWith('tone_')?'pixel_'+String.fromCharCode(Number(name.slice(5))):name;
   const pixels=mat==='pane'?null:swatch(mat);
   const bytes=mat==='pane'?glassPane():pixels?texturePng([pixels]):
-    readFileSync(root+'../../foodandfestivities/design/food/gear_'+name+'.png');
-  writeFileSync(assets+'textures/block/meal/'+name+'.png',bytes);
+    readFileSync(new URL('../../foodandfestivities/design/food/gear_'+name+'.png',import.meta.url));
+  items.put(assets+'textures/block/meal/'+name+'.png',bytes);
 }
-writeFileSync(root+'src/generated.rs','use super::{Meal,Style};\npub(super) const MODELS:&[&str]=&'+
-  JSON.stringify(models)+';\npub(super) static MEALS:&[Meal]=&[\n'+meals.join(',\n')+'\n];\n');
-console.log(foods.length+' foods, '+models.length+' meshes, '+textures.size+' textures');
+animations.put(assets+'animations/clips.json',readFileSync(new URL('../../../resourcepacks/clips.json',import.meta.url)));
+animations.json(assets+'animations/meals.json',{models,meals});
+console.log(meals.length+' meal tracks, '+models.length+' parts, '+textures.size+' textures');

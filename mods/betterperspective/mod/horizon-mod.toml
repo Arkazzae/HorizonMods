@@ -1,7 +1,7 @@
 id = "betterperspective"
 name = "Better Perspective"
 version = "0.1.0"
-description = "Orbit your character and see hands, tools and meals animate in first and third person."
+description = "Orbit your character in third person. Enable the Dynamics resource pack for hands, tools and meals."
 authors = ["Arkazzae"]
 credits = "HorizonMods · Bartłomiej Jeżewski"
 license = "MIT"

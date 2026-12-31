@@ -4,26 +4,23 @@ use crate::body::Gait;
 use crate::clips::{self, Clip, FIELDS, Pose};
 use crate::kind::{Held, Kind};
 use crate::math::*;
+use crate::now;
 use mod_api::*;
 use std::collections::HashMap;
 use std::f32::consts::PI;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// The player of this window. Others go by their entity id.
 pub const SELF: u32 = u32::MAX;
 
-static TICKS: AtomicU64 = AtomicU64::new(0);
 static ACTORS: Mutex<Option<HashMap<u32, Actor>>> = Mutex::new(None);
 
-pub fn now(partial: f32) -> f64 {
-    TICKS.load(Relaxed) as f64 + f64::from(partial)
-}
 fn actors() -> MutexGuard<'static, Option<HashMap<u32, Actor>>> {
     ACTORS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 pub fn clear() {
     *actors() = None;
+    HEARD.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
 pub fn with<T>(id: u32, f: impl FnOnce(&mut Actor) -> T) -> T {
     let mut actors = actors();
@@ -249,7 +246,8 @@ impl Track {
         self.bite = 0.;
     }
     fn play(&mut self, now: f64, clip: &'static Clip, pace: f32) {
-        self.start(now, Mode::Move(clip, clip.ticks * pace), clip.join)
+        let data = clip.track();
+        self.start(now, Mode::Move(clip, data.ticks * pace), data.join)
     }
     fn draw(&mut self, now: f64) {
         self.play(now, &clips::DRAW, 1.);
@@ -258,7 +256,7 @@ impl Track {
     /// How far a move that nothing cuts short is, 0 to 1.
     fn gesture(&self, now: f64) -> Option<(&'static Clip, f32)> {
         match self.mode {
-            Mode::Move(clip, ticks) if clip.whole => {
+            Mode::Move(clip, ticks) if clip.track().whole => {
                 Some((clip, (now - self.since) as f32 / ticks))
             }
             _ => None,
@@ -279,8 +277,14 @@ impl Track {
     fn aim(&self, t: f32, rest: &Pose, using: Option<&Using>) -> Pose {
         match self.mode {
             Mode::Rest => *rest,
-            Mode::Move(clip, ticks) => clip.sample(clip.pace(self.clock(t, ticks) / ticks), rest),
-            Mode::Work(clip) => clip.sample(t / clip.ticks, rest),
+            Mode::Move(clip, ticks) => {
+                let data = clip.track();
+                data.sample(data.pace(self.clock(t, ticks) / ticks), rest)
+            }
+            Mode::Work(clip) => {
+                let data = clip.track();
+                data.sample(t / data.ticks, rest)
+            }
             Mode::Hold(_) => using.and_then(|u| u.pose(&self.held)).unwrap_or(self.last),
         }
     }
@@ -320,7 +324,9 @@ impl Track {
     /// How often a stroke of work has landed.
     fn strokes(&self, now: f64) -> i32 {
         match self.mode {
-            Mode::Work(clip) if !clip.whole => ((now - self.since) as f32 / clip.ticks) as i32,
+            Mode::Work(clip) if !clip.track().whole => {
+                ((now - self.since) as f32 / clip.track().ticks) as i32
+            }
             _ => 0,
         }
     }
@@ -430,8 +436,10 @@ impl Actor {
         let track = self.tracks[index(hand)].as_ref();
         self.kept(now, hand)
             && track.is_some_and(|t| match t.mode {
-                Mode::Move(clip, ticks) if clip.whole || std::ptr::eq(clip, &clips::THROW) => {
-                    clip.pace((now - t.since) as f32 / ticks) < 0.34
+                Mode::Move(clip, ticks)
+                    if clip.track().whole || std::ptr::eq(clip, &clips::THROW) =>
+                {
+                    clip.track().pace((now - t.since) as f32 / ticks) < 0.34
                 }
                 _ => false,
             })
@@ -461,7 +469,9 @@ impl Actor {
         let last = kind == Kind::Empty;
         match track.mode {
             Mode::Hold(_) => kept || last,
-            Mode::Move(clip, _) if clip.whole || std::ptr::eq(clip, track.held.kind.using()) => {
+            Mode::Move(clip, _)
+                if clip.track().whole || std::ptr::eq(clip, track.held.kind.using()) =>
+            {
                 (kept || last || kind == track.held.kind) && track.busy(now, 0.9)
             }
             Mode::Move(..) => last && track.busy(now, 0.7),
@@ -570,7 +580,11 @@ impl Actor {
         if kind == Kind::Empty {
             self.fought = Some(now);
         }
-        track.play(now, clip, (0.72 * delay / clip.ticks).clamp(0.8, 1.25));
+        track.play(
+            now,
+            clip,
+            (0.72 * delay / clip.track().ticks).clamp(0.8, 1.25),
+        );
     }
     /// The blow that just started hits something. The heavier it is, the longer it sticks.
     pub fn connect(&mut self, now: f64) {
@@ -647,14 +661,16 @@ impl Actor {
             return;
         };
         match track.mode {
-            Mode::Work(clip) if clip.whole => {
+            Mode::Work(clip) if clip.track().whole => {
                 if !on {
                     track.start(now, Mode::Rest, 6.)
                 }
             }
-            _ if on && !track.busy(now, 0.3) => {
-                track.start(now, Mode::Work(&clips::CHARGE), clips::CHARGE.join + 2.)
-            }
+            _ if on && !track.busy(now, 0.3) => track.start(
+                now,
+                Mode::Work(&clips::CHARGE),
+                clips::CHARGE.track().join + 2.,
+            ),
             _ => {}
         }
     }
@@ -665,14 +681,14 @@ impl Actor {
             return;
         };
         match track.mode {
-            Mode::Work(clip) if clip.whole => {}
+            Mode::Work(clip) if clip.track().whole => {}
             Mode::Work(_) if on => self.acted[0] = now,
             Mode::Work(_) if now - track.since > 4. => track.start(now, Mode::Rest, 3.8),
             Mode::Hold(_) => {}
             _ if on && !track.busy(now, 0.4) => {
                 self.acted[0] = now;
                 let clip = kind.mine();
-                track.start(now, Mode::Work(clip), clip.join);
+                track.start(now, Mode::Work(clip), clip.track().join);
             }
             _ => {}
         }
@@ -806,12 +822,9 @@ impl Actor {
     }
 }
 
-/// Counts a tick and follows the work of this player.
+/// Follows the work of this player.
 pub fn tick(host: &mut dyn ClientHost, attacking: bool) {
-    if host.is_paused() {
-        return;
-    }
-    let now = TICKS.fetch_add(1, Relaxed) as f64 + 1.;
+    let now = now(0.);
     if now % 200. == 0.
         && let Some(actors) = actors().as_mut()
     {
@@ -837,9 +850,6 @@ pub fn tick(host: &mut dyn ClientHost, attacking: bool) {
         // Between two blocks the tool keeps its rhythm.
         a.work(now, attacking && now - a.worked < 5.)
     });
-    if host.consume_click("betterperspective", "inspect") {
-        with(SELF, |a| a.inspect(now));
-    }
 }
 /// Sounds that tell what happens to this player, and where they were played.
 static HEARD: Mutex<Vec<(Cue, V3)>> = Mutex::new(Vec::new());

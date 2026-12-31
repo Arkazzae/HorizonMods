@@ -20,7 +20,7 @@ The single package includes 18 species and the Glow Bud, their habitats, sounds,
 
 [The animal guide](FAMILIES.md) covers the nine breeding pairs, four tameable species, food, nests, riding and animal jobs. Start with two penguins on ice and feed each one a fish. One parent incubates the chick for a minute. Near a floating boat, feeding a penguin instead puts it on the bow.
 
-The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each has a separate inventory icon and a three-dimensional held model. [Better Perspective](../betterperspective) adds optional hand and arm gestures. All interactions work with the standard camera.
+The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each has a separate inventory icon and a three-dimensional held model. Install [Better Perspective](../betterperspective#resource-packs) and enable Dynamics for optional hand and arm gestures. All interactions work with the standard camera.
 
 | Craft | Ingredients |
 | --- | --- |

@@ -196,8 +196,9 @@ with room for an eight-block tree. Break a cluster for dates.
 
 Everlasting candy is available in creative. Recipes finish immediately.
 The game uses standard eating and drinking motions with 3D items.
-Install [Better Perspective](../betterperspective) for the free camera,
-food animations and 3D vanilla food. Angler provides the held fish models.
+Enable [Handcrafted](../betterperspective#resource-packs) for 3D vanilla food.
+For meal animations, install Better Perspective and enable Dynamics.
+Angler provides the held fish models.
 
 Right-click a table from [Furniture & Decor](../furnitureanddecor) with a dish to
 set it down there in 3D. An empty hand takes it back.
@@ -219,8 +220,8 @@ the `foodandfestivities:kept_in/<piece>` item tags, such as `kept_in/spice_rack`
 [The crafting module](design/crafting.mjs) lists `kitchenStations` and
 `heatedStations`. The build uses these lists for block states, menu
 registration, fuel use and smoke. Add the station's model and crafting
-recipe alongside its entry. Rebuild [Better Perspective](../betterperspective)
-when changing food animations.
+recipe alongside its entry. Run `tools/resourcepacks pack` after changing
+food models or animations to update the optional resource packs.
 
 ## Build and test
 

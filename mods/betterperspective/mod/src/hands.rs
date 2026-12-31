@@ -328,12 +328,9 @@ fn dummy(kind: Kind) -> bool {
     kind == Kind::Own
 }
 
-/// Follows what the hands do. None leaves the hands to the game.
-pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
-    if !host.setting_bool("hands").unwrap_or(true) {
-        return None;
-    }
-    let now = actor::now(h.partial);
+/// Follows what the hands do.
+pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Frame {
+    let now = crate::now(h.partial);
     let using = using(host, h.partial);
     let side = if arm_pose::right(host, h.hand) {
         1.
@@ -374,7 +371,7 @@ pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
         if side < 0. {
             (pose, rest) = (pose.mirrored(), rest.mirrored());
         }
-        Some(Frame {
+        Frame {
             side,
             held,
             pose: pose.moved(&places[0]),
@@ -384,7 +381,7 @@ pub fn frame(host: &dyn ClientHost, h: &HandRender<'_>) -> Option<Frame> {
             carry: places,
             reach: carry.reach(),
             stack,
-        })
+        }
     })
 }
 

@@ -1,6 +1,2 @@
-/mod/assets/betterperspective/models/
-/mod/assets/betterperspective/textures/
-/mod/src/generated.rs
 /mod/src/client_config.rs
-/mod/assets/minecraft/items/
 /mod/src/arm_pose.rs

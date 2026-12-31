@@ -7,8 +7,8 @@ Ride a sled downhill, hitch four huskies to a dog sled or take a reindeer out wi
 *Captured in Horizon with [Skyreach](../skyreach).*
 
 Sleds, harnesses, saddles, dog food, the whistle and reindeer fur use 3D
-models in either hand. Inventory slots keep their pixel icons. Optional
-[Better Perspective](../betterperspective) adds hand motions for offering
+models in either hand. Inventory slots keep their pixel icons. Install
+[Better Perspective](../betterperspective#resource-packs) and enable Dynamics for hand motions when offering
 food, fitting equipment, using the whistle and placing sleds.
 
 ## Raise a team

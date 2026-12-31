@@ -87,7 +87,7 @@ pub fn declare(e: &mut StandaloneModelsEvent<'_>) {
     e.models.extend(names.iter().map(|name| path(name)))
 }
 pub fn load(h: &dyn ClientHost) {
-    HELPED.store(h.is_loaded("betterperspective"), Ordering::Relaxed);
+    HELPED.store(crate::carry::perspective_active(h), Ordering::Relaxed);
     let assets = h.render_assets();
     let get = |name: String| assets.model(&Identifier::parse(&path(&name)).ok()?).ok();
     fn all<const N: usize>(get: impl Fn(usize) -> Option<ModelRef>) -> Option<[ModelRef; N]> {

@@ -14,6 +14,7 @@ git config --local core.hooksPath .githooks
 | --- | --- |
 | `mods/<id>/mod/` | Rust code, the `horizon-mod.toml` manifest and game resources |
 | `mods/<id>/design/` | Source data, asset generators and model tests for mods that use them |
+| `resourcepacks/` | Action keyframes and helpers for the optional client packs built by `tools/resourcepacks` |
 | `shared/` | Sources used by several mods. Build scripts copy the required Rust files into each package. |
 | `tools/<id>` | Build and test commands for one mod |
 | `tools/banners/` | Generator for the README banners in `docs/banners/` |

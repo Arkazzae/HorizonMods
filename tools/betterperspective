@@ -9,9 +9,19 @@ case ${1:-pack} in
 esac
 cp shared/client_config.rs mods/betterperspective/mod/src/
 cp shared/arm_pose.rs mods/betterperspective/mod/src/
-cd mods/betterperspective
-node design/build.mjs
-cd mod
+tools/resourcepacks "${1:-pack}"
+cd mods/betterperspective/mod
+# Retire generated outputs from builds that bundled food with the camera.
+python3 - <<'PYTHON'
+from pathlib import Path
+for file in Path('assets/minecraft/items').glob('*.json'):
+    if 'betterperspective:meal/' in file.read_text():
+        file.unlink()
+for pattern in ('models/meal/*.json', 'textures/block/meal/*.png'):
+    for file in Path('assets/betterperspective').glob(pattern):
+        file.unlink()
+Path('src/generated.rs').unlink(missing_ok=True)
+PYTHON
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/betterperspective.hmod
 cargo +1.99.1 horizon-mod check "$file"

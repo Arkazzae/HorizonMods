@@ -69,15 +69,12 @@ fn gives(item: &str) -> &'static Clip {
 }
 
 fn begin(hand: Hand, clip: &'static Clip) {
-    actor::with(SELF, |a| a.gesture(actor::now(0.), hand, clip));
+    actor::with(SELF, |a| a.gesture(crate::now(0.), hand, clip));
 }
 
 // Read the ordinary client ray before an animal can consume the click.
 // This also works when Snowbound handles the entity before our listener.
-pub fn interact(host: &dyn ClientHost) -> bool {
-    if !host.setting_bool("meals").unwrap_or(true) {
-        return false;
-    }
+pub fn interact(host: &dyn ClientHost, animate: bool) -> bool {
     let Some(CrosshairTarget::Entity { entity, .. }) = host.crosshair_target() else {
         return false;
     };
@@ -93,7 +90,9 @@ pub fn interact(host: &dyn ClientHost) -> bool {
             .local_held_stack(hand)
             .map(|stack| stack.item().id(host).to_string());
         if let Some(item) = item.filter(|item| offered(&target, item)) {
-            begin(hand, gives(&item));
+            if animate && host.setting_bool("meals").unwrap_or(true) {
+                begin(hand, gives(&item));
+            }
             return true;
         }
     }

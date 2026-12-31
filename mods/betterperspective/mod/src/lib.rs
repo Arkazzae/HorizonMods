@@ -1,5 +1,5 @@
 use mod_api::*;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 mod actor;
 mod arm_pose;
 mod body;
@@ -41,8 +41,54 @@ fn settings() -> Vec<SettingSpec> {
         SettingSpec::toggle("meals", "setting.betterperspective.meals", true),
     ]
 }
+// The camera and animations share a clock that stops while paused.
+static TICKS: AtomicU64 = AtomicU64::new(0);
+fn now(partial: f32) -> f64 {
+    TICKS.load(Relaxed) as f64 + f64::from(partial)
+}
+
 /// Whether attack was held when the game last read the mouse.
 static ATTACKING: AtomicBool = AtomicBool::new(false);
+static ANIMATED: AtomicBool = AtomicBool::new(false);
+
+fn animated() -> bool {
+    ANIMATED.load(Relaxed)
+}
+
+fn reload(host: &dyn ClientHost) {
+    ANIMATED.store(false, Relaxed);
+    ATTACKING.store(false, Relaxed);
+    actor::clear();
+    hands::clear();
+    kind::forget();
+    let read = |file: &str| {
+        let id = Identifier::parse(&format!("{ID}:animations/{file}.json")).ok()?;
+        host.resource(PackType::ClientResources, &id)
+    };
+    let enabled = clips::reload(read("clips").as_deref());
+    let meals = if enabled { read("meals") } else { None };
+    meals::reload(host, meals.as_deref());
+    ANIMATED.store(enabled, Relaxed);
+}
+
+// Free look while consuming an item also works with no animation pack.
+fn eating(host: &dyn ClientHost) -> bool {
+    host.local_item_in_use()
+        .or_else(|| host.local_held_stack(Hand::Main))
+        .is_some_and(|s| {
+            matches!(
+                s.use_animation(host),
+                UseAnimation::Eat | UseAnimation::Drink
+            )
+        })
+}
+
+#[cfg(test)]
+fn test_animation(name: &str) -> Vec<u8> {
+    let dir = "../../../target/resourcepacks/dynamics/assets/betterperspective/animations";
+    std::fs::read(format!("{dir}/{name}.json")).unwrap()
+}
+
 #[derive(Default)]
 struct Perspective;
 #[mod_api::horizon_mod]
@@ -64,7 +110,17 @@ impl Hooks for Perspective {
     }
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {
         client_config::init(host, ID, settings);
-        actor::tick(host, ATTACKING.swap(false, Relaxed));
+        if !host.is_paused() {
+            TICKS.fetch_add(1, Relaxed);
+            // Discard presses while disabled so enabling the pack starts at rest.
+            let inspect = host.consume_click(ID, "inspect");
+            if animated() {
+                actor::tick(host, ATTACKING.swap(false, Relaxed));
+                if inspect {
+                    actor::with(actor::SELF, |a| a.inspect(now(0.)));
+                }
+            }
+        }
         camera::tick(host);
         companions::tick(host, ID);
     }
@@ -77,12 +133,12 @@ impl Hooks for Perspective {
         e: &mut ClientClickInputEvent,
     ) -> Option<ClickInput> {
         let c = e.vanilla;
-        ATTACKING.store(c.attack_down, Relaxed);
-        let offering = c.use_clicks > 0 && offer::interact(host);
+        ATTACKING.store(animated() && c.attack_down, Relaxed);
+        let offering = c.use_clicks > 0 && offer::interact(host, animated());
         if c.attack_clicks > 0
             || c.attack_down
             || offering
-            || ((c.use_clicks > 0 || c.use_down) && !meals::eating(host))
+            || ((c.use_clicks > 0 || c.use_down) && !eating(host))
         {
             camera::aim(host)
         }
@@ -93,7 +149,7 @@ impl Hooks for Perspective {
     fn key_mapping_pre(&self, host: &mut dyn ClientHost, e: &mut KeyMappingPreEvent<'_>) -> Flow {
         let acts = match e.mapping {
             "key.attack" | "key.pickItem" => true,
-            "key.use" => !meals::eating(host),
+            "key.use" => !eating(host),
             _ => false,
         };
         if e.pressed && acts {
@@ -107,11 +163,14 @@ impl Hooks for Perspective {
         host: &mut dyn ClientHost,
         e: &mut InteractionKeyMappingTriggeredEvent,
     ) -> Flow {
+        if !animated() {
+            return Flow::Continue;
+        }
         if e.key == InteractionKey::Attack && e.attempt == InteractionAttempt::Press {
             actor::strike(host);
         }
         if e.key == InteractionKey::Use && e.attempt == InteractionAttempt::Press {
-            actor::with(actor::SELF, |a| a.uses(actor::now(0.)));
+            actor::with(actor::SELF, |a| a.uses(now(0.)));
         }
         Flow::Continue
     }
@@ -121,27 +180,33 @@ impl Hooks for Perspective {
         _: &mut dyn ClientHost,
         e: &mut ClientAttackTargetEvent<'_>,
     ) -> Flow {
-        if !e.targets.is_empty() {
-            actor::with(actor::SELF, |a| a.connect(actor::now(0.)));
+        if animated() && !e.targets.is_empty() {
+            actor::with(actor::SELF, |a| a.connect(now(0.)));
         }
         Flow::Continue
     }
     fn client_living_hurt(&self, host: &mut dyn ClientHost, e: &mut ClientLivingHurtEvent) {
-        actor::hit(host, e)
+        if animated() {
+            actor::hit(host, e)
+        }
     }
     fn play_sound(&self, _: &dyn LoopContext, e: &mut PlaySoundEvent<'_>) {
-        if e.starting {
+        if animated() && e.starting {
             actor::heard(e.original)
         }
     }
     fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
-        if let HostSide::Client(host) = host {
+        if animated()
+            && let HostSide::Client(host) = host
+        {
             offer::place(host, e);
         }
         Flow::Continue
     }
     fn right_click_item(&self, host: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
-        if let HostSide::Client(host) = host {
+        if animated()
+            && let HostSide::Client(host) = host
+        {
             offer::item(host, e);
         }
         Flow::Continue
@@ -149,41 +214,46 @@ impl Hooks for Perspective {
     fn camera_roll(&self, host: &dyn ClientHost, e: &mut CameraRollEvent) {
         camera::roll(host, e)
     }
-    fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
-        meals::declare(e)
-    }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         companions::setup(host, ID);
-        meals::reload(host)
+        reload(host)
     }
     fn client_resources_reloaded(
         &self,
         host: &mut dyn ClientHost,
         _: &mut ClientResourcesReloadedEvent,
     ) {
-        kind::forget();
-        meals::reload(host)
+        reload(host)
     }
     // Last, so that hands which another mod draws itself stay untouched.
     #[listener(priority = -100)]
     fn render_hand(&self, host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
+        if !animated() || !host.setting_bool("hands").unwrap_or(true) {
+            return Flow::Continue;
+        }
         let frame = hands::frame(host, e.render);
-        if meals::hand(host, e, frame.as_ref()) == Flow::Cancel {
+        if meals::hand(host, e, &frame) == Flow::Cancel {
             return Flow::Cancel;
         }
-        frame.map_or(Flow::Continue, |f| hands::draw(host, e, &f))
+        hands::draw(host, e, &frame)
     }
     #[listener(priority = -100)]
     fn set_player_pose(&self, host: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
-        body::pose(host, e);
-        meals::body(host, e)
+        if animated() && host.setting_bool("body").unwrap_or(true) {
+            body::pose(host, e);
+            meals::body(host, e)
+        }
     }
     fn get_arm_pose(&self, host: &dyn ClientHost, e: &mut GetArmPoseEvent<'_>) -> Option<ArmPose> {
-        body::told(host, e);
+        if animated() && host.setting_bool("body").unwrap_or(true) {
+            body::told(host, e);
+        }
         None
     }
     fn render_player_post(&self, host: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
-        meals::portion(host, e)
+        if animated() && host.setting_bool("body").unwrap_or(true) {
+            meals::portion(host, e)
+        }
     }
     fn render_frame_pre(&self, host: &mut dyn ClientHost, _: &mut RenderFramePreEvent) {
         camera::update(host)

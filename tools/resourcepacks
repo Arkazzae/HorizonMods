@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Build the two optional client packs and check the contents of the actual ZIPs."""
+import argparse
+import json
+from pathlib import Path
+from shutil import copyfile
+from subprocess import run
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+repo = Path(__file__).resolve().parents[1]
+stage = repo / 'target/resourcepacks'
+design = repo / 'mods/betterperspective/design'
+assets = 'assets/betterperspective/'
+hands = {view + '_' + hand + 'hand' for view in ('firstperson', 'thirdperson') for hand in ('left', 'right')}
+
+
+def archive(name):
+    folder = stage / name
+    path = stage / (name + '.zip')
+    with ZipFile(path, 'w') as archive:
+        for source in sorted(folder.rglob('*')):
+            if source.is_file():
+                entry = ZipInfo(source.relative_to(folder).as_posix())
+                archive.writestr(entry, source.read_bytes(), compress_type=ZIP_DEFLATED)
+    return path
+
+
+def check(items, animations):
+    for pack, title in ((items, 'Handcrafted'), (animations, 'Dynamics')):
+        assert pack.testzip() is None
+        meta = json.loads(pack.read('pack.mcmeta'))['pack']
+        assert Path(pack.filename).stem == title.lower()
+        assert meta['description'].startswith(title + ' • ')
+        assert meta['min_format'] == meta['max_format'] == [104, 0]
+    files = set(items.namelist())
+    assert files & set(animations.namelist()) == {'pack.mcmeta', 'pack.png'}
+    assert set(animations.namelist()) == {
+        'pack.mcmeta', 'pack.png', assets + 'animations/clips.json', assets + 'animations/meals.json',
+    }
+    clips = json.loads(animations.read(assets + 'animations/clips.json'))
+    assert all(clips[action]['keys'] for action in ('cut_left', 'pick', 'offer', 'inspect'))
+    data = json.loads(animations.read(assets + 'animations/meals.json'))
+    assert len(set(data['models'])) == len(data['models'])
+    for name in data['models']:
+        assert name.startswith('betterperspective:meal/'), name
+        file = name.split(':')[1] + '.json'
+        assert assets + 'models/' + file in files, name
+        assert json.loads(items.read(assets + 'items/' + file))['model']['model'] == name, name
+    for meal in data['meals']:
+        assert len(meal['frames']) == 61, meal['id']
+        for frame in meal['frames']:
+            assert len(frame) == 28 and all(-1 <= i < len(data['models']) for i in frame[:3]), meal['id']
+
+    overrides = {Path(p).stem for p in files if p.startswith('assets/minecraft/items/')}
+    assert {'apple', 'mushroom_stew', 'honey_bottle'} <= overrides
+    assert not overrides.intersection({'potion', 'cake', 'cod', 'salmon'})
+    for item in overrides:
+        select = json.loads(items.read(f'assets/minecraft/items/{item}.json'))['model']
+        assert select['property'] == 'minecraft:display_context'
+        assert select['fallback']['model'] == 'minecraft:item/' + item
+        case, = select['cases']
+        assert set(case['when']) == hands
+        mesh = json.loads(items.read(assets + 'models/' + case['model']['model'].split(':')[1] + '.json'))
+        assert set(mesh['display']) == hands
+    bottle = json.loads(items.read(assets + 'models/meal/honey_bottle_held.json'))
+    layers = [box['faces']['north']['texture'] for box in bottle['elements']]
+    assert layers.index('#pane') > max(i for i, layer in enumerate(layers) if layer != '#pane')
+    for path in files:
+        if not path.startswith(assets + 'models/'):
+            continue
+        model = json.loads(items.read(path))
+        for value in model['textures'].values():
+            if value.startswith('#'):
+                assert value[1:] in model['textures'], path
+            else:
+                ns, texture = value.split(':')
+                assert f'assets/{ns}/textures/{texture}.png' in files, (path, value)
+        for box in model['elements']:
+            for face in box['faces'].values():
+                assert face['texture'][1:] in model['textures'], path
+                assert all(0 <= n <= 16 for n in face['uv']), (path, face)
+    print(f"Checked {len(overrides)} held items, {len(data['meals'])} meal tracks and {len(clips)} actions.")
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('action', nargs='?', choices=['test', 'pack'], default='pack')
+args = parser.parse_args()
+run(['node', '--test', design / 'fish.test.mjs'], check=True)
+run(['node', design / 'build.mjs'], check=True)
+items_path = archive('handcrafted')
+animation_path = archive('dynamics')
+with ZipFile(items_path) as items, ZipFile(animation_path) as animations:
+    check(items, animations)
+if args.action == 'pack':
+    (repo / 'dist').mkdir(exist_ok=True)
+    for path in (items_path, animation_path):
+        copyfile(path, repo / 'dist' / path.name)
+        print('dist/' + path.name)

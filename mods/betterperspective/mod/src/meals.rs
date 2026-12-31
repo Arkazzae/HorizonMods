@@ -1,15 +1,15 @@
+use ::serde::Deserialize;
 use mod_api::*;
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, LazyLock, Mutex};
 
-#[path = "generated.rs"]
-mod generated;
-use generated::{MEALS, MODELS};
 type Vec3f = [f32; 3];
 const X: Vec3f = [1., 0., 0.];
 const Y: Vec3f = [0., 1., 0.];
 const Z: Vec3f = [0., 0., 1.];
 const ZERO: Vec3f = [0.; 3];
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum Style {
     Snack,
     Bowl,
@@ -20,47 +20,106 @@ enum Style {
     Candy,
     Toss,
 }
+#[derive(Deserialize)]
 struct Meal {
-    id: &'static str,
+    id: String,
     style: Style,
-    frames: &'static [[i16; 28]; 61],
+    frames: Vec<[i16; 28]>,
 }
+
+#[derive(Deserialize)]
+struct Catalog {
+    models: Vec<String>,
+    meals: Vec<Meal>,
+}
+
+fn parse(bytes: &[u8]) -> Result<Catalog, String> {
+    let catalog: Catalog = ::serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    let mut ids = HashSet::new();
+    for meal in &catalog.meals {
+        if !ids.insert(&meal.id)
+            || meal.frames.len() != 61
+            || !meal.frames.iter().all(|f| {
+                f[12] > 0
+                    && f[..3]
+                        .iter()
+                        .all(|&i| i == -1 || (i as usize) < catalog.models.len())
+            })
+        {
+            return Err(format!("invalid frames or duplicate entry for {}", meal.id));
+        }
+    }
+    Ok(catalog)
+}
+
 #[derive(Default)]
 struct Assets {
-    models: Vec<Option<ModelRef>>,
+    meals: HashMap<String, Arc<Meal>>,
+    models: Vec<Option<ItemStack>>,
     arms: Option<(bool, [ModelPart; 2])>,
 }
-static ASSETS: Mutex<Assets> = Mutex::new(Assets {
-    models: Vec::new(),
-    arms: None,
-});
+static ASSETS: LazyLock<Mutex<Assets>> = LazyLock::new(Mutex::default);
 fn assets() -> std::sync::MutexGuard<'static, Assets> {
     ASSETS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
-pub fn declare(e: &mut StandaloneModelsEvent<'_>) {
-    e.models.extend(MODELS.iter().map(|id| id.to_string()))
+
+pub fn reload(host: &dyn ClientHost, bytes: Option<&[u8]>) {
+    *assets() = match bytes.map(parse) {
+        Some(Ok(catalog)) => load(host, catalog),
+        Some(Err(e)) => {
+            eprintln!("Better Perspective: meals.json: {e}");
+            Assets::default()
+        }
+        None => Assets::default(),
+    };
 }
-pub fn reload(host: &dyn ClientHost) {
-    let pack = host.render_assets();
-    let models = MODELS
-        .iter()
-        .map(|id| pack.model(&Identifier::parse(id).ok()?).ok())
+
+fn load(host: &dyn ClientHost, catalog: Catalog) -> Assets {
+    // Standalone registrations run before pack selection. Use client-only display
+    // stacks instead, so removing Handcrafted leaves no missing model registrations.
+    let available: HashSet<_> = host
+        .list_resources(PackType::ClientResources, "items/meal", ".json")
+        .into_iter()
+        .map(|id| id.to_string())
         .collect();
-    *assets() = Assets { models, arms: None };
+    let paper = host.item_key(&Identifier::parse("minecraft:paper").unwrap());
+    let models = catalog
+        .models
+        .iter()
+        .map(|name| {
+            let path = name.strip_prefix("betterperspective:meal/")?;
+            if !available.contains(&format!("betterperspective:items/meal/{path}.json")) {
+                return None;
+            }
+            let mut stack = ItemStack::new(paper?, 1)?;
+            stack
+                .set_components(Compound::from([(
+                    "minecraft:item_model".into(),
+                    Tag::String(name.as_str().into()),
+                )]))
+                .ok()?;
+            Some(stack)
+        })
+        .collect();
+    let meals = catalog
+        .meals
+        .into_iter()
+        .map(|m| (m.id.clone(), Arc::new(m)))
+        .collect();
+    Assets {
+        meals,
+        models,
+        arms: None,
+    }
 }
-fn lookup(host: &dyn ClientHost, stack: &ItemStack) -> Option<&'static Meal> {
+
+fn lookup(host: &dyn ClientHost, stack: &ItemStack) -> Option<Arc<Meal>> {
     let id = stack.item().id(host).to_string();
-    MEALS.iter().find(|meal| meal.id == id)
+    assets().meals.get(&id).cloned()
 }
-pub fn eating(host: &dyn ClientHost) -> bool {
-    host.local_item_in_use()
-        .or_else(|| host.local_held_stack(Hand::Main))
-        .as_ref()
-        .and_then(|stack| lookup(host, stack))
-        .is_some()
-}
+
 fn progress(use_item: ItemUse, partial: f32) -> f32 {
     let total = (use_item.ticks_used + use_item.ticks_remaining).max(1);
     ((use_item.ticks_used as f32 + partial) / total as f32).clamp(0., 1.)
@@ -136,17 +195,13 @@ pub fn known(host: &dyn ClientHost, stack: &ItemStack) -> bool {
 }
 /// Draws a meal and the hands that hold it. `moves` is what the hand would do
 /// with any other item.
-pub fn hand(
-    host: &dyn ClientHost,
-    e: &mut RenderHandEvent<'_, '_>,
-    moves: Option<&hands::Frame>,
-) -> Flow {
+pub fn hand(host: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, moves: &hands::Frame) -> Flow {
     if !host.setting_bool("meals").unwrap_or(true) {
         return Flow::Continue;
     }
     let h = &e.render;
     // A meal that is given away stays in the hand until it is stretched out.
-    let stack = moves.map_or(h.stack, |m| m.stack.as_ref());
+    let stack = moves.stack.as_ref();
     let active = host.local_item_use();
     if let Some(u) = active
         && u.hand != h.hand
@@ -163,14 +218,16 @@ pub fn hand(
     {
         return Flow::Cancel;
     }
-    let Some(meal) = stack.and_then(|s| lookup(host, s)) else {
+    let Some(stack) = stack else {
+        return Flow::Continue;
+    };
+    let Some(meal) = lookup(host, stack) else {
         return Flow::Continue;
     };
     let using = active.filter(|u| u.hand == h.hand);
-    if using.is_none() && h.swing > 0. && moves.is_none()
-        || host
-            .local_item_in_use()
-            .is_some_and(|s| Some(s.item()) != stack.map(|held| held.item()))
+    if host
+        .local_item_in_use()
+        .is_some_and(|s| s.item() != stack.item())
     {
         return Flow::Continue;
     }
@@ -188,25 +245,24 @@ pub fn hand(
     };
     let parts = frame
         .parts
-        .map(|i| cache.models.get(i as usize).copied().flatten());
-    if frame
+        .map(|i| cache.models.get(i as usize).and_then(Option::as_ref));
+    // With animations alone, move the active resource pack's whole item.
+    let missing = frame
         .parts
         .iter()
         .zip(parts)
-        .any(|(i, m)| *i >= 0 && m.is_none())
-    {
-        return Flow::Continue;
-    }
+        .any(|(i, m)| *i >= 0 && m.is_none());
+    let parts = if missing {
+        [Some(stack), None, None]
+    } else {
+        parts
+    };
     let side = if right(host, h.hand) { 1. } else { -1. };
     let draw = &mut *e.draw;
     draw.push();
     // The animation already lifts the food. Applying the equip dip on the
     // first use tick briefly puts both the meal and its hand below the view.
-    if let Some(moves) = moves {
-        draw.translate(moves.shift(using.is_some()));
-    } else if using.is_none() {
-        draw.translate([0., -0.64 * h.equip, 0.]);
-    }
+    draw.translate(moves.shift(using.is_some()));
     draw.push();
     draw.scale([side, 1., 1.]);
     draw.translate(frame.at);
@@ -215,8 +271,14 @@ pub fn hand(
     }
     draw.scale([frame.size * 0.5; 3]);
     draw.translate(frame.grip.map(|v| -v / 16.));
-    for (i, model) in parts.iter().enumerate() {
-        let Some(model) = model else { continue };
+    // Glass writes depth even where translucent. Draw the contents first.
+    let order = if meal.style == Style::Bottle {
+        [1, 2, 0]
+    } else {
+        [0, 1, 2]
+    };
+    for i in order {
+        let Some(model) = parts[i] else { continue };
         draw.push();
         if i == 1 {
             draw.translate(frame.offset.map(|v| v / 16.));
@@ -224,7 +286,9 @@ pub fn hand(
         } else if i == 2 {
             draw.translate(frame.cork.map(|v| v / 16.));
         }
-        let _ = draw.model(*model, 0xffffffff);
+        // Items are centred, while the sampled grips use the lower corner.
+        draw.translate([0.5; 3]);
+        let _ = draw.item(model, ItemDisplayContext::None, None, h.player_entity_id);
         draw.pop();
     }
     draw.pop();
@@ -396,7 +460,7 @@ pub fn portion(host: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         return;
     }
     let piece = meal.frames.iter().find_map(|f| usize::try_from(f[1]).ok());
-    let Some(model) = piece.and_then(|i| assets().models.get(i).copied().flatten()) else {
+    let Some(model) = piece.and_then(|i| assets().models.get(i).cloned().flatten()) else {
         return;
     };
     let [x, y, z] = mouth(head.pose);
@@ -410,25 +474,38 @@ pub fn portion(host: &dyn ClientHost, e: &mut RenderPlayerPostEvent<'_>) {
         (depth - z) / 16.,
     ]);
     draw.scale([0.48; 3]);
-    draw.translate([-0.5; 3]);
-    let _ = draw.model(model, 0xffffffff);
+    let _ = draw.item(&model, ItemDisplayContext::None, None, e.player.id as i32);
     draw.pop();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    static DATA: LazyLock<Catalog> =
+        LazyLock::new(|| parse(&crate::test_animation("meals")).unwrap());
+
+    #[test]
+    fn rejects_bad_indices_and_truncated_tracks() {
+        for frames in [vec![vec![0; 28]], vec![vec![1; 28]; 61]] {
+            let bad = ::serde_json::json!({"models":["one"],"meals":[
+                {"id":"minecraft:apple","style":"snack","frames":frames}
+            ]});
+            assert!(parse(&bad.to_string().into_bytes()).is_err());
+        }
+    }
+
     #[test]
     fn coverage_and_model_indices_match() {
         let mut ids = std::collections::HashSet::new();
-        for m in MEALS {
-            assert!(ids.insert(m.id), "duplicate meal {}", m.id);
+        for m in &DATA.meals {
+            assert!(ids.insert(&m.id), "duplicate meal {}", m.id);
             assert!(m.frames[0][0] >= 0 || m.frames[0][1] >= 0);
             for f in &m.frames[..] {
                 assert!(
                     f[..3]
                         .iter()
-                        .all(|i| *i == -1 || (*i as usize) < MODELS.len())
+                        .all(|i| *i == -1 || (*i as usize) < DATA.models.len())
                 );
                 assert!(f[12] > 0);
             }
@@ -436,7 +513,8 @@ mod tests {
     }
     #[test]
     fn all_angler_catches_have_three_distinct_bite_models() {
-        let fish: Vec<_> = MEALS
+        let fish: Vec<_> = DATA
+            .meals
             .iter()
             .filter(|m| m.id.starts_with("angler:"))
             .collect();
@@ -451,14 +529,17 @@ mod tests {
             assert_eq!(pieces.len(), 3);
             for (n, i) in pieces.into_iter().enumerate() {
                 let id = m.id.strip_prefix("angler:").unwrap();
-                assert_eq!(MODELS[i], format!("betterperspective:meal/angler_{id}_{n}"));
+                assert_eq!(
+                    DATA.models[i],
+                    format!("betterperspective:meal/angler_{id}_{n}")
+                );
             }
             assert_eq!(m.frames[60][0], -1);
         }
     }
     #[test]
     fn apple_loses_three_bites_and_soup_needs_both_hands() {
-        let get = |id: &str| MEALS.iter().find(|meal| meal.id == id).unwrap();
+        let get = |id: &str| DATA.meals.iter().find(|meal| meal.id == id).unwrap();
         let apple = get("minecraft:apple");
         let phase = [0., 0.3, 0.6, 0.92].map(|t| apple.sample(t).parts[0]);
         assert!(phase[0] != phase[1] && phase[1] != phase[2] && phase[2] != phase[3]);
@@ -470,7 +551,7 @@ mod tests {
     }
     #[test]
     fn polar_dishes_have_separate_servings_and_a_moving_lid() {
-        let get = |id: &str| MEALS.iter().find(|meal| meal.id == id).unwrap();
+        let get = |id: &str| DATA.meals.iter().find(|meal| meal.id == id).unwrap();
         let pierogi = get("foodandfestivities:polar_pierogi");
         let models: std::collections::BTreeSet<_> = pierogi.frames.iter().map(|f| f[0]).collect();
         assert_eq!(models.len(), 4);
@@ -486,7 +567,8 @@ mod tests {
     }
     #[test]
     fn rim_stays_clear_of_both_sleeves_throughout_each_sip() {
-        for meal in MEALS
+        for meal in DATA
+            .meals
             .iter()
             .filter(|m| matches!(m.style, Style::Bowl | Style::Bucket))
         {
@@ -538,7 +620,7 @@ mod tests {
     fn bent_arm_reaches_contact_point_for_either_hand() {
         for side in [-1., 1.] {
             for slim in [false, true] {
-                for meal in MEALS {
+                for meal in &DATA.meals {
                     let [down, forward] = meal.grip();
                     let target = [side * 4.9, -3.1, -5.7];
                     let [pitch, yaw, bend] = reach(target, side, slim, [down, forward]);
