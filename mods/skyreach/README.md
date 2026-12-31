@@ -229,6 +229,7 @@ Sand and red sand darken near water and in exposed rain.
   reflections on water and wet ground. Lightning lights the clouds and
   exposed terrain. With the mod and pack active, Skyreach draws the
   nearest visible Overworld strike one frame after Horizon reports it.
+  It also draws strikes beyond Horizon’s entity range.
   Return strokes follow the same branches. Horizon handles thunder,
   simultaneous extra bolts and all strikes with the standalone pack.
   **Less flashing** replaces the Skyreach bolt with a soft glow and

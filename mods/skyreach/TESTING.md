@@ -434,6 +434,10 @@ and return strokes take the same path. With **Less flashing** on, the
 strike should leave only a soft glow. Switch packs to check that Horizon
 draws its own bolt again.
 
+Repeat the capture at render distance 8 with a strike 110 blocks away.
+Horizon draws bolts only up to 64 blocks there, but the Skyreach bolt and
+its flash must still appear one frame after `status` reports the bolt.
+
 ### Weather on sheltered stone and snow banks
 
 Use a fresh disposable Overworld on seed `318692349366415` with Skyreach
