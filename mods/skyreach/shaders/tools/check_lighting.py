@@ -267,6 +267,8 @@ def check_relief():
 const SEA_LEVEL = 63.0;
 struct Frame { dimension: i32, camera_position: vec3f }
 var<private> frame: Frame;
+var<private> grain: f32;
+fn moving_noise(pixel: vec2f) -> f32 { return grain; }
 @group(0) @binding(0) var<storage, read> far_relief: array<u32>;
 @group(0) @binding(1) var<storage, read_write> samples: array<vec4f>;
 """ + source("pack/relief") + """
@@ -284,15 +286,27 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         mist_layer(p+vec3f(9,0,0), local, 1.0).x,
         mist_layer(p+vec3f(-600,0,0), local, 1.0).x,
         mist_layer(p, local, 0.0).x);
+    // A tower ten blocks wide stands further north. Walk away from it
+    // with every start of the first step. No gap may let the sun through.
+    var lit = 0.0;
+    for (var i = 0u; i < 800u; i++) {
+        grain = f32(i % 8u) / 8.0;
+        lit = max(lit, terrain_sun(vec3f(47.0 - f32(i / 8u), 64, -67) - frame.camera_position, east));
+    }
+    samples[4u + id.x] = vec4f(lit);
 }
 """
     cells = array("i", [-512, -512, 512, 1]) + array("i", [32769 + 64]) * (512 * 512)
     for z in range(236, 276):
         for x in range(260, 263):
             cells[4 + z * 512 + x] += 9
+    for z in range(220, 225):
+        for x in range(280, 285):
+            cells[4 + z * 512 + x] += 60
     def run():
-        return compute_with_buffers({0: cells}, {1: (4, 4, "f")}, code, n=2)[1].tolist()
-    before, after, ground, flight = run()
+        return compute_with_buffers({0: cells}, {1: (6, 4, "f")}, code, n=2)[1].tolist()
+    before, after, ground, flight, *tower = run()
+    assert max(map(max, tower)) < 0.5, "the shadow of a tower broke into pieces"
     assert ground[:3] == flight[:3] == [64, 73, 69], "sunlit mist moved with the camera"
     assert [ground[3], flight[3]] == [62.5, 126.5], "local weather lost its original height"
     cells[4 + 256 * 512 + 256] = 0

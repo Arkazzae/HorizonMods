@@ -44,8 +44,11 @@ fn terrain_sun(position: vec3<f32>, sun: vec3<f32>) -> f32 {
     let slope = sun.y / along;
     let across = vec2<f32>(-dir.y,dir.x);
     var blocked = 0.0;
-    var run = 2.8;
-    for (var i = 0; i < 15; i++) {
+    // Keep the steps narrower than a tower, or it leaves loose pieces of
+    // shade. Every pixel starts at another place within the first step,
+    // so the tip of a spire fades out instead of breaking up.
+    var run = 2.8 + 1.72 * moving_noise(position.xz * 43.0 + position.y);
+    for (var i = 0; i < 24; i++) {
         let q = p.xy + dir * (run * 0.5);
         let width = min(1.75, 0.28 + 0.015 * run);
         let y = p.z + run*slope + 0.52;
@@ -55,7 +58,7 @@ fn terrain_sun(position: vec3<f32>, sun: vec3<f32>) -> f32 {
         let cover = smoothstep(vec2<f32>(0.0), vec2<f32>(penumbra), vec2<f32>(l,r));
         blocked = max(blocked, dot(cover,vec2<f32>(0.5)));
         if blocked >= 0.999 || run*slope > 96.0 { break; }
-        run = run * 1.18 + 1.65;
+        run = run * 1.08 + 1.5;
     }
     return 1.0 - 0.82 * blocked * weight;
 }

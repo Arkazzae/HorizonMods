@@ -781,6 +781,10 @@ sun behind you. Above the water they are cream-coloured and the reflection
 should be too, only darker, from the foot to the top of each column. With
 ray tracing the same holds for what stands above the edge of the screen.
 
+At time 1150 look from 100 blocks above a lake at a castle or a tall tower
+against the sun, 100 to 130 blocks away. Its shadow should cross the path
+of the sun in one piece, with a soft tip and no loose dark squares.
+
 In a disposable world on seed 24, use clear weather and a raised pool
 with a pale bed, dark stripes and a post crossing the surface.
 
