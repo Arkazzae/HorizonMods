@@ -28,7 +28,7 @@ reach = 64
 
 [[before_world]]
 file = "climate.wgsl"
-files = ["palette.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
+files = ["palette.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
 reads = ["lamp_source_previous", "weather_map_previous"]
@@ -76,7 +76,7 @@ writes = ["weather_map", "showers"]
 
 [[before_world]]
 file = "sky_dome.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl", "aurora.wgsl", "dome.wgsl", "bolt.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl", "aurora.wgsl", "dome.wgsl", "bolt.wgsl"]
 dispatch = [256, 256, 1]
 workgroup = [8, 8, 1]
 reads = ["climate", "weather_map", "sky_dome_previous"]
@@ -84,7 +84,7 @@ writes = ["sky_dome", "cloud_shadow", "cloud_skylight"]
 
 [[before_world]]
 file = "cloud_view.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "dome.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "dome.wgsl"]
 dispatch = "pixels"
 workgroup = [8, 8, 1]
 reads = ["climate", "weather_map", "cloud_view_previous", "showers", "sky_dome"]
@@ -107,7 +107,7 @@ writes = ["prism_map"]
 
 [sky]
 file = "sky.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
 reads = ["climate", "weather_map", "cloud_view"]
 clouds = false
 sun = false
@@ -363,7 +363,7 @@ writes = ["lamp_seen"]
 
 [[post]]
 file = "post/lamp_seen.wgsl"
-files = ["climate_layout.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "fall_grid.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "fall_grid.wgsl"]
 name = "Lamp colours 1/2"
 compute = true
 dispatch = [320, 180, 1]
@@ -486,7 +486,7 @@ reads = ["climate"]
 
 [[post]]
 file = "post/compose.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl", "local_lamps.wgsl", "surface_grid.wgsl", "post/rapids.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl", "local_lamps.wgsl", "surface_grid.wgsl", "post/rapids.wgsl"]
 name = "Compose"
 reads = ["climate", "weather_map", "cloud_view", "showers", "surface_cells"]
 

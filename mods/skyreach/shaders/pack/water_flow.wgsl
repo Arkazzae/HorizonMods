@@ -46,9 +46,11 @@ fn wet_depth(cell: vec3<f32>, uv: vec2<f32>) -> f32 {
 }
 
 fn bank_contact(uv: vec2<f32>, mask: u32) -> f32 {
-    let dx = min(select(1.0, 1.0 - uv.x, (mask & 1u) != 0u), select(1.0, uv.x, (mask & 2u) != 0u));
-    let dz = min(select(1.0, 1.0 - uv.y, (mask & 4u) != 0u), select(1.0, uv.y, (mask & 8u) != 0u));
-    return 1.0 - smoothstep(0.0, 0.42, min(dx, dz));
+    // The mask stores positive and negative faces in alternating bits.
+    let walls = (vec4<u32>(mask) & vec4<u32>(1u, 4u, 2u, 8u)) != vec4<u32>(0u);
+    let gap = select(vec4<f32>(1.0), vec4<f32>(1.0 - uv, uv), walls);
+    let nearest = min(gap.xy, gap.zw);
+    return 1.0 - smoothstep(0.0, 0.42, min(nearest.x, nearest.y));
 }
 
 fn free_lip(bed: u32) -> bool {

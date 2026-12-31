@@ -30,7 +30,7 @@ def shader():
         common[:common.index("fn mod_is_live")],
         functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount film"),
         source("pack/local_lamps"), source("pack/lamp_grid"), source("pack/palette"),
-        source("pack/climate_layout"),
+        source("pack/climate_layout"), source("pack/sky_visibility"),
         source("pack/dome"), functions(source("pack/sky_dome"), "dome_direction"),
         functions(source("pack/snowfall"), "forward"),
         functions(source("pack/cloud_view"), "sunbeams"),

@@ -76,14 +76,8 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     if engine > 0.0 {
         color = mix(color, frame.fog_color, vanilla_fog(position) * engine);
     }
-    return color + through_fog(own, position);
-}
-
-// What is left of a lamp's own light at a distance. It gets through fog better than a lit wall does, so a lantern
-// leads you home through a blizzard.
-fn through_fog(own: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
-    let reach = max(length(position.xz), abs(position.y));
-    let edge = smoothstep(frame.fog_render.x * 0.9, frame.fog_render.y, reach) * step(1.0, frame.fog_render.y);
-    let amount = max(fog_amount(length(position) * 0.62, climate[C_FOG].w), edge);
-    return own * (1.0 - amount) * (1.0 - engine_fog_only());
+    // A lantern shines further through fog than a lit wall. Both fade
+    // at the same render distance and share the engine's fog transition.
+    let lamp_fog = max(fog_amount(distance * 0.62, climate[C_FOG].w), edge);
+    return color + own * (1.0 - lamp_fog) * (1.0 - engine);
 }

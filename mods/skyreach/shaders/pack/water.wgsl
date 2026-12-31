@@ -96,7 +96,7 @@ fn veil_air(q: vec2<f32>, sweep: vec2<f32>, breakup: f32, detail: f32) -> f32 {
     let fold = textureSampleLevel(noise, noise_sampler, at * vec2<f32>(0.22, 0.046), 0.0).rb;
     let cord = textureSampleLevel(noise, noise_sampler, at * vec2<f32>(0.68, 0.11), 0.0).rgb;
     let beads = textureSampleLevel(noise, noise_sampler, at * vec2<f32>(1.32, 0.48), 0.0).gb - 0.5;
-    let airy = 0.44 * fold.x + 0.17 * fold.y + 0.25 * cord.g + 0.14 * cord.b;
+    let airy = dot(vec4<f32>(fold, cord.gb), vec4<f32>(0.44, 0.17, 0.25, 0.14));
     return saturate(airy + 0.16 * sweep.y + (0.08 + 0.21 * breakup) * (beads.x + 0.58 * beads.y) * detail);
 }
 

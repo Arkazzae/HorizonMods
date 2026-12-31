@@ -60,23 +60,7 @@ const C_CRYSTALS: u32 = 52u;   // how much this is the Crystal Caves, eased; fre
 const C_PRISM: u32 = 53u;      // the nearest sun prism, seen from the camera, how much of a rainbow it throws (0 most of the day)
 const C_PRISM_MAP: u32 = 54u;  // which prism prism_map.wgsl shows (0 none), whether all of it has to be drawn now, free
 const C_FULGURITE: u32 = 56u;  // where the camera last had fulgurite around it, whether that is still close enough to see any
+const C_SHAFT_DAY: u32 = 57u;  // colour and strength of daylight through fulgurite
 const C_CELLS: u32 = 64u;       // the weather the client simulated: 64 x 64 cells, four in a row, packed as they came plus one (0 is "nothing yet")
 const C_LAMPS: u32 = 1088u;     // the lamps nearest to the camera, two rows each, nearest first: place in the world, light level 0-1 (0 ends the list) | colour, how much of it is there: a lamp far away or just found is less
 const LAMPS: u32 = 24u;
-
-// The client removed just this strike from the vanilla mesh list. A
-// standalone pack still lights vanilla bolts without drawing a second one.
-fn replaced_strike() -> bool {
-    return frame.dimension == 0 && frame.mods[7].z <= -64012.0 && frame.mods[7].z >= -64140.0;
-}
-
-// Both mapped weather and a thunderhead can hang below the base.
-fn cloud_floor() -> f32 {
-    return climate[C_CLOUDS].x - mix(6.0, HANGS, max(climate[C_CLOUD_FROM].w, climate[C_SQUALL].w));
-}
-
-// One bit per tile, rows running from top to bottom.
-fn sky_tile(uv: vec2<f32>) -> u32 {
-    let tile = min(vec2<u32>(uv * vec2<f32>(8.0, 4.0)), vec2<u32>(7u, 3u));
-    return 1u << (tile.y * 8u + tile.x);
-}

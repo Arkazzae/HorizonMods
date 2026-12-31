@@ -109,6 +109,15 @@ fn jungle_profile(biome: u32, previous: vec2<f32>, blend: vec2<f32>,
     return vec4<f32>(eased, understory * daylight, humid);
 }
 
+// All shafts share the same daylight. Reuse this frame's weather so
+// the material and ray stages don't each rebuild the sky for every hit.
+fn shaft_sun(h: Heavens) -> vec4<f32> {
+    let dusk = mix(vec3<f32>(0.38, 0.58, 1.0), vec3<f32>(1.0, 0.60, 0.36), smoothstep(-13.0, -4.0, h.altitude));
+    let clear = mix(dusk, vec3<f32>(1.0, 0.92, 0.78), smoothstep(0.0, 20.0, h.altitude));
+    let hue = mix(clear, vec3<f32>(0.80, 0.90, 1.0), 0.75 * h.clouds);
+    return vec4<f32>(hue, mix(0.95, 1.0, h.daylight) * (1.0 - 0.35 * h.clouds));
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
@@ -116,6 +125,7 @@ fn compute(input: ComputeInput) {
     nearest_fulgurite();
     let h = heavens();
     let p = palette(h);
+    climate[C_SHAFT_DAY] = shaft_sun(h);
 
     // Row 7 carries the custom skybox, ambient light and hidden sky bodies.
     // A standalone pack only has Horizon's skylight and ceiling flags.
