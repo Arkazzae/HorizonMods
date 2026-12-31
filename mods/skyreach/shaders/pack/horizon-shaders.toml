@@ -738,7 +738,7 @@ resets = "world"
 [[options]]
 id = "water_foam"
 name = "Foam"
-description = "Foam on falls, around obstacles and on breaking waves. / Piana w wodospadach, wokół przeszkód i na grzbietach fal."
+description = "Foam on breaking waves, along banks and over shallow steps. Rounded waterfalls also gather bubbles at the foot. / Piana na falach, przy brzegach i na płytkich stopniach. W zaokrąglonych wodospadach bąbelki zbierają się też u podnóża."
 type = "bool"
 default = true
 

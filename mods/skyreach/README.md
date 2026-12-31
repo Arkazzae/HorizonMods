@@ -236,16 +236,19 @@ Sand and red sand darken near water and in exposed rain.
 - **Lighting and water → Water quality** controls lakes, seas and streams.
   **Clear** reveals the bed, **Reflecting** adds reflections of the world
   and **Realistic** resolves finer ripples. By default, streams and
-  waterfalls use the game's mesh and animated texture. The rock and sand
-  behind the stream stay in place as translucent streaks pass over them.
+  waterfalls use the game's mesh and animated texture. Thin water shows
+  more of the bed. The tint deepens over the first few blocks, so a
+  waterfall stays translucent even with a distant cliff behind it.
+  The sky catches the bright streaks at grazing angles. Rock and sand
+  behind the stream stay in place as the water passes over them.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
   bank and deeper basins absorb more light. Sunlight gathers into moving
   lines on the bed. Set **Waves** to 0 in calm weather for a steady
   reflection and an undistorted view of the bottom.
-- **Foam** adds flecks along the shore and on breaking waves. With
-  rounded streams enabled, it also shows bubbles in the falling sheet
-  and the pool below.
+- **Foam** adds flecks along the shore, on breaking waves and where
+  streams run over shallow steps. With rounded streams enabled, it also
+  shows bubbles in the falling sheet and the pool below.
 
 ### Experimental water and lava
 

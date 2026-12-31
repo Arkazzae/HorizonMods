@@ -697,11 +697,20 @@ All four combinations of the two experimental switches should produce
 the same open-water waves in calm weather and the same swell in a storm.
 The vertex check also passes a moving top at lake height and four inset
 side faces through the shader. All should keep their original coordinates
-when rounding is off.
+when rounding is off. The stream check compares 129 distances to a solid
+surface. It checks opacity over a drop, the reflection at grazing angles
+and the width of the contact foam at two viewing angles.
 
 ```sh
 uv run mods/skyreach/shaders/tools/check_water_optics.py
 ```
+
+On seed 24, use spectator mode, clear weather and time 8950. With rounded
+streams off, run `tp @s 925.1 70.68 -413.95 164 10` and look through the
+falls. The mossy rock should stay sharp and still. Move down the steps
+and watch the bright streaks descend. At `tp @s 1438.1 142.68 74.4 131 15`
+check the shallow stream at a grazing angle. Toggle **Foam** to check
+the flecks over the bed disappear while the animated texture remains.
 
 For underwater light shafts, use seed 24, clear weather, time 4600 and
 high mist quality. In spectator mode run

@@ -141,8 +141,53 @@ def check_water_styles():
     print(f"Sea level variation for all four settings: calm {calm:.3f}, storm {storm:.3f} blocks")
 
 
+def check_stream_optics():
+    """Look along and across a shallow run, a falling wall and an open drop."""
+    water = (PACK / "water.wgsl").read_text()
+    shader = "\n".join([
+        next(line for line in water.splitlines() if line.startswith("const WATER_INDEX")),
+        functions("water", "StreamOptics", "water_fresnel", "stream_optics"),
+        """
+        struct Frame { eye_in: u32 }
+        var<private> frame: Frame;
+        override water_quality: u32 = 2u;
+        override water_foam: bool = true;
+        @group(0) @binding(0) var<storage, read_write> samples: array<vec4f>;
+        @compute @workgroup_size(1)
+        fn main(@builtin(global_invocation_id) id: vec3u) {
+            let gap = f32(id.x) / 32.0;
+            let face = stream_optics(gap, 1.0, 0.8, true);
+            let low = stream_optics(gap * 4.0, 0.25, 0.8, true);
+            let wall = stream_optics(gap, 1.0, 0.8, false);
+            frame.eye_in = 1u;
+            let below = stream_optics(gap, 1.0, 0.8, true);
+            samples[2u * id.x] = vec4f(wall.opacity, wall.foam, face.foam, low.foam);
+            samples[2u * id.x + 1u] = vec4f(face.sheen, low.sheen, below.sheen, below.foam);
+        }
+        """,
+    ])
+    for settings in ({}, {"water_foam": False}, {"water_quality": 0}, {"water_quality": 3}):
+        rows = compute_with_buffers({}, {0: (129, 2, 4, "f")}, shader, constants=settings, n=129)[0].tolist()
+        reflective = settings.get("water_quality", 2) > 0
+        foamy = reflective and settings.get("water_foam", True)
+        walls, highlights = zip(*rows)
+        opacity, sides, top, angled = zip(*walls)
+        assert 0 < opacity[0] < opacity[32] < opacity[80] == opacity[-1] < 1
+        assert list(opacity) == sorted(opacity) and max(sides) == 0
+        assert top == angled and max(top[12:]) == 0, "foam drifted away from the contact line"
+        assert (top[0] > 0) == foamy
+        for high, low, submerged, bubbles in highlights:
+            assert submerged == bubbles == 0
+            if reflective:
+                assert 0 < high < low < 1
+            else:
+                assert high == low == 0
+    print("Stream opacity, grazing reflections and foam passed at 129 depths")
+
+
 def main():
     check_water_styles()
+    check_stream_optics()
     water = (PACK / "water.wgsl").read_text()
     shader = "\n".join([
         next(line for line in water.splitlines() if line.startswith("const WATER_INDEX")),

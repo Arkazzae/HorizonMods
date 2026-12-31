@@ -199,6 +199,28 @@ fn water_film(input: MaterialInput) -> vec4<f32> {
     return vec4<f32>(fogged(mix(color, reflected, share), input.position), 1.0);
 }
 
+struct StreamOptics {
+    sheen: f32,
+    foam: f32,
+    opacity: f32,
+}
+
+// Limit the path on a free fall so a distant cliff cannot turn a thin
+// curtain opaque. The bed stays at its original screen coordinates.
+fn stream_optics(depth: f32, facing: f32, streak: f32, top: bool) -> StreamOptics {
+    let thick = 1.0 - exp(-min(depth, 2.4) * 0.84);
+    let opacity = 0.28 + 0.32 * thick + 0.16 * streak;
+    if water_quality == 0u || frame.eye_in == 1u { return StreamOptics(0.0, 0.0, opacity); }
+    let sheen = water_fresnel(facing, WATER_INDEX) * select(0.24, 0.49, top);
+    var foam = 0.0;
+    if water_foam && top {
+        // Project the gap onto the face so the narrow contact
+        // foam stays attached to the bed at oblique angles.
+        foam = streak * (1.0 - smoothstep(0.02, 0.10 + 0.24 * streak, depth * facing));
+    }
+    return StreamOptics(sheen, foam, mix(mix(opacity, 1.0, sheen), 0.82, foam));
+}
+
 fn water(input: MaterialInput) -> vec4<f32> {
     let p = world(input.position);
     let distance = length(input.position);
@@ -367,12 +389,23 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let tint = input.shaded_tint.rgb / vanilla_shade(input.normal);
     let body = own * (0.30 * sky_access + 1.5 * glow) + glow * tint * vec3<f32>(0.021, 0.045, 0.019);
     if run.block_flow {
-        // Blend the animated sprite over the original view of the bed.
-        let sheen = 0.075 * water_fresnel(facing, WATER_INDEX);
-        let sprite = input.albedo.rgb * tint;
-        let stream = 0.28 * body + glow * (sprite * 0.82 + sheen);
-        let opacity = 0.46 + 0.43 * input.albedo.r + sheen;
-        return vec4<f32>(fogged(stream, input.position), saturate(opacity));
+        // The sprite carries the current. Vary only the light on its
+        // bright texels so adjacent blocks don't flash in lockstep.
+        let depth = length(behind_at(input.screen).position - input.position);
+        let sprite = input.albedo.rgb;
+        let at = p.xz * 0.14 + (p.y + frame.time * 0.70) * vec2<f32>(0.041, 0.055);
+        let glint = textureSampleLevel(noise, noise_sampler, at, 0.0).g;
+        let streak = smoothstep(0.23, 0.58, sprite.r) * glint;
+        let optics = stream_optics(depth, facing, streak, lying);
+        let dye = sqrt(tint) * vec3<f32>(0.29, 0.54, 0.68);
+        let threads = sprite * dye + vec3<f32>(0.12, 0.17, 0.19) * streak * streak;
+        var stream = body * 0.40 + glow * threads * mix(1.65, 1.0, sky_access);
+        if optics.sheen > 0.0 {
+            let sky = mirrored_air(reflect(-view, normal), input.light, near);
+            stream = mix(stream, sky, optics.sheen * (0.76 + 0.24 * streak));
+        }
+        stream = mix(stream, glow * vec3<f32>(0.62, 0.81, 0.86), optics.foam);
+        return vec4<f32>(fogged(stream, input.position), optics.opacity);
     }
 
     if under {
