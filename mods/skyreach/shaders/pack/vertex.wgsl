@@ -68,7 +68,7 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let height = mix(level + rise * free, min(level, 0.012), film);
         return position + vec3<f32>(0.0, (height - level) * near, 0.0);
     }
-    let h = heavens();
+    let h = gales();
     if input.fluid == 1u {
         // Still water sits a ninth below its block top at any altitude.
         // Only use position so shared vertices agree across section borders.

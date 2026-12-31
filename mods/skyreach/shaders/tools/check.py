@@ -350,6 +350,11 @@ def check_fall_grid():
     flag = int(re.search(r"const FULGURITE_FLAG: u32 = GLASS_FLAG \+ (\d+)u", local)[1])
     assert flag == nest + 1, "the flag of fulgurite comes last"
     words = (width // 8) ** 3 * (32 + 8) + flag + 1
+    cover = (PACK / "cover.wgsl").read_text()
+    side = int(re.search(r"const COVER_SIDE: i32 = (\d+)", cover)[1])
+    assert int(re.search(r"const COVER: u32 = (\d+)u", cover)[1]) == words, "the roofs lie right behind the flags"
+    assert scan["dispatch"] == [side] * 3, "the lamp scan fills every column of the roofs"
+    words += side**2
     assert sources["buffer"] == 4 * words and clear["dispatch"] == [words, 1, 1], "every collected word is cleared"
     flow = (PACK / "current_grid.wgsl").read_text()
     width = int(re.search(r"const FLOW_SIDE: i32 = (\d+)", flow)[1])

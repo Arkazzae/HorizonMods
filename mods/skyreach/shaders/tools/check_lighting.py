@@ -28,7 +28,7 @@ def shader():
     rays = source("rays/lamp_rays")
     return "\n".join([
         common[:common.index("fn mod_is_live")],
-        functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount film"),
+        functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount"), functions(source("pack/helpers"), "film"),
         source("pack/local_lamps"), source("pack/lamp_grid"), source("pack/palette"),
         source("pack/climate_layout"), source("pack/sky_visibility"),
         source("pack/dome"), functions(source("pack/sky_dome"), "dome_direction"),

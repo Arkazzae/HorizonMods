@@ -17,32 +17,48 @@ def check(folder):
     def change(a, b):
         return max(abs(p - q) for p, q in zip(a, b))
 
+    # Dyed daylight is pale. Measure how far it moves a wall from its colour under clear glass.
+    def lean(a, b, channel):
+        a, b = ((3 * c[channel] - sum(c)) / 2 for c in (a, b))
+        return a - b
+
     plain, red, split, repeat, clear = map(load, ("plain", "red", "split", "repeat", "clear"))
     for x, y, h in ((170, 342, 52), (640, 350, 52), (1100, 340, 52), (640, 228, 20)):
-        r, g, b = patch(red, x, y, h=h)
-        print(f"Red roof at {x},{y} gives {r:.1f} {g:.1f} {b:.1f}")
-        if r - max(g, b) < 15:
+        cast = lean(patch(red, x, y, h=h), patch(plain, x, y, h=h), 0)
+        print(f"Red roof moves {x},{y} by {cast:.1f}")
+        if cast < 9:
             raise SystemExit("The red cast did not reach a wall or the ceiling")
         for a, b in ((plain, clear), (split, repeat)):
             if change(patch(a, x, y, h=h), patch(b, x, y, h=h)) > 6:
                 raise SystemExit("The cast flickers or remains after clearing the roof")
 
-    left, middle, right = (patch(split, x, 350) for x in (170, 640, 1100))
-    if left[2] - left[0] < 35 or right[0] - right[1] < 20 or min(middle[0], middle[2]) < middle[1] + 8:
+    left, middle, right = (lean(patch(split, x, 350), patch(plain, x, 350), channel)
+                           for x, channel in ((170, 2), (640, 1), (1100, 0)))
+    print(f"Split roof, blue {left:.1f}, green in the middle {middle:.1f}, red {right:.1f}")
+    if left < 7 or right < 9 or middle > -3:
         raise SystemExit("Check the blue, violet and red overlap on the walls")
 
-    floor = load("floor")
-    row = [patch(floor, x, 330, 8, 24) for x in range(160, 1120, 8)]
-    jump = max(change(a, b) for a, b in zip(row, row[1:]))
-    print(f"Largest channel step across the floor {jump:.1f}/255")
-    if jump > 18 or min(max(c) - min(c) for c in row) < 22:
-        raise SystemExit("Check the seam or white rim on the floor")
+    # Divide by the same floor under clear glass. That leaves the dye alone,
+    # so a white rim shows even in the shadow of the frame.
+    floor, bare = load("floor"), load("floor_clear")
+    for y in (330, 440, 470):
+        dye = []
+        for x in range(224, 1056, 8):
+            a, b = patch(floor, x, y, 8, 8), patch(bare, x, y, 8, 8)
+            dye.append((a[0] / b[0]) / (a[2] / b[2]))
+        jump = max(abs(a - b) for a, b in zip(dye, dye[1:]))
+        seam = sum(0.94 < d < 1.08 for d in dye)
+        print(f"Red to blue on the floor at {y}, {min(dye):.2f} to {max(dye):.2f}, step {jump:.2f}, seam {8 * seam} px")
+        if jump > 0.16 or seam > 10 or max(dye[:48]) > 0.94 or min(dye[-40:]) < 1.08:
+            raise SystemExit("Check the seam or white rim on the floor")
 
     window, side = map(load, ("window", "side"))
-    for x, y in ((808, 352), (640, 590), (640, 213)):
+    for x, y, least in ((808, 352, 3), (640, 590, 1.5), (640, 213, 0.7)):
         _, green, blue = patch(side, x, y)
         _, g, b = patch(window, x, y)
-        if green - blue < g - b + 7:
+        gain = green - blue - (g - b)
+        print(f"Side window moves {x},{y} by {gain:.1f}")
+        if gain < least:
             raise SystemExit(f"Side window missed {x},{y}")
 
     # The dim side of this wall crosses the last sky-lit vertex.
@@ -54,7 +70,7 @@ def check(folder):
         raise SystemExit("Sharp seam where side lighting fades out")
 
     neutral, wall, joined = (patch(load(name), 808, 352) for name in ("neutral", "wall", "joined"))
-    if change(neutral, wall) > 6 or joined[0] - joined[1] < 20:
+    if change(neutral, wall) > 6 or lean(joined, neutral, 0) < 9:
         raise SystemExit("The partition must stop the tint until it is removed")
 
 

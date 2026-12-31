@@ -509,7 +509,7 @@ def check_cascades():
             put(x, 32, 40, covered)
 
     local = (PACK / "local_lamps.wgsl").read_text()
-    common = local.split("fn bin_start")[0] + functions("local_lamps", "surface_index")
+    common = local.split("const SMALL_LIGHT_ROW")[0] + functions("local_lamps", "surface_index")
     common += (PACK / "cascade_grid.wgsl").read_text()
     collect = common + (PACK / "cascade_flow.wgsl").read_text() + """
     const water_quality = 2u;

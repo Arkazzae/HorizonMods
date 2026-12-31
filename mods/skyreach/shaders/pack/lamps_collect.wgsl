@@ -208,6 +208,11 @@ fn compute(input: ComputeInput) {
     if id == M_RED_TORCH || small_emitter(id) || id == M_ICE_LAMP || id == M_GLAND || (id >= M_LANTERN && id <= M_TORCH) {
         collect_lamp(id, pos);
     }
+    // Beams in the air ask what stands over them (post/mist.wgsl). Glass and lanterns count, foliage does not.
+    let look = looks_like(id);
+    if block.filled && look != M_LEAVES && look != M_PLANT && look != M_GLOW_PLANT && id != M_SLIGHT {
+        atomicMax(&local_sources[cover_index(vec2<i32>(input.cell.xz))], input.cell.y + 1u);
+    }
     if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(72)) { return; }
     var lava = 0u;
     if experimental_lava && block.fluid == BLOCK_FLUID_LAVA {

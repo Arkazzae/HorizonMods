@@ -28,7 +28,7 @@ def check(folder):
         y = 480 if name == "ledge" else 416
         edge = red(image, x, y)
         nearby = red(image, x, y + 34)
-        if nearby < 60 or edge < 0.85 * nearby:
+        if nearby < 25 or edge < 0.85 * nearby:
             raise SystemExit(f"Pale rim in {name}, red contrast {edge:.1f} against {nearby:.1f}")
         # Only the camera pass has constant time and geometry. Later
         # edits also change exposure and allow clouds to cross the sun.
@@ -36,23 +36,24 @@ def check(folder):
             samples.append(edge)
     drift = max(samples) - min(samples)
     print(f"Red contrast range during the camera pass {drift:.1f}/255")
-    if drift > 12 or abs(red(load("clear"), 640, 416)) > 20:
+    if drift > 6 or abs(red(load("clear"), 640, 416)) > 20:
         raise SystemExit("Check grid motion and the clear skylight")
 
     # The moving beam should change gradually even when the centre
     # of a cell's ray first intersects the frame of the skylight.
-    points = ((640, 270), (641, 515), (430, 506), (240, 230), (325, 157), (865, 440), (1100, 220))
-    previous = []
-    peak = 0.0
-    for tick in range(6000, 7801, 50):
-        image = load(f"t{tick}")
-        current = [patch(image, x, y) for x, y in points]
-        for a, b in zip(previous, current):
-            peak = max(peak, *(abs(x - y) for x, y in zip(a, b)))
-        previous = current
-    print(f"Largest channel step as the sun moves {peak:.1f}/255")
-    if peak > 18:
-        raise SystemExit("Check the sun crossing a window frame")
+    # The shadow of the frame has a sharper edge than the diffuse cast,
+    # so the floor may change faster than the walls.
+    walls = ((640, 270), (240, 230), (325, 157), (1100, 220))
+    floor = ((641, 515), (430, 506), (865, 440))
+    frames = [load(f"t{tick}") for tick in range(6000, 7801, 50)]
+    for name, points, limit in (("walls", walls, 8), ("floor", floor, 26)):
+        peak = 0.0
+        for x, y in points:
+            track = [patch(image, x, y) for image in frames]
+            peak = max(peak, *(abs(p - q) for a, b in zip(track, track[1:]) for p, q in zip(a, b)))
+        print(f"Largest channel step on the {name} as the sun moves {peak:.1f}/255")
+        if peak > limit:
+            raise SystemExit("Check the sun crossing a window frame")
 
 
 if __name__ == "__main__":

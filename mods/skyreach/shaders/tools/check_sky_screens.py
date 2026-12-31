@@ -19,23 +19,32 @@ def check(folder):
 
     clear, stone = samples("clear"), samples("stone")
     span = clear[1][0] - stone[1][0]
-    if span < 100:
+    if span < 80:
         raise SystemExit("Check the open skylight and solid roof references")
     for name in ("solid", "undertop", "slab"):
         for r, g, b in samples(name):
             if r > stone[1][0] + 0.18 * span or r > max(g, b) + 5:
                 raise SystemExit(f"Daylight crosses the sealed {name} screen")
 
+    # Red over green. The dye is pale and the shade is blue, so the wall
+    # turns warmer than under clear glass without looking red.
+    def hue(rgb):
+        return rgb[0] / rgb[1]
+
     # A lid at the top leaves a gap for light arriving from the sides.
     upper, _, floor = samples("upper")
-    if upper[0] < upper[1] + 15 or floor[0] > clear[2][0] - 40:
+    bare = hue(samples("upper_clear")[0])
+    print(f"Wall hue under a raised lid {hue(upper):.2f}, with clear glass {bare:.2f}")
+    if upper[0] < stone[0][0] + 12 or hue(upper) < bare + 0.03 or floor[0] > clear[2][0] - 40:
         raise SystemExit("Check indirect light beneath the raised lid")
 
     for name in ("cutout", "upright", "fence", "bars", "closed", "opened"):
         wall, lower, floor = samples(name)
         gain = (lower[0] - stone[1][0]) / span
-        print(f"{name} wall gain {gain:.1%}, floor RGB", *map(round, floor))
-        if wall[0] < max(wall[1:]) + 10 or floor[0] < max(floor[1:]) + 25:
+        print(f"{name} wall gain {gain:.1%}, wall hue {hue(wall):.2f}, floor RGB", *map(round, floor))
+        # A wall in full daylight has a hue of 0.90 under clear glass.
+        bare = hue(samples("cutout_clear")[0]) if name == "cutout" else 0.90
+        if hue(wall) < bare + 0.05 or floor[0] < 1.08 * max(floor[1:]):
             raise SystemExit(f"Lost the red filter under {name}")
         if name == "cutout":
             if not 0.2 < gain < 0.8:

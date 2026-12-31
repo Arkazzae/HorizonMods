@@ -97,7 +97,7 @@ def check_water_styles():
         }
         var<private> frame: Frame;
         var<private> weather: Heavens;
-        fn heavens() -> Heavens { return weather; }
+        fn gales() -> Heavens { return weather; }
         fn detail_blend(position: vec3f) -> f32 { return 0.0; }
         """,
         (PACK / "waves.wgsl").read_text(), (PACK / "vertex.wgsl").read_text(),

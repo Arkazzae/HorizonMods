@@ -29,7 +29,7 @@ reach = 64
 
 [[before_world]]
 file = "climate.wgsl"
-files = ["palette.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
+files = ["heavens.wgsl", "palette.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
 reads = ["lamp_source_previous", "weather_map_previous"]
@@ -108,7 +108,7 @@ writes = ["prism_map"]
 
 [sky]
 file = "sky.wgsl"
-files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
+files = ["helpers.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
 reads = ["climate", "weather_map", "cloud_view"]
 clouds = false
 sun = false
@@ -119,8 +119,8 @@ sun_path_rotation = 0.0
 [[resource]]
 name = "local_sources"
 # 11³ bins of 32 regular lights and eight redstone torches, then the glass flag, eight pools under a shaft of light,
-# the sinew of a brood nest and the flag of fulgurite.
-buffer = 213004
+# the sinew of a brood nest and the flag of fulgurite. The roofs over 120² columns follow (cover.wgsl).
+buffer = 270604
 element = "atomic<u32>"
 keep = "world"
 
@@ -149,7 +149,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
-dispatch = [53251, 1, 1]
+dispatch = [67651, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 
@@ -168,7 +168,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_collect.wgsl"
-files = ["local_lamps.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "roofs.wgsl"]
+files = ["local_lamps.wgsl", "bins.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "roofs.wgsl", "cover.wgsl"]
 dispatch = [120, 120, 120]
 workgroup = [8, 4, 4]
 reads = ["climate"]
@@ -183,7 +183,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_visible.wgsl"
-files = ["local_lamps.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl", "current_grid.wgsl", "currents.wgsl", "cascade_grid.wgsl", "cascade_flow.wgsl"]
+files = ["helpers.wgsl", "local_lamps.wgsl", "bins.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl", "current_grid.wgsl", "currents.wgsl", "cascade_grid.wgsl", "cascade_flow.wgsl"]
 dispatch = [88, 88, 88]
 workgroup = [8, 4, 4]
 reads = ["local_light_previous", "climate", "rain_height"]
@@ -207,7 +207,7 @@ keep = "world"
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
 reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height", "currents"]
 
 [vertex]
@@ -244,12 +244,12 @@ biomes = ["minecraft:sparse_jungle"]
 
 [entity]
 file = "entity.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
+files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
 reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "showers"]
 
 [weather]
 file = "weather.wgsl"
-files = ["palette.wgsl"]
+files = ["helpers.wgsl", "heavens.wgsl", "palette.wgsl"]
 
 [frame]
 blend = "gamma"
@@ -461,12 +461,12 @@ reads = ["bloom_8"]
 
 [[post]]
 file = "post/mist.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl", "relief.wgsl"]
+files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl", "relief.wgsl", "stained.wgsl", "cover.wgsl"]
 name = "Mist"
 output = "mist"
 scale = 0.5
 option = "mist_quality"
-reads = ["climate", "cloud_shadow", "lamp_seen", "far_relief"]
+reads = ["climate", "cloud_shadow", "lamp_seen", "far_relief", "local_sources"]
 
 [[post]]
 file = "post/pillars.wgsl"
@@ -520,12 +520,13 @@ option = "smooth_edges"
 
 [[post]]
 file = "post/lens.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "grade.wgsl", "precipitation.wgsl", "falling.wgsl", "post/precipitation.wgsl"]
+files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "grade.wgsl", "precipitation.wgsl", "falling.wgsl", "post/precipitation.wgsl"]
 name = "Lens"
 reads = ["climate", "rain_height", "particles"]
 
 [tonemap]
 file = "tonemap.wgsl"
+files = ["helpers.wgsl"]
 
 [budget]
 gpu_ms = 4.0

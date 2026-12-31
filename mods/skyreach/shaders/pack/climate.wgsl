@@ -297,7 +297,8 @@ fn compute(input: ComputeInput) {
     let land = frame.dimension == 0 && frame.eye_in == 0u && engine_fog_only() == 0.0;
     // Clear air above the terrain and airborne snow or dust have
     // different scattering densities. Preserve the weather front.
-    let clear_air = exterior * sunlit * (1.0 - max(h.dust, max(h.snow, h.storm)));
+    let clear_day = sunlit * (1.0 - max(h.dust, max(h.snow, h.storm)));
+    let clear_air = exterior * clear_day;
     climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), clear_air);
     climate[C_TOP] = vec4<f32>(top, open);
     climate[C_AMBIENT] = vec4<f32>(ambient, exposure);
@@ -326,7 +327,7 @@ fn compute(input: ComputeInput) {
     climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, glow_strength, open));
     climate[C_WATER] = mix(vec4<f32>(0.03, 0.06, 0.068, 0.16), vec4<f32>(0.010, 0.056, 0.080, 0.10) * vec4<f32>(vec3<f32>(0.3 + 0.7 * h.daylight), 1.0), open);
     climate[C_WATER_TINT] = mix(vec4<f32>(0.62, 0.84, 0.88, 0.06), vec4<f32>(0.58, 0.87, 0.90, 1.0), open);
-    climate[C_SHAFTS] = vec4<f32>(vec3<f32>(0.0), h.dust * open);
+    climate[C_SHAFTS] = vec4<f32>(select(0.0, open * clear_day, land), 0.0, 0.0, h.dust * open);
     climate[C_CEILING] = vec4<f32>(vec3<f32>(0.0), wet);
     climate[C_WEATHER] = vec4<f32>(h.snow, h.blizzard, h.gust, h.pillars * open);
     let wall_from = select(vec2<f32>(-1.0, 0.0), normalize(h.wall_from + vec2<f32>(1e-5, 0.0)), dot(h.wall_from, h.wall_from) > 0.1);

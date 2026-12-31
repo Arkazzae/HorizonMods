@@ -388,6 +388,24 @@ fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
     return f32((rgb.r << 16u) | (rgb.g << 10u) | (rgb.b << 4u) | level);
 }
 
+// A pane shows more than its texture (`face`, in the light of the near side): the daylight that falls into it from behind
+// and a faint reflection that grows towards grazing angles. What stands behind it is filtered at the end of `material`.
+fn stained_glass(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, light: Lit, face: vec3<f32>, cover: f32) -> vec4<f32> {
+    let sunward = frame.light_direction;
+    // Sunlight in the glass shows only to someone who looks towards the sun.
+    var sun = pow(saturate(dot(-view, sunward)), 4.0) - 0.02;
+    if sun > 0.0 { sun *= sun_shadow(input.position + sunward * 1.3, sunward, input.light.y, input.screen).w * light.clouds.sun; }
+    // More of the sky shows from below. The texture alone is far more colourful than light in glass.
+    let within = light.clouds.sky * (input.light.y * input.light.y * (0.85 - 0.45 * view.y)) + light.total * 0.15
+        + climate[C_LIGHT].rgb * max(sun, 0.0) * 0.12;
+    let body = face * 0.45 + glass_tint(input.material) * within;
+    let mirror = fresnel(saturate(dot(view, normal)), 0.045) * 0.8;
+    let air = mirrored_air(reflect(-view, normal), input.light, light.lamps);
+    let seen = with_things(input, normal, view, 0.02, mirror, smoothstep(0.045, 0.10, mirror), air);
+    let alpha = mix(cover, 1.0, mirror);
+    return vec4<f32>(mix(body, seen, mirror / alpha), alpha);
+}
+
 fn material(raw: MaterialInput) -> Surface {
     var input = raw;
     let id = looks_like(input.material);
@@ -760,8 +778,14 @@ fn material(raw: MaterialInput) -> Surface {
         set_surface(slanted, smooth_as, shining);
     }
 
+    let pane = input.translucent && stained(input.material);
+    if pane && !gem(input.material) {
+        let glass = stained_glass(input, view, normal, light, color, alpha);
+        color = glass.rgb;
+        alpha = glass.a;
+    }
     var surface = fogged_lamp(color, glow, input.position);
-    if input.translucent && stained(input.material) {
+    if pane {
         // Alpha blending alone adds the dye colour over bright scenery.
         // Filter part of the background and leave room for other translucent layers.
         let transmitted = behind_at(input.screen).color * glass_tint(input.material);

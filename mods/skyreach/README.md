@@ -17,6 +17,13 @@ the length of each icicle, including those growing up from the floor.
 Small ice crystals stay dark at the base in shadow. Only their lightest
 tips have a glint of their own, including in ray-traced reflections.
 
+Stained glass colours the sunlight behind it. The patch on the floor has
+the shape of the window, and the walls around it pick up a little of the
+same colour. The tint is as pale as the game's own glass, so a room with
+coloured windows still looks lit by the sun. Light through two sheets of
+glass near you takes the colour of both. Dust in the air shows the beams
+in a church or a barn, also from the far end of the room.
+
 With [Deepwild](../deepwild), echo ice has a material of its own. Veins lie
 at three depths below its surface, and the edges fade into the ice next to
 it on walls, floors and ceilings. Now and then rings of light spread

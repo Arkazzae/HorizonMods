@@ -7,7 +7,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 - [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
-- [Stained glass](#stained-glass), [sun prism](#rainbow-of-a-sun-prism), [fulgurite](#reflected-light-from-fulgurite), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
+- [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [sun prism](#rainbow-of-a-sun-prism), [fulgurite](#reflected-light-from-fulgurite), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
@@ -1982,16 +1982,29 @@ bright pixels and lost contrast at the concrete border.
 
 ### Stained glass
 
-All 16 dyes filter nearby lamp light and direct sunlight. A pane and a
-block of the same colour apply the same filter. A second layer absorbs
-more light. Adjacent beams mix on the receiving surface. Clear glass
-stays neutral and tinted glass blocks lamp light.
+All 16 dyes filter nearby lamp light and direct sunlight. The colours
+are pale, because much of the light passes a pane without meeting the
+dye. Adjacent beams mix on the receiving surface. Clear glass stays
+neutral and tinted glass blocks lamp light.
 
 **Coloured lamps** adjusts the cast on nearby surfaces. The glass itself
 keeps its colour at zero. Leave **Light from the lamps' side** enabled
-for coloured lamp light. The shader uses the local 40-block grid and
-checks up to 15 blocks towards the sun. It treats a pane as a whole
-cell and uses the vanilla dye palette even with custom textures.
+for coloured lamp light.
+
+A patch of sunlight takes its colour from the shadow map. The game draws
+the texture of each pane into it, so the patch has the shape of the
+window, reaches as far as the shadows do and follows custom textures.
+The glow on the walls and the light of lamps come from the local 40-block
+grid instead. The grid treats a pane as a whole cell, uses the vanilla dye
+palette and checks up to 15 blocks towards the sun. With **Shadows** off it
+also colours the sunlight.
+
+The shadow map keeps only the sheet of glass nearest to the sun. For a
+second sheet the shader looks up the grid and multiplies both colours.
+This works up to 10 blocks from the camera and fades out by 15. Farther
+away a patch has the colour of the outer sheet alone. Two touching
+layers of the same dye count as one thick pane. A beam in the air shows
+the colour of the outer sheet at every distance.
 
 #### Checking the blend
 
@@ -2008,7 +2021,9 @@ setblock 3 173 4 minecraft:sea_lantern
 fill -6 171 2 6 176 2 minecraft:glass
 ```
 
-Wait two seconds per change. Save `plain.png`, then split the partition.
+Give the exposure ten seconds to settle after the lanterns light up the
+dark room, then wait two seconds per change. Save `plain.png` and split
+the partition.
 
 ```mcfunction
 fill -6 171 2 -1 176 2 minecraft:red_stained_glass
@@ -2046,8 +2061,9 @@ for both ray tracing settings.
 Coloured daylight spreads through open faces of the local grid. Adjacent
 windows can tint the same wall. The shader estimates the diffuse colour
 from the strongest paths and mixes their hues over several frames.
-An opaque partition stops the spread. The direct beam uses the open
-part of each sample so a roof edge cannot add a white border.
+An opaque partition stops the spread. The direct beam averages the
+colour over the glass alone and takes its brightness from the shadow of
+the frame, so the edge of a roof cannot add a white border.
 
 Use the same white room, clear the interior and restore the solid roof.
 Set noon and camera pose `0.5 174 -5 0 0 --fov 70`. Wait two seconds
@@ -2062,8 +2078,8 @@ fill -3 177 -1 3 177 4 minecraft:glass
 1. Save `plain.png`. Repeat the last fill with red stained glass for
    `red.png`. Run `fill 0 177 -1 3 177 4 minecraft:blue_stained_glass`.
    Save `split.png` and `repeat.png` half a second apart. Save `floor.png`
-   at pose `0.5 175 -4 0 43 --fov 70`, return to the original pose and
-   restore the clear skylight for `clear.png`.
+   at pose `0.5 175 -4 0 43 --fov 70`. Restore the clear skylight and
+   save `floor_clear.png`. Return to the original pose for `clear.png`.
 2. Fill the skylight with white concrete. Run
    `fill -7 172 -3 -7 175 4 minecraft:glass` for `window.png`. Repeat
    with `lime_stained_glass_pane` for `side.png`. Restore white concrete
@@ -2080,7 +2096,8 @@ Save `neutral.png`. Repeat the second fill with red stained glass for
 `wall.png`. Repeat the third fill with air for `joined.png`. The white
 room should pick up red only after the partition disappears.
 Run `python3 mods/skyreach/shaders/tools/check_glass_room.py /path/to/shots`
-with ray tracing on and off.
+with ray tracing on and off. The check compares each wall with the same
+wall under clear glass, because a pale red over blue shade looks grey.
 
 #### Reflected daylight
 
@@ -2146,7 +2163,10 @@ as `still0.png` through `still2.png`. Step the clock from 6000 to 7800
 by 100 ticks, saving `t6000.png` through `t7800.png`. Return to noon
 before opening the gates. After `again.png`, cover the underside with
 `fill -2 176 1 2 176 5 minecraft:spruce_trapdoor[half=top,open=false]`
-and save `undertop.png`.
+and save `undertop.png`. Clear that row, replace the red skylight with
+clear glass and repeat `upper` and `cutout` as `upper_clear.png` and
+`cutout_clear.png`. The dye is weakest under these two screens, so the
+check compares them with clear glass.
 
 Run `python3 mods/skyreach/shaders/tools/check_sky_screens.py /path/to/shots`
 for both ray tracing settings. This checks light on the wall and floor.
@@ -2168,7 +2188,8 @@ clear the interior. Wait two seconds per shot. Start with a single
 1. Run `fill -3 177 -1 3 177 4 minecraft:red_stained_glass` for
    `large.png`. Add a blue layer with
    `fill -3 178 -1 3 178 4 minecraft:blue_stained_glass` for `stack.png`.
-   Replace the upper layer with air.
+   Swap the two colours for `swap.png`. Both shots should show the same
+   mauve, darker than the red alone. Replace the upper layer with air.
 2. Run `fill -3 177 -1 -1 177 4 minecraft:blue_stained_glass`.
    Save `slant.png` at time 7600 and `low.png` at 8200.
 3. Return to time 6000. For X from -3 to 3, run
@@ -2218,6 +2239,41 @@ to `0.5 172.8 -1 0 19 --fov 70` and save `base.png`.
 Run `python3 mods/skyreach/shaders/tools/check_glass_motion.py /path/to/shots`
 on both sets. The check tracks colour at the foot of the pillar across
 a lighting grid boundary and measures seven patches as the sun moves.
+The shadow of the frame crosses the floor with a sharper edge than the
+glow on the walls, so the walls have a lower limit.
+
+#### Beams in a long hall
+
+Dust in the air shows the beams of a window. The shader decides for each
+stretch of air whether a roof covers it, using the highest solid block of
+every column within 60 blocks. The light at the camera has no say, so a
+beam keeps its strength while you walk towards it. Leaves are no roof.
+
+Use the turn test settings at time 900, when the sun shines straight
+through the east wall. The hall is open at the west end, so the walk
+starts in daylight and continues in the dark.
+
+```mcfunction
+tp @s 0 176 0
+time set 900
+fill -31 169 -9 31 186 9 minecraft:stone_bricks hollow
+fill 31 175 -4 31 183 4 minecraft:orange_stained_glass
+fill -31 170 -8 -31 185 8 minecraft:air
+```
+
+For X from -26 to 16 in steps of 5.25, run `tp @s X 172.38 0 -90 -6` and
+set `horizon-ctl camera pose X 174 0 -90 -6 --fov 70`. The player has to
+come along, because the light at the player drives the exposure. Save
+`open0.png` through `open8.png` one second after each step. Fill the
+window and the open end with stone bricks and repeat the walk for
+`sealed0.png` through `sealed8.png`.
+
+Run `python3 mods/skyreach/shaders/tools/check_room_shafts.py /path/to/shots`
+with ray tracing on and off. It compares the wall below the window with
+the wall on either side. The beam should be visible from the far end and
+change little from one step to the next. The sealed hall should stay dark.
+More than 40 blocks away the fog still washes over a dark wall, so the
+check for darkness starts with the fourth shot.
 
 ### Rainbow of a sun prism
 

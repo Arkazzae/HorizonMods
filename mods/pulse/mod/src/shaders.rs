@@ -61,6 +61,7 @@ const SKYREACH_TERRAIN_MIST: u64 = 0x93c16fe2509c522e;
 const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
 const SKYREACH_OPTIONAL_SPRAY: u64 = 0x724c9e06d987b958;
 const SKYREACH_SEA_MIST: u64 = 0xa72002f1eff29db8;
+const SKYREACH_ROOM_MIST: u64 = 0x42815c4e9cb0878c;
 
 pub(crate) fn specialize(
     id: &str,
@@ -77,6 +78,13 @@ pub(crate) fn specialize(
         return 0;
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
+        // The vertex stage reads only the wind. Beams take the colour of glass.
+        ("skyreach", 0x705137d86484a54e) => (
+            0x44fedcacf8639753,
+            SKYREACH_ROOM_MIST,
+            None,
+            0x3c09a4545caca6ec,
+        ),
         // Native stream vertices and open-water swell use different sprites.
         ("skyreach", 0x432393a57a0a0676) => (
             0x0941d5797a662aef,
@@ -207,6 +215,7 @@ pub(crate) fn specialize(
                 | SKYREACH_WATER_MIST
                 | SKYREACH_OPTIONAL_SPRAY
                 | SKYREACH_SEA_MIST
+                | SKYREACH_ROOM_MIST
         ) {
             mist_steps
         } else {
@@ -293,28 +302,28 @@ fn compute(input: ComputeInput) {
 // A static vertex, including far tiles and shadow casters, needs no weather.
 // Water and foliage retain the original displacement and distance tests.
 fn weather(text: &str) -> Option<String> {
-    let body = once(text, "    let h = heavens();\n", "")?;
+    // Older revisions worked out the whole sky here, newer ones only the wind.
+    let gales = "    let h = gales();\n";
+    let call = if text.contains(gales) { gales } else { "    let h = heavens();\n" };
+    let body = once(text, call, "")?;
     // Water and floating plants now call the same helper after different distance checks.
     let rise = "        let rise = water_rise(";
     let body = if body.contains(rise) {
         if body.matches(rise).count() != 2 {
             return None;
         }
-        body.replace(
-            rise,
-            "        let h = heavens();\n        let rise = water_rise(",
-        )
+        body.replace(rise, &format!("    {call}{rise}"))
     } else {
         once(
             &body,
             "        let high = swell(",
-            "        let h = heavens();\n        let high = swell(",
+            &format!("    {call}        let high = swell("),
         )?
     };
     once(
         &body,
         "    let outside = smoothstep(",
-        "    let h = heavens();\n    let outside = smoothstep(",
+        &format!("{call}    let outside = smoothstep("),
     )
 }
 

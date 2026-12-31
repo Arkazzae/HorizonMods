@@ -4,6 +4,8 @@
 const REACH: f32 = 90.0;
 // Blocks around a lamp in which the air shows its light.
 const HALO: f32 = 7.0;
+// Dust in the air of a room: enough to show a beam, too little to hide the window it comes from.
+const ROOM_DUST: f32 = 0.030;
 
 override lamp_halos: f32 = 1.0;
 override water_foam: bool = true;
@@ -12,6 +14,20 @@ fn drifting(p: vec3<f32>, wind: vec2<f32>) -> f32 {
     let wide = textureSampleLevel(noise, noise_sampler, (p.xz - wind) / 72.0, 0.0).r;
     let fine = textureSampleLevel(noise, noise_sampler, (p.xz + p.yy * 0.7 - wind * 1.7) / 27.0, 0.0).g;
     return 0.35 + 0.85 * wide + 0.45 * fine;
+}
+
+// 1 in a room or a cave, 0 under the open sky. `p` is a place in the world. A hole in a roof belongs to the room below it,
+// and what lies at the foot of a wall is still outside.
+fn indoors_at(p: vec3<f32>) -> f32 {
+    let at = p - cover_corner();
+    let column = vec2<i32>(floor(at.xz));
+    let around = array<vec2<i32>, 5>(vec2<i32>(0), vec2<i32>(5, 0), vec2<i32>(-5, 0), vec2<i32>(0, 5), vec2<i32>(0, -5));
+    var sum = 0.0;
+    for (var i = 0u; i < 5u; i += 1u) {
+        let top = f32(local_sources[cover_index(column + around[i])]);
+        sum += saturate((top - at.y - 1.0) * 0.5) * select(0.15, 0.40, i == 0u);
+    }
+    return smoothstep(0.30, 0.80, sum);
 }
 
 // Under water waves gather the sun into beams that wander with them. `p` is a point in the sea, `down` the way the light
@@ -265,7 +281,8 @@ fn post(input: PostInput) -> vec4<f32> {
     if depth > 0.0 { far = min(length(view_position(input.uv, depth)), REACH); }
 
     let layer = climate[C_LOW_SHAPE];
-    let clear_air = climate[C_HORIZON].w;
+    // The weather alone decides how clear the air outside is. The light at the camera would change it along the whole ray.
+    let clear_air = climate[C_SHAFTS].x;
     let low = climate[C_LOW];
     let wind = climate[C_WIND].zw;
     let open = climate[C_TOP].w;
@@ -300,6 +317,7 @@ fn post(input: PostInput) -> vec4<f32> {
     let sunk = refract(-climate[C_LIGHT_FROM].xyz, vec3<f32>(0.0, 1.0, 0.0), 0.75);
     let loss = climate[C_WATER_LOSS].rgb;
 
+    let blocks = shadow_blocks();
     let dither = moving_noise(input.pixel);
     var thickness = 0.0;
     var light = vec3<f32>(0.0);
@@ -327,13 +345,19 @@ fn post(input: PostInput) -> vec4<f32> {
                 if in_sea {
                     let ahead = 0.30 + 0.70 * pow(saturate(dot(direction, -sunk) * 0.5 + 0.5), 3.0);
                     light += sun_light * lit * sea_beams(p, sunk) * exp(-loss * t) * vec3<f32>(0.50, 0.84, 1.12) * ahead * length_here * 0.026 * cloud_shade(direction * t);
-                } else {
+                } else if lit > 0.0 {
                     // Frost hangs low, in drifting swathes, so beams are thickest between the trunks and the houses. Not over
                     // the sea and not up in the mountains: nothing there cuts the light into beams, it would only be a veil.
                     let lowland = max(humidity, smoothstep(SEA_LEVEL + 2.0, SEA_LEVEL + 14.0, p.y) * smoothstep(SEA_LEVEL + 110.0, SEA_LEVEL + 60.0, p.y));
                     // The frost is there on a clear day too, however far the air lets you see.
                     let hoar = exp(-abs(p.y - shape.x) * 0.055) * lowland * drifting(p, wind);
-                    light += sun_light * lit * phase * length_here * scatter * (0.4 + 10.0 * hoar) * exp(-t * 0.012) * cloud_shade(direction * t);
+                    var haze = scatter * (0.4 + 10.0 * hoar);
+                    if clear_air > 0.0 {
+                        let room = clear_air * indoors_at(p);
+                        if room > 0.0 { haze = mix(haze, ROOM_DUST * drifting(p, wind), room); }
+                    }
+                    let color = abs(through_glass(s, blocks).rgb);
+                    light += sun_light * color * lit * phase * length_here * haze * exp(-t * 0.012) * cloud_shade(direction * t);
                 }
             }
         }

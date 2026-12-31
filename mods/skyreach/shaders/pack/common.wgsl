@@ -87,24 +87,25 @@ fn detail_blend(position: vec3<f32>) -> f32 {
 
 // Fraction of linear RGB transmitted by a single thickness. The block
 // grid carries material IDs but no texture samples. Blocks and panes
-// of one dye share an entry.
+// of one dye share an entry. The hues are those of the game's textures, but
+// pale: much of the light passes a pane without meeting the dye.
 const GLASS_TINT = array<vec3<f32>, 19>(
-    vec3<f32>(0.84, 0.86, 0.88), // white
-    vec3<f32>(0.99, 0.31, 0.045), // orange
-    vec3<f32>(0.95, 0.09, 0.69), // magenta
-    vec3<f32>(0.14, 0.66, 0.99), // light blue
-    vec3<f32>(0.99, 0.84, 0.065), // yellow
-    vec3<f32>(0.36, 0.96, 0.055), // lime
-    vec3<f32>(0.99, 0.35, 0.47), // pink
-    vec3<f32>(0.25, 0.28, 0.32), // gray
-    vec3<f32>(0.58, 0.61, 0.63), // light gray
-    vec3<f32>(0.06, 0.68, 0.77), // cyan
-    vec3<f32>(0.54, 0.075, 0.94), // purple
-    vec3<f32>(0.075, 0.16, 0.99), // blue
-    vec3<f32>(0.54, 0.22, 0.07), // brown
-    vec3<f32>(0.15, 0.55, 0.055), // green
-    vec3<f32>(0.99, 0.048, 0.035), // red
-    vec3<f32>(0.115, 0.12, 0.14), // black
+    vec3<f32>(0.97, 0.97, 0.97), // white
+    vec3<f32>(0.97, 0.46, 0.26), // orange
+    vec3<f32>(0.71, 0.31, 0.97), // magenta
+    vec3<f32>(0.37, 0.58, 0.97), // light blue
+    vec3<f32>(0.97, 0.97, 0.26), // yellow
+    vec3<f32>(0.49, 0.97, 0.24), // lime
+    vec3<f32>(0.97, 0.41, 0.55), // pink
+    vec3<f32>(0.46, 0.46, 0.46), // gray
+    vec3<f32>(0.79, 0.79, 0.79), // light gray
+    vec3<f32>(0.32, 0.59, 0.79), // cyan
+    vec3<f32>(0.53, 0.28, 0.89), // purple
+    vec3<f32>(0.26, 0.32, 0.89), // blue
+    vec3<f32>(0.58, 0.37, 0.23), // brown
+    vec3<f32>(0.48, 0.68, 0.23), // green
+    vec3<f32>(0.79, 0.24, 0.24), // red
+    vec3<f32>(0.20, 0.20, 0.20), // black
     // The crystals of the Crystal Caves are paler: light passes through several of them.
     vec3<f32>(0.62, 0.42, 0.96), // violet
     vec3<f32>(0.97, 0.52, 0.62), // rose
@@ -208,21 +209,13 @@ fn local_storm() -> f32 {
 const PREVAILING = vec2<f32>(0.8944272, 0.4472136);
 const CROSSWIND = vec2<f32>(-0.4472136, 0.8944272);
 
-// Full sky light at the eyes keeps the near weather out of rooms and tunnels.
-// Horizon still handles distant columns through openings with its height map.
-fn near_weather() -> f32 {
-    if precipitation_quality == 0u || frame.eye_in != 0u || frame.dimension != 0 { return 0.0; }
-    return smoothstep(0.94, 1.0, frame.eye_light.y) * (1.0 - engine_fog_only());
-}
-
-fn heavens() -> Heavens {
+// The wind, the snow and the storm alone. The vertex stage shares its module with the material, which has no room for the
+// rest of heavens.wgsl.
+fn gales() -> Heavens {
     var h: Heavens;
     let local = local_weather();
-    h.sun = frame.sun_direction;
-    h.moon = frame.moon_direction;
     h.snow = local.y;
     h.storm = min(local.x + local.y, local_storm());
-    h.blizzard = min(local.y, h.storm);
     // Let successive fronts overtake one another. Keep the phase axes fixed
     // so a small wind shift doesn't swing a distant forest around the origin.
     let time = frame.time;
@@ -232,15 +225,6 @@ fn heavens() -> Heavens {
     h.gust = smoothstep(-0.88, 0.85, 0.66 * pulse + 0.34 * eddy);
     let turn = 0.31 * sin(0.38 * time) + 0.16 * eddy;
     h.wind = normalize(PREVAILING + CROSSWIND * turn * (0.32 + 0.68 * h.storm));
-    h.wall_from = -h.wind;
-    h.wall = h.blizzard * (0.35 + 0.65 * h.gust);
-    h.altitude = degrees(asin(clamp(h.sun.y, -1.0, 1.0)));
-    h.daylight = saturate((h.altitude + 9.0) / 16.0);
-    h.clouds = saturate(max(local.x + local.y, local.w) * 0.85 + max(h.storm, local.w) * 0.15);
-    let open = 1.0 - h.clouds;
-    h.sun_disc = open * open * smoothstep(-1.0, 1.0, h.altitude);
-    h.moon_disc = saturate(h.moon.y * 8.0) * (1.0 - h.daylight * 0.75) * open;
-    h.aurora = -1.0;
     return h;
 }
 
@@ -254,12 +238,6 @@ fn hash21(p: vec2<f32>) -> f32 {
     var q = fract(p * vec2<f32>(0.1031, 0.1137));
     q += dot(q, q.yx + 33.33);
     return fract((q.x + q.y) * q.x * 7.31);
-}
-
-fn hash31(p: vec3<f32>) -> f32 {
-    var q = fract(p * vec3<f32>(0.1031, 0.1137, 0.0973));
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z * 5.17);
 }
 
 fn hash33(p: vec3<f32>) -> vec3<f32> {
@@ -292,12 +270,6 @@ fn sea_swell(h: Heavens) -> f32 {
 fn bell(x: f32, width: f32) -> f32 {
     let k = x / width;
     return exp(-k * k);
-}
-
-// The film curve of art/vibe: Narkowicz's published fit of ACES. Per channel, linear light in and out.
-fn film(color: vec3<f32>) -> vec3<f32> {
-    let c = max(color, vec3<f32>(0.0));
-    return saturate(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14));
 }
 
 fn saturated(color: vec3<f32>, amount: f32) -> vec3<f32> {

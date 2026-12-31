@@ -20,9 +20,6 @@ const POOL_FAR: f32 = 52.0;
 const NEST_CELL: u32 = GLASS_FLAG + 9u;
 // Whether there is fulgurite around the camera.
 const FULGURITE_FLAG: u32 = GLASS_FLAG + 10u;
-fn bin_start(bin: vec3<i32>) -> u32 {
-    return u32(bin.x + 11 * bin.y + 121 * bin.z) * BIN_SIZE;
-}
 
 const SMALL_LIGHT_ROW: i32 = 600;
 const DYNAMIC_ROW: i32 = 1600;
@@ -33,12 +30,6 @@ fn torch_texel(bin: u32, slot: u32) -> vec2<i32> {
 
 fn source_cell(item: u32) -> vec3<i32> {
     return vec3<i32>((vec3<u32>(item) >> vec3<u32>(0u, 7u, 14u)) & vec3<u32>(127u)) - 16;
-}
-
-// The lamp scan includes one extra 16-block border on every side of
-// the 88³ field. Pools and nests still use the original surface indices.
-fn lamp_cell(item: u32) -> vec3<i32> {
-    return source_cell(item) - 24;
 }
 
 // Two half pairs per vector. Keep the wide field out of the texture

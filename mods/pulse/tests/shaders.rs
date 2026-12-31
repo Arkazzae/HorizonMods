@@ -132,7 +132,7 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
     let (afloat, foliage) = foliage.split_once("    let rooted =").unwrap();
     for part in [water, afloat] {
         assert!(
-            part.find("let h = heavens();").unwrap() < part.find("let rise = water_rise(").unwrap()
+            part.find("let h = gales();").unwrap() < part.find("let rise = water_rise(").unwrap()
         );
     }
     for (part, gate) in [
@@ -140,7 +140,7 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
         (afloat, "away > 120.0"),
         (foliage, "away > 132.0"),
     ] {
-        assert!(part.find(gate).unwrap() < part.find("let h = heavens();").unwrap());
+        assert!(part.find(gate).unwrap() < part.find("let h = gales();").unwrap());
     }
     let mist = text("post/mist.wgsl");
     assert!(mist.contains("let beams = in_sea && sunlit;"));
@@ -178,7 +178,7 @@ fn mist_skips_only_empty_steps_and_keeps_lamps_and_spray() {
         "if lit == 0.0 { continue; }",
         "if in_sea {",
         "light += sun_light * lit * sea_beams",
-        "light += sun_light * lit * phase",
+        "light += sun_light * color * lit * phase",
     ] {
         rest = rest
             .split_once(anchor)
