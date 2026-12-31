@@ -703,6 +703,12 @@ when rounding is off.
 uv run mods/skyreach/shaders/tools/check_water_optics.py
 ```
 
+For underwater light shafts, use seed 24, clear weather, time 4600 and
+high mist quality. In spectator mode run
+`tp @s 1147.4058 57.209474 -64.61913 -267.898 -2.1`. Look across the
+water at 77° and 42° FOV. The light shafts should move with the waves
+without a band of diagonal stripes below the distant surface.
+
 In a disposable world on seed 24, use clear weather and a raised pool
 with a pale bed, dark stripes and a post crossing the surface.
 

@@ -143,7 +143,9 @@ fn specialize_once_with_identical_filter_order_and_animation_limits() {
         assert!(part.find(gate).unwrap() < part.find("let h = heavens();").unwrap());
     }
     let mist = text("post/mist.wgsl");
-    assert!(mist.contains("let steps = select(7u, 14u, mist_quality > 1u);"));
+    assert!(mist.contains("let beams = in_sea && sunlit;"));
+    assert!(mist.contains("let steps = select(select(7u, 14u, mist_quality > 1u), 30u, beams);"));
+    assert!(mist.contains("let t = mix(start, end, select(dither, 0.5, beams));"));
     assert!(mist.contains("if !dense { drift = drifting(p, wind); }"));
     let mirror = text("post/mirror.wgsl");
     assert!(mirror.find("far >= 70.0").unwrap() < mirror.find("surface_at(").unwrap());

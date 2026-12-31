@@ -264,7 +264,6 @@ fn post(input: PostInput) -> vec4<f32> {
     var far = REACH;
     if depth > 0.0 { far = min(length(view_position(input.uv, depth)), REACH); }
 
-    let steps = select(7u, 14u, mist_quality > 1u);
     let layer = climate[C_LOW_SHAPE];
     let clear_air = climate[C_HORIZON].w;
     let low = climate[C_LOW];
@@ -289,6 +288,15 @@ fn post(input: PostInput) -> vec4<f32> {
     let scatter = mix(clamp(density, 0.0052, 0.0072), dry, clear_air);
 
     let in_sea = frame.eye_in == 1u;
+    // The light shafts end at the waterline, even where the depth buffer
+    // contains the sky or terrain beyond it. Integrate the last partial
+    // interval instead of randomly hitting or missing the surface.
+    if in_sea && direction.y > 0.0 && frame.camera_position.y < SEA_LEVEL {
+        far = min(far, (SEA_LEVEL - frame.camera_position.y) / direction.y);
+    }
+    let beams = in_sea && sunlit;
+    let steps = select(select(7u, 14u, mist_quality > 1u), 30u, beams);
+    let extent = select(far, REACH, beams);
     let sunk = refract(-climate[C_LIGHT_FROM].xyz, vec3<f32>(0.0, 1.0, 0.0), 0.75);
     let loss = climate[C_WATER_LOSS].rgb;
 
@@ -297,10 +305,13 @@ fn post(input: PostInput) -> vec4<f32> {
     var light = vec3<f32>(0.0);
     var start = 0.0;
     for (var i = 0u; i < steps; i += 1u) {
+        if start >= far { break; }
         // Steps grow with the distance: detail matters near the camera.
+        // Fixed midpoints underwater keep adjacent rays on the same shells.
+        // Sharing one screen-space jitter across all depths striped the horizon.
         let k = f32(i + 1u) / f32(steps);
-        let end = far * k * k;
-        let t = mix(start, end, dither);
+        let end = min(extent * k * k, far);
+        let t = mix(start, end, select(dither, 0.5, beams));
         let length_here = end - start;
         start = end;
         let p = direction * t + frame.camera_position;
