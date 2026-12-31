@@ -1,5 +1,6 @@
 schema = 1
 blocks = true
+post_opaque = true
 id = "skyreach"
 name = "Skyreach"
 version = "0.1.0"
@@ -124,10 +125,11 @@ element = "atomic<u32>"
 keep = "world"
 
 # Bits 0–19 hold water or lava contact data. Above them, store either ice seams or the icicle span.
-# The eight pools under a shaft of light follow the 72³ cells, then a map of 64 × 64 directions for each.
+# The eight pools under a shaft of light follow the 72³ cells, then a map of 64 × 64 directions for each,
+# then one packed sample per cell of the 56³ cascade field.
 [[resource]]
 name = "surface_cells"
-buffer = 1624096
+buffer = 2326560
 element = "u32"
 keep = "world"
 
@@ -181,7 +183,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_visible.wgsl"
-files = ["local_lamps.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl", "current_grid.wgsl", "currents.wgsl"]
+files = ["local_lamps.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl", "current_grid.wgsl", "currents.wgsl", "cascade_grid.wgsl", "cascade_flow.wgsl"]
 dispatch = [88, 88, 88]
 workgroup = [8, 4, 4]
 reads = ["local_light_previous", "climate", "rain_height"]
@@ -486,7 +488,7 @@ reads = ["climate"]
 
 [[post]]
 file = "post/compose.wgsl"
-files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl", "local_lamps.wgsl", "surface_grid.wgsl", "post/rapids.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl", "local_lamps.wgsl", "surface_grid.wgsl", "cascade_grid.wgsl", "post/cascade.wgsl", "post/rapids.wgsl"]
 name = "Compose"
 reads = ["climate", "weather_map", "cloud_view", "showers", "surface_cells"]
 

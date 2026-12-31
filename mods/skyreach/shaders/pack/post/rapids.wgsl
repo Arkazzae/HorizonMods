@@ -145,8 +145,6 @@ fn shelf_splash(p: vec3<f32>, eye: vec3<f32>, cell: vec3<f32>, outlets: u32) -> 
     return vec4<f32>(mix(film, vec3<f32>(0.74, 0.86, 0.91), air) * sunlight, coverage * 0.89);
 }
 
-fn covered_water(word: u32) -> bool { return (word & 0xc00ffff0u) == 0x40000u; }
-
 // A hydraulic jump wraps around the free corners of the final riser.
 // Measure from a line segment across the run so successive lanes merge.
 // Return the displacement to its nearest point, in world coordinates.
@@ -369,6 +367,11 @@ fn rapid_surface(input: PostInput, color: vec3<f32>) -> vec3<f32> {
     let face = translucent_surface_at(vec2<i32>(input.pixel));
     let water = face.present && face.smoothness > 0.98 && face.data > 0.48;
     if face.present && !water { return color; }
+    var stream = vec4<f32>(0.0);
+    if water && distance < 20.0 {
+        stream = stream_surface(p, eye, distance, vec2<i32>(input.pixel));
+        if stream.a >= 1.0 { return stream.rgb; }
+    }
     // A riser may be closer than the projected inlet by a full
     // tread. Foreground stone always stops the search at its depth.
     let limit = distance + select(0.0, 1.24, water);
@@ -483,5 +486,5 @@ fn rapid_surface(input: PostInput, color: vec3<f32>) -> vec3<f32> {
     let base = mix(wet, edge.rgb, edge.w);
     let wave = mix(base, broken_crest(p, eye, jump, down, base), select(edge.w, 1.0, water));
     let run = mix(color, wave, 1.0 - smoothstep(17.0, 23.0, distance));
-    return mix(run, inlet.rgb, inlet.w);
+    return mix(mix(run, inlet.rgb, inlet.w), stream.rgb, stream.a);
 }

@@ -67,7 +67,9 @@ def displacement(first, second, y, bounds):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path)
-    parser.add_argument("--steps", action="store_true", help="check the short cascade and its wake")
+    scene = parser.add_mutually_exclusive_group()
+    scene.add_argument("--steps", action="store_true", help="check the short cascade and its wake")
+    scene.add_argument("--bend", action="store_true", help="follow the narrow stream in the seed 815 ravine")
     args = parser.parse_args()
     folder = args.export
     # Stay between the two rocks that obscure the lower part of the steps.
@@ -75,7 +77,13 @@ def main():
     # On a tall fall, keep the lower patch below the refracted horizon
     # and above the spray, including the search margin of 24 pixels.
     bands = (282, 349, 409, 463, 488, 523, 548) if args.steps else (210, 445)
-    motion = [[] for _ in bands]
+    patches = [(y, bounds) for y in bands]
+    if args.bend:
+        # Stay inside the moving shoulders as the stream turns around the ledge.
+        centres = ((40, 713), (132, 675), (224, 660), (313, 690),
+                   (394, 700), (482, 700), (570, 700), (649, 700))
+        patches = [(y, (x - 34, x + 34, 38)) for y, x in centres]
+    motion = [[] for _ in patches]
     previous = read(folder / "frame_000012.png")
     edges = []
     # Stop above the nearer block on the left.
@@ -94,11 +102,16 @@ def main():
         # Removing the static image keeps those edges from winning at zero.
         change = ImageChops.subtract(current, previous, 1, 128)
         if last_change is not None:
-            for samples, y in zip(motion, bands):
-                samples.append(displacement(last_change, change, y, bounds))
+            for samples, (y, patch) in zip(motion, patches):
+                samples.append(displacement(last_change, change, y, patch))
         last_change = change
         previous = current
     speeds = list(map(median, motion))
+    if args.bend:
+        print("Median descent around the bend in pixels per frame", speeds)
+        if min(speeds) <= 0 or speeds[-1] <= speeds[2]:
+            raise SystemExit("Expected continuous downhill flow and acceleration below the ledge")
+        return
     if args.steps:
         print("Median descent from crest to wake in pixels per frame", speeds)
         if min(speeds) <= 0 or any(abs(a - b) > 2 for a, b in zip(speeds, speeds[1:])):

@@ -4,6 +4,7 @@
 # dependencies = ["wgpu==0.33.0", "pillow"]
 # ///
 """Exercise Skyreach's WGSL on synthetic water and lava grids."""
+from array import array
 from math import isfinite
 from pathlib import Path
 import re
@@ -419,6 +420,149 @@ def check_currents():
     assert error < 0.09, "excessive frame rate dependence"
 
 
+def check_cascades():
+    """Rebuild the packed field, then sample it from a separate pass as in Compose."""
+    manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
+    size = next(r["buffer"] for r in manifest["resource"] if r["name"] == "surface_cells")
+    words = array("I", [0]) * (size // 4)
+
+    def put(x, y, z, word):
+        words[x + 8 + 72 * (y + 8 + 72 * (z + 8))] = word
+
+    # One feed over rock, then a left or right turn below the fall.
+    # Cover all rotations and both handednesses, with drops of 2–5 blocks.
+    water, covered, rock = 0x40000007, 0x40000, 0x80000
+    bends = []
+    for i, x in enumerate(range(6, 54, 6)):
+        dx, dz = [(1, 0), (0, 1), (-1, 0), (0, -1)][i % 4]
+        sx, sz = (-dz, dx) if i < 4 else (dz, -dx)
+        height = 2 + i % 4
+        bends.append((x, height, dx, dz, sx, sz))
+        put(x - dx, 20 + height, 12 - dz, water)
+        put(x - dx, 19 + height, 12 - dz, rock)
+        put(x, 20 + height, 12, water)
+        for y in range(20, 20 + height):
+            put(x, y, 12, covered)
+        put(x, 19, 12, rock)
+        put(x + sx, 20, 12 + sz, water | (height << 16))
+    # A one-block drop with a shallow wake.
+    put(6, 19, 5, water)
+    put(6, 18, 5, rock)
+    put(6, 19, 6, water | 0x18000)
+    put(6, 18, 6, covered)
+    put(6, 17, 6, rock)
+    put(6, 18, 7, water | 0x18000)
+    # A two-cell shelf between falls and a split at a blocked outlet.
+    put(7, 21, 19, water)
+    put(7, 20, 19, covered)
+    put(8, 20, 19, water | 0x12000)
+    put(9, 20, 19, water)
+    put(10, 20, 19, water)
+    put(10, 19, 19, covered)
+    for x in range(18, 21):
+        put(x, 20, 19, water | (0x18000 if x == 19 else 0x18800))
+        put(x, 19, 20, rock if x == 19 else water)
+    # A pool, three parallel treads, a free jet and a high waterfall.
+    for x in range(10, 13):
+        put(x, 20, 24, water)
+        put(x, 20, 30, water | 0x18800)
+        put(x, 19, 31, water)
+    for x, height in ((18, 3), (24, 8)):
+        put(x, 20 + height, 24, water)
+        for y in range(20, 20 + height):
+            put(x, y, 24, covered)
+    put(24, 28, 23, water)
+
+    # Look almost parallel to the upper rim. The mesh begins at z=40
+    # but the rounded surface can be many blocks farther along the ray.
+    for x in range(5, 42):
+        put(x, 34, 41, water)
+        put(x, 33, 41, rock)
+        if x not in (15, 16):
+            put(x, 34, 40, water)
+            put(x, 33, 40, covered)
+            put(x, 32, 40, covered)
+
+    local = (PACK / "local_lamps.wgsl").read_text()
+    common = local.split("fn bin_start")[0] + functions("local_lamps", "surface_index")
+    common += (PACK / "cascade_grid.wgsl").read_text()
+    collect = common + (PACK / "cascade_flow.wgsl").read_text() + """
+    const water_quality = 2u;
+    @group(0) @binding(0) var<storage, read_write> surface_cells: array<u32>;
+    @compute @workgroup_size(8, 4, 4)
+    fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+        collect_cascade(vec3<i32>(id), vec3<f32>(-24.0), 2.75);
+    }
+    """
+    grid = compute_with_buffers({0: words}, {0: (len(words), "I")}, collect, n=(7, 14, 14))[0]
+    samples = grid[-56**3:].cast("B").cast("b")
+
+    def sample(x, y, z):
+        start = 4 * (x + 56 * (y + 56 * z))
+        return samples[start:start + 4]
+
+    for x, height, dx, dz, sx, sz in bends:
+        _, ax, az, head = sample(x, 20 + height, 12)
+        _, bx, bz, foot = sample(x, 20, 12)
+        assert ax * dx + az * dz > 90 and bx * sx + bz * sz > 90, "turn lost its inlet or outlet"
+        assert -foot > head > 0, "missing acceleration or landing"
+    assert 0 < sample(6, 18, 7)[3] < sample(6, 18, 6)[3], "single step needs a slower wake, without a foam bar"
+    assert all(sample(x, 20, 19)[1] > 0 for x in (8, 9)), "flow ended on an intermediate shelf"
+    assert all(sample(x, 20, 19)[2] > 0 for x in (18, 20)), "fork mistaken for parallel treads"
+    assert sample(19, 20, 19)[3] == 0, "blocked outlet gained a current"
+    inactive = [(x, 20, z) for x in range(10, 13) for z in (24, 30, 31)]
+    inactive += [(x, y, 24) for x, top in ((18, 23), (24, 28)) for y in range(20, top + 1)]
+    assert not any(sample(*p)[3] for p in inactive), "pool, regular treads or isolated fall became a bend"
+
+    field = common + functions("post/cascade", "Stream", "stream_weights", "stream_derivative",
+                               "stream_at", "stream_tangent", "StreamHit", "stream_trace") + """
+    @group(0) @binding(0) var<storage, read> surface_cells: array<u32>;
+    @group(0) @binding(1) var<storage, read_write> result: array<vec4<f32>>;
+    """
+    probes = field + """
+    @compute @workgroup_size(64)
+    fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+        let i = id.x / 512u;
+        let h = f32(2u + i % 4u);
+        let p = vec3<f32>(6.5 + 6.0 * f32(i), 20.5 + h * f32(id.x % 512u) / 511.0, 12.5);
+        let angle = f32(id.x) * 2.4;
+        let r = vec3<f32>(cos(angle), 0.0, sin(angle));
+        let skin = stream_at(p + 0.45 * r);
+        let n = normalize(skin.field.xyz);
+        let v = stream_tangent(n, skin.motion.xy / max(0.12, length(skin.motion.xy)));
+        let seam = vec3<f32>(p.x, clamp(round(p.y), 21.0, 20.0 + h), p.z) + 0.45 * r;
+        let d = vec3<f32>(0.0, 0.0001, 0.0);
+        let jump = length(stream_at(seam + d).field - stream_at(seam - d).field);
+        result[id.x] = vec4<f32>(stream_at(p).field.w, jump, v.y, abs(dot(n, v)));
+    }
+    """
+    data = list(compute_with_buffers({0: grid}, {1: (4096 * 4, "f")}, probes, n=64)[1])
+    assert all(map(isfinite, data)) and min(data[::4]) > 0, "gap in a cascade"
+    assert max(data[1::4]) < 0.001, "discontinuous surface or normal at a step"
+    assert max(data[2::4]) < 1e-5 and min(data[2::4]) < -0.95, "uphill or stalled flow"
+    assert max(data[3::4]) < 1e-5, "foam left the surface"
+    print(f"{len(bends)} bends, 4096 samples, largest change across a seam {max(data[1::4]):.6f}")
+
+    grazing = field + """
+    @compute @workgroup_size(64)
+    fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+        let side = select(-1.0, 1.0, id.x >= 128u);
+        let eye = normalize(vec3<f32>(side, 0.0, -0.018 - f32(id.x % 128u) * 0.0004));
+        let p = vec3<f32>(22.0 + side * 13.0, 34.6, 40.0);
+        let start = stream_at(p);
+        let hit = stream_trace(p, eye, start, 20.0);
+        let blocked = stream_trace(p, eye, start, 0.95);
+        result[id.x] = vec4<f32>(-hit.offset, hit.peak, hit.sample.field.w, blocked.peak);
+    }
+    """
+    rays = list(compute_with_buffers({0: grid}, {1: (256 * 4, "f")}, grazing, n=4)[1])
+    assert all(map(isfinite, rays)), "non-finite grazing intersection"
+    assert min(rays[::4]) > 0.95 and 8.0 < max(rays[::4]) <= 20.0, "missing distant crest"
+    assert min(rays[1::4]) >= -0.003 and max(map(abs, rays[2::4])) < 0.01, "gap along a grazing ray"
+    assert max(rays[3::4]) < -0.043, "cascade drawn through foreground rock"
+    print(f"256 grazing rays with and without rock, farthest crossing {max(rays[::4]):.2f} blocks")
+
+
 def sample_fluids(shader, n):
     # Exercise the actual repeating fracture map at the phase and cell seams.
     device = get_default_device()
@@ -450,6 +594,7 @@ def sample_fluids(shader, n):
 
 def main():
     check_currents()
+    check_cascades()
     climate = (PACK / "climate.wgsl").read_text()
     turns = (PACK / "fall_field.wgsl").read_text()
     shader = "\n".join([

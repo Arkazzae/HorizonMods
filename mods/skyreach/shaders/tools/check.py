@@ -311,7 +311,10 @@ def check_fall_grid():
     assert pool_cells == 72**3, "the central surface map retains its 72-block side"
     assert "lamp_seen" in scan["writes"], "world emitters must reach the halo pass"
     side = int(re.search(r"const POOL_SIDE: u32 = (\d+)u", local)[1])
-    assert surfaces["buffer"] == 4 * (pool_cells + pools + pools * side**2), "the pools and their maps follow the scanned cells"
+    cascade = (PACK / "cascade_grid.wgsl").read_text()
+    cascade_width = int(re.search(r"const CASCADE_SIDE: i32 = (\d+)", cascade)[1])
+    assert surfaces["buffer"] == 4 * (pool_cells + pools + pools * side**2 + cascade_width**3), (
+        "the pools, direction maps and cascade samples follow the scanned cells")
     drawn = next(p for p in manifest["before_world"] if p["file"] == "lamps_visible.wgsl")
     width = 88
     assert drawn["dispatch"] == [width] * 3 and pools * side**2 <= 40**3
@@ -330,6 +333,9 @@ def check_fall_grid():
     assert sources["buffer"] == 4 * words and clear["dispatch"] == [words, 1, 1], "every collected word is cleared"
     flow = (PACK / "current_grid.wgsl").read_text()
     width = int(re.search(r"const FLOW_SIDE: i32 = (\d+)", flow)[1])
+    assert cascade_width == width and manifest["post_opaque"], "cascades need the current grid and opaque bed"
+    assert "surface_cells" in drawn["writes"] and "cascade_flow.wgsl" in drawn["files"]
+    assert manifest["before_world"].index(scan) < manifest["before_world"].index(drawn)
     currents = next(r for r in manifest["resource"] if r["name"] == "currents")
     assert currents["buffer"] == width**3 * (4 * 8 + 4) * 2, "water grids and arrival clocks must fit"
     assert currents["keep"] == "world" and min(drawn["dispatch"]) >= width
@@ -337,7 +343,7 @@ def check_fall_grid():
     assert "surface_cells" in scan["writes"] and "surface_cells" in manifest["material"]["reads"]
     stages = {p["file"]: i for i, p in enumerate(manifest["post"])}
     compose = manifest["post"][stages["post/compose.wgsl"]]
-    assert "surface_cells" in compose["reads"] and "post/rapids.wgsl" in compose["files"]
+    assert "surface_cells" in compose["reads"] and {"post/rapids.wgsl", "post/cascade.wgsl"} <= set(compose["files"])
     clear = stages["post/fall_clear.wgsl"]
     assert clear < stages["post/lamp_seen.wgsl"] < stages["post/lamp_spread.wgsl"] < stages["post/mist.wgsl"]
     x, y, z = manifest["post"][clear]["dispatch"]

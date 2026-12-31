@@ -719,7 +719,11 @@ above the pool, the landing and bank masks and foam
 transport at 30 and 120 FPS. It crosses a grid boundary, dries the pool,
 checks a stone divider for leaks and samples a full lava animation cycle
 with the pack's `basalt.png`. It also checks the distance a fold travels
-between successive steps of a lava cascade.
+between successive steps of a lava cascade. For short cascades it builds
+the packed field, checks a fork and an intermediate shelf, then probes
+the surface, normals and current through eight orientations of a bend.
+It also traces 256 grazing rays along a rounded rim from both sides,
+first with a clear view and then with a foreground rock.
 
 ```sh
 uv run mods/skyreach/shaders/tools/check_fluid_flow.py
@@ -813,6 +817,60 @@ each edge against a local straight line over 16 rows. Repeating teeth at the hei
 tread should fail even when the centre moves smoothly. Look for an extra
 bright patch one lane in from the left near the last tread, where water
 can also spill sideways. Only the outer edge should roll over.
+
+For irregular cascades, use a fresh disposable world in spectator mode.
+The generator prints a control script. Running the script places the
+ravines at X = 112 and X = 26, with sources at Y = 154. The game fills
+the channels. Use a warm biome or disable random ticks in the test world
+to prevent the sources from freezing. Select **Reflecting** or **Realistic**.
+
+```sh
+python3 mods/skyreach/shaders/tools/cascade_scene.py 815 | horizon-ctl script
+python3 mods/skyreach/shaders/tools/cascade_scene.py 419 --wide | horizon-ctl script
+```
+
+Wait for the water to reach both pools. Watch each arm of the fork
+round the stone and cross the flat shelf. Move the camera across the
+8-block grid boundary at X = 24. The outline should stay attached to
+the same rocks. Toggle **Foam** and check that the surface still bends.
+
+```sh
+horizon-ctl camera pose 22.3 150 73 199 11 --fov 67
+horizon-ctl command 'tp @s 112 148 72 180 19'
+horizon-ctl camera pose 114.7 149 76 162 12 --fov 61
+horizon-ctl export start bend --size 1280x720 --fps 30 --frames 75
+```
+
+After export, run `python3 mods/skyreach/shaders/tools/check_waterfall.py --bend exports/bend`.
+All eight patches should move downhill and the current should accelerate
+below the ledge. Other seeds vary the widths, bends and positions of
+rocks. Use the fixed probes only with seed 815.
+
+For a naturally generated cascade, use Overworld seed 24 in Horizon
+26.4.1. In spectator mode, visit the savanna and wait for the lower pool
+to fill. The ledges run diagonally across the current. Look for square
+patches of exposed ground, repeated white bars and a gap where the last
+step meets the pool. The grass under the shallows should remain visible.
+
+```sh
+horizon-ctl command 'tp @s 1440 144 71 125 15'
+horizon-ctl camera pose 1441.35 146.35 71.8 125 15 --fov 60
+horizon-ctl camera pose 1439.87 145.40 70.63 96.75 25.65 --fov 72
+```
+
+For a cave in the same world, wait for the waterfall to
+reach the floor after teleporting. Look up along its right edge while
+moving between these views. The rounded crests should overlap without
+diagonal slits through to the wall. The wall should stay visible outside
+the falling sheet, including between its upper edge and the ceiling.
+
+```sh
+horizon-ctl command 'tp @s 1273.9 37.27 -163.23 -1 -19.5'
+horizon-ctl camera pose 1271.6 39.4 -163.1 -13 -24 --fov 77
+horizon-ctl camera pose 1273.895 38.892 -163.227 -1.048 -19.5 --fov 77
+horizon-ctl camera pose 1274.7 39.15 -163.3 3 -18 --fov 77
+horizon-ctl camera pose 1275.4 39.7 -164 8 -17 --fov 77
+```
 
 For a vertical curtain ending on a shelf,
 the GPU test in `check_fluid_flow.py` varies the lowest sampled row over
