@@ -54,9 +54,12 @@ fn compute(input: ComputeInput) {
     let texel = input.cell.xy;
     if !input.in_bounds || any(texel >= size) { return; }
     var seen = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    // How far away the clouds here are, 0 where there are none. The temporal pass follows them by it.
+    var away = 0.0;
     let layer = climate[C_CLOUDS];
     if cloud_quality == 0u || climate[C_TOP].w <= 0.01 {
         textureStore(cloud_view, vec2<i32>(texel), seen);
+        textureStore(cloud_away, vec2<i32>(texel), vec4<f32>(away));
         return;
     }
     // Retain a complete sky behind the wall in case it opens this frame.
@@ -69,13 +72,14 @@ fn compute(input: ComputeInput) {
     let covered = history.x >= 8.0 && (visible & sky_tile(center)) == 0u;
     if covered && (texel.x / 8u + 2u * (texel.y / 8u) + frame.frame_index) % interval != 0u {
         textureStore(cloud_view, vec2<i32>(texel), textureLoad(cloud_view_previous, vec2<i32>(texel), 0));
+        textureStore(cloud_away, vec2<i32>(texel), textureLoad(cloud_away_previous, vec2<i32>(texel), 0));
         return;
     }
     // Every frame looks through another corner of the texel (Roberts' R2 sequence, 2018).
     let turn = f32(frame.frame_index % 64u);
     let corner = fract(vec2<f32>(0.7548777, 0.5698403) * turn);
     let direction = ray((vec2<f32>(texel) + corner) / vec2<f32>(size));
-    if direction.y > -0.2 || frame.camera_position.y > layer.x {
+    if direction.y > -0.2 || frame.camera_position.y > cloud_floor() {
         let dither = fract(hash21(vec2<f32>(texel)) + turn * 0.6180340);
         let steps = array<u32, 4>(0u, 20u, 34u, 56u)[cloud_quality];
         let now = clouds(frame.camera_position, direction, CLOUD_REACH, steps, dither);
@@ -94,17 +98,24 @@ fn compute(input: ComputeInput) {
         seen = vec4<f32>(seen.rgb + flash * climate[C_FLASH].w * (1.0 - seen.a), seen.a);
         seen = vec4<f32>(seen.rgb + sunbeams(direction, seen.a, dither), seen.a);
 
-        // Where was this piece of cloud a frame ago?
+        // The sky behind is smooth. What seems to move is the cloud, however thin it is.
+        if now.through < 0.95 { away = now.distance; }
+
+        // Where was this piece of cloud a frame ago? Close to the eye it is fog without shapes, and through a wisp of it one
+        // sees what is behind. Followed there, it would bring in bright flecks of clouds from another part of the sky.
         let straight = ray((vec2<f32>(texel) + 0.5) / vec2<f32>(size));
-        let before = frame.previous_view_projection * vec4<f32>(straight * now.distance + frame.camera_motion, 1.0);
+        let motion = frame.camera_motion * smoothstep(60.0, 160.0, now.distance);
+        let before = frame.previous_view_projection * vec4<f32>(straight * now.distance + motion, 1.0);
         let uv = before.xy / before.w * vec2<f32>(0.5, -0.5) + 0.5;
         if frame.reset_reasons == 0u && frame.delta_time > 0.0 && before.w > 0.0 && all(uv > vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0)) {
             var old = textureSampleLevel(cloud_view_previous, linear_sampler, uv, 0.0);
             // Lightning mustn't lag: the old picture gets as much more or less of it as there is now.
             old = vec4<f32>(max(old.rgb + flash * (climate[C_FLASH].w - climate[C_BOLT].w) * (1.0 - old.a), vec3<f32>(0.0)), old.a);
             // One distance can't be right for all of a ray. The more the clouds shift against each other, the less of the old
-            // picture is kept, or edges would trail behind in fast flight.
-            let shift = length(frame.camera_motion) / now.distance * frame.projection[1].y * f32(size.y) * 0.5;
+            // picture is kept, or edges would trail behind in fast flight. What was there may have been closer and gone by now.
+            let last = textureLoad(cloud_away_previous, vec2<i32>(uv * vec2<f32>(size)), 0).r;
+            let closest = select(now.distance, min(now.distance, last), last > 0.0);
+            let shift = length(frame.camera_motion) / closest * frame.projection[1].y * f32(size.y) * 0.5;
             let elapsed = frame.delta_time * select(1.0, f32(interval), covered);
             let fresh = mix(clamp(1.0 - exp2(-elapsed / 0.11), 0.045, 0.20), 0.60, saturate(shift / 2.5));
             // Average the first few samples equally after a turn so
@@ -113,4 +124,5 @@ fn compute(input: ComputeInput) {
         }
     }
     textureStore(cloud_view, vec2<i32>(texel), seen);
+    textureStore(cloud_away, vec2<i32>(texel), vec4<f32>(away));
 }

@@ -341,7 +341,16 @@ fn compute(input: ComputeInput) {
     // ---- Clouds: every day has its own weather, and a snowfall closes the sky ----
     let today = hash21(vec2<f32>(f32(frame.day_count), 3.0));
     let tomorrow = hash21(vec2<f32>(f32(frame.day_count + 1u), 3.0));
-    let fair = mix(0.26, 0.46, mix(today, tomorrow, smoothstep(0.55, 1.0, frame.day_time))) * (1.0 - 0.5 * h.dust);
+    let calendar = mix(0.26, 0.46, mix(today, tomorrow, smoothstep(0.55, 1.0, frame.day_time)));
+    // A night in bed and `time set` move the calendar at once. The clouds take their minute to follow, or all would swell.
+    let was = climate[C_FAIR];
+    let usual = mix(was.x, calendar, select(ease(24.0), 1.0, was.z <= 0.0));
+    // Two minutes from the last drop to a dry sky. A storm is gone long before.
+    let rained = max(saturate((local.x + local.y) * 5.0), was.y - frame.delta_time / 120.0);
+    // The mod is a few frames late in a new world. Don't let the sky of the calendar melt into the dry one before the eyes.
+    let late = was.z < 3.0 && mapped != (climate[C_CLOUD_FROM].w > 0.5);
+    climate[C_FAIR] = vec4<f32>(usual, max(rained, 0.0), min(was.z + max(frame.delta_time, 0.001), 60.0), select(0.0, 1.0, late));
+    let fair = select(usual * (1.0 - 0.5 * h.dust), DRY_COVER, mapped);
     let foot: f32 = 192.0;
     let cover = mix(fair * cloud_amount, 1.36, smoothstep(0.0, 0.8, h.clouds));
     if mapped {

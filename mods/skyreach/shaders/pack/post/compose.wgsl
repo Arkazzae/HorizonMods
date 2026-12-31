@@ -5,10 +5,11 @@ override bloom: bool = true;
 override nooks: bool = true;
 
 // The mist is half the size of the picture. Take the neighbours that lie at the same distance, or it bleeds over edges.
-// Four by four of them, so that the noise of its few steps averages out. The shade of the nooks comes the same way.
-struct Air { mist: vec4<f32>, nook: f32 }
+// Four by four of them, so that the noise of its few steps averages out. The shade of the nooks and the clouds in front of
+// the land come the same way.
+struct Air { mist: vec4<f32>, nook: f32, veil: vec4<f32> }
 
-fn air_at(uv: vec2<f32>, depth: f32) -> Air {
+fn air_at(uv: vec2<f32>, depth: f32, veiled: bool) -> Air {
     let size = ceil(frame.resolution * 0.5);
     let base = uv * size - 0.5;
     let corner = floor(base);
@@ -16,6 +17,7 @@ fn air_at(uv: vec2<f32>, depth: f32) -> Air {
     let here = 1.0 / max(depth, 1e-5);
     var sum = vec4<f32>(0.0);
     var nook = 0.0;
+    var over = vec4<f32>(0.0);
     var weights = 0.0;
     for (var i = 0; i < 16; i += 1) {
         let o = vec2<f32>(f32(i & 3), f32(i >> 2u)) - 1.0;
@@ -25,31 +27,23 @@ fn air_at(uv: vec2<f32>, depth: f32) -> Air {
         let weight = share / (0.02 + abs(there - here) / here) + 1e-5;
         if mist_quality > 0u { sum += textureSampleLevel(mist, linear_sampler, at, 0.0) * weight; }
         if nooks { nook += textureSampleLevel(nook_shade, linear_sampler, at, 0.0).r * weight; }
+        if veiled { over += textureSampleLevel(veil, linear_sampler, at, 0.0) * weight; }
         weights += weight;
     }
-    return Air(sum / weights, nook / weights);
+    return Air(sum / weights, nook / weights, over / weights);
 }
 
 fn post(input: PostInput) -> vec4<f32> {
     var color = rapid_surface(input, input.color.rgb);
     let seen = mirror(input.uv, input.depth, input.pixel);
     color = mix(color, seen.rgb, seen.a);
-    // March only to the nearest visible surface. Sky pixels and the
-    // foreground precipitation drawn after composition need no second pass.
-    if input.depth > 0.0 && climate[C_TOP].w > 0.0 && cloud_quality > 0u {
-        let uv = input.uv - frame.jitter * vec2<f32>(0.5, -0.5);
-        let point = view_position(uv, input.depth);
-        if among_clouds(point) {
-            let over = clouds_before(point, input.pixel);
-            color = color * over.a + over.rgb;
-        } else if frame.camera_position.y > climate[C_CLOUDS].x - HANGS {
-            // Looking down from the cloud layer, the whole column is in view.
-            let over = textureSampleLevel(cloud_view, linear_sampler, input.uv, 0.0);
-            color = color * over.a + over.rgb;
-        }
-    }
+    let veiled = input.depth > 0.0 && climate[C_TOP].w > 0.0 && cloud_quality > 0u
+        && (frame.camera_position.y > climate[C_CLOUDS].x - HANGS
+            || among_clouds(view_position(input.uv - frame.jitter * vec2<f32>(0.5, -0.5), input.depth)));
+    var air: Air;
+    if mist_quality > 0u || nooks || veiled { air = air_at(input.uv, input.depth, veiled); }
+    if veiled { color = color * air.veil.a + air.veil.rgb; }
     if mist_quality > 0u || nooks {
-        let air = air_at(input.uv, input.depth);
         if nooks && input.depth > 0.0 {
             // What the sun or a lamp shines on straight needs little of it, and what fog hides needs none.
             let bright = luma(color) * climate[C_AMBIENT].w;

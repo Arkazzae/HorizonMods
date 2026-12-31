@@ -62,6 +62,8 @@ const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
 const SKYREACH_OPTIONAL_SPRAY: u64 = 0x724c9e06d987b958;
 const SKYREACH_SEA_MIST: u64 = 0xa72002f1eff29db8;
 const SKYREACH_ROOM_MIST: u64 = 0x65ffe3defb0c2674;
+// Clouds in front of the land come through the taps of the mist.
+const SKYREACH_VEILED_AIR: u64 = 0x26548a5474d08738;
 
 pub(crate) fn specialize(
     id: &str,
@@ -192,7 +194,12 @@ pub(crate) fn specialize(
     }
     if enabled {
         if id == "skyreach" && weather_group == Some([8, 8, 1]) {
-            for rev in [0xd9af866b587a56a5, 0xf02cfa2579d27071, 0x93c99dd0d6d15d23] {
+            for rev in [
+                0xd9af866b587a56a5,
+                0xf02cfa2579d27071,
+                0x93c99dd0d6d15d23,
+                0x65485b47e16ceda9,
+            ] {
                 if edit(files, "weather_map.wgsl", rev, weather_map) == 1 {
                     count += 1;
                     break;
@@ -200,7 +207,12 @@ pub(crate) fn specialize(
             }
         }
         if id == "skyreach" {
-            for rev in [0x41b902a34a0c16a0, 0xc2a492736e726c34, 0x275acb1c9d0e9973] {
+            for rev in [
+                0x41b902a34a0c16a0,
+                0xc2a492736e726c34,
+                0x275acb1c9d0e9973,
+                0x3c4fd9587ec96e03,
+            ] {
                 if edit(files, "post/steady.wgsl", rev, history) == 1 {
                     count += 1;
                     break;
@@ -234,6 +246,11 @@ pub(crate) fn specialize(
             .unwrap_or(mist);
         count += edit(files, "post/mist.wgsl", mist_revision, fog);
         count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
+        let composition = if source(files, "post/compose.wgsl", SKYREACH_VEILED_AIR).is_some() {
+            SKYREACH_VEILED_AIR
+        } else {
+            composition
+        };
         count += edit(files, "post/compose.wgsl", composition, compose);
         for (dome, shade) in [
             (0xda44d4a9ab2e056, 0xf96ec3df4f0baa93),
@@ -416,11 +433,18 @@ fn unroll(before: &str, tap: &str, after: &str) -> Option<String> {
     let tap = once(&tap, "sum +=", "*sum +=")?;
     let tap = once(&tap, "nook +=", "*nook +=")?;
     let tap = once(&tap, "weights +=", "*weights +=")?;
+    // Later revisions gather the clouds in front of the land as well.
+    let (gather, pass) = if tap.contains("over +=") {
+        (", veiled: bool, over: ptr<function, vec4<f32>>", ", veiled, &over")
+    } else {
+        ("", "")
+    };
+    let tap = tap.replace("over +=", "*over +=");
     let (header, air) = before.split_once("fn air_at(")?;
     let mut result = format!(
         "{header}fn pulse_air_tap(
     x: f32, y: f32, corner: vec2<f32>, f: vec2<f32>, here: f32, size: vec2<f32>, depth: f32,
-    sum: ptr<function, vec4<f32>>, nook: ptr<function, f32>, weights: ptr<function, f32>
+    sum: ptr<function, vec4<f32>>, nook: ptr<function, f32>, weights: ptr<function, f32>{gather}
 ) {{
         let o = vec2<f32>(x, y);
 {tap}}}
@@ -431,7 +455,7 @@ fn air_at({air}"
         for x in -1..=2 {
             writeln!(
                 result,
-                "    pulse_air_tap({x}.0, {y}.0, corner, f, here, size, depth, &sum, &nook, &weights);"
+                "    pulse_air_tap({x}.0, {y}.0, corner, f, here, size, depth, &sum, &nook, &weights{pass});"
             ).ok()?;
         }
     }

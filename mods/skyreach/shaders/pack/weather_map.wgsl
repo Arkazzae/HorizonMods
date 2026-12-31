@@ -28,15 +28,19 @@ fn spline(f: f32) -> vec4<f32> {
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     let texel = vec2<i32>(input.cell.xy);
-    // The weather everywhere, when nobody tells more.
-    var wanted = vec4<f32>(climate[C_CLOUDS].z, mix(98.0, 92.0, climate[C_WEATHER].x), 0.0, 1.45);
+    // The weather everywhere, when nobody tells more. A map takes three seconds to arrive, and all of it is lost when the
+    // camera jumps. On a dry day it will say what is written here, so no cloud changes when it comes.
+    let mapped = climate[C_CLOUD_FROM].w > 0.5;
+    let lately = smoothstep(0.0, 0.5, climate[C_FAIR].y);
+    let dry = select(98.0, DRY_TOPS, mapped);
+    var wanted = vec4<f32>(climate[C_CLOUDS].z, mix(mix(dry, 98.0, lately), 92.0, climate[C_WEATHER].x), 0.0, select(1.45, 1.43, mapped));
     let at = (vec2<f32>(texel) + 0.5) / MAP * f32(CELLS) - 0.5;
     let low = vec2<i32>(floor(at));
     let x = spline(fract(at.x));
     let y = spline(fract(at.y));
     var sum = vec4<f32>(0.0);
     var weight = 0.0;
-    if climate[C_CLOUD_FROM].w > 0.5 {
+    if mapped {
         for (var i = 0; i < 16; i += 1) {
             let o = vec2<i32>(i & 3, i >> 2u);
             let tap = cell_at(low + o - 1) * x[o.x] * y[o.y];
@@ -45,8 +49,10 @@ fn compute(input: ComputeInput) {
         }
     }
     if weight > 0.01 {
-        let cell = sum / weight;
-        let cover = (mix(0.14, 0.98, cell.r) + (local_weather().x + local_weather().y) * 0.38) * cloud_amount;
+        // The client fills new air with patches of cloud. Without rain they dry up within twenty seconds, and whoever has just
+        // arrived would watch all of them dissolve.
+        let cell = mix(vec4<f32>(0.0, 0.01, 0.0, 1.43), sum / weight, vec4<f32>(lately, lately, 1.0, lately));
+        let cover = (mix(DRY_COVER, 0.98, cell.r) + (local_weather().x + local_weather().y) * 0.38) * cloud_amount;
         wanted = mix(wanted, vec4<f32>(cover, mix(62.0, 165.0, cell.g), cell.b, cell.w), saturate(weight));
     }
 
@@ -62,7 +68,7 @@ fn compute(input: ComputeInput) {
     // What was here a moment ago stands a little further down the wind now.
     let old_uv = (vec2<f32>(texel) + 0.5) / MAP - climate[C_CLOUD_FROM].w * vec2<f32>(4.0, 2.0) * frame.delta_time / 4096.0;
     let old = textureSampleLevel(weather_map_previous, noise_sampler, old_uv, 0.0);
-    let k = select(1.0 - exp2(-frame.delta_time / 1.2), 1.0, old.w < 0.5 || frame.delta_time <= 0.0);
+    let k = select(1.0 - exp2(-frame.delta_time / 1.2), 1.0, old.w < 0.5 || frame.delta_time <= 0.0 || climate[C_FAIR].w > 0.5);
     let next = mix(old, wanted, k);
     // Include fading storms. Leave room for half-float storage and filtering
     // below the 0.02 threshold in falling().

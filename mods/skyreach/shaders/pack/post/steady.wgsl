@@ -6,6 +6,8 @@
 // doesn't keep the mob's colours, and for how many frames it has been gathering, so that a new place settles quickly.
 // Both fit into the whole numbers a half float holds exactly: 512 steps of distance, 8 of age.
 
+override cloud_quality: u32 = 2u;
+
 const SKY_AWAY: f32 = 30000.0;
 const OLDEST: f32 = 7.0;
 
@@ -47,6 +49,18 @@ fn remembered(uv: vec2<f32>) -> vec3<f32> {
     return max(sum / weight, vec3<f32>(0.0));
 }
 
+// Clouds leave no depth, yet whoever flies below them sees them slide past. The nearest one around a place in the sky.
+fn cloud_near(uv: vec2<f32>) -> f32 {
+    let last = vec2<i32>(textureDimensions(cloud_away)) - 1;
+    let corner = vec2<i32>(floor(uv * vec2<f32>(last + 1) - 0.5));
+    var near = SKY_AWAY;
+    for (var i = 0; i < 4; i += 1) {
+        let away = textureLoad(cloud_away, clamp(corner + vec2<i32>(i & 1, i >> 1u), vec2<i32>(0), last), 0).r;
+        if away > 0.0 { near = min(near, away); }
+    }
+    return near;
+}
+
 fn post(input: PostInput) -> vec4<f32> {
     let now = squeezed(input.color.rgb);
     let distance_now = away(input.uv, textureLoad(scene_depth, vec2<i32>(input.pixel), 0));
@@ -58,6 +72,7 @@ fn post(input: PostInput) -> vec4<f32> {
     let last = vec2<i32>(frame.resolution) - 1;
     var sum = vec3<f32>(0.0);
     var squares = vec3<f32>(0.0);
+    var soft = vec3<f32>(0.0);
     var dx = vec3<f32>(0.0);
     var dy = vec3<f32>(0.0);
     var nearest = 0.0;
@@ -69,6 +84,7 @@ fn post(input: PostInput) -> vec4<f32> {
         let c = squeezed(textureLoad(previous, q, 0).rgb);
         sum += c;
         squares += c * c;
+        soft += c * f32((2 - abs(o.x)) * (2 - abs(o.y))) / 16.0;
         dx += f32(o.x) * c;
         dy += f32(o.y) * c;
         let depth = textureLoad(scene_depth, q, 0);
@@ -82,14 +98,19 @@ fn post(input: PostInput) -> vec4<f32> {
     let uv = input.uv + vec2<f32>(at) / frame.resolution;
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) - frame.jitter;
     let eye = frame.projection_inverse * vec4<f32>(ndc, max(nearest, 1e-6), 1.0);
-    let position = (frame.view_inverse * vec4<f32>(eye.xyz / eye.w, 0.0)).xyz;
+    var position = (frame.view_inverse * vec4<f32>(eye.xyz / eye.w, 0.0)).xyz;
+    var motion = frame.camera_motion;
+    if nearest <= 0.0 {
+        let cloud = cloud_near(uv);
+        position = normalize(position) * cloud;
+        if cloud >= SKY_AWAY { motion = vec3<f32>(0.0); }
+    }
     // Reject texture edges too. In a 3 by 3 patch the sum of squared
     // offsets is six per axis. A straight step explains 75% of the
     // local variance, a single bright sample at most 37.5%.
     let variance = dot(spread, spread);
     let trend = (dot(dx, dx) + dot(dy, dy)) / max(54.0 * variance, 1e-8);
     let flatness = smoothstep(0.96, 0.995, farthest / max(nearest, 1e-7)) * (1.0 - smoothstep(0.40, 0.70, trend));
-    let motion = select(frame.camera_motion, vec3<f32>(0.0), nearest <= 0.0);
     let before = frame.previous_view_projection * vec4<f32>(position + motion, 1.0);
     let here = frame.projection * frame.view * vec4<f32>(position, 1.0);
     let moved = (before.xy / before.w - here.xy / here.w) * vec2<f32>(0.5, -0.5);
@@ -117,7 +138,19 @@ fn post(input: PostInput) -> vec4<f32> {
         return vec4<f32>(stretched(mix(now, mean, 0.5)), kept_as(distance_now, 0.0));
     }
 
-    let old = squeezed(remembered(old_uv));
+    var old = squeezed(remembered(old_uv));
+    // Whoever climbs into a cloud sees the fog in front of the land thicken, and all of it gets lighter at once. The old
+    // colours would be held at the rim of the spread and draw dark lines around every shape: they get lighter as well.
+    let fog = 1.0 - textureSampleLevel(veil, linear_sampler, input.uv, 0.0).a;
+    if cloud_quality > 0u && fog > 0.0 {
+        var around = vec3<f32>(0.0);
+        for (var i = 0; i < 4; i += 1) {
+            let corner = vec2<f32>(f32(i % 2) - 0.5, f32(i / 2) - 0.5) / frame.resolution;
+            around += squeezed(textureSampleLevel(steady_previous, linear_sampler, old_uv + corner, 0.0).rgb) * 0.25;
+        }
+        let lighter = soft - around;
+        old += lighter * smoothstep(0.5, 1.0, length(lighter) / (length(spread) + 0.03)) * saturate(fog * 60.0);
+    }
     let speed = length(moved * frame.resolution);
     // When a coarse cell resolves into individual blocks, a uniform patch
     // can change tint all at once. Allow a short transition on the same

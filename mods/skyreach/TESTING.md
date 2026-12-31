@@ -570,6 +570,33 @@ At the coast look for the same formations in the reflection. Repeat
 with Weatherfront off and with **Clouds** off. Restore **Clouds** and
 turn **Extra cloud formations** off to get the classic sky back.
 
+### Clouds that keep their shape
+
+In clear weather, with Weatherfront on, face a bank of clouds near the
+horizon and keep the camera still. Start a held 300-frame export at
+60 FPS. The clouds should have their final shape in the first frame. By
+the last one they may have drifted, but must not have shrunk or grown.
+Repeat ten seconds after a teleport of 1000 blocks, while the simulation
+settles there. Then fly under the clouds at 300 blocks a second. Heaps
+should slide past without changing their outline.
+
+Turn **Weather** off in Weatherfront's settings and run `time add 1d` a
+few times, as after a night in bed. The light may jump, the clouds should
+take a minute to follow. Look at a mountain that stands among the clouds:
+no grain should lie over the rock behind them, whether the camera moves
+or not. Last, run `weather thunder` and `weather clear`. Dark clouds
+should gather within ten seconds and break up within twenty.
+
+Then find a large cloud over a valley and run `tick freeze` with the
+camera at y 150 below it. Rise straight up to y 420 in a held 60 FPS
+export while looking at the land, once in 540 frames and once in 90.
+Stop at y 170, 190, 200, 220 and 260 for a second each. Clouds should
+turn into soft fog and back. Moving and settled pictures of one height
+should look alike: no white specks over mist, lake or open sky, no dark
+lines around blocks while the fog thickens, and no step across the land
+at the height of the cloud base. From above, clouds should still lie in
+front of the land. Repeat where no cloud is near the camera.
+
 ### Light under passing clouds
 
 On seed 24, move the player to `-306 107 -452` in spectator mode.

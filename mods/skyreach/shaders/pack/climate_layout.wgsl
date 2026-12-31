@@ -3,6 +3,9 @@
 
 // How far billows hang below the foot of the clouds at most.
 const HANGS: f32 = 24.0;
+// The sky that Weatherfront's air comes to rest in when it doesn't rain: cover, and how high clouds grow.
+const DRY_COVER: f32 = 0.14;
+const DRY_TOPS: f32 = 63.0;
 
 const C_FOG: u32 = 0u;         // local fog colour, density
 const C_TOP: u32 = 1u;         // colour of the sky overhead, how open the sky is (0 deep underground)
@@ -59,6 +62,7 @@ const C_NEST_FROM: u32 = 51u;  // corner of the last search for them, how much t
 const C_CRYSTALS: u32 = 52u;   // how much this is the Crystal Caves, eased; free
 const C_PRISM: u32 = 53u;      // the nearest sun prism, seen from the camera, how much of a rainbow it throws (0 most of the day)
 const C_PRISM_MAP: u32 = 54u;  // which prism prism_map.wgsl shows (0 none), whether all of it has to be drawn now, free
+const C_FAIR: u32 = 55u;       // cover on a dry day (follows the calendar slowly), how lately it rained (1 to 0), seconds since the sky was new, whether it starts again now
 const C_FULGURITE: u32 = 56u;  // where the camera last had fulgurite around it, whether that is still close enough to see any
 const C_SHAFT_DAY: u32 = 57u;  // colour and strength of daylight through fulgurite
 const C_WATER_DUSK: u32 = 58u; // direction and strength of the last glint on water

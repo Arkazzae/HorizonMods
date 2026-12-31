@@ -1,0 +1,16 @@
+// The clouds between the camera and the land behind them, half the size of the picture. A ray meets the rim of a cloud
+// now a little earlier, now a little later. One ray for every pixel left that as grain on the mountains: compose takes the
+// mean of the rays around a pixel that end at the same distance, as it does with mist.
+
+fn post(input: PostInput) -> vec4<f32> {
+    // Sky pixels have their clouds from cloud_view, and precipitation comes later.
+    if input.depth <= 0.0 || climate[C_TOP].w <= 0.0 { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+    let point = view_position(input.uv - frame.jitter * vec2<f32>(0.5, -0.5), input.depth);
+    if !among_clouds(point) {
+        if frame.camera_position.y <= climate[C_CLOUDS].x - HANGS { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+        // Looking down out of the clouds, all of them end before this land does. The whole column is in cloud_view already,
+        // and far smoother there.
+        return textureSampleLevel(cloud_view, linear_sampler, input.uv, 0.0);
+    }
+    return clouds_before(point, input.pixel);
+}

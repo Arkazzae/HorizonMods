@@ -347,7 +347,13 @@ fn clouds(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dithe
         let stride = min(fine * select(1.6, 1.0, seen.through > 0.6) * uneven, far - t);
         let body = cloud_body(inside, y);
         if t >= next_look {
-            depth = toward_light(p, light_from, light_steps, turn);
+            depth = toward_light(p, light_from, light_steps, mix(0.25, turn, saturate(t / CLOUD_NEAR.y)));
+            if t < CLOUD_EVEN {
+                // This one look lights all of the fog around the eye. A place left to chance would show as grain, so take the
+                // mean of two fixed ones.
+                let other = toward_light(p, light_from, light_steps, mix(0.75, turn, saturate(t / CLOUD_NEAR.y)));
+                depth = -log(0.5 * (exp(-depth) + exp(-other)));
+            }
             next_look = t + CLOUD_EVEN * (1.0 - saturate(t / CLOUD_NEAR.y));
         }
         let direct = dot(vec3<f32>(0.62 * exp(-depth), 0.30 * exp(-depth * 0.36), 0.14 * exp(-depth * 0.11)), phase);

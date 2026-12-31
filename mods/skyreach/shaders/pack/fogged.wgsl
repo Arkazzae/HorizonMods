@@ -1,4 +1,4 @@
-// Air between the camera and a surface. Foreground clouds use the final depth in compose.wgsl.
+// Air between the camera and a surface. Clouds in front of the land use the final depth in post/veil.wgsl.
 override cloud_quality: u32 = 2u;
 
 fn fogged(lit: vec3<f32>, position: vec3<f32>) -> vec3<f32> {

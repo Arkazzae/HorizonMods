@@ -42,6 +42,13 @@ format = "rgba16float"
 scale = 0.5
 keep = "view"
 
+# How far away the clouds in it are.
+[[resource]]
+name = "cloud_away"
+format = "r32float"
+scale = 0.5
+keep = "view"
+
 # The weather over the whole map, and the shadows of the clouds around the camera.
 [[resource]]
 name = "weather_map"
@@ -88,8 +95,8 @@ file = "cloud_view.wgsl"
 files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "dome.wgsl"]
 dispatch = "pixels"
 workgroup = [8, 8, 1]
-reads = ["climate", "weather_map", "cloud_view_previous", "showers", "sky_dome"]
-writes = ["cloud_view"]
+reads = ["climate", "weather_map", "cloud_view_previous", "cloud_away_previous", "showers", "sky_dome"]
+writes = ["cloud_view", "cloud_away"]
 
 # What the light of a sun prism meets, for its rainbow at noon.
 [[resource]]
@@ -487,10 +494,19 @@ option = "nooks"
 reads = ["climate"]
 
 [[post]]
+file = "post/veil.wgsl"
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl"]
+name = "Clouds over land"
+output = "veil"
+scale = 0.5
+option = "cloud_quality"
+reads = ["climate", "weather_map", "cloud_view", "showers"]
+
+[[post]]
 file = "post/compose.wgsl"
 files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "bolt.wgsl", "post/blur.wgsl", "rays_mirror.wgsl", "post/mirror.wgsl", "local_lamps.wgsl", "surface_grid.wgsl", "cascade_grid.wgsl", "post/cascade.wgsl", "post/rapids.wgsl"]
 name = "Compose"
-reads = ["climate", "weather_map", "cloud_view", "showers", "surface_cells"]
+reads = ["climate", "weather_map", "showers", "surface_cells"]
 
 [[resource]]
 name = "steady"
@@ -505,7 +521,7 @@ name = "Temporal smoothing"
 output = "steady"
 option = "temporal"
 files = ["post/shadow_sample.wgsl"]
-reads = ["steady_previous"]
+reads = ["steady_previous", "cloud_away"]
 
 [[post]]
 file = "post/sharpen.wgsl"
