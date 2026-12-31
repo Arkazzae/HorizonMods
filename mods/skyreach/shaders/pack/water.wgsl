@@ -467,21 +467,29 @@ fn water(input: MaterialInput) -> vec4<f32> {
         } else {
             reflected = mirrored_air(straight, input.light, near);
         }
+        // Rays into the picture leave a rough surface in all directions it allows. The noise is smoothed over time.
+        let turn = grain * 6.2831853;
+        let spread = vec3<f32>(cos(turn), 0.0, sin(turn)) * tilt * 0.8 * fract(grain * 7.13);
+        var way = reflect(-view, normalize(shown + spread));
+        var known = 1.0;
         if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(p.y - frame.water_plane) < 0.7 {
             // A crest that leans towards the eye lifts the mirrored ray. One that leans aside turns it only as much as the
             // view points down, so far away the picture is drawn out upwards and not torn sideways.
-            let lean = vec2<f32>(dot(ripple.slope, vec2<f32>(ahead.y, -ahead.x)) * view.y, dot(ripple.slope, ahead));
-            let seen = textureSampleLevel(reflection, reflection_sampler, input.screen + lean * 0.12 / (1.0 + distance * 0.05), 0.0);
+            let lean = vec2<f32>(dot(ripple.slope, vec2<f32>(ahead.y, -ahead.x)) * view.y, dot(ripple.slope, ahead)) * 2.4 / (20.0 + distance);
+            let seen = textureSampleLevel(reflection, reflection_sampler, input.screen + lean, 0.0);
             // The game draws this picture itself. Land at the end of its fog is a flat shape in vanilla's fog colour,
             // orange at dawn and dusk. Leave our own sky there: it is what the land fades into above the water.
             let fog = sqrt(frame.fog_color);
             let clear = length(sqrt(seen.rgb) - fog) / length(fog);
             reflected = mix(reflected, seen.rgb, seen.a * smoothstep(0.03, 0.70 - 0.60 * fog.b, clear));
-        } else if water_quality > 1u && share > 0.015 {
-            // Rays into the picture leave a rough surface in all directions it allows. The noise is smoothed over time.
-            let turn = grain * 6.2831853;
-            let spread = vec3<f32>(cos(turn), 0.0, sin(turn)) * tilt * 0.8 * fract(grain * 7.13);
-            var way = reflect(-view, normalize(shown + spread));
+            // It has only the game's own light. What the screen shows too comes from there along the same ray, so snow
+            // and white walls keep the glow of the evening. The mirror adds what stands outside the screen.
+            way = vec3<f32>(-view.x, view.y + 1.2 * lean.y, -view.z);
+            // A ray over the picture can slip under a branch and take it for a wall. Where the mirror sees the sky there
+            // is nothing to find.
+            known = seen.a;
+        }
+        if water_quality > 1u && share > 0.015 {
             way.y = max(way.y, 0.01);
             way = normalize(way);
             let seen = on_screen(input.position, way, mix(0.5, fract(grain * 3.7), smoothstep(0.01, 0.06, tilt)));
@@ -493,7 +501,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
                 let beyond = ray_mirror(above, way, input.screen, share * (1.0 - seen.share));
                 reflected = mix(reflected, beyond.color, beyond.share * near_enough);
             }
-            reflected = mix(reflected, seen.color, seen.share);
+            reflected = mix(reflected, seen.color, seen.share * known);
         }
     }
     let diffuse = body + near * 0.10;

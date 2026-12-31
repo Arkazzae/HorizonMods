@@ -775,7 +775,11 @@ Turn on **Water mirror** and look across open water at the sunrise, at
 times 23330 and 23560, with hills at the end of the render distance.
 The water should mirror the pale sky and its clouds, darker but in the
 same hue. Check for flat orange patches with the outline of a hill. At
-noon snowy peaks should keep their reflection.
+noon snowy peaks should keep their reflection. Place columns of white
+concrete, quartz and snow by the shore. At time 12500 look at them with the
+sun behind you. Above the water they are cream-coloured and the reflection
+should be too, only darker, from the foot to the top of each column. With
+ray tracing the same holds for what stands above the edge of the screen.
 
 In a disposable world on seed 24, use clear weather and a raised pool
 with a pale bed, dark stripes and a post crossing the surface.
