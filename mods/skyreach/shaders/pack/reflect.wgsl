@@ -2,13 +2,17 @@
 
 override water_quality: u32 = 2u;
 
-fn view_depth(position: vec3<f32>) -> f32 {
-    return -(frame.view * vec4<f32>(position, 1.0)).z;
+// Water and reflections share the opaque buffer. Keep its jitter even
+// during the fine search so a thin post stays in the same pixel.
+fn screen_uv(clip: vec4<f32>) -> vec2<f32> {
+    return (clip.xy / max(clip.w, 0.01) + frame.jitter) * vec2<f32>(0.5, -0.5) + 0.5;
 }
 
-fn depth_to_distance(depth: f32) -> f32 {
+// Compare clip w on both sides, including the camera translation from view bob.
+fn scene_depth(uv: vec2<f32>) -> f32 {
+    let depth = textureLoad(opaque_depth, vec2<i32>(uv * frame.resolution), 0);
     let p = frame.projection_inverse * vec4<f32>(0.0, 0.0, max(depth, 1e-6), 1.0);
-    return -p.z / p.w;
+    return 1.0 / p.w;
 }
 
 fn fresnel(view_up: f32, straight_on: f32) -> f32 {
@@ -62,7 +66,9 @@ struct Seen { color: vec3<f32>, share: f32 }
 // Follows a mirrored ray over the picture until it passes behind something. Cheap, but it only knows what is on the
 // screen, so the result fades out towards the edges. Screen-space reflections, as in every engine since about 2011.
 fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
-    let clip_from_world = frame.projection * frame.view;
+    let project = frame.projection * frame.view;
+    let origin = project * vec4<f32>(position, 1.0);
+    let ray = project * vec4<f32>(direction, 0.0);
     var steps = select(20u, 34u, water_quality > 2u);
     // What longer strides miss, a ray of ray_mirror.wgsl finds.
     if rays_mirror() { steps = 14u; }
@@ -71,11 +77,10 @@ fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
     for (var i = 0u; i < steps; i += 1u) {
         let k = (f32(i) + 0.4 + dither * 0.6) / f32(steps);
         let t = 0.12 + 150.0 * k * k * k * k + 9.0 * k * k + 1.0 * k;
-        let clip = clip_from_world * vec4<f32>(position + direction * t, 1.0);
-        if clip.w <= 0.05 { break; }
-        let uv = (clip.xy / clip.w + frame.jitter) * vec2<f32>(0.5, -0.5) + 0.5;
-        if any(uv <= vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0)) { break; }
-        let behind = clip.w - depth_to_distance(textureLoad(opaque_depth, vec2<i32>(uv * frame.resolution), 0));
+        let point = origin + ray * t;
+        let uv = screen_uv(point);
+        if point.w <= 0.05 || any(abs(uv - 0.5) >= vec2<f32>(0.5)) { break; }
+        let behind = point.w - scene_depth(uv);
         // Things have some thickness, but not without end: a ray may pass behind a post and go on.
         if behind > 0.0 && behind < 0.6 + (t - near) * 1.4 {
             hit = t;
@@ -87,12 +92,10 @@ fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
     var far = hit;
     for (var i = 0u; i < 6u; i += 1u) {
         let middle = (near + far) * 0.5;
-        let clip = clip_from_world * vec4<f32>(position + direction * middle, 1.0);
-        let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
-        if clip.w > depth_to_distance(textureLoad(opaque_depth, vec2<i32>(uv * frame.resolution), 0)) { far = middle; } else { near = middle; }
+        let point = origin + ray * middle;
+        if point.w > scene_depth(screen_uv(point)) { far = middle; } else { near = middle; }
     }
-    let clip = clip_from_world * vec4<f32>(position + direction * far, 1.0);
-    let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+    let uv = screen_uv(origin + ray * far);
     let margin = min(min(uv.x, 1.0 - uv.x) * 1.6, min(uv.y, 1.0 - uv.y));
     let color = textureLoad(opaque_color, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.999)) * frame.resolution), 0).rgb;
     return Seen(color, smoothstep(0.0, 0.10, margin));

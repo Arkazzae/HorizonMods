@@ -27,32 +27,12 @@ fn glitter(normal: vec3<f32>, view: vec3<f32>, from_light: vec3<f32>, rough: f32
     let facing_light = dot(normal, from_light);
     if facing_light <= 0.0 { return 0.0; }
     let halfway = normalize(view + from_light);
-    // The disc itself is about three degrees wide.
-    let a2 = clamp(rough + 0.0016, 0.0016, 0.25);
+    let a2 = min(rough, 0.25);
     let nh = saturate(dot(normal, halfway));
     let d = nh * nh * (a2 - 1.0) + 1.0;
     let nv = max(dot(normal, view), 0.04);
     let shadowing = 0.5 / mix(2.0 * facing_light * nv, facing_light + nv, sqrt(a2));
     return a2 / (d * d) * shadowing * facing_light * water_fresnel(dot(view, halfway), WATER_INDEX);
-}
-
-// Facets too small for the pixel flash one by one as they turn through the light. How bright they are together compared to
-// their average: dots that light up and die on their own, about as large as a pixel at every distance.
-fn sparks(at: vec2<f32>, along: vec2<f32>, across: vec2<f32>) -> f32 {
-    let size = log2(max(sqrt(length(along) * length(across)) * 2.6, 0.012));
-    var sum = 0.0;
-    for (var i = 0u; i < 2u; i += 1u) {
-        let level = floor(size) + f32(i);
-        // Every size of dots lies turned its own way, and its rows are shifted, so no net shows.
-        let angle = level * 2.4 + 0.7;
-        var q = vec2<f32>(dot(at, vec2<f32>(cos(angle), sin(angle))), dot(at, vec2<f32>(-sin(angle), cos(angle)))) / exp2(level);
-        q.x += hash21(vec2<f32>(floor(q.y), level)) * 17.0;
-        let chance = hash33(vec3<f32>(floor(q), level + 40.0));
-        let flash = pow(0.5 + 0.5 * sin(frame.time * (2.0 + 3.0 * chance.z) + chance.x * 6.2831853), 10.0) * 5.7;
-        let off = fract(q) - 0.5 - (chance.yz - 0.5) * 0.7;
-        sum += flash * exp(-dot(off, off) * 9.0) * 2.95 * select(1.0 - fract(size), fract(size), i == 1u);
-    }
-    return mix(1.0, sum, 0.80);
 }
 
 struct Behind { color: vec3<f32>, position: vec3<f32>, sky: bool }
@@ -68,15 +48,37 @@ fn behind_at(uv: vec2<f32>) -> Behind {
     return Behind(textureLoad(opaque_color, texel, 0).rgb, position, depth <= 0.0);
 }
 
-fn screen_of(position: vec3<f32>) -> vec2<f32> {
-    let clip = frame.projection * frame.view * vec4<f32>(position, 1.0);
-    return (clip.xy / max(clip.w, 0.01) + frame.jitter) * vec2<f32>(0.5, -0.5) + 0.5;
+// Keep the bed fixed under a level surface. Only the difference between
+// the two refracted rays should move it. Compressing the full refraction
+// into the viewport curls straight banks towards the bottom of the screen.
+fn refracted_bed(input: MaterialInput, view: vec3<f32>, slope: vec2<f32>, straight: Behind) -> Behind {
+    let depth = clamp(input.position.y - straight.position.y, 0.0, 6.0);
+    if straight.sky || depth <= 0.0 { return straight; }
+    let flat = refract(-view, vec3<f32>(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
+    let wave = refract(-view, normalize(vec3<f32>(-slope.x, 1.0, -slope.y)), 1.0 / WATER_INDEX);
+    // Compare the two hits at the same depth, even at grazing angles.
+    let offset = depth * (wave.xz / max(-wave.y, 0.3) - flat.xz / -flat.y);
+    let project = frame.projection * frame.view;
+    let base = project * vec4<f32>(straight.position, 1.0);
+    let delta = project * vec4<f32>(offset.x, 0.0, offset.y, 0.0);
+    let shift = screen_uv(base + delta) - screen_uv(base);
+
+    // Dampen only the ripple at the rim. Its reach stays inside the
+    // picture without pulling the last row of pixels over the bed.
+    let aspect = vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0);
+    let room = min(input.screen, 1.0 - input.screen) * aspect;
+    let limit = 0.02 * smoothstep(0.0, 0.05, min(room.x, room.y));
+    let span = shift * aspect;
+    let uv = input.screen + shift * (limit * inverseSqrt(0.0004 + dot(span, span)));
+    let bed = behind_at(uv);
+    if bed.sky || bed.position.y > input.position.y || dot(bed.position - input.position, view) > 0.0 { return straight; }
+    return bed;
 }
 
 // A refracted ray can leave the sheet over an adjacent rock. Never
 // project a foreground object onto water in front of its silhouette.
 fn sheet_background(p: vec3<f32>, view: vec3<f32>, depth: f32, fallback: vec3<f32>) -> vec3<f32> {
-    let bed = behind_at(screen_of(p));
+    let bed = behind_at(screen_uv(frame.projection * frame.view * vec4<f32>(p, 1.0)));
     return select(fallback, bed.color, bed.sky || dot(bed.position, -view) > depth);
 }
 
@@ -399,7 +401,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
             var way = reflect(-view, normalize(shown + spread));
             way.y = max(way.y, 0.01);
             way = normalize(way);
-            let seen = on_screen(input.position, way, fract(grain * 3.7));
+            let seen = on_screen(input.position, way, mix(0.5, fract(grain * 3.7), smoothstep(0.01, 0.06, tilt)));
             // Far away and straight down there is nothing to see of it.
             let near_enough = smoothstep(100.0, 70.0, distance) * smoothstep(0.021, 0.035, share);
             if rays_mirror() && seen.share < 0.98 && near_enough > 0.0 {
@@ -428,19 +430,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
         color = body;
         if run.edge < 1.0 { ground = behind_at(input.screen).color; }
     } else {
-        // Straight on nothing moves, so blocks under water stay where they are. Only the waves bend the picture.
         let straight = behind_at(input.screen);
         ground = straight.color;
-        let way = length(straight.position - input.position);
-        var floor_seen = straight;
-        // A vertical face always has full coverage above. Only a
-        // horizontal surface can expose the bed through the pool.
-        let flat_way = refract(-view, vec3<f32>(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
-        let broad = mix(ripple.slope, ripple.broad, 0.90) * 1.35 - run.slope * 0.68;
-        let bent_way = refract(-view, normalize(vec3<f32>(-broad.x, 1.0, -broad.y)), 1.0 / WATER_INDEX);
-        let moved = behind_at(screen_of(straight.position + (bent_way - flat_way) * min(way, 9.0)));
-        // Not the things in front of the water, nor those that stand above it.
-        if dot(moved.position, -view) > distance - 0.05 && (moved.sky || moved.position.y < input.position.y + 0.05) { floor_seen = moved; }
+        var broad = mix(ripple.slope, ripple.broad, 0.48) - run.slope;
+        if water_quality < 3u { broad = mix(ripple.slope, ripple.broad, 0.90) * 1.35 - run.slope * 0.68; }
+        let floor_seen = refracted_bed(input, view, broad, straight);
         let path = select(min(length(floor_seen.position - input.position), 90.0), 90.0, floor_seen.sky);
         deep = select(max(input.position.y - floor_seen.position.y, 0.0), 90.0, floor_seen.sky);
         var picture = floor_seen.color;
@@ -449,9 +443,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
         // Preserve the colour of the bank in ankle-deep water. As the
         // bottom recedes, red falls away first and the basin goes dark.
         let basin = smoothstep(0.45, 5.2, deep) * sky_access;
-        let clear = exp(-loss * (path * mix(0.63, 1.0, basin) + deep * (0.30 + 0.86 * basin)) - murk * path);
+        let sunlight = deep * inverseSqrt(1.0 - (1.0 - from_light.y * from_light.y) / (WATER_INDEX * WATER_INDEX));
+        let incoming = mix(0.30 * deep, sunlight, sky_access * smoothstep(0.0, 1.8, deep));
+        let clear = exp(-loss * (path * mix(0.78, 1.0, basin) + incoming) - murk * path);
         let filled = 1.0 - exp(-(loss * 0.45 + 0.085) * path);
-        color = picture * clear + body * filled * (1.0 - 0.66 * basin);
+        color = picture * clear + body * filled * (1.0 - 0.57 * basin);
         // Lime scatters the light back long before the floor does, so even a shallow pool is turquoise.
         let lime = lime_in(input);
         if lime > 0.0 {
@@ -512,22 +508,18 @@ fn water(input: MaterialInput) -> vec4<f32> {
 
     // ---- The sun's road ----
     {
-        // Behind clouds the sun and the moon have no disc to mirror, only a bright place in the sky.
-        let disc = select(climate[C_BELT].w, climate[C_GLOW].w, climate[C_SUN_COLOR].w > 0.5);
-        var shine = min(glitter(normal, view, from_light, ripple.lost), 24.0);
-        if water_quality > 1u && shine > 0.02 { shine *= mix(1.0, sparks(p.xz, along, across), smoothstep(0.02, 0.30, shine)); }
-        color += sun_light * shine * climate[C_TOP].w * saturate(0.03 + disc) * mirror * clear_sky;
-        // While the light of the day hands over to that of the night both are dark, but the sun still stands on the horizon.
-        let sun = climate[C_SUN].xyz;
-        let day = select(0.0, luma(climate[C_LIGHT].rgb), climate[C_SUN_COLOR].w > 0.5);
-        let dusk = climate[C_GLOW].w * climate[C_TOP].w * smoothstep(-0.05, 0.02, sun.y) * (1.0 - smoothstep(0.0, 0.40, day)) * smoothstep(0.5, 0.95, input.light.y);
+        // The disc sets a minimum width. Individual flashes follow
+        // the crests, with only the unresolved slopes widening each one.
+        let width = ripple.lost + 0.00052;
+        let shine = min(glitter(normal, view, from_light, width), 24.0);
+        color += sun_light * shine * climate[C_WATER_LOSS].w * mirror * clear_sky;
+        let dusk = climate[C_WATER_DUSK].w * smoothstep(0.5, 0.95, input.light.y);
         if dusk > 0.01 {
-            var last = min(glitter(normal, view, normalize(vec3<f32>(sun.x, max(sun.y, 0.02), sun.z)), ripple.lost), 24.0);
-            if water_quality > 1u && last > 0.02 { last *= mix(1.0, sparks(p.xz, along, across), smoothstep(0.02, 0.30, last)); }
+            let last = min(glitter(normal, view, climate[C_WATER_DUSK].xyz, width), 24.0);
             color += climate[C_SUN_COLOR].rgb * last * dusk * mirror * light.clouds.sun;
         }
         if climate[C_CEILING].r > 0.0 {
-            color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.01), 8.0) * 0.6 * mirror;
+            color += climate[C_CEILING].rgb * min(glitter(normal, view, vec3<f32>(0.520, 0.720, 0.460), ripple.lost + 0.0116), 8.0) * 0.6 * mirror;
         }
     }
     // Thin water on stone darkens and lenses the bed. The contact line

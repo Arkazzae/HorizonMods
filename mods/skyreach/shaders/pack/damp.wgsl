@@ -68,7 +68,8 @@ fn shimmer(at: vec3<f32>, normal: vec3<f32>, distance: f32) -> f32 {
     if strength <= 0.01 { return 0.0; }
     // Up a wall the lines come from water further and further out.
     let source = at.xz + normal.xz * height * 0.8 + vec2<f32>(0.16, 0.09) * height;
-    let lines = caustics(vec3<f32>(source.x, 0.0, source.y), clamp(3.0 + height * 0.4, 3.0, 6.0), vec3<f32>(0.0, 1.0, 0.0), Sea(0.10, 0.0));
+    let lines = caustics(vec3<f32>(source.x, at.y, source.y), clamp(3.0 + height * 0.4, 3.0, 6.0),
+        vec3<f32>(0.0, 1.0, 0.0), Sea(0.10 * wave_height, 0.0));
     let bright = max(lines - 0.62, 0.0);
     return strength * min(bright * bright * 3.2, 3.5);
 }

@@ -36,6 +36,7 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
     if sea.swell > 0.0 {
         let long = swell(at, sea);
         sum.slope = long.slope;
+        sum.broad = long.slope;
         sum.height = long.height;
         q += long.drift;
     }
@@ -70,7 +71,7 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
         sum.slope += seen.xy * (slope * kept);
         sum.height += seen.z * slope * kept;
         q += WAVE_WIND * (seen.w * slope);
-        if i == 4u { sum.broad = sum.slope; }
+        if i >= 4u { sum.broad = sum.slope; }
         sum.lost += slope * slope * (1.0 - kept * kept / sqrt(1.0 + 10.0 * a * a));
     }
     return sum;
@@ -81,27 +82,55 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
 // determinant of the map from the surface to the floor, which needs only how the slopes change.
 fn caustics(floor_at: vec3<f32>, depth: f32, light_from: vec3<f32>, sea: Sea) -> f32 {
     if depth <= 0.02 || sea.steep <= 0.0 { return 1.0; }
-    // Even a calm pool gathers light well, because its long gentle ripples are the better lenses.
-    let steep = 0.055 + 0.7 * sea.steep;
-    let down = refract(-light_from, vec3<f32>(0.0, 1.0, 0.0), 0.75);
-    let q = floor_at.xz + down.xz * depth / min(down.y, -0.3);
+    let eta = 1.0 / WATER_INDEX;
+    let down = refract(-light_from, vec3<f32>(0.0, 1.0, 0.0), eta);
+    let toward = down.xz / min(down.y, -0.3);
+    let slant = dot(toward, toward);
+    var q = floor_at.xz + toward * depth;
     var bend = vec3<f32>(0.0);
-    // Deep down the sun isn't a point any more and small waves blur away.
-    let blur = 0.0035 * depth * depth + 0.0004;
-    for (var i = 1u; i < 6u; i += 1u) {
+    var variance = 0.0;
+    // The light spreads over a wider patch with depth, surface
+    // roughness and oblique incidence. Filter out the shorter ripples.
+    let width = depth * (0.009 + 0.08 * sea.steep) * (1.0 + 0.65 * slant);
+    // At a low viewing angle one pixel covers a long strip of the bed.
+    // Use its area to blur the light before the fine bands start to alias.
+    let eye = frame.camera_position - floor_at;
+    let distance = length(eye);
+    let radius = distance / (frame.resolution.y * frame.projection[1].y);
+    let footprint = radius * radius * distance / max(abs(eye.y), 0.15 * distance + 1e-4);
+    let filter_area = width * width + footprint;
+    for (var i = 5u; i > 0u; i--) {
         let size = band_size(i);
         let k = 2.0 * PI * 15.0 / size;
-        let share = steep * 0.40 * exp(-blur * k * k * 0.35);
-        if share < 0.002 { continue; }
+        let share = band_slope(i, sea, 1.0) * exp(-0.5 * filter_area * k * k);
+        if share < 0.0005 { continue; }
         let turn = band_turn(i);
-        let reach = size / f32(TILE) * 1.5;
-        let here = band_at(q, i, turn, size).xy;
-        let x = (band_at(q + vec2<f32>(reach, 0.0), i, turn, size).xy - here) / reach;
-        let z = (band_at(q + vec2<f32>(0.0, reach), i, turn, size).xy - here) / reach;
+        // Three slopes around the ray give both axes of curvature.
+        let r = size / f32(TILE);
+        let a = band_at(q + vec2<f32>(r, 0.0), i, turn, size);
+        let b = band_at(q + vec2<f32>(-0.5, 0.8660254) * r, i, turn, size);
+        let c = band_at(q + vec2<f32>(-0.5, -0.8660254) * r, i, turn, size);
+        let x = (2.0 * a.xy - b.xy - c.xy) / (3.0 * r);
+        let z = (b.xy - c.xy) / (1.7320508 * r);
         bend += share * vec3<f32>(x.x, z.y, 0.5 * (x.y + z.x));
+        variance += share * share * k * k;
+        q += WAVE_WIND * (share * (a.w + b.w + c.w) / 3.0);
     }
-    let lens = min(depth, 5.0) * 0.25;
-    let squeeze = (1.0 + lens * bend.x) * (1.0 + lens * bend.y) - lens * lens * bend.z * bend.z;
-    let bright = 1.0 / max(abs(squeeze), 0.16);
-    return mix(1.0, bright * 0.82, smoothstep(0.0, 0.5, depth) * exp(-depth * 0.045));
+    // Differentiate the refracted direction divided by its downward
+    // component. At a low sun the lens is stronger along the light.
+    let focus = min(depth, 6.0) * (1.0 - eta * max(light_from.y, 0.0) / -down.y);
+    // At a fold several rays reach one texel. Soften the single-ray
+    // estimate as the variance of the focused beam grows.
+    let spread = focus * (1.0 + 0.5 * slant);
+    let power = variance * spread * spread;
+    let blur = 1.0 / (1.0 + 5.0 * power);
+    let lens = focus * sqrt(blur);
+    let trace = bend.x + bend.y + dot(bend.xy, toward * toward) + 2.0 * bend.z * toward.x * toward.y;
+    let det = (1.0 + slant) * (bend.x * bend.y - bend.z * bend.z);
+    let squeeze = 1.0 + lens * (trace + lens * det);
+    // Sampling from the floor overrepresents bright foci. Correct
+    // their mean to second order in the slope changes.
+    let mean = 1.0 + power * blur;
+    let bright = 1.0 / (mean * max(abs(squeeze), 0.21));
+    return mix(1.0, bright, smoothstep(0.0, 0.5, depth) * exp(-depth * 0.045));
 }

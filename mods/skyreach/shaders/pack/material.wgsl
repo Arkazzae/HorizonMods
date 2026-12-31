@@ -542,7 +542,7 @@ fn material(raw: MaterialInput) -> Surface {
     if frame.eye_in == 1u && normal.y > -0.5 && climate[C_WAVES].z > 0.0 {
         let depth = 15.0 * (1.0 - input.light.y) + 1.0;
         let shining_from = climate[C_LIGHT_FROM].xyz;
-        let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z, 0.0));
+        let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z * wave_height, climate[C_WAVES].y));
         let contrast = (pattern - 1.0) / (1.0 + 0.55 * abs(pattern - 1.0));
         let rays = light.direct + light.clouds.sky * input.light.y * 0.45 * light.clouds.sun;
         total += rays * contrast * saturate(normal.y * 0.6 + 0.4);
@@ -615,7 +615,7 @@ fn material(raw: MaterialInput) -> Surface {
         if sheet && ice_sky > 0.01 {
             // Wind and frost have left the ice a little dull, so clouds in it have no edges and the sun is a broad shine.
             reflected = mirrored_rough(away, 0.055, facing, moving_noise(input.screen * frame.resolution), input.light, near)
-                + climate[C_LIGHT].rgb * light.reach * min(glitter(polished, view, climate[C_LIGHT_FROM].xyz, 0.004), 24.0) / max(share, 0.02) * climate[C_GLOW].w * (1.0 - ice.snow) * ice_sky;
+                + climate[C_LIGHT].rgb * light.reach * min(glitter(polished, view, climate[C_LIGHT_FROM].xyz, 0.0056), 24.0) / max(share, 0.02) * climate[C_GLOW].w * (1.0 - ice.snow) * ice_sky;
         } else {
             reflected = mirrored(input.position, away, input.light, near);
         }

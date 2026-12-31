@@ -235,7 +235,9 @@ Sand and red sand darken near water and in exposed rain.
   turns off extra flashes between clouds.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
-  bank and deeper basins absorb more light.
+  bank and deeper basins absorb more light. Sunlight gathers into moving
+  lines on the bed. Set **Waves** to 0 in calm weather for a steady
+  reflection and an undistorted view of the bottom.
 - From **Clear** up, shallow water spreads over stone with a moving,
   rounded edge. A thin film darkens the bed. The shader follows changes
   in the water level across neighbouring blocks and keeps the water

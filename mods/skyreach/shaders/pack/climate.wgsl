@@ -369,7 +369,16 @@ fn compute(input: ComputeInput) {
     lightning(h, foot);
     // ---- Water ----
     climate[C_WAVES] = vec4<f32>(open, open * sea_swell(h), mix(0.036, sea_steepness(h), open), open * smoothstep(0.1, 0.8, h.storm));
-    climate[C_WATER_LOSS] = vec4<f32>(-log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5, 0.0);
+    // At dusk the sun still reaches the water while the light source
+    // changes to the moon. Work out the two disc strengths once per frame.
+    let day = climate[C_SUN_COLOR].w > 0.5;
+    let disc = select(climate[C_BELT].w, climate[C_GLOW].w, day);
+    let loss = -log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5;
+    climate[C_WATER_LOSS] = vec4<f32>(loss, open * saturate(0.03 + disc));
+    let sun = climate[C_SUN].xyz;
+    let strength = select(0.0, luma(climate[C_LIGHT].rgb), day);
+    let last = climate[C_GLOW].w * open * smoothstep(-0.05, 0.02, sun.y) * (1.0 - smoothstep(0.0, 0.40, strength));
+    climate[C_WATER_DUSK] = vec4<f32>(normalize(vec3<f32>(sun.x, max(sun.y, 0.02), sun.z)), last);
 
     // Keep an emitter's power independent of the light at the viewer.
     // The daylight on each receiving surface controls its contrast.

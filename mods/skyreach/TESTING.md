@@ -5,7 +5,7 @@ world for the scenes below. Several commands replace large areas of terrain.
 Run shell commands from the repository root unless a scene says otherwise.
 
 - [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
-- [Clouds](#clouds-through-openings), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
+- [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
 - [Stained glass](#stained-glass), [sun prism](#rainbow-of-a-sun-prism), [fulgurite](#reflected-light-from-fulgurite), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
@@ -673,6 +673,42 @@ series to `check_cloud_view.py --high /path/to/second-room` with RT on
 and off. Both openings should show sky immediately. With a steady camera,
 only the regions around openings need fresh clouds every frame. Moving
 the camera or entering the cloud layer restores full updates.
+
+### Water optics
+
+Run the optical check with a WebGPU adapter. It checks that a calm pool
+leaves the bed and post in place, compares wave refraction with Snell's law
+at 64 angles and checks for stretching at the bottom of the screen. It also
+measures how light on the bed varies with sun angle and viewing distance.
+
+```sh
+uv run mods/skyreach/shaders/tools/check_water_optics.py
+```
+
+In a disposable world on seed 24, use clear weather and a raised pool
+with a pale bed, dark stripes and a post crossing the surface.
+
+```mcfunction
+gamemode spectator
+tp @s 0 151 -2
+weather clear
+time set 5000
+fill -12 143 -5 12 147 17 sandstone
+fill -11 145 -4 11 147 16 water
+fill -11 145 -4 -2 146 16 sandstone
+fill -1 145 -4 3 145 16 sandstone
+fill -1 145 4 3 145 4 black_concrete
+fill -1 145 7 3 145 7 black_concrete
+fill 2 146 6 2 149 6 stripped_oak_log
+```
+
+Set `horizon-ctl camera pose 0.5 149.64 0 0 25 --fov 60`. With **Realistic**
+water and **Waves** 0, tilt the camera up slowly. The stripes should stay
+straight down to the last row of pixels. Check the sand steps on the
+coast with `horizon-ctl camera pose 918 65.5 -398 18 23 --fov 70` after
+teleporting to the coast above. At **Waves** 1, watch the glints and the
+light on the bed move, then dive and repeat at **Waves** 0. The pattern
+of sunlight should settle above and below the water.
 
 ### Spray regression
 
