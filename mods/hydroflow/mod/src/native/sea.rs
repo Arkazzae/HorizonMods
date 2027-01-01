@@ -1,5 +1,5 @@
 // What the engine side needs to know of the sea: how deep it is in a chunk and how high it stands at a place.
-use super::{Game, Uploads};
+use super::{Dim, Game, Uploads};
 use horizon_client::blocks::Fluid;
 use hydroflow::sea::{self, At, Depths, MOST, REST, TOP};
 
@@ -14,26 +14,26 @@ fn depths(game: &Game<'_>, [cx, cz]: At) -> Option<Depths> {
     let facts = game.res.facts();
     Some(std::array::from_fn(|i| {
         let (x, z) = (i as i32 & 15, i as i32 >> 4);
-        let top = facts.get(chunk.block(x, TOP, z));
-        if top.fluid != Fluid::Water || top.fluid_level != 8 || top.fluid_falling {
+        let water = chunk.block(x, TOP, z);
+        let top = facts.get(water);
+        if top.fluid != Fluid::Water || top.fluid_level != 8 || top.fluid_falling || &*top.name != "minecraft:water" {
             return 0;
         }
         if (1..=ROOM).any(|up| chunk.block(x, TOP + up, z) != game.world.air) {
             return 0;
         }
-        (1..DEEP).take_while(|down| facts.get(chunk.block(x, TOP - down, z)).fluid == Fluid::Water).count() as u8 + 1
+        // Kelp and seagrass count as ground. They calm the waves in the real sea too, and a trough would bare them here.
+        (1..DEEP).take_while(|down| chunk.block(x, TOP - down, z) == water).count() as u8 + 1
     }))
 }
 
 /// Stores how open the sea is in the two lowest bits of each colour of its surface.
 pub fn mark(mut uploads: Uploads, game: &Game<'_>) -> Uploads {
-    if !game.streaming.shader_pack || uploads.is_empty() {
+    // With the waves switched off too, as the shader takes whatever it finds in these bits once they are back on.
+    if !game.streaming.shader_pack || uploads.is_empty() || !matches!(game.dim, Dim::Overworld) {
         return uploads;
     }
     let mut side = sea::side(true);
-    if !side.awake {
-        return uploads;
-    }
     let now = game.world.game_time;
     for ((cx, section, cz), mesh) in &mut uploads {
         let bottom = game.world.layout().min_y() + *section * 16;

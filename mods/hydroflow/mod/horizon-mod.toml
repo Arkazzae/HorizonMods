@@ -38,6 +38,19 @@ bindings = [
 ]
 
 [[native.mixin]]
+id = "sea_meshes_at_once"
+target = "horizon_client::game::world_update::Game<'_>::flush_immediate_meshes"
+kind = "MODIFY_EXPRESSION_VALUE"
+selector = "self.streaming.mesh_immediate(&mut self.world, mode, &nearby)"
+require = 1
+ordinal = 0
+helper = "src/native/sea_meshes.rs"
+bindings = [
+  { name = "uploads", ty = "Uploads", value = "$value" },
+  { name = "game", ty = "&Game<'_>", value = "&*self" },
+]
+
+[[native.mixin]]
 id = "sea_sections"
 target = "horizon_client::game::world_update::Game<'_>::handle_dropped_sections"
 kind = "HEAD"

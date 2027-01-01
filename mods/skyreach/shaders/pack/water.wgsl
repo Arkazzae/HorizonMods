@@ -503,7 +503,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let tint = input.shaded_tint.rgb / vanilla_shade(face);
     let peat = peat_in(tint);
     let own = mix(mix(mix(LAKE, GARDEN_LAKE, garden), climate[C_WATER].rgb, sky_access), PEAT, peat);
-    let murk = mix(0.075, 0.016, sky_access);
+    // A storm fills the water with bubbles and sand. Without them the eye would look through a wave at the sea behind it.
+    let murk = mix(0.075, 0.016, sky_access) + 0.10 * sea_state() * sea_state() * sea.open;
     let water_loss = climate[C_WATER_LOSS];
     let loss = mix(water_loss.rgb, PEAT_LOSS, peat);
     // Turquoise water scatters the light of the lamps, so their shadows have no edges in it.
@@ -587,7 +588,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         var drawn = vec4<f32>(0.0);
         var clear = 0.0;
         let land = max(frame.fog_render.y, 128.0);
-        if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(height - frame.water_plane) < 0.7 {
+        if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(height - ripple.height - frame.water_plane) < 0.7 {
             // A crest that leans towards the eye lifts the mirrored ray. One that leans aside turns it only as much as the
             // view points down, so far away the picture is drawn out upwards and not torn sideways.
             let lean = vec2<f32>(dot(leans, vec2<f32>(ahead.y, -ahead.x)) * view.y, dot(leans, ahead)) * 2.4 / (20.0 + distance);
@@ -770,7 +771,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // White water is produced by breakup, impingement and compression.
     // Resolve the small bubbles only on top of the moving aerated volume.
     if water_foam && water_quality > 0u {
-        let pale = (lit + vec3<f32>(0.006)) * FOAM;
+        var pale = (lit + vec3<f32>(0.006)) * FOAM;
+        // Thick foam of a rough sea scatters every colour alike and takes in light from the whole sky.
+        let rough = smoothstep(0.35, 0.9, sea_state()) * sea.open;
+        pale = mix(pale, vec3<f32>(dot(pale, vec3<f32>(0.25, 0.60, 0.15))) * vec3<f32>(1.62, 1.68, 1.72), rough);
         var foam = 0.0;
         var flecks = parcel.w;
         if lying {
@@ -787,13 +791,20 @@ fn water(input: MaterialInput) -> vec4<f32> {
             // flecks against solid banks and on the crests in a storm.
             let breaker = smoothstep(0.54, 1.0, crest + 0.41 * (froth - 0.5));
             var breakers = wind.w * saturate(wave_height) * breaker;
+            var spilling = 0.0;
             if sea_known() {
                 // A wave breaks where its crest bends too sharply. That is a tenth of the sea in a storm and none of it on
                 // a calm day, as observed from ships (Monahan and O'Muircheartaigh, 1980).
-                breakers = smoothstep(0.17, 0.33, ripple.breaking + 0.14 * (froth - 0.5));
+                breakers = smoothstep(0.15, 0.32, ripple.breaking + 0.16 * (froth - 0.5));
+                // Where it topples the bubbles are so dense that no water shows, and the wind draws them out into streaks.
+                let torn = noise_at(vec2<f32>(dot(p.xz, WAVE_WIND) * 0.035, dot(p.xz, vec2<f32>(-WAVE_WIND.y, WAVE_WIND.x)) * 0.24)).r;
+                spilling = smoothstep(0.22, 0.36, ripple.breaking + 0.20 * (froth - 0.5) + 0.10 * (torn - 0.5));
+                let streaks = smoothstep(0.56, 0.84, torn + 0.24 * (froth - 0.5)) * smoothstep(0.45, 1.0, sea_state()) * sea.open;
+                breakers = max(breakers, 0.42 * streaks);
             }
             let shore = run.bank * smoothstep(0.055, 0.25, ripple.height + 0.08 * open + 0.14 * rushing);
             foam = max(foam, max(shore, breakers) * wet * (0.22 + 0.67 * flecks));
+            foam = max(foam, spilling * (0.66 + 0.34 * flecks));
         }
         if curtain > 0.0 {
             let spray = smoothstep(0.29, 0.84, white);

@@ -32,7 +32,7 @@ fn settings() -> Vec<SettingSpec> {
 fn blow(client: bool, weather: Option<(f32, f32)>) {
     let mut side = sea::side(client);
     let Some((rain, thunder)) = weather else {
-        *side = Side::default();
+        side.awake = false;
         return;
     };
     let goal = State::of(rain, thunder);
