@@ -607,6 +607,12 @@ lines around blocks while the fog thickens, and no step across the land
 at the height of the cloud base. From above, clouds should still lie in
 front of the land. Repeat where no cloud is near the camera.
 
+Clear the weather, stand where hills over y 206 fill the horizon and turn
+**Clouds** off, so that nothing hides them. With the clock and the
+simulation frozen, take settled pictures at y 165, 191, 206, 218, 235 and
+260. The haze in the valley should thin out upwards. No line may run
+across the hills at eye level, and the land may not get darker just above it.
+
 ### Light under passing clouds
 
 On seed 24, move the player to `-306 107 -452` in spectator mode.

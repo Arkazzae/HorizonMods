@@ -2,6 +2,9 @@
 const WEATHER_SPAN: f32 = 4096.0;
 // Blocks from the camera where the curtains of a shower begin. What falls closer is the fog's business.
 const CURTAINS_FROM: f32 = 72.0;
+// Blocks above and below the foot of the clouds over which the thick air under them thins out. With a sharp lid, an eye
+// just above it would see a line across the land at its own height.
+const LID: f32 = 40.0;
 // Cloud cover, height in blocks, precipitation, and 1 + vertical development.
 fn weather_over(at: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(weather_map, noise_sampler, at / WEATHER_SPAN, 0.0);
@@ -37,10 +40,12 @@ fn falling(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dith
     // It snows below the clouds only. This is the stretch of the way that lies there.
     var from_ = 0.0;
     var to = reach;
-    if origin.y > foot {
-        from_ = select(reach, (foot - origin.y) / direction.y, direction.y < -1e-3);
+    let climb = foot + LID - origin.y;
+    let lid = climb / direction.y;
+    if climb < 0.0 {
+        from_ = select(reach, lid, direction.y < -1e-3);
     } else if direction.y > 1e-3 {
-        to = min(to, (foot - origin.y) / direction.y);
+        to = min(to, lid);
     }
     seen.here = 0.0;
     if to > from_ {
@@ -48,18 +53,20 @@ fn falling(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dith
         let first = max(from_, CURTAINS_FROM * 0.5);
         let stretch = pow(max(to / first, 1.0), 1.0 / f32(steps));
         let lean = vec2<f32>(4.0, 2.0) * 0.11;
-        seen.here = max(min(first, to) - from_, 0.0);
+        seen.here = (min(first, to) - from_) * saturate(climb / (2.0 * LID));
         var start = first;
         for (var i = 0u; i < steps; i += 1u) {
             let end = start * stretch;
             let p = origin + direction * mix(start, end, dither);
             // Snow leaves the cloud together and arrives later the further the wind carried it.
-            let out_of = p.xz - lean * (foot - p.y);
+            let below = foot - p.y;
+            let out_of = p.xz - lean * below;
+            let way = (end - start) * saturate(0.5 + below / (2.0 * LID));
             let weather = weather_over(out_of);
-            seen.here += min(falls(weather) / around, 1.0) * (end - start);
+            seen.here += min(falls(weather) / around, 1.0) * way;
             if weather.z > 0.02 {
                 let streaks = textureSampleLevel(noise, noise_sampler, (out_of + climate[C_CLOUD_DRIFT].xy) / 160.0, 0.0).r;
-                let more = weather.z * (0.25 + 1.5 * streaks * streaks) * (end - start) * 0.0105 * smoothstep(CURTAINS_FROM, CURTAINS_FROM * 2.4, start);
+                let more = weather.z * (0.25 + 1.5 * streaks * streaks) * way * 0.0105 * smoothstep(CURTAINS_FROM, CURTAINS_FROM * 2.4, start);
                 seen.depth += more;
                 where_ += start * more;
             }
@@ -75,8 +82,9 @@ fn falling(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dith
 
 // Fog is thick where it snows and thin elsewhere, so a way that leaves the shower around the camera gets clear again.
 fn thick_way(distance: f32, here: f32) -> f32 {
-    let clear = min(climate[C_BOUNCE].w, climate[C_FOG].w);
-    return distance * clear + here * (climate[C_FOG].w - clear);
+    let thick = climate[C_FOG].w;
+    let clear = min(climate[C_BOUNCE].w, thick);
+    return distance * clear + here * (thick - clear);
 }
 
 // The light of the curtains, and what they add at a stroke of lightning.
