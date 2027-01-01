@@ -14,11 +14,14 @@ const CLAIMS: [(&str, Option<Mend>); 6] = [
     (crate::springs::ID, None),
     (crate::warrens::ID, None),
 ];
-static LOADED: Mutex<Vec<[i32; 2]>> = Mutex::new(Vec::new());
+/// A structure in a biome of the game. It is only cleaned up, when a chunk has just been made.
+const GUEST: (&str, Mend) = (crate::freeze::crevasse::ID, crate::freeze::crevasse::mend);
+/// Chunks, and whether each is new.
+static LOADED: Mutex<Vec<([i32; 2], bool)>> = Mutex::new(Vec::new());
 
 pub fn loaded(e: &ChunkLoadEvent<'_>) {
     if e.dimension == DIMENSION {
-        LOADED.lock().unwrap().push(e.chunk);
+        LOADED.lock().unwrap().push((e.chunk, e.new));
     }
 }
 
@@ -34,8 +37,15 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         return;
     }
     let chunks = std::mem::take(&mut *LOADED.lock().unwrap());
-    for chunk in chunks {
+    for (chunk, new) in chunks {
         for start in l.structure_starts(h, chunk).unwrap_or_default() {
+            if new && start.structure == GUEST.0 {
+                for piece in &start.pieces {
+                    if let Some(part) = share(piece, chunk) {
+                        GUEST.1(h, l, piece, part);
+                    }
+                }
+            }
             let Some((biome, mend)) = CLAIMS.iter().find(|(id, _)| *id == start.structure) else {
                 continue;
             };

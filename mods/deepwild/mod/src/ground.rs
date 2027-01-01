@@ -57,7 +57,8 @@ pub(crate) fn old(context: &dyn PieceContext, state: BlockState) -> Old {
         name,
         "water" | "lava" | "seagrass" | "tall_seagrass" | "kelp" | "kelp_plant" | "bubble_column"
     ) || state.property(metadata, "waterlogged") == Ok(Some("true"));
-    if BUILT.iter().any(|part| name.contains(part)) {
+    // Veins of copper hold raw blocks, which nobody built.
+    if !name.starts_with("raw_") && BUILT.iter().any(|part| name.contains(part)) {
         Old::Built
     } else if wet {
         Old::Fluid

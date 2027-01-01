@@ -17,6 +17,8 @@ mod capling;
 #[rustfmt::skip]
 mod crystal_sloth;
 #[rustfmt::skip]
+mod frozen_whale;
+#[rustfmt::skip]
 mod icicle_lurker;
 #[rustfmt::skip]
 mod jerboa;
@@ -32,6 +34,8 @@ mod sandgrouse;
 mod vine_snatcher;
 #[rustfmt::skip]
 mod vine_snatcher_ground;
+/// It is no mob: a block of a Glacier Crevasse draws it.
+pub use frozen_whale::FROZEN_WHALE;
 pub static MODELS: [&Model; 16] = [
     &icicle_lurker::ICICLE_LURKER,
     &antlion::ANTLION,
@@ -54,7 +58,7 @@ pub static MODELS: [&Model; 16] = [
 pub fn all() -> impl Iterator<Item = &'static Model> {
     MODELS
         .into_iter()
-        .chain([&vine_snatcher_ground::VINE_SNATCHER_GROUND])
+        .chain([&vine_snatcher_ground::VINE_SNATCHER_GROUND, &FROZEN_WHALE])
 }
 pub fn swims(_: &str) -> bool {
     false

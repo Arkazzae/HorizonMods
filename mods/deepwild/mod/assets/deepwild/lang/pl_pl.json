@@ -10,6 +10,8 @@
   "message.deepwild.solid": "Głuche stuknięcie",
   "message.deepwild.unknown": "Brak odczytu poza wczytanym obszarem",
   "message.deepwild.unsupported": "Przyłóż lód do pełnego bloku",
+  "block.deepwild.frozen_whale": "Zamrożony wieloryb",
+  "block.deepwild.frozen_whale_hide": "Zamrożony wieloryb",
   "block.deepwild.ice_crystal_lamp": "Lampa z kryształów lodu",
   "block.deepwild.ice_fern": "Lodowa paproć",
   "block.deepwild.echo_blossom": "Echokwiat",

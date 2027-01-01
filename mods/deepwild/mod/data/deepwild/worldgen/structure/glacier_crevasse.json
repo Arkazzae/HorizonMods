@@ -1,0 +1,6 @@
+{
+  "type": "deepwild:glacier_crevasse",
+  "biomes": "minecraft:ice_caves",
+  "step": "top_layer_modification",
+  "spawn_overrides": {}
+}

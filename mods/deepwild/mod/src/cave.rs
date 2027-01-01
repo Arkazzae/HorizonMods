@@ -66,6 +66,10 @@ pub trait Cave: Sized + Send + Sync + 'static {
     fn kind(tile: Self::Tile) -> Kind;
     /// `deep` is whether rock is deepslate here.
     fn block(tile: Self::Tile, deep: bool, place: Place) -> Block;
+    /// Whether rock of the world stays where this tile belongs.
+    fn keeps(tile: Self::Tile, rock: &str) -> bool {
+        Self::kind(tile) == Kind::Plain && !PALE.contains(&rock)
+    }
     /// What a vein that a neighbouring chunk spilled over this tile becomes.
     fn mended(tile: Self::Tile) -> Option<Self::Tile>;
     /// Looks for a place in the world.
@@ -243,13 +247,13 @@ impl<C: Cave> StructurePiece for Piece<C> {
                         }
                         continue;
                     }
-                    let (old, pale) = *olds.entry(state).or_insert_with(|| {
-                        let name = context.metadata().name(state.block());
-                        (old(context, state), name.is_ok_and(|n| PALE.contains(&n)))
+                    let (old, kept) = *olds.entry((tile, state)).or_insert_with(|| {
+                        let name = context.metadata().name(state.block()).unwrap_or_default();
+                        (old(context, state), C::keeps(tile, name))
                     });
                     let stays = match old {
                         Old::Built => true,
-                        Old::Rock => C::kind(tile) == Kind::Plain && !pale,
+                        Old::Rock => kept,
                         // Caves of the world open into this one wherever its rock carries nothing.
                         Old::Air => self.outside || C::kind(tile) == Kind::Air || cave.loose(local),
                         Old::Plant if self.outside => C::kind(tile) != Kind::Air,

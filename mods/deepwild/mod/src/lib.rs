@@ -55,6 +55,7 @@ impl Hooks for Deepwild {
         garden::register(r);
         halls::register(r);
         crystal::register(r);
+        freeze::crevasse::register(r);
         meals::register(r);
         oasis::register(r, cx);
         ore_sight::register(r);
@@ -237,6 +238,7 @@ impl Hooks for Deepwild {
     fn player_destroyed_block(&self, h: &mut dyn ServerHost, e: &mut PlayerDestroyedBlockEvent) {
         flora::draft(h, e);
         halls::mold::broken(h, e);
+        freeze::crevasse::whale::broken(h, e);
         warrens::broke(h, e);
     }
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {

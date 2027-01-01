@@ -2,7 +2,7 @@
 //! in at noon. `room` draws trees, `layout` the whole hall from a seed, and `saplings` grows trees of the player.
 mod layout;
 mod plan;
-mod room;
+pub(crate) mod room;
 pub mod saplings;
 
 use crate::{

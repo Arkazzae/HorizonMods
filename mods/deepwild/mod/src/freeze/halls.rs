@@ -1,6 +1,7 @@
 //! Carve from an existing dry cave mouth into a bank of ice. Local +Z points
 //! into the glacier. Plan the entire chamber before touching the world.
 use super::*;
+use crate::crystal::room::Luck;
 use std::collections::BTreeMap;
 
 mod clefts;
@@ -19,9 +20,10 @@ enum Kind {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 enum Part {
     Air,
+    /// The ice and the calcite that are there already, packed ice instead of anything else.
+    Rock,
     Packed,
     Blue,
-    Chalk,
     Echo,
     Lamp,
     Crystal,
@@ -64,6 +66,11 @@ fn mottling(seed: u32, x: i32, z: i32) -> i32 {
     ((n ^ (n >> 15)).wrapping_mul(0x85ebca6b) >> 24) as i32
 }
 
+/// Smooth noise from 0 to 1, for things that lie in patches.
+fn patch(luck: Luck, at: Pos, kind: i32) -> f64 {
+    luck.noise(at.map(|v| f64::from(v) / 3.4), kind)
+}
+
 fn span(kind: Kind, x: i32, z: i32, r2: i32, noise: i32) -> (i32, i32) {
     // Heights of the highest floor block and the first ceiling block.
     match kind {
@@ -96,6 +103,7 @@ fn chamber(kind: Kind, seed: u32) -> Plan {
         return vaults::draw(kind, seed);
     }
     let mut plan = Plan::new();
+    let luck = Luck(seed as i32);
     for x in -6_i32..=6 {
         for z in -5_i32..=6 {
             let n = mottling(seed, x, z);
@@ -106,15 +114,9 @@ fn chamber(kind: Kind, seed: u32) -> Plan {
             }
             let (base, top) = span(kind, x, z, r2, n);
             let top = top.max(base + 3);
-            // Slanted seams of calcite cross the vault and continue down its flanks.
+            // The bands of the world run on through the walls. Blue ice lies in them in patches.
             for y in base..=top {
-                let rock = if (x + 2 * z - y).rem_euclid(11) == 1 {
-                    Chalk
-                } else if (x - z + y / 2).rem_euclid(5) < 2 {
-                    Blue
-                } else {
-                    Packed
-                };
+                let rock = if patch(luck, [x, y, z], 1) > 0.6 { Blue } else { Rock };
                 let part = if rim > 30 && (z >= -3 || x.abs() > 2) {
                     rock
                 } else if y == base && base < -1 {
@@ -127,17 +129,20 @@ fn chamber(kind: Kind, seed: u32) -> Plan {
                 plan.insert([x, y, z], part);
             }
             if rim < 30 && x.abs() >= 2 && top - base >= 4 {
+                // Plants stand together and leave the rest of the floor bare.
+                let dense = patch(luck, [x, 0, z], 2) + if kind == Kind::Garden { 0.1 } else { 0. };
                 let cover = match (kind, n % 9) {
-                    (_, 0) => Some(Crystal),
-                    (_, 1) => Some(Flower),
-                    (Kind::Garden, 2..=5) => Some(Fern),
-                    (_, 6) => Some(Moss),
+                    (_, 0..=3) if dense < 0.34 => Some(Crystal),
+                    _ if dense < 0.54 => None,
+                    (Kind::Garden, 0..=4) => Some(Fern),
+                    (_, 5) => Some(Flower),
+                    (_, 6..) => Some(Moss),
                     _ => None,
                 };
                 if let Some(plant) = cover {
                     plan.insert([x, base + 1, z], plant);
                 }
-                if n % 7 == 0 {
+                if patch(luck, [x, 0, z], 3) > 0.6 && n % 3 > 0 {
                     plan.insert([x, top - 1, z], Pendant);
                 }
             }
@@ -188,7 +193,7 @@ fn finish(plan: &mut Plan) {
         if part.attached() {
             let support = plan.get(&shift(p, part.support(), 1));
             let ok = match part {
-                Fern | Moss | Flower => matches!(support, Some(Blue | Packed | Chalk | Echo)),
+                Fern | Moss | Flower => matches!(support, Some(Rock | Blue | Packed | Echo)),
                 _ => support.is_some_and(|&s| s != Air && !s.attached()),
             };
             if !ok {
@@ -197,7 +202,7 @@ fn finish(plan: &mut Plan) {
         }
     }
     for p in rim {
-        plan.insert(p, Packed);
+        plan.insert(p, Rock);
     }
     for p in unsupported {
         plan.insert(p, Air);
@@ -233,8 +238,8 @@ fn heart(plan: &mut Plan, seed: u32) {
             for y in tip..=8 {
                 let part = if y <= 5 && (r2 <= 1 || y == tip && n % 3 == 0) {
                     Lamp
-                } else if n % 4 == 0 {
-                    Chalk
+                } else if y > 6 {
+                    Packed
                 } else {
                     Blue
                 };
@@ -256,7 +261,7 @@ fn heart(plan: &mut Plan, seed: u32) {
     ] {
         let h = h + mottling(seed, x, z) % 2;
         for y in -2..=h {
-            plan.insert([x, y, z], if y == h { Chalk } else { Blue });
+            plan.insert([x, y, z], if y == h { Packed } else { Blue });
             if y >= 0 && y < h {
                 plan.insert([x + x.signum(), y, z], Packed);
             }
@@ -305,7 +310,7 @@ fn crossing(plan: &mut Plan) {
     }
     for (x, z, h) in [(-2, 3, 1), (-1, 4, 0), (2, 3, 0), (2, 4, 2)] {
         for y in -1..=h {
-            plan.insert([x, y, z], if y == h { Chalk } else { Packed });
+            plan.insert([x, y, z], if y == h { Packed } else { Blue });
         }
         plan.insert([x, h + 1, z], Crystal);
     }
@@ -341,12 +346,12 @@ fn garden(plan: &mut Plan) {
     for side in [-1, 1] {
         for z in 0..=1 {
             for y in 0..=5 {
-                plan.insert([side * 3, y, z], if y < 3 { Blue } else { Chalk });
+                plan.insert([side * 3, y, z], if y < 3 { Blue } else { Packed });
             }
             for y in 4..=6 {
                 plan.insert([side * 2, y, z], Blue);
             }
-            plan.insert([side, 6, z], Chalk);
+            plan.insert([side, 6, z], Packed);
         }
         plan.insert([side * 2, 0, -2], Blue);
         plan.insert([side * 2, 1, -2], Fern);
@@ -482,9 +487,9 @@ impl Halls {
         let crystal = r.block_key("minecraft:ice_crystal");
         let palette = vec![
             (Air, r.block_key("minecraft:air")),
+            (Rock, blocks.packed),
             (Packed, blocks.packed),
             (Blue, blocks.blue),
-            (Chalk, blocks.calcite),
             (Echo, blocks.ice),
             (Moss, blocks.moss),
             (Flower, blocks.flower),
@@ -573,6 +578,9 @@ impl FeatureType for Halls {
                 let Some(&state) = states.get(&part) else {
                     return Ok(false);
                 };
+                if part == Rock && context.block(pos).is_some_and(|there| self.blocks.keeps(there.block())) {
+                    continue;
+                }
                 if context.block(pos) != Some(state)
                     && !context.set_block(pos, state, BlockUpdateFlags::CLIENTS)
                 {

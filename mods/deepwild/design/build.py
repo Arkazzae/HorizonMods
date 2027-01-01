@@ -100,6 +100,24 @@ for name in NAMES:
     save(ART, 'blockstates/' + name, {'variants': {'': looks}})
     save(ART, 'items/' + name, {'model': {'type': 'minecraft:model', 'model': item}})
 
+# A whole whale in the ice of a crevasse: one block draws it, the others only stop whoever walks into it.
+ice = {'template': 'minecraft:glass', 'item': False, 'pick_item': 'minecraft:packed_ice'}
+solid = {'occludes': False, 'friction': 0.98, 'explosion_resistance': 1200, 'push_reaction': 'IMMOVEABLE',
+         'destroy_overlay': False}
+enum = lambda *values: {'type': 'enum', 'values': list(values)}
+save(DATA, 'horizon/block/frozen_whale', {
+    **ice, 'properties': {**solid, 'hardness': 6, 'requires_tool': True},
+    'state_properties': {'bed': enum('lake', 'wall'), 'turn': enum(*map(str, range(8)))},
+    'default_state': {'bed': 'lake', 'turn': '0'}})
+save(DATA, 'horizon/block/frozen_whale_hide', {
+    **ice, 'properties': {**solid, 'hardness': 2.8, 'requires_tool': True},
+    'state_properties': {'high': enum('1', '2', '3', '4')}, 'default_state': {'high': '4'},
+    'shapes': {'properties': ['high'], 'values': {str(n): [[0, 0, 0, 1, n / 4, 1]] for n in range(1, 5)}}})
+save(ART, 'models/block/frozen_whale', {'textures': {'particle': 'minecraft:block/packed_ice'}, 'elements': []})
+for name in ['frozen_whale', 'frozen_whale_hide']:
+    save(ART, 'blockstates/' + name, {'variants': {'': {'model': 'deepwild:block/frozen_whale'}}})
+    save(DATA, 'loot_table/blocks/' + name, {'type': 'minecraft:block'})
+
 flora.build(save, DATA, ART, drop)
 for mob in MOBS:
     egg = mob + '_spawn_egg'

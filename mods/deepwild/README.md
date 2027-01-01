@@ -37,6 +37,30 @@ passage behind it.
 | --- | --- |
 | ![A cluster of lamps over a basin with a Winter Heart](../../docs/deepwild-heart.webp) | ![The narrow ice bridge and a fissure lined with icicles](../../docs/deepwild-rift.webp) |
 
+## Glacier Crevasse
+
+One crack in the glacier, 80 to 100 blocks long and up to 40 high, with a
+frozen lake at the bottom. A tunnel opens onto a shelf high in one wall. The
+shelf leads down to the lake, and bridges of ice cross to the other side. The
+first bridge ends at a grotto full of ferns and frost flowers. Another tunnel
+leaves from the far shore.
+
+The walls are the rock of the world, with its own bands of calcite and its
+ores. Near the lake, packed ice turns into blue ice and then into echo ice. No
+two crevasses are alike: they bend, lean and branch in other ways. Some have a
+frozen waterfall.
+
+Half of them hold the skeleton of an ancient whale that stands in the ice. Its
+ribs are far enough apart to walk through. About one in five has a whole whale
+instead. It froze when it came up through the lake for air, or the ice of a wall
+holds one side of it. You can climb on its back. Dig through to its middle and
+it falls to pieces, without any drops. Living whales swim in the oceans of
+[Friends & Foes](../friendsandfoes#whale).
+
+Find one with `/locate structure deepwild:glacier_crevasse`. It needs a large
+stretch of Ice Caves, so it can be far away. Smaller caves of the glacier open
+into it.
+
 ## Ice Crystal Lamp
 
 A block of ice with a white light inside. Small clusters also grow on the
@@ -91,7 +115,8 @@ give a dull knock.
 The generator looks for a chamber entrance between Y −48 and 31. It
 rotates and mirrors the layout into the ice behind that opening. Only
 air, packed ice, blue ice, calcite, gravel and common base rock are eligible.
-A planned chamber is skipped if it would replace ore, water, plants,
+The walls of a chamber keep the ice and the calcite that were there, and only
+other rock turns into packed ice. A planned chamber is skipped if it would replace ore, water, plants,
 structures or blocks outside the current chunk or Ice Caves biome.
 A chunk without a chamber can receive a cluster of 3–7 lamps.
 
@@ -127,6 +152,7 @@ base. Long icicles gradually lighten all the way to the tip.
 
 `design/deep-freeze/ice.mjs` draws the tiles of echo ice and the lamp,
 `plants.mjs` the five plants below and `lurker.mjs` the Icicle Lurker.
+The frozen whale comes from the [whale of Friends & Foes](../friendsandfoes/design/whale.mjs).
 They share the blue shades in `palette.mjs`. Echo Blossom has teal leaves
 with frosted tips and amber stamens.
 The original ground plants use

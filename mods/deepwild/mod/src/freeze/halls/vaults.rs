@@ -9,6 +9,7 @@ pub(super) fn draw(kind: Kind, seed: u32) -> Plan {
     let height = dice.roll(5, 9);
     let depth = dice.roll(5, 6);
     let mut plan = Plan::new();
+    let luck = Luck(seed as i32);
     for z in -6_i32..=end {
         let min = match z {
             -6 | -5 => 1,
@@ -28,24 +29,24 @@ pub(super) fn draw(kind: Kind, seed: u32) -> Plan {
             };
             for y in floor..=roof {
                 let part = if y == floor {
-                    if n % 5 == 0 { Chalk } else { Blue }
+                    if patch(luck, [x, y, z], 1) > 0.45 { Blue } else { Rock }
                 } else if y == roof {
-                    if n % 3 == 0 { Blue } else { Packed }
-                } else if y == roof - 1 && y >= 3 && n % 5 == 0 {
+                    if patch(luck, [x, y, z], 1) > 0.62 { Blue } else { Rock }
+                } else if y == roof - 1 && y >= 3 && patch(luck, [x, 0, z], 3) > 0.6 {
                     Pendant
                 } else {
                     Air
                 };
                 plan.insert([x, y, z], part);
             }
-            if (x == -sides[0] || x == sides[1]) && z >= -3 && n % 3 == 0 {
+            if (x == -sides[0] || x == sides[1]) && z >= -3 && patch(luck, [x, 0, z], 2) > 0.52 {
                 plan.insert([x, floor + 1, z], Crystal);
             }
         }
     }
     match kind {
         Kind::Lake => lake(&mut plan, &mut dice, seed, end),
-        Kind::Glacier => glacier(&mut plan, &mut dice, seed),
+        Kind::Glacier => glacier(&mut plan, &mut dice),
         Kind::Chasm => chasm(&mut plan, &mut dice, depth),
         _ => unreachable!(),
     }
@@ -83,9 +84,7 @@ fn lake(plan: &mut Plan, dice: &mut Dice, seed: u32, end: i32) {
     for x in middle - 2..=middle + 2 {
         let height = dice.roll(4, 8) - (x - middle).abs();
         for y in -1..=height {
-            let part = if y == height {
-                Chalk
-            } else if x == middle {
+            let part = if x == middle {
                 IceSheet
             } else {
                 Blue
@@ -96,7 +95,7 @@ fn lake(plan: &mut Plan, dice: &mut Dice, seed: u32, end: i32) {
     }
 }
 
-fn glacier(plan: &mut Plan, dice: &mut Dice, seed: u32) {
+fn glacier(plan: &mut Plan, dice: &mut Dice) {
     // Stagger the ridges. Each arch spans one fork while the opposite
     // fork stays open. Cross over at any gap in the spine.
     let mut side = if dice.roll(0, 1) == 0 { -1 } else { 1 };
@@ -110,8 +109,8 @@ fn glacier(plan: &mut Plan, dice: &mut Dice, seed: u32) {
             for y in if pillar { 0 } else { arch - 1 }..=top {
                 let part = if x == 2 && y == top - 1 {
                     Lamp
-                } else if mottling(seed, at, y + z) % 4 == 0 {
-                    Chalk
+                } else if pillar && y < 2 {
+                    Blue
                 } else {
                     Packed
                 };
@@ -145,7 +144,7 @@ fn chasm(plan: &mut Plan, dice: &mut Dice, depth: i32) {
     for z in -2..=2 {
         let level = (-depth + z + 3).min(-1);
         for y in -depth..=level {
-            plan.insert([x, y, z], if y == level { Chalk } else { Blue });
+            plan.insert([x, y, z], if y == level { Packed } else { Blue });
         }
         for y in level + 1..=level + 3 {
             plan.insert([x, y, z], Air);

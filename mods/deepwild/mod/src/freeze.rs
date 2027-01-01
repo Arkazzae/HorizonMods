@@ -1,3 +1,4 @@
+pub(crate) mod crevasse;
 pub(crate) mod halls;
 
 use super::Pos;
@@ -277,6 +278,10 @@ impl DeepFreeze {
             moss,
             flower,
         }
+    }
+    /// Whether a chamber leaves this block in its walls.
+    fn keeps(&self, block: BlockKey) -> bool {
+        [self.packed, self.blue, self.calcite].contains(&block)
     }
 }
 

@@ -10,6 +10,8 @@
   "message.deepwild.solid": "Dull knock",
   "message.deepwild.unknown": "No reading beyond the loaded area",
   "message.deepwild.unsupported": "Place the ice against a solid surface",
+  "block.deepwild.frozen_whale": "Frozen Whale",
+  "block.deepwild.frozen_whale_hide": "Frozen Whale",
   "block.deepwild.ice_crystal_lamp": "Ice Crystal Lamp",
   "block.deepwild.ice_fern": "Ice Fern",
   "block.deepwild.echo_blossom": "Echo Blossom",

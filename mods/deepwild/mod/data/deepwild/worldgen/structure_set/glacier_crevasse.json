@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "deepwild:glacier_crevasse",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 63720419,
+    "spacing": 18,
+    "separation": 12
+  }
+}

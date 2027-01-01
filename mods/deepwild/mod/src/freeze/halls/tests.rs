@@ -67,7 +67,7 @@ fn variants_have_sound_backing_paths_and_supported_details() {
                     assert_ne!(support, Air);
                     assert!(!support.attached());
                     if matches!(part, Fern | Flower | Moss) {
-                        assert!(matches!(support, Blue | Packed | Chalk | Echo));
+                        assert!(matches!(support, Rock | Blue | Packed | Echo));
                     }
                 }
             }
@@ -93,7 +93,7 @@ fn variants_have_sound_backing_paths_and_supported_details() {
                 }
                 Kind::Rift => {
                     for z in -6..=4 {
-                        assert!(matches!(plan[&[0, -1, z]], Blue | Chalk | Packed));
+                        assert!(matches!(plan[&[0, -1, z]], Rock | Blue | Packed));
                         assert!(plan[&[0, 0, z]] == Air);
                         assert_eq!(plan[&[0, 1, z]], Air);
                     }

@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "deepwild:echo_ice",
+    "deepwild:frozen_whale",
+    "deepwild:frozen_whale_hide",
     "deepwild:travertine",
     "deepwild:travertine_rim",
     "deepwild:sinter",
