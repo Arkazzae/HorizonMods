@@ -31,10 +31,11 @@ fn boat_on_waves(status: Status, game: &Game<'_>, boat: &mut Boat) -> Status {
     if at.y >= level + held {
         return if matches!(status, Status::OnLand) { status } else { Status::InAir };
     }
-    if top + 0.6 < level {
+    // The sea may open up all at once, as when a roof over it goes. What floated before comes up with it and does not sink.
+    if top + 0.6 < level && !matches!(boat.old_status, Status::InWater) {
         boat.water_level = top;
         return Status::UnderWater;
     }
-    boat.water_level = level.max(at.y);
+    boat.water_level = level.clamp(at.y, top + 0.6);
     Status::InWater
 }
