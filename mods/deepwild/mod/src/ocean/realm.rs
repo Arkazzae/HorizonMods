@@ -10,13 +10,14 @@ pub const SEA: &str = "deepwild:underground_ocean";
 pub const FLOODED: &str = "deepwild:flooded_caves";
 /// Rock of the biome around the water, and how far it stays below the grass.
 const RIM: i32 = 6;
-const COVER: i32 = 9;
+const COVER: i32 = 6;
 
 /// Whether nothing of a sea is within `reach` blocks of a place.
 pub fn is_far(seed: i64, x: i32, z: i32, reach: i32) -> bool {
     Chart::of(seed).near(x, z).is_none_or(|sea| sea.inside(x, z) < -((CAVES + reach) as f32))
 }
-/// The boxes of a chunk with a biome of their own. `ground` tells how high the land is over a column.
+/// The boxes of a chunk with a biome of their own. `ground` tells how high the land or the
+/// water on it is over a column.
 pub fn boxes(sea: &Sea, chunk: [i32; 2], ground: impl Fn(i32, i32) -> i32) -> Vec<(&'static str, [Pos; 2])> {
     let mut boxes = Vec::new();
     for (a, b) in (0..4).flat_map(|a| (0..4).map(move |b| (a, b))) {
@@ -59,7 +60,7 @@ pub fn found(h: &mut dyn ServerHost, l: LevelRef, chunk: [i32; 2]) -> Option<()>
     if sea.inside(chunk[0] * 16 + 8, chunk[1] * 16 + 8) < -((CAVES + 16) as f32) {
         return None;
     }
-    let heights = l.chunk_ref(h, chunk)?.heightmap(h, Heightmap::OceanFloor)?;
+    let heights = l.chunk_ref(h, chunk)?.heightmap(h, Heightmap::MotionBlockingNoLeaves)?;
     let boxes = boxes(&sea, chunk, |x, z| heights[((z & 15) * 16 + (x & 15)) as usize].into());
     if boxes.is_empty() {
         return None;
