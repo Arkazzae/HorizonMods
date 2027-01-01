@@ -375,7 +375,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var sea = Sea(wind.z * wave_height, wind.y);
     let open = wind.x;
     var surface = face;
-    var swell = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0);
+    var swell = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, vec2<f32>(0.0), 0.0);
     var splashes = 0.0;
     // The visible fall field also works beyond the simulated patch.
     // Inside it, turn the outward surge along the actual banks.
@@ -729,13 +729,15 @@ fn water(input: MaterialInput) -> vec4<f32> {
     {
         // The disc sets a minimum width. Individual flashes follow
         // the crests, with only the unresolved slopes widening each one.
-        let width = ripple.lost + 0.00052;
-        let shine = min(glitter(normal, view, from_light, width), 24.0);
+        // The finest ripples drawn stand in for the still finer ones, so they lean further and leave less of a haze.
+        let width = max(ripple.lost - 3.0 * ripple.sparks, 0.15 * ripple.lost) + 0.00052;
+        let facets = normalize(normal - 1.73 * vec3<f32>(ripple.fine.x, 0.0, ripple.fine.y));
+        let shine = min(glitter(facets, view, from_light, width), 24.0);
         color += sun_light * shine * water_loss.w * mirror * clear_sky;
         let low_sun = climate[C_WATER_DUSK];
         let dusk = low_sun.w * smoothstep(0.5, 0.95, open_sky);
         if dusk > 0.01 {
-            let last = min(glitter(normal, view, low_sun.xyz, width), 24.0);
+            let last = min(glitter(facets, view, low_sun.xyz, width), 24.0);
             color += climate[C_SUN_COLOR].rgb * last * dusk * mirror * clouds.sun;
         }
         if ceiling.r > 0.0 {

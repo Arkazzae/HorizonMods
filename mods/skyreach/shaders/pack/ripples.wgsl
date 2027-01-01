@@ -10,6 +10,10 @@ struct Waves {
     height: f32,
     // Mean square of the slopes that were too small to draw.
     lost: f32,
+    // Ripples a few pixels long. Mirrored whole they turn into streaks and lattices, but the sun breaks on them into
+    // sparks. They only lean the facets of its glare, and `sparks` is how much less rough that makes it.
+    fine: vec2<f32>,
+    sparks: f32,
 }
 
 fn band_at(q: vec2<f32>, band: u32, turn: mat2x2<f32>, size: f32) -> vec4<f32> {
@@ -28,7 +32,7 @@ fn band_slope(i: u32, sea: Sea, gust: f32) -> f32 {
 
 // `along` and `across` are the two sides of a pixel on the water, in blocks.
 fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: bool) -> Waves {
-    var sum = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0);
+    var sum = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, vec2<f32>(0.0), 0.0);
     if sea.steep <= 0.0 { return sum; }
     // Even right before the eye there are ripples finer than the finest band.
     sum.lost = 0.035 * sea.steep * sea.steep;
@@ -61,13 +65,17 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
         // A low view presses waves together. Drawn a few pixels high they are streaks across the picture, like the strokes of
         // a brush, so they fade out before that.
         let kept = smoothstep(select(0.22, 0.30, best), 0.06, a) * smoothstep(0.30, 0.10, b);
-        if kept <= 0.0 {
+        // The two longest bands run with the wind, in rows that would show from high up.
+        let drawn = max(kept, select(0.0, smoothstep(0.55, 0.30, a) * smoothstep(0.55, 0.30, b), i < 6u));
+        if drawn <= 0.0 {
             sum.lost += slope * slope;
             continue;
         }
         let turn = band_turn(i);
         let seen = band_at(q, i, turn, size);
         sum.slope += seen.xy * (slope * kept);
+        sum.fine += seen.xy * (slope * (drawn - kept));
+        sum.sparks += slope * slope * (drawn * drawn - kept * kept);
         sum.height += seen.z * slope * kept;
         q += WAVE_WIND * (seen.w * slope);
         if i >= 4u { sum.broad = sum.slope; }
