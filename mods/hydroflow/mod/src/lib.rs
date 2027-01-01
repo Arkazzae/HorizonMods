@@ -38,8 +38,8 @@ thread_local! {
     /// Where the player was before its tick, while that runs as if the sea were flat.
     static SWIMMER: Cell<Option<f64>> = const { Cell::new(None) };
     static NOW: Cell<f64> = const { Cell::new(0.) };
-    /// The first corner of the boat that is being drawn.
-    static HULL: Cell<Option<usize>> = const { Cell::new(None) };
+    /// What is being drawn, if it rides the waves.
+    static RIDES: Cell<Option<Rides>> = const { Cell::new(None) };
 }
 
 /// The time the waves are taken at in this tick.
@@ -62,12 +62,25 @@ pub fn swim_up([x, flat, z]: [f64; 3]) -> Option<(f64, f64)> {
     Some((was, sea::afloat::lift(flat, wave)))
 }
 
-pub fn tilt_begin(kind: &str, corners: usize) {
-    HULL.set((kind.ends_with("_boat") || kind.ends_with("_raft")).then_some(corners));
+/// Something on the water, with the first of its corners.
+#[derive(Clone, Copy)]
+pub enum Rides {
+    /// A boat stands on the wave already and only leans with it.
+    Hull(usize),
+    /// The game keeps this one at the height of a flat sea.
+    Adrift(usize),
 }
 
-pub fn tilt_end() -> Option<usize> {
-    HULL.take()
+pub fn tilt_begin(kind: &str, corners: usize) {
+    RIDES.set(match kind {
+        "minecraft:item" | "minecraft:experience_orb" => Some(Rides::Adrift(corners)),
+        _ if kind.ends_with("_boat") || kind.ends_with("_raft") => Some(Rides::Hull(corners)),
+        _ => None,
+    });
+}
+
+pub fn tilt_end() -> Option<Rides> {
+    RIDES.take()
 }
 
 fn settings() -> Vec<SettingSpec> {

@@ -1,6 +1,21 @@
 // A boat leans with the slope under it. The engine draws it upright, so its corners are turned once they are all there.
+// Whatever drifts about is lifted to the wave in the same way.
 fn tilt_end(game: &Game<'_>, entity: &mod_api::EntityRenderState, draw: &mut BlockEntityDraw) {
-    let Some(start) = hydroflow::tilt_end() else { return };
+    let start = match hydroflow::tilt_end() {
+        Some(hydroflow::Rides::Hull(start)) => start,
+        Some(hydroflow::Rides::Adrift(start)) => {
+            let Some(at) = game.native_draw_entity_transform(draw) else { return };
+            let [x, y, z] = at.position_at(entity.partial);
+            let surface = crate::game::world_update::hydroflow_sea::surface(game, [x, z], entity.partial.into());
+            let Some(surface) = surface else { return };
+            let up = hydroflow::sea::afloat::lift(y, surface - hydroflow::sea::REST) - y;
+            for vertex in draw.__horizon_mixins_hydroflow_corners().iter_mut().skip(start) {
+                vertex.pos[1] += up as f32;
+            }
+            return;
+        }
+        None => return,
+    };
     let Some(boat) = game.boats.iter().find(|boat| boat.id == entity.id) else { return };
     let partial = f64::from(entity.partial);
     let [x, y, z] = [(boat.previous.x, boat.position.x), (boat.previous.y, boat.position.y), (boat.previous.z, boat.position.z)]

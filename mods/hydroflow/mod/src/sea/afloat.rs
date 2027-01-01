@@ -1,5 +1,5 @@
 //! Swimmers. The engine tests them against blocks of water, which stand still, so their tick runs as if the sea were flat
-//! and the wave is added back afterwards.
+//! and the wave is added back afterwards. What drifts on the water stays flat for the game and is only drawn on the wave.
 use super::REST;
 
 /// How much of the wave is felt at a height above the surface. Deep water and the air high above it do not move.
