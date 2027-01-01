@@ -213,11 +213,6 @@ one drops one ice block.
 Natural encounters require loaded Overworld Ice Caves, mob spawning
 enabled and a difficulty above Peaceful. The host can change how often
 Deepwild's mobs appear in [Essentials](../essentials#mob-spawning).
-The Icicle Lurker, the [Glow Bud](#glow-bud), the [Springback](#springback)
-and the [whale](#whale) once belonged to [Friends &
-Foes](../../deprecated/friendsandfoes), which is deprecated. Back up existing
-worlds before you remove that mod: entities and eggs with the old IDs, such as
-`friendsandfoes:whale`, have no ID remap.
 
 ## Fern Gardens
 

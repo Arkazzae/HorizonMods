@@ -349,12 +349,6 @@ the album, foods in the journal and clothes you wear count from the next login.
 
 ![The Postman tilts his head and smiles through a cabin window at midnight](docs/heknockstwice.webp)
 
-## Deprecated
-
-[Friends & Foes](deprecated/friendsandfoes) gets no more updates and has no
-build script. Its source stays in `deprecated/`. The Glow Bud, the Springback
-and the whale moved to [Deepwild](mods/deepwild).
-
 ## License
 
 This repository uses the [MIT License](LICENSE). The [Horizon-derived portions of Pulse](mods/pulse/mod/assets/pulse/licenses/notice.txt) retain their upstream license.

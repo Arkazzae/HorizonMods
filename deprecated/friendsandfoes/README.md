@@ -1,4 +1,4 @@
-# ![Friends & Foes](../../docs/banners/friendsandfoes.png)
+# ![Friends & Foes](docs/banner.png)
 
 > [!WARNING]
 > Friends & Foes is deprecated. It gets no more updates and is no longer part of
@@ -10,7 +10,7 @@
 
 Find penguins on sea ice and dive with narwhals. This standalone mod adds 16 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../../mods/snowbound).
 
-![Two penguins facing each other beside a seal on the sea ice](../../docs/friendsandfoes.webp)
+![Two penguins facing each other beside a seal on the sea ice](docs/penguins.webp)
 
 *Captured in Horizon with [Skyreach](../../mods/skyreach).*
 

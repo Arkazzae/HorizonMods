@@ -195,14 +195,6 @@ impl Hooks for Perspective {
             actor::heard(e.original)
         }
     }
-    fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
-        if animated()
-            && let HostSide::Client(host) = host
-        {
-            offer::place(host, e);
-        }
-        Flow::Continue
-    }
     fn right_click_item(&self, host: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
         if animated()
             && let HostSide::Client(host) = host

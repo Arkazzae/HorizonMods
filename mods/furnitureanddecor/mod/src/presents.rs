@@ -120,71 +120,6 @@ pub fn generate(h: &mut dyn ServerHost, e: &ChunkLoadEvent<'_>) {
     );
 }
 
-fn trap(seed: i64, pos: Pos) -> bool {
-    roll(seed, pos) & 7 == 0
-}
-
-// Called only after committing the once-only opened state. If the companion
-// cannot spawn, keep the same reward path as a normal present.
-pub fn awaken(
-    h: &mut dyn ServerHost,
-    l: LevelRef,
-    [x, y, z]: Pos,
-    paper: &str,
-    opener: EntityRef,
-) -> bool {
-    let pos = [x, y, z];
-    if !h.is_loaded("friendsandfoes")
-        || l.difficulty(h) == Some("peaceful")
-        || l.game_rule(h, "minecraft:spawn_mobs") == Ok(Some(GameRuleValue::Bool(false)))
-        || !l.seed(h).is_some_and(|s| trap(s, pos))
-        || l.dimension()
-            .id(h)
-            .is_none_or(|id| id.to_string() != OVERWORLD)
-        || !l
-            .collision_boxes(
-                h,
-                [
-                    x as f64,
-                    y as f64 + 1.,
-                    z as f64,
-                    x as f64 + 1.,
-                    y as f64 + 1.4,
-                    z as f64 + 1.,
-                ],
-            )
-            .is_some_and(|b| b.is_empty())
-    {
-        return false;
-    }
-    let Some(air) = h.block_state_id("minecraft:air") else {
-        return false;
-    };
-    let update = BlockUpdateFlags::CLIENTS | BlockUpdateFlags::NEIGHBORS;
-    if l.set_block(h, pos, air, update) != Ok(true) {
-        return false;
-    }
-    let at = [x as f64 + 0.5, y as f64, z as f64 + 0.5];
-    let to = opener.position(h).unwrap_or(at);
-    let yaw = (at[0] - to[0]).atan2(to[2] - at[2]).to_degrees() as f32;
-    let data = Compound::from([
-        (
-            "Rotation".into(),
-            Tag::List(vec![Tag::Float(yaw.to_bits()), Tag::Float(0)]),
-        ),
-        ("NoAI".into(), Tag::Byte(1)),
-        (
-            "Tags".into(),
-            Tag::List(vec![
-                Tag::String("furnitureanddecor.unwrap".into()),
-                Tag::String(format!("furnitureanddecor.paper.{paper}").as_str().into()),
-            ]),
-        ),
-    ]);
-    h.summon(OVERWORLD, "friendsandfoes:biting_present", at, data)
-        .is_some()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,9 +141,8 @@ mod tests {
         assert!(suitable("minecraft:grass_block", true));
     }
     #[test]
-    fn traps_are_rare_and_stable_across_loads() {
-        let count = (-4096..4096).filter(|&x| trap(76, [x, -32, 45])).count();
-        assert!((850..1200).contains(&count));
+    fn places_are_stable_across_loads() {
+        assert_eq!(roll(76, [-1, 0, 2]), roll(76, [-1, 0, 2]));
         assert_ne!(roll(76, [-1, 0, 2]), roll(77, [-1, 0, 2]));
     }
 }

@@ -154,7 +154,7 @@ test('the stove accepts Angler catches after the two standalone options',()=>{
   const oven=readFileSync(root+'src/generated.rs','utf8').split('\n').find(row=>row.includes('baked_fish'));
   assert.ok(oven.includes('"minecraft:cod","minecraft:salmon","angler:wolffish"'));
   assert.ok(oven.includes('"angler:burbot"'));
-  assert.doesNotMatch(oven,/pufferfish|precooked|blind_fish|friendsandfoes:/);
+  assert.doesNotMatch(oven,/pufferfish|precooked|blind_fish/);
 });
 
 test('each bowl stays with its dish until the last bite',()=>{

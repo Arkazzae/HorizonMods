@@ -19,43 +19,13 @@ fn offered(target: &str, item: &str) -> bool {
             matches!(item, "minecraft:wheat" | "minecraft:sweet_berries")
                 || (item.starts_with("snowbound:") && item.ends_with("_saddle"))
         }
-        "friendsandfoes:penguin" | "friendsandfoes:seal" => matches!(
-            item,
-            "foodandfestivities:fish_treat"
-                | "minecraft:cod"
-                | "minecraft:salmon"
-                | "angler:silver_herring"
-                | "angler:vendace"
-                | "angler:glow_fish"
-                | "angler:blind_fish"
-        ),
-        "friendsandfoes:ptarmigan" => {
-            matches!(item, "minecraft:wheat_seeds" | "deepwild:mimosa_seeds")
-        }
-        "friendsandfoes:muskox" => {
-            matches!(item, "minecraft:wheat" | "friendsandfoes:muskox_pack")
-        }
-        "friendsandfoes:capybara" => item == "minecraft:melon_slice",
-        "friendsandfoes:fennec" => item == "minecraft:rabbit",
-        "friendsandfoes:thieving_monkey" => {
-            matches!(item, "minecraft:apple" | "minecraft:cocoa_beans")
-        }
-        "friendsandfoes:candle_bee" => matches!(
-            item,
-            "minecraft:dandelion" | "minecraft:poppy" | "minecraft:sunflower"
-        ),
-        "friendsandfoes:narwhal" => item == "minecraft:salmon",
-        "friendsandfoes:feathered_raptor" => {
-            matches!(item, "minecraft:chicken" | "friendsandfoes:raptor_saddle")
-        }
-        "friendsandfoes:jellyfish" => item == "minecraft:water_bucket",
         _ => false,
     }
 }
 
-/// Saddles and packs are laid on, food is held out.
+/// Saddles and harnesses are laid on, food is held out.
 fn gives(item: &str) -> &'static Clip {
-    let worn = ["_saddle", "_harness", "_pack"];
+    let worn = ["_saddle", "_harness"];
     if worn.iter().any(|tail| item.ends_with(tail)) {
         &clips::FIT
     } else {
@@ -99,30 +69,11 @@ pub fn item(host: &dyn ClientHost, e: &RightClickItemEvent<'_>) {
         return;
     }
     let clip = match e.click.stack.item().id(host).to_string().as_str() {
-        "snowbound:dog_whistle" | "friendsandfoes:keeper_whistle" | "friendsandfoes:echo_horn" => {
-            &clips::WHISTLE
-        }
+        "snowbound:dog_whistle" => &clips::WHISTLE,
         "snowbound:sled" | "snowbound:dog_sled" => &clips::SET_DOWN,
         _ => return,
     };
     begin(e.click.hand, clip);
-}
-
-pub fn place(host: &dyn ClientHost, event: &RightClickBlockEvent<'_>) {
-    if !host.setting_bool("meals").unwrap_or(true) {
-        return;
-    }
-    let Some(stack) = event.click.stack else {
-        return;
-    };
-    if matches!(
-        stack.item().id(host).to_string().as_str(),
-        "friendsandfoes:raptor_egg"
-            | "friendsandfoes:vine_rope"
-            | "friendsandfoes:jellyfish_bucket"
-    ) {
-        begin(event.click.hand, &clips::SET_DOWN);
-    }
 }
 
 #[cfg(test)]
@@ -130,10 +81,6 @@ mod tests {
     use super::*;
     #[test]
     fn only_appropriate_foods_trigger_an_offer() {
-        for bird in ["friendsandfoes:penguin", "friendsandfoes:seal"] {
-            assert!(offered(bird, "angler:glow_fish"));
-            assert!(!offered(bird, "angler:anglerfish"));
-        }
         assert!(offered("snowbound:husky", "snowbound:dog_food"));
         assert!(!offered("snowbound:reindeer", "snowbound:dog_food"));
         assert!(!offered("minecraft:wolf", "minecraft:bone"));
@@ -141,12 +88,8 @@ mod tests {
     #[test]
     fn equipment_targets_match_their_owners() {
         for (target, item) in [
-            ("friendsandfoes:muskox", "friendsandfoes:muskox_pack"),
-            (
-                "friendsandfoes:feathered_raptor",
-                "friendsandfoes:raptor_saddle",
-            ),
-            ("friendsandfoes:jellyfish", "minecraft:water_bucket"),
+            ("snowbound:husky", "snowbound:dog_harness"),
+            ("snowbound:reindeer", "snowbound:night_saddle"),
         ] {
             assert!(offered(target, item));
             assert!(!offered("minecraft:horse", item));
@@ -154,11 +97,7 @@ mod tests {
     }
     #[test]
     fn saddles_take_both_hands_and_food_one() {
-        for item in [
-            "snowbound:night_saddle",
-            "snowbound:dog_harness",
-            "friendsandfoes:muskox_pack",
-        ] {
+        for item in ["snowbound:night_saddle", "snowbound:dog_harness"] {
             assert!(std::ptr::eq(gives(item), &clips::FIT), "{item}");
         }
         assert!(std::ptr::eq(gives("minecraft:cod"), &clips::OFFER));

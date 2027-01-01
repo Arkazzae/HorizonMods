@@ -57,7 +57,7 @@ pub fn register(r: &mut dyn Registrar) {
     }
     for &colour in PAPERS {
         let block = r.block_key(&format!("furnitureanddecor:gift_{colour}"));
-        r.block_part(block, Gift(colour));
+        r.block_part(block, Gift);
     }
 }
 
@@ -176,7 +176,7 @@ impl BlockPart for Stocking {
     }
 }
 
-struct Gift(&'static str);
+struct Gift;
 #[mod_api::horizon_part]
 impl BlockPart for Gift {
     fn use_without_item(
@@ -229,9 +229,6 @@ impl BlockPart for Gift {
         }
         if wild {
             crate::achievements::earn(host, player, "furnitureanddecor:present");
-        }
-        if wild && crate::presents::awaken(host, level, click.pos, self.0, player.entity()) {
-            return Some(InteractionResult::SuccessServer);
         }
         for stack in loot {
             let _ = level.spawn_item(host, x, y + 0.4, z, stack, 10);

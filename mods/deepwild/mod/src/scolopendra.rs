@@ -65,8 +65,6 @@ pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
     let mut loot = level.roll_loot(h, "deepwild:entities/crystal_scolopendra", pos, None, None).ok().flatten().unwrap_or_default();
     let hue = crystal::near(h, level, pos.map(|v| v.floor() as i32)).unwrap_or(crystal::HUES[0]);
     loot.extend(stack(h, &format!("deepwild:{hue}_shard"), 4));
-    // The boots of Friends & Foes are made of its plates.
-    loot.extend(stack(h, "friendsandfoes:chitin_plate", 2));
     event.drops.extend(loot.into_iter().map(|stack| ItemDrop::new(stack, pos, [0., 0.1, 0.], 10)));
 }
 

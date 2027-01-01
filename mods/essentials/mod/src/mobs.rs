@@ -48,7 +48,6 @@ const NEVER_WILD: &[&str] = &[
     "deepwild:brood_keeper",
     "deepwild:brood_mother",
     "deepwild:brood_pet",
-    "friendsandfoes:biting_present",
     "heknockstwice:intruder",
     "heknockstwice:krampus",
     "lifeline:body",
@@ -470,8 +469,8 @@ mod tests {
             ("minecraft:zombie", MobCategory::Monster),
             ("minecraft:warden", MobCategory::Monster),
             ("minecraft:item", MobCategory::Misc),
-            ("friendsandfoes:penguin", MobCategory::Creature),
-            ("friendsandfoes:scorpion", MobCategory::Monster),
+            ("snowbound:reindeer", MobCategory::Creature),
+            ("wild:scorpion", MobCategory::Monster),
             ("other:scorpion", MobCategory::Monster),
         ]
         .into_iter()
@@ -493,7 +492,7 @@ mod tests {
         let kinds = kinds();
         let key = |k| canonical(&kinds, k);
         assert_eq!(key("mob.Zombie").unwrap(), "mob.minecraft:zombie");
-        assert_eq!(key("mob.penguin").unwrap(), "mob.friendsandfoes:penguin");
+        assert_eq!(key("mob.reindeer").unwrap(), "mob.snowbound:reindeer");
         assert_eq!(key("mob.other:scorpion").unwrap(), "mob.other:scorpion");
         for wrong in [
             "mob.scorpion",
@@ -505,7 +504,7 @@ mod tests {
             assert_eq!(key(wrong), Err(UNKNOWN), "{wrong}");
         }
         assert_eq!(key("mobs.monster").unwrap(), "mobs.monster");
-        assert_eq!(key("mobs.friendsandfoes").unwrap(), "mobs.friendsandfoes");
+        assert_eq!(key("mobs.snowbound").unwrap(), "mobs.snowbound");
     }
 
     #[test]
@@ -587,14 +586,14 @@ mod tests {
     #[test]
     fn rates_multiply_within_bounds_and_normal_leaves_no_trace() {
         let mut mobs = Mobs::default();
-        mobs.set_group("friendsandfoes", 50);
-        mobs.set_kind("friendsandfoes:penguin", 50);
-        assert_eq!(mobs.total("friendsandfoes:penguin", "friendsandfoes"), 25);
-        mobs.set_group("friendsandfoes", 400);
-        mobs.set_kind("friendsandfoes:penguin", 400);
-        assert_eq!(mobs.total("friendsandfoes:penguin", "friendsandfoes"), MAX);
-        mobs.set_group("friendsandfoes", 100);
-        mobs.set_kind("friendsandfoes:penguin", 100);
+        mobs.set_group("snowbound", 50);
+        mobs.set_kind("snowbound:reindeer", 50);
+        assert_eq!(mobs.total("snowbound:reindeer", "snowbound"), 25);
+        mobs.set_group("snowbound", 400);
+        mobs.set_kind("snowbound:reindeer", 400);
+        assert_eq!(mobs.total("snowbound:reindeer", "snowbound"), MAX);
+        mobs.set_group("snowbound", 100);
+        mobs.set_kind("snowbound:reindeer", 100);
         assert_eq!(mobs, Mobs::default());
         assert_eq!(parse_rate("off"), Ok(0));
         assert_eq!(parse_rate("on"), Ok(100));

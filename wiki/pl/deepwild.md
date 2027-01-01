@@ -140,7 +140,7 @@ Składnik zużywa się tylko na właściwym łowisku. Podwaja wagę tego gatunku
 w losowaniu. W ciemnej wodzie jaskiń trafia się też rzadka larwa Kriokokonu do
 albumu.
 
-<!-- icicle-lurker 960da45e -->
+<!-- icicle-lurker 7a0b6766 -->
 ## Soplak
 
 ![Ciemny Soplak o bursztynowych oczach na lodowym moście, obok otwarty Echokwiat i latarnia odbita w lodzie](../../docs/deepwild-ambush.webp)
@@ -169,11 +169,7 @@ pod niski lodowy strop w ciemności. Z zabitego wypada jeden blok lodu.
 Soplaki pojawiają się same tylko we wczytanych jaskiniach lodowych Overworldu,
 przy włączonym pojawianiu się stworzeń i poziomie trudności wyższym niż
 pokojowy. Host może zmienić w [Essentials](../essentials#mob-spawning), jak
-często pojawiają się stworzenia z Deepwild. Soplak,
-[Świetlisty pąk](#glow-bud), [Źródlarka](#springback) i [wieloryb](#whale)
-należały kiedyś do Friends & Foes, który jest wycofany. Zanim usuniesz tamten
-mod, zrób kopię istniejących światów, bo stworzenia i jaja ze starymi ID, na przykład `friendsandfoes:whale`, nie
-przechodzą na nowe.
+często pojawiają się stworzenia z Deepwild.
 
 <!-- fern-gardens 4b4ee96b -->
 ## Ogrody Paproci

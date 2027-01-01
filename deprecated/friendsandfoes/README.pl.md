@@ -7,7 +7,7 @@
 
 Szukaj pingwinów na lodzie i nurkuj z narwalami. Ten samodzielny mod dodaje 16 stworzeń w trzech wymiarach samej gry. Działa w Minecrafcie 26.4.1 z Horizon `nightly-2026-12-28-a397cae`. Zwykłych niedźwiedzi polarnych nie rusza. Renifery i husky należą do modu [Snowbound](../../mods/snowbound).
 
-![Dwa pingwiny naprzeciw siebie, obok foka na morskim lodzie](../../docs/friendsandfoes.webp)
+![Dwa pingwiny naprzeciw siebie, obok foka na morskim lodzie](docs/penguins.webp)
 
 *Zrzut ekranu z Horizon z modem [Skyreach](../../mods/skyreach).*
 
