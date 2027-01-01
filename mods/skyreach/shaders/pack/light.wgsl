@@ -525,17 +525,28 @@ fn sun_reaches(position: vec3<f32>, sky_level: f32) -> f32 {
     return mix(smoothstep(0.72, 1.0, sky_level), step(behind_solid(p, shadow_blocks()), 0.15), known);
 }
 
+// How many blocks toward the sun the shadow map knows what stands there. Only full chunks are drawn into it. Distant land
+// is missing, so the map calls a far slope sunlit even inside its square, and there the height fields have to answer.
+// They also take over well before the map fades out at its rim.
+fn map_reach(position: vec3<f32>, sun_x: f32, edge: f32) -> f32 {
+    let whole = frame.shadow_distance * saturate(1.0 - 3.0 * edge);
+    let full = (abs(frame.mods[7].z) - 64012.0) * 16.0;
+    if full <= 0.0 { return whole; }
+    let inside = saturate((full - max(abs(position.x), abs(position.z))) / 24.0);
+    return min(whole, full - sign(sun_x) * position.x) * inside;
+}
+
 // The first three numbers are the colour that stained glass gives the light, the last one is how much of it gets here.
 fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>) -> vec4<f32> {
     let gate = smoothstep(0.72, 1.0, sky_level);
     let agree = climate[C_LIGHT].w;
     if !shadows || agree <= 0.0 || sky_level <= 0.02 { return vec4<f32>(WHITE, gate); }
-    let here = shadow_position(position);
-    let extent = abs(here * 2.0 - 1.0);
-    let edge = smoothstep(0.84, 0.985, max(extent.x, max(extent.y, extent.z)));
+    // The map jumps along with the camera, eight blocks at a time. Measured from the camera itself, its rim stays put.
+    let across = shadow_distort((frame.shadow_view_proj * vec4<f32>(position, 0.0)).xy);
+    let edge = smoothstep(0.84, 0.985, max(max(abs(across.x), abs(across.y)), abs(shadow_position(position).z * 2.0 - 1.0)));
     let sunward = frame.light_direction;
-    // A mountain too far away for the map shades the ground in front of the camera too.
-    let beyond = terrain_sun(position, sunward, frame.shadow_distance * (1.0 - edge));
+    let blocks = shadow_blocks();
+    let beyond = terrain_sun(position, sunward, map_reach(position, sunward.x, edge));
     if edge >= 1.0 { return vec4<f32>(WHITE, gate * mix(1.0, beyond, agree)); }
     let facing = dot(normal, sunward);
     // Texels get larger away from the camera, most of all along the line from it.
@@ -546,7 +557,6 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     // The lower the light stands over the face, the longer a texel's step along it.
     let start = position + normal * texel * (2.6 - 1.6 * saturate(facing)) + sunward * texel;
 
-    let blocks = shadow_blocks();
     let right = light_side(sunward);
     let up = cross(right, sunward);
     let slide = -normal / max(facing, 0.12) * step(0.02, facing);

@@ -72,7 +72,7 @@ fn terrain_sun(position: vec3<f32>, sun: vec3<f32>, reach: f32) -> f32 {
                 * smoothstep(reach * 0.5, reach + 0.001, run);
         }
     }
-    return 1.0 - 0.82 * shade;
+    return 1.0 - shade;
 }
 
 const FOUR_SIDES = array<vec2<f32>, 4>(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(-1.0, 0.0), vec2<f32>(0.0, -1.0));
