@@ -18,6 +18,7 @@ git config --local core.hooksPath .githooks
 | `shared/` | Sources used by several mods. Build scripts copy the required Rust files into each package. |
 | `tools/<id>` | Build and test commands for one mod |
 | `tools/banners/` | Generator for the README banners in `docs/banners/` |
+| `wiki/` | Generator of the wiki for players and its Polish text, built by `tools/wiki` |
 | `docs/` | Screenshots, banners and supporting data for the guides |
 | `deprecated/` | Mods that are no longer built or updated. Leave them as they are. |
 | `dist/` | Local build output ignored by Git |
@@ -29,6 +30,12 @@ in both languages. The game lists it under **Works with** and in the pop-up.
 languages. Every build writes the mod's share into its resources. Award one with
 `achievements::earn`, one step of it with `achievements::step`, or leave it to a
 trigger of the game with `when`.
+
+`tools/wiki` builds the wiki for players into `dist/wiki/`. English guides come
+from each mod's README, recipes and creatures from its resources. The Polish
+guides are in `wiki/pl/`. After a change to a README, `tools/wiki stale` lists
+the sections that need a new translation. Vanilla items are drawn from a local
+copy of the game, so keep the built pages out of Git.
 
 ## Before opening a PR
 

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Builds the wiki of all mods into dist/wiki. It needs Node and the game itself, because vanilla items
+# in the recipes are drawn from its files. Set MINECRAFT_DIR if the launcher keeps the game elsewhere.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case ${1:-all} in
+  all|pages) ;;
+  stale) exec node wiki/guide.mjs --stale ;;
+  *) echo "usage: tools/wiki [all|pages|stale]" >&2; exit 2 ;;
+esac
+
+if [[ ${1:-all} == all ]]; then
+  # Recipes, names and textures are written by the scripts of each mod just before it compiles.
+  # A cargo that only says it was called lets them run without compiling anything.
+  stub=$(mktemp -d)
+  trap 'rm -rf "$stub"' EXIT
+  printf '#!/bin/sh\ntouch "%s/reached"\nexit 97\n' "$stub" > "$stub/cargo"
+  chmod +x "$stub/cargo"
+  for mod in $(node -e 'import("./wiki/mods.mjs").then(({ order }) => console.log(order.join(" ")))'); do
+    # The resources of Skyreach are shaders, and nothing of them is on the wiki.
+    [[ $mod == skyreach ]] && continue
+    rm -f "$stub/reached"
+    PATH="$stub:$PATH" "tools/$mod" pack > "$stub/log" 2>&1 || true
+    if [[ ! -e $stub/reached ]]; then
+      cat "$stub/log" >&2
+      echo "tools/$mod could not write its resources" >&2
+      exit 1
+    fi
+  done
+fi
+node wiki/build.mjs

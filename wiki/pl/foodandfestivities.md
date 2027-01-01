@@ -1,0 +1,188 @@
+<!-- intro 21a377f3 -->
+Natywny mod do Horizon z 44 potrawami i napojami, stołem i piecem kuchennym, dziennikiem smakosza,
+uprawami i palmą daktylową. Zainstaluj go na hoście i u każdego gracza. Otwórz zakładkę
+**Jedzenie i święta** w ekwipunku trybu kreatywnego albo wytwórz wyposażenie w trybie przetrwania.
+
+![Garnek barszczu bulgocze na piecu obok stołu kuchennego, pod oknem o zmierzchu](../../docs/foodandfestivities.webp)
+
+*Zrzut ekranu z Horizon z modami [Skyreach](../skyreach) i [Furniture & Decor](../furnitureanddecor).*
+
+<!-- food-journal 62179599 -->
+## Dziennik smakosza
+
+Połącz książkę i jabłko w dowolnym miejscu pola wytwarzania, a dostaniesz
+**Dziennik smakosza**. Kliknij nim prawym przyciskiem, trzymając go w dowolnej ręce,
+żeby zacząć czytać. Zamkniesz go klawiszem **Esc**. Każdy egzemplarz pokazuje postępy
+tego, kto go akurat czyta. Najedź na danie lub ostatni posiłek, a zobaczysz nazwę,
+wartości odżywcze i miejsce, gdzie to znaleźć lub przyrządzić. Złota gwiazdka oznacza
+potrawy, których jeszcze nie znasz, także wśród przepisów w kuchni.
+
+- Górne strzałki, **Tab** oraz klawisze strzałek **w górę** i **w dół** przełączają działy: cała
+  kolekcja, potrawy do odkrycia, przepisy kuchenne, napoje i zupy, ryby oraz propozycje
+  na cztery pory roku. Wszystkie pory roku są dostępne przez cały rok.
+- Dolne strzałki, klawisze strzałek **w lewo** i **w prawo** oraz kółko myszy przewracają strony. Ostatnie
+  posiłki są ułożone od najnowszego, razem z powtórkami.
+- Za 5, 10, 20, 35 i 50 różnych potraw dostajesz po **jednym dodatkowym sercu
+  maksymalnego zdrowia**. Odkrycia i ostatnie posiłki przetrwają śmierć i ponowne
+  wejście do gry. Zdobyte serce nie leczy i nie zmienia zdrowia, z którym wstajesz
+  po ratunku w Lifeline.
+
+Host zapisuje każdy zjedzony posiłek według ID przedmiotu. Liczą się potrawy z samej
+gry, ryby z modu Angler i przedmioty z innych modów, które mają komponenty jedzenia
+i spożywania. Siarkowy napar też się liczy, choć nie daje punktów głodu. Mikstury,
+mleko i Cukierek bez końca się nie liczą. Odkrywać można także w trybie kreatywnym.
+Dziennik mieści do 512 odkryć z ID do 120 bajtów, razem z wpisami z modów, których
+już nie masz. Licznik kolekcji pokazuje potrawy dostępne teraz. Do serc liczą się
+wszystkie zapisane odkrycia.
+
+Apetyt zmienia **nasycenie**. Punkty głodu odzyskujesz zawsze w całości. Potrawa
+zjedzona raz, dwa razy albo co najmniej trzy razy w ostatnich dziesięciu posiłkach
+daje 90%, 75% lub 60% zwykłego nasycenia. Po pięciu różnych posiłkach z rzędu coś,
+czego nie było wśród ostatnich dziesięciu, daje 105%. Pozostałe posiłki dają 100%.
+Gra ogranicza nasycenie do obecnego poziomu głodu. Opisy w ekwipunku pokazują
+wartości bez tego limitu.
+
+W **Opcje → Mody → Food & Festivities → Konfiguracja** włączysz lub wyłączysz u siebie
+wartości odżywcze w opisach, gwiazdki w kuchni i animację zdobycia serca.
+Host może edytować `config/foodandfestivities/server.toml` po pierwszym otwarciu
+świata. Potem trzeba uruchomić świat lub serwer ponownie. Oba ustawienia mają na
+początku wartość `true`. Ustaw `appetite = false`, żeby nasycenie działało jak
+w zwykłej grze, albo `rewards = false`, żeby wyłączyć dodatkowe zdrowie. Postępy
+zostają w obu przypadkach.
+
+<!-- optional-angler-ingredients bc1bf27f -->
+## Dodatkowe składniki z modem Angler
+
+Pieczona ryba zawsze przyjmuje surowego dorsza lub łososia. Z modem [Angler](../angler) w to samo miejsce pasują też zębacz, srebrny śledź, sielawa, miętus, karp wigilijny, pstrąg tęczowy, lodowy szczupak, lipień polarny i lukrowany karaś. Przepis zużywa jedną rybę, najpierw te z samej gry. Najedź na składnik, żeby zobaczyć, co możesz dać.
+
+<!-- two-meals-with-fish cc84d928 -->
+### Dwa dania z ryb
+
+* **Ryba z warzywami**: upiecz rybę, pieczonego ziemniaka i marchewkę, dodaj miskę. Z modem Angler nadają się też karp wigilijny, pstrąg tęczowy i lukrowany karaś.
+* **Zupa rybna**: ugotuj rybę, marchewkę i wiadro mleka, dodaj miskę. Z modem Angler nadają się też miętus, zębacz i srebrny śledź.
+
+Oba przepisy przyjmują surowego dorsza lub łososia. Po gotowaniu wiadro do ciebie wraca.
+
+Przepisy z miską zużywają jedną na porcję. Odzyskasz ją, gdy skończysz jeść.
+Masz w starym świecie drewniane talerze? Połóż talerz sam w polu wytwarzania,
+a zrobisz z niego miskę.
+
+<!-- polar-kitchen 43133988 -->
+## Kuchnia polarna
+
+Stół i piec pokazują te przepisy, gdy są dostępne składniki z [Deepwild](../deepwild).
+W zupie lodowcowej, pierogach i karmie dla husky surowy dorsz lub łosoś zastąpi
+odpowiednią rybę z modu Angler.
+
+| Danie | Stacja | Składniki | Działanie |
+| --- | --- | --- | --- |
+| Zupa lodowcowa | Piec, gotowanie | Miętus, mleko, marchewka, zarodniki Kriokokonu, miska | +35 ciepła |
+| Pierogi polarnika | Stół | 2 pszenice, jajko, lodowy szczupak, lodowa paproć, miska | Wychładzasz się o 25% wolniej przez 5 min |
+| Napar echokwiatu | Piec, gotowanie | Pręcik Echokwiatu, butelka miodu, butelka wody | Lód echa sięga na 12 bloków przez 2 min |
+| Szronowa drożdżówka | Piec, pieczenie | 2 pszenice, cukier, nasiona szronowej mimozy, słodkie jagody | Regeneracja I przez 8 s |
+| Lodowe naleśniki | Piec, smażenie | Pszenica, jajko, mleko, syrop, kwiat mrozu, miska | Lepsza przyczepność pieszo przez 90 s |
+| Polarny sorbet | Stół | Ananas, mięta, syrop, płatek Serca zimy, miska | Ognioodporność przez 60 s |
+| 2 kandyzowane wachlarze | Piec, gotowanie | Brzeg lodowego wachlarza, butelka miodu, cukier | O połowę mniejsze obrażenia od upadku przez 45 s |
+| 4 landrynki rezonansowe | Stół | Cukier, pyłek Echokwiatu | Noktowizja przez 45 s |
+| Roladki z paproci | Stół | 2 pędy paproci, surowy dorsz lub łosoś, pszenica, miska | Ciche kroki przez 2 min |
+| Sok z Pnączaka | Piec, gotowanie | Owoc Pnączaka, cukier, butelka wody | Pnączaki nie zwracają na ciebie uwagi przez 2 min |
+| Nadziewany kapelusz | Piec, pieczenie | 2 świecące kapelusze, pęd paproci, jajko, miska | Przez 10 s widzisz przez ściany poświatę pobliskich mobów |
+| Zupa grzybiarza | Piec, gotowanie | Kurka, boczniak, soplówka, marchewka, miska | Zarodniki pleśni nie działają na ciebie przez 3 min |
+| Czarny makaron | Piec, gotowanie | 2 czernidłaki, 2 pszenice, boczniak, miska | Przez 2 min każdy, kto cię uderzy, dostaje atramentem w twarz |
+| Jajecznica z kurkami | Piec, smażenie | 2 jajka, 2 kurki, miska | Bardzo syci |
+| Chrupiące larwy | Piec, smażenie | 2 surowe larwy, pszenica, miska | Przez 2 min Trop narasta o połowę wolniej |
+| 4 kwaśne żelki | Stół | Wiadro kwasu, 2 cukry | Kwas cię nie rani przez 30 s |
+| Rosół z Ryjca | Piec, gotowanie | Szpon ryjca, marchewka, butelka wody, miska | Pośpiech I przez 60 s |
+| Omlet z jaja robala | Piec, smażenie | Jaja robali, mleko, miska | Syci najbardziej ze wszystkich dań |
+| 2 ciastka-geody | Piec, pieczenie | Pszenica, butelka miodu, cukier oraz odłamki fioletowego, różanego i miodowego kryształu | Przez 10 s złoża w promieniu 12 bloków prześwitują przez ściany |
+
+Do roladek z paproci, soku z Pnączaka i nadziewanego kapelusza potrzebujesz składników
+z [Ogrodów Paproci](../deepwild#fern-gardens) w Deepwild. Kolejne trzy dania
+robi się z grzybów z [Grzybowych Hal](../deepwild#mushroom-halls), a cztery następne
+ze składników z [Wylęgarni](../deepwild#brood-warrens). Na ciastka-geody trzeba
+odłamków z [Kryształowych Jaskiń](../deepwild#crystal-caves).
+
+Termos wyprawowy wytworzysz tak: sztabka żelaza nad dwiema sztabkami miedzi, a obok
+górnej sztabki miedzi skóra. Połącz pusty termos z płytką lodowego wachlarza na stole
+kuchennym, żeby go ocieplić. Weź termos do głównej ręki, cztery takie same porcje
+do drugiej i użyj pieca. Po przelaniu zupy miski do ciebie wracają. Termos starcza na
+cztery łyki. W [Trailbound](../trailbound) zmieści się w Piecyku na plecy.
+
+Z modem [Weatherfront](../weatherfront) rozgrzewają zupa lodowcowa, kakao (+25),
+barszcz (+20), zupa rybna (+30), kompot z suszu (+10) i siarkowy napar (+40). Całą
+szóstkę wlejesz do termosu. Zupa grzybiarza (+25) się do niego nie nadaje. Po pięciu
+minutach, a w ocieplonym termosie po dziesięciu, każdy łyk daje już tylko połowę
+ciepła. Landrynka miętowa odbiera 5 ciepła. Zwykłe pierogi spowalniają wychładzanie
+o 15% na trzy minuty. Liczą się te pierogi, które zjesz jako ostatnie. Gotowanie
+ogrzewa okolicę przez 30 sekund, a pieczenie przez minutę. Ogrzewa ją też rozpalony
+ceglany kominek, z kominem albo bez.
+
+Dla modu [Snowbound](../snowbound) połącz na stole kuchennym rybę, pszenicę i nasiona
+szronowej mimozy. Dostaniesz cztery porcje karmy wyprawowej dla husky. Każda leczy
+rannemu zwierzakowi pięć serc.
+
+<!-- cooking-in-the-game 99bb9c0e -->
+## Gotowanie w grze
+
+Kliknij stół lub piec, żeby otworzyć przepisy, i wybierz danie na górze. Siatka pokazuje,
+co stacja weźmie z twojego ekwipunku. Czerwone pola to brakujące składniki. Dania, które
+możesz zrobić od razu, są jasne, a pozostałe wyblakłe. **Przygotuj** robi jedną partię
+i oddaje puste naczynia. Zostaw w ekwipunku miejsce na gotowe danie.
+
+- Na stole kuchennym powstają pierogi, smarowidła, słodycze i inne dania na zimno.
+- Piec ma osobną zakładkę na każdy sposób gotowania. **Pieczenie** to chleby, makowce,
+  bułki, pierniki i ryby. **Smażenie** to naleśniki i jajka. **Gotowanie** to zupy
+  i gorące napoje w miedzianym garnku.
+- Jeden węgiel, zwykły lub drzewny, wystarcza piecowi na osiem partii. Reszta żaru
+  zostaje w tym bloku. W garnku widać ostatnie ugotowane danie, a na początku
+  czerwony barszcz.
+
+Piekarniki, płyty i garnki z wcześniejszych wersji zamienią się w nowy piec, gdy wczyta
+się ich część świata. Zachowają żar.
+
+<!-- cooking-from-the-cupboards a557039d -->
+### Gotowanie prosto z szafek
+
+Stół i piec biorą też składniki i paliwo ze schowków kuchennych w zasięgu ośmiu bloków
+w każdą stronę oraz czterech w górę i w dół. Najpierw idzie twój ekwipunek, potem
+najbliższa szafka. Mała półka oznacza składniki, które pochodzą z mebli. Najedź na taki
+składnik, żeby zobaczyć, ile go tam zostało. Gotowe dania i puste naczynia trafiają do
+ekwipunku.
+
+Schowki daje [Furniture & Decor](../furnitureanddecor#fitting-out-a-kitchen):
+szafki z blatem i z szufladami, otwarte szafki, szafki wiszące oraz
+[spiżarnię](../furnitureanddecor#stocking-the-pantry). Zwykłych skrzyń i beczek kuchnia
+nie rusza.
+
+Lodówka, chlebak, słoje, półka z przyprawami, wieszak na zioła i skrzynka na warzywa
+należały kiedyś do tego modu. Jeśli masz Furniture & Decor, przechodzą do niego razem
+z zawartością. Bez niego zostają w świecie i nic z nich nie ginie, ale się nie otwierają.
+
+Inny mod może dodać swoje schowki tagiem bloków `c:kitchen_storage`. Taki blok musi mieć
+block entity i standardowe capability `ITEMS`.
+
+<!-- growing-ingredients 1d312d26 -->
+### Uprawa składników
+
+Ananasy i pestki słonecznika sadź na polu uprawnym. Użyj mączki kostnej albo poczekaj,
+aż urosną. Nad słonecznikiem zostaw wolny drugi blok. Z zebranego kwiatu wytworzysz
+cztery pestki. Sadzonkę palmy daktylowej posadź na piasku, z miejscem na drzewo wysokie
+na osiem bloków. Zniszcz kiść, żeby zebrać daktyle.
+
+![Kwitnące słoneczniki nad rzędami dojrzałych ananasów w porannym słońcu](../../docs/foodandfestivities-garden.webp)
+
+| Zniszcz | Dodatkowy łup | Szansa |
+| --- | --- | --- |
+| Tropikalne liście | Ananas | 1 na 24 |
+| Dolna część słonecznika | Pestki słonecznika | Zawsze |
+| Paproć | Mięta | 1 na 4 |
+| Kaktus | Kaktus beczkowaty | 1 na 4 |
+| Uschnięty krzak | Sadzonka palmy daktylowej | 1 na 12 |
+
+Cukierek bez końca znajdziesz w trybie kreatywnym. Dania są gotowe od razu. Wyglądają
+płasko, tak jak jedzenie w samej grze. Włącz paczkę zasobów
+[Handcrafted](../betterperspective#resource-packs), żeby w ręce i na stołach były w 3D.
+Animacje jedzenia zobaczysz po zainstalowaniu Better Perspective i włączeniu Dynamics.
+
+Kliknij prawym przyciskiem stół z [Furniture & Decor](../furnitureanddecor), trzymając
+danie, żeby je na nim postawić. Pustą ręką zabierzesz je z powrotem.
