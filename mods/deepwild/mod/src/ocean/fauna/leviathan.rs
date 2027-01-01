@@ -22,7 +22,7 @@ use std::{
 };
 use ways::{broad, glide, steer, turned};
 
-pub use body::{clear as clear_bodies, strike, tick as tick_bodies};
+pub use body::{PLATE, Unseen, clear as clear_bodies, tick as tick_bodies};
 
 pub const ID: &str = "deepwild:leviathan";
 pub const LIGHT: &str = "deepwild:lanternfish_light";
@@ -195,8 +195,28 @@ pub fn settle(h: &mut dyn ServerHost, l: LevelRef, players: &[Player]) -> Option
     Some(())
 }
 
+/// The bars of Leviathans begin like this, their number follows.
+const BARS: &str = "deepwild:leviathan_";
+/// The game keeps every bar and saves it with the world. Takes away those whose Leviathan doesn't fight here any more.
+pub fn tidy_bars(h: &mut dyn ServerHost) {
+    for bar in h.boss_bars() {
+        let of = bar.id(h).and_then(|id| id.strip_prefix(BARS)?.parse().ok());
+        if of.is_some_and(|of| super::LEVIATHANS.with(of, |own| own.bar == Some(bar)) != Some(true)) {
+            bar.remove(h);
+        }
+    }
+}
+/// Whether it doesn't mind something like that.
+fn is_harmless(by: &str) -> bool {
+    let all = ["in_wall", "drown", "cramming", "fall", "hot_floor", "dry_out", "lava", "in_fire", "on_fire", "fly_into_wall"];
+    by.strip_prefix("minecraft:").is_some_and(|by| all.contains(&by))
+}
 /// Whether nothing happens to it, or how much less.
 pub fn damage(e: &mut LivingIncomingDamageEvent<'_>) -> bool {
+    if e.kind == PLATE && e.source.damage_type != "minecraft:generic_kill" {
+        body::hit(e.entity as u32, e);
+        return true;
+    }
     if e.kind != ID {
         return false;
     }
@@ -206,7 +226,7 @@ pub fn damage(e: &mut LivingIncomingDamageEvent<'_>) -> bool {
     }
     let act = super::LEVIATHANS.with(e.entity as u32, |own| own.act).unwrap_or_default();
     if matches!(act, Act::Start | Act::Sleep | Act::Home | Act::Dying | Act::Dead)
-        || ["in_wall", "drown", "cramming", "fall", "hot_floor", "dry_out", "lava", "in_fire", "on_fire", "fly_into_wall"].iter().any(|harmless| by.strip_prefix("minecraft:") == Some(harmless))
+        || is_harmless(by)
     {
         return true;
     }
@@ -423,7 +443,7 @@ impl Leviathan {
         let bar = match self.bar {
             Some(bar) => bar,
             None => {
-                let id = format!("deepwild:leviathan_{}", e.id());
+                let id = format!("{BARS}{}", e.id());
                 if let Some(old) = h.boss_bar(&id) {
                     old.remove(h);
                 }

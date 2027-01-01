@@ -457,5 +457,6 @@
   "subtitles.deepwild.entity.leviathan.bite": "Leviathan bites",
   "subtitles.deepwild.entity.leviathan.crash": "Leviathan hits rock",
   "subtitles.deepwild.entity.leviathan.breathe": "Something big breathes",
-  "subtitles.deepwild.entity.leviathan.whirl": "Water whirls"
+  "subtitles.deepwild.entity.leviathan.whirl": "Water whirls",
+  "entity.deepwild.leviathan_back": "Leviathan"
 }

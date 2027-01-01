@@ -198,6 +198,7 @@ impl Hooks for Deepwild {
         e: &mut RegisterEntityRenderersEvent<'_>,
     ) {
         scolopendra::view::register(e);
+        ocean::fauna::register_renderers(e);
         mob_models::register(e)
     }
     fn register_particle_providers(
@@ -399,7 +400,7 @@ impl Hooks for Deepwild {
     }
     fn attack_entity(&self, h: &mut dyn ServerHost, e: &mut AttackEntityEvent<'_>) -> Flow {
         warrens::strike(h, e);
-        if ocean::fauna::strike(h, e) { Flow::Cancel } else { Flow::Continue }
+        Flow::Continue
     }
     fn sweep_attack(&self, side: HostSide<'_>, e: &mut SweepAttackEvent<'_>) -> Flow {
         if let HostSide::Server(h) = side

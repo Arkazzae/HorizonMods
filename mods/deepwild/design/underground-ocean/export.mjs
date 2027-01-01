@@ -254,6 +254,14 @@ for (const [id, m] of Object.entries(MOBS)) {
   json(data, 'horizon/item/' + egg, { template: 'minecraft:pig_spawn_egg', components: { 'minecraft:entity_data': { id: own(id) } } });
   shown.push(own(egg));
 }
+// What lies along the back of the Leviathan and takes the blows there. Nobody sees or hears it, and it has no egg.
+named('entity.deepwild.leviathan_back', ...MOBS.leviathan.name);
+json(data, 'horizon/entity_type/leviathan_back', {
+  template: 'minecraft:drowned', width: 6.6, height: 5.6,
+  attributes: { 'minecraft:max_health': 400, 'minecraft:movement_speed': 0, 'minecraft:knockback_resistance': 1, 'minecraft:attack_damage': 0 },
+  sounds: { ambient: 'none', hurt: 'none', death: 'none', step: 'none' },
+  shadow_radius: 0, allowed_in_peaceful: true,
+});
 put(assets, 'sounds.json', JSON.stringify(hears, null, 2) + '\n');
 const roast = { type: 'minecraft:furnace_smelt', condition: { type: 'minecraft:any_of', terms: [
   { type: 'minecraft:entity_properties', entity: 'this', predicate: { 'minecraft:flags': { is_on_fire: true } } },

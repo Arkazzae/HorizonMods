@@ -14,7 +14,7 @@ use crate::{
 use mod_api::*;
 use std::sync::OnceLock;
 
-pub use leviathan::{damage, dies, strike};
+pub use leviathan::{damage, dies};
 pub use places::found;
 
 const KINDS: [&str; 6] = [shoal::BLIND, shoal::GLASS, eel::ID, catfish::ID, lantern::ID, leviathan::ID];
@@ -46,7 +46,11 @@ fn show(h: &mut dyn ServerHost, l: LevelRef, key: impl Fn(&Signs) -> ParticleKey
 
 /// Whether this mod alone places a mob and says what it does.
 pub fn is_own(kind: &str) -> bool {
-    KINDS.contains(&kind)
+    KINDS.contains(&kind) || kind == leviathan::PLATE
+}
+/// Belongs to `register_entity_renderers`.
+pub fn register_renderers(event: &mut RegisterEntityRenderersEvent<'_>) {
+    event.renderers.register(leviathan::PLATE.to_owned(), std::sync::Arc::new(leviathan::Unseen));
 }
 pub fn join(id: u32, kind: &str) {
     shoal::join(id, kind);
@@ -87,6 +91,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef, now: i64) {
         let players = crowd.get(h);
         places::settle(h, l, now, players);
         leviathan::settle(h, l, players);
+        leviathan::tidy_bars(h);
     }
 }
 

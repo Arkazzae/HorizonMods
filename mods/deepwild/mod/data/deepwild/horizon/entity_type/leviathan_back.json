@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:drowned",
+  "width": 6.6,
+  "height": 5.6,
+  "attributes": {
+    "minecraft:max_health": 400,
+    "minecraft:movement_speed": 0,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "none",
+    "death": "none",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": true
+}
