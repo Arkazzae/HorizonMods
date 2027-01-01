@@ -78,7 +78,8 @@ world, so all players in one place see the same.
 - **Morning fog.** It lies between the trunks until two hours after sunrise,
   and the crowns stand out of it.
 - **Cyclone.** Rare and long. The wind turns around a calm eye where the sky
-  opens, then the other side arrives.
+  opens, then the other side arrives. With [Hydroflow](../hydroflow) and
+  Skyreach the sea rises before the rain and stays rough in the eye.
 
 Savannas get a weaker version of the weather of deserts.
 

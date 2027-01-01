@@ -30,6 +30,11 @@ raises them within a minute or so, and a thunderstorm builds rows of waves
 several blocks high whose crests break into white foam. After a storm the
 sea takes longer to settle than it took to rise.
 
+With [Weatherfront](../weatherfront) a downpour raises only the sea around
+the players it falls on. A cyclone sends its swell ahead: the waves grow
+before the rain begins, and they stay high in the calm eye while the sky
+above is open.
+
 Boats float on these waves, lean with their slope and cross the crests.
 Swimmers and dropped items bob along, and the camera goes under when a wave
 washes over it.

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{client_config,companions}.rs mods/hydroflow/mod/src/
+cp shared/{client_config,companions,storms}.rs mods/hydroflow/mod/src/
 src=$repo/mods/hydroflow/mod
 case ${1:-pack} in
   test)

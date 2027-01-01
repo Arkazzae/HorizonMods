@@ -5,17 +5,19 @@ mod post;
 pub mod rivers;
 pub mod sea;
 pub mod spray;
+mod storms;
 mod streambed;
 pub mod valleys;
 
 use mod_api::{
     ClientHost, ClientParticleAddedEvent, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Flow, FluidFlowEvent, FluidTickEvent,
-    Hooks, HostSide, LevelDimension, LevelHost, LevelRef, LevelTickPostEvent, LoopContext, ModelBakingCompletedEvent,
+    Holder, Hooks, HostSide, LevelDimension, LevelHost, LevelRef, LevelTickPostEvent, LoopContext, ModelBakingCompletedEvent,
     RegisterParticleGroupsEvent, RegisterParticleProvidersEvent, Registrar, RegistrationContext, RenderNonLivingPostEvent, RenderNonLivingPreEvent,
     ServerHost, ServerStoppedEvent, SettingChangedEvent, SettingSpec, ShaderParamsEvent, StandaloneModelsEvent,
     SubmitCustomGeometryEvent,
 };
 use sea::{Side, State};
+use storms::{CYCLONE, Cyclone, GIVEN};
 use std::cell::Cell;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -102,19 +104,48 @@ pub fn drawn(by_shaders: bool) {
 
 /// One tick of the sea on one side. A player who joins in a storm finds the waves already high. Boats stay level on a sea
 /// that looks level.
-fn blow(client: bool, weather: Option<(f32, f32)>) {
+fn blow(client: bool, goal: Option<State>) {
     let mut side = sea::side(client);
-    let Some((rain, thunder)) = weather.filter(|_| DRAWN.load(Ordering::Relaxed)) else {
+    let Some(goal) = goal.filter(|_| DRAWN.load(Ordering::Relaxed)) else {
         side.awake = false;
         return;
     };
-    let goal = State::of(rain, thunder);
     if side.awake {
         side.state.follow(goal);
     } else {
         side.awake = true;
         side.state = goal;
     }
+}
+
+/// What the cyclone that Weatherfront sent makes of the sea at a place.
+fn under_cyclone(track: &[i64], at: [f64; 2], now: i64) -> State {
+    Cyclone::unpack(track).map_or(State::default(), |cyclone| State::under_cyclone(cyclone.away(at, now as f64)))
+}
+
+/// What the sea around the player of this computer comes to. The game already gives them the rain of their own place.
+fn seen(host: &mut dyn ClientHost, level: LevelRef) -> Option<State> {
+    let (rain, thunder) = level.weather(host)?;
+    let track = host.local_player().and_then(|player| CYCLONE.get_existing(host, player.uuid()).ok().flatten());
+    let place = host.local_player().and_then(|player| player.entity().position(host));
+    let storm = match (track, place, level.game_time(host)) {
+        (Some(track), Some([x, _, z]), Some(now)) => under_cyclone(&track, [x, z], now),
+        _ => State::default(),
+    };
+    Some(State::of(rain, thunder).max(storm))
+}
+
+/// The same for every player, as the host knows it.
+fn seen_by_all(host: &mut dyn ServerHost, level: LevelRef, weather: (f32, f32), now: i64) -> Vec<(u128, [f64; 2], State)> {
+    let players = level.online_players(host).unwrap_or_default();
+    let of = |player: mod_api::PlayerRef| {
+        let id = player.uuid();
+        let [x, _, z] = player.entity().position(host)?;
+        let [rain, thunder] = GIVEN.get_existing(host, Holder::Player(id)).ok().flatten().unwrap_or(weather.into());
+        let track = CYCLONE.get_existing(host, id).ok().flatten().unwrap_or_default();
+        Some((id, [x, z], State::of(rain, thunder).max(under_cyclone(&track, [x, z], now))))
+    };
+    players.into_iter().filter_map(of).collect()
 }
 
 fn overworld(host: &dyn mod_api::Host, level: LevelRef) -> bool {
@@ -150,7 +181,8 @@ impl Hooks for Hydroflow {
         rivers::want(host.setting_bool("rivers").unwrap_or(true));
         let on = host.setting_bool("sea_waves").unwrap_or(true);
         let level = host.client_session().client_level().filter(|level| on && overworld(host, *level));
-        blow(true, level.and_then(|level| level.weather(host)));
+        let goal = level.and_then(|level| seen(host, level));
+        blow(true, goal);
         let [splashes, sounds] = ["splashes", "water_sounds"].map(|key| host.setting_bool(key).unwrap_or(true));
         spray::tick(host, splashes, sounds);
     }
@@ -189,7 +221,12 @@ impl Hooks for Hydroflow {
             if event.level.game_time(host).is_some_and(|now| now % post::PAUSE == 0) {
                 post::tell(host, event.level);
             }
-            blow(false, event.level.weather(host));
+            let weather = event.level.weather(host);
+            if let (Some(weather), Some(now)) = (weather, event.level.game_time(host)) {
+                let all = seen_by_all(host, event.level, weather, now);
+                sea::side(false).sail(&all);
+            }
+            blow(false, weather.map(|(rain, thunder)| State::of(rain, thunder)));
         }
     }
 

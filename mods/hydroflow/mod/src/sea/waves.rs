@@ -33,6 +33,17 @@ impl State {
         Self(0.5 * rain.clamp(0., 1.) + 0.5 * thunder.clamp(0., 1.).min(rain))
     }
 
+    /// What a cyclone makes of the sea at some distance from its middle, measured in its radius. Its swell runs ahead of the
+    /// wind, and in the eye the wind drops but the sea does not.
+    pub fn under_cyclone(away: f64) -> Self {
+        let t = ((away as f32 - 0.25) / 1.35).clamp(0., 1.);
+        Self(1. - t * t * (3. - 2. * t))
+    }
+
+    pub fn max(self, other: Self) -> Self {
+        Self(self.0.max(other.0))
+    }
+
     /// One tick on. Wind raises a sea within about a minute, and it takes twice as long to settle.
     pub fn follow(&mut self, goal: Self) {
         let gap = goal.0 - self.0;
@@ -123,6 +134,29 @@ mod tests {
             assert!(((at(x, z + d, t).height - here.height) / d as f32 - here.slope[1]).abs() < 0.02);
             assert!(((at(x, z, t + d).height - here.height) / d as f32 - here.rise).abs() < 0.02);
         }
+    }
+
+    #[test]
+    fn a_cyclone_sends_its_swell_ahead_and_keeps_the_sea_high_in_its_eye() {
+        let at = |away| State::under_cyclone(away).0;
+        assert_eq!((at(0.), at(0.2), at(1.6), at(9.)), (1., 1., 0., 0.));
+        assert!((0..40).all(|i| at(f64::from(i) * 0.05) >= at(f64::from(i + 1) * 0.05)));
+        // Where the wind and the rain begin the sea is up already.
+        assert!((0.3..0.6).contains(&at(1.)), "{}", at(1.));
+        // It crosses a place at 3.5 blocks a second with a radius of 760. Nothing jumps when it sets out or is forgotten.
+        let mut sea = State::default();
+        let mut eye = 1f32;
+        for tick in 0..12000 {
+            let away = f64::from(tick - 4686).abs() * 0.175 / 760.;
+            let before = sea.0;
+            sea.follow(if away < 1.08 { State::under_cyclone(away) } else { State::default() });
+            assert!((sea.0 - before).abs() < 0.002);
+            if away < 0.1 {
+                eye = eye.min(sea.0);
+            }
+        }
+        assert!(eye > 0.9, "{eye}");
+        assert!(sea.0 < 0.2, "{}", sea.0);
     }
 
     #[test]

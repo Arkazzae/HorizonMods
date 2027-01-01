@@ -154,6 +154,18 @@ const LINKS: &[Link] = &[
         "Rysuje fale na morzu.",
     ),
     link(
+        "hydroflow",
+        "weatherfront",
+        "Brings cyclones whose swell reaches you before the rain.",
+        "Sprowadza cyklony, których fale docierają przed deszczem.",
+    ),
+    link(
+        "weatherfront",
+        "hydroflow",
+        "Raises the sea before a cyclone and keeps it high in the eye.",
+        "Wznosi morze przed cyklonem i nie uspokaja go w jego oku.",
+    ),
+    link(
         "snowbound",
         "betterperspective",
         "Animates your hands as you feed, harness and saddle animals.",
