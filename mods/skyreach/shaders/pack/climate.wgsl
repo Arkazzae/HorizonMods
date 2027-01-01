@@ -311,7 +311,10 @@ fn compute(input: ComputeInput) {
     let low_height = mix(5.0, mix(4.0 + 2.0 * twilight, 3.0, h.blizzard), open) + humid * 12.0;
 
     let sky_visible = sight * (1.0 - wet);
-    let steady = smoothstep(0.0, 0.12, abs(h.daylight - 0.5));
+    // The shadow map turns from the moon to the sun right at the horizon. If either shone at that moment, all the beams would
+    // be there at once, and gone at once in the evening.
+    let risen = smoothstep(0.0, 2.0, h.altitude);
+    let steady = select(smoothstep(0.0, 0.12, 0.5 - h.daylight), risen, h.daylight > 0.5);
     let theirs = frame.light_direction;
     let same_way = dot(normalize(p.light_from.xz + vec2<f32>(1e-5, 0.0)), normalize(theirs.xz + vec2<f32>(1e-5, 0.0)));
     let agree = smoothstep(0.86, 0.96, same_way) * (1.0 - smoothstep(0.55, 0.75, abs(p.light_from.y - theirs.y))) * f32(frame.has_shadow);
@@ -416,8 +419,7 @@ fn compute(input: ComputeInput) {
     let loss = mix(clear_loss, vec3<f32>(0.26, 0.23, 0.50), climate[C_WATER_TINT].w * wet);
     climate[C_WATER_LOSS] = vec4<f32>(loss, open * saturate(0.03 + disc));
     let sun = climate[C_SUN].xyz;
-    let strength = select(0.0, luma(climate[C_LIGHT].rgb), day);
-    let last = climate[C_GLOW].w * open * smoothstep(-0.05, 0.02, sun.y) * (1.0 - smoothstep(0.0, 0.40, strength));
+    let last = climate[C_GLOW].w * open * smoothstep(-0.05, 0.02, sun.y) * (1.0 - risen);
     climate[C_WATER_DUSK] = vec4<f32>(normalize(vec3<f32>(sun.x, max(sun.y, 0.02), sun.z)), last);
 
     // Keep an emitter's power independent of the light at the viewer.

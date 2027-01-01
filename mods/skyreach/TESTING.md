@@ -143,7 +143,9 @@ Keep the player at the camera for the streaming comparison.
    outside the shadow map should shade the ground around you as well, with
    no ring of light around the camera. Run `time set 11000`. Within a
    second the shadow should lie on the other side. Let the time run and
-   check that it grows without jumps.
+   check that it grows without jumps. Watch a tower against the rising
+   sun from time 23150 to 23450. The light in the air and the sun's path
+   on the water should come up slowly.
 7. Use `tp @s 304.96362 106.30784 -1408.07127 55.867615 1.050012` at
    times 3091, 6000, 11000 and 12000. Compare the shaded forest on the
    left and the island across the river. Both should retain relief while
