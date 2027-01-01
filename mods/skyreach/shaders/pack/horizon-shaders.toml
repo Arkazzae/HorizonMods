@@ -496,12 +496,12 @@ reads = ["climate"]
 
 [[post]]
 file = "post/veil.wgsl"
-files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "summits.wgsl", "cover.wgsl", "indoors.wgsl"]
 name = "Clouds over land"
 output = "veil"
 scale = 0.5
 option = "cloud_quality"
-reads = ["climate", "weather_map", "cloud_view", "showers"]
+reads = ["climate", "weather_map", "cloud_view", "showers", "local_sources"]
 
 [[post]]
 file = "post/compose.wgsl"

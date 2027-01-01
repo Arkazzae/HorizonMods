@@ -13,5 +13,13 @@ fn post(input: PostInput) -> vec4<f32> {
         // and far smoother there.
         return textureSampleLevel(cloud_view, linear_sampler, input.uv, 0.0);
     }
-    return clouds_before(point, input.pixel);
+    // Houses stand on peaks too, and no cloud drifts through a closed room. The map of roofs is whole up to 48 blocks: a
+    // way that is still indoors by then doesn't come out either.
+    let eye = frame.camera_position;
+    let at = eye + point * min(1.0, 48.0 / max(length(point.xz), 1.0)) - cover_corner();
+    let roof = f32(local_sources[cover_index(vec2<i32>(floor(at.xz)))]);
+    // The ceiling is the underside of a block, open ground the top of one.
+    let room = indoors_at(eye) * smoothstep(0.25, 0.75, roof - at.y);
+    if room >= 1.0 { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+    return mix(clouds_before(point, input.pixel), vec4<f32>(0.0, 0.0, 0.0, 1.0), room);
 }

@@ -2654,6 +2654,10 @@ The land should be as clear from the back of the room as from its edge.
 Repeat with `weather rain` and `weather thunder`, where both views should
 be equally veiled.
 
+Clouds start at y 192 and hang a little lower. Build a closed room there,
+for example `fill 100 195 20 156 205 32 minecraft:stone_bricks hollow`,
+and look along it while clouds pass. None of them may show inside.
+
 ### Fog in custom dimensions
 
 A dimension can supply a different fog colour on consecutive frames. Check
