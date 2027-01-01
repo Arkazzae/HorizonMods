@@ -367,8 +367,11 @@ fn compute(input: ComputeInput) {
     let wall_at = climate[C_FRONT_EDGE];
     let to_wall = dot(frame.camera_position.xz - wall_at.xy, climate[C_FRONT].yz);
     let yellow = select(0.0, 0.85 * smoothstep(130.0, 0.0, to_wall) * sand_rear(to_wall) * wall_at.z * wall_at.w, climate[C_FRONT].x == 1.0);
-    let sanded = mix(vec3<f32>(1.0), vec3<f32>(1.34, 0.98, 0.60), haze * max(local.w, yellow) * (1.0 - 0.25 * climate[C_BLOW].w));
+    let sanded = mix(vec3<f32>(1.0), vec3<f32>(1.34, 0.93, 0.54), haze * max(local.w, yellow) * (1.0 - 0.25 * climate[C_BLOW].w));
     ambient *= sanded;
+    // Under that much sand the ground lies in the shade of it, and is no brighter than the air.
+    let buried = 1.0 - 0.46 * haze * local.w;
+    ambient *= buried;
     exposure *= 1.0 - 0.16 * haze * local.w;
 
     ambient *= mix(0.75, 1.25, frame.brightness);
@@ -413,7 +416,7 @@ fn compute(input: ComputeInput) {
     // End stone receives diffuse skylight. There is no solar disc or moving
     // shadow to follow, even when the light engine reports full sky.
     let diffuse = select(vec3<f32>(0.0), vec3<f32>(0.38, 0.33, 0.49), end_sky);
-    let skylight = p.sky_light * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.92, 1.04), filtered) * sanded;
+    let skylight = p.sky_light * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.92, 1.04), filtered) * sanded * buried;
     climate[C_SKY_LIGHT] = vec4<f32>(select(diffuse, skylight, sky), place.saturation);
     let through_gaps = p.light * mix(vec3<f32>(1.0), vec3<f32>(1.18, 1.01, 0.76), filtered);
     climate[C_LIGHT] = select(vec4<f32>(0.0), vec4<f32>(through_gaps * steady, agree), sky);

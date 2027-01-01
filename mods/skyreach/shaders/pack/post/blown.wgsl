@@ -17,7 +17,7 @@ fn ground_at(offset: vec3<f32>) -> f32 {
 fn sunny_sand() -> vec3<f32> {
     let light = climate[C_LIGHT].rgb * max(climate[C_LIGHT_FROM].y, 0.15) * 0.42 + climate[C_SKY_LIGHT].rgb * 0.95;
     // Inside the wall little of it gets down to the ground.
-    return climate[C_SAND].rgb * light * mix(1.0, 0.40, climate[C_BLOW].z);
+    return climate[C_SAND].rgb * light * mix(1.0, 0.78, climate[C_BLOW].z);
 }
 
 // A whirl of dust: a narrow foot, a ragged top, and bands that wind up around it.

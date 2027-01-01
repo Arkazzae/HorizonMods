@@ -104,24 +104,28 @@ fn mirage(color: vec3<f32>, uv: vec2<f32>, ray: vec3<f32>, point: vec3<f32>) -> 
     let heat = climate[C_HEAT].x * climate[C_EASED].w * climate[C_SUN_COLOR].w;
     let away = length(point.xz);
     if heat <= 0.02 || ray.y >= -0.002 || away < 18.0 { return color; }
-    let flat_enough = smoothstep(-0.085, -0.034, ray.y) * smoothstep(-0.0015, -0.005, ray.y) * smoothstep(18.0, 44.0, away);
+    // Land is seldom as flat as a salt lake, so far away a steeper look at it will do.
+    let steep = mix(0.085, 0.21, smoothstep(26.0, 90.0, away));
+    let flat_enough = smoothstep(-steep, -steep * 0.55, ray.y) * smoothstep(-0.0015, -0.005, ray.y) * smoothstep(18.0, 44.0, away) * smoothstep(420.0, 240.0, away);
     if flat_enough <= 0.0 { return color; }
     // Only level ground. Neighbours on the same ground lie at the same height.
     let pixel = 1.0 / frame.resolution;
     let beside = view_position(uv + vec2<f32>(3.0, 0.0) * pixel, max(depth_at(uv + vec2<f32>(3.0, 0.0) * pixel), 1e-7));
     let below = view_position(uv + vec2<f32>(0.0, 2.0) * pixel, max(depth_at(uv + vec2<f32>(0.0, 2.0) * pixel), 1e-7));
-    let level = smoothstep(0.55, 0.15, max(abs(beside.y - point.y), abs(below.y - point.y)));
+    let level = smoothstep(0.55 + 0.006 * away, 0.15 + 0.003 * away, max(abs(beside.y - point.y), abs(below.y - point.y)));
     let world = point.xz + frame.camera_position.xz;
     let pools = textureSampleLevel(noise, noise_sampler, world / 190.0, 0.0).r * 0.7 + textureSampleLevel(noise, noise_sampler, world / 61.0, 0.0).g * 0.3;
     let share = heat * flat_enough * level * smoothstep(0.44, 0.60, pools);
     if share <= 0.01 { return color; }
-    // The mirrored ray, squeezed towards the horizon and broken by the moving air.
+    // The mirrored ray, broken by the moving air. It takes the blue of the sky from above the pale haze, or a pool would
+    // have the colour of the sand around it.
     let wave = textureSampleLevel(noise, noise_sampler, vec2<f32>(atan2(ray.z, ray.x) * 9.0, ray.y * 60.0 + frame.time * 0.33), 0.0).g - 0.5;
-    let up = normalize(vec3<f32>(ray.x, -ray.y * (0.9 + 0.7 * wave) + 0.004, ray.z));
+    let up = normalize(vec3<f32>(ray.x, 0.07 - ray.y * 1.3 + 0.09 * wave, ray.z));
     let clip = frame.projection * frame.view * vec4<f32>(up, 0.0);
     if clip.w <= 0.0 { return color; }
     let there = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
-    return mix(color, picture(there) * vec3<f32>(0.93, 0.97, 1.0), share * 0.86);
+    let seen = picture(vec2<f32>(there.x, max(there.y, 0.01)));
+    return mix(color, seen * vec3<f32>(0.88, 0.96, 1.05), share * 0.88 * smoothstep(-0.35, 0.0, there.y));
 }
 
 fn post(input: PostInput) -> vec4<f32> {

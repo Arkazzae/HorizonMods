@@ -76,7 +76,9 @@ fn sand_color(lit: vec2<f32>, toward_light: f32) -> vec3<f32> {
     let sun = climate[C_CLOUD_SUN].rgb * lit.x * ahead * 0.72;
     // What one grain scatters meets others, and each takes more of the blue.
     let between = grain * grain * (climate[C_CLOUD_SUN].rgb * 0.30 + climate[C_SKY_LIGHT].rgb * 0.5) * lit.y;
-    return grain * (sun + climate[C_SKY_LIGHT].rgb * lit.y * 0.72) + between;
+    // From the inside the air glows from all sides, and the ground fades into it instead of shining before it.
+    let around = mix(1.0, 3.1, climate[C_BLOW].z);
+    return grain * (sun + climate[C_SKY_LIGHT].rgb * lit.y * 0.72 * around) + between * around;
 }
 
 // Light that the wall sends here (rgb) and the share of what lies behind it that comes through (a).
