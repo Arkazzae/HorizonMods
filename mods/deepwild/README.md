@@ -201,7 +201,8 @@ mushrooms give most of the light. Gardens
 generate in new chunks inside Lush Caves, usually a few hundred blocks
 apart. Every garden has its own layout. With cheats enabled, use
 `/locate structure deepwild:fern_gardens`. The command gives no height.
-Gardens lie anywhere between about Y −50 and 45.
+Gardens lie anywhere between about Y −50 and 45, and new ones keep clear
+of trial chambers.
 
 | Plant | How to use it |
 | --- | --- |

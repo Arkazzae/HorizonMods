@@ -8,7 +8,7 @@ mod trees;
 use crate::{
     Pos,
     cave::{self, Block, Cave, Kind},
-    place::{Drawn, Place, Site, Version},
+    place::{Chambers, Drawn, Place, Site, Version},
 };
 use layout::{Layout, Tile};
 use mod_api::*;
@@ -105,6 +105,16 @@ impl Cave for Layout {
     const NEWEST: Version = Version::Zoned;
     fn draw(seed: u64) -> Self {
         Self::new(seed)
+    }
+    /// Keeps away from trial chambers, which would cut through the halls.
+    fn place(context: &mut dyn GenerationContext) -> Option<Place> {
+        let chambers = Chambers::near(context.seed(), context.chunk());
+        let clear = |place: Place| {
+            let low = place.world([layout::X.start, layout::Y.start, layout::Z.start]);
+            let high = place.world([layout::X.end - 1, layout::Y.end - 1, layout::Z.end - 1]);
+            chambers.leave(low, high)
+        };
+        Place::search_where(context, &Self::SITE, clear, Self::fits)
     }
     fn versioned(seed: i64, version: Version) -> Self {
         Self::build(seed as u64, version)
