@@ -296,7 +296,7 @@ fn compute(input: ComputeInput) {
     // Beams in the air ask what stands over them (post/mist.wgsl). Glass and lanterns count, foliage does not.
     let look = looks_like(id);
     if block.filled && look != M_LEAVES && look != M_PLANT && look != M_GLOW_PLANT && id != M_SLIGHT {
-        atomicMax(&local_sources[cover_index(vec2<i32>(input.cell.xz))], input.cell.y + 1u);
+        atomicMax(&local_sources[COVER + input.cell.x + u32(COVER_SIDE) * input.cell.z], input.cell.y + 1u);
     }
     if any(at < vec3<i32>(0)) || any(at >= vec3<i32>(72)) { return; }
     var lava = 0u;
