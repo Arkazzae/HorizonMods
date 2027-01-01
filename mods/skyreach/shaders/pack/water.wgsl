@@ -228,7 +228,8 @@ fn sea_at(input: MaterialInput) -> vec4<f32> {
     if sea_known() {
         open = sea_open(input.shaded_tint.rgb);
         let still = input.material != M_WATER_FLOW && abs(input.normal.y) > 0.35 && abs(p.y - SEA_LEVEL) < 8.0;
-        if still && open > 0.0 { p.y = SEA_LEVEL - 0.111; }
+        // The smallest mark is 1/63. Anything below that is the rounding of a colour without one, as on a stream.
+        if still && open > 0.004 { p.y = SEA_LEVEL - 0.111; }
         far = smoothstep(0.86, 0.98, max(abs(here.x), abs(here.z)) / frame.render_distance);
     }
     let level = select(0.0, 1.0, abs(p.y - SEA_LEVEL) < 0.25);
