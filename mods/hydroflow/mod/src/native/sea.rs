@@ -5,6 +5,8 @@ use hydroflow::sea::{self, At, Depths, MOST, REST, TOP};
 
 /// Blocks above the surface that have to be free. Anything lower calms the waves, so that they never cut through it.
 const ROOM: i32 = 4;
+/// This much above it makes it a lake in a cave. Bridges, decks and trees over the sea are thinner.
+const ROOF: usize = 6;
 const DEEP: i32 = sea::SEEN as i32;
 /// As `mesher::FLUID_BIT`: clear on water and lava while a shader pack draws the terrain.
 const SOLID_BIT: u32 = 0x0800_0000;
@@ -20,6 +22,10 @@ fn depths(game: &Game<'_>, [cx, cz]: At) -> Option<Depths> {
             return 0;
         }
         if (1..=ROOM).any(|up| chunk.block(x, TOP + up, z) != game.world.air) {
+            return 0;
+        }
+        let sky = game.world_surface(cx * 16 + x, cz * 16 + z);
+        if (TOP + ROOM + 1..sky).filter(|&y| chunk.block(x, y, z) != game.world.air).nth(ROOF - 1).is_some() {
             return 0;
         }
         // Kelp and seagrass count as ground. They calm the waves in the real sea too, and a trough would bare them here.
