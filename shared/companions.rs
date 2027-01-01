@@ -138,8 +138,8 @@ const LINKS: &[Link] = &[
     link(
         "skyreach",
         "weatherfront",
-        "Adds moving weather fronts, ground snow and local fog.",
-        "Dodaje wędrujące fronty pogodowe, śnieg na ziemi i lokalną mgłę.",
+        "Adds moving weather fronts, sandstorms, ground snow and local fog.",
+        "Dodaje wędrujące fronty, burze piaskowe, śnieg na ziemi i mgłę.",
     ),
     link(
         "skyreach",
@@ -216,8 +216,8 @@ const LINKS: &[Link] = &[
     link(
         "weatherfront",
         "skyreach",
-        "Draws the simulated clouds and rain in the sky.",
-        "Rysuje na niebie symulowane chmury i opady.",
+        "Draws the simulated clouds, rain, walls of sand and mirages.",
+        "Rysuje symulowane chmury i opady, ściany piasku i miraże.",
     ),
     link(
         "angler",
@@ -330,8 +330,8 @@ const LINKS: &[Link] = &[
     link(
         "weatherfront",
         "foodandfestivities",
-        "Adds hot meals that keep you warm.",
-        "Dodaje ciepłe potrawy, które Cię ogrzewają.",
+        "Adds hot meals that warm you up and drinks that cool you down.",
+        "Dodaje potrawy, które ogrzewają, i napoje, które chłodzą.",
     ),
 ];
 
