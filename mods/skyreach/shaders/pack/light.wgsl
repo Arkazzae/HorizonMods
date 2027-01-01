@@ -50,10 +50,12 @@ struct Source {
     // Fraction hidden at full local resolution. Apply after falloff so
     // fading the probe cannot change the shape of the light response.
     shadow: f32,
+    // How well the map of lamps around the camera accounts for the block light here, 0-1. It leaves out lava and redstone torches.
+    known: f32,
 }
 
 // Metal cannot initialize these structure values with a global constructor.
-fn no_source() -> Source { return Source(WHITE, 0.0, 0.0, 0.0, 0.0); }
+fn no_source() -> Source { return Source(WHITE, 0.0, 0.0, 0.0, 0.0, 0.0); }
 
 // How well the block light at a place agrees with a lamp of level `lamp` so far away. It spreads in steps along the axes,
 // so behind a wall or round a corner there is less of it than the distance promises.
@@ -219,7 +221,7 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, base: Source) -> 
     let turned = lamp_shape(dot(normal, dir.xyz) / weight, soft);
     let refine = take * max(1.0 - base.share, shadow) * smoothstep(0.0, 0.25, visible);
     return Source(mix(base.color, hue, refine), base.level,
-        mix(base.turned, turned, refine), max(base.share, take), tracked * shadow * (1.0 - visible));
+        mix(base.turned, turned, refine), max(base.share, take), tracked * shadow * (1.0 - visible), take);
 }
 
 fn emitter_at(texel: vec2<i32>) -> vec4<f32> {
@@ -285,7 +287,7 @@ fn tile_source(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) ->
     let small = weak / total;
     let strength = mix(level, clamp(radial, level, min(level * 2.0, level + 2.0 / 15.0)), small);
     return Source(without_lava(horizon_decode(rgb / total)), strength,
-        mix(0.55, lamp_shape(angle, soft), smoothstep(0.18, 0.5, peak / total)), smoothstep(0.0, 0.008, total), 0.0);
+        mix(0.55, lamp_shape(angle, soft), smoothstep(0.18, 0.5, peak / total)), smoothstep(0.0, 0.008, total), 0.0, 0.0);
 }
 
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
@@ -294,7 +296,7 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         // Standalone pack, outside the world list or still streaming.
         // Horizon's alpha measures tint coverage, never brightness.
         let tint = lamp_color(position);
-        base = Source(tint.rgb, level, 0.55, tint.a, 0.0);
+        base = Source(tint.rgb, level, 0.55, tint.a, 0.0, 0.0);
     }
     if !lamp_relief { return base; }
     let source = screened(position, normal, soft, base);
@@ -324,7 +326,7 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
     return Source(mix(source.color, horizon_decode(local_tint(M_RED_TORCH)), take),
         mix(source.level, level * sqrt(passing), take),
         mix(source.turned, lamp_shape(angle / max(weight, 0.001), soft), take), max(source.share, take),
-        source.shadow * (1.0 - take));
+        source.shadow * (1.0 - take), source.known * (1.0 - take));
 }
 
 // What rays say about the lamps around a place (lamp_rays.wgsl).
@@ -377,6 +379,8 @@ fn lamp_light_of(block_level: f32, source: Source) -> vec3<f32> {
 // The light of the lamps on a surface: with rays the lamps it sees and a rest that comes round the corner from the walls,
 // without them a guess from the side the lamp must be on.
 const LAMP_REST: f32 = 0.34;
+// How many times brighter than the reflected light in the map the light behind a corner may be.
+const AROUND_CORNER: f32 = 4.0;
 
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level: f32, soft: f32, shade: f32, screen: vec2<f32>, probe: vec4<f32>, absorbed: vec3<f32>) -> vec3<f32> {
     var level = block_level;
@@ -403,15 +407,30 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
         let power = max(illumination.r, max(illumination.g, illumination.b));
         bounce = mix(FLAME * power, illumination, colored_lamps);
     }
-    if level <= 0.0 { return bounce * (fixed.w * 1.5); }
+    // Rays know how far a lamp really shines. The levels of the game end sooner, along a diamond with steps in it, so
+    // there the map of lamps around the camera has to say whether one is in sight.
+    var backed = 1.0;
+    if level < 0.07 {
+        var power = 0.0;
+        if lamp_relief && fixed.w > 0.0 {
+            // Redstone torches have a list of their own.
+            power = max(direct_sample(fixed.xyz, LIGHT_ROW).a, step(local_emitters(position + face * 0.05).w, -0.5));
+        }
+        backed = max(smoothstep(0.0, 0.07, level), smoothstep(0.0, 0.02, power));
+        if backed <= 0.0 { return bounce * (fixed.w * fixed.w * 1.5); }
+    }
     let rays = traced_lamps(position, face, normal, level, soft, screen);
+    // What the rays have seen, and a guess of the rest from block light.
+    var seen = BLACK;
     var light = BLACK;
     var shadow = 0.0;
     var traced = rays.share;
+    var known = 0.0;
     var indirect = lamp_hue(rays.around, 1.0) * lamp_pool(mix(level, rays.radial, 0.92));
     // What a hidden lamp sends round the corner fades out as another one comes into view. Dropping it at the first glimpse
     // of a weak lamp draws the edge of that lamp's light on a pale wall, darker inside than outside.
-    let faint = 1.0 - smoothstep(0.0, 0.15, max(rays.direct.r, max(rays.direct.g, rays.direct.b)));
+    let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
+    let faint = 1.0 - smoothstep(0.0, 0.15, bright);
     if traced < 1.0 || rays.missed > 0.0 || faint > 0.0 {
         // A face turned to the lamp gets more of its light than one it only brushes.
         let source = source_of(position, normal, level, soft);
@@ -423,28 +442,31 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
         let local = lamp_hue(source.color, 1.0) * lamp_pool(source.level);
         let fill = smoothstep(0.10, 0.34, source.level) * (1.0 - smoothstep(0.45, 0.75, source.level));
         indirect = mix(indirect, local * (1.0 + 0.75 * fill), source.share * faint);
-        shadow = source.shadow;
+        shadow = source.shadow * (1.0 - traced);
+        known = source.known * faint;
         let relief = select(0.0, source.share, lamp_relief);
         light = lamp_light_of(level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, relief);
     }
     if traced > 0.0 {
-        shadow *= 1.0 - traced;
-        let rest = indirect * LAMP_REST * mix(shade, 1.0, 0.5);
+        // Block light passes through slabs, fences and gates as if they were air. The map of reflected light knows better:
+        // round a corner no more can arrive than it allows.
+        var rest = indirect * LAMP_REST * mix(shade, 1.0, 0.5);
+        // The smaller of the two counts, with a soft turn from one to the other. A hard limit draws a ring on a plain wall.
+        let allowed = bounce * AROUND_CORNER;
+        rest = mix(rest, rest * allowed * inverseSqrt(rest * rest + allowed * allowed + 1e-9), known);
         // Where it is bright already, what the walls add hardly shows.
-        let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
-        light = mix(light, rays.direct + rest * (1.0 - 0.6 * bright), traced);
+        seen = rays.direct * (traced * backed);
+        light = mix(light, rest * ((1.0 - 0.6 * bright) * backed), traced);
     }
-    let direct = light * lamp_strength(flicker) * glass;
+    let strength = lamp_strength(flicker) * glass;
+    let direct = (light + seen) * strength;
     if !lamp_relief { return direct; }
     // Evaluate both endpoints before blending. Applying visibility
     // before the nonlinear falloff causes a dark band at the transition.
     let broad = direct * 1.25;
     if fixed.w <= 0.0 { return broad; }
-    let visible = direct * (1.0 - shadow);
-    let diffuse = visible * 0.25;
-    let lit = smoothstep(0.01, 0.06, max(visible.r, max(visible.g, visible.b)));
-    let detail = mix(bounce * 1.5, min(bounce * 1.5, diffuse * 2.0 + 0.01), lit);
-    let local = visible + mix(detail, diffuse, 0.65 * lit);
+    let visible = (light * (1.0 - shadow) + seen) * strength;
+    let local = visible + lamp_returns(visible, mix(visible, seen * strength, traced), bounce * 1.5);
     if fixed.w >= 1.0 { return local; }
     // A linear fade to a bright unoccluded estimate washes out deep
     // shadows early. Interpolate perceived brightness in the overlap.

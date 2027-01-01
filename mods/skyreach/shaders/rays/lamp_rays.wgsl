@@ -217,6 +217,13 @@ fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
     return fract(shift + vec3<f32>(rank) * 0.25 + turn);
 }
 
+// What the walls of the room give back, beside the light that lamps send straight to a surface. They give back about a quarter
+// of it. Where more than that comes round from the rest of the room, a lamp in sight adds to it only slowly. So no wall gets
+// darker for standing in more light.
+fn lamp_returns(visible: vec3<f32>, seen: vec3<f32>, bounce: vec3<f32>) -> vec3<f32> {
+    return max(visible * 0.25, bounce - seen * 0.75);
+}
+
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
     if lamp_shadows == 0u || frame.has_ray_tracing == 0u || (quick && away >= QUICK_END) { return no_rays(); }

@@ -1767,9 +1767,11 @@ done
 python3 mods/skyreach/shaders/tools/check_lamp_motion.py midpoint
 ```
 
-Repeat with ray tracing on. For a continuous pass, use the same check
-on a Horizon export taken while moving from Z 0 to 1 and back in
-0.025-block steps. Use `--skip N` to omit the first N frames of warm-up.
+Repeat with ray tracing on. The walls and the ceiling must not show an
+outline with steps where the block light of a lantern ends, and no dark
+ring may run around the light on the floor. For a continuous pass, use
+the same check on a Horizon export taken while moving from Z 0 to 1 and
+back in 0.025-block steps. Use `--skip N` to omit the first N frames of warm-up.
 
 ### Turning past lamps
 

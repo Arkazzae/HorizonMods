@@ -42,7 +42,7 @@ def shader():
         light[light.index("fn local_probe"):light.index("fn lamp_value")],
         light[light.index("fn lamp_shape"):light.index("fn emitter_at")],
         light[light.index("fn local_emitters"):light.index("// 1 in the light, 0 in the shadow")],
-        functions(rays, "beam_weight missing_light"),
+        functions(rays, "beam_weight missing_light lamp_returns"),
         FIXTURE,
     ]))
 
@@ -74,6 +74,8 @@ var<private> moving: vec4f;
 var<private> stationary: vec4f;
 var<private> small_light: vec4f;
 var<private> intercepted: f32;
+var<private> around_corner: vec3f;
+var<private> ray: f32;
 var<private> field: vec4f;
 var<private> far_lamps: array<u32, 7>;
 fn block_at(cell: vec3i) -> GridBlock {
@@ -90,11 +92,13 @@ fn local_sample(at: vec3f, row: f32) -> vec4f {
 }
 fn direct_sample(at: vec3f, row: i32) -> vec4f {
     if row == DIRECTION_ROW { return vec4f(0.0, 0.0, 0.0, intercepted); }
+    if row == BOUNCE_ROW { return vec4f(around_corner, 0.0); }
     return select(vec4f(0.0), stationary, row == LIGHT_ROW);
 }
 fn emitter_at(at: vec2i) -> vec4f { return vec4f(0.0); }
 fn traced_lamps(p: vec3f, face: vec3f, normal: vec3f, level: f32, soft: f32, screen: vec2f) -> Traced {
-    return no_rays();
+    if ray < 0.0 { return no_rays(); }
+    return Traced(vec3f(ray), vec3f(1.0), 1.0, 0.0, 0.0);
 }
 fn block_light_color(p: vec3f) -> vec4f { return field; }
 
@@ -103,7 +107,8 @@ fn block_light_color(p: vec3f) -> vec4f { return field; }
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let n = id.x;
     let t = f32(n) / 32.0;
-    let start = 11u * n;
+    let start = 12u * n;
+    ray = -1.0;
     frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
     frame.fog_render = vec2f(180.0, 256.0);
     climate[C_SURFACE] = vec4f(0.0, 0.0, 0.0, 1.5);
@@ -204,6 +209,23 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let stepped = floor(t * 3.0) / 15.0;
     let face = lamps_on(receiver, normal, normal, stepped, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0));
     results[start + 10u] = vec4f(face, covered);
+
+    // A traced lamp in a pale room with plenty of light from the walls. Walk out of the diamond of block light, then
+    // from the dark into the beam.
+    small_light = vec4f(0.0);
+    stationary = vec4f(1.0, 1.0, 1.0, 1.0) * 0.05;
+    around_corner = vec3f(0.10);
+    ray = 0.12;
+    let across = lamps_on(receiver, normal, normal, max(0.0, 0.1 - 0.2 * t), 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0)).r;
+    ray = 0.5 * t * t;
+    let into_beam = lamps_on(receiver, normal, normal, 0.1, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0)).r;
+    let outside = lamps_on(receiver, normal, normal, 0.0, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0)).r;
+    // The map of lamps around the camera ends. Beyond it only block light counts.
+    stationary = vec4f(0.0);
+    let unknown = lamps_on(receiver, normal, normal, 0.0, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0)).r;
+    results[start + 11u] = vec4f(across, into_beam, outside, unknown);
+    around_corner = vec3f(0.0);
+    ray = -1.0;
 
     let cave = lamp_pool(level);
     climate[C_SURFACE].z = t;
@@ -433,8 +455,12 @@ def main():
     check_overcast()
     check_cloud_shade()
     check_relief()
-    captures = compute_with_buffers({}, {0: (33, 11, 4, "f")}, shader(), n=33)[0].tolist()
-    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light = zip(*captures)
+    captures = compute_with_buffers({}, {0: (33, 12, 4, "f")}, shader(), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light, lamp_edge = zip(*captures)
+    across, into_beam, outside, unknown = zip(*lamp_edge)
+    assert max(across) - min(across) < 0.02 * max(across), "block light draws the edge of a traced lamp"
+    assert all(b >= a - 1e-5 for lane in (into_beam, outside) for a, b in zip(lane, lane[1:])), "a wall gets darker in more light"
+    assert into_beam[-1] > 2 * into_beam[0] > 0 and len(set(unknown)) == 1
     for red, green, blue, covered in edge_light:
         assert green > max(red, blue, 0.001) and covered == 0
         assert abs(green - edge_light[0][1]) < 0.0001, "lichen exposed a block-light step"
