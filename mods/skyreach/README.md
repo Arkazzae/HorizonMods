@@ -74,6 +74,17 @@ light, even without ray tracing. Ray tracing also gives the rock near the
 shaft the colour of the hour. Beams from a mirror or a Light Sender are
 paler than the shaft and leave the cave dark.
 
+A few places have air and light of their own. In the pale garden white mist
+closes in behind the nearest trunks. Dust pales the horizon of the desert
+and the badlands, the sky above it is deeper, and the nights are cold and
+clear. In the Nether
+the wastes are rusty, the crimson forest is red, soul sand valleys are cold
+and wide, and ash hides the far end of basalt deltas. The air of the warped
+forest is dark plum, so its turquoise plants stand out. Air shimmers over
+lava and, around noon, over the sand in the distance. The look eases in as
+you cross the edge of a biome, and a sandstorm covers it. **Biome
+atmosphere** under **Picture** turns it off.
+
 Inside Ice Caves, the ice between lamps stays blue. The transition
 follows the biome and the light from the sky. Crossing the boundary
 keeps the same exposure and lamp strength. Glow lichen and small

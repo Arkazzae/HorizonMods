@@ -139,7 +139,7 @@ fn compute(input: ComputeInput) {
     nearest_nest();
     nearest_fulgurite();
     let h = heavens();
-    let p = palette(h);
+    var p = palette(h);
     climate[C_SHAFT_DAY] = shaft_sun(h);
 
     // Row 7 carries the custom skybox, ambient light and hidden sky bodies.
@@ -201,6 +201,8 @@ fn compute(input: ComputeInput) {
     let warm = mix(vec3<f32>(1.0), vec3<f32>(1.068, 1.006, 0.902), 0.30 * sunlit + 0.70 * golden);
     climate[C_SHADE] = vec4<f32>(mix(shade, cool, exterior), exterior * (0.32 + (0.68 - 0.40 * h.clouds) * h.daylight));
     climate[C_SHINE] = vec4<f32>(mix(shine, warm, exterior), exterior * (0.04 + 0.11 * sunlit));
+    let place = atmosphere(h, p.horizon, feet, select(exterior, 1.0, frame.dimension == -1));
+    if frame.dimension == 0 { p = in_place(p, place); }
     // ---- Indoors on the surface: a warm room, or a dark cave in a mountain ----
     let indoors = open * (1.0 - daylight_access);
     let lit = smoothstep(0.15, 0.45, frame.eye_light_smooth.x);
@@ -262,7 +264,8 @@ fn compute(input: ComputeInput) {
     let jungle = jungle_profile(frame.biome_key, climate[C_JUNGLE].xy,
         vec2<f32>(select(ease(1.35), 1.0, fresh), adapted),
         h.daylight, exterior, feet, frame.eye_light_smooth.y);
-    climate[C_JUNGLE] = jungle;
+    // Milky air scatters the shafts of a low sun sideways, as the humid air of a jungle does.
+    climate[C_JUNGLE] = vec4<f32>(jungle.xyz, max(jungle.w, place.milky));
     let filtered = jungle.z;
     let humid = jungle.w;
     let vapour = mix(vec3<f32>(0.018, 0.039, 0.052), vec3<f32>(0.19, 0.32, 0.30), h.daylight);
@@ -299,11 +302,12 @@ fn compute(input: ComputeInput) {
             }
             climate[C_DIMENSION_FOG] = select(vec4<f32>(0.0), fog, air);
         }
+        if air { fog = vec4<f32>(fog.rgb * (1.0 - place.air.w) + place.air.rgb, fog.w * (1.0 - place.density.y) + place.density.x); }
         if sky && air {
             ambient += fog.rgb * (0.08 * daylight_access);
         } else {
             top = fog.rgb * 0.8;
-            ambient = fog.rgb * 0.25 + vec3<f32>(0.10, 0.09, 0.10);
+            ambient = (fog.rgb * 0.25 + vec3<f32>(0.10, 0.09, 0.10)) * place.light.rgb;
             exposure = 1.0;
         }
         if custom { ambient = max(ambient, vec3<f32>(saturate(settings.y))); }
@@ -343,15 +347,16 @@ fn compute(input: ComputeInput) {
     // different scattering densities. Preserve the weather front.
     let clear_day = sunlit * (1.0 - max(h.dust, max(h.snow, h.storm)));
     let clear_air = exterior * clear_day;
-    climate[C_GRID_BEFORE] = vec4<f32>(before, select(0.0, clear_day, land));
-    climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), clear_air);
+    let apart = 1.0 - place.air.w;
+    climate[C_GRID_BEFORE] = vec4<f32>(before, select(0.0, clear_day * apart, land));
+    climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), clear_air * apart);
     climate[C_TOP] = vec4<f32>(top, sight);
     climate[C_AMBIENT] = vec4<f32>(ambient, exposure);
     // End stone receives diffuse skylight. There is no solar disc or moving
     // shadow to follow, even when the light engine reports full sky.
     let diffuse = select(vec3<f32>(0.0), vec3<f32>(0.38, 0.33, 0.49), end_sky);
     let skylight = p.sky_light * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.92, 1.04), filtered);
-    climate[C_SKY_LIGHT] = vec4<f32>(select(diffuse, skylight, sky), 1.0);
+    climate[C_SKY_LIGHT] = vec4<f32>(select(diffuse, skylight, sky), place.saturation);
     let through_gaps = p.light * mix(vec3<f32>(1.0), vec3<f32>(1.18, 1.01, 0.76), filtered);
     climate[C_LIGHT] = select(vec4<f32>(0.0), vec4<f32>(through_gaps * steady, agree), sky);
     climate[C_LIGHT_FROM] = vec4<f32>(p.light_from, h.altitude);
@@ -408,10 +413,10 @@ fn compute(input: ComputeInput) {
     }
     climate[C_CLOUDS] = vec4<f32>(CLOUD_FOOT, 344.0, max(cover, select(0.0, 0.01, mapped)), mix(1.0, 0.8, h.clouds));
     let cloud_range = mix(mix(3300.0, 1260.0, h.snow), mix(940.0, 435.0, h.gust), h.blizzard);
-    climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, 1.0 / cloud_range);
+    climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, max(1.0 / cloud_range, 0.35 * place.density.x));
     climate[C_CLOUD_FROM] = vec4<f32>(p.cloud_from, select(0.0, 1.0, mapped));
     cloud_history();
-    climate[C_CLOUD_SKY] = vec4<f32>(mix(p.top * 0.55 + p.horizon * 0.60, p.cloud_sky, 0.35) * mix(vec3<f32>(1.22, 1.02, 1.16), vec3<f32>(0.92, 0.96, 1.04), h.clouds), mix(0.45, 0.9, h.daylight) * (1.0 - h.clouds) * min(cloud_amount, 1.0));
+    climate[C_CLOUD_SKY] = vec4<f32>(mix(p.top * 0.55 + p.horizon * 0.60, p.cloud_sky, 0.35) * mix(vec3<f32>(1.22, 1.02, 1.16), vec3<f32>(0.92, 0.96, 1.04), h.clouds), mix(0.45, 0.9, h.daylight) * (1.0 - h.clouds) * min(cloud_amount, 1.0) * (1.0 - place.sky.w));
     // Whole tiles in a turn of the game's clock, see clouds.wgsl. Billows rise by one tile a day.
     let carried = -frame.game_time * vec2<f32>(2.0, 1.0) * 2400.0;
     // The palette already dims the light in rain. Keep the local contrast

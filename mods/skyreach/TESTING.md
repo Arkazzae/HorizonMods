@@ -4,7 +4,7 @@ Run [the automated tests](README.md#build-on-linux) first. Use a disposable
 world for the scenes below. Several commands replace large areas of terrain.
 Run shell commands from the repository root unless a scene says otherwise.
 
-- [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
+- [Coast and ice](#test-scene), [places with their own air](#places-with-their-own-air), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
 - [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [coloured crystals](#light-through-crystals), [fulgurite](#reflected-light-from-fulgurite), [mirrors](#beams-from-mirrors), [skylight](#daylight-in-a-tunnel), [pits](#the-sky-over-a-pit) and [fog](#fog-in-custom-dimensions)
@@ -237,6 +237,47 @@ the river remains visible between them. At `391.5 77 -1197.5 -55 0`,
 face the sunrise and check that shafts break at the leaves. Fly up
 above Y 120 and back down. The extra haze should ease away above the
 crowns, and diving should immediately restore the underwater palette.
+
+### Places with their own air
+
+On seed 24 in clear weather, compare **Biome atmosphere** off and on from
+these eyes (`horizon-ctl camera pose`, with the player at the same spot).
+Give the terrain time to load first.
+
+| Dimension | Pose | With the option on |
+| --- | --- | --- |
+| Overworld | `3850.5 69.02 760.5 30 4` | Pale gold horizon, deep blue overhead, the nearest 60 blocks clear |
+| Overworld | `3850.5 69.02 760.5 300 2` | The far shore fades into the same dust as the sky, without a pink band |
+| Overworld | `3062.5 124 -1048 5 -4` | Pale garden: white mist behind the nearest trunks |
+| Nether | `90.5 68.1 -7.5 285 2` | Crimson forest: red air, lava and glowstone stay bright |
+| Nether | `80.5 37.62 172.5 240 3` | Basalt deltas: grey ash, lava orange up to where it fades |
+| Nether | `561.5 71.1 270.5 190 0` | Soul sand valley: cold and wide, lava falls orange |
+| Nether | `67.5 43.62 63.5 315 0` | Nether wastes: rusty air, shimmer over the lava |
+| Nether | `-71.5 42.1 -157.5 10 -2` | Warped forest: dark plum air, turquoise plants |
+
+1. At the first pose take times 1500, 6000, 11500 and 18000. Morning and
+   evening are golden, noon pale and the night cold and clear. The sand
+   should shimmer in the distance at 6000 only. In the garden repeat with
+   times 12600 and 18000 and in rain. The mist should stay as bright as
+   the sky.
+2. With Weatherfront, run `weather thunder` in the desert and wait until
+   the sandstorm is there. Off and on should look the same. Run `weather
+   clear` and watch the desert's air return within a few seconds.
+3. In spectator mode fly west from `3770 84 760 90 4` across the beach into
+   the forest. The air should change over about five seconds without a
+   jump. Repeat from `3830 84 780 135 4` over the river, where the dust
+   should stay, and in the Nether from `66 63 110 191 0` into the crimson
+   forest.
+4. Set render distance 4 and LOD distance 0. The land should end in dust
+   and not in clear air.
+5. Look at a wall in a closed house, a lamp in a cave below the desert and
+   the bed of the river from under water. They should match the picture
+   with the option off. Show the HUD and hold an item in front of hot air.
+   Neither may bend.
+6. Turn the option off and compare with a build without it from the same
+   poses. Set **Cloud cover** to 0, turn off **Wind in plants and water**
+   and freeze the ticks, or clouds and their shade differ every time. The
+   two builds should differ no more than two pictures of the same one.
 
 ### Sand at the waterline
 

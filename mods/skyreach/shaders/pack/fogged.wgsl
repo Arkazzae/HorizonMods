@@ -122,5 +122,9 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     // A lantern shines further through fog than a lit wall. Both fade
     // at the same render distance and share the engine's fog transition.
     let lamp_fog = max(fog_amount(way * 0.62, 1.0), edge);
+    // Lava lights up the smoke above it. In the plain grey of a special place it would turn pink on its way to the eye.
+    let power = max(max(own.r, own.g), max(own.b, 0.001));
+    let lights = climate[C_PLACE_BODY].y * min(power * 4.0, 1.0) * smoothstep(1.0, 0.3, lamp_fog);
+    color *= mix(vec3<f32>(1.0), own / power, 0.75 * lights);
     return color + own * (1.0 - lamp_fog) * (1.0 - engine);
 }

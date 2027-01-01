@@ -64,7 +64,7 @@ struct Frame {
     dynamic_lights: array<vec4f, 16>,
 }
 var<private> frame: Frame;
-var<private> climate: array<vec4f, 1136>;
+var<private> climate: array<vec4f, 1137>;
 const mist_quality = 2u;
 var<private> gap: vec3f;
 fn dome_transmission(uv: vec2f) -> f32 {

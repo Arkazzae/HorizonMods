@@ -86,7 +86,8 @@ fn thick_way(distance: f32, here: f32, room: f32) -> f32 {
     let thick = climate[C_GRID].w;
     let clear = min(climate[C_BOUNCE].w, thick);
     let rest = distance - room;
-    return room * climate[C_FOG].w + rest * clear + min(here, rest) * (thick - clear);
+    // The air of a special place begins some way off (places.wgsl).
+    return room * climate[C_FOG].w + max(rest - climate[C_PLACE].y, 0.0) * clear + min(here, rest) * (thick - clear);
 }
 
 // The light of the curtains, and what they add at a stroke of lightning.

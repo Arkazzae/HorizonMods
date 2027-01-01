@@ -4,6 +4,10 @@ override mist_quality: u32 = 1u;
 
 const EARTH_SHADOW: vec3<f32> = vec3<f32>(0.50, 0.52, 0.20);
 
+// How fast the dust over a desert thins out as the view climbs. Its red ends first and its green last, or gold would turn
+// into blue by way of pink.
+const DUST_ENDS: vec3<f32> = vec3<f32>(9.5, 6.0, 8.0);
+
 // The sky without stars, aurora and bodies. Fog fades distant things into the same gradient, so there is no seam.
 fn sky_gradient(direction: vec3<f32>) -> vec3<f32> {
     return calm_gradient(direction) + FLASH * climate[C_FLASH].w * flash_in_air(direction);
@@ -14,6 +18,9 @@ fn calm_gradient(direction: vec3<f32>) -> vec3<f32> {
     let y = 0.5 * (direction.y + sqrt(direction.y * direction.y + 0.0016));
     let fog = climate[C_HORIZON].rgb;
     var color = mix(fog, climate[C_TOP].rgb, pow(min(y * 1.6, 1.0), 0.55));
+    // Dust stays low over the horizon.
+    let dust = climate[C_DUST];
+    color = mix(color, dust.rgb, dust.a * exp(-y * DUST_ENDS));
 
     let flat_direction = normalize(direction.xz + vec2<f32>(1e-5, 0.0));
     let toward_sun = saturate(dot(flat_direction, normalize(climate[C_SUN].xz + vec2<f32>(1e-5, 0.0))) * 0.5 + 0.5);

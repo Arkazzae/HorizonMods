@@ -13,7 +13,7 @@ shared = ["common.wgsl"]
 
 [[resource]]
 name = "climate"
-buffer = 18176
+buffer = 18192
 element = "vec4<f32>"
 keep = "world"
 
@@ -29,10 +29,10 @@ reach = 64
 
 [[before_world]]
 file = "climate.wgsl"
-files = ["heavens.wgsl", "palette.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl", "cover.wgsl"]
+files = ["heavens.wgsl", "palette.wgsl", "climate_layout.wgsl", "relief.wgsl", "places.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl", "cover.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
-reads = ["lamp_source_previous", "weather_map_previous"]
+reads = ["lamp_source_previous", "weather_map_previous", "far_relief"]
 writes = ["climate", "lamp_seen", "showers", "local_sources"]
 
 # Clouds are worked out before the world draws: once for the picture and once as a map of the sky for reflections.
@@ -98,6 +98,13 @@ workgroup = [8, 8, 1]
 reads = ["climate", "weather_map", "cloud_view_previous", "cloud_away_previous", "showers", "sky_dome"]
 writes = ["cloud_view", "cloud_away"]
 
+# Hot air over the lava of the Nether: 32³ cells of four blocks, an eighth of them in every frame.
+[[resource]]
+name = "heat"
+buffer = 131072
+element = "u32"
+keep = "world"
+
 [sky]
 file = "sky.wgsl"
 files = ["helpers.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
@@ -142,9 +149,11 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
+files = ["climate_layout.wgsl", "hot_air.wgsl", "heat.wgsl"]
 dispatch = [133187, 1, 1]
 workgroup = [64, 1, 1]
-writes = ["local_sources"]
+reads = ["climate"]
+writes = ["local_sources", "heat"]
 
 # Heights, three moving grids and a fixed grid of surface impacts.
 [[resource]]
@@ -280,6 +289,39 @@ biomes = ["deepwild:underground_ocean"]
 [[biomes]]
 key = 32
 biomes = ["deepwild:flooded_caves"]
+
+# The special places of places.wgsl. A river inside one keeps its air.
+[[biomes]]
+key = 8
+biomes = ["minecraft:pale_garden"]
+
+[[biomes]]
+key = 9
+biomes = ["minecraft:nether_wastes"]
+
+[[biomes]]
+key = 10
+biomes = ["minecraft:crimson_forest"]
+
+[[biomes]]
+key = 11
+biomes = ["minecraft:warped_forest"]
+
+[[biomes]]
+key = 12
+biomes = ["minecraft:soul_sand_valley"]
+
+[[biomes]]
+key = 13
+biomes = ["minecraft:basalt_deltas"]
+
+[[biomes]]
+key = 14
+biomes = ["minecraft:desert", "minecraft:badlands", "minecraft:eroded_badlands", "minecraft:wooded_badlands"]
+
+[[biomes]]
+key = 15
+biomes = ["minecraft:river"]
 
 [entity]
 file = "entity.wgsl"
@@ -558,6 +600,15 @@ name = "Smooth edges"
 option = "smooth_edges"
 
 [[post]]
+file = "post/hot_air.wgsl"
+files = ["climate_layout.wgsl", "hot_air.wgsl"]
+name = "Hot air"
+output = "hot_air"
+scale = 0.25
+option = "biome_atmosphere"
+reads = ["climate", "heat"]
+
+[[post]]
 file = "post/lens.wgsl"
 files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "grade.wgsl", "precipitation.wgsl", "falling.wgsl", "post/precipitation.wgsl"]
 name = "Lens"
@@ -642,7 +693,7 @@ id = "screen"
 name = "Picture"
 description = "Brightness, bloom, comfort. / Jasność, poświata, wygoda."
 columns = 2
-items = ["exposure_scale", "saturation_scale", "bloom", "bloom_strength", "temporal", "smooth_edges", "vignette", "underwater_waves", "reduced_flashing"]
+items = ["exposure_scale", "saturation_scale", "biome_atmosphere", "bloom", "bloom_strength", "temporal", "smooth_edges", "vignette", "underwater_waves", "reduced_flashing"]
 
 [[options]]
 id = "shadows"
@@ -895,6 +946,13 @@ default = 1.0
 min = 0.0
 max = 1.5
 step = 0.05
+
+[[options]]
+id = "biome_atmosphere"
+name = "Biome atmosphere"
+description = "The desert, the badlands, the pale garden and the biomes of the Nether have air and light of their own. / Klimat biomów. Pustynia, badlandy, blady ogród i biomy Netheru mają własne powietrze i światło."
+type = "bool"
+default = true
 
 [[options]]
 id = "bloom"
