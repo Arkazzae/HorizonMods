@@ -287,6 +287,12 @@ impl Beast for Leviathan {
                     && far < HEARS
                 {
                     show(h, l, |signs| signs.bubble, at, 0.3, 8);
+                    // Whoever threw it knows what they have done, or else whoever is nearest.
+                    let owner = h.item_entity(lamp).and_then(|item| item.owner(h));
+                    let thrown = players.iter().find(|p| Some(p.entity) == owner).or_else(|| super::nearest(players, pos).map(|(p, _)| p));
+                    if let Some(p) = thrown {
+                        crate::achievements::earn(h, p.who, "deepwild:wake");
+                    }
                     lamp.discard(h);
                     self.to(h, e, Act::Rise, now);
                 }

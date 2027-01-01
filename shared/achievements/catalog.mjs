@@ -159,7 +159,7 @@ export const mods = [
           place: on('location', {
             player: is({
               'minecraft:location': {
-                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'gravity_caves', 'hot_springs', 'mushroom_halls'].map((x) => `deepwild:${x}`)],
+                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'flooded_caves', 'gravity_caves', 'hot_springs', 'mushroom_halls', 'underground_ocean'].map((x) => `deepwild:${x}`)],
               },
             }),
           }),
@@ -188,6 +188,15 @@ export const mods = [
       a('tug', 'ceiling', 'goal', 'minecraft:lead', ['Holownik', 'Space Tug'], ['Daj się pociągnąć Niesporczakowi przez powietrze', 'Let a Tardigrade on a lead pull you through the air']),
       a('keeper', 'loftite', 'challenge', 'deepwild:ring_keeper_spawn_egg', ['W drobny mak', 'Broken for Good'], ['Pokonaj Strażnika Pierścienia', 'Defeat a Ring Keeper'], {
         when: { kill: on('player_killed_entity', { entity: is({ 'minecraft:entity_type': 'deepwild:ring_keeper' }) }) },
+      }),
+      a('ocean', 'enter', 'task', 'deepwild:star_bud', ['Morze po kolana? Nie tutaj', 'In Too Deep'], ['Wpłyń do Podziemnego Oceanu', 'Swim into the Underground Ocean'], {
+        when: { place: on('location', { player: is({ 'minecraft:location': { biomes: ['deepwild:underground_ocean'] } }) }) },
+      }),
+      a('breath', 'ocean', 'task', 'deepwild:air_bell', ['Chwila oddechu', 'A Breather'], ['Zaczerpnij powietrza z Dzwonnicy', 'Take a breath from an Air Bell']),
+      a('catfish', 'ocean', 'task', 'deepwild:raw_catfish', ['Suma wrażeń', 'Catfish Express'], ['Nakarm Wąsacza i daj mu się powieźć', 'Feed a Giant Catfish and let it carry you']),
+      a('wake', 'ocean', 'goal', 'deepwild:lanternfish_light', ['Nie budź licha', 'Let Sleeping Giants Lie'], ['Obudź Lewiatana Światłem Latarnika', 'Wake the Leviathan with a Lanternfish Light']),
+      a('leviathan', 'wake', 'challenge', 'deepwild:leviathan_scale', ['Przydałaby się większa łódź', 'A Bigger Boat Won’t Help'], ['Pokonaj Lewiatana', 'Defeat the Leviathan'], {
+        when: { kill: on('player_killed_entity', { entity: is({ 'minecraft:entity_type': 'deepwild:leviathan' }) }) },
       }),
     ],
   },

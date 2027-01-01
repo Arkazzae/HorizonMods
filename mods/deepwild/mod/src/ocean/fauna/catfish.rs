@@ -111,5 +111,8 @@ pub fn interact(h: &mut dyn ServerHost, e: EntityRef, who: PlayerRef, hand: Hand
     if hand != Hand::Main || now >= friend || !e.passengers(h)?.is_empty() {
         return None;
     }
-    who.entity().start_riding(h, e, true).then_some(InteractionResult::SuccessServer)
+    who.entity().start_riding(h, e, true).then(|| {
+        crate::achievements::earn(h, who, "deepwild:catfish");
+        InteractionResult::SuccessServer
+    })
 }

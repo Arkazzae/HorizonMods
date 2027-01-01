@@ -179,6 +179,9 @@ impl BlockPart for Plant {
         if !breath::take(h, who) {
             return Some(InteractionResult::Consume);
         }
+        if matches!(self, Self::Bell) {
+            crate::achievements::earn(h, who, "deepwild:breath");
+        }
         let next = h.block_state_id(&next)?;
         level.set_block(h, click.pos, next, told()).ok()?;
         let middle = click.pos.map(|v| f64::from(v) + 0.5);
