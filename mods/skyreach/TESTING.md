@@ -438,6 +438,14 @@ Move sideways over the water. Streaks should tilt with the movement
 while the ripples stay in place. Compare **Medium** at the same spot.
 It should keep the ripples and omit the extra beads.
 
+### Swamp water
+
+On seed 24 at time 5000 in clear weather, look from
+`-1799.5 92 -639.5 108 9` and from `-1830.5 64.2 -630.5 108 12`. Swamp water
+should be brown-green and hide its bed within two or three blocks. Cross
+into another biome: the colour changes gradually, and oceans, rivers and
+warm lagoons stay blue.
+
 ### Daylight in the rain
 
 On seed 24 run `time set 5000` and `weather rain`, wait 25 seconds and run

@@ -225,8 +225,31 @@ def check_distant_swell():
         assert min(r[3] for r in view) > max(r[3] for r in near), "distant swell leaves the sea too smooth"
 
 
+def check_peat():
+    """Only swamps have brown water. Tints as in the biome files, Deepwild's included."""
+    tints = {
+        "swamp": "617b64", "mangrove swamp": "3a7a6a", "ocean": "3f76e4", "cold": "3d57d6", "frozen": "3938c9", "lukewarm": "45adf2",
+        "warm": "43d5ee", "pale garden": "76889d", "meadow": "0e4ecf", "cherry grove": "5db7ef", "hot springs": "6ceee6",
+        "fern gardens": "2ba39d", "hidden oasis": "2fb3a4", "mushroom halls": "4a6f8f", "brood warrens": "56618f", "crystal caves": "4a4a9c",
+    }
+    linear = [((c / 255 + 0.055) / 1.055) ** 2.4 for h in tints.values() for c in bytes.fromhex(h)]
+    rows = ", ".join(f"vec3f({linear[i]:.5f}, {linear[i + 1]:.5f}, {linear[i + 2]:.5f})" for i in range(0, len(linear), 3))
+    shader = functions("water", "peat_in") + f"""
+        @group(0) @binding(0) var<storage, read_write> peat: array<f32>;
+        @compute @workgroup_size(1)
+        fn main(@builtin(global_invocation_id) id: vec3u) {{
+            var tints = array<vec3f, {len(tints)}>({rows});
+            peat[id.x] = peat_in(tints[id.x]);
+        }}
+    """
+    found = dict(zip(tints, compute_with_buffers({}, {0: (len(tints), "f")}, shader, n=len(tints))[0].tolist()))
+    assert found.pop("swamp") > 0.95 and found.pop("mangrove swamp") > 0.5, "a swamp with clear water"
+    assert max(found.values()) < 0.01, f"peat in the wrong water: {max(found, key=found.get)}"
+
+
 def main():
     check_water_styles()
+    check_peat()
     check_distant_swell()
     check_stream_optics()
     water = (PACK / "water.wgsl").read_text()

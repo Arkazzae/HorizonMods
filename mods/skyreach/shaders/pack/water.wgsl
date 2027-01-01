@@ -28,6 +28,8 @@ const MENISCUS: vec3<f32> = vec3<f32>(0.73, 0.83, 0.87);
 const WET: vec3<f32> = vec3<f32>(0.85, 0.90, 0.92);
 const FILM: vec3<f32> = vec3<f32>(0.78, 0.87, 0.90);
 const THREADS: vec3<f32> = vec3<f32>(0.60, 0.68, 0.71);
+const PEAT: vec3<f32> = vec3<f32>(0.046, 0.054, 0.020);
+const PEAT_LOSS: vec3<f32> = vec3<f32>(0.40, 0.36, 0.78);
 const TURBID: vec3<f32> = vec3<f32>(0.021, 0.045, 0.019);
 
 fn noise_at(q: vec2<f32>) -> vec4<f32> {
@@ -185,6 +187,12 @@ fn lime_in(input: MaterialInput) -> f32 {
 fn garden_in(input: MaterialInput) -> f32 {
     let tint = input.shaded_tint.rgb / max(input.shaded_tint.g, 1e-3);
     return (1.0 - smoothstep(0.09, 0.15, tint.r)) * smoothstep(0.62, 0.80, tint.b) * (1.0 - smoothstep(1.02, 1.18, tint.b));
+}
+
+// How much peat the water carries. Only swamps tint water with so little blue: there it is brown-green and you see no
+// further than a few blocks into it.
+fn peat_in(tint: vec3<f32>) -> f32 {
+    return smoothstep(0.18, 0.24, tint.r / tint.g) * (1.0 - smoothstep(0.85, 1.15, tint.b / tint.g));
 }
 
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
@@ -462,17 +470,18 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // A lake inside a mountain gets its light from the opening or nearby lamps.
     let sky_access = smoothstep(0.0, 0.60, open_sky);
     let garden = garden_in(input);
-    let own = mix(mix(LAKE, GARDEN_LAKE, garden), climate[C_WATER].rgb, sky_access);
+    let tint = input.shaded_tint.rgb / vanilla_shade(face);
+    let peat = peat_in(tint);
+    let own = mix(mix(mix(LAKE, GARDEN_LAKE, garden), climate[C_WATER].rgb, sky_access), PEAT, peat);
     let murk = mix(0.075, 0.016, sky_access);
     let water_loss = climate[C_WATER_LOSS];
-    let loss = water_loss.rgb;
+    let loss = mix(water_loss.rgb, PEAT_LOSS, peat);
     // Turquoise water scatters the light of the lamps, so their shadows have no edges in it.
     var glow = lit;
     if garden > 0.0 {
         let soft = lit - light.lamps + lamp_light(here, levels.x);
         glow = mix(glow, soft, 0.85 * garden);
     }
-    let tint = input.shaded_tint.rgb / vanilla_shade(face);
     let body = own * (0.30 * sky_access + 1.5 * glow) + glow * tint * TURBID;
     let grain = moving_noise(screen * frame.resolution);
     let bed = behind_at(screen);
