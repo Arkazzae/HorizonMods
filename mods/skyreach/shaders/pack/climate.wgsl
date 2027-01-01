@@ -146,7 +146,7 @@ fn sand_rear(ahead: f32) -> f32 {
 // What Weatherfront tells about the warm lands. Returns how much of the sun's light the wall of sand hides from the camera.
 fn warm_lands(h: Heavens) -> f32 {
     let live = mod_is_live();
-    for (var i = 0u; i < 8u; i += 1u) { climate[C_FRONT + i] = select(vec4<f32>(0.0), fronts[i], live); }
+    for (var i = 0u; i < 8u; i += 1u) { climate[C_FRONT + i] = select(vec4<f32>(0.0), climate[C_FRONTS + i], live); }
     let front = climate[C_FRONT];
     let edge = climate[C_FRONT_EDGE];
     let blow = climate[C_BLOW];

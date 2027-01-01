@@ -75,7 +75,10 @@ const C_LAMPS: u32 = 1088u;     // the lamps nearest to the camera, two rows eac
 const LAMPS: u32 = 24u;
 const C_DUST: u32 = 1136u;     // dust low over a desert: its colour, how much of the horizon it takes
 
-// Weather that Weatherfront brings to deserts and the tropics, see `fronts` in horizon-shaders.toml. All zero without it.
+// Eight rows about the weather of warm lands as the native part of Weatherfront writes them in every frame
+// (mods/weatherfront/mod/src/fronts.rs). They have to stay in this place. All zero without that mod.
+const C_FRONTS: u32 = 1152u;
+// What climate.wgsl makes of them.
 const C_FRONT: u32 = 1140u;     // kind (1 sand, 2 downpour, 3 cyclone), the way it goes (x, z), how deep it is in blocks
 const C_FRONT_EDGE: u32 = 1141u; // its edge or middle (world x, z), how far it has risen over the horizon, how much of the land is made for it
 const C_HEAT: u32 = 1142u;      // heat wave, steam, morning fog in a jungle, eye of a cyclone

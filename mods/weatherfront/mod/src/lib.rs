@@ -11,7 +11,7 @@ pub mod server_activity;
 mod snow;
 mod warm;
 mod weather;
-pub use fronts::{ROWS, rows};
+pub use fronts::{FIRST_ROW, ROWS, rows};
 pub use snow::changed_sections;
 
 use mod_api::{

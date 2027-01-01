@@ -13,7 +13,7 @@ shared = ["common.wgsl"]
 
 [[resource]]
 name = "climate"
-buffer = 18432
+buffer = 18560
 element = "vec4<f32>"
 keep = "world"
 
@@ -24,13 +24,6 @@ buffer = 4
 element = "atomic<u32>"
 keep = "world"
 
-# Eight rows from Weatherfront about the weather of warm lands, written by its native part (mods/weatherfront/mod/src/fronts.rs).
-[[resource]]
-name = "fronts"
-buffer = 128
-element = "vec4<f32>"
-keep = "world"
-
 [kept]
 reach = 64
 
@@ -39,7 +32,7 @@ file = "climate.wgsl"
 files = ["heavens.wgsl", "palette.wgsl", "climate_layout.wgsl", "relief.wgsl", "places.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl", "cover.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
-reads = ["lamp_source_previous", "weather_map_previous", "far_relief", "fronts"]
+reads = ["lamp_source_previous", "weather_map_previous", "far_relief"]
 writes = ["climate", "lamp_seen", "showers", "local_sources"]
 
 # Clouds are worked out before the world draws: once for the picture and once as a map of the sky for reflections.

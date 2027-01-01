@@ -64,7 +64,7 @@ struct Frame {
     dynamic_lights: array<vec4f, 16>,
 }
 var<private> frame: Frame;
-var<private> climate: array<vec4f, 1152>;
+var<private> climate: array<vec4f, 1160>;
 const mist_quality = 2u;
 var<private> gap: vec3f;
 fn dome_transmission(uv: vec2f) -> f32 {
@@ -438,7 +438,7 @@ struct Heap { height: f32, base: f32, slant: f32, storm: f32, anvil: f32, cap: f
 const ANVIL = 254.0;
 const ANVIL_THICK = 38.0;
 const cloud_quality = 2u;
-var<private> climate: array<vec4f, 1152>;
+var<private> climate: array<vec4f, 1160>;
 var<private> cover: f32;
 var<private> tower: f32;
 fn weather_over(at: vec2f) -> vec4f { return vec4f(0.0); }

@@ -1,8 +1,10 @@
-//! The fronts as Skyreach reads them: eight rows in a buffer of its own. `native/fronts.rs` uploads them every frame.
+//! The fronts as Skyreach reads them: eight rows at the end of its `climate` buffer. `native/fronts.rs` uploads them every frame.
 use crate::warm::{Warm, devils::Devil, front::{Front, Kind}};
 use std::sync::{Mutex, PoisonError};
 
 pub const ROWS: usize = 8;
+/// The first of them, `C_FRONTS` in climate_layout.wgsl.
+pub const FIRST_ROW: usize = 1152;
 pub type Rows = [[f32; 4]; ROWS];
 
 static ROWS_NOW: Mutex<Rows> = Mutex::new([[0.; 4]; ROWS]);
