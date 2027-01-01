@@ -9,7 +9,10 @@ pub const MOST: u8 = 63;
 pub const SEEN: u8 = 24;
 
 const SIDE: usize = 80;
-const FAR: f32 = 64.;
+/// Distances are counted in twelfths of a block. Whole numbers come out the same for both chunks along a border.
+const STEP: u16 = 12;
+const SLANT: u16 = 17;
+const FAR: u16 = 64 * STEP;
 
 /// How open the sea is at the corners of a chunk's blocks.
 #[derive(Clone, PartialEq)]
@@ -31,12 +34,12 @@ impl Chart {
         let mut shore = vec![FAR; SIDE * SIDE];
         for z in 0..SIDE {
             for x in 0..SIDE {
-                let mut near = if deep(x, z) == 0 { 0. } else { FAR };
+                let mut near = if deep(x, z) == 0 { 0 } else { FAR };
                 if x > 0 {
-                    near = near.min(shore[z * SIDE + x - 1] + 1.);
+                    near = near.min(shore[z * SIDE + x - 1] + STEP);
                 }
                 if z > 0 {
-                    for (dx, far) in [(0, 1.414), (1, 1.), (2, 1.414)] {
+                    for (dx, far) in [(0, SLANT), (1, STEP), (2, SLANT)] {
                         if (1..=SIDE).contains(&(x + dx)) {
                             near = near.min(shore[(z - 1) * SIDE + x + dx - 1] + far);
                         }
@@ -49,10 +52,10 @@ impl Chart {
             for x in (0..SIDE).rev() {
                 let mut near = shore[z * SIDE + x];
                 if x + 1 < SIDE {
-                    near = near.min(shore[z * SIDE + x + 1] + 1.);
+                    near = near.min(shore[z * SIDE + x + 1] + STEP);
                 }
                 if z + 1 < SIDE {
-                    for (dx, far) in [(0, 1.414), (1, 1.), (2, 1.414)] {
+                    for (dx, far) in [(0, SLANT), (1, STEP), (2, SLANT)] {
                         if (1..=SIDE).contains(&(x + dx)) {
                             near = near.min(shore[(z + 1) * SIDE + x + dx - 1] + far);
                         }
@@ -75,7 +78,7 @@ impl Chart {
                         }
                     }
                 }
-                (ease(1., 28., near) * ease(1., 12., water / 64.) * f32::from(MOST)).round() as u8
+                (ease(1., 28., f32::from(near) / f32::from(STEP)) * ease(1., 12., water / 64.) * f32::from(MOST)).round() as u8
             })
         }))
     }
@@ -119,7 +122,7 @@ mod tests {
         let bed = |x: i32, z: i32| ((x * x + 3 * z * z) / 90 % 25) as u8;
         let (west, east) = (chart_at([0, 0], bed), chart_at([1, 0], bed));
         for z in 0..17 {
-            assert!(west.0[z][16].abs_diff(east.0[z][0]) <= 1);
+            assert_eq!(west.0[z][16], east.0[z][0]);
         }
     }
 

@@ -3,11 +3,12 @@ mod companions;
 pub mod sea;
 
 use mod_api::{
-    ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks, HostSide, LevelRef,
-    LevelTickPostEvent, Registrar, RegistrationContext, ServerHost, ServerStoppedEvent, SettingChangedEvent, SettingSpec,
+    Flow, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks, HostSide, LevelRef,
+    LevelTickPostEvent, Registrar, RegistrationContext, RenderNonLivingPostEvent, RenderNonLivingPreEvent, ServerHost, ServerStoppedEvent, SettingChangedEvent, SettingSpec,
     ShaderParamsEvent,
 };
 use sea::{Side, State};
+use std::cell::Cell;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -22,6 +23,42 @@ static TICKED: Mutex<Option<Instant>> = Mutex::new(None);
 pub fn partial_tick() -> f64 {
     let last = TICKED.lock().ok().and_then(|ticked| *ticked);
     last.map_or(0., |last| (last.elapsed().as_secs_f64() * 20.).min(1.))
+}
+
+thread_local! {
+    /// Where the player was before its tick, while that runs as if the sea were flat.
+    static SWIMMER: Cell<Option<f64>> = const { Cell::new(None) };
+    static NOW: Cell<f64> = const { Cell::new(0.) };
+    /// The first corner of the boat that is being drawn.
+    static HULL: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// The time the waves are taken at in this tick.
+pub fn swim_clock(now: i64) {
+    NOW.set(now as f64);
+    SWIMMER.set(None);
+}
+
+/// Puts a swimmer where it would be on a flat sea.
+pub fn swim_down([x, y, z]: [f64; 3], swims: bool) -> f64 {
+    let wave = (swims && (40.0..90.).contains(&y)).then(|| sea::side(true).wave(x, z, NOW.get())).flatten();
+    SWIMMER.set(wave.map(|_| y));
+    wave.map_or(y, |wave| sea::afloat::lower(y, wave))
+}
+
+/// Gives the wave back after the tick: the height before it and the one now.
+pub fn swim_up([x, flat, z]: [f64; 3]) -> Option<(f64, f64)> {
+    let was = SWIMMER.take()?;
+    let wave = sea::side(true).wave(x, z, NOW.get() + 1.).unwrap_or(0.);
+    Some((was, sea::afloat::lift(flat, wave)))
+}
+
+pub fn tilt_begin(kind: &str, corners: usize) {
+    HULL.set((kind.ends_with("_boat") || kind.ends_with("_raft")).then_some(corners));
+}
+
+pub fn tilt_end() -> Option<usize> {
+    HULL.take()
 }
 
 fn settings() -> Vec<SettingSpec> {
@@ -90,6 +127,13 @@ impl Hooks for Hydroflow {
             event.params[7][1] = 1. + side.state.0;
         }
     }
+
+    // The engine only reports where a boat's picture begins and ends while somebody listens, see `native/tilt_end.rs`.
+    fn render_non_living_pre(&self, _: &dyn ClientHost, _: &mut RenderNonLivingPreEvent<'_>) -> Flow {
+        Flow::Continue
+    }
+
+    fn render_non_living_post(&self, _: &dyn ClientHost, _: &mut RenderNonLivingPostEvent<'_>) {}
 
     fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut ClientPlayerLoggingOutEvent) {
         *sea::side(true) = Side::default();

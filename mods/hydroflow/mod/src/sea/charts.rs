@@ -60,6 +60,10 @@ impl Charts {
         chart
     }
 
+    pub fn known(&self, at: At) -> Option<&Chart> {
+        self.charts.get(&at).map(|(chart, _)| &**chart)
+    }
+
     /// Remembers what the mesh of a chunk shows.
     pub fn show(&mut self, at: At, chart: Arc<Chart>) {
         self.news.remove(&at);

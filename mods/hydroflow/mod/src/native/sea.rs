@@ -29,8 +29,9 @@ fn depths(game: &Game<'_>, [cx, cz]: At) -> Option<Depths> {
 
 /// Stores how open the sea is in the two lowest bits of each colour of its surface.
 pub fn mark(mut uploads: Uploads, game: &Game<'_>) -> Uploads {
-    // With the waves switched off too, as the shader takes whatever it finds in these bits once they are back on.
-    if !game.streaming.shader_pack || uploads.is_empty() || !matches!(game.dim, Dim::Overworld) {
+    // Also with the waves switched off and while the shader pack still loads. The pack takes whatever it finds in these bits
+    // once it is there, and the meshes are not made again for it.
+    if uploads.is_empty() || !matches!(game.dim, Dim::Overworld) {
         return uploads;
     }
     let mut side = sea::side(true);
@@ -68,7 +69,7 @@ pub fn mark(mut uploads: Uploads, game: &Game<'_>) -> Uploads {
 
 /// Sends chunks back to the mesher once the coast around them is known.
 pub fn refresh(game: &mut Game<'_>) {
-    if game.renderer.is_none() || !game.streaming.shader_pack {
+    if game.renderer.is_none() {
         return;
     }
     let now = game.world.game_time;
@@ -93,7 +94,6 @@ pub fn surface(game: &Game<'_>, [x, z]: [f64; 2], ahead: f64) -> Option<f64> {
     }
     let at = [x, z].map(|v| (v / 16.).floor() as i32);
     let now = game.world.game_time;
-    let open = side.charts.chart(at, now, &|at| depths(game, at)).open(x - f64::from(at[0] * 16), z - f64::from(at[1] * 16));
-    let state = side.state;
-    (open > 0.).then(|| REST + f64::from(sea::swell(x, z, now as f64 + ahead, state, open).height))
+    side.charts.chart(at, now, &|at| depths(game, at));
+    side.wave(x, z, now as f64 + ahead).map(|wave| REST + wave)
 }
