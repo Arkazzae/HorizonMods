@@ -635,7 +635,7 @@ fn material(raw: MaterialInput) -> Surface {
     }
     if medium == 1u && normal.y > -0.5 && climate[C_WAVES].z > 0.0 {
         let depth = 15.0 * (1.0 - input.light.y) + 1.0;
-        let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z * wave_height, climate[C_WAVES].y));
+        let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z * wave_height, climate[C_WAVES].y, 0.0));
         let contrast = (pattern - 1.0) / (1.0 + 0.55 * abs(pattern - 1.0));
         let rays = light.direct + light.clouds.sky * input.light.y * 0.45 * light.clouds.sun;
         total += rays * contrast * saturate(normal.y * 0.6 + 0.4);

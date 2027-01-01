@@ -19,6 +19,7 @@ __pycache__/
 /mods/skyreach/mod/src/client_config.rs
 /mods/sightline/mod/src/client_config.rs
 /mods/weatherfront/mod/src/client_config.rs
+/mods/hydroflow/mod/src/client_config.rs
 /mods/lifeline/mod/src/client_config.rs
 /mods/pulse/mod/src/client_config.rs
 

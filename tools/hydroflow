@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=$PWD
+cp shared/{client_config,companions}.rs mods/hydroflow/mod/src/
+src=$repo/mods/hydroflow/mod
+case ${1:-pack} in
+  test)
+    mkdir -p target
+    for module in sea rivers; do
+      rustc +1.99.1 -O --edition 2024 --test -A dead_code -A unused_imports "$src/src/$module/mod.rs" -o "target/hydroflow-$module"
+      "target/hydroflow-$module"
+    done ;;
+  pack)
+    cd "$src"
+    file=target/horizon-mod/hydroflow.hmod
+    rm -f "$file"
+    # The launcher handles native mixins after the CLI has packaged the source.
+    cargo +1.99.1 horizon-mod build || test -s "$file"
+    cargo +1.99.1 horizon-mod check "$file"
+    mkdir -p "$repo/dist"
+    cp "$file" "$repo/dist/"
+    ;;
+  *) echo "usage: tools/hydroflow [test|pack]" >&2; exit 2 ;;
+esac

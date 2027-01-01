@@ -213,6 +213,16 @@ fn peat_in(tint: vec3<f32>) -> f32 {
     return smoothstep(0.18, 0.24, tint.r / tint.g) * fade_out(0.85, 1.15, tint.b / tint.g);
 }
 
+// How open the sea is at a pixel. Distant water has nothing hidden in its colour, and there only its level tells the sea.
+fn sea_here(input: MaterialInput) -> f32 {
+    let at = input.position;
+    let sea_level = abs(world(at).y - SEA_LEVEL) < 0.25;
+    if !sea_known() { return select(0.0, 0.25 + 0.25 * sea_state(), sea_level); }
+    let side = max(abs(at.x), abs(at.z));
+    let edge = frame.render_distance;
+    return mix(sea_open(input.shaded_tint.rgb), select(0.0, 1.0, sea_level), smoothstep(0.86 * edge, 0.98 * edge, side));
+}
+
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
 fn water_film(input: MaterialInput) -> vec4<f32> {
     let here = input.position;
@@ -374,10 +384,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let along = ahead * pixel / max(abs(view.y), 0.025);
     let across = vec2<f32>(-ahead.y, ahead.x) * pixel;
     let wind = climate[C_WAVES];
-    var sea = Sea(wind.z * wave_height, wind.y);
+    var sea = Sea(wind.z * wave_height, wind.y, sea_here(input));
     let open = wind.x;
     var surface = face;
-    var swell = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, vec2<f32>(0.0), 0.0);
+    var swell = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, 0.0, vec2<f32>(0.0), 0.0);
     var splashes = 0.0;
     // The visible fall field also works beyond the simulated patch.
     // Inside it, turn the outward surge along the actual banks.
@@ -681,7 +691,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // Light that enters the back of a wave leaves through its crest, greener than the deep because it went a shorter way.
     let against = pow(saturate(dot(gaze, normalize(vec3<f32>(from_light.x, 0.12, from_light.z)))), 3.0);
     // High seas approach the full light, they don't hit it: a flat top would show as a patch with an edge.
-    let lifted = max(0.30 + ripple.height * 2.6 + dot(leans, -ahead) * 1.6, 0.0);
+    // Waves of a storm are ten times as high as on a calm day, and only their upper part lets light through.
+    let tall = 1.0 + 9.0 * pow(sea_state(), 1.9) * sea.open;
+    let lifted = max(0.30 + ripple.height * 2.6 / tall + dot(leans, -ahead) * 1.6 / sqrt(tall), 0.0);
     let crest = select(lifted, 1.0 - 0.45 * exp((0.55 - lifted) / 0.45), lifted > 0.55);
     {
         let thin = own * mix(WHITE, BACKLIT, open);
@@ -774,7 +786,12 @@ fn water(input: MaterialInput) -> vec4<f32> {
             // Sheltered water has no white outline. Waves leave broken
             // flecks against solid banks and on the crests in a storm.
             let breaker = smoothstep(0.54, 1.0, crest + 0.41 * (froth - 0.5));
-            let breakers = wind.w * saturate(wave_height) * breaker;
+            var breakers = wind.w * saturate(wave_height) * breaker;
+            if sea_known() {
+                // A wave breaks where its crest bends too sharply. That is a tenth of the sea in a storm and none of it on
+                // a calm day, as observed from ships (Monahan and O'Muircheartaigh, 1980).
+                breakers = smoothstep(0.17, 0.33, ripple.breaking + 0.14 * (froth - 0.5));
+            }
             let shore = run.bank * smoothstep(0.055, 0.25, ripple.height + 0.08 * open + 0.14 * rushing);
             foam = max(foam, max(shore, breakers) * wet * (0.22 + 0.67 * flecks));
         }

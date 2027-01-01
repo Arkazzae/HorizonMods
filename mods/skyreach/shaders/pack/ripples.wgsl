@@ -8,6 +8,8 @@ struct Waves {
     // The same without the ripples shorter than half a block, for bending the picture of the floor.
     broad: vec2<f32>,
     height: f32,
+    // How close the long waves are to breaking, see waves.wgsl.
+    breaking: f32,
     // Mean square of the slopes that were too small to draw.
     lost: f32,
     // Ripples a few pixels long. Mirrored whole they turn into streaks and lattices, but the sun breaks on them into
@@ -32,21 +34,22 @@ fn band_slope(i: u32, sea: Sea, gust: f32) -> f32 {
 
 // `along` and `across` are the two sides of a pixel on the water, in blocks.
 fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: bool) -> Waves {
-    var sum = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, vec2<f32>(0.0), 0.0);
-    if sea.steep <= 0.0 { return sum; }
+    var sum = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, 0.0, vec2<f32>(0.0), 0.0);
+    if sea.steep <= 0.0 && !sea_known() { return sum; }
     // Even right before the eye there are ripples finer than the finest band.
     sum.lost = 0.035 * sea.steep * sea.steep;
     var q = at;
     let long_side = length(along);
     let short_side = length(across);
-    if sea.swell > 0.0 {
-        let long = swell(at, sea);
+    if sea.swell > 0.0 || sea.open > 0.0 {
+        let long = swell(at, sea.open);
         // From high up or far away its crests would line up in rows to the horizon, and two sets of them cross like a
         // lattice. There it only roughens the surface. What counts is how much sea the picture shows, not its resolution.
         let near = smoothstep(320.0, 60.0, short_side * frame.resolution.y);
         sum.slope = long.slope * near;
         sum.broad = sum.slope;
         sum.height = long.height * near;
+        sum.breaking = long.breaking * near;
         sum.lost += 0.26 * pow(sea.steep * sea.swell, 2.0) * (1.0 - near * near);
         q += long.drift;
     }

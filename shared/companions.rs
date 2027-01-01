@@ -30,12 +30,13 @@ const fn both(id: &'static str, name: &'static str) -> Mod {
 }
 
 // The pop-up names companions in this order.
-const MODS: [Mod; 13] = [
+const MODS: [Mod; 14] = [
     client("betterperspective", "Better Perspective"),
     both("weatherfront", "Weatherfront"),
     both("angler", "Angler"),
     both("wardrobe", "Wardrobe"),
     client("skyreach", "Skyreach"),
+    both("hydroflow", "Hydroflow"),
     both("foodandfestivities", "Food & Festivities"),
     both("friendsandfoes", "Friends & Foes"),
     both("deepwild", "Deepwild"),
@@ -176,6 +177,18 @@ const LINKS: &[Link] = &[
         "weatherfront",
         "Adds moving weather fronts, ground snow and local fog.",
         "Dodaje wędrujące fronty pogodowe, śnieg na ziemi i lokalną mgłę.",
+    ),
+    link(
+        "skyreach",
+        "hydroflow",
+        "Raises storm waves that lift boats.",
+        "Wznosi sztormowe fale, które unoszą łodzie.",
+    ),
+    link(
+        "hydroflow",
+        "skyreach",
+        "Draws the waves of the sea.",
+        "Rysuje fale na morzu.",
     ),
     link(
         "snowbound",

@@ -3,9 +3,10 @@
 
 override waving: bool = true;
 
-// How far the swell lifts still water at a place.
-fn water_rise(at: vec2<f32>, h: Heavens, sea_level: bool) -> f32 {
-    let high = swell(at, Sea(sea_steepness(h) * wave_height, sea_swell(h))).height;
+// How far the swell lifts still water at a place. Only Hydroflow knows the shores, so without it the sea stays low.
+fn water_rise(at: vec2<f32>, sea_level: bool) -> f32 {
+    let open = select(0.0, 0.25 + 0.25 * sea_state(), sea_level);
+    let high = swell(at, open).height * wave_height;
     // Roll under the bank at the crest and limit the trough in shallow pools.
     let limit = select(0.20, 0.55, sea_level);
     let rise = tanh(high / limit) * limit;
@@ -84,8 +85,16 @@ fn vertex(input: VertexInput) -> vec3<f32> {
             let weight = (1.0 - smoothstep(23.0, 32.0, away)) * (1.0 - smoothstep(0.67, 0.80, level));
             return position + vec3<f32>(0.0, (motion - 0.48 * level * shallow) * weight, 0.0);
         }
+        let sea_level = abs(p.y - SEA_LEVEL) < 0.25;
+        if sea_known() && sea_level && free > 0.0 {
+            // The full waves of Hydroflow. They settle before the distant land begins, which has no corners to move.
+            let edge = frame.render_distance;
+            let side = max(abs(position.x), abs(position.z));
+            let kept = 1.0 - smoothstep(0.62 * edge, 0.94 * edge, side);
+            return position + vec3<f32>(0.0, swell(p.xz, sea_open(input.shaded_tint.rgb)).height * free * kept, 0.0);
+        }
         if free == 0.0 || away > 120.0 || wave_height == 0.0 { return position; }
-        let rise = water_rise(p.xz, h, abs(p.y - SEA_LEVEL) < 0.25);
+        let rise = water_rise(p.xz, sea_level);
         return position + vec3<f32>(0.0, rise * free * smoothstep(120.0, 70.0, away), 0.0);
     }
     let id = input.material;
@@ -93,7 +102,7 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         // What lies on the water rides it, or the crests would wash over it. A blossom reaches into the next block.
         let away = length(input.position);
         if away > 120.0 || wave_height == 0.0 { return input.position; }
-        let rise = water_rise(p.xz, h, abs(p.y - SEA_LEVEL - 0.3) < 0.48);
+        let rise = water_rise(p.xz, abs(p.y - SEA_LEVEL - 0.3) < 0.48 && !sea_known());
         return input.position + vec3<f32>(0.0, rise * smoothstep(120.0, 70.0, away), 0.0);
     }
     let rooted = grass || id == M_PLANT || id == M_PLANT_TOP || id == M_GLOW_PLANT;

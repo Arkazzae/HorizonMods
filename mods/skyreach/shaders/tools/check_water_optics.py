@@ -71,10 +71,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         water_fresnel(u, 1.0 / WATER_INDEX));
     let p = vec3f(u, 0, f32(n / 64u) / 63.0) * 4.0;
     let sun = vec3f(0,1,0);
-    let sea = Sea(0.115, 0.56);
+    let sea = Sea(0.115, 0.56, 0.3);
     let near_light = vec3f(caustics(p, 1.6, sun, sea),
         caustics(p, 1.6, normalize(vec3f(1,0.6,0)), sea),
-        caustics(p, 1.6, sun, Sea(select(0.0, 0.0001, n % 2u == 1u),0.0)));
+        caustics(p, 1.6, sun, Sea(select(0.0, 0.0001, n % 2u == 1u), 0.0, 0.0)));
     frame.camera_position.z = -100.0;
     samples[n * 7u + 6u] = vec4f(near_light, caustics(p, 1.6, sun, sea));
 }
@@ -91,7 +91,7 @@ def check_water_styles():
         functions("common", "Heavens", "sea_steepness", "sea_swell", "block_stream",
                   "snow_bank", "snow_drop", "meadow_sprite"),
         """
-        struct Frame { camera_position: vec3f, time: f32, thunder: f32, rain: f32 }
+        struct Frame { camera_position: vec3f, time: f32, game_time: f32, rain: f32, thunder: f32, dimension: i32, render_distance: f32, mods: array<vec4f, 8> }
         struct VertexInput {
             position: vec3f, material: u32, face: u32, fluid: u32,
             uv: vec2f, light: vec2f, shaded_tint: vec4f,
@@ -103,10 +103,12 @@ def check_water_styles():
         """,
         (PACK / "waves.wgsl").read_text(), (PACK / "vertex.wgsl").read_text(),
         """
-        @group(0) @binding(0) var<storage, read_write> heights: array<vec4f>;
+        @group(0) @binding(0) var<storage, read_write> heights: array<array<vec4f, 2>>;
         @compute @workgroup_size(1)
         fn main(@builtin(global_invocation_id) id: vec3u) {
             frame.time = f32(id.x) * 0.125;
+            frame.game_time = f32(id.x) * 2.5 / 24000.0;
+            frame.render_distance = 256.0;
             frame.camera_position = vec3f(918.25, 65, -391.5);
             var input: VertexInput;
             input.fluid = 1u;
@@ -114,7 +116,20 @@ def check_water_styles():
             input.position = vec3f(-0.25, -2.112, -6.5);
             let fair = vertex(input).y;
             weather.storm = 1.0;
+            frame.rain = 1.0;
+            frame.thunder = 1.0;
             let storm = vertex(input).y;
+            // Hydroflow reports a storm. This tint hides 63 in its lowest bits, the next one 0, and the third is far out.
+            frame.mods[7].y = 2.0;
+            input.shaded_tint = vec4f(pow(vec3f(63, 119, 227) / 255.0, vec3f(2.2)), 1);
+            let high = vertex(input).y;
+            input.shaded_tint = vec4f(pow(vec3f(60, 116, 224) / 255.0, vec3f(2.2)), 1);
+            let shore = vertex(input).y;
+            input.shaded_tint = vec4f(pow(vec3f(63, 119, 227) / 255.0, vec3f(2.2)), 1);
+            input.position = vec3f(-250.25, -2.112, -6.5);
+            let far = vertex(input).y;
+            frame.mods[7].y = 0.0;
+            input.position = vec3f(-0.25, -2.112, -6.5);
             // A moving top can be as high as a still neighbour. Its
             // side has a 0.001 inset that the native mesh must retain.
             input.material = M_WATER_FLOW;
@@ -122,24 +137,30 @@ def check_water_styles():
             input.face = 2u + id.x % 4u;
             input.position = vec3f(-0.249, -2.001, -6.5);
             let wall = distance(vertex(input), input.position);
-            heights[id.x] = vec4f(fair, storm, top, wall);
+            heights[id.x] = array<vec4f, 2>(vec4f(fair, storm, top, wall), vec4f(high, shore, far, 0));
         }
         """,
     ])
 
     def heights(**settings):
-        return compute_with_buffers({}, {0: (256, 4, "f")}, shader, constants=settings, n=256)[0].tolist()
+        rows = compute_with_buffers({}, {0: (256, 2, 4, "f")}, shader, constants=settings, n=256)[0].tolist()
+        return [near + known[:3] for near, known in rows]
 
     default = heights()
     rounded = heights(experimental_water=True)
     assert all(a[:2] == b[:2] for a, b in zip(default, rounded)), "rounded streams changed open water"
-    assert all(top == wall == 0 for _, _, top, wall in default), "native stream corner moved"
-    assert any(top > 0.01 and wall > 0.0 for _, _, top, wall in rounded)
+    assert all(row[2] == row[3] == 0 for row in default), "native stream corner moved"
+    assert any(row[2] > 0.01 and row[3] > 0.0 for row in rounded)
     assert default == heights(experimental_lava=True)
     assert rounded == heights(experimental_water=True, experimental_lava=True)
     calm, storm = map(pstdev, list(zip(*default))[:2])
     assert 0.0 < calm < storm
-    print(f"Sea level variation for all four settings: calm {calm:.3f}, storm {storm:.3f} blocks")
+    high, shore, far = list(zip(*default))[4:]
+    assert pstdev(high) > 0.6 and max(high) - min(high) > 2.5, "no storm waves with Hydroflow"
+    assert pstdev(shore) < 0.03, "waves of the high sea at the shore"
+    assert max(far) - min(far) < 1e-4, "the sea still moves where the distant land begins"
+    print(f"Sea level variation for all four settings: calm {calm:.3f}, storm {storm:.3f} blocks, "
+          f"with Hydroflow {pstdev(high):.3f}")
 
 
 def check_stream_optics():
@@ -191,7 +212,7 @@ def check_distant_swell():
     ripples = (PACK / "ripples.wgsl").read_text()
     shader = "\n".join([
         """
-        struct Frame { time: f32, resolution: vec2f }
+        struct Frame { time: f32, resolution: vec2f, game_time: f32, rain: f32, thunder: f32, dimension: i32, render_distance: f32, mods: array<vec4f, 8> }
         var<private> frame: Frame;
         const PI = 3.14159265;
         const BANDS = 0u;
@@ -212,8 +233,9 @@ def check_distant_swell():
             let lines = select(720.0, 2160.0, view == 2u);
             let side = select(1000.0, 60.0, view == 0u) / lines;
             frame.resolution = vec2f(lines * 16.0 / 9.0, lines);
+            frame.rain = 1.0;
             let at = vec2f(f32(id.x % 256u) * 1.7, f32(id.x % 256u) * 0.9);
-            let seen = waves(at, Sea(0.1, 0.5), vec2f(side, 0), vec2f(0, side), true);
+            let seen = waves(at, Sea(0.1, 0.5, 0.5), vec2f(side, 0), vec2f(0, side), true);
             samples[id.x] = vec4f(seen.height, seen.slope, seen.lost);
         }
         """,
