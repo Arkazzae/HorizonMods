@@ -2618,6 +2618,23 @@ fill 40 54 1 40 63 1 minecraft:air
 Run `python3 mods/skyreach/shaders/tools/check_skylight.py /path/to/shots`
 with each set of captures, with ray tracing on and off.
 
+### Long halls and the view from a room
+
+The local grid ends about 15 blocks from the camera. Farther away the map
+of roofs, which is whole up to 48 blocks, tells a room from a street, and
+the game's skylight how much of the sky a wall sees.
+
+```mcfunction
+tp @s 130 190 0
+time set 6000
+fill 100 180 -5 156 188 5 minecraft:white_concrete
+fill 101 181 -4 155 187 4 minecraft:air
+fill 101 188 -2 155 188 2 minecraft:glass
+```
+
+Look along the hall from `102 184 0.5 -90 2` at FOV 70. The walls should
+keep their brightness to the far end, without a step 15 blocks away.
+
 ### Fog in custom dimensions
 
 A dimension can supply a different fog colour on consecutive frames. Check

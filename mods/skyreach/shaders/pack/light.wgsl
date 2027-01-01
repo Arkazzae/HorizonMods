@@ -668,11 +668,14 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     var stacked = WHITE;
     var stain = BLACK;
     var bounce = BLACK;
+    let near = saturate(cell.w * 2.0);
+    // Past the probes the map of roofs still tells a room from a street, or a long hall would be brighter at its far end.
+    // How much of the sky is seen from there follows from the skylight: a glass roof lets most of it through.
+    let roofs = fade_out(36.0, 48.0, length(position.xz)) * (1.0 - pow(levels.y, 3.0));
+    if near < 1.0 && roofs * levels.y > 0.0 { open_sky -= roofs * indoors_at(frame.camera_position + position + face * 1.5); }
     if cell.w > 0.0 && levels.y > 0.0 {
         let above_cell = local_sample(cell.xyz, 1000.0);
-        // Hold on to the roof for as long as the map allows. Past its edge a closed room counts as open to the sky.
-        let near = saturate(cell.w * 2.0);
-        open_sky = mix(1.0, above_cell.a, near);
+        open_sky = mix(open_sky, above_cell.a, near);
         if colored_lamps > 0.0 {
             let glass = local_sample(cell.xyz, 1200.0);
             // Solid neighbours have no light sample. Counting their
