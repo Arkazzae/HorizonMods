@@ -470,6 +470,10 @@ should be brown-green and hide its bed within two or three blocks. Cross
 into another biome: the colour changes gradually, and oceans, rivers and
 warm lagoons stay blue.
 
+Dive at `-1835.5 61.3 -632.5 108 5`. The water around the camera has the
+same brown-green colour as seen from the shore and hides everything beyond
+about 15 blocks. Under the sea it stays blue and clear.
+
 ### Daylight in the rain
 
 On seed 24 run `time set 5000` and `weather rain`, wait 25 seconds and run

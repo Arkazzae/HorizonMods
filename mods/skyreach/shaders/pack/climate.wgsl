@@ -96,6 +96,10 @@ fn noon_rainbow(h: Heavens) {
     climate[C_PRISM_MAP] = vec4<f32>(shown, select(0.0, 1.0, shown != old), 0.0, 0.0);
 }
 
+// Keys of `[[biomes]]`.
+const SWAMP: u32 = 20u;
+const MANGROVES: u32 = 21u;
+
 override cloud_quality: u32 = 2u;
 override cloud_lighting: f32 = 1.0;
 
@@ -240,8 +244,12 @@ fn compute(input: ComputeInput) {
     // The eased immersion value lingers in air. Match the sky and terrain
     // to the current camera medium on the first frame above the surface.
     let wet = select(0.0, 1.0, frame.eye_in == 1u);
-    let sunlit_water = vec3<f32>(0.012, 0.062, 0.093) * (0.18 + h.daylight) * exp(-0.038 * max(depth, 0.0));
-    let dark_water = vec3<f32>(0.006, 0.015, 0.020) * (1.0 + lit);
+    // Swamps have peat in their water, see peat_in() in water.wgsl. Inside it everything is brown-green, and it ends sooner.
+    let swamp = select(select(0.0, 0.6, frame.biome_key == MANGROVES), 1.0, frame.biome_key == SWAMP);
+    let peat = mix(climate[C_WATER_TINT].w, select(0.0, swamp, frame.dimension == 0), adapted);
+    let sunlit_water = mix(vec3<f32>(0.012, 0.062, 0.093), vec3<f32>(0.036, 0.041, 0.014), peat)
+        * (mix(0.18, 0.34, peat) + h.daylight) * exp(-mix(0.038, 0.12, peat) * max(depth, 0.0));
+    let dark_water = mix(vec3<f32>(0.006, 0.015, 0.020), vec3<f32>(0.010, 0.012, 0.005), peat) * (1.0 + lit);
     let lake = vec4<f32>(mix(dark_water, sunlit_water, open * daylight_access), 0.045);
     fog = mix(fog, lake, wet);
     var top = mix(vec3<f32>(0.021, 0.019, 0.017), p.top, open);
@@ -326,7 +334,7 @@ fn compute(input: ComputeInput) {
     let glow_strength = mix(0.15 - 0.052 * sunlit - 0.028 * golden, 0.24, max(h.dust * 0.6, h.blizzard));
     climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, glow_strength, open));
     climate[C_WATER] = mix(vec4<f32>(0.03, 0.06, 0.068, 0.16), vec4<f32>(0.010, 0.056, 0.080, 0.10) * vec4<f32>(vec3<f32>(0.3 + 0.7 * h.daylight), 1.0), open);
-    climate[C_WATER_TINT] = mix(vec4<f32>(0.62, 0.84, 0.88, 0.06), vec4<f32>(0.58, 0.87, 0.90, 1.0), open);
+    climate[C_WATER_TINT] = vec4<f32>(mix(vec3<f32>(0.62, 0.84, 0.88), vec3<f32>(0.58, 0.87, 0.90), open), peat);
     climate[C_SHAFTS] = vec4<f32>(select(0.0, open * clear_day, land), 0.0, 0.0, h.dust * open);
     climate[C_CEILING] = vec4<f32>(vec3<f32>(0.0), wet);
     climate[C_WEATHER] = vec4<f32>(h.snow, h.blizzard, h.gust, h.pillars * open);
@@ -383,7 +391,8 @@ fn compute(input: ComputeInput) {
     // changes to the moon. Work out the two disc strengths once per frame.
     let day = climate[C_SUN_COLOR].w > 0.5;
     let disc = select(climate[C_BELT].w, climate[C_GLOW].w, day);
-    let loss = -log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5;
+    let clear_loss = -log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5;
+    let loss = mix(clear_loss, vec3<f32>(0.26, 0.23, 0.50), climate[C_WATER_TINT].w * wet);
     climate[C_WATER_LOSS] = vec4<f32>(loss, open * saturate(0.03 + disc));
     let sun = climate[C_SUN].xyz;
     let strength = select(0.0, luma(climate[C_LIGHT].rgb), day);

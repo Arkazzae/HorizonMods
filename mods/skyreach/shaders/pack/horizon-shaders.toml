@@ -250,6 +250,14 @@ biomes = ["minecraft:jungle", "minecraft:bamboo_jungle"]
 key = 7
 biomes = ["minecraft:sparse_jungle"]
 
+[[biomes]]
+key = 20
+biomes = ["minecraft:swamp"]
+
+[[biomes]]
+key = 21
+biomes = ["minecraft:mangrove_swamp"]
+
 [entity]
 file = "entity.wgsl"
 files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "cover.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
