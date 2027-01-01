@@ -2767,8 +2767,8 @@ python3 mods/skyreach/shaders/tools/check_fog.py /path/to/frames --box 966 210 1
 
 ### Ray tracing above distant terrain
 
-Use the default settings, ray tracing on, a 60 FPS cap and a distance of 128
-chunks for far terrain. Start the game without `HORIZON_RT_CHUNKS`. Fly in a
+Use the default settings of the pack, ray tracing on, a 60 FPS cap, **Adaptive
+distant terrain** off and a distance of 128 chunks for far terrain. Start the game without `HORIZON_RT_CHUNKS`. Fly in a
 curve above a lake for ten seconds while `horizon-ctl bench 10 raw` runs. A
 still view proves nothing, because the cost grows once the camera moves.
 
@@ -2776,6 +2776,9 @@ The median frame should take 16.7 ms. Start the game again with
 `HORIZON_RT_CHUNKS=8` and repeat the flight. It should be clearly slower,
 which shows that the mod leaves the player's own number alone. At night, lamps
 40 to 110 blocks away should look the same in both runs.
+
+Then fly the same way with **Adaptive distant terrain** on, and with it off at
+256 chunks and **Far Detail** on **Reduced**. No frame should take over 20 ms.
 
 ## Cold nights, foliage and local precipitation
 
