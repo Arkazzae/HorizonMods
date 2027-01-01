@@ -10,11 +10,15 @@ use std::sync::OnceLock;
 /// Blocks a tick that a full wind adds on the ground. Friction leaves a little more than twice as much.
 const PUSH: f64 = 0.0085;
 const SIDE_ROOM: f64 = 13.;
+/// Grains keep this far from the line of the wind through the eye.
+const CLEAR: f64 = 1.8;
 /// Whirls farther away than this are not drawn.
 const SIGHT: f64 = 120.;
 const SAND: [u32; 2] = [0xd9_c793, 0xb8_6430];
-const LIT_SAND: [u32; 2] = [0x9a_6a33, 0x84_3d1b];
+const LIT_SAND: [u32; 2] = [0x6e_4827, 0x5e_341f];
 const LEAVES: [[f32; 4]; 3] = [[0.25, 0.55, 0.14, 1.], [0.34, 0.63, 0.19, 1.], [0.19, 0.44, 0.12, 1.]];
+/// Turns the lift of a whirl into a hop of one and a half blocks.
+const HOP: f64 = 3.1;
 /// Ticks in which a sound follows the weather.
 const GLIDE: u32 = 12;
 const SOUNDS: [&str; 3] = ["weatherfront:weather.sand", "weatherfront:weather.downpour", "weatherfront:weather.gale"];
@@ -106,7 +110,8 @@ impl Outdoors {
                 host.set_local_player_velocity([x + wind[0], y, z + wind[1]]);
             }
         }
-        if warm.sand > 0.05 || (warm.dry > 0. && warm.blows() > 0.1) {
+        // Rain holds the dust down, so a cyclone raises none.
+        if warm.rain < 0.05 && (warm.sand > 0.05 || (warm.dry > 0. && warm.blows() > 0.1)) {
             self.sand(host, eye, warm);
         }
         if self.sky.front.is_some_and(|f| f.kind != Kind::Sand) && warm.blows() > 0.25 {
@@ -128,10 +133,14 @@ impl Outdoors {
         let Some(keys) = KEYS.get() else { return };
         let wind = warm.blows().max(0.01);
         let [x, z] = warm.wind.map(|v| f64::from(v / wind));
-        let count = (3. + 24. * warm.sand.max(0.35 * wind)) as usize;
+        // Skyreach drags its own sand through the air, so there the grains are only the coarse part.
+        let most = if host.shader_pack_active() { 13. } else { 24. };
+        let count = (2. + most * warm.sand.max(0.35 * wind)) as usize;
         for _ in 0..count {
             // Grains start upwind and fly past, most of them low over the ground.
             let (back, aside) = (4. + 10. * self.unit(), self.within(SIDE_ROOM));
+            // One that passes right before the eye would cover half the screen.
+            let aside = aside + CLEAR.copysign(aside);
             let start = [eye[0] - x * back - z * aside, eye[1] - 1.6 + 5. * self.unit().powi(2), eye[2] - z * back + x * aside];
             let Some(ground) = top(host, [start[0].floor() as i32, start[2].floor() as i32]) else { continue };
             let low = f64::from(ground) + 0.05 + 3.2 * self.unit().powi(3);
@@ -240,8 +249,8 @@ impl Outdoors {
             if let (true, Some([x, up, z])) = (touches && !host.local_is_flying(), inside)
                 && let Some(v) = host.local_player().and_then(|p| p.entity().velocity(host))
             {
-                // It tosses, it does not carry.
-                let y = if v[1] < 0.32 { v[1] + up * 0.62 } else { v[1] };
+                // It tosses, it does not carry: a hop from the ground, and a softer fall.
+                let y = if host.local_is_on_ground() { HOP * up } else { v[1] + up * 0.2 };
                 host.set_local_player_velocity([v[0] * 0.8 + x * 0.5, y, v[2] * 0.8 + z * 0.5]);
             }
         }
