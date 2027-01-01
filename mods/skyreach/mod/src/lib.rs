@@ -16,7 +16,7 @@ pub use shape::{Silhouette, shape_word};
 pub use snow::{take_bank_rebuild, take_bank_updates};
 
 use mod_api::{
-    ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks,
+    ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Dist, Hooks,
     Identifier, LevelRef, LightLayer, PackType, Registrar, RegistrationContext, SettingSpec,
     ShaderParamsEvent,
 };
@@ -56,9 +56,28 @@ fn settings() -> Vec<SettingSpec> {
     ]
 }
 
+/// Whether the player asked for ray tracing, in the settings or from outside.
+fn wants_rays(game: &std::path::Path) -> bool {
+    pack::wants_rays(game, std::env::var_os("HORIZON_RAY_TRACING").as_deref())
+}
+
+/// Horizon has no setting for the reach of rays, only a variable that it reads as it opens the graphics card.
+fn shorten_rays() {
+    const REACH: &str = "HORIZON_RT_CHUNKS";
+    let rays = std::env::current_dir().is_ok_and(|game| wants_rays(&game));
+    if let Some(chunks) = pack::ray_chunks(rays, std::env::var_os(REACH).as_deref()) {
+        // SAFETY: mods register on the main thread, before the game opens its window, the graphics driver and the
+        // sound. What runs beside it by then is Rust, which reads variables under the same lock as this.
+        unsafe { std::env::set_var(REACH, chunks) };
+    }
+}
+
 #[mod_api::horizon_mod]
 impl Hooks for Skyreach {
     fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
+        if cx.dist() == Dist::Client {
+            shorten_rays();
+        }
         smoke::register(registrar);
         for spec in settings() {
             let _ = registrar.register_setting(spec);
@@ -110,10 +129,9 @@ impl Hooks for Skyreach {
             let id = Identifier::parse(&format!("skyreach:{name}")).ok()?;
             host.resource(PackType::ClientResources, &id)
         };
-        let rays = std::env::var_os("HORIZON_RAY_TRACING");
-        if let Err(e) = std::env::current_dir().and_then(|game| {
-            pack::install_pack(&game, pack::wants_rays(&game, rays.as_deref()), read)
-        }) {
+        if let Err(e) = std::env::current_dir()
+            .and_then(|game| pack::install_pack(&game, wants_rays(&game), read))
+        {
             eprintln!("skyreach: cannot install shaders: {e}");
         }
     }

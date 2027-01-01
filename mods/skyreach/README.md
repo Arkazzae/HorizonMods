@@ -346,6 +346,17 @@ your own Skyreach settings, so keep a copy of them.
 
 Ray tracing is a setting of the game, not of the pack. With it on, lamps
 cast real shadows. It needs a card that supports it and a restart of the game.
+Keep the distance of far terrain at 128 chunks or less with it: at 256 the
+frame rate drops while you fly.
+
+With ray tracing on, Skyreach keeps 4 chunks around you for rays instead of
+the game's 8, because 8 slow the game down a lot. Lamps look the same, but
+things outside the picture show up in reflections only within about 60 blocks.
+To choose the number yourself, give the game the variable `HORIZON_RT_CHUNKS`:
+
+```sh
+horizon-launcher instance launch <instance> --env "HORIZON_RT_CHUNKS=8"
+```
 
 ## Build on Linux
 

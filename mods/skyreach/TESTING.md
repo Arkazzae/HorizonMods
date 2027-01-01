@@ -8,6 +8,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 - [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
 - [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [coloured crystals](#light-through-crystals), [fulgurite](#reflected-light-from-fulgurite), [mirrors](#beams-from-mirrors), [skylight](#daylight-in-a-tunnel), [pits](#the-sky-over-a-pit) and [fog](#fog-in-custom-dimensions)
+- [Ray tracing above distant terrain](#ray-tracing-above-distant-terrain)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
@@ -2763,6 +2764,18 @@ The wall should warm gradually and start cooling when the fog switches back.
 ```sh
 python3 mods/skyreach/shaders/tools/check_fog.py /path/to/frames --box 966 210 1018 250
 ```
+
+### Ray tracing above distant terrain
+
+Use the default settings, ray tracing on, a 60 FPS cap and a distance of 128
+chunks for far terrain. Start the game without `HORIZON_RT_CHUNKS`. Fly in a
+curve above a lake for ten seconds while `horizon-ctl bench 10 raw` runs. A
+still view proves nothing, because the cost grows once the camera moves.
+
+The median frame should take 16.7 ms. Start the game again with
+`HORIZON_RT_CHUNKS=8` and repeat the flight. It should be clearly slower,
+which shows that the mod leaves the player's own number alone. At night, lamps
+40 to 110 blocks away should look the same in both runs.
 
 ## Cold nights, foliage and local precipitation
 

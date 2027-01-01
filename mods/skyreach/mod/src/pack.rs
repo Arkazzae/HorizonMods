@@ -16,6 +16,15 @@ pub fn wants_rays(instance: &Path, variable: Option<&OsStr>) -> bool {
     }
 }
 
+/// How many chunks around the camera Horizon should keep for rays, or `None` to leave it alone: without ray tracing,
+/// or when the player has `chosen` a number. Horizon takes 8 by itself. It then goes through all of their sections
+/// again for every piece of terrain it draws, and with distant land that holds a flight at 15-35 FPS. Four chunks are a
+/// third of the sections and never end nearer than 64 blocks. Lamps (`RAYS_END` and `LAMP_RANGE` in the shaders) need
+/// 60, only reflections of things outside the picture get shorter.
+pub fn ray_chunks(rays: bool, chosen: Option<&OsStr>) -> Option<&'static str> {
+    (rays && chosen.is_none()).then_some("4")
+}
+
 /// Unpacks the pack from the mod's resources to `shaderpacks/native-<mod id>`, the folder that the game ties to the
 /// mod's On/Off switch. `read` gets a path below `assets/skyreach/`: the pack is in `shaderpack/`, and the files
 /// that are different with ray tracing (`rays`) in `shaderpack_rays/`. Says whether anything changed.
@@ -111,6 +120,13 @@ mod tests {
         assert_eq!(lens(), "shaderpack/post/lens.wgsl");
         assert!(install_pack(&instance, false, |_| None).is_err());
         fs::remove_dir_all(instance).unwrap();
+    }
+
+    #[test]
+    fn the_reach_of_rays_is_the_players_if_they_chose_one() {
+        assert_eq!(ray_chunks(true, None), Some("4"));
+        assert_eq!(ray_chunks(true, Some(OsStr::new("8"))), None);
+        assert_eq!(ray_chunks(false, None), None);
     }
 
     #[test]
