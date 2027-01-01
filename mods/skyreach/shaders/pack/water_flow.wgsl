@@ -99,6 +99,8 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         if (bed >> 30u) != 1u || (((bed >> 16u) & 15u) != 1u && !free_lip(bed)) { return flow; }
     }
     let uv = p.xz - cell.xz;
+    let rise = p.y - cell.y;
+    let amount = bed & 15u;
     let near = fade_out(22.0, 30.0, distance);
     if !wall {
         flow.bank = bank_contact(uv, bed >> 4u) * near;
@@ -106,12 +108,12 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     if !experimental_water {
         // A shallow step can have the still sprite where opposing
         // currents cancel. Never mistake a wave trough for such a step.
-        flow.block_flow = (bed & 15u) != 8u;
+        flow.block_flow = amount != 8u;
         return flow;
     }
     if !wall { flow.slope = fluid_slope(p, 1u, distance); }
     // A trough in a full lake cell is still deep water.
-    if (bed & 15u) != 8u { flow.film = fade_out(0.25, 0.86, p.y - cell.y) * near; }
+    if amount != 8u { flow.film = fade_out(0.25, 0.86, rise) * near; }
     if free_lip(bed) {
         // A free spout ends in a dome. Project the same half-cylinder
         // through the top and the walls so a grazing ray sees one rim.
@@ -129,7 +131,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
             free = smoothstep(-0.17, 0.18, min(exposed.x, exposed.y)) * smoothstep(-0.40, 0.17, point.y);
             width = 0.51;
         }
-        let fade = free * near * smoothstep(-1.0, -0.28, p.y - cell.y);
+        let fade = free * near * smoothstep(-1.0, -0.28, rise);
         let radius = mix(0.95, width + 0.012 * sin(4.0 * frame.time + cell.x + cell.z), fade);
         let h = radius * radius - dot(miss, miss);
         flow.edge = smoothstep(-0.018, 0.014, h);
@@ -140,7 +142,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         let step = rapid_at(cell, bed);
         let dir = step.direction;
         let along = 0.5 + dot(uv - 0.5, dir);
-        let toe = (along - (p.y - cell.y)) * 0.5 + select(0.5, -0.5, step.upper);
+        let toe = (along - rise) * 0.5 + select(0.5, -0.5, step.upper);
         let join = select(toe, -1.0, step.through);
         if !step.sideways {
             flow.chute = dir * (near * fade_out(-0.26, 0.45, join));
@@ -148,7 +150,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         }
         flow.plane = cell.y + 0.62 + dot(cell.xz + 0.5, dir);
     }
-    if (bed & 15u) > 8u {
+    if amount > 8u {
         let depth = wet_depth(cell, uv);
         let wash = noise_at(p.xz * 0.14 + vec2<f32>(0.041, -0.027) * frame.time).rg - 0.5;
         let swell = sin(dot(p.xz, vec2<f32>(1.38, 0.81)) + 1.65 * frame.time + wash.x);

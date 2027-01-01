@@ -58,6 +58,7 @@ fn falling_phase(y: f32, drop: f32) -> f32 {
 fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
     if distance >= 36.0 || n.y < -0.35 { return Turn(); }
     let wall = abs(n.y) < 0.35;
+    let y = p.y;
     let here = vec2<i32>(floor(p.xz - select(vec2<f32>(0.0), n.xz * 0.10, wall)));
     var result = Turn();
     var joint = vec3<f32>(0.0);
@@ -79,11 +80,13 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             // sample wide. Both axes see the same free jet. Project
             // every face onto it, including the two edge-on slivers.
             let medium_cap = TURN_CAP | select(0u, 2u, lava);
+            let across = select(TURN_Z, TURN_GRID, along_z);
+            let outward = select(0u, 1u, dot(n.xz, axis) > 0.0);
             if (lip & TURN_CAP) == 0u {
-                let other = select(TURN_Z, TURN_GRID, along_z) + fall_cell(here);
+                let other = across + fall_cell(here);
                 let cap = lamp_seen[other];
                 if (cap & (TURN_CAP | 2u)) == medium_cap {
-                    lip = (cap & ~1u) | select(0u, 1u, dot(n.xz, axis) > 0.0);
+                    lip = (cap & ~1u) | outward;
                     base = (lamp_seen[other + FALL_AREA] & ~1u) | (lip & 1u);
                 }
             }
@@ -94,10 +97,9 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             // At a convex corner the back of the perpendicular face
             // can be hidden from the screen scan until we trim the front.
             if (near & TURN_CAP) == 0u {
-                let other = select(TURN_Z, TURN_GRID, along_z) + fall_cell(inside);
+                let other = across + fall_cell(inside);
                 let corner = lamp_seen[other];
-                let both = TURN_JOIN_X | TURN_JOIN_Z;
-                if (corner & both) == both || (corner & (TURN_CAP | 2u)) == medium_cap {
+                if (corner & TURN_BOTH) == TURN_BOTH || (corner & (TURN_CAP | 2u)) == medium_cap {
                     reverse = other;
                     near = corner;
                 }
@@ -106,15 +108,15 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                 let far = lamp_seen[reverse + FALL_AREA];
                 let high = lip_height(near);
                 let low = foot_height(far);
-                if (near & TURN_CAP) != 0u && p.y > low && p.y < high {
+                if (near & TURN_CAP) != 0u && y > low && y < high {
                     result.cut = true;
                     return result;
                 }
                 // A thin vertical riser can split the slope one block
                 // upstream. Sample the same bend as on the adjacent slope.
                 let short = lip == 0u || lip_height(lip) - foot_height(base) < 0.75;
-                let aligned = (near & 1u) == select(0u, 1u, dot(n.xz, axis) > 0.0);
-                if short && aligned && high - low > 1.4 && abs(p.y - high) < 1.25 {
+                let aligned = (near & 1u) == outward;
+                if short && aligned && high - low > 1.4 && abs(y - high) < 1.25 {
                     cell = inside;
                     lip = near;
                     base = far;
@@ -122,45 +124,48 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                 }
             }
         }
-        if lip == 0u || ((lip & 2u) != 0u) != lava || (base & 2u) != (lip & 2u) { continue; }
+        let brink = lip;
+        let toe = base;
+        let fluid = brink & 2u;
+        if brink == 0u || (fluid != 0u) != lava || (toe & 2u) != fluid { continue; }
         let vertical = wall && !upstream;
-        let top = lip_height(lip);
-        let foot = foot_height(base);
+        let top = lip_height(brink);
+        let foot = foot_height(toe);
         let height = top - foot;
         if height < 0.45 { continue; }
-        let landing = abs(p.y - foot) < abs(p.y - top);
-        let tag = select(lip, base, landing);
+        let landing = abs(y - foot) < abs(y - top);
+        let tag = select(brink, toe, landing);
         let face = axis * select(-1.0, 1.0, (tag & 1u) != 0u);
         let center = vec2<f32>(cell) + 0.5;
         let offset = dot(p.xz - center, face) - 0.5;
-        let free_jet = (lip & TURN_CAP) != 0u;
+        let free_jet = (brink & TURN_CAP) != 0u;
         if vertical && abs(offset) > 0.05 && !free_jet { continue; }
         if vertical {
-            result.plunge = max(top - p.y, 0.0);
+            result.plunge = max(top - y, 0.0);
             result.height = height;
-            if (lip & TURN_CAP) != 0u {
+            if free_jet {
                 let at = p.xz - center;
-                let ray = normalize(frame.camera_position.xz - p.xz + vec2<f32>(0.00001));
+                let sight = frame.camera_position - p;
+                let ray = normalize(sight.xz + vec2<f32>(0.00001));
                 // Looking down a stream, the far side of the block can be
                 // below the pool by the time the ray crosses the column.
                 // Open the outline earlier to keep the ground covered.
-                let sight = frame.camera_position - p;
                 let slope = min(8.0, max(0.0, sight.y) / max(0.01, length(sight.xz)));
-                let sheet = !lava && (lip & (TURN_JOIN_X | TURN_JOIN_Z)) != 0u;
+                let sheet = !lava && (brink & TURN_BOTH) != 0u;
                 let roll = select(select(0.88, 1.3, lava), 2.85, sheet);
-                let lo = (lip >> 23u) & 31u;
-                let hi = lip >> 28u;
+                let lo = (brink >> 23u) & 31u;
+                let hi = brink >> 28u;
                 let lower = select(foot, ceil(foot) + f32(lo), lo > 0u);
                 let upper = select(top, floor(top) - f32(hi), hi > 0u);
-                let bottom = smoothstep(0.32 * slope, roll + 0.95 * slope, p.y - lower);
-                let free = min(bottom, smoothstep(0.0, select(1.3, 3.65, sheet), upper - p.y));
-                let amount = free * fade_out(22.0, 35.0, distance);
-                let phase = select(falling_phase(p.y, result.plunge), p.y + frame.time * 0.48, lava);
+                let bottom = smoothstep(0.32 * slope, roll + 0.95 * slope, y - lower);
+                let free = min(bottom, smoothstep(0.0, select(1.3, 3.65, sheet), upper - y));
+                let kept = fade_out(22.0, 35.0, distance);
+                let amount = free * kept;
+                let phase = select(falling_phase(y, result.plunge), y + frame.time * 0.48, lava);
                 let ripple = sin(phase * 2.4 + sin(phase * 1.3 + center.x + center.y));
-                let join = vec2<f32>(select(0.0, 1.0, (lip & TURN_JOIN_X) != 0u),
-                                     select(0.0, 1.0, (lip & TURN_JOIN_Z) != 0u))
-                    * vec2<f32>(select(1.0, -1.0, (lip & TURN_WEST) != 0u),
-                                select(1.0, -1.0, (lip & TURN_NORTH) != 0u));
+                // 1 for each bit that is set.
+                let joined = sign(vec4<f32>(vec4<u32>(brink) & TURN_JOINS));
+                let join = joined.xy * (1.0 - 2.0 * joined.zw);
                 if all(join != vec2<f32>(0.0)) {
                     // A quarter circle tangent to both walls. Trace inward
                     // from either face in the same local corner coordinates.
@@ -206,14 +211,14 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                         // otherwise the corners rise like square ears.
                         let extent = (0.50 + at * sign(ray)) / max(abs(ray), vec2<f32>(0.001));
                         let chord = max(0.0, min(extent.x, extent.y));
-                        let h = max(0.0, p.y - foot - 0.91 * slope * chord);
+                        let h = max(0.0, y - foot - 0.91 * slope * chord);
                         let spread = exp(-5.4 * h);
                         let wobble = vec2<f32>(sin(phase * 2.73), cos(phase * 2.21 + ripple));
                         lateral -= 0.045 * dot(wobble, side);
                         width = core + 0.038 * ripple + 0.017 * sin(phase * 5.37) + 0.23 * spread;
-                        let upper_joint = smoothstep(0.0, 1.3, upper - p.y);
+                        let upper_joint = smoothstep(0.0, 1.3, upper - y);
                         rounding = min(upper_joint, 1.0 - exp(-h / (0.038 + 0.12 * slope * chord)))
-                            * fade_out(22.0, 35.0, distance);
+                            * kept;
                         result.jet = rounding;
                     }
                     // Start at the true projected half-width. A fixed
@@ -227,7 +232,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             }
         }
         if !vertical && select(offset, -offset, landing) > 0.08 { continue; }
-        let rise = p.y - select(top, foot, landing);
+        let rise = y - select(top, foot, landing);
         let r = length(vec2<f32>(offset, rise * select(0.75, 1.0, vertical)));
         // Include the slope behind the top corner. Its upstream end is
         // another full block away from the vertical face.
@@ -247,7 +252,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
         }
         // A short riser can be in reach of both ends. Fade the two
         // bends into the same sheet before switching to the other end.
-        blend *= smoothstep(0.0, min(0.85, height * 0.40), abs(p.y - (top + foot) * 0.5));
+        blend *= smoothstep(0.0, min(0.85, height * 0.40), abs(y - (top + foot) * 0.5));
         let margin = fract(along);
         if blend > 0.0 && abs(margin - 0.5) > 0.20 {
             let neighbor = cell + vec2<i32>(axis.yx) * select(-1, 1, margin > 0.5);
@@ -256,7 +261,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
             if (next & 3u) != (tag & 3u) || abs(lip_height(next) - lip_height(tag)) > 1.25 {
                 let fade = smoothstep(0.0, 0.30, min(margin, 1.0 - margin));
                 // Keep the foam wrapped around both sides of a free end.
-                let cap = (lip & TURN_CAP) != 0u && !lava && landing;
+                let cap = free_jet && !lava && landing;
                 if !cap { blend *= fade; }
             }
         }
@@ -271,7 +276,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
         result.normal = mix(result.normal, curved, share);
         let on_edge = p.xz - face * offset;
         let spread = select(0.0, offset * offset * 0.26 * surge, landing);
-        let flow = vec3<f32>(on_edge.x + axis.y * spread, p.y - offset, on_edge.y + axis.x * spread);
+        let flow = vec3<f32>(on_edge.x + axis.y * spread, y - offset, on_edge.y + axis.x * spread);
         result.position = mix(result.position, flow, share);
         if blend > result.share {
             joint = vec3<f32>(on_edge.x, select(top, foot, landing), on_edge.y);

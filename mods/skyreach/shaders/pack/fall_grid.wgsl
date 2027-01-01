@@ -16,6 +16,8 @@ const TURN_JOIN_X: u32 = 1u << 19u;
 const TURN_JOIN_Z: u32 = 1u << 20u;
 const TURN_WEST: u32 = 1u << 21u;
 const TURN_NORTH: u32 = 1u << 22u;
+const TURN_BOTH: u32 = TURN_JOIN_X | TURN_JOIN_Z;
+const TURN_JOINS: vec4<u32> = vec4<u32>(TURN_JOIN_X, TURN_JOIN_Z, TURN_WEST, TURN_NORTH);
 // Lip bits 23..27 and 28..31 count whole rows to leave attached
 // at the bottom and top respectively. Heights stay in bits 2..17.
 const TURN_GRID: u32 = FALL_HISTORY + 2u * FALL_AREA;

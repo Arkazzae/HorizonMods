@@ -826,12 +826,13 @@ fn water(input: MaterialInput) -> vec4<f32> {
             if sea_known() {
                 // A wave breaks where its crest bends too sharply. That is a tenth of the sea in a storm and none of it on
                 // a calm day, as observed from ships (Monahan and O'Muircheartaigh, 1980).
-                breakers = smoothstep(0.15, 0.32, ripple.breaking + 0.16 * (froth - 0.5));
+                let uneven = froth - 0.5;
+                breakers = smoothstep(0.15, 0.32, ripple.breaking + 0.16 * uneven);
                 // Where it topples the bubbles are so dense that no water shows, and the wind draws them out into streaks.
                 // They wander, or the small picture they come from would show as a grid from above.
                 let torn = noise_at(p.xz * TORN + noise_at(p.xz * 0.0053).rg).r;
-                spilling = smoothstep(0.22, 0.36, ripple.breaking + 0.20 * (froth - 0.5) + 0.10 * (torn - 0.5));
-                let streaks = smoothstep(0.56, 0.84, torn + 0.24 * (froth - 0.5)) * smoothstep(0.45, 1.0, wild);
+                spilling = smoothstep(0.22, 0.36, ripple.breaking + 0.20 * uneven + 0.10 * (torn - 0.5));
+                let streaks = smoothstep(0.56, 0.84, torn + 0.24 * uneven) * smoothstep(0.45, 1.0, wild);
                 breakers = max(breakers, 0.42 * streaks);
             }
             let shore = run.bank * smoothstep(0.055, 0.25, ripple.height + 0.08 * open + 0.14 * rushing);
