@@ -1,6 +1,8 @@
 // What a mirrored ray meets in the world, on the screen or not. The surface there gets the light of the pack without the
 // finer things: no waves, no wet rock, no second mirror and no shadows of lamps.
 
+const ICE_DEPTH: vec3<f32> = vec3<f32>(0.10, 0.28, 0.39);
+
 // What the surface gives off by itself, close to what material.wgsl makes of it.
 fn mirrored_glow(hit: RayHit, id: u32, albedo: vec3<f32>) -> vec3<f32> {
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
@@ -20,13 +22,14 @@ fn mirrored_glow(hit: RayHit, id: u32, albedo: vec3<f32>) -> vec3<f32> {
 fn ray_mirror(origin: vec3<f32>, direction: vec3<f32>, screen: vec2<f32>, worth: f32) -> Seen {
     let nothing = Seen(vec3<f32>(0.0), 0.0);
     if !rays_mirror() { return nothing; }
-    var hit = trace_layers(origin, direction, 160.0, RAY_SOLID | RAY_TRANSLUCENT | RAY_ENTITY);
-    if hit.distance >= 0.0 && hit.translucent && hit.fluid == 0u && hit.albedo.a < 0.6 {
+    var first = trace_layers(origin, direction, 160.0, RAY_SOLID | RAY_TRANSLUCENT | RAY_ENTITY);
+    if first.distance >= 0.0 && first.translucent && first.fluid == 0u && first.albedo.a < 0.6 {
         // Clear glass: what stands behind it counts.
-        let before = hit.distance + 0.01;
-        hit = trace_layers(origin + direction * before, direction, 160.0 - before, RAY_SOLID | RAY_ENTITY);
-        if hit.distance >= 0.0 { hit.distance += before; }
+        let before = first.distance + 0.01;
+        first = trace_layers(origin + direction * before, direction, 160.0 - before, RAY_SOLID | RAY_ENTITY);
+        if first.distance >= 0.0 { first.distance += before; }
     }
+    let hit = first;
     if hit.distance < 0.0 { return nothing; }
 
     let id = looks_like(hit.material);
@@ -34,7 +37,7 @@ fn ray_mirror(origin: vec3<f32>, direction: vec3<f32>, screen: vec2<f32>, worth:
     var albedo = hit.albedo.rgb * min(tint, vec3<f32>(1.0));
     if hit.material == M_ICICLE || hit.material == M_ICE_CRYSTAL {
         albedo = ice_point(hit.material, hit.position, hit.normal, hit.tangent,
-                           luma(hit.albedo.rgb), vec3<f32>(0.10, 0.28, 0.39));
+                           luma(hit.albedo.rgb), ICE_DEPTH);
     }
     var soft = 0.0;
     if id == M_SNOW { soft = 0.45; }

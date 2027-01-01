@@ -830,6 +830,16 @@ Lift columns of glowstone two blocks off the water in front of a wall. Each
 reflection should begin with the lower edge of its column, without upright
 lines above it.
 
+Look over a lake at a castle or a cliff that starts close to you and runs on
+for more than 200 blocks, at times 23640 and 6000 with a render distance of
+24 or more. Move towards it just above the water. Its reflection should have
+one colour from end to end and the same haze as the wall above. Look for a
+dark wedge with a stepped edge that shrinks as you approach. A forest on the
+far shore should be as pale in the water as it is above, and no cloud should
+end in a straight line. Then look down at the water, and at a distant slope
+behind the arch of a bridge. What the screen doesn't show may be softer in
+the reflection, but not lit in a different colour. Repeat without ray tracing.
+
 At time 1150 look from 100 blocks above a lake at a castle or a tall tower
 against the sun, 100 to 130 blocks away. Its shadow should cross the path
 of the sun in one piece, with a soft tip and no loose dark squares.

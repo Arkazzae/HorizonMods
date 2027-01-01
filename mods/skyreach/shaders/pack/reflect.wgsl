@@ -11,8 +11,7 @@ fn screen_uv(clip: vec4<f32>) -> vec2<f32> {
 // Compare clip w on both sides, including the camera translation from view bob.
 fn scene_depth(uv: vec2<f32>) -> f32 {
     let depth = textureLoad(opaque_depth, vec2<i32>(uv * frame.resolution), 0);
-    let p = frame.projection_inverse * vec4<f32>(0.0, 0.0, max(depth, 1e-6), 1.0);
-    return 1.0 / p.w;
+    return 1.0 / (frame.projection_inverse[2].w * max(depth, 1e-6) + frame.projection_inverse[3].w);
 }
 
 fn fresnel(view_up: f32, straight_on: f32) -> f32 {
@@ -26,9 +25,14 @@ fn mirrored_sky(direction: vec3<f32>) -> vec3<f32> {
     return sky_gradient(up) * high.a + high.rgb;
 }
 
+// How much of the sky reaches a surface.
+fn open_air(levels: vec2<f32>) -> f32 {
+    return climate[C_TOP].w * smoothstep(0.1, 0.9, levels.y);
+}
+
 // What a surface mirrors where the screen has no answer: the sky, dimmed where it doesn't reach, or the air of the cave.
 fn mirrored_air(direction: vec3<f32>, levels: vec2<f32>, near: vec3<f32>) -> vec3<f32> {
-    let open = climate[C_TOP].w * smoothstep(0.1, 0.9, levels.y);
+    let open = open_air(levels);
     var color = climate[C_FOG].rgb * 0.6 + climate[C_AMBIENT].rgb * 0.25;
     if open > 0.0 { color = mix(color, mirrored_sky(direction), open); }
     return color + near * 0.10;
@@ -49,22 +53,27 @@ fn mirrored_rough(way: vec3<f32>, tilt: f32, steep: f32, grain: f32, levels: vec
     // A bright cloud looks white in the sky, because film can't hold its tint. Mirrored by dark water it is dim enough for
     // the tint to show, as brown stains, and so does the grey of its base. So what is bright or warm up there loses its
     // tint here too, but not the glow of an evening.
-    let peak = max(sum.r, max(sum.g, sum.b)) * climate[C_AMBIENT].w;
+    let mean = sum;
+    let peak = max(mean.r, max(mean.g, mean.b)) * climate[C_AMBIENT].w;
     let evening = saturate(luma(climate[C_GLOW].rgb) * 4.0);
-    let warm = smoothstep(-0.30, 0.0, (sum.r - sum.b) / max(max(sum.r, sum.b), 1e-4)) * climate[C_TOP].w * smoothstep(0.1, 0.9, levels.y);
-    return mix(sum, luma(sum) * vec3<f32>(0.86, 1.0, 1.16), max(smoothstep(0.15, 0.55, peak), warm) * mix(0.85, 0.25, evening));
+    let warm = smoothstep(-0.30, 0.0, (mean.r - mean.b) / max(max(mean.r, mean.b), 1e-4)) * open_air(levels);
+    return mix(mean, luma(mean) * vec3<f32>(0.86, 1.0, 1.16), max(smoothstep(0.15, 0.55, peak), warm) * mix(0.85, 0.25, evening));
 }
 
 fn mirrored(position: vec3<f32>, direction: vec3<f32>, levels: vec2<f32>, near: vec3<f32>) -> vec3<f32> {
-    let open = climate[C_TOP].w * smoothstep(0.1, 0.9, levels.y);
+    let open = open_air(levels);
     let body = saturate(dot(direction, climate[C_LIGHT_FROM].xyz));
     return mirrored_air(direction, levels, near) + climate[C_LIGHT].rgb * smoothstep(0.9975, 0.9992, body) * 5.0 * open * cloud_shade(position);
 }
 
 struct Seen { color: vec3<f32>, share: f32 }
 
-// The last ray of on_screen went out of sight behind something instead of meeting it.
+// How far on_screen follows a ray, in blocks.
+var<private> sight: f32 = 150.0;
+// A long ray of on_screen went out of sight behind something on its way.
 var<private> out_of_sight: bool = false;
+// How far it was last seen, in blocks.
+var<private> in_view: f32 = 0.0;
 
 // Follows a mirrored ray over the picture until it passes behind something. Cheap, but it only knows what is on the
 // screen, so the result fades out towards the edges. Screen-space reflections, as in every engine since about 2011.
@@ -72,14 +81,17 @@ fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
     let project = frame.projection * frame.view;
     let origin = project * vec4<f32>(position, 1.0);
     let ray = project * vec4<f32>(direction, 0.0);
+    let reach = sight;
+    let beyond = reach > 150.0;
     var steps = select(20u, 34u, water_quality > 2u);
     // What longer strides miss, a ray of ray_mirror.wgsl finds.
-    if rays_mirror() { steps = 14u; }
+    if rays_mirror() { steps = select(14u, 24u, beyond); }
     var near = 0.0;
     var hit = -1.0;
+    var at = vec2<f32>(0.0);
     for (var i = 0u; i < steps; i += 1u) {
         let k = (f32(i) + 0.4 + dither * 0.6) / f32(steps);
-        let t = 0.12 + 150.0 * k * k * k * k + 9.0 * k * k + 1.0 * k;
+        let t = 0.12 + k + k * k * (9.0 + reach * k * k);
         let point = origin + ray * t;
         let uv = screen_uv(point);
         if point.w <= 0.05 || any(abs(uv - 0.5) >= vec2<f32>(0.5)) { break; }
@@ -87,21 +99,29 @@ fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
         // Things have some thickness, but not without end: a ray may pass behind a post and go on.
         if behind > 0.0 && behind < 0.6 + (t - near) * 1.4 {
             hit = t;
-            break;
+            for (var j = 0u; j < 6u; j += 1u) {
+                let middle = (near + hit) * 0.5;
+                let point = origin + ray * middle;
+                if point.w > scene_depth(screen_uv(point)) { hit = middle; } else { near = middle; }
+            }
+            let end = origin + ray * hit;
+            at = screen_uv(end);
+            let slipped = end.w - scene_depth(at) > 0.1 + 2.0 * (hit - near);
+            if !slipped || !beyond {
+                in_view = hit;
+                break;
+            }
+            // A long ray that slipped behind a post may still meet the land further back. Close by it may just as well have
+            // met the underside of something, and without rays only the mirror knows that.
+            out_of_sight = true;
+            hit = -1.0;
+            if t < 64.0 && !rays_mirror() { break; }
         }
+        if behind <= 0.0 { in_view = t; }
         near = t;
     }
     if hit < 0.0 { return Seen(vec3<f32>(0.0), 0.0); }
-    var far = hit;
-    for (var i = 0u; i < 6u; i += 1u) {
-        let middle = (near + far) * 0.5;
-        let point = origin + ray * middle;
-        if point.w > scene_depth(screen_uv(point)) { far = middle; } else { near = middle; }
-    }
-    let end = origin + ray * far;
-    let uv = screen_uv(end);
-    out_of_sight = end.w - scene_depth(uv) > 0.1 + 2.0 * (far - near);
-    let margin = min(min(uv.x, 1.0 - uv.x) * 1.6, min(uv.y, 1.0 - uv.y));
-    let color = textureLoad(opaque_color, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.999)) * frame.resolution), 0).rgb;
-    return Seen(color, smoothstep(0.0, 0.10, margin));
+    let margin = min(at, 1.0 - at);
+    let color = textureLoad(opaque_color, vec2<i32>(at * frame.resolution), 0).rgb;
+    return Seen(color, smoothstep(0.0, 0.10, min(margin.x * 1.6, margin.y)));
 }
