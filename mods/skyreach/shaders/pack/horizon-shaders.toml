@@ -204,6 +204,14 @@ buffer = 262160
 element = "u32"
 keep = "world"
 
+# Nothing reads or writes this. Hydroflow sees by it that the pack draws the foam of waterfalls.
+[[resource]]
+name = "rounded_water"
+buffer = 16
+element = "u32"
+keep = "world"
+option = "experimental_water"
+
 [[resource]]
 name = "river_map"
 buffer = 1048576
