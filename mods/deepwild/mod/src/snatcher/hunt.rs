@@ -3,7 +3,7 @@
 use super::rig::{BITES, CHEW};
 use crate::{
     mob_models,
-    mobs::{Player, Point, animate, distance, effect, face},
+    mobs::{Player, Point, animate, distance, effect, face, shielded},
 };
 use mod_api::*;
 
@@ -133,19 +133,6 @@ fn haul(eye: Point, mouth: Point, age: i64, stuck: bool) -> Point {
 
 fn arrived(eye: Point, mouth: Point) -> bool {
     (mouth[0] - eye[0]).hypot(mouth[2] - eye[2]) <= 0.45 && (mouth[1] - eye[1]).abs() <= 0.5
-}
-
-/// Whether the target holds a shield towards the plant.
-fn shielded(h: &dyn ServerHost, plant: EntityRef, target: EntityRef) -> bool {
-    if LivingRef::new(target).is_blocking(h) != Some(true) {
-        return false;
-    }
-    let (Some(a), Some(b), Some(look)) =
-        (plant.position(h), target.position(h), target.view_vector(h))
-    else {
-        return false;
-    };
-    (a[0] - b[0]) * look[0] + (a[2] - b[2]) * look[2] > 0.
 }
 
 impl Snare {

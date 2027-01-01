@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:zombie",
+  "width": 0.9,
+  "height": 0.7,
+  "attributes": {
+    "minecraft:max_health": 40,
+    "minecraft:movement_speed": 0,
+    "minecraft:follow_range": 10,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:attack_damage": 4
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.crystal_scolopendra.hurt",
+    "death": "deepwild:entity.crystal_scolopendra.death",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": false
+}

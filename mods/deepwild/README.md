@@ -7,8 +7,8 @@ under dark forests, with dancing Caplings and mold that grows in the dark.
 **Hot Springs** are warm caves under snowy land, with a geyser below a
 chimney that is open to the sky. **Brood Warrens** are a nest of bugs as deep
 as the Deep Dark, with lakes of acid and a mother asleep among her eggs. In
-**Crystal Caves**, trees of clear crystal hang from the roof over a lake, and at
-noon a prism turns the sun into a rainbow. A **Hidden Oasis** lies deep under
+**Crystal Caves**, giant crystals cross burst geodes, and black ones take the
+colours out of everything near them. A **Hidden Oasis** lies deep under
 the desert, where glass made by lightning brings down the light of the day.
 Install Deepwild on the **host and all players**. It works on its own. Explore
 new terrain to see the changes.
@@ -369,50 +369,76 @@ furnace. The dishes need the kitchen from
 
 ## Crystal Caves
 
-![Violet, rose and honey crystal trees hanging over a lake with a ring of rainbow light on it](../../docs/deepwild-crystals.webp)
+Geodes as big as halls that burst and grew into each other. Giant crystals lean
+across them, milky at the root and deep in colour at the tip. Each cave has one
+colour: violet, rose or honey. Caves generate in new chunks under dripstone
+caves. With cheats enabled, use `/locate structure deepwild:crystal_caves`.
 
-*Noon at the lake.* The hall is as the game generated it, near
-(−240, −4, −234) on seed `77`. The screenshot uses [Skyreach](../skyreach)
-with ray tracing, 10% brightness and no night vision.
+![Giant violet crystals leaning across a burst geode, with a Crystal Sloth hanging under one of them](../../docs/deepwild-crystals.webp)
 
-Trees of clear crystal hang upside down from the roof over an underground
-lake. The hall is violet on one side and honey on the other, with a great
-rose tree over the middle. Nothing here attacks you. Halls generate in new
-chunks under dripstone caves. A narrow shaft leads up to the surface, and
-the crystals on its walls glow at night. With cheats enabled, use
-`/locate structure deepwild:crystal_caves`.
+*A naturally generated cave with [Skyreach](../skyreach).*
 
-### The sun prism
+You can walk on the fallen crystals. They lead up to a small geode below the
+roof, where somebody left two barrels and a block of gold.
 
-A prism sits in a cloud of the great tree, right below the shaft. In clear
-weather the sun looks down the shaft around noon. With
-[Skyreach](../skyreach) the prism then lays a rainbow on the lake and small
-ones on the walls. It lasts a little over two minutes.
+Crystal Caves from earlier versions stay in your world as they are, with their
+trees, their lake and their prism.
 
-Craft a prism from a violet, a rose and a honey crystal in a row with a
-diamond below the middle one. It works anywhere with open sky above it, and
-walls stop its light. Without Skyreach it is a lamp.
+### Black crystal
+
+One of the small geodes has gone black. Come near and the colours fade until the
+world is almost grey. The light stays as it was. Black crystal works through
+open air only, up to 12 blocks away, so a wall stops it. Take it home and it
+does the same there.
+
+The bones on the floor belong to those who came before you. Look up.
 
 ### Crystals
 
 | Block | What it gives |
 | --- | --- |
-| Violet, Rose and Honey Crystal | 2–3 shards, up to four with Fortune. Silk Touch takes the block. Four shards make one again. Sometimes drops a sapling. |
-| Crystal Drops, Clusters, Spears and Buds | 1–4 shards, more with Fortune. |
-| Crystal Logs | Building blocks. |
-| Crystal Saplings | Plant them under a roof. They grow downwards into a tree 8–17 blocks long if there is room, or at once with some bone meal. |
+| Pale Crystal | 1–2 shards in its colour, more with Fortune. Silk Touch takes the block. |
+| Deep Crystal | 2–3 shards, up to four with Fortune. Silk Touch takes the block. |
+| Pointed Crystal and Druse | 1–2 shards. Silk Touch takes the block. |
+| Milky Crystal, Black Crystal, Black Druse and Pointed Black Crystal | The block itself. |
 
-You can see through the crystals. Three big ones on the shore grew around
-something: diamond ore, an old skeleton, and barrels with a block of gold.
+Four shards make a clear crystal. A violet, a rose and a honey one in a row with
+a diamond below the middle make a Sun Prism, a white lamp.
+
+The barrels also hold Crystal Saplings. Plant one under a roof. It grows
+downwards into a crystal tree 8–17 blocks long if there is room, or at once with
+some bone meal.
+
+### Crystal Scolopendra
+
+![A long dark scolopendra hangs from the roof of a grey geode full of black crystals and feels around with its antennae](../../docs/deepwild-scolopendra.webp)
+
+*Staged in the black geode of a natural cave with Skyreach.*
+
+It sleeps on the ceiling of the black geode, twelve blocks long and nearly blind.
+It wakes when you come within nine blocks, or within four if you sneak. Then it
+comes along the ceiling, lets its head down in front of your face and feels for
+you with its antennae.
+
+- **Stand still.** What doesn't move isn't there. After five seconds it goes away.
+- **Move, and it has you.** It wraps itself around you and bites up to three
+  times. Each bite poisons you.
+- **Hit it on the head** to make it let go and flee. Only the head can be hurt. A
+  raised shield stops the strike.
+
+It has 20 hearts and leaves 1–3 Black Crystals and four shards. With [Friends &
+Foes](../friendsandfoes) it also leaves two Chitin Plates for centipede boots. It
+doesn't live in peaceful worlds.
 
 ### Crystal Sloth
 
-![A Crystal Sloth under a honey tree waves at a player dressed as a sloth](../../docs/wardrobe-sloth.webp)
+![A Crystal Sloth waves at a player dressed as a sloth](../../docs/wardrobe-sloth.webp)
 
-*An old friend.* We staged this meeting in the same hall and took down a few
-crystals in front of the camera. The outfit comes from [Wardrobe](../wardrobe).
+*An old friend.* We staged this meeting in a cave of an earlier version and took
+down a few crystals in front of the camera. The outfit comes from
+[Wardrobe](../wardrobe).
 
-It hangs under the trees, eats crystals and is never in a hurry. The crystals
+It hangs under the beams, eats crystals and is never in a hurry. The crystals
 on its back have the colour of what it ate.
 
 - Brush it for 2–3 shards. After five minutes new ones grow, once it has
@@ -671,9 +697,10 @@ Brood Warrens has [design notes](design/brood-warrens) too. To see the hall
 from the pictures, create a world with seed `318692349366415` and go to
 `-1237 -36 3062` in spectator mode.
 
-Crystal Caves has [design notes](design/crystal-caves) as well. To see the hall
-from the pictures, create a world with seed `77`, use `/time set noon` and go
-to `-219 -5 -206` in spectator mode. Look north-west.
+Crystal Caves has [design notes](design/crystal-caves) as well. For a violet cave,
+create a world with seed `77` and go to `-240 2 -234` in spectator mode. The black
+geode is at `-225 0 -225`. There is a honey cave at `380 1 -810` and a rose one at
+`1523 12 -480`.
 
 Hidden Oasis has [design notes](design/hidden-oasis) too. To see the oasis from the
 pictures, create a world with seed `5` and go to `2148 -19 -2077` in spectator

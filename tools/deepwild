@@ -20,6 +20,7 @@ for mob in capling pillbug; do
   node "mods/deepwild/design/mushroom-halls/$mob.mjs"
 done
 node mods/deepwild/design/crystal-caves/sloth.mjs
+node mods/deepwild/design/crystal-caves/geodes/scolopendra.mjs
 for mob in sandgrouse jerboa antlion lacewing; do
   node "mods/deepwild/design/hidden-oasis/$mob.mjs"
 done
@@ -30,6 +31,7 @@ for part in larva spitter burrower keeper mother export; do
   node "mods/deepwild/design/brood-warrens/$part.mjs"
 done
 node mods/deepwild/design/crystal-caves/blocks.mjs
+node mods/deepwild/design/crystal-caves/geodes/export.mjs
 node mods/deepwild/design/hidden-oasis/export.mjs
 cd mods/deepwild/mod
 cargo +1.99.1 horizon-mod build

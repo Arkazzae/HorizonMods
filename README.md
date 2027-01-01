@@ -72,7 +72,7 @@ Rod upgrades, a fishing minigame and a 33-species album<br>
 </td>
 <td width="50%" valign="top">
 <a href="mods/deepwild"><img src="docs/banners/deepwild.png" alt="Deepwild"></a><br>
-Ice caves and frost gardens, river halls full of ferns, giant mushrooms with walking Caplings, crystal trees over a rainbow lake, an oasis deep under the desert, hot springs, the Icicle Lurker and the Vine Snatcher<br>
+Ice caves and frost gardens, river halls full of ferns, giant mushrooms with walking Caplings, burst geodes full of giant crystals, an oasis deep under the desert, hot springs, the Icicle Lurker and the Vine Snatcher<br>
 <code>tools/deepwild pack</code>
 </td>
 </tr>
@@ -277,9 +277,13 @@ the album, foods in the journal and clothes you wear count from the next login.
 
 [A walk with the hat on](mods/deepwild#mushroom-halls) · Staged in a Mushroom Hall with Skyreach and ray tracing.
 
-![Violet, rose and honey crystal trees hanging over a lake with a ring of rainbow light on it](docs/deepwild-crystals.webp)
+![Giant violet crystals leaning across a burst geode, with a Crystal Sloth hanging under one of them](docs/deepwild-crystals.webp)
 
-[Noon at the lake](mods/deepwild#crystal-caves) · A naturally generated Crystal Cave with Skyreach and ray tracing.
+[Inside a burst geode](mods/deepwild#crystal-caves) · A naturally generated Crystal Cave with Skyreach.
+
+![A long dark scolopendra hangs from the roof of a grey geode full of black crystals and feels around with its antennae](docs/deepwild-scolopendra.webp)
+
+[Don't move](mods/deepwild#crystal-scolopendra) · Staged in the black geode of a Crystal Cave with Skyreach.
 
 ![Three sandgrouse at a turquoise pool between date palms and papyrus, with daylight falling from the roof of a cave](docs/deepwild-oasis.webp)
 

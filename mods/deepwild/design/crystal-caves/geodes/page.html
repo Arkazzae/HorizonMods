@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kryształowe jaskinie: teraz i po zmianie</title>
+<style>
+html,body{margin:0;height:100%;background:#131118;overflow:hidden}
+body{display:flex;flex-direction:column;color:#ece7f0;font:16px/1.45 system-ui,sans-serif}
+.view{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.veil{position:absolute;pointer-events:none}
+.label{position:absolute;left:0;top:0;pointer-events:none;background:#131118d9;padding:5px 10px;font:600 15px/1.2 system-ui,sans-serif}
+.said{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);margin:0;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;pointer-events:none;background:#131118d9;padding:8px 14px;font-weight:600;text-align:center}
+.wait{position:absolute;inset:0;display:grid;place-items:center;background:#131118;font-size:18px}
+.panel{background:#1d1a24;border-top:2px solid #6c6380;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 26px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.about{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;min-height:70px}
+.about p{margin:0;flex:1 1 380px;min-width:0;max-width:72ch}
+.about .hint{flex:1 1 240px;max-width:44ch;color:#b9b0c6;font-size:14px}
+button{flex:none;font:600 14px/1 system-ui,sans-serif;color:#ece7f0;background:#37313f;border:0;border-bottom:2px solid #0f0d13;padding:0 14px;height:42px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:hover{background:#4a4255}
+button[aria-pressed=true]{background:#dcd7e6;color:#1d1a24;border-color:#8b8299}
+button.violet[aria-pressed=true]{background:#bda9e3;border-color:#6f5ba5}
+button.rose[aria-pressed=true]{background:#e7bbbd;border-color:#a9687a}
+button.honey[aria-pressed=true]{background:#eac883;border-color:#ae7c30}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+[hidden]{display:none!important}
+@media (max-width:640px){.bar{gap:6px}.about .hint{display:none}.about{min-height:0}.about p{font-size:15px;flex-basis:100%}button{padding:0 12px}}
+</style>
+<div class="view"><canvas id="c" role="img" aria-label="Dwie jaskinie obok siebie: obecna sala z kryształowymi drzewami nad jeziorem i nowa jaskinia z geod, w której kryształy wyrastają ze ścian."></canvas><div class="wait">Buduję jaskinie…</div></div>
+<noscript>Ten podgląd potrzebuje JavaScriptu.</noscript>
+<script>addEventListener('unhandledrejection', (e) => (document.querySelector('.wait').hidden = false, document.querySelector('.wait').textContent = 'Podgląd nie działa w tej przeglądarce: ' + e.reason.message, document.body.dataset.ready = 'failed'));</script>
+<script>const DATA = /*DATA*/null;</script>
+<script>/*ENGINE*/</script>
+<script>/*MAIN*/</script>
+</html>

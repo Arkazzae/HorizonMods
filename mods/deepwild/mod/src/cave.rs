@@ -51,7 +51,7 @@ pub trait Cave: Sized + Send + Sync + 'static {
     fn versioned(seed: i64, version: Version) -> Self {
         match version {
             Version::Original => Self::original(seed as u64),
-            Version::Current | Version::Zoned => Self::draw(seed as u64),
+            Version::Current | Version::Zoned | Version::Geodes => Self::draw(seed as u64),
         }
     }
     fn drawn() -> &'static Drawn<Self>;

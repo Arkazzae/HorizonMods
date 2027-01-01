@@ -1,26 +1,14 @@
 // node blocks.mjs: writes the blocks and items of the Crystal Caves, with their models, textures, loot, recipes and the
 // loot of the hidden barrels, into the mod.
-import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { encodePng } from '../../../furnitureanddecor/design/lib/png.mjs';
 import { fromRows, ink, put, ramps } from '../../../../shared/mobs/rig.mjs';
 import { MODELS } from './crystals.mjs';
 import { COLOURS } from './palette.mjs';
+import { GLASS, HUES, assets, block, data, finish, flat, item, itself, json, named, own, shards, shining, shown, some, tags, tile } from './parts.mjs';
 
-const mod = new URL('../../mod/', import.meta.url);
 const drawn = new URL('../../../../dist/crystal-caves/assets/deepwild/textures/block/', import.meta.url);
-const assets = new URL('assets/deepwild/', mod);
-const data = new URL('data/deepwild/', mod);
-const own = (path) => 'deepwild:' + path;
-const tile = (name) => own('block/' + name);
-const json = (base, path, value) => put(base, path + '.json', JSON.stringify(value, null, 2) + '\n');
-const names = ['en_us', 'pl_pl'].map((lang) => JSON.parse(readFileSync(new URL(`lang/${lang}.json`, assets))));
-const named = (key) => assert(names.every((all) => all[key]), key + ' has no name');
 const INK = ramps({ ...COLOURS, clear: '6d6f9c 9a9cc4 bfc2e0 dcdff2 f1f3fc ffffff' });
-
-const HUES = ['violet', 'rose', 'honey'];
-/** What the creative tab shows, in this order. */
-const shown = [];
 
 const texture = (name) => {
   mkdirSync(new URL('textures/block/', assets), { recursive: true });
@@ -38,49 +26,8 @@ const picture = (folder, name, rows, colours, alpha = () => 255) => {
 };
 const digits = (ramp) => Object.fromEntries([...'01234567'].map((d) => [d, ink(ramp, +d)]));
 
-/* ---------------------------------------------------------------- loot */
-
-const item = (name, count, more = []) => ({
-  type: 'minecraft:item',
-  name,
-  ...((count !== 1 || more.length) && { modifier: [...(count !== 1 ? [{ type: 'minecraft:set_count', count }] : []), ...more] }),
-});
-const some = (min, max) => ({ type: 'minecraft:uniform', min, max });
-const silk = (name) => ({ ...item(own(name), 1), condition: 'minecraft:tool/can_silk_touch' });
-const blockLoot = (id, pools) => json(data, 'loot_table/blocks/' + id, { type: 'minecraft:block', pools });
-const itself = (id) => [{ rolls: 1, condition: { type: 'minecraft:survives_explosion' }, entries: [item(own(id), 1)] }];
-/** Shards, more of them with Fortune, or the block itself with Silk Touch. */
-const shards = (id, hue, count, most) => ({
-  rolls: 1,
-  entries: [
-    {
-      type: 'minecraft:alternatives',
-      children: [
-        silk(id),
-        item(own(hue + '_shard'), count, [
-          { type: 'minecraft:apply_bonus', enchantment: 'minecraft:fortune', formula: 'minecraft:uniform_bonus_count', parameters: { bonusMultiplier: 1 } },
-          { type: 'minecraft:limit_count', limit: { min: 1, max: most } },
-          { type: 'minecraft:explosion_decay' },
-        ]),
-      ],
-    },
-  ],
-});
-
 /* -------------------------------------------------------------- blocks */
 
-function block(id, definition, variants, pools = itself(id), icon = tile(id)) {
-  named('block.deepwild.' + id);
-  json(data, 'horizon/block/' + id, definition);
-  json(assets, 'blockstates/' + id, { variants });
-  json(assets, 'items/' + id, { model: { type: 'minecraft:model', model: icon } });
-  blockLoot(id, pools);
-  shown.push(own(id));
-}
-const flat = (id, layer) => {
-  json(assets, 'models/item/' + id, { parent: 'minecraft:item/generated', textures: { layer0: layer } });
-  return own('item/' + id);
-};
 const SIDES = ['down', 'up', 'north', 'south', 'west', 'east'];
 /** A cube that looks the same with and without its light. */
 const cube = (name) =>
@@ -90,15 +37,6 @@ const cube = (name) =>
     textures: { particle: tile(name), all: tile(name) },
     elements: [{ from: [0, 0, 0], to: [16, 16, 16], light_emission: 8, faces: Object.fromEntries(SIDES.map((side) => [side, { texture: '#all', cullface: side }])) }],
   });
-/** Every crystal shines when a player places it. In a cave only some do: see `Kindling` in room.rs. */
-const shining = (light) => ({
-  state_properties: { lit: { type: 'boolean' } },
-  default_state: { lit: 'true' },
-  state_light: { properties: ['lit'], values: { true: light, false: 0 }, default: light },
-});
-
-// Faces between two blocks of one colour are left out, as with glass.
-const GLASS = { violet: 'purple', rose: 'pink', honey: 'orange' };
 for (const hue of HUES) {
   const id = hue + '_crystal';
   for (const name of [id, id + '_flash']) {
@@ -222,11 +160,9 @@ block(
   {
     template: 'minecraft:white_stained_glass',
     properties: { hardness: 0.8, light: 10, sounds: 'minecraft:amethyst_block', requires_tool: false },
-    components: { 'minecraft:lore': [{ translate: 'tip.deepwild.sun_prism', color: 'gray', italic: false }] },
   },
   { '': { model: tile('sun_prism') } },
 );
-named('tip.deepwild.sun_prism');
 
 /* --------------------------------------------------------------- items */
 
@@ -332,17 +268,6 @@ json(data, 'loot_table/chests/crystal_stash', {
   ],
 });
 
-/* ---------------------------------------------------------------- tags */
-
-const tags = new URL('data/minecraft/tags/block/', mod);
-const blocks = shown.filter((id) => !id.endsWith('_shard') && !id.endsWith('_sapling'));
 json(tags, 'crystal_sound_blocks', { values: HUES.map((hue) => own(hue + '_crystal')) });
-const mined = JSON.parse(readFileSync(new URL('mineable/pickaxe.json', tags)));
-mined.values = [...new Set([...mined.values, ...blocks])];
-json(tags, 'mineable/pickaxe', mined);
-
-// The creative tab is written by design/build.py, which runs before this.
-const tab = JSON.parse(readFileSync(new URL('horizon/creative_tab/deepwild.json', data)));
-tab.items = [...new Set([...tab.items, ...shown])];
-json(data, 'horizon/creative_tab/deepwild', tab);
+finish();
 console.log(`Wrote the Crystal Caves: ${shown.length} things in the creative tab.`);

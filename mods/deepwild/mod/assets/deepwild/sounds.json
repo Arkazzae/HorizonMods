@@ -1172,5 +1172,86 @@
       }
     ],
     "subtitle": "subtitles.deepwild.entity.lacewing.death"
+  },
+  "entity.crystal_scolopendra.wake": {
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_cluster.hit",
+        "type": "event",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:entity.silverfish.ambient",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_scolopendra.wake"
+  },
+  "entity.crystal_scolopendra.claws": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.step",
+        "type": "event",
+        "pitch": 1.7,
+        "volume": 0.8
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_scolopendra.claws"
+  },
+  "entity.crystal_scolopendra.hiss": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.ambient",
+        "type": "event",
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:entity.silverfish.ambient",
+        "type": "event",
+        "pitch": 0.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_scolopendra.hiss"
+  },
+  "entity.crystal_scolopendra.strike": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.spider.death",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_scolopendra.strike"
+  },
+  "entity.crystal_scolopendra.bite": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.evoker_fangs.attack",
+        "type": "event",
+        "pitch": 0.75
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_scolopendra.bite"
+  },
+  "entity.crystal_scolopendra.hurt": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.hurt",
+        "type": "event",
+        "pitch": 0.6
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_scolopendra.hurt"
+  },
+  "entity.crystal_scolopendra.death": {
+    "sounds": [
+      {
+        "name": "minecraft:entity.silverfish.death",
+        "type": "event",
+        "pitch": 0.45
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.crystal_scolopendra.death"
   }
 }

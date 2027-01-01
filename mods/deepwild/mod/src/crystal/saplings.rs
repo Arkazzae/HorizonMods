@@ -1,9 +1,9 @@
 //! Saplings hang from a roof and grow into trees that come down from it.
 use super::{
-    HUES, Layout,
+    names::{self, HUES},
     room::{At, Hue, Kindling, Luck, Room, SIX, Tile, Tree},
 };
-use crate::{cave::Cave, place::Place};
+use crate::place::Place;
 use mod_api::*;
 
 /// One random tick in so many lets a sapling grow, as with the trees of the game.
@@ -88,7 +88,7 @@ impl Sapling {
             if !free(level, at) || root && free(level, [at[0], at[1] + 1, at[2]]) {
                 continue;
             }
-            let (name, properties) = Layout::block(tile, false, place);
+            let (name, properties) = names::hall(tile, false, place);
             let properties: Vec<_> = properties.iter().map(|(key, value)| format!("{key}={value}")).collect();
             let state = level.block_state_id(&format!("{name}[{}]", properties.join(",")));
             if let Some(state) = state

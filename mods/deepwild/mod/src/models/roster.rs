@@ -31,6 +31,12 @@ mod pill_bug;
 #[rustfmt::skip]
 mod sandgrouse;
 #[rustfmt::skip]
+mod scolopendra_head;
+#[rustfmt::skip]
+mod scolopendra_ring;
+#[rustfmt::skip]
+mod scolopendra_tail;
+#[rustfmt::skip]
 mod vine_snatcher;
 #[rustfmt::skip]
 mod vine_snatcher_ground;
@@ -56,9 +62,14 @@ pub static MODELS: [&Model; 16] = [
 ];
 
 pub fn all() -> impl Iterator<Item = &'static Model> {
-    MODELS
-        .into_iter()
-        .chain([&vine_snatcher_ground::VINE_SNATCHER_GROUND, &FROZEN_WHALE])
+    // These are parts of others or their second form.
+    MODELS.into_iter().chain([
+        &vine_snatcher_ground::VINE_SNATCHER_GROUND,
+        &FROZEN_WHALE,
+        &scolopendra_head::SCOLOPENDRA_HEAD,
+        &scolopendra_ring::SCOLOPENDRA_RING,
+        &scolopendra_tail::SCOLOPENDRA_TAIL,
+    ])
 }
 pub fn swims(_: &str) -> bool {
     false

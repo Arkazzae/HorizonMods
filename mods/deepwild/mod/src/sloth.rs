@@ -402,10 +402,10 @@ impl State {
     }
 }
 
-/// The colour of the crystal that it hangs from.
+/// The colour of the crystal that it hangs from, or of one nearby: the roots of crystals have none.
 fn hue(h: &dyn ServerHost, l: LevelRef, [x, y, z]: Pos) -> Option<&'static str> {
-    let name = name(h, l, [x, y + 1, z])?;
-    crystal::HUES.into_iter().find(|hue| name == format!("deepwild:{hue}_crystal"))
+    let of = |at: Pos| name(h, l, at).and_then(|name| crystal::hue(&name));
+    of([x, y + 1, z]).or_else(|| crystal::near(h, l, [x, y + 1, z]))
 }
 fn fall(h: &mut dyn ServerHost, e: EntityRef, now: i64) -> Act {
     e.set_no_gravity(h, false);

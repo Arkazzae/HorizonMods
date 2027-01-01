@@ -382,6 +382,8 @@ fn firm(tile: Tile) -> bool {
 }
 
 impl Layout {
+    /// The last halls that were drawn before the geodes.
+    #[allow(dead_code)]
     pub fn new(seed: u64) -> Self {
         Self::build(seed, crate::place::Version::Current)
     }

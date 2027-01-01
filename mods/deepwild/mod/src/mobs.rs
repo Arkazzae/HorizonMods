@@ -71,6 +71,19 @@ pub fn effect(h: &mut dyn ServerHost, e: EntityRef, id: &str, ticks: i32) {
     }
 }
 
+/// Whether the target holds a shield towards a mob.
+pub fn shielded(h: &dyn ServerHost, mob: EntityRef, target: EntityRef) -> bool {
+    if LivingRef::new(target).is_blocking(h) != Some(true) {
+        return false;
+    }
+    let (Some(a), Some(b), Some(look)) =
+        (mob.position(h), target.position(h), target.view_vector(h))
+    else {
+        return false;
+    };
+    (a[0] - b[0]) * look[0] + (a[2] - b[2]) * look[2] > 0.
+}
+
 pub fn stack(h: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {
     ItemStack::new(h.item_key(&Identifier::parse(id).ok()?)?, count)
 }
@@ -166,8 +179,12 @@ fn place(
                 };
                 let crowded = |range: f64, kind: Option<&str>, most: usize| {
                     let near = l.entities_in(h, at.map(|n| n - range), at.map(|n| n + range));
+                    // What carries the drawing of a scolopendra is no body.
                     let own = |e: &&EntityRef| {
-                        kind.is_none_or(|id| e.kind(h).is_some_and(|k| k.id(h) == id))
+                        e.kind(h).is_some_and(|k| match kind {
+                            Some(id) => k.id(h) == id,
+                            None => k.id(h) != crate::scolopendra::BODY,
+                        })
                     };
                     near.is_none_or(|near| near.iter().filter(own).count() >= most)
                 };

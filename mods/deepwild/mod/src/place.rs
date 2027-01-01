@@ -179,6 +179,8 @@ pub enum Version {
     Current,
     /// A Fern Garden with zones of plants, tree ferns and trees in places of their own.
     Zoned,
+    /// Crystal Caves made of geodes instead of one hall with trees.
+    Geodes,
 }
 
 impl Version {
@@ -186,6 +188,7 @@ impl Version {
         match tag.get(&"DeepwildLayout".into()) {
             Some(Tag::Byte(1)) => Self::Current,
             Some(Tag::Byte(2)) => Self::Zoned,
+            Some(Tag::Byte(3)) => Self::Geodes,
             _ => Self::Original,
         }
     }
@@ -195,6 +198,7 @@ impl Version {
             Self::Original => return,
             Self::Current => 1,
             Self::Zoned => 2,
+            Self::Geodes => 3,
         };
         tag.insert("DeepwildLayout".into(), Tag::Byte(mark));
     }
@@ -260,7 +264,7 @@ mod tests {
         assert_eq!(Version::read(&tag), Version::Current);
         cache.get(42).set(2).unwrap();
         assert_eq!(cache.for_version(42, original).get(), Some(&1));
-        for version in [Version::Current, Version::Zoned] {
+        for version in [Version::Current, Version::Zoned, Version::Geodes] {
             version.save(&mut tag);
             assert_eq!(Version::read(&tag), version);
         }

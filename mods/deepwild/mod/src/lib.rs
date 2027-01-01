@@ -9,6 +9,7 @@ mod crystal;
 mod echo;
 mod flora;
 mod garden;
+mod grey;
 mod ground;
 mod halls;
 mod lurker;
@@ -23,6 +24,7 @@ mod ore_sight;
 mod pill_bug;
 mod place;
 pub mod server_activity;
+mod scolopendra;
 mod sloth;
 mod snail;
 mod snatcher;
@@ -60,6 +62,7 @@ impl Hooks for Deepwild {
         ore_sight::register(r);
         springs::register(r);
         warrens::register(r);
+        grey::register(r);
         for name in flora::ALL {
             let key = r.block_key(name);
             r.block_part(key, flora::Plant(name));
@@ -78,7 +81,7 @@ impl Hooks for Deepwild {
         r.register_feature_type("deep_freeze", vec![], freeze);
     }
     fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
-        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID].contains(&&*e.kind)
+        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID, scolopendra::ID].contains(&&*e.kind)
             || warrens::bug(&e.kind)
             || oasis::fauna::is_own(&e.kind)
         {
@@ -87,7 +90,7 @@ impl Hooks for Deepwild {
             Flow::Continue
         }
     }
-    fn entity_join_level(&self, _: &mut dyn ServerHost, e: &mut EntityJoinLevelEvent<'_>) -> Flow {
+    fn entity_join_level(&self, h: &mut dyn ServerHost, e: &mut EntityJoinLevelEvent<'_>) -> Flow {
         lurker::join(e.entity, e.kind);
         snatcher::join(e.entity, e.kind);
         snail::join(e.entity, e.kind);
@@ -96,7 +99,7 @@ impl Hooks for Deepwild {
         warrens::join(e.entity, e.kind);
         sloth::join(e.entity, e.kind);
         oasis::fauna::joined(e.entity, e.kind);
-        Flow::Continue
+        if scolopendra::join(h, e) { Flow::Continue } else { Flow::Cancel }
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
         lurker::leave(e.entity);
@@ -106,6 +109,7 @@ impl Hooks for Deepwild {
         pill_bug::leave(e.entity);
         warrens::leave(e.entity);
         sloth::leave(e.entity);
+        scolopendra::leave(e.entity);
         oasis::fauna::left(e.entity);
     }
     fn lightning_strike(&self, h: &mut dyn ServerHost, e: &mut LightningStrikeEvent<'_>) -> Flow {
@@ -124,6 +128,7 @@ impl Hooks for Deepwild {
         pill_bug::drops(h, e);
         warrens::drops(h, e);
         sloth::drops(h, e);
+        scolopendra::drops(h, e);
         oasis::fauna::drops(h, e);
         // The game asks for drops even while the world has none.
         if e.kind.starts_with("deepwild:")
@@ -171,6 +176,7 @@ impl Hooks for Deepwild {
         _: &RegistrationContext,
         e: &mut RegisterEntityRenderersEvent<'_>,
     ) {
+        scolopendra::view::register(e);
         mob_models::register(e)
     }
     fn register_particle_providers(
@@ -185,6 +191,7 @@ impl Hooks for Deepwild {
     fn block_animate_tick(&self, host: &mut dyn ClientHost, e: &mut BlockAnimateTickEvent<'_>) {
         springs::animate(host, e);
         halls::spores::animate(host, e);
+        grey::animate(e);
         warrens::animate(host, e)
     }
     fn client_particle_added(&self, _: &dyn LoopContext, e: &mut ClientParticleAddedEvent<'_>) -> Flow {
@@ -194,6 +201,8 @@ impl Hooks for Deepwild {
         warrens::release(host);
         mob_models::client_tick(host);
         snatcher::swallow::client_tick(host);
+        scolopendra::view::client_tick(host);
+        grey::client_tick(host);
         halls::spores::client_tick(host);
         ore_sight::client_tick(host);
         companions::tick(host, ID)
@@ -209,14 +218,20 @@ impl Hooks for Deepwild {
     }
     fn register_gui_layers(&self, _: &RegistrationContext, e: &mut RegisterGuiLayersEvent<'_>) {
         halls::spores::layers(e.layers);
-        snatcher::swallow::layers(e.layers)
+        snatcher::swallow::layers(e.layers);
+        scolopendra::view::layers(e.layers)
     }
     fn gui_layer_draw(&self, _: &dyn ClientHost, e: &mut GuiLayerDrawEvent<'_>) {
         halls::spores::draw(e.layer, e.draw);
-        snatcher::swallow::draw(e.layer, e.draw)
+        snatcher::swallow::draw(e.layer, e.draw);
+        scolopendra::view::draw(e.layer, e.draw)
+    }
+    fn mod_post_effects(&self, _: &dyn ClientHost, e: &mut ModPostEffectsEvent<'_>) {
+        grey::effects(e)
     }
     fn camera_shake(&self, _: &dyn ClientHost, e: &mut CameraShakeEvent<'_>) {
-        snatcher::swallow::shake(e)
+        snatcher::swallow::shake(e);
+        scolopendra::view::shake(e)
     }
     fn client_player_logging_out(
         &self,
@@ -226,7 +241,12 @@ impl Hooks for Deepwild {
         halls::spores::reset();
         warrens::reset_feelers();
         snatcher::swallow::reset();
+        scolopendra::view::reset();
+        grey::reset();
         ore_sight::reset()
+    }
+    fn render_non_living_pre(&self, _: &dyn ClientHost, e: &mut RenderNonLivingPreEvent<'_>) -> Flow {
+        scolopendra::view::body(e)
     }
     fn render_level_stage(&self, _: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         ore_sight::draw(e)
@@ -251,6 +271,7 @@ impl Hooks for Deepwild {
             pill_bug::tick(h, e.level);
             warrens::tick(h, e.level);
             sloth::tick(h, e.level);
+            scolopendra::tick(h, e.level);
             block_timers::tick(h, e.level, |state| flora::advance(state).or_else(|| warrens::advance(state)));
         }
     }
@@ -286,7 +307,7 @@ impl Hooks for Deepwild {
         if oasis::fauna::floats(e.kind, &e.source.damage_type) {
             return Flow::Cancel;
         }
-        if springs::soft_landing(e) || sloth::unharmed(e) {
+        if springs::soft_landing(e) || sloth::unharmed(e) || scolopendra::unharmed(e) {
             return Flow::Cancel;
         }
         meals::damage(e);
@@ -341,6 +362,7 @@ impl Hooks for Deepwild {
         pill_bug::clear();
         warrens::clear();
         sloth::clear();
+        scolopendra::clear();
         meals::clear(None)
     }
 }

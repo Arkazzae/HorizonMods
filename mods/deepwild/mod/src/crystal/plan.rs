@@ -4,15 +4,6 @@ use super::room::{Hue, Room, Tree};
 use crate::place::Dice;
 use std::f64::consts::TAU;
 
-pub(super) fn probes(seed: u64) -> Vec<[i32; 3]> {
-    let plan = Plan::new(seed);
-    let mut probes = vec![super::layout::MIDDLE];
-    probes.extend(plan.finds.map(|[x, z]| [x, 19, z]));
-    probes.extend(plan.entrances.iter().map(|way| [way[2][0] as i32, 13, 130]));
-    probes.extend(plan.basins.iter().map(|b| [b.center[0] as i32, 24, b.center[1] as i32]));
-    probes
-}
-
 struct Basin {
     center: [f64; 2],
     lake: [f64; 2],

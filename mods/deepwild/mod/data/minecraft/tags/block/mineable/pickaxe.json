@@ -46,6 +46,22 @@
     "deepwild:fulgurite_yellow_terracotta",
     "deepwild:fulgurite_stone",
     "deepwild:fulgurite_granite",
-    "deepwild:fulgurite_deepslate"
+    "deepwild:fulgurite_deepslate",
+    "deepwild:milky_crystal",
+    "deepwild:pale_violet_crystal",
+    "deepwild:deep_violet_crystal",
+    "deepwild:pale_rose_crystal",
+    "deepwild:deep_rose_crystal",
+    "deepwild:pale_honey_crystal",
+    "deepwild:deep_honey_crystal",
+    "deepwild:black_crystal",
+    "deepwild:violet_druse",
+    "deepwild:pointed_violet_crystal",
+    "deepwild:rose_druse",
+    "deepwild:pointed_rose_crystal",
+    "deepwild:honey_druse",
+    "deepwild:pointed_honey_crystal",
+    "deepwild:black_druse",
+    "deepwild:pointed_black_crystal"
   ]
 }
