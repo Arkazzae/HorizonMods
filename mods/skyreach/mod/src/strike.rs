@@ -19,7 +19,7 @@ pub fn forget() {
 pub fn send(rows: &mut [[f32; 4]; 8]) {
     if let Some(strike) = STRIKE.take() {
         // Keep the last four weather cells in GPU history for this upload.
-        // Preserve the local weather, prism and Weatherfront layout marker.
+        // Preserve the local weather and Weatherfront layout marker.
         rows[5] = strike;
         rows[7][2] = -64012.;
     }

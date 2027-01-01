@@ -5,7 +5,6 @@ mod companions;
 mod drifts;
 mod lod;
 mod pack;
-mod prism;
 pub mod relief;
 mod shape;
 mod smoke;
@@ -39,25 +38,6 @@ pub fn distance(slider: u32, offer: Option<u32>) -> u32 {
 
 pub fn approach([x, _, z]: [f64; 3], chunks: u32, near: u32, reduced: bool) -> Option<f32> {
     sight().approach([x, z], chunks, near, reduced)
-}
-
-/// Where a sun prism stands that the noon sun can reach.
-fn rainbow(host: &dyn ClientHost, level: LevelRef) -> f32 {
-    let Some(eye) = host
-        .local_player()
-        .and_then(|player| player.entity().eye_position(host))
-    else {
-        return 0.;
-    };
-    prism::word(eye, |[x, y, z]| {
-        level
-            .block_state(host, [x, y, z])
-            .is_some_and(snow::is_prism)
-            && level
-                .brightness(host, LightLayer::Sky, [x, y + 1, z])
-                // Light that comes in from the side has lost a level.
-                == Some(15)
-    })
 }
 
 fn settings() -> Vec<SettingSpec> {
@@ -171,7 +151,7 @@ impl Hooks for Skyreach {
         }
     }
 
-    // Weatherfront writes the whole of row 7, so the place of the prism goes in after it.
+    // Weatherfront writes the whole of row 7, so what belongs in there goes in after it.
     #[listener(priority = -100)]
     fn shader_params(&self, host: &dyn ClientHost, event: &mut ShaderParamsEvent<'_>) {
         let session = host.client_session();
@@ -182,7 +162,6 @@ impl Hooks for Skyreach {
             return;
         };
         if id == "minecraft:overworld" {
-            event.params[7][1] = rainbow(host, level);
             strike::send(event.params);
             sight().send_radius(&mut event.params[7][2]);
             return;
@@ -214,6 +193,5 @@ impl Hooks for Skyreach {
         *sight() = lod::Sight::default();
         smoke::forget();
         strike::forget();
-        prism::forget();
     }
 }

@@ -56,12 +56,9 @@ at the mother and runs through the nest as a wave, so you can follow it back
 to her. **Less flashing** turns it off. You can see the floor through the acid,
 single bubbles rise in it, and glands light the chambers and cast shadows.
 
-In the [Crystal Caves](../deepwild#crystal-caves), a sun prism turns the noon
-sun into a ring of rainbow light on the water and the ground, with small
-rainbows on the walls. It needs clear weather and open sky above the prism.
-Rock casts shadows in it. Only the nearest prism within 60 blocks lights up.
-This works with and without ray tracing. The light of a lamp takes the colour
-of the crystals it shines through.
+In the [Crystal Caves](../deepwild#crystal-caves), the light of a lamp takes
+the colour of the crystals it shines through. This works with and without ray
+tracing.
 
 In the [Hidden Oasis](../deepwild#hidden-oasis), light falls out of fulgurite,
 warm by day and blue at night. Where it falls into water, the water throws

@@ -461,8 +461,6 @@ const FLOE_CRACK: vec3<f32> = vec3<f32>(0.20, 0.32, 0.42);
 const LEAF_THROUGH: vec3<f32> = vec3<f32>(0.85, 0.78, 0.48);
 const SAND_KEEPS: vec3<f32> = vec3<f32>(1.0, 0.92, 0.78);
 const SAND_THROWS: vec3<f32> = vec3<f32>(0.60, 0.37, 0.15);
-const FILM_WAVES: vec3<f32> = vec3<f32>(0.045, 0.06, 0.03);
-const FILM_HUES: vec3<f32> = vec3<f32>(0.0, 0.33, 0.67);
 const SOUL_FLAME: vec3<f32> = vec3<f32>(0.11, 0.73, 1.0);
 const RED_FLAME: vec3<f32> = vec3<f32>(1.0, 0.04, 0.02);
 
@@ -664,7 +662,6 @@ fn material(raw: MaterialInput) -> Surface {
         total += pool_light(input.position, normal, input.light.x, input.screen) * occlusion;
     }
     if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
-    total += rainbow_light(input.position, normal) * 1.2;
     // The lamps are the crystals themselves. Most of that light passes through them instead of lighting their faces.
     if gem(input.material) || input.material == M_DROP { total *= 0.55; }
     var color = albedo * total;
@@ -742,12 +739,6 @@ fn material(raw: MaterialInput) -> Surface {
         // Whole walls and crowns are made of these crystals. A weak light of their own keeps the facets and what is behind.
         let edge = pow(1.0 - saturate(dot(view, normal)), 2.0);
         glow = albedo * (0.35 + 0.65 * glow_mask(input, 0.45)) * (0.7 + 0.6 * edge) * strength * input.emission * 0.10;
-        // The sun in the prism makes the tree around it shimmer from within.
-        let sunlit = in_rainbow(input.position);
-        if sunlit > 0.0 {
-            let film = 0.5 + 0.5 * cos(6.2831853 * (dot(world(input.position), FILM_WAVES) - frame.time * 0.07 + FILM_HUES));
-            glow += film * film * sunlit * 0.10;
-        }
     } else if id == M_CRYSTAL {
         let mask = 0.22 + 0.78 * glow_mask(input, 0.35);
         // Deep facets look darker and richer than edges.

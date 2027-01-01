@@ -97,8 +97,16 @@ def check_materials():
         assert None not in colours and len(set(map(tuple, colours))) == 3
         assert glow("deepwild:rose_crystal_drops") == glow("deepwild:rose_crystal")
         for id, hue in enumerate(("violet", "rose", "honey"), start=75):
-            for sprite, expected in (("crystal", id), ("crystal_flash", id), ("prism", 80), ("log", 79), ("log_top", 79)):
+            for sprite, expected in (("crystal", id), ("crystal_flash", id), ("prism", 80), ("log", 79), ("log_top", 79),
+                                     ("druse_bud", 80), ("druse_cluster", 80)):
                 assert first(rules, "sprites", f"deepwild:block/{hue}_{sprite}") == expected, f"{hue}_{sprite}"
+            for sprite, expected in (("pale_%s_crystal", id), ("deep_%s_crystal_fault", id), ("pointed_%s_crystal_tip", 80)):
+                assert first(rules, "sprites", "deepwild:block/" + sprite % hue) == expected, sprite % hue
+            for block in ("pale_%s_crystal", "deep_%s_crystal", "pointed_%s_crystal", "%s_druse"):
+                assert glow("deepwild:" + block % hue) == glow(f"deepwild:{hue}_crystal"), block % hue
+        # Black crystal takes light away and has none.
+        for name in ("black_crystal", "pointed_black_crystal", "black_druse", "milky_crystal"):
+            assert glow("deepwild:" + name) is None, name
         assert first(rules, "sprites", "deepwild:block/sun_prism") == 78
         assert first(manifest["biomes"], "biomes", "deepwild:crystal_caves", "key") == 4
         assert glow("stone") is None
@@ -386,19 +394,6 @@ def check_fall_grid():
     assert x == y == 128 and x * y == area and z == 1, "clear must cover the whole grid once"
 
 
-def check_rainbow():
-    """The rainbow reads a map of 512 columns and 256 rows that has to be drawn after the climate finds the prism."""
-    manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
-    passes = [p["file"] for p in manifest["before_world"]]
-    assert passes.index("climate.wgsl") < passes.index("prism_map.wgsl")
-    columns, rows, _ = manifest["before_world"][passes.index("prism_map.wgsl")]["dispatch"]
-    assert next(r["buffer"] for r in manifest["resource"] if r["name"] == "prism_map") == columns * rows * 4
-    assert "prism_map" in manifest["material"]["reads"]
-    for name in ("prism_map.wgsl", "rainbow.wgsl"):
-        text = (PACK / name).read_text()
-        assert f"{columns}.0" in text and f"{rows}.0" in text, name
-
-
 def check_bloom():
     for text in ((PACK / "horizon-shaders.toml").read_text(), rays_files()["horizon-shaders.toml"]):
         manifest = tomllib.loads(text)
@@ -424,7 +419,6 @@ def main():
     check_showers()
     check_cloud_lighting()
     check_precipitation()
-    check_rainbow()
     check_bloom()
     if sys.argv[1:2] == ["--copy"]:
         return copy_pack(sys.argv[2], sys.argv[3])

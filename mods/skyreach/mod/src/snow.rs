@@ -1,5 +1,4 @@
 use super::drifts::{self, DROP, POST, SNOW};
-use super::prism;
 use mod_api::{
     BlockState, ClientHost, HostBlockStates, LightLayer, SectionGeometry, SectionGeometryContext,
     SectionQuad, StateCollision,
@@ -39,7 +38,6 @@ struct States {
     powder: BlockState,
     layers: [BlockState; 8],
     sand: [Option<BlockState>; 2],
-    prism: Option<BlockState>,
     soil: HashMap<BlockState, u8>,
     stairs: HashMap<BlockState, u8>,
     narrow: HashSet<BlockState>,
@@ -130,14 +128,7 @@ pub fn setup(host: &dyn ClientHost) {
         powder,
         layers,
         sand: ["minecraft:sand", "minecraft:red_sand"].map(|name| host.block_state_id(name)),
-        prism: host.block_state_id("deepwild:sun_prism"),
     });
-}
-
-pub fn is_prism(state: BlockState) -> bool {
-    STATES
-        .get()
-        .is_some_and(|states| states.prism == Some(state))
 }
 
 impl States {
@@ -307,11 +298,10 @@ impl SectionGeometry for Banks {
     fn add(&self, origin: [i32; 3], context: &mut dyn SectionGeometryContext) {
         let Some(states) = STATES.get() else { return };
         let snow = SMOOTH.load(Ordering::Relaxed);
-        if !snow && !SAND_BANKS && states.prism.is_none() {
+        if !snow && !SAND_BANKS {
             return;
         }
         let [ox, oy, oz] = origin;
-        let mut prisms = Vec::new();
         'blocks: for z in oz..oz + 16 {
             for x in ox..ox + 16 {
                 // Include banks rooted in the section just below this one.
@@ -321,12 +311,6 @@ impl SectionGeometry for Banks {
                     let level = context.level();
                     let pos = [x, y, z];
                     let state = level.block_state(pos);
-                    if y >= oy && Some(state) == states.prism {
-                        prisms.push(pos);
-                    }
-                    if !snow && !SAND_BANKS {
-                        continue;
-                    }
                     let support = below;
                     let base = states.tile(state, || support);
                     below = state;
@@ -457,6 +441,5 @@ impl SectionGeometry for Banks {
                 }
             }
         }
-        prism::found(origin, prisms);
     }
 }

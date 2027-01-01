@@ -98,21 +98,6 @@ workgroup = [8, 8, 1]
 reads = ["climate", "weather_map", "cloud_view_previous", "cloud_away_previous", "showers", "sky_dome"]
 writes = ["cloud_view", "cloud_away"]
 
-# What the light of a sun prism meets, for its rainbow at noon.
-[[resource]]
-name = "prism_map"
-buffer = 524288
-element = "f32"
-keep = "world"
-
-[[before_world]]
-file = "prism_map.wgsl"
-files = ["climate_layout.wgsl"]
-dispatch = [512, 256, 1]
-workgroup = [8, 8, 1]
-reads = ["climate"]
-writes = ["prism_map"]
-
 [sky]
 file = "sky.wgsl"
 files = ["helpers.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "aurora.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl"]
@@ -216,8 +201,8 @@ keep = "world"
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "indoors.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
-reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height", "currents", "local_sources"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "indoors.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
+reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "rain_height", "currents", "local_sources"]
 
 [vertex]
 file = "vertex.wgsl"
@@ -949,15 +934,15 @@ sprites = ["block/*amethyst*"]
 # Blocks of crystal colour the light like stained glass.
 [[materials]]
 id = 75
-sprites = ["deepwild:block/violet_crystal*"]
+sprites = ["deepwild:block/violet_crystal*", "deepwild:block/pale_violet_crystal*", "deepwild:block/deep_violet_crystal*"]
 
 [[materials]]
 id = 76
-sprites = ["deepwild:block/rose_crystal*"]
+sprites = ["deepwild:block/rose_crystal*", "deepwild:block/pale_rose_crystal*", "deepwild:block/deep_rose_crystal*"]
 
 [[materials]]
 id = 77
-sprites = ["deepwild:block/honey_crystal*"]
+sprites = ["deepwild:block/honey_crystal*", "deepwild:block/pale_honey_crystal*", "deepwild:block/deep_honey_crystal*"]
 
 [[materials]]
 id = 78
@@ -965,7 +950,9 @@ sprites = ["deepwild:block/sun_prism"]
 
 [[materials]]
 id = 80
-sprites = ["deepwild:block/violet_prism", "deepwild:block/rose_prism", "deepwild:block/honey_prism"]
+sprites = ["deepwild:block/violet_prism", "deepwild:block/rose_prism", "deepwild:block/honey_prism",
+    "deepwild:block/pointed_violet_*", "deepwild:block/pointed_rose_*", "deepwild:block/pointed_honey_*",
+    "deepwild:block/violet_druse_*", "deepwild:block/rose_druse_*", "deepwild:block/honey_druse_*"]
 
 [[materials]]
 id = 79
@@ -1399,15 +1386,15 @@ blocks = ["deepwild:acid", "deepwild:acid_gland", "deepwild:brood_*"]
 # The Crystal Caves have hundreds of them, so their light stays pale.
 [[lights]]
 color = [0.80, 0.68, 1.0]
-blocks = ["deepwild:violet_crystal*"]
+blocks = ["deepwild:violet_crystal*", "deepwild:pale_violet_crystal", "deepwild:deep_violet_crystal", "deepwild:pointed_violet_crystal", "deepwild:violet_druse"]
 
 [[lights]]
 color = [1.0, 0.72, 0.77]
-blocks = ["deepwild:rose_crystal*"]
+blocks = ["deepwild:rose_crystal*", "deepwild:pale_rose_crystal", "deepwild:deep_rose_crystal", "deepwild:pointed_rose_crystal", "deepwild:rose_druse"]
 
 [[lights]]
 color = [1.0, 0.82, 0.55]
-blocks = ["deepwild:honey_crystal*"]
+blocks = ["deepwild:honey_crystal*", "deepwild:pale_honey_crystal", "deepwild:deep_honey_crystal", "deepwild:pointed_honey_crystal", "deepwild:honey_druse"]
 
 [[lights]]
 color = [1.0, 0.98, 0.94]

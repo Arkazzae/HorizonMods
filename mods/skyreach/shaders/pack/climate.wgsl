@@ -77,25 +77,6 @@ fn cloud_history() {
     climate[C_CLOUD_HISTORY] = vec4<f32>(frames, f32(padded & 65535u), f32(padded >> 16u), samples);
 }
 
-// The mod sends the place of the nearest sun prism modulo 256 blocks. Only one such place is near the camera.
-fn noon_rainbow(h: Heavens) {
-    let word = select(0.0, frame.mods[7].y, frame.dimension == 0);
-    var prism = vec4<f32>(0.0);
-    if word > 0.5 {
-        let bytes = (vec3<u32>(u32(word) - 1u) >> vec3<u32>(0u, 8u, 16u)) & vec3<u32>(255u);
-        let way = vec3<f32>(bytes) + 0.5 - frame.camera_position;
-        let place = way - 256.0 * round(way / 256.0);
-        let open = 1.0 - h.clouds;
-        let noon = smoothstep(14.0, 5.0, 90.0 - h.altitude) * open * open;
-        prism = vec4<f32>(place, noon * smoothstep(64.0, 52.0, length(place)));
-    }
-    // The map goes stale while there is no rainbow.
-    let shown = select(0.0, word, prism.w > 0.0 && block_grid.w > 0.0);
-    let old = climate[C_PRISM_MAP].x;
-    climate[C_PRISM] = prism;
-    climate[C_PRISM_MAP] = vec4<f32>(shown, select(0.0, 1.0, shown != old), 0.0, 0.0);
-}
-
 // Keys of `[[biomes]]`.
 const SWAMP: u32 = 20u;
 const MANGROVES: u32 = 21u;
@@ -250,13 +231,12 @@ fn compute(input: ComputeInput) {
     ambient = mix(ambient, vec3<f32>(0.068, 0.082, 0.086), halls);
     exposure = mix(exposure, 1.05, halls);
     fog = mix(fog, vec4<f32>(0.010, 0.017, 0.020, 0.015), halls);
-    // The Crystal Caves are wide. A dim violet shows how far their walls are.
+    // The Crystal Caves are wide. A dim haze shows how far their walls are. It has no colour, because each cave has its own.
     let crystals = mix(climate[C_CRYSTALS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 4u), adapted);
     climate[C_CRYSTALS] = vec4<f32>(crystals, 0.0, 0.0, 0.0);
-    noon_rainbow(h);
-    ambient = mix(ambient, vec3<f32>(0.21, 0.19, 0.25), crystals);
-    exposure = mix(exposure, 1.05, crystals);
-    fog = mix(fog, vec4<f32>(0.036, 0.029, 0.052, 0.011), crystals);
+    ambient = mix(ambient, vec3<f32>(0.165, 0.158, 0.175), crystals);
+    exposure = mix(exposure, 0.82, crystals);
+    fog = mix(fog, vec4<f32>(0.038, 0.034, 0.043, 0.011), crystals);
 
     // A clearing stays sunlit. Beneath the canopy, the gaps in the
     // leaves admit warm shafts against a cooler diffuse sky. Ease both

@@ -820,8 +820,6 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let glint = pow(run.front, 3.0) * (0.075 + 0.34 * pow(1.0 - facing, 3.0));
         color = mix(color, lit * MENISCUS, glint);
     }
-    // A lake holds a rainbow on its surface.
-    if lying { color += rainbow_light(here, UP) * 0.085 * mirror; }
     // The dry bed in the opaque buffer already includes the air path.
     return vec4<f32>(mix(bed.color, fogged(color, here), run.edge), alpha);
 }

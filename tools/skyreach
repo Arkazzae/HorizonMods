@@ -8,7 +8,7 @@ src=$repo/mods/skyreach
 case ${1:-pack} in
   test)
     mkdir -p target
-    for module in lod canopy lamps surface relief pack prism shape drifts strike; do
+    for module in lod canopy lamps surface relief pack shape drifts strike; do
       rustc -O --edition 2024 --test -D warnings "$src/mod/src/$module.rs" -o "target/${module%%/*}"
       "target/${module%%/*}"
     done
