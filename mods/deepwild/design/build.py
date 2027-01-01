@@ -9,7 +9,7 @@ ART = MOD / 'assets/deepwild'
 NAMES = ['echo_ice', 'frost_moss', 'frost_flower', 'ice_fern', 'ice_crystal_lamp']
 # Fern Gardens, written by the scripts in design/fern-gardens.
 GARDEN = ['river_fern', 'glowcaps', 'lamp_plant', 'glowing_vines', 'willow_leaves', 'willow_fronds',
-          'blooming_azalea_leaves', 'tree_fern_log', 'tree_fern_leaves', 'tree_fern_fronds', 'fiddleheads', 'rock_fern', 'glowcap', 'raw_glowcap_skewer', 'glowcap_skewer', 'fern_shoot', 'snatcher_fruit']
+          'blooming_azalea_leaves', 'tree_fern_log', 'stripped_tree_fern_log', 'tree_fern_leaves', 'tree_fern_fronds', 'fiddleheads', 'rock_fern', 'glowcap', 'raw_glowcap_skewer', 'glowcap_skewer', 'fern_shoot', 'snatcher_fruit']
 MOBS = ['icicle_lurker', 'vine_snatcher', 'moss_snail', 'capling', 'pill_bug', 'crystal_sloth',
         'sandgrouse', 'jerboa', 'antlion', 'lacewing']
 

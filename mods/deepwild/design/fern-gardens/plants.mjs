@@ -8,8 +8,8 @@ import { clamp, fromRows, hash, ink, put, ramps } from '../../../../shared/mobs/
 const mod = new URL('../../mod/', import.meta.url);
 const assets = new URL('assets/deepwild/', mod);
 const data = new URL('data/deepwild/', mod);
-// The last five come from tree-fern.mjs.
-export const PLANTS = ['river_fern', 'glowcaps', 'lamp_plant', 'glowing_vines', 'willow_leaves', 'willow_fronds', 'blooming_azalea_leaves', 'tree_fern_log', 'tree_fern_leaves', 'tree_fern_fronds', 'fiddleheads', 'rock_fern'];
+// The last six come from tree-fern.mjs.
+export const PLANTS = ['river_fern', 'glowcaps', 'lamp_plant', 'glowing_vines', 'willow_leaves', 'willow_fronds', 'blooming_azalea_leaves', 'tree_fern_log', 'stripped_tree_fern_log', 'tree_fern_leaves', 'tree_fern_fronds', 'fiddleheads', 'rock_fern'];
 // Files of an earlier version would stay in the package.
 for (const dir of ['blockstates/', 'items/', 'models/block/', 'models/item/', 'textures/block/', 'textures/item/']) {
   mkdirSync(new URL(dir, assets), { recursive: true });
@@ -32,6 +32,7 @@ const INK = ramps({
   azalea: '2f3f1c 425624 566f2a 6b8a30 86a53c',
   bloom: '83327f b04aa5 d76fc4 f09adb ffd3f0',
   bark: '2a1f19 3c2c21 52402d 6b5439 866c48 a08659',
+  heart: '6b4a31 8a6541 a17c50 b18c5d bf9c6c cdae7f',
 });
 
 /* ------------------------------------------------------------ textures */
@@ -177,9 +178,9 @@ export const every = (models) => models.flatMap((m) => TURNS.map((y) => ({ model
 
 /**
  * Leaves want shears or Silk Touch, and so does a plant that breaks into `pieces`. Everything else drops itself.
- * The parts of a tall plant drop one item together.
+ * The parts of a tall plant drop one item together. Leaves now and then drop the `young` plant they grow from.
  */
-function loot(id, kind, states, pieces, most = 3) {
+function loot(id, kind, states, pieces, most = 3, young) {
   const item = (name, more) => ({ type: 'minecraft:item', name, ...more });
   const count = (min, max) => [{ type: 'minecraft:set_count', count: { type: 'minecraft:uniform', min, max } }];
   const whole = item('deepwild:' + id);
@@ -197,7 +198,12 @@ function loot(id, kind, states, pieces, most = 3) {
     : item('minecraft:stick', { condition: { type: 'minecraft:random_chance', chance: 0.04 }, modifier: count(1, 2) });
   return {
     type: 'minecraft:block',
-    pools: [{ rolls: 1, entries: [{ type: 'minecraft:alternatives', children: [{ ...whole, condition: cut }, rest] }] }],
+    pools: [
+      { rolls: 1, entries: [{ type: 'minecraft:alternatives', children: [{ ...whole, condition: cut }, rest] }] },
+      ...(young
+        ? [{ rolls: 1, condition: { type: 'minecraft:all_of', terms: [{ type: 'minecraft:inverted', term: cut }, { type: 'minecraft:random_chance', chance: 0.05 }] }, entries: [item('deepwild:' + young)] }]
+        : []),
+    ],
   };
 }
 /**
@@ -205,7 +211,7 @@ function loot(id, kind, states, pieces, most = 3) {
  * The item shows `icon`, the shape `item` or else the block's own model. `grows` names the states that grow on their own.
  * `shapes` replaces `box` where the outline depends on a state. Without tools it breaks into one to `most` `pieces`.
  */
-export function block(id, kind, { light = 0, box = [2, 0, 2, 14, 16, 14], shapes, states, variants, icon, item, pieces, most, grows }) {
+export function block(id, kind, { light = 0, box = [2, 0, 2, 14, 16, 14], shapes, states, variants, icon, item, pieces, most, young, grows }) {
   const { template, sounds } = KINDS[kind];
   const [leaves, log] = ['leaves', 'log'].map((k) => kind === k);
   json(data, 'horizon/block/' + id, {
@@ -232,7 +238,7 @@ export function block(id, kind, { light = 0, box = [2, 0, 2, 14, 16, 14], shapes
     });
   } else json(assets, 'models/item/' + id, item ? { parent: 'minecraft:block/block', ...item.model(0, id) } : { parent: 'deepwild:block/' + id });
   assert(PLANTS.includes(id) && names.every((all) => all['block.deepwild.' + id]), id + ' has no name');
-  json(data, 'loot_table/blocks/' + id, loot(id, kind, states, pieces, most));
+  json(data, 'loot_table/blocks/' + id, loot(id, kind, states, pieces, most, young));
 }
 export const model = (name, shape, particle, row, rows) =>
   json(assets, 'models/block/' + name, shape.model(row ?? 0, particle, rows));

@@ -7,7 +7,7 @@ use crate::place::{Dice as Rolls, Version};
 pub const X: Range<i32> = -44..41;
 pub const Y: Range<i32> = -5..27;
 pub const Z: Range<i32> = -43..80;
-type At = [i32; 3];
+pub type At = [i32; 3];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tile {
@@ -565,6 +565,31 @@ impl Plan {
     }
 }
 
+/// A tree fern of whole blocks that stands on the origin. The end of a frond comes right after the leaf it hangs from.
+pub fn tree_fern(high: i32) -> Vec<(At, Tile)> {
+    let tall = high > 4;
+    let mut leaves = vec![[0, 0, 0]];
+    if tall {
+        leaves.push([0, 1, 0]);
+    }
+    for [a, b] in [[1, 0], [0, 1], [-1, 0], [0, -1]] {
+        leaves.extend([[a, 0, b], [2 * a, 0, 2 * b]]);
+        if tall {
+            leaves.extend([[a, 1, b], [a - b, 0, b + a], [3 * a, 0, 3 * b], [3 * a, -1, 3 * b], [2 * (a - b), -1, 2 * (b + a)]]);
+        } else {
+            leaves.push([a - b, -1, b + a]);
+        }
+    }
+    let mut tree: Vec<_> = (0..high).map(|y| ([0, y, 0], FernLog)).collect();
+    for [a, k, b] in leaves {
+        tree.push(([a, high + k, b], FernLeaves));
+        if k < 0 || !tall && a.abs() + b.abs() == 2 {
+            tree.push(([a, high + k - 1, b], FernTip));
+        }
+    }
+    tree
+}
+
 /// Everything that is still being drawn.
 struct Draft {
     plan: Plan,
@@ -1046,37 +1071,17 @@ impl Draft {
 
     /// A straight trunk and a low dome of leaves, whose arms bend down at their ends. A small one has short arms.
     fn tree_fern(&mut self, [x, y, z]: At, high: i32) {
-        let top = y + high;
-        if !(y..=top).all(|y| self.garden.is([x, y, z], Air)) || !self.garden.is([x, y - 1, z], Moss) {
+        if !(y..=y + high).all(|y| self.garden.is([x, y, z], Air)) || !self.garden.is([x, y - 1, z], Moss) {
             return;
         }
-        for y in y..top {
-            self.garden.set([x, y, z], FernLog);
-        }
-        let mut leaves = vec![[0, 0, 0]];
-        let tip = if high > 4 { top + 2 } else { top + 1 };
-        if high > 4 {
-            leaves.push([0, 1, 0]);
-        }
-        for [a, b] in [[1, 0], [0, 1], [-1, 0], [0, -1]] {
-            leaves.extend([[a, 0, b], [2 * a, 0, 2 * b]]);
-            if high > 4 {
-                leaves.extend([[a, 1, b], [a - b, 0, b + a], [3 * a, 0, 3 * b], [3 * a, -1, 3 * b], [2 * (a - b), -1, 2 * (b + a)]]);
-            } else {
-                leaves.push([a - b, -1, b + a]);
+        for ([a, k, b], tile) in tree_fern(high) {
+            let at = [x + a, y + k, z + b];
+            let hangs = || self.garden.is([at[0], at[1] + 1, at[2]], FernLeaves) && self.garden.is([at[0], at[1] - 1, at[2]], Air);
+            if self.garden.is(at, Air) && (tile != FernTip || hangs()) {
+                self.garden.set(at, tile);
             }
         }
-        for [a, k, b] in leaves {
-            let at = [x + a, top + k, z + b];
-            if self.garden.is(at, Air) {
-                self.garden.set(at, FernLeaves);
-            }
-            let under = [at[0], at[1] - 1, at[2]];
-            let end = k < 0 || high < 5 && a.abs() + b.abs() == 2;
-            if end && self.garden.is(at, FernLeaves) && self.garden.is(under, Air) && self.garden.is([under[0], under[1] - 1, under[2]], Air) {
-                self.garden.set(under, FernTip);
-            }
-        }
+        let tip = y + if high > 4 { high + 2 } else { high + 1 };
         if self.garden.is([x, tip, z], Air) && self.garden.is([x, tip - 1, z], FernLeaves) {
             let turn = self.dice.below(4) as u8;
             self.garden.set([x, tip, z], Fiddleheads { turn });

@@ -1,5 +1,6 @@
 //! Plants that need more than soil: river ferns of several blocks, strands that hang, young fronds and ferns on rock.
-use crate::mobs;
+use super::tree_fern;
+use crate::{crystal::saplings::roll, mobs};
 use mod_api::*;
 
 const FERN: &str = "deepwild:river_fern";
@@ -204,7 +205,8 @@ impl BlockPart for Fern {
     }
 }
 
-/// Young fronds that are still rolled up. They stand on soil or on top of a tree fern.
+/// Young fronds that are still rolled up. They stand on soil or on top of a tree fern. Bone meal makes those on soil grow
+/// into one. They don't grow on their own, or the gardens would close up.
 struct Fiddleheads;
 
 impl Fiddleheads {
@@ -225,6 +227,17 @@ impl BlockPart for Fiddleheads {
     }
     fn update_shape(&self, level: &mut dyn LevelTicksHost, e: &mut UpdateShapeEvent) -> Option<BlockState> {
         if Self::stands(level, e.pos)? { None } else { level.block_state_id("minecraft:air") }
+    }
+    fn is_valid_bonemeal_target(&self, level: LevelSide, e: &mut IsValidBonemealTargetEvent) -> Option<bool> {
+        let (LevelSide::Server(level) | LevelSide::Client(level)) = level;
+        let BlockPos { x, y, z } = e.pos;
+        soil(level, [x, y - 1, z])
+    }
+    fn is_bonemeal_success(&self, level: &mut dyn LevelRandomHost, e: &mut IsBonemealSuccessEvent) {
+        e.success = roll(level, 9) < 4;
+    }
+    fn perform_bonemeal(&self, level: &mut dyn LevelWriteHost, e: &mut PerformBonemealEvent) {
+        tree_fern::grow(level, e.pos);
     }
 }
 

@@ -47,14 +47,14 @@ fn tree(hue: Hue, long: i32, seed: i32) -> Vec<(At, Tile)> {
 }
 
 /// A roll of the level's own dice, below `n`.
-fn roll(level: &mut dyn LevelRandomHost, n: i32) -> i32 {
+pub fn roll(level: &mut dyn LevelRandomHost, n: i32) -> i32 {
     let Some(mut random) = level.random() else { return 0 };
     let rolled = random.next_int_bound(n).unwrap_or_default();
     level.set_random(random);
     rolled
 }
 /// Whether a tree may grow into a cell.
-fn free(level: &dyn LevelHost, pos: At) -> bool {
+pub fn free(level: &dyn LevelHost, pos: At) -> bool {
     let name = level.block_state(pos).and_then(|state| level.state_block(state));
     matches!(name, Some("minecraft:air" | "minecraft:cave_air"))
 }

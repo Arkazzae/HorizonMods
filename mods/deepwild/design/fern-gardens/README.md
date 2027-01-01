@@ -36,6 +36,7 @@ The models use the tools in `shared/mobs/rig.mjs`. The snail has a skin for glow
 | `willow_leaves`, `willow_fronds` | The crown of the willow and the strands under it. | – |
 | `blooming_azalea_leaves` | Azalea leaves covered in clusters of flowers. | – |
 | `tree_fern_log`, `tree_fern_leaves`, `tree_fern_fronds` | A tree of whole blocks: a trunk with the steps of old fronds, a low dome of leaves and the ends that hang from it. | – |
+| `stripped_tree_fern_log` | Pale fibres with the scars of old fronds. | – |
 | `fiddleheads` | Rolled-up fronds with brown scales, on soil and on top of tree ferns. | – |
 | `rock_fern` | Fronds that grow out of a wall and hang over. | – |
 
@@ -44,6 +45,8 @@ The models use the tools in `shared/mobs/rig.mjs`. The snail has a skin for glow
 ## The garden
 
 `mod/src/garden/layout.rs` draws a garden from a seed: halls, river, brooks, waterfalls, trees and plants. The structure `deepwild:fern_gardens` places it, one piece per chunk. `mod/src/claims.rs` then sets the biome inside, and `garden::mend` paints over pale veins and clay that neighbouring chunks spilled into the walls. The tests draw 40 gardens and check that you can walk from hall to hall, all water belongs to one river and stays as it is drawn, and every plant has something to hold on to.
+
+`mod/src/garden/tree_fern.rs` grows a tree fern from fiddleheads with bone meal, in the shape that the gardens use. Its lowest leaves touch the crown only at a corner, so they keep their own rule for falling.
 
 Plants grow in zones: tall ferns along the water, glowcaps in the shade, rock ferns next to the falls and a grove of tree ferns. Gardens that were saved before the zones keep their old drawing. `Version` in `mod/src/place.rs` tells them apart, and a test compares the old drawings with the release before.
 

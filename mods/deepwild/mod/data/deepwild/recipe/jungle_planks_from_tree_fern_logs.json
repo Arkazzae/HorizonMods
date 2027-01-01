@@ -3,7 +3,7 @@
   "category": "building",
   "group": "planks",
   "ingredients": [
-    "deepwild:tree_fern_log"
+    "#deepwild:tree_fern_logs"
   ],
   "result": {
     "count": 4,

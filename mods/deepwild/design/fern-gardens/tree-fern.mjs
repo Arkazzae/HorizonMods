@@ -47,18 +47,30 @@ const ends = canvas(16, 16, (set) => {
 });
 const TIPS = tile('tree_fern_fronds', ends);
 
-const pillar = { end: 'tree_fern_log_top', side: 'tree_fern_log' };
-plain('tree_fern_log', 'cube_column', pillar);
-plain('tree_fern_log_horizontal', 'cube_column_horizontal', pillar);
-block('tree_fern_log', 'log', {
-  variants: {
-    'axis=x': { model: 'deepwild:block/tree_fern_log_horizontal', x: 90, y: 90 },
-    'axis=y': { model: 'deepwild:block/tree_fern_log' },
-    'axis=z': { model: 'deepwild:block/tree_fern_log_horizontal', x: 90 },
-  },
-});
+// Without its bark: pale fibres, the shallow scars of fronds that fell off and the dark ring around the pith.
+tile('stripped_tree_fern_log', drawn('heart', [
+  '3343233433234332', '3343233433334332', '3342112433234332', '3321331333234332', '3323443333234332', '3343333433234333', '3343233433234333', '3343233432112332',
+  '3333233421331332', '3343233423443332', '2343233433333342', '2343333433234332', '3343231123234332', '3343213312334332', '3333234432234332', '3343233433234332',
+]));
+tile('stripped_tree_fern_log_top', drawn('heart', [
+  '3433343343334333', '3322232222322233', '4233333333333324', '3233444334443323', '3234433333344323', '3234332222334323', '3233321111233324', '4233211331123323',
+  '3233213443123324', '3234211331123323', '3234321111233323', '4233332222333323', '3233443333444323', '3233344444333324', '3322222322222233', '3343334333433343',
+]));
+
+for (const name of ['tree_fern_log', 'stripped_tree_fern_log']) {
+  const pillar = { end: name + '_top', side: name };
+  plain(name, 'cube_column', pillar);
+  plain(name + '_horizontal', 'cube_column_horizontal', pillar);
+  block(name, 'log', {
+    variants: {
+      'axis=x': { model: `deepwild:block/${name}_horizontal`, x: 90, y: 90 },
+      'axis=y': { model: 'deepwild:block/' + name },
+      'axis=z': { model: `deepwild:block/${name}_horizontal`, x: 90 },
+    },
+  });
+}
 cube('tree_fern_leaves');
-block('tree_fern_leaves', 'leaves', { variants: { '': { model: 'deepwild:block/tree_fern_leaves' } } });
+block('tree_fern_leaves', 'leaves', { young: 'fiddleheads', variants: { '': { model: 'deepwild:block/tree_fern_leaves' } } });
 const hanging = new Shape();
 [45, 135].forEach((yaw) => hanging.card([8, 0, 8], turnY(yaw), TIPS));
 model('tree_fern_fronds', hanging, 'tree_fern_fronds');

@@ -3,7 +3,7 @@
 mod layout;
 mod plan;
 mod room;
-mod saplings;
+pub mod saplings;
 
 use crate::{
     Pos,

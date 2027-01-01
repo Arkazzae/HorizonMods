@@ -2,6 +2,7 @@
 //! `layout` draws the garden from a seed, this file finds a place for it and joins it with the caves around it.
 mod layout;
 mod plants;
+mod tree_fern;
 mod trees;
 
 use crate::{
@@ -21,6 +22,7 @@ type State = (&'static str, &'static [(&'static str, &'static str)]);
 
 pub fn register(r: &mut dyn Registrar) {
     plants::register(r);
+    tree_fern::register(r);
     cave::register::<Layout>(r, "fern_gardens");
 }
 pub fn mend(h: &mut dyn ServerHost, l: LevelRef, piece: &Compound, part: [Pos; 2]) {
@@ -74,7 +76,7 @@ fn block(tile: Tile) -> State {
         Tile::RiverFern { .. } => ("deepwild:river_fern", &[]),
         Tile::Fiddleheads { .. } => (plants::FIDDLEHEADS, &[]),
         Tile::RockFern { .. } => (plants::ROCK_FERN, &[]),
-        Tile::FernLog => ("deepwild:tree_fern_log", &[]),
+        Tile::FernLog => (tree_fern::LOG, &[]),
         Tile::FernLeaves => (plants::CROWN, &[("persistent", "true")]),
         Tile::FernTip => (plants::TREE_FRONDS, &[]),
         Tile::WillowLeaves => ("deepwild:willow_leaves", &[("persistent", "true")]),

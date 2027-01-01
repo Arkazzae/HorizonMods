@@ -209,9 +209,9 @@ Gardens lie anywhere between about Y −50 and 45.
 | Glowcaps | Light level 8. Break them for 1–3 caps, or use shears or Silk Touch to move the plant. |
 | Lamp Plant | Light level 10. |
 | Glowing Vines | Light level 8. They hang from ceilings and leaves. |
-| Fiddleheads | Young fronds that are still rolled up. Break them for 1–2 young shoots, or use shears or Silk Touch to move the plant. They stand on soil and on Tree Fern Leaves. |
+| Fiddleheads | Young fronds that are still rolled up. Break them for 1–2 young shoots, or use shears or Silk Touch to move the plant. They stand on soil and on Tree Fern Leaves. Bone meal makes a plant on soil grow into a Tree Fern if it has at least four free blocks above it. |
 | Rock Fern | Grows on the side of any full block. |
-| Tree Fern | Its log makes four Jungle Planks. Collect the leaves with shears or Silk Touch. The fronds hang from any leaves. |
+| Tree Fern | Its log makes four Jungle Planks, and an axe strips it. Leaves of a tree you grew fall when the trunk is gone and sometimes drop Fiddleheads. Collect them with shears or Silk Touch. The fronds hang from any leaves. |
 | Willow Leaves, Willow Fronds and Blooming Azalea Leaves | Building blocks. Collect the leaves with shears or Silk Touch. |
 
 ### Vine Snatcher
