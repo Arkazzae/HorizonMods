@@ -47,6 +47,15 @@ the lip. Follow it into the pool and check for straight lines in the foam.
 Repeat with a two-block drop. It should have little spray. Look away and
 back again to check that old patches of foam do not linger.
 
+With the same switch on, let one stream run down at least eight steps,
+turn a corner halfway and end in a pool, and let another cross six level
+blocks before it drops four blocks off a ledge. View them from 7, 20, 35
+and 60 blocks, then move towards them and fly past without stopping. The
+slope should keep its streaks and its colour all the way. Look for
+stripes of the steps, a dark line at each step, loose triangles at the
+bend and a ring that travels over the water 14 to 22 blocks from the
+camera. The level stream should stay clear, with no band across it.
+
 Turn **Rounded streams and waterfalls** off and **Experimental lava** on.
 The stream should return to its block outline and all spray should clear.
 View a lava stream from the front and from above. The folds should move

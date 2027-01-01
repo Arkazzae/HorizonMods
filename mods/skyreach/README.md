@@ -283,12 +283,16 @@ and colour of open water stay the same with either setting.
   air. The sides curl over the rock, and foam gathers where the current
   slows at the foot.
   The curl and wet streaks on adjacent stone fade from 17 to 23 blocks.
+  From 14 to 22 blocks away the mesh takes over from the scan of the
+  riverbed and tells where the water runs. The slope and its folds carry
+  on from there, so a cascade does not turn back into stairs. The steps
+  under it blur into one tone.
 - With **Reflecting** or **Realistic**, short cascades follow bends,
   forks and ledges in the riverbed. The shader fits one curved surface
   to the water around each rock. The current accelerates over the lip
   and spreads as it lands. This works on successive drops of up to
-  five blocks each and fades from 15 to 20 blocks away. The game still
-  determines which blocks fill with water.
+  five blocks each and fades from 15 to 20 blocks away into the slope
+  described above. The game still determines which blocks fill with water.
 - With **Foam**, bubbles travel with the current and dissipate downstream.
   Enable mist to see spray drift with the wind. It fades when the camera
   loses sight of the impact.
