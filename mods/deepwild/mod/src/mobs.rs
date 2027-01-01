@@ -170,6 +170,15 @@ pub fn may_settle(h: &dyn ServerHost, l: LevelRef) -> bool {
     l.game_rule(h, "minecraft:spawn_mobs") != Ok(Some(GameRuleValue::Bool(false)))
 }
 
+/// The blocks a body reaches into. Fluids are no obstacle to it, so lava beside a wide one has to be looked for.
+fn cells(body: [f64; 6]) -> impl Iterator<Item = Pos> {
+    let [x, y, z] = [0, 1, 2].map(|i| body[i].floor() as i32..=body[i + 3].floor() as i32);
+    x.flat_map(move |i| {
+        let z = z.clone();
+        y.clone().flat_map(move |j| z.clone().map(move |k| [i, j, k]))
+    })
+}
+
 /// One round of looking for a place, without putting anything there. See [`settle`].
 pub fn find(
     h: &dyn ServerHost,
@@ -231,6 +240,7 @@ pub fn find(
                     at[2] + half,
                 ];
                 if l.has_collisions(h, body) != Some(false)
+                    || cells(body).any(|at| name(h, l, at).as_deref() == Some("minecraft:lava"))
                     || players.iter().any(|p| distance(p.borrow().pos, at) < 22.)
                     || crowded(settler.apart, Some(settler.id), settler.most)
                     || crowded(1.5, None, 1)
@@ -242,4 +252,18 @@ pub fn find(
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wide_body_reaches_into_the_blocks_beside_it() {
+        let body = |half: f64| [0.5 - half, -40.999, 0.5 - half, 0.5 + half, -39.001, 0.5 + half];
+        assert_eq!(cells(body(0.45)).collect::<Vec<_>>(), [[0, -41, 0], [0, -40, 0]]);
+        let wide: Vec<_> = cells(body(0.6)).collect();
+        assert_eq!(wide.len(), 18);
+        assert!(wide.contains(&[0, -41, 1]) && wide.contains(&[-1, -40, -1]));
+    }
 }
