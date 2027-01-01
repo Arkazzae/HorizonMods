@@ -50,20 +50,36 @@ pub struct Conditions {
     pub heat: f32,
     pub clothing: Protection,
     pub meal: u8,
+    /// How much softer than in a snowy land the cold is, 0 to 1.
+    pub gentle: f32,
+    /// Hot air where the player stands: 0.2 is still pleasant, 1 is a heat wave at noon.
+    pub air: f32,
+    /// How badly water evaporates.
+    pub humid: f32,
+    /// A heat wave. Its sun kills.
+    pub wave: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Body {
     pub warmth: f32,
     pub wetness: f32,
+    /// Overheating. It only rises in a body that is warm all through.
+    pub heat: f32,
     pub warming: bool,
 }
+
+/// Air up to here asks nothing of a player.
+const PLEASANT: f32 = 0.2;
+/// A cold drink takes away this much of the heat.
+const COLD_DRINK: f32 = 0.35;
 
 impl Default for Body {
     fn default() -> Self {
         Self {
             warmth: 1.,
             wetness: 0.,
+            heat: 0.,
             warming: false,
         }
     }
@@ -76,12 +92,16 @@ impl Body {
 
     /// The gauge is red.
     pub fn critical(self) -> bool {
-        self.warmth <= 0.25
+        self.warmth <= 0.25 || self.overheated()
+    }
+
+    pub fn overheated(self) -> bool {
+        self.heat >= 0.75
     }
 
     pub fn changing(self) -> bool {
         if self.warming {
-            self.warmth < 1.
+            self.warmth < 1. || (self.heat > 0. && self.heat < 1.)
         } else {
             self.warmth > 0.
         }
@@ -99,10 +119,46 @@ impl Body {
         }
     }
 
+    // The same for the heat. Only the open sun of a heat wave goes on below three hearts.
+    pub fn scorch(self, c: Conditions, health: f32) -> f32 {
+        if self.heat < 1. || !self.warming {
+            return 0.;
+        }
+        if c.wave && !c.sheltered {
+            2.
+        } else {
+            (health - 6.).clamp(0., 2.)
+        }
+    }
+
     // Somebody else's warmth. It leaves at least half a minute to find shelter
     // or a fire, even for a soaked player in the worst blizzard.
     pub fn helped_up(&mut self) {
         self.warmth = self.warmth.max(0.35);
+        self.heat = self.heat.min(0.65);
+    }
+
+    pub fn refresh(&mut self, share: f32) {
+        self.heat = (self.heat - share * COLD_DRINK).max(0.);
+    }
+
+    /// What a second does to the heat. Shade, water and a wet shirt take it away, warm clothes keep it in.
+    fn heating(self, c: Conditions) -> f32 {
+        let over = (c.air - PLEASANT) / (1. - PLEASANT);
+        let rise = if over > 0. {
+            (over / 240. + c.heat / 120.) * (1. + f32::from(c.clothing.insulation) / 100.)
+        } else {
+            0.
+        };
+        let air = if over > 0. { 0. } else { 1. / 600. + (PLEASANT - c.air) / PLEASANT / 90. };
+        let water = match c.water {
+            Water::Submerged => 1. / 8.,
+            Water::Wading => 1. / 20.,
+            Water::Dry => 0.,
+        };
+        // Sweat and rain only cool where they evaporate.
+        let sweat = self.wetness * (1. - 0.9 * c.humid) / 80.;
+        rise - air - water - sweat - if c.cold { 1. / 30. } else { 0. }
     }
 
     // One update per second. A soaked player loses heat twice as fast.
@@ -111,7 +167,7 @@ impl Body {
         let wind = if c.sheltered { 0. } else { c.storm };
         let chill = (1. + 0.4 * snow * (1. - self.wetness)) * (1. + wind);
         let cooling = if c.cold {
-            (1. + self.wetness) * chill.min(2.) / 480.
+            (1. + self.wetness) * chill.min(2.) / 480. * (1. - c.gentle)
                 * remaining(c.clothing.insulation)
                 * remaining(c.meal)
         } else {
@@ -121,6 +177,13 @@ impl Body {
         let gain = (c.heat / 60.).max(mild);
         self.warming = gain > cooling;
         self.warmth = (self.warmth + gain - cooling).clamp(0., 1.);
+        if self.warmth >= 1. && self.warming {
+            let change = self.heating(c);
+            self.warming = change > 0. || self.heat <= 0.;
+            self.heat = (self.heat + change).clamp(0., 1.);
+        } else {
+            self.heat = (self.heat + self.heating(c).min(0.)).max(0.);
+        }
 
         let delta = match c.water {
             Water::Submerged => 1. / 4.,
@@ -133,7 +196,9 @@ impl Body {
                     (snow / 480. * through).min((0.5 - self.wetness).max(0.))
                 };
                 let shelter = if c.sheltered { 1. / 300. } else { 0. };
-                soak - (c.heat / 45.).max(mild).max(shelter)
+                // Dry heat dries in under a minute, damp air hardly at all.
+                let drying = mild.max(shelter).max(c.air / 45.) * (1. - 0.85 * c.humid);
+                soak - (c.heat / 45.).max(drying)
             }
         };
         self.wetness = (self.wetness + delta).clamp(0., 1.);
@@ -156,6 +221,7 @@ mod tests {
             warmth: 0.,
             wetness: 1.,
             warming: false,
+            ..Body::default()
         };
         assert_eq!(b.damage(c, 6.), 2.);
         b.helped_up();
@@ -302,6 +368,7 @@ mod tests {
             warmth: 0.25,
             wetness: 0.8,
             warming: false,
+            ..Body::default()
         };
         let mut clothed = soaked;
         let mut plain = soaked;
@@ -347,6 +414,7 @@ mod tests {
             warmth: 0.5,
             wetness: 0.75,
             warming: false,
+            ..Body::default()
         };
         let mut clothing = Protection::default();
         clothing.layer(64, 60, false);
@@ -362,5 +430,84 @@ mod tests {
         b.step(cold);
         assert!(before < 0.5 && 0.5 - before < before - b.warmth);
         assert_eq!(b.wetness, 0.75);
+    }
+
+    fn minutes_to_overheat(c: Conditions) -> f32 {
+        let mut b = Body::default();
+        for second in 1..7200 {
+            b.step(c);
+            if b.heat >= 1. {
+                return second as f32 / 60.;
+            }
+        }
+        f32::INFINITY
+    }
+
+    #[test]
+    fn heat_gives_time_to_act_and_shade_always_helps() {
+        let sun = |air| Conditions { air, ..Default::default() };
+        assert!((8.0..14.0).contains(&minutes_to_overheat(sun(0.5))));
+        assert!((3.5..4.5).contains(&minutes_to_overheat(sun(1.))));
+        assert_eq!(minutes_to_overheat(sun(0.2)), f32::INFINITY);
+        let mut dressed = sun(1.);
+        dressed.clothing.layer(65, 0, false);
+        assert!(minutes_to_overheat(dressed) < 0.7 * minutes_to_overheat(sun(1.)));
+        let mut b = Body { heat: 0.9, ..Body::default() };
+        b.step(Conditions { sheltered: true, ..sun(0.2) });
+        assert!(b.heat < 0.9 && !b.warming && b.changing());
+    }
+
+    #[test]
+    fn water_cools_and_damp_air_keeps_the_shirt_wet() {
+        let hot = Conditions { air: 0.8, ..Default::default() };
+        let mut b = Body { heat: 1., ..Body::default() };
+        for _ in 0..9 {
+            b.step(Conditions { water: Water::Submerged, ..hot });
+        }
+        assert_eq!((b.heat, b.wetness), (0., 1.));
+        let mut damp = b;
+        for _ in 0..30 {
+            b.step(hot);
+            damp.step(Conditions { humid: 1., ..hot });
+        }
+        assert!(b.wetness < 0.5 && damp.wetness > 0.9);
+        // Dry air cools a wet player well for a while, and damp air never stops the heat.
+        let wet = Body { wetness: 1., ..Body::default() };
+        let (mut dry_air, mut jungle) = (wet, wet);
+        for _ in 0..20 {
+            dry_air.step(hot);
+            jungle.step(Conditions { humid: 1., ..hot });
+        }
+        assert!(dry_air.heat == 0. && jungle.heat > 0.03);
+        b.heat = 0.5;
+        b.refresh(1.);
+        assert!((b.heat - 0.15).abs() < 1e-6);
+    }
+
+    #[test]
+    fn only_the_sun_of_a_heat_wave_takes_the_last_hearts() {
+        let hot = Conditions { air: 1., ..Default::default() };
+        let mut b = Body { heat: 1., ..Body::default() };
+        b.step(hot);
+        assert_eq!((b.scorch(hot, 20.), b.scorch(hot, 7.), b.scorch(hot, 5.)), (2., 1., 0.));
+        let wave = Conditions { wave: true, ..hot };
+        assert_eq!(b.scorch(wave, 5.), 2.);
+        assert_eq!(b.scorch(Conditions { sheltered: true, ..wave }, 5.), 0.);
+        b.step(Conditions { water: Water::Wading, ..wave });
+        assert_eq!(b.scorch(wave, 5.), 0.);
+    }
+
+    #[test]
+    fn a_frozen_player_warms_up_before_overheating() {
+        let hot = Conditions { air: 1., ..Default::default() };
+        let mut b = Body { warmth: 0.5, ..Body::default() };
+        for _ in 0..50 {
+            b.step(hot);
+        }
+        assert!(b.warmth < 1. && b.heat == 0.);
+        let night = Conditions { cold: true, gentle: 0.4, ..Default::default() };
+        let mut b = Body { heat: 0.2, ..Body::default() };
+        b.step(night);
+        assert!((1. - b.warmth - 0.6 / 480.).abs() < 1e-6 && b.heat < 0.2);
     }
 }

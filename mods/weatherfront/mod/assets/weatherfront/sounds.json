@@ -1,0 +1,5 @@
+{
+  "weather.sand": { "sounds": ["weatherfront:weather/sand"], "subtitle": "subtitles.weatherfront.sand" },
+  "weather.downpour": { "sounds": ["weatherfront:weather/downpour"], "subtitle": "subtitles.weatherfront.downpour" },
+  "weather.gale": { "sounds": ["weatherfront:weather/gale"], "subtitle": "subtitles.weatherfront.gale" }
+}

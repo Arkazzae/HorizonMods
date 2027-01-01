@@ -3,18 +3,23 @@ mod air;
 mod client_config;
 mod companions;
 mod exposure;
+mod fronts;
+mod outdoors;
 mod server;
 pub mod server_activity;
 mod snow;
+mod warm;
 mod weather;
+pub use fronts::{ROWS, rows};
 pub use snow::changed_sections;
 
 use mod_api::{
     BiomePrecipitation, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent,
-    ClientTickPostEvent, DataPackFilesEvent, FogType, Hooks, ItemTooltipEvent, Registrar,
-    RegistrationContext, RenderFogEvent, ServerHost, SettingSpec, ShaderParamsEvent,
+    ClientTickPostEvent, ComputeFogColorEvent, DataPackFilesEvent, Flow, FogType, Hooks, ItemTooltipEvent, Registrar,
+    RegisterCommandsEvent, RegistrationContext, RenderFogEvent, RunModCommandEvent, ServerHost, SettingSpec, ShaderParamsEvent,
 };
 use std::sync::{LazyLock, Mutex, MutexGuard};
+use warm::Moment;
 use weather::{Climate, Weather};
 
 #[derive(Default)]
@@ -26,6 +31,9 @@ struct View {
     snow: snow::Snow,
     exposure: Option<exposure::body::Body>,
     air: Option<air::Air>,
+    outdoors: outdoors::Outdoors,
+    /// Rain of the level without that of a front.
+    rain: f32,
 }
 
 fn view() -> MutexGuard<'static, View> {
@@ -34,7 +42,7 @@ fn view() -> MutexGuard<'static, View> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-fn outside(host: &dyn ClientHost) -> Option<(Weather, [i32; 3])> {
+fn outside(host: &dyn ClientHost) -> Option<(Weather, Climate, [i32; 3])> {
     let level = host.client_session().client_level()?;
     if level.dimension().id(host)? != "minecraft:overworld" {
         return None;
@@ -44,8 +52,8 @@ fn outside(host: &dyn ClientHost) -> Option<(Weather, [i32; 3])> {
         .entity()
         .eye_position(host)?
         .map(|x| x.floor() as i32);
-    let (weather, _) = conditions(host, level, eye, host.clock()?.day_time)?;
-    Some((weather, eye))
+    let (weather, climate) = conditions(host, level, eye, host.clock()?.day_time)?;
+    Some((weather, climate, eye))
 }
 
 fn conditions(
@@ -80,7 +88,7 @@ fn settings() -> Vec<SettingSpec> {
         ["bar", "thermometer", "bars"].map(|v| format!("setting.weatherfront.gauge.{v}")),
         0,
     ));
-    for key in ["physical_snow", "cold_damage"] {
+    for key in ["physical_snow", "cold_damage", "heat_damage"] {
         let label = format!("setting.weatherfront.{key}");
         settings.push(SettingSpec::toggle(key, &label, true).tooltip(format!("{label}.tip")));
     }
@@ -95,10 +103,19 @@ impl Hooks for Weatherfront {
     fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
         let snow = registrar.block_key("minecraft:snow");
         registrar.block_part(snow, PlacedSnow);
+        outdoors::register(registrar);
         for spec in settings() {
             let _ = registrar.register_setting(spec);
         }
         companions::register(registrar, cx, "weatherfront");
+    }
+
+    fn register_commands(&self, _: &mut dyn ServerHost, e: &mut RegisterCommandsEvent<'_>) {
+        server::sky::commands(e);
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, e: &mut RunModCommandEvent<'_>) -> Flow {
+        server::sky::run(host, e)
     }
 
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
@@ -180,12 +197,13 @@ impl Hooks for Weatherfront {
         companions::tick(host, "weatherfront");
         server::local_settings(host);
         let report = server::report(host);
+        let told = server::sky::told(host);
         let mut state = view();
-        let Some((weather, eye)) = outside(host) else {
+        let Some((weather, climate, eye)) = outside(host) else {
             state.snow.clear();
-            state.exposure = None;
-            state.air = None;
-            state.weather = None;
+            state.outdoors.hush(host);
+            *state = View { snow: std::mem::take(&mut state.snow), ..View::default() };
+            fronts::set([[0.; 4]; ROWS]);
             return;
         };
         state.exposure = report
@@ -193,20 +211,35 @@ impl Hooks for Weatherfront {
             .map(|r| r.body);
         if !host.setting_bool("weather").unwrap_or(true) {
             state.snow.clear();
+            state.outdoors.hush(host);
             state.air = None;
             state.weather = None;
+            fronts::set([[0.; 4]; ROWS]);
             return;
         }
-        state.weather = Some(weather);
+        let (Some(clock), Some(level)) = (host.clock(), host.client_session().client_level()) else { return };
         let pos = [eye[0], eye[2]];
-        let View { air, snow, .. } = &mut *state;
+        let View { air, snow, outdoors, .. } = &mut *state;
+        outdoors.hear(told.unwrap_or_default());
+        let now = Moment { game: clock.game_time as f64, sun: clock.day_time };
+        // The host lets this player see the rain of a front. It is no rain of the level.
+        let sky = outdoors.sky();
+        let flat = pos.map(|v| f64::from(v) + 0.5);
+        let local = sky.at(flat, now, 0.).rain > 0.01;
+        let rain = if local { 0. } else { weather.rain };
+        let warm = sky.at(flat, now, rain);
+        let weather = weather.with(climate, warm);
+        outdoors.tick(host, level, warm, now, rain);
         let air = air.get_or_insert_with(Default::default);
-        air.tick(pos, weather.rain + weather.snow);
+        air.carry_front(sky.front.filter(|_| sky.lands.tropic > 0.3), now.game);
+        air.tick(pos, rain + weather.snow);
         if host.setting_bool("snow_cover").unwrap_or(true) {
             snow.tick(host, pos, air, report.is_some_and(|r| r.physical_snow));
         } else {
             snow.clear();
         }
+        state.rain = rain;
+        state.weather = Some(weather);
     }
 
     fn client_player_logging_out(
@@ -217,11 +250,13 @@ impl Hooks for Weatherfront {
         let mut state = view();
         state.snow.clear();
         *state = View::default();
+        fronts::set([[0.; 4]; ROWS]);
     }
 
-    fn shader_params(&self, _: &dyn ClientHost, event: &mut ShaderParamsEvent<'_>) {
+    fn shader_params(&self, host: &dyn ClientHost, event: &mut ShaderParamsEvent<'_>) {
         let mut state = view();
         if let Some(weather) = state.weather {
+            draw_fronts(host, &state, event.partial);
             if let Some(air) = state.air.as_mut() {
                 air.send(event.params);
             }
@@ -231,15 +266,55 @@ impl Hooks for Weatherfront {
         }
     }
 
+    fn compute_fog_color(&self, host: &dyn ClientHost, event: &mut ComputeFogColorEvent<'_>) {
+        if event.fog_type != FogType::Atmospheric {
+            return;
+        }
+        let state = view();
+        let (Some(weather), Some(clock)) = (state.weather, host.clock()) else { return };
+        let day = 0.12 + 0.88 * warm::sun(clock.day_time).sqrt();
+        let [pale, red] = [[0.80, 0.66, 0.43], [0.72, 0.42, 0.22]];
+        let warm = weather.warm;
+        // The air turns yellow before the wall is there.
+        let share = weather.dust.max(0.55 * warm::smooth(260., 0., warm.ahead) * warm.dry * f32::from(warm.ahead > 0.));
+        for (i, v) in event.rgb.iter_mut().enumerate() {
+            let sand = (pale[i] + (red[i] - pale[i]) * state.outdoors.red) * day;
+            *v += (sand - *v) * share;
+            // A heat wave bleaches the sky.
+            *v += (0.86 * day - *v) * 0.25 * warm.wave;
+        }
+    }
+
     fn render_fog(&self, _: &dyn ClientHost, event: &mut RenderFogEvent<'_>) {
         if event.fog_type == FogType::Atmospheric {
             if let Some(weather) = view().weather {
                 let reach = weather.visibility();
+                // Dust fills the whole view, not only its end.
+                let from = if weather.dust > 0.1 { 0.05 } else { 0.6 };
                 event.fog.environmental_end = event.fog.environmental_end.min(reach);
-                event.fog.environmental_start = event.fog.environmental_start.min(reach * 0.6);
+                event.fog.environmental_start = event.fog.environmental_start.min(reach * from);
             }
         }
     }
+}
+
+/// Everything that moves is worked out again for each frame, or a wall of sand would come in steps.
+fn draw_fronts(host: &dyn ClientHost, state: &View, partial: f32) {
+    let read = || {
+        let clock = host.clock()?;
+        let at = host.local_player()?.entity().eye_position(host)?;
+        let level = host.client_session().client_level()?;
+        let now = Moment { game: clock.game_time as f64 + f64::from(partial), sun: clock.day_time };
+        let sky = state.outdoors.sky();
+        let warm = sky.at([at[0], at[2]], now, state.rain);
+        let whirls = if warm.dry > 0. {
+            outdoors::whirls(host, level, sky.salt, at, now.game, warm, state.rain)
+        } else {
+            Vec::new()
+        };
+        Some(fronts::pack(sky.front, warm, now.game, state.outdoors.red, &whirls))
+    };
+    fronts::set(read().unwrap_or([[0.; 4]; ROWS]));
 }
 
 struct PlacedSnow;

@@ -6,6 +6,17 @@ use std::time::Instant;
 const EDGE: u32 = 0xff10131c;
 const RED: u32 = 0xffe04b3f;
 const CREAM: u32 = 0xfff4efe2;
+const HOT: [u32; 2] = [0xffd2452c, 0xffff7f50];
+
+fn icon(b: Body) -> &'static str {
+    if b.heat > 0. {
+        "weatherfront:exposure/sun"
+    } else if b.warming {
+        "weatherfront:exposure/flame"
+    } else {
+        "weatherfront:exposure/snowflake"
+    }
+}
 
 fn sprite(
     draw: &mut dyn DrawContext,
@@ -77,12 +88,7 @@ fn bar(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32, time: f32) {
             draw.fill([x + dx, y + 1., 1., 15.], edge);
         }
     }
-    let icon = if b.warming {
-        "weatherfront:exposure/flame"
-    } else {
-        "weatherfront:exposure/snowflake"
-    };
-    sprite(draw, icon, [11., 11.], x + 3., y + 3., None);
+    sprite(draw, icon(b), [11., 11.], x + 3., y + 3., None);
     drops(
         draw,
         [[x + 12., y + 8.], [x + 12., y], [x, y + 8.]],
@@ -92,7 +98,7 @@ fn bar(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32, time: f32) {
 
     let (left, top) = (x + 20., y + 6.);
     let full = (38. * b.warmth).round();
-    let (color, light) = if critical {
+    let (color, light) = if critical && !b.overheated() {
         (RED, 0xffff8a78)
     } else {
         (0xfff2a541, 0xffffc36b)
@@ -102,11 +108,18 @@ fn bar(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32, time: f32) {
         draw.fill([left, top, full, 5.], color);
         draw.fill([left, top, full, 1.], light);
     }
+    // The heat covers the warmth from the same side.
+    let hot = (38. * b.heat).ceil();
+    if hot > 0. {
+        draw.fill([left, top, hot, 5.], HOT[0]);
+        draw.fill([left, top, hot, 1.], HOT[1]);
+    }
     for dx in [10., 19.] {
         draw.fill([left + dx, top + 3., 1., 2.], 0xbf06080e);
     }
     if b.changing() {
-        let at = left + (full + 1.).min(30.);
+        let end = if hot > 0. { hot } else { full };
+        let at = left + (end + 1.).min(30.);
         if at < left + full {
             draw.fill([at - 1., top, 9., 5.], 0x8c06080e);
         }
@@ -149,6 +162,16 @@ fn thermometer(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32, time: f32) {
         [x, y + from, 11., 23. - from],
         None,
     );
+    if b.heat > 0. {
+        // Red climbs from the bulb through the full stem.
+        let from = (23. - (22. * b.heat).ceil()).max(1.);
+        draw.sprite(
+            "weatherfront:exposure/thermometer_full_bad",
+            [0., from, 11., 23. - from],
+            [x, y + from, 11., 23. - from],
+            None,
+        );
+    }
     drops(
         draw,
         [[x + 9., y + 12.], [x + 13., y + 5.], [x + 9., y + 1.]],
@@ -192,13 +215,8 @@ pub fn draw(b: Body, host: &dyn ClientHost, draw: &mut dyn DrawContext) {
 
 fn bars(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32) {
     draw.fill([x, y, 65., 18.], 0xc410141d);
-    let icon = if b.warming {
-        "weatherfront:exposure/flame"
-    } else {
-        "weatherfront:exposure/snowflake"
-    };
-    draw.sprite(icon, [0., 0., 11., 11.], [x + 3., y + 3., 11., 11.], None);
-    let color = if b.critical() {
+    draw.sprite(icon(b), [0., 0., 11., 11.], [x + 3., y + 3., 11., 11.], None);
+    let color = if b.critical() && !b.overheated() {
         0xffff6558
     } else if b.warmth < 0.5 {
         0xff94d8ff
@@ -210,6 +228,9 @@ fn bars(draw: &mut dyn DrawContext, b: Body, x: f32, y: f32) {
         if amount > 0. {
             draw.fill([x + 18., y + dy, (43. * amount).round().max(1.), 4.], tint);
         }
+    }
+    if b.heat > 0. {
+        draw.fill([x + 18., y + 4., (43. * b.heat).ceil(), 4.], HOT[0]);
     }
     for i in 0..b.drops() {
         draw.sprite(

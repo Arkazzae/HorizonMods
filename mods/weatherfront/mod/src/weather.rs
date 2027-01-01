@@ -1,3 +1,5 @@
+use crate::warm::Warm;
+
 // Inputs are the synchronized levels and the biome's precipitation at eye height.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Climate {
@@ -13,6 +15,7 @@ pub struct Weather {
     pub snow: f32,
     pub mist: f32,
     pub dust: f32,
+    pub warm: Warm,
 }
 
 impl Weather {
@@ -41,9 +44,25 @@ impl Weather {
         }
     }
 
+    /// Adds what a warm land brings by itself. There the game's own rain raises no more than a little dust: with thunder
+    /// a whole wall of sand comes.
+    pub fn with(mut self, climate: Climate, warm: Warm) -> Self {
+        if climate == Climate::Dry && warm.is_dry_land() {
+            self.dust = warm.sand.max(self.dust.min(0.1));
+        } else if climate == Climate::Mild {
+            self.rain = self.rain.max(warm.rain);
+            self.storm = self.storm.max(warm.storm * warm.rain);
+            self.mist = self.mist.max(0.7 * warm.canopy);
+        }
+        self.warm = warm;
+        self
+    }
+
     pub fn visibility(self) -> f32 {
+        let w = self.warm;
+        let thick = 42. * self.dust * self.dust + 14. * w.canopy + 9. * w.steam + 8. * w.rain * w.rain;
         1536.
-            / (1. + self.rain + 2. * self.snow + 5. * self.storm + 4. * self.mist + 6. * self.dust)
+            / (1. + self.rain + 2. * self.snow + 5. * self.storm + 4. * self.mist + 6. * self.dust + thick)
     }
 
     pub fn row(self) -> [f32; 4] {
@@ -68,5 +87,27 @@ mod tests {
         assert_eq!(mist(23999), mist(1));
         assert!(mist(0) > mist(900));
         assert_eq!(mist(6000), 0.);
+    }
+
+    #[test]
+    fn a_dry_land_waits_for_its_wall_of_sand() {
+        let desert = Warm { dry: 1., ..Warm::default() };
+        let thunder = Weather::at(Climate::Dry, 1., 1., 6000);
+        assert_eq!(thunder.with(Climate::Dry, desert).dust, 0.1);
+        let wall = Warm { sand: 1., ..desert };
+        let inside = thunder.with(Climate::Dry, wall);
+        assert!(inside.dust == 1. && inside.visibility() < 40.);
+        // Nobody told us about this land.
+        assert_eq!(thunder.with(Climate::Dry, Warm::default()).dust, 1.);
+    }
+
+    #[test]
+    fn a_downpour_rains_where_the_level_is_dry() {
+        let calm = Weather::at(Climate::Mild, 0., 0., 6000);
+        let pour = calm.with(Climate::Mild, Warm { rain: 0.9, storm: 0.8, ..Warm::default() });
+        assert!(pour.rain == 0.9 && pour.storm > 0.7);
+        assert!(pour.visibility() < calm.visibility() / 8.);
+        let snow = Weather::at(Climate::Cold, 0., 0., 0).with(Climate::Cold, Warm { rain: 1., ..Warm::default() });
+        assert_eq!(snow.rain, 0.);
     }
 }

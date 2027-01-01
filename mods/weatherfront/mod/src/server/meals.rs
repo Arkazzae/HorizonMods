@@ -31,13 +31,31 @@ fn warmth(id: &str, hot: bool) -> Option<f32> {
     Some(points / if hot { 100. } else { 200. })
 }
 
+/// What cools an overheated player, as a part of a whole cold drink.
+fn coolness(id: &str) -> Option<f32> {
+    match id {
+        "foodandfestivities:snatcher_juice" | "foodandfestivities:dried_fruit_compote" | "minecraft:milk_bucket" => Some(1.),
+        "minecraft:potion" => Some(0.6),
+        "foodandfestivities:mint_candy_drop" | "foodandfestivities:ice_pancakes" => Some(0.4),
+        "minecraft:melon_slice" => Some(0.25),
+        _ => None,
+    }
+}
+
 pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) -> Option<()> {
     if e.entity.is_some() {
         return None;
     }
     let id = e.stack.item().id(h).to_string();
-    let meal = id.strip_prefix("foodandfestivities:")?;
     let p = h.players().acting_player()?;
+    if let Some(share) = coolness(&id)
+        && let Some(mut report) = REPORT.get_existing(h, p.uuid()).ok()?
+        && report.body.heat > 0.
+    {
+        report.body.refresh(share);
+        REPORT.set(h, p.uuid(), report).ok()?;
+    }
+    let meal = id.strip_prefix("foodandfestivities:")?;
     if matches!(meal, "pierogi" | "polar_pierogi") {
         let (start, end, ticks) = if meal == "pierogi" {
             (REGULAR, POLAR, 3600)
@@ -71,6 +89,9 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) ->
     }
     let mut report = REPORT.get_existing(h, p.uuid()).ok()?.unwrap_or_default();
     report.body.warmth = (report.body.warmth + delta).clamp(0., 1.);
+    if flask.is_some() && !hot {
+        report.body.refresh(0.6);
+    }
     REPORT.set(h, p.uuid(), report).ok()
 }
 

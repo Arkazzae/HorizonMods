@@ -4,6 +4,8 @@ mod flow;
 mod pressure;
 mod water;
 
+use crate::warm::front::Front;
+
 const SIDE: usize = 64;
 const LEVELS: usize = 10;
 const AREA: usize = SIDE * SIDE;
@@ -34,6 +36,8 @@ pub struct Air {
     map: Vec<u32>,
     stage: usize,
     first: usize,
+    /// A front of a warm land, and the tick it is drawn for. Its clouds do not come from the grid.
+    front: Option<(Front, f64)>,
 }
 
 impl Default for Air {
@@ -55,6 +59,7 @@ impl Default for Air {
             map: vec![0; AREA],
             stage: 0,
             first: 0,
+            front: None,
         }
     }
 }
@@ -106,6 +111,20 @@ impl Air {
         self.project(rain);
     }
 
+    /// The middle of a cell in the world.
+    fn place(center: [i32; 2], c: usize) -> [f64; 2] {
+        let half = SIDE as i32 / 2;
+        let near = |cell: usize, middle: i32| {
+            let low = middle - half;
+            low + (cell as i32 - low).rem_euclid(SIDE as i32)
+        };
+        [near(c % SIDE, center[0]), near(c / SIDE, center[1])].map(|v| (f64::from(v) + 0.5) * f64::from(CUBE))
+    }
+
+    pub fn carry_front(&mut self, front: Option<Front>, now: f64) {
+        self.front = front.map(|f| (f, now));
+    }
+
     fn project(&mut self, rain: f32) {
         for c in 0..AREA {
             let mut mass = 0.;
@@ -129,8 +148,19 @@ impl Air {
             let filled = (mass / 0.1).min(1.);
             let rising = self.wind[1][c + 3 * AREA] * (1. - filled) + lift / mass.max(0.1);
             let growth = 0.45 + filled * (0.32 * spread - 0.40) + (rising * 15.).clamp(-0.3, 0.3);
-            let coverage = (mass * 1.35 + rain * 0.17).min(1.);
-            let shower = rain * (0.22 + 0.78 * coverage + self.fallen[c] * 12.).min(1.);
+            let mut coverage = (mass * 1.35 + rain * 0.17).min(1.);
+            let mut shower = rain * (0.22 + 0.78 * coverage + self.fallen[c] * 12.).min(1.);
+            let (mut growth, mut centre) = (growth, centre);
+            if let (Some((front, now)), Some(center)) = (self.front, self.center)
+                && let Some([over, tower, falls]) = front.clouds(Self::place(center, c), now)
+            {
+                // In the eye the sky opens, so the front decides alone where it is.
+                let share = over.max(f32::from(over < 0.01));
+                coverage += (over - coverage) * share;
+                growth += (0.35 + 0.65 * tower - growth) * share;
+                centre += (3.5 - centre) * share;
+                shower = shower.max(falls) * (1. - f32::from(over < 0.01));
+            }
             let byte = |x: f32| (x.clamp(0., 1.) * 255.).round() as u32;
             // The five high bits still approximate the old height byte.
             // Neither coverage nor the shower used by ground snow loses a bit.
@@ -245,6 +275,23 @@ mod tests {
         assert_eq!(sheet & 255, 205);
         assert_eq!(sheet >> 16, 162);
         assert_eq!(air.shower(0, 0), air.shower(64, 0));
+    }
+
+    #[test]
+    fn a_front_builds_its_clouds_where_it_is_in_the_world() {
+        use crate::warm::front::Kind;
+        let mut air = Air::default();
+        air.move_to([-40, 70], 0.);
+        for c in [0, 777, AREA - 1] {
+            let [x, z] = Air::place([-40, 70], c);
+            assert_eq!(column((x / 64.).floor() as i32, (z / 64.).floor() as i32), c);
+            assert!((x / 64. + 40.).abs() <= 32.5 && (z / 64. - 70.).abs() <= 32.5);
+        }
+        let middle = [-40. * 64., 70. * 64.];
+        air.carry_front(Some(Front::new(Kind::Downpour, middle, 0., 0, 60.)), 0.);
+        air.project(0.);
+        let rain = |x: f64| air.shower((middle[0] + x) as i32, middle[1] as i32);
+        assert!(rain(-200.) > 0.9 && rain(300.) == 0. && rain(-900.) == 0.);
     }
 
     #[test]

@@ -136,6 +136,11 @@ export const mods = [
       a('blizzard', 'dry', 'goal', 'minecraft:powder_snow_bucket', ['Nic nie widzę!', 'Whiteout'], ['Przetrwaj 3 minuty zamieci pod gołym niebem', 'Survive 3 minutes outdoors in a blizzard']),
       a('layers', 'blizzard', 'goal', 'wardrobe:polar_pants', ['Na cebulkę', 'Layer Up'], ['Ubierz się tak ciepło, jak to możliwe', 'Dress as warmly as you can'], { needs: ['wardrobe'] }),
       a('soup', 'cold', 'task', 'foodandfestivities:hot_cocoa', ['Łyk ciepła', 'Liquid Warmth'], ['Rozgrzej się na mrozie napojem z termosu', 'Warm up in the cold with a sip from a flask'], { needs: ['foodandfestivities'] }),
+      a('heat', '', 'task', 'minecraft:dead_bush', ['Ale patelnia', 'Out of the Frying Pan'], ['Przegrzej się, aż wskaźnik zrobi się czerwony', 'Overheat until the gauge turns red']),
+      a('plunge', 'heat', 'task', 'minecraft:water_bucket', ['Zimny prysznic', 'Cold Plunge'], ['Zanurkuj, kiedy jesteś przegrzany', 'Dive into water while you are overheated']),
+      a('devil', 'heat', 'task', 'minecraft:feather', ['Zakręcony dzień', 'Spin Cycle'], ['Daj się porwać wirowi pyłowemu', 'Get caught by a dust devil']),
+      a('sand', 'devil', 'goal', 'minecraft:sand', ['Piach w zębach', 'Grit Your Teeth'], ['Przetrwaj minutę w ścianie piasku pod gołym niebem', 'Spend a minute outdoors inside a wall of sand']),
+      a('eye', 'plunge', 'challenge', 'minecraft:heart_of_the_sea', ['Cisza przed burzą i po niej', 'Eye of the Storm'], ['Stań w oku cyklonu', 'Stand in the eye of a cyclone']),
     ],
   },
   {

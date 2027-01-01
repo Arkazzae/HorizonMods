@@ -94,8 +94,16 @@ pub(crate) fn sample(
         Water::Dry
     };
     let heat = if warmed(host, player) { 1. } else { warmth(host, level, eye, sheltered) };
+    let warm = weather.warm;
+    // A cave and a thick roof keep the day out, a tree only takes the sun.
+    let daylight = level.brightness(host, LightLayer::Sky, eye).unwrap_or(15) as f32 / 15.;
+    let night = climate == Climate::Dry && warm.chill > 0.3;
     Conditions {
-        cold: climate == Climate::Cold,
+        cold: climate == Climate::Cold || night,
+        gentle: if night { 1. - 0.6 * warm.chill } else { 0. },
+        air: if sheltered { warm.shade * daylight } else { warm.sun },
+        humid: warm.humid,
+        wave: warm.wave > 0.5,
         sheltered,
         snow: weather.snow,
         rain: weather.rain,

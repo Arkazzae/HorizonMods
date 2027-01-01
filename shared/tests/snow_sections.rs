@@ -28,6 +28,15 @@ mod weatherfront {
     }
 }
 
+// Weatherfront passes its fronts on from the same hook. That part needs the whole game.
+mod game {
+    pub mod world_update {
+        pub mod weatherfront_fronts {
+            pub fn update(_: &crate::Game<'_>) {}
+        }
+    }
+}
+
 struct Game<'a> {
     renderer: Option<()>,
     world: &'a mut World,

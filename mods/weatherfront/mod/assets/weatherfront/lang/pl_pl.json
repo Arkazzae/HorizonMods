@@ -11,5 +11,19 @@
   "setting.weatherfront.cold_damage": "Host: obrażenia od zimna",
   "setting.weatherfront.cold_damage.tip": "Przemoczony gracz szybciej się wychładza. Przy zerowym cieple mróz odbiera zdrowie.",
   "tooltip.weatherfront.warmth": "%s%% mniejsza utrata ciepła",
-  "tooltip.weatherfront.water": "Zatrzymuje %s%% deszczu i śniegu"
+  "tooltip.weatherfront.water": "Zatrzymuje %s%% deszczu i śniegu",
+  "setting.weatherfront.heat_damage": "Host: obrażenia od upału",
+  "setting.weatherfront.heat_damage.tip": "Na pustyni i w tropikach gracz się przegrzewa. Pomagają cień, woda, mokre ubranie i zimne napoje. Przy pełnym przegrzaniu upał odbiera zdrowie.",
+  "command.weatherfront.sandstorm": "Ściana piasku jest w drodze.",
+  "command.weatherfront.downpour": "Ulewa jest w drodze.",
+  "command.weatherfront.cyclone": "Cyklon jest w drodze.",
+  "command.weatherfront.heatwave": "Zaczyna się fala upału. Potrwa pięć minut.",
+  "command.weatherfront.clear": "Burze piaskowe, ulewy, cyklony i fala upału ustały.",
+  "command.weatherfront.dry": "To działa tylko na pustyni, w badlandach i na sawannie.",
+  "command.weatherfront.tropic": "To działa tylko w dżungli, w namorzynach i na ciepłych oceanach.",
+  "command.weatherfront.overworld": "To działa tylko w Zwykłym świecie.",
+  "command.weatherfront.player": "Tę komendę musi wpisać gracz.",
+  "subtitles.weatherfront.sand": "Wiatr niesie piasek",
+  "subtitles.weatherfront.downpour": "Leje jak z cebra",
+  "subtitles.weatherfront.gale": "Wyje wichura"
 }

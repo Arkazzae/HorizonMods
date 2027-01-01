@@ -26,3 +26,9 @@ helper = "src/native/snow_sections.rs"
 bindings = [
   { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
 ]
+
+[[native.module]]
+id = "fronts"
+file = "crates/horizon-client/src/game/world/world_update.rs"
+name = "weatherfront_fronts"
+source = "src/native/fronts.rs"

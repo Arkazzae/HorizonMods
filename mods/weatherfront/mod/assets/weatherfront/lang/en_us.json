@@ -11,5 +11,19 @@
   "setting.weatherfront.cold_damage": "Host: cold damage",
   "setting.weatherfront.cold_damage.tip": "Wet players cool faster. At zero warmth, freezing costs health.",
   "tooltip.weatherfront.warmth": "%s%% less heat loss",
-  "tooltip.weatherfront.water": "Blocks %s%% of rain and snow"
+  "tooltip.weatherfront.water": "Blocks %s%% of rain and snow",
+  "setting.weatherfront.heat_damage": "Host: heat damage",
+  "setting.weatherfront.heat_damage.tip": "Players overheat in deserts and the tropics. Shade, water, wet clothes and cold drinks help. At full heat they lose health.",
+  "command.weatherfront.sandstorm": "A wall of sand is on its way.",
+  "command.weatherfront.downpour": "A downpour is on its way.",
+  "command.weatherfront.cyclone": "A cyclone is on its way.",
+  "command.weatherfront.heatwave": "A heat wave begins. It will last five minutes.",
+  "command.weatherfront.clear": "Sandstorms, downpours, cyclones and the heat wave are over.",
+  "command.weatherfront.dry": "This only works in deserts, badlands and savannas.",
+  "command.weatherfront.tropic": "This only works in jungles, mangrove swamps and warm oceans.",
+  "command.weatherfront.overworld": "This only works in the Overworld.",
+  "command.weatherfront.player": "A player has to run this command.",
+  "subtitles.weatherfront.sand": "Wind carries sand",
+  "subtitles.weatherfront.downpour": "Rain pours down",
+  "subtitles.weatherfront.gale": "Gale howls"
 }
