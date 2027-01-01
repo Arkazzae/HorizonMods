@@ -21,7 +21,7 @@ use mod_api::{
     RenderLevelStageEvent, RunModCommandEvent, ServerHost, SettingSpec, ShaderParamsEvent,
 };
 use std::sync::{LazyLock, Mutex, MutexGuard};
-use warm::Moment;
+use warm::{Moment, front::Kind};
 use weather::{Climate, Weather};
 
 #[derive(Default)]
@@ -315,10 +315,17 @@ impl Hooks for Weatherfront {
     }
 
     fn compute_cloud_color(&self, host: &dyn ClientHost, event: &mut ComputeCloudColorEvent<'_>) {
-        if let Some(weather) = view().weather.filter(|_| plain::draws(host)) {
+        let state = view();
+        if let Some(weather) = state.weather.filter(|_| plain::draws(host)) {
             // Single clouds would show through the sand and the rain, and hot air bleaches them.
             let warm = weather.warm;
-            event.color[3] *= (1. - warm.sand.max(warm.rain).min(1.)) * (1. - 0.5 * warm.wave);
+            // They are gone before a front reaches them, or its soft edge would cut them off.
+            let near = match state.outdoors.sky().front.map(|f| f.kind) {
+                Some(Kind::Sand) => warm::smooth(420., 190., warm.ahead) * warm.dry,
+                Some(_) => warm::smooth(400., 210., warm.ahead),
+                None => 0.,
+            };
+            event.color[3] *= (1. - warm.sand.max(warm.rain).max(near).min(1.)) * (1. - 0.5 * warm.wave);
         }
     }
 

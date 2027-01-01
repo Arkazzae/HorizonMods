@@ -78,6 +78,16 @@ fn sand_depth(p: vec3<f32>, fine: bool) -> f32 {
     return min(face, roof) - 9.0 * exp(-abs(face - roof) / 22.0);
 }
 
+// Small billows, which one sees only from near: light on their backs, dark in the creases between them.
+fn billows(p: vec3<f32>, at: f32) -> f32 {
+    let here = place(p);
+    let t = air[3].x;
+    let q = vec3<f32>(here.y + 0.37 * here.z, here.z - 0.31 * here.x, here.x + 0.43 * here.y);
+    var small = lobes((q.yzx - vec3<f32>(9.0, 2.0, 0.0) * t) / 10.0);
+    if at < 130.0 { small += lobes((q.zxy - vec3<f32>(3.0, 1.0, 9.0) * t) / 4.3) * 0.6 * smoothstep(130.0, 60.0, at); }
+    return small * smoothstep(420.0, 170.0, at);
+}
+
 // Towers of cloud (x, negative outside) and the rain below them (y, how thick it falls).
 fn rain_depth(p: vec3<f32>) -> vec2<f32> {
     let at = place(p);
@@ -187,7 +197,8 @@ fn front_veil(direction: vec3<f32>, far: f32, dice: f32, ground: bool) -> Veil {
                 var way = 0.0;
                 if inside < 0.98 { way = smoothstep(-6.0, 16.0, sand_depth(p + light * 17.0, false)); }
                 let sky = mix(0.45, 1.0, clamp(y / 120.0, 0.0, 1.0)) * (0.45 + 0.55 * exp(-depth * 0.05));
-                let lit = 0.36 * sky + 0.80 * exp(-way * 2.1);
+                var lit = 0.36 * sky + 0.80 * exp(-way * 2.1);
+                if at < 420.0 && depth < 45.0 && inside < 0.9 { lit *= 1.0 + 0.95 * billows(p, at); }
                 color = sun * mix(vec3<f32>(0.96, 0.94, 0.98), vec3<f32>(1.0), lit) * mix(lit, 1.0, inside);
                 if inside > 0.0 && at < 160.0 {
                     // Squalls run past, darker and lighter.
@@ -219,6 +230,8 @@ fn front_veil(direction: vec3<f32>, far: f32, dice: f32, ground: bool) -> Veil {
         if thick <= 0.0 { continue; }
         // A roof keeps it away from the eye.
         thick *= there * smoothstep(air[2].w * 0.6, air[2].w + 0.01, at);
+        // Its far end is lost in the haze.
+        thick *= smoothstep(1400.0, 800.0, at);
         let share = veil.through * (1.0 - exp(-thick * min(stride, span.y - at + stride)));
         veil.light += share * color;
         middle += share * at;
