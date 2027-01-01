@@ -246,7 +246,7 @@ pub(crate) fn specialize(
             .filter(|&rev| source(files, "post/mist.wgsl", rev).is_some())
             .unwrap_or(mist);
         count += edit(files, "post/mist.wgsl", mist_revision, fog);
-        count += edit(files, "post/mirror.wgsl", 0xf57e21c0fa063f61, mirror);
+        count += edit(files, "post/mirror.wgsl", 0x6c33f61c00362c4a, mirror);
         let composition = if source(files, "post/compose.wgsl", SKYREACH_VEILED_AIR).is_some() {
             SKYREACH_VEILED_AIR
         } else {

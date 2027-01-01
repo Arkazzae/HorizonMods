@@ -879,6 +879,11 @@ like a lattice, in a small window and in 4K alike. Then look across
 the water from a block and a half above it. The reflections of posts
 should stay upright, without thin horizontal streaks.
 
+Turn **Water mirror** and ray tracing off. Stand by a swamp at time 8000
+with a dark shore across the whole screen and turn slowly. Its reflection
+should reach the left and right edge of the screen, without a pale bar of
+sky there. In the rain the same holds for a red wall in wet stone.
+
 Turn on **Water mirror** and look across open water at the sunrise, at
 times 23330 and 23560, with hills at the end of the render distance.
 The water should mirror the pale sky and its clouds, darker but in the

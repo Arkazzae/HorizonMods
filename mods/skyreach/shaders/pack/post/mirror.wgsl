@@ -3,6 +3,9 @@
 
 override water_quality: u32 = 2u;
 
+// How far a ray may go on beside the screen, as a share of its width. The last column stands in for what is there.
+const BESIDE: f32 = 0.10;
+
 fn distance_at(uv: vec2<f32>) -> f32 {
     let p = frame.projection_inverse * vec4<f32>(0.0, 0.0, max(depth_at(uv), 1e-6), 1.0);
     return -p.z / p.w;
@@ -34,7 +37,7 @@ fn mirror(uv: vec2<f32>, depth: f32, pixel: vec2<f32>) -> vec4<f32> {
         let clip = to_clip * vec4<f32>(origin + way * t, 1.0);
         if clip.w <= 0.05 { break; }
         let at = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
-        if any(at <= vec2<f32>(0.0)) || any(at >= vec2<f32>(1.0)) { break; }
+        if any(abs(at - 0.5) >= vec2<f32>(0.5 + BESIDE, 0.5)) { break; }
         let behind = clip.w - distance_at(at);
         if behind > 0.0 && behind < 0.4 + (t - near) * 1.3 {
             hit = t;
@@ -50,7 +53,7 @@ fn mirror(uv: vec2<f32>, depth: f32, pixel: vec2<f32>) -> vec4<f32> {
     }
     let clip = to_clip * vec4<f32>(origin + way * hit, 1.0);
     let at = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
-    let margin = min(min(at.x, 1.0 - at.x) * 1.6, min(at.y, 1.0 - at.y));
-    let color = textureSampleLevel(scene_color, linear_sampler, at, 0.0).rgb;
+    let margin = min((min(at.x, 1.0 - at.x) + BESIDE) * 1.6, min(at.y, 1.0 - at.y));
+    let color = textureSampleLevel(scene_color, linear_sampler, saturate(at), 0.0).rgb;
     return vec4<f32>(min(color, vec3<f32>(8.0)), share * smoothstep(0.0, 0.08, margin));
 }
