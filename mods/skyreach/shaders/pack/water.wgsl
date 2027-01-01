@@ -529,6 +529,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let spread = vec3<f32>(cos(turn), 0.0, sin(turn)) * tilt * 0.8 * fract(grain * 7.13);
         var way = reflect(-view, normalize(shown + spread));
         var known = 1.0;
+        var pictured = false;
         if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(p.y - frame.water_plane) < 0.7 {
             // A crest that leans towards the eye lifts the mirrored ray. One that leans aside turns it only as much as the
             // view points down, so far away the picture is drawn out upwards and not torn sideways.
@@ -545,20 +546,24 @@ fn water(input: MaterialInput) -> vec4<f32> {
             // A ray over the picture can slip under a branch and take it for a wall. Where the mirror sees the sky there
             // is nothing to find.
             known = seen.a;
+            pictured = true;
         }
         if water_quality > 1u && share > 0.015 {
             way.y = max(way.y, 0.01);
             way = normalize(way);
             let seen = on_screen(here, way, mix(0.5, fract(grain * 3.7), smoothstep(0.01, 0.06, tilt)));
+            // Under something that floats, a ray goes on behind its lower edge. Drawn from there the edge would run out into
+            // upright lines. The mirror knows what the water shows instead.
+            let sure = select(seen.share, 0.0, pictured && out_of_sight);
             // Far away and straight down there is nothing to see of it.
             let near_enough = smoothstep(100.0, 70.0, distance) * smoothstep(0.021, 0.035, share);
-            if rays_mirror() && seen.share < 0.98 && near_enough > 0.0 {
+            if rays_mirror() && sure < 0.98 && near_enough > 0.0 {
                 // The waves move the surface up and down, the rays only know it at rest.
                 let above = here + vec3<f32>(0.0, 0.03 + 0.3 * open * saturate(wave_height), 0.0);
-                let beyond = ray_mirror(above, way, input.screen, share * (1.0 - seen.share));
+                let beyond = ray_mirror(above, way, input.screen, share * (1.0 - sure));
                 reflected = mix(reflected, beyond.color, beyond.share * near_enough);
             }
-            reflected = mix(reflected, seen.color, seen.share * known);
+            reflected = mix(reflected, seen.color, sure * known);
         }
     }
     let diffuse = body + near * 0.10;

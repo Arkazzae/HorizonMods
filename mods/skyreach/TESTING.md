@@ -816,6 +816,9 @@ concrete, quartz and snow by the shore. At time 12500 look at them with the
 sun behind you. Above the water they are cream-coloured and the reflection
 should be too, only darker, from the foot to the top of each column. With
 ray tracing the same holds for what stands above the edge of the screen.
+Lift columns of glowstone two blocks off the water in front of a wall. Each
+reflection should begin with the lower edge of its column, without upright
+lines above it.
 
 At time 1150 look from 100 blocks above a lake at a castle or a tall tower
 against the sun, 100 to 130 blocks away. Its shadow should cross the path

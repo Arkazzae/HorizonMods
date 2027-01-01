@@ -63,6 +63,9 @@ fn mirrored(position: vec3<f32>, direction: vec3<f32>, levels: vec2<f32>, near: 
 
 struct Seen { color: vec3<f32>, share: f32 }
 
+// The last ray of on_screen went out of sight behind something instead of meeting it.
+var<private> out_of_sight: bool = false;
+
 // Follows a mirrored ray over the picture until it passes behind something. Cheap, but it only knows what is on the
 // screen, so the result fades out towards the edges. Screen-space reflections, as in every engine since about 2011.
 fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
@@ -95,7 +98,9 @@ fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
         let point = origin + ray * middle;
         if point.w > scene_depth(screen_uv(point)) { far = middle; } else { near = middle; }
     }
-    let uv = screen_uv(origin + ray * far);
+    let end = origin + ray * far;
+    let uv = screen_uv(end);
+    out_of_sight = end.w - scene_depth(uv) > 0.1 + 2.0 * (far - near);
     let margin = min(min(uv.x, 1.0 - uv.x) * 1.6, min(uv.y, 1.0 - uv.y));
     let color = textureLoad(opaque_color, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.999)) * frame.resolution), 0).rgb;
     return Seen(color, smoothstep(0.0, 0.10, margin));
