@@ -690,7 +690,7 @@ jedno morze na mniej więcej 1500 bloków, tam, gdzie teren jest najwyższy.
 Powstaje w nowych chunkach. Jeśli polecenia są włączone, użyj
 `/locate biome deepwild:underground_ocean`.
 
-<!-- the-water 2c585f49 -->
+<!-- the-water da89b4b3 -->
 ### Woda
 
 | Gdzie | Jak tam jest |
@@ -699,10 +699,12 @@ Powstaje w nowych chunkach. Jeśli polecenia są włączone, użyj
 | Od Y 20 do −30 | Sama ciemność. **Ciśnienie**: powietrze kończy się dwa razy szybciej. |
 | Poniżej Y −30 | Muł, dymniki i coś, co śpi. Powietrze kończy się trzy razy szybciej. |
 
-Przez jaskinie płyną prądy, które niosą cię około czterech bloków na sekundę.
-Widać je po bąbelkach. Wstęgowiec pochyla się tam, dokąd płynie woda, a odnogami
-bez prądu wrócisz. Na otwartym morzu prądy same pojawiają się i znikają w ciągu
-minuty lub dwóch. Pod stropem szukaj kieszeni powietrza.
+Przez jaskinie płyną prądy. Niosą cię od dwóch do trzech i pół bloku na sekundę,
+najszybciej środkiem. Płyną jak rzeki z modu [Hydroflow](../hydroflow), a gdzie
+jaskinia otwiera się na taką rzekę, decyduje rzeka. Wraz z wodą suną sznury
+bąbelków. Wstęgowiec pochyla się tam, dokąd płynie woda, a odnogami bez prądu
+wrócisz. Na otwartym morzu prądy same pojawiają się i znikają w ciągu minuty lub
+dwóch. Pod stropem szukaj kieszeni powietrza.
 
 <!-- plants-and-stone fddd46cd -->
 ### Rośliny i kamień
