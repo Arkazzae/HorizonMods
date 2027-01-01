@@ -29,13 +29,32 @@ fn lower(a: f32, b: f32, k: f32) -> f32 {
     a.min(b) - h * h * k * 0.25
 }
 
+/// What a stream wants of one column, whatever the raw land is like there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shape {
+    /// Nothing solid stays above this.
+    pub cut: f32,
+    /// Everything is solid up to this.
+    pub dam: f32,
+    pub water: Option<i32>,
+    pub flow: [f32; 2],
+    pub shore: f32,
+}
+
+impl Shape {
+    /// The bed of a stream seals the caves below it down to here.
+    pub fn sealed(&self) -> f32 {
+        self.dam - 12.
+    }
+}
+
 impl Plan {
-    /// The column at a place whose raw ground is `raw`. None where no stream reaches.
-    pub fn column(&self, x: i32, z: i32, raw: f32) -> Option<Column> {
+    /// None where no stream reaches.
+    pub fn shape(&self, x: i32, z: i32) -> Option<Shape> {
         let near = self.chunks.get(&[x >> 4, z >> 4])?;
         let place = (x as f32, z as f32);
         let mut best: Option<(f32, f32, &Piece)> = None;
-        let mut land = raw;
+        let mut cut = 1e4;
         let mut dam = f32::MIN;
         // All pieces shape the land together. One cut after another would leave walls between two streams.
         for piece in near.iter().map(|&i| &self.pieces[i as usize]) {
@@ -50,25 +69,34 @@ impl Plan {
             let level = piece.level as f32;
             // The valley gets steeper away from the water and ends before the edge of the plate.
             let out = (shore - 1.5).max(0.);
-            land = lower(land, level + 1. + out * 0.45 + out * out * 0.03, 2.5);
+            cut = lower(cut, level + 1. + out * 0.45 + out * out * 0.03, 2.5);
             // On the low side of a slope a bank holds the water, and runs out gently.
-            dam = dam.max(if shore <= 1.5 { level } else { level - (shore - 1.5) * 0.8 });
-        }
-        let (gap, shore, piece) = best?;
-        let way = [piece.to[0] - piece.from[0], piece.to[1] - piece.from[1]];
-        let length = way[0].hypot(way[1]).max(1e-3);
-        if shore < 0. {
-            let half = gap - shore;
-            let middle = 1. - (gap / half).powi(2);
-            let deep = 1. + (half * 0.5).min(4.) * middle;
-            return Some(Column {
-                ground: piece.level - deep.round() as i32,
-                water: Some(piece.level),
-                flow: way.map(|w| w / length * piece.speed * (0.45 + 0.55 * middle)),
-                shore,
+            dam = dam.max(match shore {
+                _ if !piece.bank => f32::MIN,
+                ..=1.5 => level,
+                ..20. => level - (shore - 1.5) * 0.8,
+                _ => f32::MIN,
             });
         }
-        let ground = land.max(dam).round() as i32;
-        (ground != raw.floor() as i32).then_some(Column { ground, water: None, flow: [0.; 2], shore })
+        let (gap, shore, piece) = best?;
+        if shore >= 0. {
+            // Where many pieces meet, the rounded corners add up. The edge never sinks below the water.
+            let cut = cut.max(dam).max(piece.level as f32);
+            return Some(Shape { cut, dam, water: None, flow: [0.; 2], shore });
+        }
+        let way = [piece.to[0] - piece.from[0], piece.to[1] - piece.from[1]];
+        let length = way[0].hypot(way[1]).max(1e-3);
+        let half = gap - shore;
+        let middle = 1. - (gap / half).powi(2);
+        let bed = (piece.level - (1. + (half * 0.5).min(4.) * middle).round() as i32) as f32;
+        let flow = way.map(|w| w / length * piece.speed * (0.45 + 0.55 * middle));
+        Some(Shape { cut: bed, dam: if piece.bank { bed } else { f32::MIN }, water: Some(piece.level), flow, shore })
+    }
+
+    /// The column at a place whose raw ground is `raw`. None where no stream changes it.
+    pub fn column(&self, x: i32, z: i32, raw: f32) -> Option<Column> {
+        let Shape { cut, dam, water, flow, shore } = self.shape(x, z)?;
+        let ground = raw.min(cut).max(dam).round() as i32;
+        (water.is_some() || ground != raw.floor() as i32).then_some(Column { ground, water, flow, shore })
     }
 }

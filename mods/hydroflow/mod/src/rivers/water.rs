@@ -1,0 +1,71 @@
+//! The blocks of water in one column of a stream. Still water fills the bed. Where the next piece of the stream lies lower,
+//! the water runs down in a slope or falls.
+use super::{Patch, shapes};
+use std::sync::Arc;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Water {
+    Still,
+    /// Runs on, as high as vanilla's `level` from 1 to 7.
+    Running(u8),
+    Falling,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cell {
+    pub y: i32,
+    pub water: Water,
+}
+
+/// How far the slope below a step reaches.
+const SLOPE: i32 = 4;
+
+pub fn cells(seed: i64, x: i32, z: i32) -> Vec<Cell> {
+    let mut patches: Vec<([i32; 2], Option<Arc<Patch>>)> = Vec::new();
+    let mut shape = |x: i32, z: i32| {
+        let chunk = [x >> 4, z >> 4];
+        let found = patches.iter().position(|(at, _)| *at == chunk).unwrap_or_else(|| {
+            patches.push((chunk, shapes(seed, chunk[0], chunk[1])));
+            patches.len() - 1
+        });
+        patches[found].1.as_ref().and_then(|patch| patch.at(x, z)).copied()
+    };
+    column(&mut shape, x, z)
+}
+
+pub(super) fn column(shape: &mut impl FnMut(i32, i32) -> Option<super::Shape>, x: i32, z: i32) -> Vec<Cell> {
+    let Some((level, bed)) = shape(x, z).and_then(|here| Some((here.water?, here.cut as i32))) else { return Vec::new() };
+    let mut cells: Vec<Cell> = (bed + 1..=level).map(|y| Cell { y, water: Water::Still }).collect();
+    // The nearest higher water, along the water.
+    let mut seen = vec![[x, z]];
+    let mut from = 0;
+    for far in 1..=SLOPE {
+        let until = seen.len();
+        let mut top = None;
+        for i in from..until {
+            let [x, z] = seen[i];
+            for next in [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]] {
+                if seen.contains(&next) {
+                    continue;
+                }
+                let Some(water) = shape(next[0], next[1]).and_then(|next| next.water) else { continue };
+                if water > level {
+                    top = top.max(Some(water));
+                } else if water == level {
+                    seen.push(next);
+                }
+            }
+        }
+        if let Some(top) = top {
+            if far == 1 {
+                cells.extend((level + 1..top).map(|y| Cell { y, water: Water::Falling }));
+                cells.push(Cell { y: top, water: Water::Running(1) });
+            } else if top == level + 1 {
+                cells.push(Cell { y: top, water: Water::Running((far * 2 - 1) as u8) });
+            }
+            break;
+        }
+        from = until;
+    }
+    cells
+}

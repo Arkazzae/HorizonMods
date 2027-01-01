@@ -23,6 +23,34 @@ file = "crates/horizon-client/src/game/world/world_update.rs"
 name = "hydroflow_sea"
 source = "src/native/sea.rs"
 
+[[native.module]]
+id = "rivers"
+file = "crates/horizon-client/src/game/world/world_loading.rs"
+name = "hydroflow_rivers"
+source = "src/native/rivers.rs"
+
+[[native.mixin]]
+id = "rivers_in_terrain"
+target = "horizon_client::game::world_loading::worldgen_overrides_of"
+kind = "RETURN"
+helper = "src/native/rivers_in_terrain.rs"
+bindings = [
+  { name = "found", ty = "(horizon_world::worldgen::overrides::WorldgenOverrides, Vec<String>)", value = "$value" },
+  { name = "world", ty = "&std::path::Path", value = "world_root" },
+  { name = "resources", ty = "&std::path::Path", value = "resources" },
+]
+
+[[native.mixin]]
+id = "rivers_open"
+target = "horizon_client::game::world_loading::keep_structure_references"
+kind = "HEAD"
+helper = "src/native/rivers_open.rs"
+bindings = [
+  { name = "terrain", ty = "&VanillaTerrain", value = "inner" },
+  { name = "dim", ty = "Dim", value = "dim" },
+  { name = "world", ty = "&std::path::Path", value = "world_root" },
+]
+
 [[native.mixin]]
 id = "sea_meshes"
 target = "horizon_client::game::world_update::Game<'_>::update_world"

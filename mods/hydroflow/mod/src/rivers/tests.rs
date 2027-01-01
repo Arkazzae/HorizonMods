@@ -148,3 +148,49 @@ fn draw_a_map() {
     }
     std::fs::write(file, picture).unwrap();
 }
+
+#[test]
+fn water_runs_down_every_step() {
+    let mut steps = 0;
+    for seed in SEEDS {
+        let mut world = World::new(seed);
+        let mut shape = |x: i32, z: i32| {
+            let plate = plate_of(seed, x, z);
+            let plan = world.plans.entry(plate).or_insert_with(|| Plan::new(seed, plate, &world.land));
+            plan.shape(x, z)
+        };
+        for z in (300..1300).step_by(7) {
+            for x in 300..1300 {
+                let Some(level) = shape(x, z).and_then(|here| here.water) else { continue };
+                let cells = super::water::column(&mut shape, x, z);
+                let high = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().filter_map(|(dx, dz)| shape(x + dx, z + dz)?.water).max();
+                // Above its own still water a column reaches exactly as high as the water that runs into it.
+                let top = cells.last().unwrap().y;
+                assert!(cells.windows(2).all(|pair| pair[1].y == pair[0].y + 1));
+                if let Some(high) = high.filter(|&high| high > level) {
+                    assert_eq!(top, high);
+                    steps += 1;
+                } else {
+                    assert!(top <= level + 1);
+                }
+            }
+        }
+    }
+    assert!(steps > 40, "only {steps} steps");
+}
+
+#[test]
+fn a_boat_can_follow_every_stream_to_its_end() {
+    for seed in SEEDS {
+        let land = Hills(seed);
+        for i in 0..9 {
+            let plan = Plan::new(seed, [i % 3, i / 3], &land);
+            for piece in &plan.pieces {
+                let at = |t: f32| std::array::from_fn::<i32, 2, _>(|a| (piece.from[a] + (piece.to[a] - piece.from[a]) * t).round() as i32);
+                for [x, z] in [at(0.), at(0.5), at(1.)] {
+                    assert!(plan.shape(x, z).is_some_and(|here| here.water.is_some()), "seed {seed}: dry at {x} {z}");
+                }
+            }
+        }
+    }
+}

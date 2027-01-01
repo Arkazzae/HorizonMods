@@ -1,9 +1,12 @@
 mod client_config;
 mod companions;
+pub mod rivers;
 pub mod sea;
+mod streambed;
+pub mod valleys;
 
 use mod_api::{
-    Flow, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks, HostSide, LevelRef,
+    FluidFlowEvent, FluidTickEvent, LoopContext, LevelDimension, LevelHost, Flow, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks, HostSide, LevelRef,
     LevelTickPostEvent, Registrar, RegistrationContext, RenderNonLivingPostEvent, RenderNonLivingPreEvent, ServerHost, ServerStoppedEvent, SettingChangedEvent, SettingSpec,
     ShaderParamsEvent,
 };
@@ -92,6 +95,9 @@ impl Hooks for Hydroflow {
             let _ = registrar.register_setting(spec);
         }
         companions::register(registrar, cx, ID);
+        registrar.register_density_function_type("rivers", valleys::RiverType);
+        let stream = streambed::Stream::new(registrar);
+        registrar.register_feature_type("stream", vec![], stream);
     }
 
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
@@ -119,6 +125,22 @@ impl Hooks for Hydroflow {
         }
     }
 
+    fn fluid_tick(&self, _: &dyn LevelHost, event: &mut FluidTickEvent<'_>) -> Flow {
+        let [x, y, z] = [event.pos.x, event.pos.y, event.pos.z];
+        let ours = event.dimension == LevelDimension::Overworld && event.fluid.ends_with("water") && rivers::swift(x, y, z);
+        if ours { Flow::Cancel } else { Flow::Continue }
+    }
+
+    fn fluid_flow(&self, _: &dyn LoopContext, event: &mut FluidFlowEvent<'_>) {
+        // The engine scales what it gets here, so this only turns the push and sets its share of the strongest one.
+        if event.fluid.ends_with("water")
+            && let Some([x, z]) = rivers::flow(event.pos.x, event.pos.y, event.pos.z)
+        {
+            event.flow[0] += f64::from(x);
+            event.flow[2] += f64::from(z);
+        }
+    }
+
     // Weatherfront writes the whole of row 7, so what belongs in there goes in after it.
     #[listener(priority = -100)]
     fn shader_params(&self, _: &dyn ClientHost, event: &mut ShaderParamsEvent<'_>) {
@@ -141,5 +163,6 @@ impl Hooks for Hydroflow {
 
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         *sea::side(false) = Side::default();
+        rivers::close();
     }
 }

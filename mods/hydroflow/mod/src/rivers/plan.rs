@@ -1,5 +1,5 @@
 use super::plates::{BAND, PLATE, plate_and_edge};
-use super::{Land, dice, share};
+use super::{Land, Spot, dice, share};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
@@ -7,6 +7,8 @@ use std::collections::{BinaryHeap, HashMap};
 pub const STEP: i32 = 16;
 /// A plate reaches at most this far from the cell it belongs to.
 const SPREAD: i32 = 640;
+/// Nodes along the side of a square that is read at once.
+const TILE: usize = 32;
 const SIDE: usize = ((PLATE + 2 * SPREAD) / STEP) as usize;
 const NONE: u32 = u32::MAX;
 /// Nodes of land a stream needs before it shows. One node is 16 by 16 blocks.
@@ -32,6 +34,8 @@ pub struct Piece {
     pub level: i32,
     /// 1 on an ordinary lowland stream.
     pub speed: f32,
+    /// Runs over land, so its bed and its banks have to hold the water. Out in the sea there is no need.
+    pub bank: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -67,13 +71,25 @@ struct Node {
 
 fn half_width(area: f32, slope: f32) -> f32 {
     // Width grows with the root of what a river carries (Leopold and Maddock, 1953). Steep water is narrow.
-    (0.55 + 0.19 * area.sqrt()) / (1. + 1.6 * slope.min(0.6))
+    (0.9 + 0.31 * area.sqrt()) / (1. + 1.6 * slope.min(0.6))
 }
 
 impl Plan {
-    pub fn new(seed: i64, plate: [i32; 2], land: &impl Land) -> Self {
+    pub fn new(seed: i64, plate: [i32; 2], land: &dyn Land) -> Self {
         let corner = plate.map(|p| p * PLATE - SPREAD);
         let place = |i: usize| [corner[0] + (i % SIDE) as i32 * STEP, corner[1] + (i / SIDE) as i32 * STEP];
+        // The land is read in square tiles, and only where the plate lies.
+        let own: Vec<bool> = (0..SIDE * SIDE).map(|i| plate_and_edge(seed, place(i)[0], place(i)[1]).0 == plate).collect();
+        let mut spots = vec![Spot { ground: 0., water: None, rain: 1. }; SIDE * SIDE];
+        for tile in 0..(SIDE / TILE).pow(2) {
+            let first = [tile % (SIDE / TILE) * TILE, tile / (SIDE / TILE) * TILE];
+            let node = |i: usize| (first[1] + i / TILE) * SIDE + first[0] + i % TILE;
+            if (0..TILE * TILE).any(|i| own[node(i)]) {
+                for (i, spot) in land.grid(place(node(0)), STEP, TILE).into_iter().enumerate() {
+                    spots[node(i)] = spot;
+                }
+            }
+        }
         let mut nodes: Vec<Node> = (0..SIDE * SIDE)
             .map(|i| {
                 let [x, z] = place(i);
@@ -81,9 +97,9 @@ impl Plan {
                 // Smoothing moves a stream by less than one step.
                 let inside = own == plate && edge > BAND + STEP as f32;
                 Node {
-                    ground: if inside { land.ground(x, z) } else { 0. },
+                    ground: spots[i].ground,
                     next: NONE,
-                    outlet: if inside { land.water(x, z).unwrap_or(i32::MIN) } else { i32::MIN },
+                    outlet: spots[i].water.filter(|_| inside).unwrap_or(i32::MIN),
                     area: 0.,
                     level: i32::MAX,
                     length: 0,
@@ -92,8 +108,8 @@ impl Plan {
                 }
             })
             .collect();
-        let order = drain(seed, &mut nodes, place, |i| land.water(place(i)[0], place(i)[1]).is_some());
-        gather(&mut nodes, &order, |i| land.rain(place(i)[0], place(i)[1]));
+        let order = drain(seed, &mut nodes, place, |i| spots[i].water.is_some());
+        gather(&mut nodes, &order, |i| spots[i].rain);
         let mut plan = Self::default();
         plan.draw(seed, &nodes, &order, place, land);
         plan.sort_into_chunks();
@@ -101,7 +117,7 @@ impl Plan {
     }
 
     /// Turns the chains of nodes into curves, from each spring or junction down to the next one or to the sea.
-    fn draw(&mut self, seed: i64, nodes: &[Node], order: &[u32], place: impl Fn(usize) -> [i32; 2], land: &impl Land) {
+    fn draw(&mut self, seed: i64, nodes: &[Node], order: &[u32], place: impl Fn(usize) -> [i32; 2], land: &dyn Land) {
         let shown = |i: usize| nodes[i].next != NONE && !nodes[i].lost && nodes[i].area >= SPRING && nodes[i].outlet == i32::MIN;
         // Of all arms that meet in a node, the largest keeps its course.
         let mut main = vec![NONE; nodes.len()];
@@ -153,10 +169,15 @@ impl Plan {
         }
     }
 
-    fn trace(&mut self, chain: &[usize], points: &[[f32; 2]], nodes: &[Node], land: &impl Land) {
+    fn trace(&mut self, chain: &[usize], points: &[[f32; 2]], nodes: &[Node], land: &dyn Land) {
         let mut at = points[0];
         let mut level = nodes[chain[0]].level;
         let mut half = 0.5;
+        let mut end = chain[chain.len() - 1];
+        while nodes[end].outlet == i32::MIN {
+            end = nodes[end].next as usize;
+        }
+        let sea = nodes[end].outlet;
         for i in 0..chain.len() - 1 {
             let (here, next) = (&nodes[chain[i]], &nodes[chain[i + 1]]);
             let goal = if next.outlet == i32::MIN { next.level } else { next.outlet };
@@ -179,7 +200,8 @@ impl Plan {
                 }
                 level = below;
                 let speed = (0.55 + 5. * slope.max(0.)).min(2.5);
-                self.pieces.push(Piece { from: at, to, half: [half, wide], level, speed });
+                let bank = level > sea || land.water(to[0].round() as i32, to[1].round() as i32).is_none();
+                self.pieces.push(Piece { from: at, to, half: [half, wide], level, speed, bank });
                 (at, half) = (to, wide);
             }
         }
@@ -291,7 +313,7 @@ fn gather(nodes: &mut [Node], order: &[u32], rain: impl Fn(usize) -> f32) {
 
 /// The lowest spot near a node, so a stream keeps to the bottom of its valley. A little chance keeps the grid of nodes
 /// out of sight on flat land.
-fn valley(seed: i64, [x, z]: [i32; 2], land: &impl Land) -> [f32; 2] {
+fn valley(seed: i64, [x, z]: [i32; 2], land: &dyn Land) -> [f32; 2] {
     let chance = |salt| ((share(dice(seed, x, z, salt)) - 0.5) * 9.) as i32;
     let (x, z) = (x + chance(4), z + chance(5));
     let low = [(0, 0), (5, 0), (-5, 0), (0, 5), (0, -5)]
