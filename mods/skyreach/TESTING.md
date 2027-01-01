@@ -909,7 +909,9 @@ concrete, quartz and snow by the shore. At time 12500 look at them with the
 sun behind you. Above the water they are cream-coloured and the reflection
 should be too, only darker, from the foot to the top of each column. With
 ray tracing the same holds for what stands above the edge of the screen.
-Lift columns of glowstone two blocks off the water in front of a wall. Each
+Watch the lower ends of the reflections for ten seconds while the waves
+pass, from 16 blocks away and 1.7 above the water. No loose stripe may
+appear past the end of a column. Lift columns of glowstone two blocks off the water in front of a wall. Each
 reflection should begin with the lower edge of its column, without upright
 lines above it.
 

@@ -581,7 +581,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
             // A crest that leans towards the eye lifts the mirrored ray. One that leans aside turns it only as much as the
             // view points down, so far away the picture is drawn out upwards and not torn sideways.
             let lean = vec2<f32>(dot(leans, vec2<f32>(ahead.y, -ahead.x)) * view.y, dot(leans, ahead)) * 2.4 / (20.0 + distance);
-            let seen = textureSampleLevel(reflection, reflection_sampler, screen + lean, 0.0);
+            // The game mirrors the world in level water. On a crest the ray starts higher and passes over the top of a post
+            // that this picture still shows, as a loose stripe past the end of its reflection. Look up by as much. The
+            // height counts for things about 12 blocks behind the wave. Of those further away nobody could tell.
+            let raised = (height - frame.water_plane) * frame.projection[1].y / (distance + 12.0);
+            let seen = textureSampleLevel(reflection, reflection_sampler, screen + lean + vec2<f32>(0.0, raised), 0.0);
             // The game draws this picture itself. Land at the end of its fog is a flat shape in vanilla's fog colour,
             // orange at dawn and dusk. Leave our own sky there: it is what the land fades into above the water.
             let fog = sqrt(frame.fog_color);
