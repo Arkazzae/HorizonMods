@@ -9,6 +9,7 @@ mod crystal;
 mod echo;
 mod flora;
 mod garden;
+mod gravity;
 mod grey;
 mod ground;
 mod halls;
@@ -54,6 +55,7 @@ impl Hooks for Deepwild {
         companions::register(r, cx, ID);
         flora::register(r);
         garden::register(r);
+        gravity::register(r);
         halls::register(r);
         crystal::register(r);
         freeze::crevasse::register(r);
@@ -84,6 +86,7 @@ impl Hooks for Deepwild {
         if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID, scolopendra::ID].contains(&&*e.kind)
             || warrens::bug(&e.kind)
             || oasis::fauna::is_own(&e.kind)
+            || gravity::fauna::is_own(&e.kind)
         {
             Flow::Cancel
         } else {
@@ -91,6 +94,8 @@ impl Hooks for Deepwild {
         }
     }
     fn entity_join_level(&self, h: &mut dyn ServerHost, e: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        gravity::field::joined(e.entity);
+        gravity::fauna::join(e.entity, e.kind);
         lurker::join(e.entity, e.kind);
         snatcher::join(e.entity, e.kind);
         snail::join(e.entity, e.kind);
@@ -102,6 +107,7 @@ impl Hooks for Deepwild {
         if scolopendra::join(h, e) { Flow::Continue } else { Flow::Cancel }
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
+        gravity::fauna::leave(e.entity);
         lurker::leave(e.entity);
         snatcher::leave(e.entity);
         snail::leave(e.entity);
@@ -121,6 +127,7 @@ impl Hooks for Deepwild {
         Flow::Continue
     }
     fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
+        gravity::fauna::drops(h, e);
         lurker::drops(h, e);
         snatcher::drops(h, e);
         snail::drops(h, e);
@@ -155,6 +162,7 @@ impl Hooks for Deepwild {
             .or_else(|| warrens::interact(h, e))
             .or_else(|| sloth::interact(h, e))
             .or_else(|| oasis::fauna::interact(h, e))
+            .or_else(|| gravity::fauna::interact(h, e))
     }
     fn add_pack_finders(&self, _: HostSide<'_>, e: &mut AddPackFindersEvent<'_>) {
         halls::solid::offer(e.packs);
@@ -184,11 +192,13 @@ impl Hooks for Deepwild {
         _: &RegistrationContext,
         e: &mut RegisterParticleProvidersEvent<'_>,
     ) {
+        gravity::dust::providers(e.providers);
         springs::providers(e.providers);
         halls::spores::providers(e.providers);
         warrens::providers(e.providers)
     }
     fn block_animate_tick(&self, host: &mut dyn ClientHost, e: &mut BlockAnimateTickEvent<'_>) {
+        gravity::dust::animate(host, e);
         springs::animate(host, e);
         halls::spores::animate(host, e);
         grey::animate(e);
@@ -197,7 +207,13 @@ impl Hooks for Deepwild {
     fn client_particle_added(&self, _: &dyn LoopContext, e: &mut ClientParticleAddedEvent<'_>) -> Flow {
         warrens::hold(e)
     }
+    fn render_living_post(&self, host: &dyn ClientHost, e: &mut RenderLivingPostEvent<'_>) {
+        gravity::fauna::shardling::carried(host, e)
+    }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        gravity::ceiling::client_tick(host);
+        gravity::dust::client_tick(host);
+        gravity::legs::client_tick(host);
         warrens::release(host);
         mob_models::client_tick(host);
         snatcher::swallow::client_tick(host);
@@ -208,7 +224,26 @@ impl Hooks for Deepwild {
         companions::tick(host, ID)
     }
     fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
+        gravity::ceiling::steer(e);
+        gravity::flight::steer(host, e);
         warrens::steer(host, e)
+    }
+    fn player_turn(&self, _: &dyn ClientHost, e: &mut PlayerTurnEvent) -> Flow {
+        gravity::ceiling::look(e);
+        Flow::Continue
+    }
+    fn local_player_moved(&self, host: &mut dyn ClientHost, e: &mut LocalPlayerMovedEvent) {
+        gravity::ceiling::moved(host, e.player);
+        gravity::flight::moved(host, e.player)
+    }
+    fn camera_roll(&self, _: &dyn ClientHost, e: &mut CameraRollEvent) {
+        gravity::ceiling::roll(e)
+    }
+    fn set_player_pose(&self, h: &dyn ClientHost, e: &mut SetPlayerPoseEvent<'_>) {
+        gravity::ceiling::pose(h, e)
+    }
+    fn entity_size(&self, host: &dyn Host, e: &mut EntitySizeEvent<'_>) {
+        gravity::ceiling::size(host, e)
     }
     fn render_fog(&self, host: &dyn ClientHost, e: &mut RenderFogEvent<'_>) {
         warrens::murk(host, e)
@@ -259,10 +294,14 @@ impl Hooks for Deepwild {
         halls::mold::broken(h, e);
         freeze::crevasse::whale::broken(h, e);
         warrens::broke(h, e);
+        gravity::fauna::broke(h, e);
     }
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(h) = side {
             claims::tick(h, e.level);
+            gravity::fauna::tick(h, e.level);
+            gravity::field::tick(h, e.level);
+            gravity::wood::tick(h, e.level);
             oasis::tick(h, e.level);
             lurker::tick(h, e.level);
             snatcher::tick(h, e.level);
@@ -277,6 +316,7 @@ impl Hooks for Deepwild {
     }
     fn player_tick_post(&self, side: HostSide<'_>, e: &mut PlayerTickPostEvent) {
         if let HostSide::Server(h) = side {
+            gravity::ceiling::mark(h, e.player);
             flora::nearby(h, e.player);
             meals::tick(h, e.player);
             springs::bathe(h, e.player);
@@ -307,13 +347,26 @@ impl Hooks for Deepwild {
         if oasis::fauna::floats(e.kind, &e.source.damage_type) {
             return Flow::Cancel;
         }
-        if springs::soft_landing(e) || sloth::unharmed(e) || scolopendra::unharmed(e) {
+        let soft = gravity::fauna::unharmed(e) || gravity::field::soft(e) || springs::soft_landing(e);
+        if soft || sloth::unharmed(e) || scolopendra::unharmed(e) {
             return Flow::Cancel;
         }
         meals::damage(e);
         snail::damage(e);
         pill_bug::damage(e);
+        gravity::fauna::damage(e);
         warrens::damage(e);
+        Flow::Continue
+    }
+    fn mob_effect_added(&self, h: &mut dyn ServerHost, e: &mut MobEffectAddedEvent) {
+        gravity::field::float(h, e)
+    }
+    fn mob_effect_expired(&self, h: &dyn Host, e: &mut MobEffectExpiredEvent) -> Flow {
+        gravity::field::land(h, e.entity, e.effect);
+        Flow::Continue
+    }
+    fn mob_effect_remove(&self, h: &mut dyn ServerHost, e: &mut MobEffectRemoveEvent) -> Flow {
+        gravity::field::land(h, e.entity, e.effect);
         Flow::Continue
     }
     fn attack_entity(&self, h: &mut dyn ServerHost, e: &mut AttackEntityEvent<'_>) -> Flow {
@@ -352,6 +405,8 @@ impl Hooks for Deepwild {
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         claims::clear();
+        gravity::field::clear();
+        gravity::fauna::clear();
         halls::clear();
         oasis::clear();
         springs::clear();

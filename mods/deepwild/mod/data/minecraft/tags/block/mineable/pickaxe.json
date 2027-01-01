@@ -62,6 +62,20 @@
     "deepwild:honey_druse",
     "deepwild:pointed_honey_crystal",
     "deepwild:black_druse",
-    "deepwild:pointed_black_crystal"
+    "deepwild:pointed_black_crystal",
+    "deepwild:noctite",
+    "deepwild:dusty_noctite",
+    "deepwild:deepslate_noctite",
+    "deepwild:loftite_ore",
+    "deepwild:deepslate_loftite_ore",
+    "deepwild:loftite_block",
+    "deepwild:gravity_lift",
+    "deepwild:ring_heart",
+    "deepwild:noctite_planks",
+    "deepwild:noctite_log",
+    "deepwild:umbrite",
+    "deepwild:broken_umbrite",
+    "deepwild:hollow_umbrite",
+    "deepwild:dusty_umbrite"
   ]
 }

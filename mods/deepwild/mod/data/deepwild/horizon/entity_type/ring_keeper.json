@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:zombie",
+  "width": 1.6,
+  "height": 1.5,
+  "attributes": {
+    "minecraft:max_health": 80,
+    "minecraft:movement_speed": 0.2,
+    "minecraft:follow_range": 32,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:armor": 8,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.ring_keeper.hurt",
+    "death": "deepwild:entity.ring_keeper.death",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": false
+}

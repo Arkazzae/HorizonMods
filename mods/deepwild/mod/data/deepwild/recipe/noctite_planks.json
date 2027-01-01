@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "deepwild:noctite_log"
+  ],
+  "result": {
+    "id": "deepwild:noctite_planks",
+    "count": 4
+  }
+}

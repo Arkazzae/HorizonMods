@@ -29,6 +29,8 @@ mod moss_snail;
 #[rustfmt::skip]
 mod pill_bug;
 #[rustfmt::skip]
+mod ring_keeper;
+#[rustfmt::skip]
 mod sandgrouse;
 #[rustfmt::skip]
 mod scolopendra_head;
@@ -37,12 +39,16 @@ mod scolopendra_ring;
 #[rustfmt::skip]
 mod scolopendra_tail;
 #[rustfmt::skip]
+mod shardling;
+#[rustfmt::skip]
+mod tardigrade;
+#[rustfmt::skip]
 mod vine_snatcher;
 #[rustfmt::skip]
 mod vine_snatcher_ground;
 /// It is no mob: a block of a Glacier Crevasse draws it.
 pub use frozen_whale::FROZEN_WHALE;
-pub static MODELS: [&Model; 16] = [
+pub static MODELS: [&Model; 19] = [
     &icicle_lurker::ICICLE_LURKER,
     &antlion::ANTLION,
     &capling::CAPLING,
@@ -51,7 +57,10 @@ pub static MODELS: [&Model; 16] = [
     &lacewing::LACEWING,
     &moss_snail::MOSS_SNAIL,
     &pill_bug::PILL_BUG,
+    &ring_keeper::RING_KEEPER,
     &sandgrouse::SANDGROUSE,
+    &shardling::SHARDLING,
+    &tardigrade::TARDIGRADE,
     &vine_snatcher::VINE_SNATCHER,
     &brood_larva::BROOD_LARVA,
     &brood_spitter::BROOD_SPITTER,
@@ -106,8 +115,11 @@ fn every_model_has_its_files() {
 
 #[test]
 fn mobs_have_the_clips_they_ask_for() {
-    let needs: [(&str, &[&str]); 16] = [
+    let needs: [(&str, &[&str]); 19] = [
         (crate::capling::ID, &["idle", "walk", "hide", "dance", "sneeze"]),
+        (crate::gravity::fauna::keeper::ID, &["idle", "leap", "strike", "broken", "mend", "die"]),
+        (crate::gravity::fauna::shardling::ID, &["idle", "walk", "dig"]),
+        (crate::gravity::fauna::tardigrade::ID, &["swim", "idle", "curl", "uncurl"]),
         (crate::pill_bug::ID, &["idle", "walk", "graze", "curl", "roll", "uncurl"]),
         (crate::oasis::SANDGROUSE, &["idle", "walk", "drink", "soak", "fly", "glide"]),
         (crate::oasis::JERBOA, &["idle", "walk", "dig", "sleep"]),

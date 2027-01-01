@@ -10,6 +10,7 @@ as the Deep Dark, with lakes of acid and a mother asleep among her eggs. In
 **Crystal Caves**, giant crystals cross burst geodes, and black ones take the
 colours out of everything near them. A **Hidden Oasis** lies deep under
 the desert, where glass made by lightning brings down the light of the day.
+In **Gravity Caves**, on the bedrock, things fall down, then nowhere, then up.
 Install Deepwild on the **host and all players**. It works on its own. Explore
 new terrain to see the changes.
 
@@ -449,6 +450,62 @@ on its back have the colour of what it ate.
 The shards also go into the Geode Cookie of
 [Food & Festivities](../foodandfestivities). It lets you see ores through
 walls for ten seconds, up to 12 blocks away.
+
+## Gravity Caves
+
+A hall right above the bedrock, with a broken Ring of foreign rock in the
+middle. Something in there bends the way things fall. Halls generate in new
+chunks under stretches of the Overworld where no other cave of Deepwild is
+near. With cheats enabled, use `/locate structure deepwild:gravity_caves`.
+
+### The tide
+
+| Time | What happens |
+| --- | --- |
+| 2 minutes | Light gravity. You jump 2.6 blocks high. |
+| 30 seconds | Nothing falls. |
+| 2 minutes | Everything falls up, and you walk on the ceiling. |
+| 30 seconds | Nothing falls. |
+
+It goes for players, mobs, items, arrows and minecarts. The dust in the air
+and the silver threads show which way things fall now. Falls do no harm here.
+
+While nothing falls, jump next to a wall to push yourself off in the direction
+you look. The movement keys nudge you and sneaking brakes.
+
+### Blocks and items
+
+| Thing | What it does |
+| --- | --- |
+| Loftite | Comes from the pale ore. It falls up, everywhere, so catch it before it is gone. |
+| Ring Heart | Floats in the middle of the Ring. Redstone sets the gravity within 12 blocks: none at power 8, and up from 9. |
+| Gravity Lift | Carries whatever is above it up to 24 blocks, or lowers it with redstone. Sneak to come down. |
+| Weightless Potion | An awkward potion and Loftite. Nothing pulls at you for 45 seconds. |
+
+Wood that stays in the caves turns to rock in three steps while you are
+around. Every step is a building block of its own. A mine of somebody who
+came before drifts through the hall in pieces, with a chest in one of them.
+
+### Ring Keeper
+
+Splinters of foreign rock on eight legs, held together by gravity. It walks on
+floors, walls and ceilings, and it has no recorded steps: each foot looks for a
+hold of its own. Come too close, or break a piece of the Ring, and it leaps at
+you. At half health it falls apart. It can't hurt you until it has put itself
+together again. Each Ring has one, and nobody replaces it.
+
+### Tardigrade
+
+It rows through the air and minds its own business. Hit it and it rolls up into
+a ball that hardly anything hurts. Put it on a lead and float behind it: it
+swims to where you look and pulls you along.
+
+### Shardling
+
+A lump of the same rock that woke up. It pulls Loftite out of the ore without
+breaking it. Give it Loftite until it follows you. Then it carries two stacks
+for you, in the circle of pebbles around it. Give it something with a full
+hand and take it back with an empty one. What it digs out it brings to you.
 
 ## Hidden Oasis
 

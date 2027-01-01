@@ -1,0 +1,14 @@
+{
+  "textures": [
+    "deepwild:dust_up_0",
+    "deepwild:dust_up_1",
+    "deepwild:dust_up_2"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 160,
+    "size": [
+      0.1,
+      0.16
+    ]
+  }
+}

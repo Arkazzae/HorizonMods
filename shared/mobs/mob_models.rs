@@ -152,6 +152,10 @@ pub trait Limbs: Send {
 /// What [`Limbs`] know about the picture that is being drawn.
 #[allow(dead_code)]
 pub struct Frame<'a> {
+    /// The mob, where it is in the world, and how far its model is turned.
+    pub id: u32,
+    pub place: Option<[f64; 3]>,
+    pub yaw: f32,
     pub clip: &'a str,
     /// Ticks since the clip began, on a clock of the mob's own, and since the last frame.
     pub age: f32,
@@ -531,6 +535,9 @@ impl EntityRenderer for MobRenderer {
             let place = draw.entity_transform().map(|tr| tr.position_at(entity.partial));
             let eyes = prey.and_then(|id| stage.eyes.get(&id)).zip(place);
             let frame = Frame {
+                id: entity.id,
+                place,
+                yaw,
                 clip: model.clips[part.clip].name,
                 age: match part.time {
                     Time::Since(tick) => (ticks - tick as f64).max(0.) as f32,

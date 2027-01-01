@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "ULU",
+    "URU",
+    "UUU"
+  ],
+  "key": {
+    "U": "deepwild:umbrite",
+    "L": "deepwild:loftite_block",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "deepwild:gravity_lift"
+  }
+}

@@ -33,6 +33,9 @@ done
 node mods/deepwild/design/crystal-caves/blocks.mjs
 node mods/deepwild/design/crystal-caves/geodes/export.mjs
 node mods/deepwild/design/hidden-oasis/export.mjs
+for part in blocks spider tardigrade shardling export; do
+  node "mods/deepwild/design/gravity-caves/$part.mjs"
+done
 cd mods/deepwild/mod
 cargo +1.99.1 horizon-mod build
 file=target/horizon-mod/deepwild.hmod

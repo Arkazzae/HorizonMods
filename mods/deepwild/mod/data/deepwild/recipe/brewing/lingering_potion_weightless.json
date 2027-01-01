@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:brewing",
+  "input": {
+    "item": "minecraft:lingering_potion",
+    "potion_contents": {
+      "potions": "minecraft:awkward"
+    }
+  },
+  "output": {
+    "id": "minecraft:lingering_potion",
+    "components": {
+      "minecraft:potion_contents": {
+        "custom_color": 8758210,
+        "custom_name": "weightlessness",
+        "custom_effects": [
+          {
+            "id": "deepwild:weightless",
+            "duration": 900
+          }
+        ]
+      }
+    }
+  },
+  "reagent": {
+    "item": "deepwild:loftite"
+  }
+}

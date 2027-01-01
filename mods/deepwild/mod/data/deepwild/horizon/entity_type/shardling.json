@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.8,
+  "height": 0.9,
+  "attributes": {
+    "minecraft:max_health": 20,
+    "minecraft:movement_speed": 0.2,
+    "minecraft:follow_range": 32,
+    "minecraft:knockback_resistance": 0.5,
+    "minecraft:armor": 8,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.shardling.hurt",
+    "death": "deepwild:entity.shardling.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.4,
+  "allowed_in_peaceful": true
+}

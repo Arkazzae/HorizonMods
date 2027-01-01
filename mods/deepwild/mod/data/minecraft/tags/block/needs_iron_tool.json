@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "deepwild:loftite_ore",
+    "deepwild:deepslate_loftite_ore",
+    "deepwild:loftite_block",
+    "deepwild:gravity_lift"
+  ]
+}

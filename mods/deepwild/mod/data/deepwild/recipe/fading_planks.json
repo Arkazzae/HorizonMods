@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "group": "planks",
+  "ingredients": [
+    "deepwild:fading_log"
+  ],
+  "result": {
+    "id": "deepwild:fading_planks",
+    "count": 4
+  }
+}

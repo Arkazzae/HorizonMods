@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "deepwild:loftite_block"
+  ],
+  "result": {
+    "id": "deepwild:loftite",
+    "count": 9
+  }
+}

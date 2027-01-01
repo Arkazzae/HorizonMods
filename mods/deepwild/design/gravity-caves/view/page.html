@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jaskinie grawitacyjne: koncept</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;background:#0e0e13;overflow:hidden}
+body{display:flex;flex-direction:column;color:#e4e1d8;font:16px/1.45 system-ui,sans-serif}
+.view{position:relative;flex:1;min-height:0;overflow:hidden}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.label{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font-size:14px;line-height:1;padding:5px 8px;background:#121218d9}
+.wait{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.panel{background:#1c1c24;border-top:2px solid #6b6b7a;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center}
+.about{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:72px}
+.about p{margin:0;flex:1 1 420px;max-width:85ch}
+[hidden]{display:none!important}
+button{flex:none;font:600 14px/1 system-ui,sans-serif;color:#e4e1d8;background:#33333f;border:0;border-bottom:2px solid #0c0c11;padding:0 14px;height:42px;cursor:pointer}
+button:hover{background:#42424f}
+button[aria-pressed=true]{background:#cbc3b2;color:#1a191f;border-color:#7d7669}
+.pull button[data-way=down][aria-pressed=true]{background:#c98a68;border-color:#7a4632}
+.pull button[data-way=up][aria-pressed=true]{background:#9dbad2;border-color:#587089}
+.acts button{background:#50505d}
+.acts button:hover{background:#62626f}
+.dial{display:flex;gap:12px;align-items:center;font-weight:600;font-size:14px}
+.dial input{width:220px;height:42px;accent-color:#c98a68}
+.dial output{min-width:150px}
+button:focus-visible,input:focus-visible{outline:2px solid #f6f0df;outline-offset:1px}
+.pad{position:absolute;left:12px;right:12px;bottom:12px;display:none;justify-content:space-between;pointer-events:none}
+.pad button{pointer-events:auto;height:56px;min-width:84px;background:#33333fd9;touch-action:none;user-select:none}
+@media (pointer:coarse){.pad{display:flex}}
+</style>
+<div class="view"><canvas id="c" role="img" aria-label="Koncept jaskiń grawitacyjnych z pająkiem, ryjcem i niesporczakiem. Przeciągnij, żeby obrócić widok, użyj kółka lub dwóch palców, żeby zbliżyć."></canvas><div class="pad" hidden><button type="button" data-key="KeyW">Idź</button><button type="button" data-key="Space">Skocz</button></div><div class="wait">Buduję jaskinię…</div></div>
+<noscript>Ten podgląd potrzebuje JavaScriptu.</noscript>
+<script>addEventListener('unhandledrejection', (e) => (document.querySelector('.wait').textContent = 'Podgląd nie działa w tej przeglądarce: ' + e.reason.message));</script>
+<script>const DATA = /*DATA*/null;</script>
+<script>/*ENGINE*/</script>
+<script>/*MAIN*/</script>
+</html>

@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "deepwild:gravity_caves",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 27340981,
+    "spacing": 34,
+    "separation": 20,
+    "exclusion_zone": {
+      "other_set": "deepwild:brood_warrens",
+      "chunk_count": 10
+    }
+  }
+}

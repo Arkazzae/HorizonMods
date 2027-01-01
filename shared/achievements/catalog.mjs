@@ -159,7 +159,7 @@ export const mods = [
           place: on('location', {
             player: is({
               'minecraft:location': {
-                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'hidden_oasis', 'hot_springs', 'mushroom_halls'].map((x) => `deepwild:${x}`)],
+                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'gravity_caves', 'hidden_oasis', 'hot_springs', 'mushroom_halls'].map((x) => `deepwild:${x}`)],
               },
             }),
           }),
@@ -174,6 +174,16 @@ export const mods = [
       a('bath', 'enter', 'task', 'deepwild:hot_water_bottle', ['Jeszcze pięć minut', 'Five More Minutes'], ['Wygrzej się w gorącym źródle', 'Soak in a hot spring until you are warm']),
       a('geyser', 'bath', 'task', 'deepwild:geyser', ['Winda parowa', 'Steam Lift'], ['Daj się wyrzucić gejzerowi', 'Let a geyser throw you into the air']),
       a('snatcher', 'geyser', 'goal', 'deepwild:snatcher_fruit', ['Łapy przy sobie', 'Hands Off'], ['Zdobądź owoc Pnączaka', 'Get your hands on a Vine Snatcher’s fruit'], { when: holds('deepwild:snatcher_fruit') }),
+      a('gravity', 'enter', 'task', 'deepwild:umbrite', ['Gdzie jest dół?', 'Which Way Is Down?'], ['Wejdź do Jaskini grawitacyjnej', 'Enter a Gravity Cave'], {
+        when: { place: on('location', { player: is({ 'minecraft:location': { biomes: ['deepwild:gravity_caves'] } }) }) },
+      }),
+      a('ceiling', 'gravity', 'task', 'deepwild:silver_threads', ['Głową w dół', 'The Floor Is Up'], ['Stań na suficie, gdy wszystko spada w górę', 'Stand on the ceiling while everything falls up']),
+      a('loftite', 'ceiling', 'task', 'deepwild:loftite', ['Łap, bo ucieknie', 'Catch It If You Can'], ['Złap Loftyt, zanim odleci', 'Catch some Loftite before it rises away'], { when: holds('deepwild:loftite') }),
+      a('pet_rock', 'loftite', 'task', 'deepwild:shardling_spawn_egg', ['Kamień domowy', 'Pet Rock'], ['Oswój Okrucha Loftytem', 'Win over a Shardling with Loftite']),
+      a('tug', 'ceiling', 'goal', 'minecraft:lead', ['Holownik', 'Space Tug'], ['Daj się pociągnąć Niesporczakowi przez powietrze', 'Let a Tardigrade on a lead pull you through the air']),
+      a('keeper', 'loftite', 'challenge', 'deepwild:ring_keeper_spawn_egg', ['W drobny mak', 'Broken for Good'], ['Pokonaj Strażnika Pierścienia', 'Defeat a Ring Keeper'], {
+        when: { kill: on('player_killed_entity', { entity: is({ 'minecraft:entity_type': 'deepwild:ring_keeper' }) }) },
+      }),
     ],
   },
   {

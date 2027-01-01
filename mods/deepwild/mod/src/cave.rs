@@ -91,6 +91,10 @@ pub trait Cave: Sized + Send + Sync + 'static {
     fn fittings() -> Vec<&'static str> {
         Vec::new()
     }
+    /// What was built here before the cave and gives way to it.
+    fn clears(_old: &str) -> bool {
+        false
+    }
     /// A last look at a place that has the right biome.
     fn fits(_: &mut dyn GenerationContext, _: Place) -> bool {
         true
@@ -249,7 +253,7 @@ impl<C: Cave> StructurePiece for Piece<C> {
                     }
                     let (old, kept) = *olds.entry((tile, state)).or_insert_with(|| {
                         let name = context.metadata().name(state.block()).unwrap_or_default();
-                        (old(context, state), C::keeps(tile, name))
+                        (if C::clears(name) { Old::Heap } else { old(context, state) }, C::keeps(tile, name))
                     });
                     let stays = match old {
                         Old::Built => true,
