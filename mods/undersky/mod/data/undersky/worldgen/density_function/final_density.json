@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:range_choice",
+  "input": "minecraft:y",
+  "min_inclusive": -64,
+  "max_exclusive": 320,
+  "when_in_range": "minecraft:overworld/final_density",
+  "when_out_of_range": {
+    "type": "minecraft:range_choice",
+    "input": "minecraft:y",
+    "min_inclusive": -512,
+    "max_exclusive": -64,
+    "when_in_range": 1.0,
+    "when_out_of_range": -1.0
+  }
+}

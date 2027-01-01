@@ -1,6 +1,6 @@
 # HorizonMods
 
-Twenty native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
+Twenty-one native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-28-a397cae`**.
 
@@ -150,6 +150,11 @@ Physical snow, fog, blizzards, wetness and cold<br>
 </tr>
 </table>
 
+### [Undersky](mods/undersky) · World generation preview
+
+Choose **Undersky** in Create World for a 1,024-block Overworld with sea
+level at Y 63 and bedrock at Y −512. Build it with `tools/undersky pack`.
+
 ## Build from source
 
 Run commands in Bash from the repository root. Start with rustup and install
@@ -162,7 +167,7 @@ cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --r
 
 | Additional requirement | Where you need it |
 | --- | --- |
-| Node.js 24+ | All mods except Breakfall, Essentials, Pulse, Sightline and Skyreach |
+| Node.js 24+ | All mods except Breakfall, Essentials, Pulse, Sightline, Skyreach and Undersky |
 | Python 3.9+ | Better Perspective and its resource packs, Deepwild, Trailbound, Wardrobe, Furniture & Decor model archives, Angler model exports and selected Pulse tools |
 | Python 3.11+ and rsync | Skyreach. Its [shader tests](mods/skyreach#build-on-linux) also require `horizon-shader`. |
 | pkg-config and ALSA development headers | Voxtrail on Linux |
