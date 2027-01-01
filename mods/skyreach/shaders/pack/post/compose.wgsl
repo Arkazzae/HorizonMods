@@ -49,7 +49,12 @@ fn post(input: PostInput) -> vec4<f32> {
         if nooks && input.depth > 0.0 {
             // What the sun or a lamp shines on straight needs little of it, and what fog hides needs none.
             let bright = luma(color) * climate[C_AMBIENT].w;
-            let share = (1.0 - 0.65 * smoothstep(0.35, 1.1, bright)) * (1.0 - fog_amount(length(view_position(input.uv, input.depth)), climate[C_FOG].w));
+            let away = length(view_position(input.uv, input.depth));
+            var seen_there = 1.0 - fog_amount(away, climate[C_FOG].w);
+            // Water shines by itself before the bed fades in it, see fogged.wgsl. With more shade than the bed has left, the
+            // edges of its blocks would stand in the open water like rows of bars.
+            if frame.eye_in == 1u { seen_there = exp(-away * (climate[C_WATER_LOSS].g * 0.72 + 0.036)); }
+            let share = (1.0 - 0.65 * smoothstep(0.35, 1.1, bright)) * seen_there;
             // Daylight already carries vertex shade and the local roof coverage.
             let contact = share * (1.0 - 0.30 * climate[C_EASED].w);
             // Shade in snow and wood is blue or brown, never grey: the darker, the richer.

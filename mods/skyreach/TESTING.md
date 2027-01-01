@@ -868,7 +868,10 @@ without a band of diagonal stripes below the distant surface. Then swim
 forwards for a few seconds. The shafts should be straight and soft and
 stay in their place in the lake while you pass them. Smoky curtains that
 change shape with every move mean the march takes too few samples. Look
-up as well. The bed should mirror in the surface as one soft picture
+across a reef over deep water too. No dark columns with straight edges
+should hang below the corals, and the steps of a bed that has faded from
+view should not stand in the water as rows of upright bars. Look up as
+well. The bed should mirror in the surface as one soft picture
 without loose dots or contour lines.
 
 For the surface itself, fly 100 blocks above a lake at time 380 and 350
