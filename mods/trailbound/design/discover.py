@@ -7,9 +7,9 @@ DATA = Path(__file__).resolve().parents[1] / 'mod/data/trailbound'
 
 def discovery(recipe, ingredients):
     # Each family starts with its defining ingredient (wool, leather, calcite,
-    # etc.). A stick is too generic to announce a recipe.
+    # etc.). A stick or an arrow is too generic to announce a recipe.
     key = ingredients[0]
-    if key == 'minecraft:stick':
+    if key in ('minecraft:stick', 'minecraft:arrow'):
         key = ingredients[1]
     return {
         'criteria': {
@@ -33,7 +33,7 @@ def build():
     for path in (DATA / 'recipe').glob('*.json'):
         source = json.loads(path.read_text())
         recipe = 'trailbound:' + path.stem
-        unlock = discovery(recipe, source['ingredients'])
+        unlock = discovery(recipe, source.get('ingredients') or [*source['key'].values()])
         (out / path.name).write_text(json.dumps(unlock) + '\n')
 
     # Discover both families in survival without ever possessing the product.

@@ -1,7 +1,7 @@
 use super::*;
 
-pub(super) fn icon(block: &str) -> &str {
-    match block.strip_prefix("trailbound:trail_sign_") {
+pub(super) fn icon(sign: &Waypoint) -> &str {
+    match sign.picture.as_deref() {
         Some("mine") => "minecraft:iron_pickaxe",
         Some("village") => "minecraft:bell",
         Some("harbour") => "minecraft:oak_boat",
@@ -13,17 +13,13 @@ pub(super) fn icon(block: &str) -> &str {
         Some("glacier") => "minecraft:ice",
         Some("well") => "minecraft:water_bucket",
         Some("cave") => "minecraft:torch",
-        _ => block,
+        _ => &sign.block,
     }
 }
 
 pub(super) fn default_name(h: &dyn ClientHost, sign: &Waypoint) -> String {
-    let key = format!("block.{}", sign.block.replace(':', "."));
-    let title = h.translate(&key).unwrap_or_else(|| sign.block.clone());
-    title
-        .split_once(" • ")
-        .map_or(title.as_str(), |(_, name)| name)
-        .to_owned()
+    h.translate(&sign.title())
+        .unwrap_or_else(|| sign.block.clone())
 }
 
 pub(super) struct Signs<'a> {
@@ -67,7 +63,7 @@ impl Signs<'_> {
             if !confirm {
                 button(d, badge, Text::literal(""), Click::Icon(index), true);
             }
-            let item = sign.icon.as_deref().unwrap_or_else(|| icon(&sign.block));
+            let item = sign.icon.as_deref().unwrap_or_else(|| icon(sign));
             if let Ok(id) = Identifier::parse(item)
                 && let Some(key) = h.item_key(&id)
             {

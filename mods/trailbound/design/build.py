@@ -14,12 +14,16 @@ PACKS = dict(caver_backpack='lantern', sailcloth_sack='white_wool',
              stove_backpack='furnace', diver_pack='nautilus_shell',
              traveler_backpack='diamond')
 BEDS = dict(travel_sleeping_bag='blue_wool', fur_sleeping_bag='leather', crew_quilt='yellow_wool')
-SIGNS = dict(village='wheat', mine='iron_ingot', harbour='oak_boat', pines='spruce_sapling',
-             lake='lily_pad', observatory='spyglass', house='dark_oak_log', wreck='oak_planks',
-             glacier='ice', well='bucket', cave='cobblestone')
+# One signpost shows any of these, in the order of the picker (PICTURES in boards.rs).
+PICTURES = ['blank', 'village', 'house', 'mine', 'cave', 'well', 'harbour', 'wreck', 'lake',
+            'pines', 'glacier', 'observatory']
 CHALK = ['white', 'red', 'yellow', 'green', 'blue', 'glow']
 CHALK_USES = 32
-TRAIL = ['red', 'blue', 'green', 'yellow', 'black']
+# One trail marker takes any dye (DYES in boards.rs).
+DYES = ['white', 'light_gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green',
+        'cyan', 'light_blue', 'blue', 'purple', 'magenta', 'pink']
+# A block with a look for each value of a property: the first one is its own model.
+LOOKS = dict(trail_sign=('picture', 'picture', PICTURES), trail_marker=('color', 'band', DYES))
 FACING = ['south', 'west', 'north', 'east']
 
 
@@ -57,7 +61,21 @@ def variants(name):
     if name == 'milestone':
         return {f'distance={i},facing={face}': rotation(name if i == 1 else f'{name}_distance_{i}', turns)
                 for i in range(1, 10) for turns, face in enumerate(FACING)}
+    if name in LOOKS:
+        key, _, values = LOOKS[name]
+        return {','.join(sorted([f'{key}={value}', f'facing={face}'])):
+                rotation(name if value == values[0] else f'{name}_{value}', turns)
+                for value in values for turns, face in enumerate(FACING)}
     return {f'facing={face}': rotation(name, turns) for turns, face in enumerate(FACING)}
+
+
+def looks():
+    for name, (_, slot, values) in LOOKS.items():
+        for value in values[1:]:
+            textures = {slot: T+f'block/{name}_{value}'}
+            if name == 'trail_marker':
+                textures['particle'] = textures[slot]
+            save(ASSETS, f'models/block/{name}_{value}', {'parent': T+'block/'+name, 'textures': textures})
 
 
 def content():
@@ -66,21 +84,30 @@ def content():
         if path.is_dir():
             rmtree(path)
     pack_texture()
+    looks()
     entries = []
     recipes = set()
     # A template's tags do not carry over, so each block names the tool that breaks it.
     tools = {'axe': [], 'pickaxe': []}
 
-    def add(name, ingredients, block=None, count=1, tip=None):
+    def add(name, ingredients, block=None, count=1, tip=None, row=False):
         assert name not in entries
         entries.append(name)
         ingredients = [item if ':' in item else MC + item for item in ingredients.split()]
-        assert 1 <= len(ingredients) <= 9 and tuple(sorted(ingredients)) not in recipes
-        recipes.add(tuple(sorted(ingredients)))
-        save(DATA, 'recipe/'+name, {'type': MC+'crafting_shapeless', 'category': 'equipment',
-             'ingredients': ingredients, 'result': {'id': T+name, 'count': count}})
+        # Side by side, the order matters as well.
+        recipe = tuple(ingredients if row else sorted(ingredients))
+        assert 1 <= len(ingredients) <= (3 if row else 9) and recipe not in recipes
+        recipes.add(recipe)
+        shape = {'type': MC+'crafting_shaped', 'pattern': ['ABC'[:len(ingredients)]],
+                 'key': dict(zip('ABC', ingredients))} if row else {
+                 'type': MC+'crafting_shapeless', 'ingredients': ingredients}
+        save(DATA, 'recipe/'+name, {**shape, 'category': 'equipment', 'result': {'id': T+name, 'count': count}})
         if block:
             info = placed(name) if name in PACKS else json.loads((ROOT / 'design/blocks' / (block+'.json')).read_text())
+            if name in LOOKS:
+                key, _, values = LOOKS[name]
+                info['state_properties'] = {key: {'type': 'enum', 'values': values}}
+                info['default_state'] = {key: values[0]}
             save(ASSETS, 'blockstates/'+name, {'variants': variants(name)})
             pool = {'rolls': 1, 'entries': [{'type': MC+'item', 'name': T+name}]}
             if name in BEDS:
@@ -127,15 +154,14 @@ def content():
     for color in CHALK:
         extra = '' if color == 'white' else ' glow_ink_sac' if color == 'glow' else ' '+color+'_dye'
         add(color+'_chalk', 'calcite paper'+extra, tip='chalk')
-    for destination, material in SIGNS.items():
-        add('trail_sign_'+destination, 'spruce_sign stick '+material, 'trail_sign')
-    for name, material in [('mine_sign','arrow'), ('mine_sign_left','flint')]:
-        add(name, 'spruce_sign '+material, name)
-    for color in TRAIL:
-        add(color+'_trail_marker', 'spruce_log white_wool '+color+'_dye', 'trail_marker', 4)
+    add('trail_sign', 'spruce_sign stick', 'trail_sign', tip='picture')
+    # The arrow lies on the side it points to. The game also takes a row in reverse,
+    # so arrow_recipe in boards.rs picks between the two.
+    add('mine_sign_left', 'arrow spruce_sign', 'mine_sign_left', row=True)
+    add('mine_sign', 'spruce_sign arrow', 'mine_sign', row=True)
+    add('trail_marker', 'spruce_log white_wool', 'trail_marker', 4, tip='dye')
     add('trail_pole', 'stick stick stick yellow_dye', 'trail_pole', 4)
     add('milestone', 'stone stone black_dye', 'milestone', tip='stone')
-    add('binnacle', 'compass spruce_planks gold_ingot', 'binnacle')
     add('return_crystal', 'amethyst_shard amethyst_shard ender_pearl gold_ingot', tip='crystal')
     add('meeting_crystal', 'amethyst_shard amethyst_shard ender_pearl ender_pearl prismarine_crystals',
         tip='meeting')
@@ -163,7 +189,7 @@ def unique(pairs):
 
 
 def verify(entries):
-    assert len(entries) == 39
+    assert len(entries) == 24
     assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
     assert all('lantern' not in key for key in entries)
     for color in CHALK:
@@ -177,7 +203,7 @@ def verify(entries):
     assert any(v.get('id') == T+'bond' for v in table['values'])
     mineable = {tool: json.loads((DATA.parent/f'minecraft/tags/block/mineable/{tool}.json').read_text())['values']
                 for tool in ('axe', 'pickaxe')}
-    assert mineable['pickaxe'] == [T+'milestone'] and len(mineable['axe']) == 20
+    assert mineable['pickaxe'] == [T+'milestone'] and len(mineable['axe']) == 5
     for path in (DATA/'horizon/block').glob('*.json'):
         # Without a matching tool such a block would drop nothing at all.
         if json.loads(path.read_text())['properties'].get('requires_tool'):
@@ -189,7 +215,7 @@ def verify(entries):
         assert bond['description']['translate'] in lang
         assert '%s' in lang['message.trailbound.meeting_wait']
         assert '%s' not in lang['message.trailbound.meeting_pending']
-        for tip in ('chalk','sleep','stone','pack','crystal','meeting','meeting_panel','return_list'):
+        for tip in ('chalk','sleep','stone','picture','dye','pack','crystal','meeting','meeting_panel','return_list'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint', 'visits', 'visits_hint', 'visits_empty', 'visits_wait',
                     'visit_request', 'visit_allowed', 'visit_accept', 'visit_deny', 'visit_revoke',
@@ -197,7 +223,8 @@ def verify(entries):
                     'target_current', 'target_selected', 'target_available', 'target_select',
                     'return_title', 'return_hint', 'return_empty', 'return_save',
                     'sign_remove', 'sign_cancel', 'sign_dimension', 'sign_icon', 'sign_icon_default',
-                    'rename_title', 'rename_hint', 'rename_save'):
+                    'rename_title', 'rename_hint', 'rename_save', 'picture_title', 'picture_hint', 'picture_drawn',
+                    *('picture.'+picture for picture in PICTURES)):
             assert 'gui.trailbound.'+key in lang
         for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'stroke', 'soft', 'smooth', 'grain', 'grid', 'hints'):
             assert 'setting.trailbound.'+key in lang
@@ -222,7 +249,7 @@ def verify(entries):
     assert len(variants('milestone'))==36
     for path in (ASSETS/'models').rglob('*.json'):
         data = json.loads(path.read_text())
-        for image in data['textures'].values():
+        for image in data.get('textures', {}).values():
             if image.startswith(T):
                 assert (ASSETS/'textures'/(image[len(T):]+'.png')).is_file(), image
         for box in data.get('elements', []):
@@ -230,17 +257,21 @@ def verify(entries):
                 assert face['texture'][1:] in data['textures'], path
     # A sign and the entire painted surface must stay in the same block.
     board = json.loads((ROOT/'design/blocks/trail_sign.json').read_text())
-    for name in SIGNS:
-        path = ASSETS/'models/block'/('trail_sign_'+name+'.json')
-        boxes = json.loads(path.read_text())['elements']
-        assert boxes[1]['from'] == [0,5.25,10] and boxes[1]['to'] == [12,12.75,12], name
-        for box in boxes:
-            assert all(0 <= a < b <= 16 for a,b in zip(box['from'], box['to'])), name
-        expected = [[n / 16 for n in e['from'] + e['to']] for e in boxes[1:]]
-        for facing in FACING:
-            actual = board['shapes']['values'][facing][1:]
-            assert actual == expected, (name, facing)
-            expected = [[1-f,b,a,1-c,e,d] for a,b,c,d,e,f in expected]
+    boxes = json.loads((ASSETS/'models/block/trail_sign.json').read_text())['elements']
+    assert boxes[1]['from'] == [0,5.25,10] and boxes[1]['to'] == [12,12.75,12]
+    for box in boxes:
+        assert all(0 <= a < b <= 16 for a,b in zip(box['from'], box['to']))
+    expected = [[n / 16 for n in e['from'] + e['to']] for e in boxes[1:]]
+    for facing in FACING:
+        assert board['shapes']['values'][facing][1:] == expected, facing
+        expected = [[1-f,b,a,1-c,e,d] for a,b,c,d,e,f in expected]
+    for name, (key, slot, values) in LOOKS.items():
+        states = variants(name)
+        assert len(states) == 4 * len(values)
+        for variant in states.values():
+            assert (ASSETS/'models'/(variant['model'][len(T):]+'.json')).is_file(), variant
+        base = json.loads((ASSETS/f'models/block/{name}.json').read_text())
+        assert base['textures'][slot] == T+f'block/{name}_{values[0]}'
     print(f'Trailbound: verified {len(entries)} recipes and catalog entries')
 
 

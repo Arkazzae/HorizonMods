@@ -2,6 +2,7 @@
 pub mod activation;
 mod book;
 use crate::achievements::{earn, step};
+use crate::boards::{PICTURES, SIGNPOST};
 use crate::landing::{is_air, landing_offset};
 use crate::server_activity::{CRYSTAL as CHARGING, fallen, mark};
 use crate::{Deed, Pos, distance, lock, ours, queue, say, sound};
@@ -69,8 +70,10 @@ impl ItemPart for Crystal {
 }
 
 pub fn sign(id: &str) -> bool {
-    id.starts_with("trailbound:trail_sign_")
-        || matches!(id, "trailbound:mine_sign" | "trailbound:mine_sign_left")
+    matches!(
+        id,
+        SIGNPOST | "trailbound:mine_sign" | "trailbound:mine_sign_left"
+    )
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PayloadCodec)]
@@ -79,6 +82,8 @@ pub struct Waypoint {
     pub icon: Option<String>,
     pub dimension: String,
     pub block: String,
+    // What a signpost showed when it was saved. A blank one and an arrow have none.
+    pub picture: Option<String>,
     x: i32,
     y: i32,
     z: i32,
@@ -91,6 +96,7 @@ impl Waypoint {
             icon: None,
             dimension,
             block,
+            picture: None,
             x,
             y,
             z,
@@ -113,6 +119,19 @@ impl Waypoint {
         "minecraft:amethyst_shard",
         "minecraft:quartz",
     ];
+    fn showing(mut self, picture: Option<&str>) -> Self {
+        self.picture = picture
+            .filter(|name| PICTURES[1..].contains(name))
+            .map(str::to_owned);
+        self
+    }
+    /// The translation key of the name that a sign has until the player writes another.
+    pub fn title(&self) -> String {
+        match &self.picture {
+            Some(picture) => format!("gui.trailbound.picture.{picture}"),
+            None => format!("block.{}", self.block.replace(':', ".")),
+        }
+    }
     fn valid_icon(id: &str) -> bool {
         Self::ICONS.contains(&id)
     }
@@ -135,6 +154,9 @@ impl Waypoint {
             ("y".into(), Tag::Int(y)),
             ("z".into(), Tag::Int(z)),
         ]);
+        if let Some(picture) = &self.picture {
+            data.insert("picture".into(), Tag::String(picture.as_str().into()));
+        }
         if let Some(name) = &self.label {
             data.insert("label".into(), Tag::String(name.as_str().into()));
         }
@@ -160,7 +182,8 @@ impl Waypoint {
         if !sign(&block) || pos.iter().any(|v| v.unsigned_abs() >= 30_000_000) {
             return None;
         }
-        let mut sign = Self::new(text("dimension")?, block, pos);
+        let mut sign =
+            Self::new(text("dimension")?, block, pos).showing(text("picture").as_deref());
         sign.label = text("label").as_deref().and_then(Self::clean_label);
         sign.icon = text("icon").filter(|id| Self::valid_icon(id));
         Some(sign)
@@ -169,7 +192,7 @@ impl Waypoint {
         if let Some(label) = &self.label {
             return Text::literal(label);
         }
-        Text::translate(format!("block.{}", self.block.replace(':', ".")), vec![])
+        Text::translate(self.title(), vec![])
     }
     fn coordinates(&self) -> Text {
         let [x, y, z] = self.pos();
@@ -304,7 +327,8 @@ pub fn activate(
         {
             return;
         }
-        let target = Waypoint::new(h.dimension().into(), id, pos);
+        let picture = l.block_property(h, pos, "picture");
+        let target = Waypoint::new(h.dimension().into(), id, pos).showing(picture.as_deref());
         let mut book = Book::read(h, &item);
         let saved = book.save(target);
         let feedback = vec![saved.name(), saved.coordinates()];
@@ -742,12 +766,14 @@ mod tests {
     }
     #[test]
     fn crystal_round_trips_signed_coordinates_and_sign_kind() {
-        for block in [
-            "trailbound:trail_sign_mine",
-            "trailbound:mine_sign",
-            "trailbound:mine_sign_left",
+        for (block, picture) in [
+            (SIGNPOST, None),
+            (SIGNPOST, Some("mine")),
+            ("trailbound:mine_sign", None),
+            ("trailbound:mine_sign_left", None),
         ] {
             let at = Waypoint {
+                picture: picture.map(str::to_owned),
                 label: None,
                 icon: None,
                 dimension: "minecraft:overworld".into(),
@@ -760,15 +786,26 @@ mod tests {
         }
     }
     #[test]
+    fn a_saved_sign_is_named_after_its_picture() {
+        let post = |picture| {
+            Waypoint::new("minecraft:overworld".into(), SIGNPOST.into(), [0; 3]).showing(picture)
+        };
+        assert_eq!(post(Some("mine")).title(), "gui.trailbound.picture.mine");
+        for plain in [None, Some("blank"), Some("nonsense")] {
+            assert_eq!(post(plain).title(), "block.trailbound.trail_sign");
+        }
+    }
+    #[test]
     fn malformed_waypoints_cannot_start_a_return() {
         let mut at = Waypoint {
+            picture: None,
             label: None,
             icon: None,
             dimension: "minecraft:overworld".into(),
             x: i32::MIN,
             y: 90,
             z: 4,
-            block: "trailbound:trail_sign_lake".into(),
+            block: SIGNPOST.into(),
         };
         assert!(Waypoint::decode(&at.encode()).is_none());
         at.x = 0;

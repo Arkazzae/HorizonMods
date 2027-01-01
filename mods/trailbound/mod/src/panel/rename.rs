@@ -57,7 +57,7 @@ impl Rename {
         d.blur_behind();
         d.fill([0., 0., sw, sh], 0x8308060b);
         frame(d, [x, y, WIDTH, height]);
-        let default_icon = signs::icon(&self.sign.block);
+        let default_icon = signs::icon(&self.sign);
         if let Ok(id) = Identifier::parse(self.icon.as_deref().unwrap_or(default_icon))
             && let Some(item) = h.item_key(&id)
         {

@@ -3,6 +3,7 @@ mod achievements;
 pub mod back_slot;
 mod bag;
 mod beds;
+mod boards;
 mod chalk;
 mod controls;
 mod crystal;
@@ -15,6 +16,7 @@ mod stroke;
 mod symbols;
 
 mod panel;
+mod picker;
 use mod_api::*;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 const MOD_ID: &str = "trailbound";
@@ -44,10 +46,10 @@ fn sound(host: &mut dyn ServerHost, l: LevelRef, at: [f64; 3], id: &str) {
     l.play_sound(host, id, at, SoundSource::Players, 0.8, 1.);
 }
 
-// These two models extend into the next block. Check both placement orders,
+// This model extends into the next block. Check both placement orders,
 // including the secondary blocks of beds, doors and tall plants.
 fn needs_headroom(id: &str) -> bool {
-    matches!(id, "trailbound:trail_pole" | "trailbound:binnacle")
+    id == "trailbound:trail_pole"
 }
 fn obstructed(host: &dyn ServerHost, event: &EntityPlaceEvent) -> bool {
     let Some(level) = event.placer.and_then(|e| e.level(host)) else {
@@ -91,6 +93,8 @@ enum Deed {
     CrystalChoice(panel::Decision),
     Mark(Hand, Pos, Pos),
     Save(chalk::Page),
+    Picture(Pos, u8),
+    Dye(Hand, Pos),
 }
 // Host inventory writes must run after the game's own item use finishes.
 static ACTIONS: Mutex<Vec<(u128, Deed)>> = Mutex::new(Vec::new());
@@ -192,6 +196,8 @@ impl Hooks for Trailbound {
         chalk::register(r);
         crystal::register(r);
         panel::register(r);
+        picker::register(r);
+        boards::register(r);
         for setting in editor::settings() {
             let _ = r.register_setting(setting);
         }
@@ -284,6 +290,8 @@ impl Hooks for Trailbound {
                 Deed::Crystal(hand, pos) => crystal::activate(h, l, p, hand, pos),
                 Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),
                 Deed::Save(page) => chalk::save(h, l, p, page),
+                Deed::Picture(pos, picture) => boards::show(h, l, p, pos, picture),
+                Deed::Dye(hand, pos) => boards::dye_marker(h, l, p, hand, pos),
             }
         }
         for &player in &players {
@@ -293,6 +301,9 @@ impl Hooks for Trailbound {
         beds::tick(h, l, &players);
 
         crystal::tick(h, l, &players);
+    }
+    fn crafting_recipe_choice(&self, _: &dyn LoopContext, e: &mut CraftingRecipeChoiceEvent<'_>) {
+        boards::arrow_recipe(e);
     }
     fn chunk_load(&self, _: &mut dyn ServerHost, e: &mut ChunkLoadEvent<'_>) {
         if !e.new {
@@ -381,11 +392,13 @@ impl Hooks for Trailbound {
         chalk::client(h);
         editor::tick(h);
         panel::tick(h);
+        picker::tick(h);
     }
     fn client_level_load(&self, _: &mut dyn ClientHost, _: &mut ClientLevelLoadEvent<'_>) {
         crystal::activation::reset();
         chalk::reset();
         panel::closed();
+        picker::closed();
         editor::closed()
     }
     fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
@@ -420,7 +433,10 @@ impl Hooks for Trailbound {
         chalk::draw(h, e);
     }
     fn screen_render_post(&self, h: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
-        if h.mod_screen() == Some(MOD_ID) && !panel::draw(h, e.draw, e.screen.mouse) {
+        if h.mod_screen() == Some(MOD_ID)
+            && !panel::draw(h, e.draw, e.screen.mouse)
+            && !picker::draw(h, e.draw, e.screen.mouse)
+        {
             editor::draw(h, e.draw, e.screen.mouse)
         }
     }
@@ -456,7 +472,9 @@ impl Hooks for Trailbound {
         if h.mod_screen() != Some(MOD_ID) {
             return Flow::Continue;
         }
-        if !panel::press(h, e.screen.mouse, e.button, e.modifiers) {
+        if !panel::press(h, e.screen.mouse, e.button, e.modifiers)
+            && !picker::press(e.screen.mouse, e.button)
+        {
             editor::press(e.screen.mouse, e.button);
         }
         Flow::Cancel
@@ -500,6 +518,7 @@ impl Hooks for Trailbound {
     }
     fn screen_closing(&self, _: &dyn ClientHost, _: &mut ScreenClosingEvent<'_>) {
         panel::closed();
+        picker::closed();
         editor::closed()
     }
 }

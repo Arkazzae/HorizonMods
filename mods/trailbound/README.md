@@ -1,7 +1,7 @@
 # ![Trailbound](../../docs/banners/trailbound.png)
 
 Leave directions at a fork, draw on the ceiling of a cave and set up camp
-with a temporary respawn point. Trailbound adds 39 craftable items for
+with a temporary respawn point. Trailbound adds 24 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
 Collect leather to discover packs in the crafting table's recipe book.
@@ -16,7 +16,7 @@ filter to see what else each recipe needs.
 
 Craft white chalk with calcite and paper. Include red, yellow, green or blue
 dye for colored chalk, or a glow ink sac for glow chalk. Aim at any solid
-face, including the ground and ceiling, or one of the 13 Trailbound signs.
+face, including the ground and ceiling, a Trailbound signpost or a wall arrow.
 
 | Control | Action |
 | --- | --- |
@@ -65,11 +65,20 @@ ceiling designs follow the direction you face when you draw them.
 
 ![A red warning on a mine wall and chalk arrows on the floor and ceiling pointing to the tracks](../../docs/trailbound-mine.webp)
 
-Combine a spruce sign, a stick and wheat to mark a village. Replace wheat
-with an iron ingot to mark a mine. Make four trail markers from a spruce
-log, white wool and red, blue, green, yellow or black dye. Use an empty
-hand on a milestone to change its number from one to nine. Leave one block
-of space above a trail pole or binnacle.
+### Signposts, arrows and markers
+
+| To make | Combine | Then |
+| --- | --- | --- |
+| Signpost | Spruce sign and stick | Right-click it with an empty hand and choose one of 11 pictures, such as a village, a mine or a harbour |
+| Left Arrow | Arrow, then a spruce sign to its right | Hang it on a wall |
+| Right Arrow | Spruce sign, then an arrow to its right | Hang it on a wall |
+| 4 Trail Markers | Spruce log and white wool | Right-click one with any of the 16 dyes to color its band |
+| Milestone | 2 stone and black dye | Right-click it with an empty hand to change its number from one to nine |
+| 4 Trail Poles | 3 sticks and yellow dye | Leave one block of space above each |
+
+You can change a picture or a color as often as you like. A picture is free.
+A color uses up one dye in Survival. Choosing a picture clears a chalk
+drawing from the signpost. A broken signpost or marker drops blank.
 
 ### Drawing together
 
@@ -83,7 +92,7 @@ players leave and the host restarts.
 ## Return Crystal
 
 Craft a Return Crystal with two amethyst shards, one Ender Pearl and a gold
-ingot. Right-click a Trailbound signpost or mine arrow to save it and make
+ingot. Right-click a Trailbound signpost or wall arrow to save it and make
 it your current destination. Each crystal keeps its own list. Clicking the
 same sign again selects it without adding a duplicate.
 

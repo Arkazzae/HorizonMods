@@ -450,7 +450,7 @@ impl Layout {
     }
 }
 
-fn frame(d: &mut dyn DrawContext, [x, y, w, h]: Rect) {
+pub fn frame(d: &mut dyn DrawContext, [x, y, w, h]: Rect) {
     d.fill([x + 2., y, w - 4., h], 0xff101010);
     d.fill([x, y + 2., w, h - 4.], 0xff101010);
     d.fill([x + 1., y + 2., w - 2., h - 4.], 0xff555555);
@@ -460,7 +460,7 @@ fn frame(d: &mut dyn DrawContext, [x, y, w, h]: Rect) {
     d.fill([x + 3., y + 3., w - 6., h - 6.], 0xffc6c6c6);
 }
 
-fn label(h: &dyn ClientHost, key: &str) -> String {
+pub fn label(h: &dyn ClientHost, key: &str) -> String {
     h.translate(&format!("gui.trailbound.{key}"))
         .unwrap_or_else(|| key.to_string())
 }
@@ -473,7 +473,7 @@ fn centered(d: &mut dyn DrawContext, text: &str, x: f32, y: f32, color: u32) {
     );
 }
 
-fn fit(d: &dyn DrawContext, text: &str, width: f32) -> String {
+pub fn fit(d: &dyn DrawContext, text: &str, width: f32) -> String {
     let mut name = text.to_owned();
     if d.text_width(&name) > width {
         while !name.is_empty() && d.text_width(&name) + d.text_width("…") > width {

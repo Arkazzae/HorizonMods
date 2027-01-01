@@ -129,12 +129,10 @@ impl Book {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::boards::SIGNPOST;
     fn mine(x: i32) -> Waypoint {
-        Waypoint::new(
-            "minecraft:overworld".into(),
-            "trailbound:trail_sign_mine".into(),
-            [x, 85, 34],
-        )
+        Waypoint::new("minecraft:overworld".into(), SIGNPOST.into(), [x, 85, 34])
+            .showing(Some("mine"))
     }
 
     fn edit(name: &str, icon: Option<&str>) -> SignChange {
@@ -221,7 +219,7 @@ mod tests {
         assert_eq!(Waypoint::decode(&old.encode()), Some(mine(1)));
         assert!(book.change(&mine(1), edit("Old", Some("minecraft:gold_ingot"))));
         let mut other = mine(1);
-        other.block = "trailbound:trail_sign_house".into();
+        other.block = "trailbound:mine_sign".into();
         assert_eq!(book.save(other.clone()), &other);
     }
 

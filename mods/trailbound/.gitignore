@@ -15,3 +15,7 @@
 /mod/assets/trailbound/models/item/diver_pack_model.json
 /mod/assets/trailbound/models/item/sailcloth_sack_model.json
 /mod/assets/trailbound/textures/item/packs.png
+
+# The looks of the signpost and the trail marker share one model each.
+/mod/assets/trailbound/models/block/trail_sign_*.json
+/mod/assets/trailbound/models/block/trail_marker_*.json

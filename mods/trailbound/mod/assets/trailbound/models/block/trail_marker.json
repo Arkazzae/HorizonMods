@@ -1,9 +1,9 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "trailbound:block/trail_marker_green",
+    "particle": "trailbound:block/trail_marker_white",
     "spruce_log_top": "minecraft:block/spruce_log_top",
-    "trail_marker_green": "trailbound:block/trail_marker_green"
+    "band": "trailbound:block/trail_marker_white"
   },
   "display": {
     "gui": {
@@ -110,6 +110,6 @@
     }
   },
   "elements": [
-    {"from": [5, 0, 5], "to": [11, 13, 11], "faces": {"up": {"uv": [5, 5, 11, 11], "texture": "#spruce_log_top"}, "down": {"uv": [5, 5, 11, 11], "texture": "#spruce_log_top", "cullface": "down"}, "south": {"uv": [5, 3, 11, 16], "texture": "#trail_marker_green"}, "north": {"uv": [5, 3, 11, 16], "texture": "#trail_marker_green"}, "west": {"uv": [5, 3, 11, 16], "texture": "#trail_marker_green"}, "east": {"uv": [5, 3, 11, 16], "texture": "#trail_marker_green"}}}
+    {"from": [5, 0, 5], "to": [11, 13, 11], "faces": {"up": {"uv": [5, 5, 11, 11], "texture": "#spruce_log_top"}, "down": {"uv": [5, 5, 11, 11], "texture": "#spruce_log_top", "cullface": "down"}, "south": {"uv": [5, 3, 11, 16], "texture": "#band"}, "north": {"uv": [5, 3, 11, 16], "texture": "#band"}, "west": {"uv": [5, 3, 11, 16], "texture": "#band"}, "east": {"uv": [5, 3, 11, 16], "texture": "#band"}}}
   ]
 }

@@ -497,6 +497,21 @@ fn existing(h: &mut dyn ServerHost, s: &Surface) -> Option<Page> {
         .find(|m| m.site == *s)
         .map(|m| m.page)
 }
+/// Whether a hand drawing covers what the sign at `pos` shows.
+pub fn drawn_on(h: &mut dyn ServerHost, pos: Pos) -> bool {
+    let holder = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
+    matches!(MARKS.get_existing(h, holder), Ok(Some(marks)) if marks.iter().any(|m| m.site.pos == pos))
+}
+/// Takes every drawing off the block at `pos`. False when it had none.
+pub fn wipe(h: &mut dyn ServerHost, pos: Pos) -> bool {
+    let holder = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
+    let Ok(Some(mut marks)) = MARKS.get_existing(h, holder) else {
+        return false;
+    };
+    let before = marks.len();
+    marks.retain(|m| m.site.pos != pos);
+    marks.len() != before && store(h, holder, marks)
+}
 fn store(h: &mut dyn ServerHost, holder: Holder, marks: Vec<Mark>) -> bool {
     if marks.is_empty() {
         MARKS.remove(h, holder).is_ok()
