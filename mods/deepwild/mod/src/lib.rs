@@ -309,6 +309,8 @@ impl Hooks for Deepwild {
     fn living_breathe(&self, h: &mut dyn ServerHost, e: &mut LivingBreatheEvent) {
         ocean::breathe(h, e)
     }
+    // After Hydroflow, whose rivers come first.
+    #[listener(priority = -100)]
     fn fluid_flow(&self, context: &dyn LoopContext, e: &mut FluidFlowEvent<'_>) {
         ocean::push(context.side(), e)
     }

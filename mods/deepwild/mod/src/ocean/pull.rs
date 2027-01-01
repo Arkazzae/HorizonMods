@@ -2,10 +2,9 @@
 //! push in the same way. Bubbles show where the water runs.
 use super::{
     chart::{CAVES, Chart},
-    net::WIDE,
-    noise::{Spot, ease},
+    noise::Spot,
     realm,
-    stream::{BROAD, Push, TURN, Tide, Waters, length, pack, pushes, tides, unpack},
+    stream::{CAVE, DRIFT, OPEN, Push, TURN, Tide, Waters, pack, pushes, tides, unpack},
 };
 use crate::place::Dice;
 use mod_api::*;
@@ -24,9 +23,8 @@ const CHUNKS: i32 = 4;
 const TOLD: f32 = 84.;
 /// Ticks between two looks at who needs to hear what.
 const LOOKS: i64 = 10;
-/// How much faster somebody becomes each tick for every block a second of the current. The water of the game slows
-/// swimmers down by a fifth each tick, and pushes a little by itself.
-const PULL: f64 = 0.0098;
+/// Water that is slower than this stands still.
+const STILL: f64 = 0.02;
 
 /// What the server knows, and what the player's game was told.
 static SERVER: Mutex<Option<Waters>> = Mutex::new(None);
@@ -90,7 +88,7 @@ pub fn reset() {
     RUNS[1].store(false, Relaxed);
 }
 
-/// Which way the water runs at a place of the overworld, in blocks a second. Belongs to the server.
+/// The current of a cave or of the sea at a place of the overworld, see `stream`. Belongs to the server.
 pub fn flow(at: [f64; 3]) -> Option<Spot> {
     lock(&SERVER).as_ref()?.flow(at)
 }
@@ -175,39 +173,27 @@ fn tell(h: &mut dyn ServerHost, who: PlayerRef, at: [f64; 3], now: i64) {
     }
 }
 
-/// Belongs to `fluid_flow`: what the water does to everything in it. A player is moved by [`moved`] as well.
+/// Belongs to `fluid_flow`: what the water does to swimmers and everything else in it. The engine adds this to their
+/// speed, so nothing else has to move them. It comes after the listener of Hydroflow: where one of its rivers or falling
+/// water already runs, the current of the cave adds nothing.
 pub fn push(side: LoopSide, e: &mut FluidFlowEvent<'_>) {
     let (waters, runs) = match side {
         LoopSide::Client => (&CLIENT, &RUNS[1]),
         _ => (&SERVER, &RUNS[0]),
     };
-    if !runs.load(Relaxed) || !e.fluid.contains("water") {
+    if !runs.load(Relaxed) || !e.fluid.ends_with("water") || e.flow.iter().any(|v| v.abs() > STILL) {
         return;
     }
     let at = [e.pos.x, e.pos.y, e.pos.z].map(|v| f64::from(v) + 0.5);
     if let Some(flow) = lock(waters).as_ref().and_then(|waters| waters.flow(at)) {
-        let strong = ease(length(flow) / 2.5) / length(flow);
-        (0..3).for_each(|i| e.flow[i] += f64::from(flow[i] * strong));
+        *e.flow = flow.map(f64::from);
     }
 }
-
-/// Where the player is, if the water can carry them.
-fn swims(h: &dyn ClientHost) -> Option<(EntityRef, LevelRef, [f64; 3])> {
-    let me = h.local_player()?;
-    let body = me.entity();
-    let level = body.level(h)?;
-    let here = level.dimension().id(h).is_some_and(|id| id == DIMENSION);
-    (here && RUNS[1].load(Relaxed) && me.is_spectator(h) == Some(false) && body.is_in_water(h) == Some(true)).then_some((body, level, body.position(h)?))
-}
-/// Belongs to `local_player_moved`.
-pub fn moved(h: &mut dyn ClientHost) {
-    let Some((body, _, [x, y, z])) = swims(h) else { return };
-    if h.local_is_flying() || body.is_passenger(h) != Some(false) {
-        return;
-    }
-    let Some(flow) = lock(&CLIENT).as_ref().and_then(|waters| waters.flow([x, y + 0.5, z])) else { return };
-    let Some(v) = body.velocity(h) else { return };
-    h.set_local_player_velocity(std::array::from_fn(|i| v[i] + f64::from(flow[i]) * PULL));
+/// How far the water at a place carries things in a tick, whoever makes it run.
+pub fn drift(h: &dyn Host, l: LevelRef, at: [f64; 3]) -> Option<[f64; 3]> {
+    let flow = l.fluid_flow(h, at.map(|v| v.floor() as i32))?;
+    let flow = [flow.x, flow.y, flow.z];
+    flow.iter().any(|v| v.abs() > STILL).then(|| flow.map(|v| v * f64::from(DRIFT)))
 }
 
 /// Belongs to `client_tick_post`.
@@ -233,12 +219,12 @@ pub fn client_tick(h: &mut dyn ClientHost) {
         let chunks = (-1..=1).flat_map(|a| (-1..=1).map(move |b| [x + a, z + b]));
         let all: Vec<&Push> = chunks.filter_map(|chunk| waters.runs.get(&chunk)).flatten().filter(near).collect();
         for _ in 0..(all.len() / 9).min(4) {
-            bubbles.push((*all[dice.roll(0, all.len() as i32 - 1) as usize], WIDE * 0.7, 1.));
+            bubbles.push((*all[dice.roll(0, all.len() as i32 - 1) as usize], CAVE[0] * 0.7, 1.));
         }
         for tide in waters.tides.iter().filter(|tide| tide.is_near(at, 26.)) {
             let line: Vec<&Push> = tide.line.iter().filter(near).collect();
             for _ in 0..line.len().div_ceil(5) {
-                bubbles.push((*line[dice.roll(0, line.len() as i32 - 1) as usize], BROAD * 0.75, tide.strength(now)));
+                bubbles.push((*line[dice.roll(0, line.len() as i32 - 1) as usize], OPEN[0], tide.strength(now)));
             }
         }
     }
@@ -249,8 +235,10 @@ pub fn client_tick(h: &mut dyn ClientHost) {
         }
         let at = std::array::from_fn(|i| f64::from(push.at[i]) + (dice.unit() - 0.5) * 2. * f64::from(wide));
         let block = at.map(|v: f64| v.floor() as i32);
-        if level.block(h, block) == h.block_key("minecraft:water") {
-            h.add_particle(&ParticleOptions::simple(*key), at, push.flow.map(|v| f64::from(v) / 20.));
+        if level.block(h, block) == h.block_key("minecraft:water")
+            && let Some(drift) = drift(h, level, at)
+        {
+            h.add_particle(&ParticleOptions::simple(*key), at, drift);
         }
     }
 }
@@ -263,4 +251,19 @@ impl ParticleProvider for Bubble {
         (0..3).for_each(|i| p.position[i] += p.velocity[i]);
         p.rgba[3] = ((part * 5.).min(1.) * ((1. - part) * 4.).min(1.) * 0.75) as f32;
     }
+}
+
+#[test]
+fn a_river_goes_before_the_current_of_a_cave() {
+    let line = vec![Push { at: [8.5, 40.5, 8.5], flow: [0., -1., 2.] }];
+    lock(&SERVER).get_or_insert_default().runs.insert([0, 0], line);
+    RUNS[0].store(true, Relaxed);
+    let pushed = |fluid: &str, mut flow: [f64; 3]| {
+        push(LoopSide::Server, &mut FluidFlowEvent { fluid, pos: BlockPos::new(8, 40, 8), flow: &mut flow });
+        flow
+    };
+    assert_eq!(pushed("minecraft:water", [0.; 3]), [0., -1., 2.]);
+    assert_eq!(pushed("minecraft:water", [-0.9, 0., -0.6]), [-0.9, 0., -0.6]);
+    assert_eq!(pushed("minecraft:lava", [0.; 3]), [0.; 3]);
+    clear();
 }

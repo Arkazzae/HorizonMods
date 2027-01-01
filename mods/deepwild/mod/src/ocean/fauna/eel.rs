@@ -135,7 +135,7 @@ impl Eel {
             }
             let spot = [pos[0] / 15., pos[1] / 11., pos[2] / 15. + now as f64 / 180.].map(|v| v as f32);
             let way = [e.id(), e.id() + 1, e.id() + 2].map(|salt| f64::from(swirl(salt, spot)) * 2.);
-            let against = pull::flow(pos).map(|flow| flow.map(|v| -f64::from(v) * 0.5)).unwrap_or_default();
+            let against = pull::drift(h, l, pos).map(|drift| drift.map(|v| v * -10.)).unwrap_or_default();
             let way = swim::add(way, against, 1.);
             let way = way.map(|v| v / swim::length(way).max(0.01));
             let free = swim::clear_way(h, l, pos, [way[0], way[1] * 0.5, way[2]], 2.4, e.id());

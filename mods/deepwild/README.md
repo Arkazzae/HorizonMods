@@ -690,10 +690,13 @@ With cheats enabled, use `/locate biome deepwild:underground_ocean`.
 | Y 20 to -30 | Nothing but darkness. **Pressure**: air runs out twice as fast. |
 | Below Y -30 | Silt, Black Smokers and something asleep. Air runs out three times as fast. |
 
-Currents run through the caves and carry you about four blocks in a second.
-Bubbles show where. Ribbon Weed leans the way the water runs, and branches
-without a current are the way back. In the open sea currents come and go by
-themselves within a minute or two. Look for pockets of air under the roof.
+Currents run through the caves and carry you two to three and a half blocks in
+a second, fastest in the middle. They run like the rivers of
+[Hydroflow](../hydroflow), and where a cave opens into one of those the river
+has the say. Bubbles show where the water runs. Ribbon Weed leans the way the
+water runs, and branches without a current are the way back. In the open sea
+currents come and go by themselves within a minute or two. Look for pockets of
+air under the roof.
 
 ### Plants and stone
 

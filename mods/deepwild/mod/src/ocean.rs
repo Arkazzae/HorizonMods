@@ -60,9 +60,8 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         pull::tick(h, l);
     }
 }
-/// The water moves the player.
+/// The whirl moves the player.
 pub fn moved(h: &mut dyn ClientHost) {
-    pull::moved(h);
     whirl::moved(h);
 }
 pub fn client_tick(h: &mut dyn ClientHost) {

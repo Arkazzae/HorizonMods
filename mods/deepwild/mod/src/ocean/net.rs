@@ -4,6 +4,7 @@
 use super::{
     chart::{REACH as WATERS, Sea, WATER},
     noise::{Spot, chance, ease, mix, swirl},
+    stream::{CAVE, FASTEST, HALF},
 };
 use crate::Pos;
 use std::collections::HashMap;
@@ -24,7 +25,7 @@ const LAYERS: [[f32; 2]; 6] = [[37., 30.], [41., 27.], [41., 27.], [25., 16.], [
 /// The squares of the map with one spring, and with one well.
 const SPRINGS: i32 = 84;
 const WELLS: i32 = 104;
-/// Water runs this far from the middle of a current.
+/// Half the width of a current.
 pub const WIDE: f32 = 4.2;
 /// Blocks between two places to breathe along a strong current.
 const BREATH: f32 = 34.;
@@ -402,7 +403,7 @@ impl Net {
             };
             let used: Vec<usize> = (0..line.len()).filter(|i| i % 2 == 0 || *i == line.len() - 1).collect();
             let mut points: Vec<Spot> = used.iter().map(|i| mild(*i)).collect();
-            let mut speed: Vec<f32> = used.iter().map(|i| (2.9 + 0.55 * f32::from(load.get(&line[*i]).copied().unwrap_or(1)).log2()).min(4.8)).collect();
+            let mut speed: Vec<f32> = used.iter().map(|i| (1.5 + 0.25 * f32::from(load.get(&line[*i]).copied().unwrap_or(1)).log2()).min(FASTEST)).collect();
             if more > 0 {
                 // It goes on a little into the sea.
                 let end = points[points.len() - 1];
@@ -418,7 +419,7 @@ impl Net {
         self.wells = wells.into_iter().map(|cell| self.block(cell)).collect();
         for (i, stream) in streams.iter().enumerate() {
             for (n, [x, _, z]) in stream.points.iter().enumerate() {
-                let reach = WIDE + 2.;
+                let reach = CAVE[0] + CAVE[1] + HALF;
                 let [a, b] = [x - reach, x + reach].map(|v| v.floor() as i32 >> 4);
                 let [c, d] = [z - reach, z + reach].map(|v| v.floor() as i32 >> 4);
                 for chunk in (a..=b).flat_map(|x| (c..=d).map(move |z| [x, z])) {
@@ -503,7 +504,7 @@ impl Net {
             ([at[0], at[2]].map(|v| v.floor() as i32 >> 4) == chunk).then(|| (at, way.map(|v| v / long)))
         })
     }
-    /// Every point of a current that is felt in a chunk, and how the water runs there, in blocks a second.
+    /// Every point of a current that is felt in a chunk, and how the water runs there, see `stream`.
     pub fn near(&self, chunk: [i32; 2]) -> impl Iterator<Item = (Spot, Spot)> + '_ {
         self.runs.get(&chunk).into_iter().flatten().map(|[i, n]| {
             let (stream, n) = (&self.streams[*i as usize], *n as usize);

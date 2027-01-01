@@ -146,7 +146,7 @@ fn think(h: &dyn ServerHost, l: LevelRef, e: EntityRef, fish: &mut Fish, now: i6
     let long = swim::length(way).max(0.01);
     way = way.map(|v| v / long);
     way[1] = way[1].clamp(-0.5, 0.5);
-    let flow = pull::flow([pos[0], pos[1] + 0.2, pos[2]]).map(|flow| flow.map(|v| f64::from(v) / 20.));
+    let flow = pull::drift(h, l, [pos[0], pos[1] + 0.2, pos[2]]);
     if let (true, Some(flow)) = (fish.glass && now >= fish.flees, flow) {
         // It hardly swims where the water does it all.
         fish.goal = swim::add(flow.map(|v| v * 0.8), way, 0.02);

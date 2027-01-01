@@ -3,9 +3,9 @@
 use super::{
     carve::{Old, SILT, World, dripping, old},
     chart::{BOTTOM, Chart, Sea, TOP, WATER},
-    net::{self, WIDE},
+    net,
     noise::{chance, noise},
-    stream::{Push, pushes, strongest},
+    stream::{CAVE, Push, pushes, strongest},
 };
 use crate::Pos;
 
@@ -221,7 +221,7 @@ fn kelp(field: &mut Field, sea: &Sea, [x, y, z]: Pos) {
 
 /// The way water runs over a block: nowhere, or to one of four sides, see `RIBBONS`.
 fn leaning(field: &Field, [x, y, z]: Pos) -> usize {
-    let flow = |up: f32| strongest(&field.runs, WIDE, [x as f32 + 0.5, y as f32 + up, z as f32 + 0.5]);
+    let flow = |up: f32| strongest(&field.runs, CAVE, [x as f32 + 0.5, y as f32 + up, z as f32 + 0.5]);
     match flow(0.5).or_else(|| flow(2.)) {
         None => 0,
         Some([a, _, b]) if a.abs() > b.abs() => if a > 0. { 4 } else { 2 },
@@ -269,7 +269,7 @@ fn bells(field: &mut Field, sea: &Sea) {
             continue;
         }
         let spot = (0..100).map(|n| [field.low[0] + 3 + n / 10, y, field.low[1] + 3 + n % 10]).filter(|at @ [x, y, z]| {
-            let still = || strongest(&field.runs, WIDE + 1.6, [*x as f32, *y as f32 - 1.5, *z as f32]).is_none();
+            let still = || strongest(&field.runs, CAVE, [*x as f32, *y as f32 - 1.5, *z as f32]).is_none();
             field.is_solid([*x, y + 1, *z]) && field.water(*at, -1, 4) == 4 && sea.inside(*x, *z) < -8. && !dripping(sea, *x, *z) && still()
         });
         let Some([x, _, z]) = spot.min_by(|p, q| chance(sea.seed ^ 61, *p).total_cmp(&chance(sea.seed ^ 61, *q))) else { continue };
