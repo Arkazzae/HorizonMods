@@ -1,4 +1,3 @@
-import {artPalette} from './vanilla-art.mjs';
 import {sculpt} from './everyday.mjs';
 
 export const sweets=[
@@ -8,20 +7,14 @@ export const sweets=[
   ['toffee_candy_drop','Toffi','c','e','syrup'],
   ['everlasting_candy','Cukierek bez końca','J','Q'],
 ];
-function food(id,name,part,style,seconds,art){
-  const rows=art.split('/'),width=Math.max(...rows.map(s=>s.length));
-  return {id,name,part,style,kind:style==='bottle'?'drink':'eat',seconds,
-    rows:rows.map(s=>s.padEnd(width,'.')),palette:artPalette};
+function food(id,name,part,style,seconds){
+  return {id,name,part,style,kind:style==='bottle'?'drink':'eat',seconds};
 }
 export const harvest=[
-  food('pineapple','Ananas','pineapple','snack',1.6,
-    '.....gL/..gl.gl.gl/..gLglgllg/...glGlGg/.gGgglGggl/...bbbbbb/..byayYayb/.bYYayYayyb/.boyyaayYob/.byyaYayyyb/.bayYayYayb/.byayYayYob/.booyyaayob/..boaoaoob/...bbbbbb'),
-  food('sunflower_seeds','Pestki słonecznika','seed','toss',.8,
-    '.......kk/...kk.kiUk/..kWUkkiuk/..kIukkuuk/..kuuk.kk/..kkk...kk/.kk....kiIk/kWik..kIuuk/kIuk.kIuuk/.kuk.kuuk/.kk..kk'),
-  food('cactus_juice','Sok z kaktusa','cactus_juice','bottle',1.6,
-    '...bbbb/...beeb/..iIIIIi/...uiiu/...i..i/..iI..ii/.iI....Ui/iIWLLLLLLu/iWLLLlllGu/iLLlllllGu/illllllGGu/.uGGGGGGu/..uuuuuu'),
-  ...sweets.map(([id,name,a,b])=>food(id,id==='everlasting_candy'?name:'Landrynka '+name.toLowerCase(),id,'candy',.8,
-    '..k..kkkk..k/kbkkkABWWkkkbk/kBAkABBWWBAkABk/.kBkABWABBAkBk/..kAABBAWBAAk/.kAkBAAWBAAkAk/kBAkBAWWAAAkABk/kbkkkBAAAkkkbk/..k..kkkk..k'.replaceAll('A',a).replaceAll('B',b))),
+  food('pineapple','Ananas','pineapple','snack',1.6),
+  food('sunflower_seeds','Pestki słonecznika','seed','toss',.8),
+  food('cactus_juice','Sok z kaktusa','cactus_juice','bottle',1.6),
+  ...sweets.map(([id,name])=>food(id,id==='everlasting_candy'?name:'Landrynka '+name.toLowerCase(),id,'candy',.8)),
 ];
 
 export const harvestShapes={

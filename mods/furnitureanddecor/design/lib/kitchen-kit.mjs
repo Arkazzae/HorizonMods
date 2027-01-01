@@ -11,8 +11,8 @@ export const stone=shades('626263 7b7b7c 8d8d8e 9b9b9b a8a8a8 b7b7b7 c9c9c8');
 export const cast=shades('232327 34343a 4a4a51 686870 8f8f98');
 export const glaze=shades('9c917f c3b8a3 ddd4c1 eee7d8 faf6ec');
 export const ink={
-  // Iron, brass, hollows, and dark oak for grips.
-  m:'#3f3f3f',n:'#686868',M:'#8f8f8f',a:'#8a5a16',y:'#cc8e27',Y:'#f5cc27',s:'#1f150a',S:'#2e2010',d:'#3a2411',D:'#53381a',
+  // Iron, copper, hollows, and dark oak for grips.
+  m:'#3f3f3f',n:'#686868',M:'#8f8f8f',a:'#8a452d',y:'#b0603f',Y:'#d07c55',s:'#1f150a',S:'#2e2010',d:'#3a2411',D:'#53381a',
   // Glass, ice and frost.
   g:'#a9cbd4',G:'#e4f3f5',h:'#86aeba',c:'#7ca5f4',C:'#92b9fe',e:'#c8dcff',f:'#c3d9ea',F:'#eef6fb',
   // Leaves, flowers and fruit, blue glaze.
@@ -47,6 +47,6 @@ export const panel=(x,y,z,picture,edge=plain(spruce,'76532'))=>{
   const face=picture();
   return block(x,y,z,face[0].length,face.length,1,edge,{south:picture,north:null});
 };
-export const iron=plain(cast,'43210'),brass=plain([ink.a,ink.y,ink.Y],'21100');
-export const knob=(x,y,z,w=1)=>block(x,y,z,w,1,1,brass,{north:null});
+export const iron=plain(cast,'43210'),copper=plain([ink.a,ink.y,ink.Y],'21100');
+export const knob=(x,y,z,w=1)=>block(x,y,z,w,1,1,copper,{north:null});
 export const linen=shades('f6f1e7 d8cdbd dc8d80 bd685d b3332a 861f1b');

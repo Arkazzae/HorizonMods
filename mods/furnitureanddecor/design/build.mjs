@@ -22,6 +22,8 @@ import {tabs,table,labels,time,advent} from './recipes.mjs';
 import {bodies,others,pieces} from './moving.mjs';
 import {tap} from './lib/kitchen-models.mjs';
 import {rust} from './lib/moving.mjs';
+import {pantry} from './pantry/pantry.mjs';
+import {buildPantry} from './pantry/build.mjs';
 
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
 const ns='furnitureanddecor';
@@ -112,7 +114,7 @@ write(data+'/tags/item/lies_diagonally.json',{replace:false,values:[...['swords'
 write(data+'/tags/item/leans_left.json',{replace:false,values:optional(
   ['abyssal','bamboo','cork','crimson','gilded','ice','netherite','pearl','phantom','reinforced','void','warped'].map(id=>'angler:'+id+'_rod'))});
 // The kitchen of Food & Festivities cooks from these. Any mod may add its own storage.
-write('data/c/tags/block/kitchen_storage.json',{replace:false,values:catalog.filter(item=>item.larder).map(({id})=>ns+':'+id)});
+write('data/c/tags/block/kitchen_storage.json',{replace:false,values:[...catalog.filter(item=>item.larder),...pantry].map(({id})=>ns+':'+id)});
 const toggle=[];
 const seats=[],containers=[],bells=[],papers=[];
 for(const item of catalog){
@@ -278,8 +280,16 @@ for(const item of catalog){
     pools:[{condition,rolls:1,entries:[{type:'minecraft:item',...kept,name:key}]}],
   });
 }
+const pantryCode=buildPantry({ns,assets,data,write,
+  skin:(id,pixels)=>writeFileSync(root+assets+'/textures/block/'+id+'.png',texturePng([pixels])),
+  text:(key,english,polish)=>{en[key]=english;pl[key]=polish;}});
+writeFileSync(root+'src/pantry_parts.rs',pantryCode);
+for(const {id,sounds} of pantry)if(sounds==='spruce_planks')mineable.axe.push(ns+':'+id);
+// The stores come after the last cupboard.
+const shown=catalog.map(({id})=>id);
+shown.splice(shown.indexOf('wall_cupboard')+1,0,...pantry.map(({id})=>id));
 for(const [tool,values] of Object.entries(mineable))write('data/minecraft/tags/block/mineable/'+tool+'.json',{replace:false,values});
-write(data+'/horizon/creative_tab/furniture.json',{title,icon:ns+':spruce_chair',items:catalog.map(item=>ns+':'+item.id)});
+write(data+'/horizon/creative_tab/furniture.json',{title,icon:ns+':spruce_chair',items:shown.map(id=>ns+':'+id)});
 for(const [id,[english,polish]] of Object.entries(messages)){
   en[ns+'.strand.'+id]=english;
   pl[ns+'.strand.'+id]=polish;
@@ -357,4 +367,4 @@ writeFileSync(root+'src/interactive.rs',
     return '    Exhibit { block: "'+e.id+'", state: "'+(key&&key+'='+value)+'", places: &['+placesOf(e).map(([pose,at,scale])=>
       'Place { pose: Pose::'+pascal(pose)+', at: '+point(at)+', scale: '+scale.toFixed(2)+' }').join(', ')+'] },';
   }).join('\n')+'\n];\n',{flag:'a'});
-console.log(catalog.length+' creative blocks, '+(toggle.length+2)+' switchable designs');
+console.log(shown.length+' creative blocks, '+(toggle.length+2)+' switchable designs');

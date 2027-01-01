@@ -4,10 +4,10 @@ import {block,clamp,cross,dark,drawing,dyed,flat,grid,hash,over,publish,sheet,su
 
 const upright=timber('w',{down:true}),post=timber('d',{down:true});
 const pair=(a,b,f)=>[a,b].flatMap(f);
-/** Brass and iron: bright above, dull below. */
+/** Copper and iron: bright above, dull below. */
 const metal=(key,light)=>(side,w,h)=>grid(w,h,(x,y)=>key+(side==='down'?0:side==='up'?light:clamp(light-(y>0?1:0)-(x===w-1&&w>1?1:0),0,light)));
-const brass=metal('b',3),iron=metal('i',3);
-const knob=(x,y,z)=>block(x,y,z,1,1,1,flat('b2'),{north:null,up:flat('b3'),down:flat('b0')});
+const copper=metal('h',3),brass=metal('b',3),iron=metal('i',3);
+const knob=(x,y,z)=>block(x,y,z,1,1,1,flat('h2'),{north:null,up:flat('h3'),down:flat('h0')});
 
 // ---------------------------------------------------------- the china cabinet
 /** A panel in a frame, as on the doors of the wardrobe. */
@@ -58,7 +58,7 @@ const coatRack=[
   block(0,6,0,16,5,1,wood),block(0,5,0,16,1,1.6,dark),
   block(0,12,0,16,1,8,wood,{north:null}),block(0,11,0,16,1,2,dark,{north:null}),
   ...pair(0,14,x=>[block(x,9,1,2,2,3,upright,{north:null}),block(x,11,2,2,1,5,upright,{up:null})]),
-  ...pair(4,11,x=>[block(x,8,1,1,1,3,brass,{north:null}),block(x,9,3,1,1,1,brass,{down:null})]),
+  ...pair(4,11,x=>[block(x,8,1,1,1,3,copper,{north:null}),block(x,9,3,1,1,1,copper,{down:null})]),
 ];
 const weaponRack=[
   ...pair(1,8,y=>[block(1,y,0,14,6,1,wood)]),
@@ -67,23 +67,23 @@ const weaponRack=[
 ];
 const displayStand=[
   block(1,0,3,14,2,10,dark),block(2,2,4,12,1,8,wood,{down:null}),
-  block(5,.4,13,6,1.2,.4,brass,{north:null}),
+  block(5,.4,13,6,1.2,.4,copper,{north:null}),
   ...pair(3,11,x=>[
     block(x,3,7,2,5,2,upright,{down:null,up:null}),block(x,8,5,2,1,6,dark),
     block(x,9,5,2,3,1,dark,{down:null}),block(x,9,10,2,1,1,dark,{down:null}),
   ]),
 ];
-// A shield of dark oak with a lighter field and a brass plate for the name.
+// A shield of dark oak with a lighter field and a copper plate for the name.
 const field=(side,w,h)=>{
   const base=wood(side,w,h);
   return side==='south'?grid(w,h,(x,y)=>y===0||x===0?'d7':y===h-1||x===w-1?'w6':base[y][x]):base;
 };
-/** The brass plate for the name of the trophy. */
+/** The copper plate for the name of the trophy. */
 export const nameplate={at:[8,3,1.6],size:[10,2]};
 const trophyBoard=[
   block(1,3,0,14,10,1,dark),block(3,13,0,10,2,1,dark,{down:null}),block(3,1,0,10,2,1,dark,{up:null}),
   block(3,5,1,10,8,1,field,{north:null}),
-  block(8-nameplate.size[0]/2,2,1,...nameplate.size,.6,(side,w,h)=>grid(w,h,(x,y)=>side!=='south'?'b1':x===0||x===w-1?'b1':y===0?'b3':'b2'),{north:null}),
+  block(8-nameplate.size[0]/2,2,1,...nameplate.size,.6,(side,w,h)=>grid(w,h,(x,y)=>side!=='south'?'h1':x===0||x===w-1?'h1':y===0?'h3':'h2'),{north:null}),
 ];
 
 // --------------------------------------------------------------- the flower box
@@ -103,21 +103,21 @@ function flowerBox(y,z,hung){
 const cream=wool.cream;
 const shade=(side,w,h)=>grid(w,h,(x,y)=>{
   if(side==='down')return cream[2];
-  if(side==='up')return 'b'+(x===0||y===0||x===w-1||y===h-1?2:1);
-  if(y===h-1)return 'b1';
+  if(side==='up')return x===0||y===0||x===w-1||y===h-1?'d6':cream[5];
+  if(y===h-1)return 'd5';
   if(y===h-2)return x%3===1?'k4':'r2';
   if(y===h-3)return x%3===1?'r3':'r2';
   return cream[clamp(6-(x===0||x===w-1?2:0)-(y===0?0:hash(x,y,w)<.25?1:0),3,6)];
 });
 /** The shade of the small lamps with its lower edge at `y`. */
 const lampshade=(y,glow)=>[
-  block(3,y,3,10,5,10,shade,{},glow),block(4,y+5,4,8,2,8,(side,w,h)=>grid(w,h,(x,j)=>side==='up'?'b'+(x===0||j===0||x===w-1||j===h-1?2:1):cream[j===0?6:5]),{down:null},glow),
-  block(7,y+7,7,2,1,2,brass,{down:null}),
+  block(3,y,3,10,5,10,shade,{},glow),block(4,y+5,4,8,2,8,(side,w,h)=>grid(w,h,(x,j)=>side==='up'?cream[x===0||j===0||x===w-1||j===h-1?6:4]:cream[j===0?6:5]),{down:null},glow),
+  block(7,y+7,7,2,1,2,copper,{down:null}),
 ];
 const tableLamp=lit=>{
   const glow=lit?{light_emission:12}:{};
   return [
-    block(5,0,5,6,1,6,dark),block(6,1,6,4,1,4,brass,{down:null}),block(7,2,7,2,4,2,upright,{up:null,down:null}),
+    block(5,0,5,6,1,6,dark),block(6,1,6,4,1,4,copper,{down:null}),block(7,2,7,2,4,2,upright,{up:null,down:null}),
     ...lampshade(6,glow),
   ];
 };

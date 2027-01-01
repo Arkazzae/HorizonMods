@@ -43,18 +43,6 @@ function coordinates([x, , z, X, Y, Z, m], side, defaultUV) {
   return [u, v, u + w, v + h].map((n) => Number(n.toFixed(4)));
 }
 
-function icon({rows, palette}) {
-  const pixels = Array(256).fill(null),
-    top = (16 - rows.length) >> 1,
-    left = (16 - rows[0].length) >> 1;
-  rows.forEach((row, y) =>
-    [...row].forEach((c, x) => {
-      if (c !== '.') pixels[(y + top) * 16 + x + left] = palette[c];
-    }),
-  );
-  return texturePng([pixels]);
-}
-
 function texture(material) {
   const pixels = polarTiles[material] ?? swatch(material);
   if (pixels) return texturePng([pixels]);
@@ -67,7 +55,6 @@ export function polarAssets() {
   for (const [id, model] of Object.entries(models)) {
     const item = polarItems[id],
       boxes = item.parts.flat();
-    files.set('textures/item/icon/' + id + '.png', icon(item));
     model.parent = 'minecraft:block/block';
     const bowl = {rotation: [24, 18, -6], translation: [-1.6, 5.5, 0], scale: [0.48, 0.48, 0.48]};
     model.display = {

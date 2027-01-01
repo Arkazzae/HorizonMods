@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,vanillaStart} from './catalog.mjs';
 import {stations,gathering,stationFor} from './recipes.mjs';
-import {blocks,tiles,palmLayout} from './blocks.mjs';
+import {blocks,tiles as plants,palmLayout} from './blocks.mjs';
+import {dishes,stove,table,tiles as stationTiles} from './stations.mjs';
+
+const tiles={...plants,...stationTiles};
 
 test('each kitchen result leads to one existing food animation',()=>{
   const results=stations.flatMap(s=>s.recipes);
@@ -30,12 +33,13 @@ test('palm placement uses distinct cells and known blocks',()=>{
   }
   assert.equal(cells.size,palmLayout.length);
 });
-test('kitchen blocks fit a single cell without overlapping parts',()=>{
-  for(const id of ['table','oven','hotplate','stove','wooden_plate','table_dumpling','barrel_cactus']){
-    const {elements}=blocks[id];
-    for(const [i,part] of elements.entries()){
-      assert.ok([...part.from,...part.to].every(v=>v>=0&&v<=16));
-      for(const other of elements.slice(i+1)){
+test('kitchen blocks stand in a single cell without overlapping parts',()=>{
+  for(const [id,{elements},top] of [['table',table,16],['stove',stove('borscht'),20],['barrel_cactus',blocks.barrel_cactus,16]]){
+    // The spoon leans on the rim and may stick out of the pot.
+    const solid=elements.filter(part=>!part.rotation);
+    for(const [i,part] of solid.entries()){
+      assert.ok([...part.from,...part.to].every((v,j)=>v>=0&&v<=(j%3===1?top:16)),id);
+      for(const other of solid.slice(i+1)){
         assert.ok(part.from.some((v,j)=>v>=other.to[j]||part.to[j]<=other.from[j]),id);
       }
     }
@@ -43,6 +47,17 @@ test('kitchen blocks fit a single cell without overlapping parts',()=>{
 });
 
 const cutouts=new Set([...Object.values(cropStages).flat(2),'pineapple_pick']);
+test('every dish of the pot has its own look, warm and cold',()=>{
+  const cooked=stations.find(({id})=>id==='cooking').recipes.map(({id})=>id);
+  for(const id of cooked)assert.ok(dishes[id],id);
+  for(const dish of Object.keys(dishes)){
+    const [cold,lit]=[false,true].map(warm=>stove(dish,warm));
+    assert.deepEqual(cold.elements,lit.elements);
+    assert.notEqual(cold.textures.stove_coals,lit.textures.stove_coals);
+    assert.equal(cold.textures.dish,'foodandfestivities:block/'+dishes[dish]);
+  }
+});
+
 test('crop stages use distinct two-sided cutouts with transparent textures',()=>{
   for(const ages of Object.values(cropStages)){
     assert.equal(ages.length,4);

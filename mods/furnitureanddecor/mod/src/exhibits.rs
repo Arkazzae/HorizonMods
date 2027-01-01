@@ -3,6 +3,7 @@
 use crate::achievements::earn;
 use crate::household::angle;
 use crate::interactive::{DISPLAYS, EXHIBITS, NAMEPLATE};
+use crate::standing::stands;
 use crate::{serving, slots};
 use mod_api::*;
 
@@ -356,7 +357,7 @@ fn show(
         }
         return;
     }
-    let dish = place.pose == Pose::Stands && slots::is_in(host, stack, serving::UPRIGHT);
+    let dish = place.pose == Pose::Stands && stands(host, stack);
     let scale = if behind_glass && !dish {
         FLAT * place.scale
     } else {

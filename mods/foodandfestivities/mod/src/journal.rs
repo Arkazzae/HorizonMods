@@ -288,14 +288,11 @@ fn star(d: &mut dyn DrawContext, x: f32, y: f32) {
     d.fill([x + 2., y + 1., 1., 2.], PAPER);
 }
 
-pub fn recipe_star(d: &mut dyn DrawContext, id: &str, x: f32, y: f32) {
-    if client()
-        .as_ref()
-        .and_then(|c| c.profile.as_ref())
-        .is_some_and(|p| !p.diet.tasted.iter().any(|food| food == id))
-    {
-        star(d, x, y);
-    }
+/// Whether a dish would be something new for the player.
+pub fn untried(id: &str) -> bool {
+    let client = client();
+    let profile = client.as_ref().and_then(|c| c.profile.as_ref());
+    profile.is_some_and(|p| !p.diet.tasted.iter().any(|food| food == id))
 }
 
 fn heart(d: &mut dyn DrawContext, x: f32, y: f32, earned: bool) {

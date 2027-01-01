@@ -64,8 +64,7 @@ def check_materials():
                 fnmatchcase(name, p if ":" in p else "minecraft:" + p) for p in l["blocks"])), None)
 
         decor, food = "furnitureanddecor:", "foodandfestivities:"
-        for fire in (food + "stove", food + "oven", food + "hotplate",
-                     decor + "brick_fireplace", decor + "brick_hearth", decor + "advent_candles",
+        for fire in (food + "stove", decor + "brick_fireplace", decor + "brick_hearth", decor + "advent_candles",
                      decor + "candelabra", decor + "wall_sconce"):
             assert glow(fire) == glow("campfire"), fire
         for lamp in ("spruce_floor_lamp", "tree_small", "tree_medium", "tree_large", "strand_lantern",

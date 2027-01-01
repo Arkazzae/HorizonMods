@@ -2,5 +2,3 @@
 /mod/data/
 /mod/src/generated.rs
 /mod/src/block_timers.rs
-/mod/src/household.rs
-/mod/src/pantry_parts.rs

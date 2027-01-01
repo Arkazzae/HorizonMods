@@ -1,6 +1,6 @@
 // The winter collection's three-seat frame, armchair, rocker and cushions.
 // The frames wear the planks of the game. Timber longer than a block is split to keep its grain.
-import {block,drawing,dyed,flat,fringed,grid,hash,over,publish,soft,tufted,white,wool} from './paint.mjs';
+import {block,drawing,dyed,flat,fringed,grid,hash,over,publish,soft,upholstery,white,wool} from './paint.mjs';
 const dark='dark_oak_planks', wood='spruce_planks', post='stripped_spruce_log';
 const pair=(a,b,f)=>[a,b].flatMap(f);
 function box(x,y,z,w,h,d,material){
@@ -26,9 +26,8 @@ function box(x,y,z,w,h,d,material){
 
 const red=paint=>dyed(wool.red,paint);
 const seat=seed=>red(soft({seed,back:2}));
-/** A brass stud or foot: bright on top, dull underneath. */
-const brass=(side,w,h)=>grid(w,h,(x,y)=>'b'+(side==='down'?0:side==='up'?(x+y?2:3):x===0&&y===0?2:x===w-1&&y===h-1?0:1));
-const stud=(x,y,z)=>block(x,y,z,1,1,1,flat('b1'),{up:flat('b2'),down:flat('b0')});
+/** A copper stud: bright on top, dull underneath. */
+const stud=(x,y,z)=>block(x,y,z,1,1,1,flat('h2'),{up:flat('h3'),down:flat('h0')});
 
 // Patterns are one tone on the cloth: 7 on white wool, 8 on wool of another colour.
 const flake=n=>drawing('c',...[['7.77.7','.7777.','77..77','77..77','.7777.','7.77.7'],['8.8.8','.888.','88.88','.888.','8.8.8']][n]);
@@ -52,7 +51,7 @@ function upholstered(sofa){
       ...box(x,15,3,3,1,12,dark),stud(x+1,11,16),
     ]),
     ...(sofa?[[-12,13],[1,13],[14,14]]:[[2,12]]).flatMap(([x,width],i)=>[
-      block(x,7,4,width,4,12,seat(i+2),{north:null}),block(x,11,3,width,8,3,red(tufted),{down:null}),
+      block(x,7,4,width,4,12,seat(i+2),{north:null}),block(x,11,3,width,8,3,red(upholstery),{down:null}),
     ]),
     ...(sofa?[
       pillow(-11,11,6,7,7,3,'fir',soft({seed:3}),flake(1)),
@@ -60,7 +59,6 @@ function upholstered(sofa){
       block(4,11,6,8,1,11,blanket,{north:null}),block(4,4,17,8,8,1,fringed(blanket),{up:blanket}),
     ]:[
       ...box(3,21,0,10,2,3,dark),pillow(4,11,6,8,7,2,'red',white,flake(0)),
-      ...pair(0,15,x=>block(x,19,0,1,3,4,brass)),
     ]),
   ];
 }
@@ -82,13 +80,14 @@ function rocker(){
 
 function cushion(colour){
   const wear=paint=>dyed(wool[colour],paint);
-  const star=drawing('c','88888888888.','............','............','...8.88.8...','....8888....','...88..88...',
-    '...88..88...','....8888....','...8.88.8...','............','............','.88888888888');
+  const diamond=drawing('c','888888888888','............','............','.....88.....','....8..8....','...8.88.8...',
+    '...8.88.8...','....8..8....','.....88.....','............','............','888888888888');
+  const tassel=wear((side,w,h)=>grid(w,h,(x,y)=>'c'+(side==='up'?5:y?2:4)));
   return [
     block(2,0,2,12,1,12,wear(flat('c1')),{up:null}),
     block(1,1,1,14,2,14,wear(soft({seed:7})),{up:wear(flat('c3')),down:wear(flat('c0'))}),
-    block(2,3,2,12,2,12,wear(soft({seed:8})),{down:null,up:wear(over(soft({seed:8}),star))}),
-    ...pair(0,14,x=>pair(0,14,z=>block(x,0,z,2,2,2,brass))),
+    block(2,3,2,12,2,12,wear(soft({seed:8})),{down:null,up:wear(over(soft({seed:8}),diamond))}),
+    ...pair(0,14,x=>pair(0,14,z=>block(x,0,z,2,2,2,tassel))),
   ];
 }
 

@@ -1,5 +1,6 @@
 mod achievements;
 mod advent;
+mod bag;
 mod carpentry;
 mod clocks;
 mod companions;
@@ -15,16 +16,31 @@ mod interactive;
 mod larders;
 mod lights;
 mod ornaments;
+mod pantry;
+mod pantry_parts;
 mod presents;
 mod rope;
 mod seats;
 mod serving;
 mod sink;
 mod slots;
+mod standing;
+mod stores;
+mod swing;
 mod trophy;
+mod workbench;
 
 use interactive::PARTS;
 use mod_api::*;
+
+/// Finds what the renderers need, again after each change of resources.
+fn load(host: &mut dyn ClientHost) {
+    lights::load(host);
+    clocks::load(host);
+    gramophone::load(host);
+    household::load(host, &[PARTS, pantry_parts::PARTS].concat());
+    standing::load(host);
+}
 
 #[derive(Default)]
 struct FurnitureAndDecor;
@@ -42,9 +58,8 @@ impl Hooks for FurnitureAndDecor {
         lights::declare(event);
         clocks::declare(event);
         gramophone::declare(event);
-        event
-            .models
-            .extend(PARTS.iter().map(|part| part.to_string()));
+        let parts = PARTS.iter().chain(pantry_parts::PARTS);
+        event.models.extend(parts.map(|part| part.to_string()));
     }
     fn client_level_load(&self, _host: &mut dyn ClientHost, _event: &mut ClientLevelLoadEvent<'_>) {
         hooks::reset_preview();
@@ -53,23 +68,18 @@ impl Hooks for FurnitureAndDecor {
         household::reset();
         hooks::reset_preview();
         lights::reset();
+        swing::reset();
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         companions::setup(host, "furnitureanddecor");
-        lights::load(host);
-        clocks::load(host);
-        gramophone::load(host);
-        household::load(host, PARTS);
+        load(host);
     }
     fn client_resources_reloaded(
         &self,
         host: &mut dyn ClientHost,
         _: &mut ClientResourcesReloadedEvent,
     ) {
-        lights::load(host);
-        clocks::load(host);
-        gramophone::load(host);
-        household::load(host, PARTS);
+        load(host);
     }
     fn add_section_geometry(
         &self,
@@ -101,6 +111,8 @@ impl Hooks for FurnitureAndDecor {
             hooks::expire(host, event.level);
             seats::tick(host, event.level);
             gramophone::tick(host, event.level);
+            pantry::tick(host, event.level);
+            stores::tick(host, event.level);
         }
     }
     fn entity_join_level(
@@ -136,6 +148,7 @@ impl Hooks for FurnitureAndDecor {
                     exhibits::predict,
                     gramophone::predict,
                     sink::predict,
+                    stores::predict,
                 ] {
                     if predict(host, event) == Flow::Cancel {
                         return Flow::Cancel;
@@ -146,6 +159,9 @@ impl Hooks for FurnitureAndDecor {
             HostSide::Server(_) => Flow::Continue,
         }
     }
+    fn break_block(&self, host: &mut dyn ServerHost, e: &mut BreakBlockEvent<'_>) -> Flow {
+        stores::breaks(host, e).unwrap_or(Flow::Continue)
+    }
     fn player_container_open(
         &self,
         host: &mut dyn ServerHost,
@@ -153,6 +169,7 @@ impl Hooks for FurnitureAndDecor {
     ) {
         if let Some(pos) = e.pos {
             furniture::lid(host, e.dimension, pos, e.player, true);
+            pantry::lid(host, e.dimension, pos, e.player, true);
         }
     }
     fn player_container_close(
@@ -162,6 +179,7 @@ impl Hooks for FurnitureAndDecor {
     ) {
         if let Some(pos) = e.pos {
             furniture::lid(host, e.dimension, pos, e.player, false);
+            pantry::lid(host, e.dimension, pos, e.player, false);
         }
     }
     /// The water in the sink has the colour of its biome.
@@ -201,6 +219,8 @@ impl Hooks for FurnitureAndDecor {
         gramophone::close();
         hooks::close();
         footprint::close();
+        pantry::close();
+        stores::close();
         trophy::clear();
     }
     fn register(&self, registrar: &mut dyn Registrar, cx: &RegistrationContext) {
@@ -219,6 +239,8 @@ impl Hooks for FurnitureAndDecor {
         clocks::register(registrar);
         carpentry::register(registrar);
         sink::register(registrar);
+        pantry::register(registrar);
+        stores::register(registrar);
         for id in interactive::TOGGLES {
             let key = registrar.block_key(&format!("furnitureanddecor:{id}"));
             registrar.block_part(key, Switch);

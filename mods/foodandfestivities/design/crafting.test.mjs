@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {book,names,batchSize,kitchenStations,heatedStations} from './crafting.mjs';
-import {craftIcons} from './craft-icons.mjs';
+import {book,names,batchSize,jobs,kitchenStations,heatedStations} from './crafting.mjs';
+import {icons} from './icons.mjs';
 import {catalog} from './catalog.mjs';
 import {stations} from './recipes.mjs';
 
@@ -13,7 +13,7 @@ test('each food has a source or a recipe and each kitchen station can be built',
     assert.equal(recipe(id).station,'crafting_table');
   }
   assert.ok(!book.some(r=>r.id==='blind_fish'));
-  assert.deepEqual(book.filter(r=>r.id==='bread').map(r=>r.station),['oven','crafting_table']);
+  assert.deepEqual(book.filter(r=>r.id==='bread').map(r=>r.station),['stove','crafting_table']);
   for(const {recipes} of stations){
     for(const {id,ingredients} of recipes){
       assert.equal(recipe(id).slots.filter(Boolean).length,ingredients.reduce((n,i)=>n+i.count,0),id);
@@ -21,16 +21,27 @@ test('each food has a source or a recipe and each kitchen station can be built',
   }
 });
 
-test('each ingredient, station and result has a named pixel icon',()=>{
+test('each ingredient, station and result has a name',()=>{
   for(const r of book){
-    for(const id of [r.id,...ingredients(r),r.station,...r.returns??[],'coal'].filter(Boolean)){
-      assert.ok(names[id],r.id);
-      if(catalog.some(c=>c.id===id))continue;
-      const icon=craftIcons[id];
-      assert.equal(icon?.length,256,id);
-      assert.ok(icon.some(Boolean));
-      assert.ok(icon.every(color=>color===null||/^#[\da-f]{6}$/i.test(color)));
-    }
+    for(const id of [r.id,...ingredients(r),r.station,...r.returns??[],'coal'].filter(Boolean))assert.ok(names[id],id);
+  }
+});
+
+test('the stove does three jobs and the table has none',()=>{
+  for(const {station,job} of book){
+    if(station==='stove')assert.ok(jobs[job]);
+    else assert.equal(job,undefined);
+  }
+  for(const job of jobs.keys())assert.ok(book.some(r=>r.job===job));
+});
+
+test('every icon is a picture of its own',()=>{
+  const seen=new Map();
+  for(const [id,icon] of Object.entries(icons)){
+    assert.equal(icon.length,256,id);
+    assert.ok(icon.includes(null)&&icon.every(color=>color===null||/^#[\da-f]{6}$/i.test(color)),id);
+    assert.ok(!seen.has(icon.join()),id+' looks like '+seen.get(icon.join()));
+    seen.set(icon.join(),id);
   }
 });
 

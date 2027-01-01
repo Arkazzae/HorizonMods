@@ -9,6 +9,7 @@ export const tones={
   w:ramp('553a1f 5a4424 614b2e 70522e 7a5a34 82613a 886539 977247'), // spruce
   d:ramp('291a0c 301e0e 3a2411 3e2912 492f17 4f3218 53381a 65461f'), // dark oak
   b:ramp('8a5a16 cc8e27 f5cc27 ffe048 fffd90'),                      // brass
+  h:ramp('5f2a18 8a452d b0603f c9754f e3946f'),                      // copper: knobs, studs and other fittings
   i:ramp('353535 3f3f3f 686868 8a8a8a'),                             // iron
   k:ramp('a8b0b1 c7d3d3 e0e5e5 efefef ffffff'),                      // white wool
   f:ramp('1c3020 294a2c 38623a 4d7d4b 659a5e'),                      // fir
@@ -98,31 +99,33 @@ export const shod=(side,w,h)=>{
   return leg.map((row,y)=>y<h-2?row:y===h-2?shoe[y].map((_,x)=>'d'+(x===0?7:6)):shoe[y]);
 };
 
-// Cloth. Broad folds, darker towards the edges, with the shadow of the hem below.
+// Cloth. The weave of wool: short threads side by side, one light row between two dull ones.
+export const weft=[
+  '2233221122332212','3443322233443223','2332211122332112','1122112211221122',
+  '2211233322112233','3322344432233344','2211223321122233','1122112211221121',
+  '2332211223322112','4433222344332223','3322111233221112','2211122122111221',
+  '1122332211223322','2233443222334432','1122332111223321','2211221122112211',
+].map(row=>[...row].map(Number));
 export const wave=(x,y,seed)=>{
   const [i,j]=[Math.floor(x),Math.floor(y)],s=v=>v*v*(3-2*v),[u,v]=[s(x-i),s(y-j)],at=(a,b)=>hash(i+a,j+b,seed);
   return (at(0,0)*(1-u)+at(1,0)*u)*(1-v)+(at(0,1)*(1-u)+at(1,1)*u)*v;
 };
 export const soft=({seed=1,back=0}={})=>(side,w,h)=>grid(w,h,(x,y)=>{
-  const fold=wave((x+y*.7)/5,(y-x*.25)/2.6,seed);
+  const thread=weft[(y+seed*4)%16][(x+seed*5)%16]-2;
   if(side==='up'){
     const rim=Math.min(x,w-1-x,h-1-y);
-    return 'c'+clamp(Math.round(2.9+fold*3.6-(rim===0?1:0)-(y<back?2-y*.5:0)),2,6);
+    return 'c'+clamp(Math.round(4+thread-(rim===0?1:0)-(y<back?2-y*.5:0)),2,6);
   }
   if(side==='down')return 'c0';
   if(y===h-1)return 'c'+(h>2?0:1);
   const drop=y/(h-1);
-  return 'c'+clamp(Math.round(3.6+fold*2.4-drop*2.2-(x===w-1?1:0)),1,y===0?5:4);
+  return 'c'+clamp(Math.round(4+thread*.6-drop*1.6-(x===w-1?1:0)),1,y===0?5:4);
 });
-/** Upholstery pulled in by a row of buttons. */
-export const tufted=(side,w,h)=>side!=='south'?soft({seed:4})(side,w,h):grid(w,h,(x,y)=>{
-  const at=x+(16-w)/2+.5,middle=h>>1;
-  const [u,v]=[[4,0],[12,0],[0,-4],[8,-4],[16,-4],[0,4],[8,4],[16,4]].map(([a,b])=>[at-a,y-middle-b])
-    .sort((p,q)=>Math.abs(p[0])+Math.abs(p[1])-Math.abs(q[0])-Math.abs(q[1]))[0];
-  if(v===0&&y===middle&&Math.abs(u)<1)return u<0?'c0':'c1';
-  if(Math.abs(u)+Math.abs(v)>=3.5)return 'c'+(y>middle?4:5);
-  return 'c'+clamp(Math.round(3.4-v*.6-u*.25),2,5);
-});
+/** The back of a seat: woven cloth with a light upper edge and a seam around it. */
+export const upholstery=(side,w,h)=>{
+  const cloth=soft({seed:4})(side,w,h);
+  return side!=='south'?cloth:grid(w,h,(x,y)=>y===0?'c6':x===0||x===w-1||y===h-1?'c2':y===1?'c5':'c'+clamp(1+weft[(y+2)%16][(x+3)%16],2,5));
+};
 /** A stuffed roll: light on top, dark where it turns under. */
 export const rolled=(side,w,h)=>grid(w,h,(x,y)=>{
   const fold=wave((x+y)/4,y/2,w+7);

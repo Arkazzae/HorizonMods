@@ -22,7 +22,7 @@ const pantry={
   water:['Butelka wody','Wytwórz butelki z trzech bloków szkła. Napełnij jedną wodą.'],
   bread:['Chleb','Upiecz chleb z pszenicy lub zrób go na stole rzemieślniczym.','bread'],
   pork:['Pieczona wieprzowina','Upiecz surowy schab w piecu. Przy krojeniu odłóż tłuszcz na smalec.'],
-  cookie:['Piernik','Upiecz piernik z miodem w piecu chlebowym.','gingerbread_cookie'],
+  cookie:['Piernik','Upiecz piernik z miodem w piecu kuchennym.','gingerbread_cookie'],
   syrup:['Butelka syropu','Zagotuj wodę z cukrem w garnku.','syrup_bottle'],
   fish:['Surowy dorsz lub łosoś','Złów rybę zwykłą wędką. Wystarczą trzy patyki i dwie nici.'],
   poppy:['Mak','Zbierz czerwony mak na równinach. W tej recepturze mod wykorzystuje nasiona kwiatu.'],
@@ -45,7 +45,7 @@ export const stations=[
       ...recipe(id,{sugar:1,[ingredient]:1},'Uformuj cztery landrynki z cukru i dodatku, a potem zawiń je w papierki.','Zawiń cukierki'),count:4,
     })),
   ]},
-  {id:'oven',name:'Piec chlebowy',size:'1 × 1',action:'Upiecz',recipes:[
+  {id:'baking',name:'Piec kuchenny',size:'1 × 1',action:'Upiecz',recipes:[
     recipe('gingerbread_cookie',{wheat:2,honey:1,sugar:1},'Wytnij ludzika z ciasta miodowego i piecz do zrumienienia.'),
     recipe('honeyberry_bun',{wheat:2,berries:1,honey:1},'Napełnij bułkę jagodami i posmaruj miodem przed pieczeniem.'),
     recipe('bread',{wheat:3},'Uformuj bochenek. Nadal możesz zrobić chleb na zwykłym stole rzemieślniczym.'),
@@ -53,7 +53,7 @@ export const stations=[
     recipe('carp_feast',{fish:1,potato:1,carrot:1,bowl:1},'Piecz rybę z warzywami i podaj w misce. Z Anglerem możesz użyć karpia lub pstrąga.'),
     recipe('baked_fish',{fish:1},'Piecz rybę na blasze, aż skórka się zrumieni.'),
   ]},
-  {id:'stove',name:'Kuchenka z garnkiem',size:'1 × 1',action:'Ugotuj',recipes:[
+  {id:'cooking',name:'Piec kuchenny',size:'1 × 1',action:'Ugotuj',recipes:[
     recipe('burbot_soup',{fish:1,carrot:1,milk:1,bowl:1},'Zagotuj rybę z marchewką i mlekiem. Z Anglerem możesz użyć miętusa albo zębacza.'),
     recipe('borscht',{beet:3,carrot:1,bowl:1},'Ugotuj wywar z warzyw i nabierz porcję do miski.'),
     recipe('hot_cocoa',{cocoa:1,milk:1,sugar:1},'Podgrzej mleko, wmieszaj kakao i dosłódź.'),
@@ -61,7 +61,9 @@ export const stations=[
     recipe('syrup_bottle',{sugar:2,water:1},'Odparuj część wody i przelej gęsty syrop do tej samej butelki.'),
     recipe('gummies',{berries:1,sugar:1,honey:1},'Zagotuj jagody z miodem i cukrem. Przelej do foremek i ostudź.'),
     recipe('sulfur_tea',{potion:1,honey:1},'Wymieszaj miksturę z miodem. Za efekt odpowiada alchemia z Netheru.','Zaparz napar'),
-    recipe('syrup_pancakes',{wheat:1,egg:1,milk:1,syrup:1,bowl:1},'Usmaż naleśniki na płycie i polej syropem.','Usmaż naleśniki'),
+  ]},
+  {id:'frying',name:'Piec kuchenny',size:'1 × 1',action:'Usmaż',recipes:[
+    recipe('syrup_pancakes',{wheat:1,egg:1,milk:1,syrup:1,bowl:1},'Usmaż naleśniki na płycie i polej syropem.'),
   ]},
   {id:'palm',outdoor:true,name:'Palma daktylowa',size:'8 bloków wysokości',action:'Zbierz kiść',recipes:[
     {id:'dates',ingredients:[],source:'Zerwij kiść z palmy na piasku przy wodzie na pustyni. Daje 2–4 daktyle i z czasem odrasta.'},

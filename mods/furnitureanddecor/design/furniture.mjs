@@ -32,12 +32,12 @@ const palette = {};
 function ramp(keys, hex) {
   hex.split(' ').forEach((v,i)=>palette[keys[i]]='#'+v);
 }
-// The spruce planks, wool, spruce leaves, iron and gold of the game.
+// The spruce planks, wool, spruce leaves, iron and copper of the game.
 ramp('0123456789','33210f 442d17 4c341b 553a1f 614b2e 70522e 7a5a34 82613a 886539 977247');
 ramp('abcd','6b1213 902120 a92b22 bb3932');
 ramp('efgh','233d27 315737 38623a 42703f');
 ramp('iIjJ','353535 4b4b4b 6e6e6e 8a8a8a');
-ramp('+*xo','cc8e27 f5cc27 efefef c7d3d3');
+ramp('+*xo','8a452d c9754f efefef c7d3d3');
 // Each face starts at (u,v) in its own sheet. Its dimensions follow the cuboid.
 const box = (x,y,z,w,h,d,side,top=side,ends=side,bottom=top) => {
   const faces = {};
@@ -246,7 +246,7 @@ function backed(part, u, v) {
 }
 
 ramp('klmn','202b61 2c3b85 3a4da5 455abe');
-ramp('pqrt','8a5a16 b9791f cc8e27 f5cc27');
+ramp('pqrt','5f2a18 8a452d b0603f d07c55');
 ramp('wz','ffffff c7d3d3');
 
 // Wool, from the deepest seam to the light on a fold.
@@ -359,7 +359,7 @@ pttrttrttrtp 5432
   ...pair(3,8,z=>box(3,22,z,10,5,5,[1,1],[1,0,false,z===8])),
   box(4,27,4,8,2,8,[2,0],[2,0]),
   box(7,29,7,2,1,2,[13,12],[13,12]),
-],{...palette,o:'#f2dda6',x:'#fbeec4',w:'#fffbe8',t:'#cc8e27',r:'#b9791f'});
+],{...palette,o:'#f2dda6',x:'#fbeec4',w:'#fffbe8',t:'#b0603f',r:'#8a452d'});
 
 // A mortised frame, a separate mattress and a turned-down wool blanket.
 piece('spruce_bed',`

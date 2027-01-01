@@ -7,24 +7,6 @@ const palette={k:'#342331',r:'#a12124',R:'#d93528',s:'#f96339',w:'#ffefbb',g:'#6
 function drawn(id,name,part,rows){
   return {id,name,part,kind:'eat',style:'snack',rows:rows.trim().split('\n'),palette};
 }
-// The three portions share the same two-tone wooden rim.
-const rim=['.cyyyYyyyyyyc.','..bccyyyyccb..','...bbbbbbbb...'];
-const plated={
-  pierogi:[
-    '.....tttt.....','....tfwwft....','...tfwwffft...','..tfffttttta..',
-    '.twfftwwwffta.','tfwftwfftfwffa','tfatfwwftfffta','baatafftattacb',
-  ],
-  syrup_pancakes:[
-    '.....wwY......','...cyYwwYYc...','..yYYyycyYYc..','.byyycccyyyyb.',
-    '.cbbbbcycbbbc.','.yYYyycycyYyc.','.cbbbbyycbbbc.','.yYYyycyyyYyc.',
-    'byyyyyccyyyycb','bccccccccccccb',
-  ],
-  carp_feast:[
-    '.....ggG......','...cbYwycc..cb','..cywcyYcyccb.',
-    '.cyFYcyycYyyb.','bykFycYycYycb.','bcYyycyccyybcb',
-    '.gbcccccccb..b','bGggYGGggYYGgb',
-  ],
-};
 const categories=['Przekąski','Napoje','Dania','Pozostałe','Cukierki'];
 export const vanillaStart=categories.length;
 export const sections=[...categories,...vanillaGroups];
@@ -82,10 +64,6 @@ byyycbb.......
 for(const item of catalog){
   item.section=['dates','apple','bread'].includes(item.id)?3:
     {snack:0,toss:0,mug:1,bottle:1,plate:2,bowl:2}[item.style];
-  if(item.style==='plate'){
-    item.rows=[...plated[item.id],...rim];
-    item.palette={...palette,t:'#d09d59',f:'#f4d28d',a:'#b07c4a',F:'#ffeda2'};
-  }
   item.seconds=item.style==='bottle'?2:item.style==='toss'||item.id==='dates'?.8:1.6;
 }
 

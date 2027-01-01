@@ -11,7 +11,7 @@ use std::sync::{Mutex, OnceLock};
 
 type Pos = [i32; 3];
 
-const ICE_BOX: &str = "foodandfestivities:ice_box";
+const ICE_BOX: &str = "furnitureanddecor:ice_box";
 /// Pieces that hang on a wall.
 const HANGING: [&str; 2] = ["spice_rack", "herb_rack"];
 static FLAKE: OnceLock<ParticleKey> = OnceLock::new();
@@ -20,7 +20,7 @@ pub fn register(r: &mut dyn Registrar) {
     let ice_box = r.block_key(ICE_BOX);
     r.block_part(ice_box, Tall);
     for name in HANGING {
-        let block = r.block_key(&format!("foodandfestivities:{name}"));
+        let block = r.block_key(&format!("furnitureanddecor:{name}"));
         r.block_part(block, Hanging);
     }
     let _ = FLAKE.set(r.particle_key("minecraft:snowflake"));
@@ -531,7 +531,7 @@ mod tests {
         let state = |half: &str| format!("{ICE_BOX}[alternate=false,facing=south,half={half}]");
         assert_eq!(foot(&state("upper"), [1, 5, 2]), [1, 4, 2]);
         assert_eq!(foot(&state("lower"), [1, 5, 2]), [1, 5, 2]);
-        assert!(is_ice_box(&state("lower")) && !is_ice_box("foodandfestivities:ice_box_lamp"));
+        assert!(is_ice_box(&state("lower")) && !is_ice_box("furnitureanddecor:ice_box_lamp"));
     }
 
     #[test]

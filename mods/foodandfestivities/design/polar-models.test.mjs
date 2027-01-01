@@ -5,7 +5,7 @@ import {polarAssets} from './polar-models.mjs';
 
 const assets=polarAssets();
 
-test('polar icons and model materials are 16 by 16 PNGs',()=>{
+test('polar model materials are 16 by 16 PNGs',()=>{
   for(const [path,data] of assets){
     if(!path.endsWith('.png'))continue;
     assert.equal(data.toString('ascii',1,4),'PNG',path);
@@ -13,10 +13,9 @@ test('polar icons and model materials are 16 by 16 PNGs',()=>{
   }
 });
 
-test('each polar item resolves its icon, held geometry and all six UV regions',()=>{
+test('each polar item resolves its held geometry and all six UV regions',()=>{
   assert.ok(Object.keys(polarItems).length);
   for(const id of Object.keys(polarItems)){
-    assert.ok(assets.has('textures/item/icon/'+id+'.png'),id);
     const model=JSON.parse(assets.get('models/item/'+id+'_held.json'));
     assert.ok(model.elements.length,id);
     for(const texture of Object.values(model.textures)){

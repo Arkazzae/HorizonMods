@@ -5,7 +5,7 @@ import {snackPose,offset,bites,mouth} from './snacks.mjs';
 import {mealPose,pickup,syrup} from './meals.mjs';
 import {shapes} from './food/shapes.mjs';
 import {pose} from '../../betterperspective/design/motion.mjs';
-import {readFileSync} from 'node:fs';
+import {icons} from './icons.mjs';
 
 test('food IDs are unique and icons fit the 16px grid',()=>{
   assert.equal(new Set(catalog.map(i=>i.id)).size,catalog.length);
@@ -16,11 +16,7 @@ test('food IDs are unique and icons fit the 16px grid',()=>{
         assert.ok(row.length<=16&&row.length===entry.rows[0].length);
         assert.ok([...row].every(px=>px==='.'||entry.palette[px]));
       }
-    }else{
-      const data=readFileSync(new URL('./food/'+entry.id+'.png',import.meta.url));
-      assert.equal(data.readUInt32BE(16),16);
-      assert.equal(data.readUInt32BE(20),16);
-    }
+    }else assert.equal(icons[entry.id]?.length,256,entry.id);
   }
 });
 test('all holiday and vanilla foods use articulated models in the enhanced view',()=>{

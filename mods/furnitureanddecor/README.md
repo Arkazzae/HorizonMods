@@ -77,12 +77,39 @@ move with the menu, and you can see up to six of the things inside. Open shelves
 always show theirs.
 
 The stations of [Food & Festivities](../foodandfestivities#cooking-from-the-cupboards)
-cook straight from these pieces when they stand nearby. That mod also has an ice box,
-a bread box, storage jars and racks to go with them. The worktops are as high as
-its stove and oven.
+cook straight from these pieces when they stand nearby. The worktops are as high as
+its stove.
 
 Click the sink with an empty hand and the tap fills it. Click again to drain it.
 You can also fill it from a water bucket or a bottle, and fill either one from the sink.
+
+### Stocking the pantry
+
+Six pieces keep up to 1,024 of each kind of food:
+
+| Piece | Kinds | What it takes |
+| --- | --- | --- |
+| Ice box | 8 | Meat, fish, eggs, milk, cooked meals and drinks |
+| Bread box | 4 | Bread and cakes |
+| Storage jars | 3 | Wheat, honey, syrup and sweets |
+| Spice rack | 8 | Sugar, cocoa beans, seeds and spices |
+| Herb rack | 3 | Mint, small flowers, mushrooms, ferns and kelp |
+| Vegetable crate | 6 | Vegetables and fruit |
+
+Right-click with food in your hand to put the whole stack in. Right-click with
+anything else to see what is inside. Click a place in the menu to take a stack
+and right-click it to take half. Hold Shift to send a stack straight to your bag
+or back. **Put everything in** stores all the food in your bag that belongs there.
+Hoppers can fill and empty these pieces.
+
+Doors, lids and drawers open with the menu. You can see what a piece keeps: jars
+fill up, vegetables pile up in the crate and herbs hang from their hooks. They sway
+when you walk through them. The ice box is two blocks tall.
+
+A piece you break keeps its contents, like a shulker box. Its tooltip lists them.
+
+In earlier versions these six pieces belonged to Food & Festivities. They move over
+with their contents when both mods are installed.
 
 ### Hanging paintings and clocks
 
@@ -247,6 +274,10 @@ for the sound of a bell. Rust uses the same entries to register those interactio
 Give each new block a row in [the recipes](design/recipes.mjs), unless a mob drops it.
 The tests fail when one is missing.
 
+[The pantry list](design/pantry/pantry.mjs) says what each piece of food storage takes.
+Other mods can add their food to the `furnitureanddecor:kept_in/<piece>` item tags, such
+as `kept_in/spice_rack`.
+
 [Exhibits](design/exhibits.mjs) list where a piece holds things and in which pose.
 [Moving parts](design/moving.mjs) list the hinges and slides of the kitchen pieces and
 where the things inside them stand.
@@ -255,12 +286,14 @@ garland. Other mods can extend what goes where with these item tags:
 
 | Tag | Meaning |
 | --- | --- |
-| `c:stands_upright` | A dish that stands on a table or shelf |
 | `c:hats`, `c:clothes` | Goes on top of the coat rack or on its pegs |
 | `furnitureanddecor:trophies` | Fits the trophy board |
 | `furnitureanddecor:window_plants` | Grows in a flower box |
 | `furnitureanddecor:lies_diagonally` | Its picture points to the upper right, so a rack turns it level |
 | `furnitureanddecor:leans_left` | Its picture points to the upper left |
+
+A resource pack that shows food as 3D models lists the dishes that stand upright on a
+table or shelf in `assets/<name>/standing/*.txt`, one item ID to a line.
 
 The `c:item_displays` block tag names the blocks that take tools. A mod whose
 tools take over the right mouse button should let these clicks through.

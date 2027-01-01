@@ -4,6 +4,7 @@ import {swatch} from './swatches.mjs';
 import {shapes} from './shapes.mjs';
 import {harvest} from './harvest.mjs';
 import {catalog} from '../catalog.mjs';
+import {icons} from '../icons.mjs';
 
 // Keep the model states separate for import into a block model editor.
 // Keys derived from a pixel code must survive case-insensitive filesystems.
@@ -53,6 +54,15 @@ export function writeVanilla(base,images){
 export function writeHarvest(base,images){
   writeItems(base,images,harvest);
 }
+/** The stand-in for an icon of the game. */
+function drawn({rows,palette}){
+  const pixels=Array(256).fill(null),top=Math.floor((16-rows.length)/2);
+  const left=Math.floor((16-rows[0].length)/2);
+  rows.forEach((row,y)=>[...row].forEach((c,x)=>{
+    if(c!=='.')pixels[(top+y)*16+left+x]=palette[c];
+  }));
+  return pixels;
+}
 function writeItems(base,images,items){
   const root=base+'/assets/foodandfestivities/';
   for(const folder of ['models/item','textures/item','textures/icon'])mkdirSync(root+folder,{recursive:true});
@@ -63,12 +73,7 @@ function writeItems(base,images,items){
     for(const key of Object.keys(model.textures))used.add(key);
   }
   for(const item of items){
-    const pixels=Array(256).fill(null),top=Math.floor((16-item.rows.length)/2);
-    const left=Math.floor((16-item.rows[0].length)/2);
-    item.rows.forEach((row,y)=>[...row].forEach((c,x)=>{
-      if(c!=='.')pixels[(top+y)*16+left+x]=item.palette[c];
-    }));
-    writeFileSync(root+'textures/icon/'+item.id+'.png',texturePng([pixels]));
+    writeFileSync(root+'textures/icon/'+item.id+'.png',texturePng([icons[item.id]??drawn(item)]));
   }
   for(const [key,data] of Object.entries(images)){
     if(!key.startsWith('gear_'))continue;

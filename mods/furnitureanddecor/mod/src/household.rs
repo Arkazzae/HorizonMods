@@ -1,5 +1,6 @@
-//! What furniture and kitchens have in common: leaves that ease open with their
+//! What the cupboards and the stores have in common: leaves that ease open with their
 //! menu, and things on a shelf.
+use crate::standing::stands;
 use mod_api::*;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, RwLock};
@@ -90,8 +91,6 @@ pub fn is_in(host: &dyn Host, stack: &ItemStack, tag: &str) -> bool {
     tag.and_then(|tag| host.tags().is_in_tag(stack.item(), tag)) == Some(true)
 }
 
-/// The items that stand on their base, as any mod may list them.
-const UPRIGHT: &str = "c:stands_upright";
 /// The height at which such a dish stands, for a dish of its full size.
 const DISH: f32 = 0.342;
 /// The pictures of items fill more of a shelf than the models of dishes.
@@ -105,7 +104,7 @@ pub fn put(
     stack: &ItemStack,
     count: u32,
 ) {
-    let dish = is_in(host, stack, UPRIGHT);
+    let dish = stands(host, stack);
     let (scale, rise) = if dish {
         (spot.scale, DISH)
     } else {

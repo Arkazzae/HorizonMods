@@ -11,26 +11,28 @@ import {exhibits,placesOf,slotsOf} from './exhibits.mjs';
 import {tabs} from './recipes.mjs';
 import {bodies,pieces} from './moving.mjs';
 import {clashes} from './lib/planes.mjs';
+import {pantry} from './pantry/pantry.mjs';
 
 const root=new URL('../mod/',import.meta.url);
 const assets='assets/furnitureanddecor', data='data/furnitureanddecor';
 const read=path=>readFileSync(new URL(path,root));
 const json=path=>JSON.parse(read(path+'.json'));
 const list=dir=>readdirSync(new URL(dir,root)).map(file=>file.split('.')[0]).sort();
-const modelIds=catalog.flatMap(item=>item.id==='spruce_chair'?[item.id,'spruce_chair_near','spruce_chair_deep']:[item.id,...item.alt?[item.alt]:[],...further(item)]).sort();
+const modelIds=[...pantry.map(({id})=>id),...catalog.flatMap(item=>item.id==='spruce_chair'?[item.id,'spruce_chair_near','spruce_chair_deep']:[item.id,...item.alt?[item.alt]:[],...further(item)])].sort();
+const everything=[...catalog,...pantry].map(({id})=>id);
 
 test('the Creative tab, both languages, inventory models and drops agree',()=>{
-  const keys=catalog.map(({id})=>'furnitureanddecor:'+id);
+  const keys=everything.map(id=>'furnitureanddecor:'+id);
   assert.equal(new Set(keys).size,keys.length);
   const tab=json(data+'/horizon/creative_tab/furniture');
-  assert.deepEqual(tab.items,keys);
+  assert.deepEqual([...tab.items].sort(),[...keys].sort());
   assert.ok(keys.includes(tab.icon));
   for(const locale of ['pl_pl','en_us']){
     const lang=json(assets+'/lang/'+locale);
     assert.ok(lang[tab.title]);
-    for(const {id} of catalog)assert.ok(lang['block.furnitureanddecor.'+id],id);
+    for(const id of everything)assert.ok(lang['block.furnitureanddecor.'+id],id);
   }
-  for(const {id} of catalog){
+  for(const id of everything){
     assert.equal(json(assets+'/items/'+id).model.fallback.model,'furnitureanddecor:block/'+id);
     assert.equal(json(data+'/loot_table/blocks/'+id).pools[0].entries[0].name,'furnitureanddecor:'+id);
   }
@@ -38,7 +40,7 @@ test('the Creative tab, both languages, inventory models and drops agree',()=>{
 
 test('axes break wood and pickaxes break brick and metal',()=>{
   const tag=tool=>json('data/minecraft/tags/block/mineable/'+tool).values.map(id=>id.split(':')[1]).sort();
-  const sounds=(...names)=>catalog.map(({id})=>id).filter(id=>!id.startsWith('strand_')&&
+  const sounds=(...names)=>everything.filter(id=>!id.startsWith('strand_')&&
     names.includes(json(data+'/horizon/block/'+id).properties.sounds.split(':')[1])).sort();
   assert.deepEqual(tag('axe'),sounds('spruce_planks'));
   assert.deepEqual(tag('pickaxe'),sounds('stone','copper_block'));
@@ -201,10 +203,10 @@ test('sofa arms and cushions have solid sides in every direction',()=>{
 
 test('geometry, UVs and 16 × 16 textures are self-contained',()=>{
   const images=new Map();
-  const hanging=list(assets+'/models/hanging').map(id=>'hanging/'+id);
-  for(const path of [...modelIds.map(id=>'block/'+id),...hanging]){
+  const parts=['hanging','pantry'].flatMap(dir=>list(assets+'/models/'+dir).map(id=>dir+'/'+id));
+  for(const path of [...modelIds.map(id=>'block/'+id),...parts]){
     const m=json(assets+'/models/'+path),id=path.split('/')[1];
-    assert.ok(m.elements.length||path.startsWith('hanging/'),id);
+    assert.ok(m.elements.length||!path.startsWith('block/'),id);
     for(const {from,to,faces} of m.elements){
       assert.ok([0,1,2].every(i=>-16<=from[i]&&from[i]<=to[i]&&to[i]<=32),id);
       for(const face of Object.values(faces)){
@@ -224,7 +226,8 @@ test('geometry, UVs and 16 × 16 textures are self-contained',()=>{
       }
     }
   }
-  assert.equal(images.size,list(assets+'/textures/block').length);
+  // The mod draws the fillings of the jars itself.
+  assert.equal(images.size,list(assets+'/textures/block').filter(id=>!id.startsWith('fills_')).length);
 });
 
 test('both fireplaces use the game campfire and keep their surround when extinguished',()=>{
@@ -331,7 +334,7 @@ test('moving pendants do not share side faces with the cable at their joints',()
 });
 
 test('inventory models keep the placed model in hand and fit inside one slot',()=>{
-  const keys=catalog.map(item=>item.id).sort();
+  const keys=[...everything].sort();
   assert.deepEqual(list(assets+'/models/item'),keys);
   const sprites=keys.filter(id=>/^(strand_|curtain_|simple_wreath)/.test(id));
   assert.deepEqual(list(assets+'/textures/item'),sprites);
@@ -460,7 +463,7 @@ test('every cell of a wide piece can be aimed at and only loose things let you t
 
 test('the carpentry table makes everything but itself and the head of a mob, and each recipe fits the grid',()=>{
   const made=tabs.flatMap(tab=>tab.recipes.map(recipe=>recipe.id));
-  assert.deepEqual([...made].sort(),catalog.map(({id})=>id).filter(id=>!['carpentry_table','trophy_brood_mother'].includes(id)).sort());
+  assert.deepEqual([...made].sort(),everything.filter(id=>!['carpentry_table','trophy_brood_mother'].includes(id)).sort());
   for(const {icon,recipes} of tabs){
     assert.ok(recipes.some(({id})=>id===icon));
     assert.ok(recipes.length<=27,'three rows of nine');
@@ -527,7 +530,7 @@ test('an Advent calendar opens one more window each day and never closes them',(
 
 test('no two faces of the kitchen lie in one plane and flicker',()=>{
   const {recipes}=tabs.find(({id})=>id==='kitchen');
-  for(const {id:piece} of recipes)for(const id of [piece,catalog.find(item=>item.id===piece).alt].filter(Boolean)){
+  for(const {id:piece} of recipes)for(const id of [piece,catalog.find(item=>item.id===piece)?.alt].filter(Boolean)){
     assert.deepEqual(clashes(json(assets+'/models/block/'+id).elements),[],id);
   }
 });

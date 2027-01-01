@@ -1,7 +1,7 @@
 // The pantry, drawn like the kitchen of Furniture & Decor. Whatever moves is a model of its own, and
 // so is whatever fills a jar: shelves, jars and hooks are empty until somebody uses them.
-import {block,cross,dark,pack,plain as colour,publish,sunken,wood} from '../../furnitureanddecor/design/lib/paint.mjs';
-import {art,brass,cast,cut,iron,linen,oak,pair,panel,plain,post,shades,spruce,stone,upright} from '../../furnitureanddecor/design/lib/kitchen-kit.mjs';
+import {block,cross,dark,pack,plain as colour,publish,sunken,wood} from '../lib/paint.mjs';
+import {art,copper,cast,cut,iron,linen,oak,pair,panel,plain,post,shades,spruce,stone,upright} from '../lib/kitchen-kit.mjs';
 
 const cork=shades('6b4a24 8f6a38 b48c50 cfa96a');
 
@@ -42,7 +42,7 @@ const breadBox=[
 // The lid is a roll of slats, light, mid and dark in turn. Each one is a model that runs along the track.
 const slat=rows=>block(2,0,0,12,1,1,cut(art(oak,rows)),{east:null,west:null});
 const slats={slat_0:[slat('777677767776')],slat_1:[slat('543545434544')],slat_2:[slat('211212112121')],
-  grip:[block(6,0,1,4,1,1,brass,{north:null})]};
+  grip:[block(6,0,1,4,1,1,copper,{north:null})]};
 /** The slats when shut, from the lowest to the highest, and the way they take: points as [y, z]. */
 export const roll={slats:['slat_2','slat_1','slat_0','slat_2','slat_1','slat_0'],track:[[1,11],[5,11],[6,10],[6,3]]};
 const at=way=>{

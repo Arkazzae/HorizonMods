@@ -4,11 +4,10 @@ use crate::achievements::earn;
 use crate::footprint::segments;
 use crate::interactive::TABLES;
 use crate::slots;
+use crate::standing::stands;
 use mod_api::*;
 
 const PLACES: usize = 4;
-/// The items that stand on their base, as any mod may list them. The rest lie flat.
-pub const UPRIGHT: &str = "c:stands_upright";
 const TURNS: &str = "turns";
 /// The Christmas dinner table, and how many dishes make a Christmas Eve supper.
 const FEAST: &str = "furnitureanddecor:table_feast[";
@@ -267,7 +266,7 @@ impl BlockEntityPart for Top {
             let Some(stack) = slots::shown(host, &event.entity.nbt, place) else {
                 continue;
             };
-            let stands = slots::is_in(host, &stack, UPRIGHT);
+            let stands = stands(host, &stack);
             let [x, z] = middle(place).map(|v| v as f32);
             let draw = &mut event.draw;
             draw.push();

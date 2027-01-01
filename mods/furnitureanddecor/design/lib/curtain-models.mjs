@@ -67,7 +67,7 @@ function panels(box,open){
 export function curtains(box,emit){
   const closed=panels(box,false), opened=panels(box,true);
   for(const [key,tones] of colours){
-    const ramp=tones+' 5a3a10 8a5a16 cc8e27 f5cc27 ffe048 fffd90 3a2411 492f17 5e4124';
+    const ramp=tones+' 4f2314 6e3521 8a452d b0603f c9754f e3946f 3a2411 492f17 5e4124';
     const palette=Object.fromEntries(ramp.split(' ').map((hex,i)=>[i.toString(16),'#'+hex]));
     emit('curtain_'+key,weave,closed,palette,{opened});
   }

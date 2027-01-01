@@ -1,11 +1,16 @@
 import {catalog} from './catalog.mjs';
 import {stations,gathering,stationFor} from './recipes.mjs';
 
+// The furnace belongs to Minecraft. Only the kitchen stations get custom menus.
+export const kitchenStations=['table','stove'];
+export const heatedStations=['stove','furnace'];
+/** What the stove does, in the order of its tabs. */
+export const jobs=['baking','frying','cooking'];
+
 export const names={
   ...Object.fromEntries(catalog.map(i=>[i.id,i.name])),
-  ...Object.fromEntries(stations.map(s=>[s.id,s.name])),
   giant_sunflower:'Olbrzymi słonecznik',barrel_cactus:'Kaktus beczkowaty',mint:'Mięta',
-  crafting_table:'Stół rzemieślniczy',book:'Książka',food_journal:'Dziennik smakosza',hotplate:'Kuchenka z płytą',
+  crafting_table:'Stół rzemieślniczy',book:'Książka',food_journal:'Dziennik smakosza',table:'Stół kuchenny',stove:'Piec kuchenny',
   furnace:'Piec',spruce_planks:'Świerkowe deski',spruce_slab:'Świerkowa półpłytka',bricks:'Cegły',
   wheat:'Pszenica',egg:'Jajko',sugar:'Cukier',bowl:'Miska',cocoa_beans:'Ziarna kakaowe',
   water_bottle:'Butelka wody',poppy:'Mak',fire_resistance:'Mikstura odporności na ogień',
@@ -22,16 +27,15 @@ const alias={
 };
 export const book=[];
 const item=id=>catalog.find(i=>i.id===id);
-// The furnace belongs to Minecraft. Only the kitchen stations get custom menus.
-export const kitchenStations=['table','oven','hotplate','stove'];
-export const heatedStations=[...kitchenStations.filter(id=>id!=='table'),'furnace'];
-export function add(group,id,station,slots,source,count=1,method='shaped'){
+/** `place` is a station or one of the jobs of the stove. */
+export function add(group,id,place,slots,source,count=1,method='shaped'){
+  const job=jobs.indexOf(place),station=job<0?place:'stove';
   const returns=[];
   for(const slot of slots){
     if(slot==='milk_bucket'||slot==='deepwild:acid_bucket')returns.push('bucket');
     if(slot==='syrup_bottle'||slot==='honey_bottle'||slot==='fire_resistance'||(slot==='water_bottle'&&id!=='syrup_bottle'))returns.push('glass_bottle');
   }
-  book.push({group,id,station,slots,source,count,method,returns});
+  book.push({group,id,station,...job<0?{}:{job},slots,source,count,method,returns});
 }
 // Centre the suggested arrangement for recipes without a required pattern.
 export function loose(inputs){
@@ -46,7 +50,7 @@ for(const station of stations){
     const inputs=ingredients.flatMap(({key,count})=>Array(count).fill(alias[key]??key));
     const grid=loose(inputs);
     if(id==='bread')grid.splice(0,9,null,null,null,...inputs,null,null,null);
-    const work=station.outdoor?'crafting_table':id==='syrup_pancakes'?'hotplate':station.id;
+    const work=station.outdoor?'crafting_table':station.id;
     add('kitchen',id,work,grid,source,count,'shapeless');
   }
 }
@@ -58,9 +62,7 @@ function pattern(id,rows,keys,source,count=1,group='gear'){
 const wood={p:'spruce_planks',s:'spruce_slab',t:'crafting_table'};
 const metal={f:'furnace',i:'iron_ingot',b:'bricks',c:'copper_ingot'};
 pattern('table',['sss','ptp','p p'],wood,'Połóż półpłytki nad stołem rzemieślniczym i dobuduj drewniane nogi.');
-pattern('oven',['bbb','bfb','bib'],metal,'Obuduj piec cegłami i umieść pod nim sztabkę żelaza.');
-pattern('hotplate',['iii','bfb','b b'],metal,'Na piecu ułóż żelazną płytę do smażenia naleśników.');
-pattern('stove',['c c',' c ',' h '],{...metal,h:'hotplate'},'Dodaj miedziany garnek do kuchenki z płytą.');
+pattern('stove',['c c','bfb','bib'],metal,'Obuduj piec cegłami, podłóż sztabkę żelaza i postaw na nim miedziany garnek.');
 add('gear','food_journal','crafting_table',loose(['book','apple']),'Połącz książkę z jabłkiem.',1,'shapeless');
 pattern('bowl',['   ','p p',' p '],wood,'Ułóż trzy deski w kształcie litery V.',4);
 pattern('bucket',['   ','i i',' i '],metal,'Napełnij wiadro mlekiem, używając go na krowie.');

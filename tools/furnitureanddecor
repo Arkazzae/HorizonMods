@@ -2,14 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{achievements,companions,household}.rs mods/furnitureanddecor/mod/src/
+cp shared/{achievements,bag,companions,workbench}.rs mods/furnitureanddecor/mod/src/
 cd mods/furnitureanddecor
 case ${1:-pack} in
   pack|test|models) ;;
   *) echo "usage: tools/furnitureanddecor [models|test|pack]" >&2; exit 2 ;;
 esac
 node design/build.mjs
-node --test design/models.test.mjs
+node --test design/*.test.mjs
 node ../../shared/achievements/write.mjs furnitureanddecor
 mkdir -p "$repo/dist"
 cd mod

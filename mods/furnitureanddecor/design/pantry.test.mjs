@@ -2,11 +2,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {clashes} from '../../furnitureanddecor/design/lib/planes.mjs';
-import {materials,pantry,pieces} from './pantry.mjs';
-import {fills,glasses,hooks,lid,moved} from './pantry-models.mjs';
+import {clashes} from './lib/planes.mjs';
+import {tabs} from './recipes.mjs';
+import {pantry,pieces} from './pantry/pantry.mjs';
+import {fills,glasses,hooks,lid,moved} from './pantry/models.mjs';
 
-const root=fileURLToPath(new URL('../mod/',import.meta.url)),ns='foodandfestivities';
+const root=fileURLToPath(new URL('../mod/',import.meta.url)),ns='furnitureanddecor';
+const kitchen=new URL('../../foodandfestivities/mod/assets/foodandfestivities/items/',import.meta.url);
 const data=root+'data/'+ns+'/',assets=root+'assets/'+ns+'/';
 const json=path=>JSON.parse(readFileSync(path+'.json','utf8'));
 const elements=id=>json(assets+'models/'+id).elements;
@@ -20,10 +22,10 @@ test('every store keeps things of its own, and the kitchen can cook from all of 
     const {values}=json(data+'tags/item/kept_in/'+id);
     assert.ok(values.length,id);
     for(const value of values){
-      // Another mod may be missing, but a thing of the game or of this mod may not.
-      const name=value.id??value;
-      assert.equal(typeof value==='string',/^(#?minecraft|foodandfestivities):/.test(name),name);
-      if(name.startsWith(ns+':'))assert.ok(existsSync(assets+'items/'+name.slice(ns.length+1)+'.json'),name);
+      // Another mod may be missing, but a thing of the game may not.
+      const name=value.id??value,[mod,item]=name.split(':');
+      assert.equal(typeof value==='string',/^#?minecraft$/.test(mod),name);
+      if(mod==='foodandfestivities'&&existsSync(kitchen))assert.ok(existsSync(new URL(item+'.json',kitchen)),name);
       assert.ok(!seen.has(name),name+' belongs to '+seen.get(name)+' and '+id);
       seen.set(name,id);
     }
@@ -37,13 +39,10 @@ test('every store keeps things of its own, and the kitchen can cook from all of 
 });
 
 test('a pantry piece has a name, a recipe, an icon and an outline in every direction',()=>{
-  for(const {id,recipe,wall} of pantry){
+  const {recipes}=tabs.find(({id})=>id==='kitchen');
+  for(const {id,wall} of pantry){
     for(const locale of ['pl_pl','en_us'])assert.ok(json(assets+'lang/'+locale)['block.'+ns+'.'+id]?.trim(),id);
-    const {pattern,key,result}=json(data+'recipe/'+id);
-    assert.deepEqual(pattern,recipe);
-    assert.equal(result.id,ns+':'+id);
-    assert.deepEqual([...new Set(pattern.join('').replaceAll(' ',''))].sort(),Object.keys(key).sort());
-    for(const letter of Object.keys(key))assert.ok(materials[letter],letter);
+    assert.equal(recipes.filter(recipe=>recipe.id===id).length,1,id);
     const {shapes,collision_shapes}=json(data+'horizon/block/'+id);
     for(const dir of sides)for(const [state,boxes] of Object.entries(shapes.values).filter(([state])=>state.startsWith(dir))){
       assert.ok(boxes.length,id+' '+state);

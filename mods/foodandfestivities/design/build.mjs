@@ -4,7 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 import {swatch} from './food/swatches.mjs';
 import {shapes} from './food/shapes.mjs';
-import {blocks,tiles,servedPot,liquids} from './blocks.mjs';
+import {blocks,tiles} from './blocks.mjs';
+import {stove,table,tiles as stationTiles} from './stations.mjs';
 import {book,names,batchSize,heatedStations} from './crafting.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const images={};
@@ -18,12 +19,11 @@ const source='../../dist/foodandfestivities-models';
 writeHarvest(source,images);
 const pack=source+'/assets/foodandfestivities/';
 for(const dir of ['models','textures'])mkdirSync(pack+dir+'/block',{recursive:true});
-for(const [id,pixels] of Object.entries(tiles)){
+for(const [id,pixels] of Object.entries({...tiles,...stationTiles})){
   const data=texturePng([pixels]);
   writeFileSync(pack+'textures/block/'+id+'.png',data);
 }
-writeFileSync(pack+'textures/block/'+liquids.borscht+'.png',read('design/food/gear_'+liquids.borscht+'.png'));
-for(const [id,model] of Object.entries({...blocks,stove:servedPot('borscht')})){
+for(const [id,model] of Object.entries({...blocks,table,stove:stove('borscht')})){
   writeFileSync(pack+'models/block/'+id+'.json',JSON.stringify(model,null,2)+'\n');
 }
 mkdirSync('../../dist',{recursive:true});

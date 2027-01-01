@@ -2,11 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {book,kitchenStations,heatedStations} from './crafting.mjs';
+import {book,jobs,kitchenStations} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
 import {foods as polarFoods} from './polar.mjs';
-import {blocks,liquids} from './blocks.mjs';
-import {pantry} from './pantry.mjs';
+import {dishes} from './stations.mjs';
+import {moved,stored} from './moved.mjs';
+import {heldDishes} from './held.mjs';
 
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
 const ns='foodandfestivities';
@@ -51,27 +52,39 @@ test('legacy plates survive loading and convert one way into single bowls',()=>{
   assert.deepEqual(conversion.result,{id:'minecraft:bowl',count:1});
 });
 
-test('the pot shows the correct liquid and a tilted spoon for every serving and facing',()=>{
+test('the stove shows its dish and its fire in every direction, and only a warm one shines',()=>{
   const {variants}=json(assets+'blockstates/stove');
-  const dishes=book.filter(r=>r.station==='stove').map(r=>r.id);
-  assert.deepEqual(dishes.sort(),Object.keys(liquids).sort());
-  for(const dish of dishes){
-    for(const dir of ['north','south','east','west']){
-      const mesh=model(local(variants['facing='+dir+',dish='+dish].model));
-      assert.deepEqual(mesh.elements.slice(0,blocks.stove.elements.length),blocks.stove.elements);
-      const [soup,handle,tip]=mesh.elements.slice(blocks.stove.elements.length);
-      assert.equal(mesh.textures.liquid,ns+':block/'+liquids[dish]);
-      assert.equal(soup.faces.up.texture,'#liquid');
-      assert.deepEqual(soup.from,[3,14,3]);
-      assert.deepEqual(soup.to,[13,15,13]);
-      assert.deepEqual(handle.rotation,tip.rotation);
-      assert.equal(handle.rotation.angle,-22.5);
-      assert.ok(handle.from[1]<soup.to[1] && handle.to[1]>16);
-    }
+  const made='job:'+jobs.indexOf('cooking')+',',rows=readFileSync(root+'src/generated.rs','utf8').split('\n');
+  const cooked=rows.filter(row=>row.includes('station:"stove",'+made)).map(row=>row.match(/output:"[a-z]+:([a-z_]+)"/)[1]);
+  assert.deepEqual(cooked.sort(),Object.keys(dishes).sort());
+  for(const dish of cooked)for(const warm of ['cold','hot'])for(const dir of ['north','south','east','west']){
+    const mesh=model(local(variants['facing='+dir+',dish='+dish+',warm='+warm].model));
+    assert.equal(mesh.textures.dish,ns+':block/'+dishes[dish]);
+    assert.equal(mesh.textures.stove_coals.endsWith('_lit'),warm==='hot');
+  }
+  assert.deepEqual(json(data+'horizon/block/stove').state_light.values,{cold:0,hot:9});
+});
+
+test('blocks of older versions stay known but nobody makes them',()=>{
+  const tab=json(data+'horizon/creative_tab/kitchen').items,made=readdirSync(data+'recipe').map(file=>json(data+'recipe/'+file.slice(0,-5)).result.id);
+  const states=id=>{
+    const {state_properties:own={}}=json(data+'horizon/block/'+id);
+    return Object.fromEntries(Object.entries(own).map(([name,{values=['false','true']}])=>[name,values]));
+  };
+  for(const [id,into] of Object.entries(moved)){
+    assert.ok(!tab.includes(ns+':'+id)&&!made.includes(ns+':'+id),id);
+    assert.equal(json(data+'recipe/'+into+'_from_'+id).result.id,ns+':'+into);
+    const next=states(into);
+    for(const [name,values] of Object.entries(states(id)))assert.deepEqual(next[name],values,id);
+  }
+  for(const {id} of stored){
+    assert.ok(!tab.includes(ns+':'+id)&&!made.includes(ns+':'+id),id);
+    // The contents stay in the item.
+    assert.ok(JSON.stringify(json(data+'loot_table/blocks/'+id)).includes('minecraft:custom_data'),id);
   }
 });
 
-test('native foods have translated names, edible components, icons and held models',()=>{
+test('native foods have translated names, edible components and icons of their own',()=>{
   const tab=json(data+'horizon/creative_tab/kitchen').items;
   const langs=['en_us','pl_pl'].map(id=>json(assets+'lang/'+id));
   for(const key of tab){
@@ -87,14 +100,13 @@ test('native foods have translated names, edible components, icons and held mode
     const consume=def.components['minecraft:consumable'];
     assert.equal(consume.animation??'eat',kind==='drink'?'drink':'eat');
     assert.ok(tab.includes(ns+':'+id));
-    const appearance=json(assets+'items/'+id).model;
-    assert.equal(appearance.cases[0].when,'gui');
-    assert.ok(model(local(appearance.fallback.model)).elements.length>0);
+    const art=model(local(json(assets+'items/'+id).model.model)).textures.layer0;
+    assert.equal(art,ns+':item/icon/'+id);
   }
 });
 
 test('all generated models resolve their local textures',()=>{
-  for(const folder of ['item','block','pantry']){
+  for(const folder of ['item','block']){
     for(const file of readdirSync(assets+'models/'+folder)){
       const mesh=model(folder+'/'+file.slice(0,-5));
       for(const path of Object.values(mesh.textures??{})){
@@ -108,7 +120,7 @@ test('all generated models resolve their local textures',()=>{
 
 test('wooden, stone and leafy blocks break faster with the right tool',()=>{
   const tag=tool=>json(root+'data/minecraft/tags/block/mineable/'+tool).values.map(local).sort();
-  const wooden=pantry.filter(({sounds})=>sounds==='spruce_planks').map(({id})=>id);
+  const wooden=stored.map(({id})=>id);
   assert.deepEqual(tag('axe'),['table','trunk',...wooden].sort());
   assert.deepEqual(tag('pickaxe'),['hotplate','oven','stove']);
   assert.deepEqual(tag('hoe'),['leaves']);
@@ -118,7 +130,7 @@ test('survival crafting and station menus cover the kitchen book',()=>{
   const rust=readFileSync(root+'src/generated.rs','utf8');
   for(const id of kitchenStations){
     const block=json(data+'horizon/block/'+id);
-    assert.equal(Boolean(block.state_properties?.heat),heatedStations.includes(id),id);
+    assert.equal(Boolean(block.state_properties?.heat),id==='stove',id);
     assert.ok(json(data+'horizon/menu/'+id));
   }
   const stations=book.filter(r=>r.group==='kitchen'&&r.station!=='crafting_table');
@@ -128,7 +140,7 @@ test('survival crafting and station menus cover the kitchen book',()=>{
     const owner=id==='bread'?'minecraft':ns;
     assert.ok(rust.includes('output:"'+owner+':'+id+'",count:'+count+','),id);
   }
-  for(const id of ['table','oven','hotplate','stove','food_journal','sunflower_seeds','cactus_juice']){
+  for(const id of ['table','stove','food_journal','sunflower_seeds','cactus_juice']){
     assert.equal(json(data+'recipe/'+id).result.id,ns+':'+id);
   }
   for(const id of ['pineapple','sunflower_seeds']){
@@ -138,7 +150,7 @@ test('survival crafting and station menus cover the kitchen book',()=>{
   }
 });
 
-test('the oven accepts Angler catches after the two standalone options',()=>{
+test('the stove accepts Angler catches after the two standalone options',()=>{
   const oven=readFileSync(root+'src/generated.rs','utf8').split('\n').find(row=>row.includes('baked_fish'));
   assert.ok(oven.includes('"minecraft:cod","minecraft:salmon","angler:wolffish"'));
   assert.ok(oven.includes('"angler:burbot"'));
@@ -206,22 +218,25 @@ test('polar dishes keep their portions, cookware, hunger and shelf height',()=>{
     assert.equal(components['minecraft:food'].nutrition,nutrition);
     assert.equal(components['minecraft:use_remainder']?.id.split(':')[1]??null,remainder);
   }
-  for(const station of kitchenStations)assert.ok(rows.filter(r=>r.includes('station:"'+station+'"')).length<=16);
 });
 
-test('dishes rest on the tables and shelves of Furniture & Decor',()=>{
-  const standing=json(root+'data/c/tags/item/stands_upright').values.map(id=>id.split(':')[1]);
+test('the models of the resource pack rest on the tables and shelves of Furniture & Decor',()=>{
+  const files=new Map(),put=(path,value)=>files.set(path,value);
+  const standing=heldDishes({put,json:put}).map(local);
   assert.ok(standing.includes('borscht')&&!standing.includes('gingerbread_cookie'));
+  const at='assets/'+ns+'/',resolve=ref=>files.get(at+'models/'+local(ref)+'.json');
   let flat=0;
-  for(const file of readdirSync(assets+'items')){
-    const id=file.slice(0,-5),{model:shown}=json(assets+'items/'+id);
-    const held=shown.fallback?.model.split(':')[1];
-    if(!held?.startsWith('item/')||kitchenStations.includes(id))continue;
-    const {elements,display:{fixed:{rotation,scale,translation}}}=model(held);
+  for(const [path,value] of files)if(path.startsWith(at+'items/')){
+    const id=path.slice((at+'items/').length,-'.json'.length),{model:shown}=value;
+    // The inventory keeps the picture of the mod.
+    assert.equal(shown.cases[0].when,'gui');
+    assert.ok(json(assets+'models/'+local(shown.cases[0].model.model)));
+    const {textures,elements,display:{fixed:{rotation,scale,translation}}}=resolve(shown.fallback.model);
+    for(const texture of Object.values(textures))if(!texture.startsWith('#'))assert.ok(files.has(at+'textures/'+local(texture)+'.png'),texture);
     assert.deepEqual(rotation,[0,180,0],id);
     // Turned half around, east becomes west and the back faces south.
-    const at=([x,y,z])=>[(8-x)*scale[0],(y-8)*scale[1],(8-z)*scale[2]].map((v,i)=>v+translation[i]);
-    const ends=elements.flatMap(e=>[at(e.from),at(e.to)]);
+    const turned=([x,y,z])=>[(8-x)*scale[0],(y-8)*scale[1],(8-z)*scale[2]].map((v,i)=>v+translation[i]);
+    const ends=elements.flatMap(e=>[turned(e.from),turned(e.to)]);
     const [low,high]=[Math.min,Math.max].map(pick=>[0,1,2].map(i=>pick(...ends.map(p=>p[i]))));
     const height=1.08+.6*low[1]/16;
     assert.ok(height>=.875&&height<.88,id);
@@ -246,6 +261,6 @@ test('filled flasks hold one stack and never duplicate dishes or bowls on a sip'
     assert.equal(item.max_stack_size,1);
     assert.equal(item.components['minecraft:consumable'].animation,'drink');
     assert.equal(item.components['minecraft:use_remainder'],undefined);
-    assert.equal(json(assets+'items/'+id).model.fallback.model,'foodandfestivities:item/expedition_flask_held');
+    assert.equal(model(local(json(assets+'items/'+id).model.model)).textures.layer0,ns+':item/icon/expedition_flask');
   }
 });

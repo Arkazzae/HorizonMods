@@ -4,7 +4,7 @@
 // by hand, a whole side at a time. Doors, drawers and the water of the tap are models of their own,
 // because they move.
 import {block,dark,publish,sunken,wood} from './paint.mjs';
-import {art,brass,cast,cut,flipped,glaze,iron,knob,linen,oak,pair,panel,plain,shades,spruce,stone,upright} from './kitchen-kit.mjs';
+import {art,copper,cast,cut,flipped,glaze,iron,knob,linen,oak,pair,panel,plain,shades,spruce,stone,upright} from './kitchen-kit.mjs';
 
 const wicker=shades('5c4420 7d5f2e 9c7a3d b8954f d0b06a');
 

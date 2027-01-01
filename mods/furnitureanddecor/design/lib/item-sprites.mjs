@@ -46,7 +46,8 @@ export function strandSprite(kind){
   return px;
 }
 
-// Keep the weave and the brass fittings from the actual curtain texture.
+// Keep the weave and the copper fittings from the actual curtain texture.
+const copper={a:'#6e3521',b:'#8a452d',o:'#b0603f',y:'#c9754f',w:'#e3946f'};
 export function curtainSprite(texture){
   const px=Array(256).fill(null);
   for(let x=0;x<16;x++){
@@ -63,10 +64,10 @@ export function curtainSprite(texture){
       }
     }
     for(const x of [1,3,6]){
-      put(x,0,colors.y);put(x,1,colors.o);put(x,2,colors.a);
+      put(x,0,copper.y);put(x,1,copper.o);put(x,2,copper.a);
     }
-    for(let x=1;x<5;x++)put(x,9,x===2?colors.w:colors.o);
-    put(5,10,colors.b);put(5,11,colors.y);
+    for(let x=1;x<5;x++)put(x,9,x===2?copper.w:copper.o);
+    put(5,10,copper.b);put(5,11,copper.y);
   }
   return px;
 }

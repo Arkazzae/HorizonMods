@@ -13,16 +13,20 @@ import {platter} from '../lib/household-models.mjs';
 import {tap} from '../lib/kitchen-models.mjs';
 import {pose} from '../lib/moving.mjs';
 import {bodies,pieces} from '../moving.mjs';
-import {pantry,pieces as stored} from '../../../foodandfestivities/design/pantry.mjs';
-import {filling,glasses,hooks,lid} from '../../../foodandfestivities/design/pantry-models.mjs';
+import {pantry,pieces as stored} from '../pantry/pantry.mjs';
+import {filling,glasses,hooks,lid} from '../pantry/models.mjs';
 import {texture,textures,vanilla} from './vanilla.mjs';
 
 const own='furnitureanddecor/';
 const sets={'':new URL('../../mod/assets/'+own,import.meta.url)};
 if(process.env.BEFORE)sets['old/']=new URL(own,pathToFileURL(process.env.BEFORE+'/'));
-// The food of the other mod, once its own build has written it.
-const food=new URL('../../../foodandfestivities/mod/',import.meta.url),kitchen='foodandfestivities/';
-if(existsSync(new URL('assets/'+kitchen,food)))sets[kitchen]=new URL('assets/'+kitchen,food);
+// The stations of the other mod and its dishes in 3D, once tools/foodandfestivities and tools/resourcepacks have written them.
+const kitchen='foodandfestivities/',served='handcrafted/';
+for(const [set,path] of [[kitchen,'../../../foodandfestivities/mod/assets/'],[served,'../../../../target/resourcepacks/handcrafted/assets/']]){
+  const folder=new URL(path+kitchen,import.meta.url);
+  if(existsSync(new URL('models',folder)))sets[set]=folder;
+}
+const upright=sets[served]?readFileSync(new URL('../handcrafted/standing/dishes.txt',sets[served]),'utf8').split('\n'):[];
 const dist=new URL('../../../../dist/',import.meta.url);
 const text=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 
@@ -77,8 +81,7 @@ const itemOf=(set,name)=>{
 const half=about('y',180);
 /** One dish as the mod draws it: a scaled model on its base or on its back. */
 const dish=([id,x,z,far],y=16,size=.6)=>{
-  const list=JSON.parse(readFileSync(new URL('data/c/tags/item/stands_upright.json',food))).values;
-  const stands=list.includes('foodandfestivities:'+id),k=stands?size:size/.6*.5,round=far?half:about('y',0),[parts,display]=itemOf(kitchen,id+'_held');
+  const stands=upright.includes('foodandfestivities:'+id),k=stands?size:size/.6*.5,round=far?half:about('y',0),[parts,display]=itemOf(served,id+'_held');
   return laid(parts,[x,y+(stands?5.467*k:.3),z],k,times(round,stands?half:times(half,about('x',90))),display);
 };
 /** The flat picture of an item, seen from both sides. */
@@ -107,7 +110,7 @@ function filled(id){
     for(const [pose,[x,y,z],scale] of placesOf(rest)){
       const thing=things.shift(),at=[x+shift[0],y+shift[1],z];
       if(pose==='grows')out.push(...laid(vanilla(thing),[at[0],at[1]+8*scale,at[2]],scale,about('y',0)));
-      else if(id==='china_cabinet'){if(sets[kitchen])out.push(...dish([thing,at[0],at[2]],at[1],scale));}
+      else if(id==='china_cabinet'){if(sets[served])out.push(...dish([thing,at[0],at[2]],at[1],scale));}
       else if(thing.startsWith('wardrobe:')&&!sets['wardrobe/'])continue;
       else out.push(...laid(picture(thing),pose==='stands'?[x,y+8*scale,z]:pose==='hangs'?[x,y-7*scale,z]:at,scale,about('z',pose==='lies'?-45:0)));
     }
@@ -130,13 +133,13 @@ const both=(item,set)=>{
   const clock=clocks[item.id],model=load(set,clock?'hanging/'+item.id+'_case':'block/'+item.id);
   return [model,clock?.cuckoo?[...model,...load(set,'hanging/cuckoo')]:item.alt?load(set,'block/'+item.alt):
     item.serves&&set?existsSync(new URL('models/block/'+item.id+'_set.json',sets[set]))?load(set,'block/'+item.id+'_set'):null:
-    item.serves&&sets[kitchen]?[...model,...meals[item.id].flatMap(meal=>dish(meal))]:null];
+    item.serves&&sets[served]?[...model,...meals[item.id].flatMap(meal=>dish(meal))]:null];
 };
 // ------------------------------------------------------------ the pieces that open
 /** The pictures of a motion after the first one. */
 const steps=12;
 const flat=(name,[x,y,z],scale,turn=about('y',0))=>laid(picture(name),[x,y,z],scale,turn);
-const isDish=name=>sets[kitchen]&&existsSync(new URL('models/item/'+name+'_held.json',sets[kitchen]));
+const isDish=name=>sets[served]&&existsSync(new URL('models/item/'+name+'_held.json',sets[served]));
 /** A thing in its place, as `household::put` draws it. */
 const thing=(name,{at:[x,y,z],scale,lies})=>isDish(name)?dish([name,x,z],y,scale):
   lies?flat(name,[x,y+.4,z],.7*scale,about('x',-90)):flat(name,[x,y+5.6*scale,z],.7*scale);
@@ -146,13 +149,13 @@ const contents={
   kitchen_shelves:['pierogi','bread','borscht','honey_bottle','hot_cocoa','apple'],wall_cupboard:['hot_cocoa','sulfur_tea','honey_bottle','borscht','pierogi','syrup_pancakes'],
   ice_box:['beef','cod','egg','milk_bucket','borscht','pierogi','polar_sorbet'],bread_box:['bread','poppy_seed_roll','honeyberry_bun','cookie'],
 };
-const fillings=sets[kitchen]?Object.fromEntries(filling(()=>{},'foodandfestivities').map(({name,side,top})=>[name,{side,top}])):{};
+const fillings=Object.fromEntries(filling(()=>{},'furnitureanddecor').map(({name,side,top})=>[name,{side,top}]));
 /** Glasses with a filling: the item, and how high it stands in sixteenths. */
 const filled3d=(boxes,list,inset)=>list.map(([name,high],i)=>{
   const [x,y,z,w]=boxes[i],wide=Math.round(w-2*inset),{side,top}=fillings[name];
   const face=([file,[u,v]],tall)=>{
-    const key=kitchen+file.split(':')[1];
-    if(!tiles.has(key))tiles.set(key,decodePng(readFileSync(new URL('textures/'+file.split(':')[1]+'.png',sets[kitchen])),key).at);
+    const key=file.split(':')[1];
+    if(!tiles.has(key))tiles.set(key,decodePng(readFileSync(new URL('textures/'+key+'.png',sets[''])),key).at);
     return {texture:key,uv:[u,v,u+wide,v+tall]};
   };
   return {from:[x+inset,y,z+inset],to:[x+w-inset,y+high,z+w-inset],faces:{up:face(top,wide),...Object.fromEntries(['south','north','east','west'].map(dir=>[dir,face(side,high)]))}};
@@ -160,12 +163,12 @@ const filled3d=(boxes,list,inset)=>list.map(([name,high],i)=>{
 const poses=leaf=>Array.from({length:steps+1},(_,i)=>pose(leaf,i/steps));
 /** The parts of a piece that opens. A leaf has a matrix and a move for each picture, and `inside` shows only while it is open. */
 function motion(id){
-  const set=pieces[id]||id==='kitchen_sink'?'':kitchen,part=name=>load(set,(set?'pantry/':'hanging/')+id+'_'+name);
+  const part=name=>load('',(stored[id]?'pantry/':'hanging/')+id+'_'+name);
   if(id==='kitchen_sink'){
     const [low,high]=tap.basin,up=at=>Array.from({length:steps+1},(_,i)=>[about('y',0),[0,at(i/steps),0]]);
     return {body:part('body'),leaves:[{parts:part('water'),poses:up(open=>low+(high-low)*open),inside:true},{parts:part('stream'),poses:up(()=>tap.spout),inside:true}]};
   }
-  const {leaves=[],spots=[],hides}=(set?stored:pieces)[id];
+  const {leaves=[],spots=[],hides}=stored[id]??pieces[id];
   const things=spots.flatMap((spot,i)=>contents[id]?.[i]?[{parts:thing(contents[id][i],spot),poses:spot.leaf==null?null:poses(leaves[spot.leaf]),inside:!!hides}]:[]);
   const body=part('body');
   if(id==='storage_jars')body.push(...filled3d(glasses.jars.map(([x,,z])=>[x,0,z,5]),[['minecraft:wheat',5],['minecraft:honey_bottle',3],['foodandfestivities:raspberry_candy_drop',4]],.5));
@@ -188,21 +191,18 @@ groups[0][1].push('carpentry_table');
 groups[tabs.findIndex(({id})=>id==='ornaments')][1].push('trophy_brood_mother');
 // The newest group comes first.
 groups.unshift(...groups.splice(tabs.findIndex(({id})=>id==='kitchen'),1));
-const moving=id=>bodies[id]||stored[id]&&sets[kitchen];
-const items=Object.fromEntries(groups.flatMap(([,ids])=>ids).map(id=>[id,{name:named[id].pl,
+const moving=id=>bodies[id]||stored[id];
+const items=Object.fromEntries(groups.flatMap(([,ids])=>ids).filter(id=>named[id]).map(id=>[id,{name:named[id].pl,
   ...moving(id)?{motion:motion(id)}:{},
   models:Object.fromEntries(Object.keys(sets).filter(set=>set===''||set==='old/').map(set=>[set,both(named[id],set)]))}]));
-if(sets[kitchen]){
-  groups.splice(1,0,['Spiżarnia (Food & Festivities)',pantry.map(({id})=>id)]);
-  for(const {id,pl} of pantry){
-    const whole=load(kitchen,'block/'+id);
-    items[id]={name:pl,...moving(id)?{motion:motion(id)}:{},models:{'':[whole,still[id]?[...whole,...still[id]()]:null]}};
-  }
+for(const {id,pl} of pantry){
+  const whole=load('','block/'+id);
+  items[id]={name:pl,...moving(id)?{motion:motion(id)}:{},models:{'':[whole,still[id]?[...whole,...still[id]()]:null]}};
 }
 
 const world=Object.fromEntries(['oak_planks','calcite','dark_oak_log','stripped_spruce_log','snow_block','smooth_stone','polished_andesite','quartz_bricks'].map(id=>[id,vanilla(id)]));
-// The stove and the oven of the other mod stand in the kitchen.
-if(sets[kitchen])for(const id of ['stove','oven'])world[id]=load(kitchen,'block/'+id);
+// The table and the stove of the other mod stand in the kitchen.
+if(sets[kitchen])for(const id of ['table','stove'])world[id]=load(kitchen,'block/'+id);
 const flame={texture:texture('particle/flame'),uv:[0,0,8,8]};
 const data={items,groups,steps,clocks,world,compare:'old/' in sets,
   skies:Array.from({length:skies},(_,i)=>load('','hanging/sky_'+i)),pendulum:load('','hanging/pendulum'),

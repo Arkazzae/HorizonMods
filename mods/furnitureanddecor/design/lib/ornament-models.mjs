@@ -6,7 +6,7 @@ const gold=ramp('0123456','7a3a0c a85a12 d08a1c eab02a fad54a fdec78 fff8c4');
 const wood=ramp('abcdef','22140a 301e0e 3f2914 4d341c 5e4124 70502e');
 const pine=ramp('ghijkl','4a3216 5e4524 705430 82633a 957448 a88656');
 const iron=ramp('mnopqr','3a3c42 5c5f66 85888e adb0b4 d2d4d6 f2f3f3');
-const base={...gold,...wood,...pine,...iron};
+const base={Z:'#d98a5b',X:'#8f4b2d',...gold,...wood,...pine,...iron};
 const repeat=rows=>Array.from({length:16},(_,y)=>rows[y%rows.length].repeat(16/rows[y%rows.length].length));
 const every=(name,u,v)=>Object.fromEntries(['north','south','east','west','up','down'].map(side=>[side,[name,u,v]]));
 
@@ -46,14 +46,14 @@ const flakes=[
   ...Array(8).fill('................'),
 ];
 const tableTop=[
-  'ijjjjjjjjjjjjjji','jkkkkkkkkkkkkkkj','jkllklllkllklkkj','jklkkllkllkkllkj','jkkkkkkkkkkkkkkj','jkllkkllllklllkj',
-  'jklllkkllkllklkj','jkkkkkkkkkkkkkkj','jklkllklllkllkkj','jkllklllkklllkkj','jkkkkkkkkkkkkkkj','jkkllkllkllklllj',
-  'jkllkllklllkkllj','jkkkkkkkkkkkkkkj','jjjjjjjjjjjjjjjj','ihhhhhhhhhhhhhhi',
+  'jkkkkkkkkkkkkkkj','kllllllllllllllk','kllllkkkllllllkk','kkkkllllllkkkllk','jjjjjjjjjjjjjjjj','kllllllllllllllk',
+  'kkkllllllllkkllk','klllllkkkkllllkk','jjjjjjjjjjjjjjjj','kllllllllllllllk','klllkkklllllllkk','kkkllllllkkklllk','jjjjjjjjjjjjjjjj',
+  'klllllllllllllkk','kllllllkkkkllllk','jiiiiiiiiiiiiiij',
 ];
 // The first three rows are the edge of the table top, the five below them two drawers.
 const tableFront=[
-  'kjkkjkkkjkkjkkjk','jijjjijjjijjjjij','hghhghhhghhhghhh','...jjjjjijjjjj..','...jhiihijhiih..','...jh43hijh43h..',
-  '...jihhgijihhg..','...iggggggggg...','................','................','................','................',
+  'lllkkllllllkklll','kjjjkkjjjjjjkkjk','iiiiihhiiiiiihhi','...kkkkjkkkkj...','...kjjjikjjji...','...kjZjikjZji...',
+  '...kjXjikjXji...','...jiiihjiiih...','................','................','................','................',
   '................','................','................','................',
 ];
 const tools=[
@@ -62,12 +62,12 @@ const tools=[
   'kljkj...........','jijih...........','hghgh...........','................',
 ];
 const log=[
-  'ihijihgihjihihgi','jhijihgihjihjhgi','jhiiihhihjhihhgj','ihiijhhijihihhhj','ihhijhgijihijhhi','jhhijigijhhijigi','jihijighjhiijigi','jihiiighihiiihgj',
+  'kjikjjikjikjjkji','kjikjjikjikjjkji','kjijjjijjikjijji','jjikjjikjjkjjkji','kjikjiikjikjjkji','kjikjjikjijjjkji','kiikjjjkjikjjkii','kjikjjikjikjikji',
 ];
 const planks=[
-  'jjkjjjijjkjjjjjj','iiijiiiihiiijiii','ihiiihiihiihiihi','ggggghggaggggggg','jjjijjjkjjjjijjj','iiihhiiiiijihiii',
-  'iiihiihiiiihiiih','ggggaggggghggagg','kjjjjkjjjijjjjjk','iiiijiiiihhiiiij','hiiiiihiihihiiii','gghggggggagggggg',
-  'jjijjjjjkjjijjjj','iihiiiiiiiihiiii','ihhiihiiihiihiii','ggagggggggggaggg',
+  'kkkkkkkkkjjkkkkk','jjjjjjjjjjjjjjjj','jjjiiiijjjjjjjij','hhhhhhhhhhhhhhhh','kkkjjkkkkkkkkkkk','jjjjjjjjjjjjjjjj',
+  'jijjjjjjiiiijjjj','hhhhhhhhhhhhhhhh','kkkkkkkkkkkjjkkk','jjjjjjjjjjjjjjjj','jjjjjiiijjjjjjjj','hhhhhhhhhhhhhhhh',
+  'kkkkkjjkkkkkkkkk','jjjjjjjjjjjjjjjj','iiijjjjjjjjiiijj','hhhhhhhhhhhhhhhh',
 ];
 
 // Europe and Africa, Asia, the Pacific with Australia, and the Americas.

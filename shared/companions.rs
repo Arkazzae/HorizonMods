@@ -78,7 +78,7 @@ const LINKS: &[Link] = &[
     link(
         "angler",
         "foodandfestivities",
-        "Lets you cook some catches in the oven and on the stove.",
+        "Lets you cook some catches on the stove.",
         "Pozwala przyrządzić część ryb w piecu i na kuchence.",
     ),
     link(

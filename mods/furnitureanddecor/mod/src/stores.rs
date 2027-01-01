@@ -1,10 +1,11 @@
 //! The stores of the pantry. Each one keeps a lot of a few kinds of things: bread,
 //! spices, vegetables. Their contents are open to anything that moves items, so a
 //! kitchen can cook from them.
-use crate::generated::STATIONS;
+use crate::bag::{self, Bag, of};
 use crate::household::is_in;
 use crate::pantry;
 use crate::pantry_parts::{STORE_LIMIT, STORES};
+use crate::workbench::{self, INK, Rect, Sheet, WIDTH, within};
 use mod_api::*;
 use std::sync::Mutex;
 
@@ -12,14 +13,14 @@ type Pos = [i32; 3];
 /// One entry for each kind. Their counts go far beyond a stack of the game.
 pub type Stock = Vec<Option<ItemStack>>;
 
-const MENU: &str = "foodandfestivities:store";
+const MENU: &str = "furnitureanddecor:store";
 /// The saved contents, in the block as in its item.
 const STOCK: &str = "stock";
 const CUSTOM: &str = "minecraft:custom_data";
 
 pub fn register(r: &mut dyn Registrar) {
     for &(name, kinds) in STORES {
-        let id = format!("foodandfestivities:{name}");
+        let id = format!("furnitureanddecor:{name}");
         let block = r.block_key(&id);
         let kind = r.block_entity_type(name).blocks(&[&id]).build();
         r.block_entity_part(&kind, Keeper { name, kinds })
@@ -90,13 +91,6 @@ fn saved(host: &dyn Host, stock: &Stock) -> Option<Compound> {
     Some(Compound::from([(STOCK.into(), Tag::List(list))]))
 }
 
-/// As many of the same thing, or nothing at all.
-fn of(stack: &ItemStack, count: u32) -> Option<ItemStack> {
-    let mut stack = stack.clone();
-    stack.set_count(count).ok()?;
-    Some(stack)
-}
-
 /// The place for a thing: next to its own kind, else the first empty one.
 fn place_for(stock: &Stock, stack: &ItemStack) -> Option<usize> {
     let same = |held: &Option<ItemStack>| held.as_ref().is_some_and(|h| h.is_stackable_with(stack));
@@ -136,7 +130,7 @@ fn remove(stock: &mut Stock, place: usize, amount: u32) -> Option<ItemStack> {
 
 pub fn name_of(state: &str) -> Option<&'static (&'static str, usize)> {
     let name = state
-        .strip_prefix("foodandfestivities:")?
+        .strip_prefix("furnitureanddecor:")?
         .split('[')
         .next()?;
     STORES.iter().find(|s| s.0 == name)
@@ -167,7 +161,7 @@ fn store(host: &dyn Host, level: LevelRef, pos: Pos) -> Option<Store> {
 }
 
 fn fits(host: &dyn Host, name: &str, stack: &ItemStack) -> bool {
-    is_in(host, stack, &format!("foodandfestivities:kept_in/{name}"))
+    is_in(host, stack, &format!("furnitureanddecor:kept_in/{name}"))
 }
 
 impl Store {
@@ -277,15 +271,13 @@ impl ResourceHandler<ItemResource> for Store {
 }
 
 /// The blocks act on the server alone. End the click here on the client, so
-/// nobody eats or plants what goes into a store or empties a bucket over a
-/// kitchen station.
+/// nobody eats or plants what goes into a store.
 pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
     let click = event.click;
     let hit = || {
         let level = host.player(click.player)?.entity().level(host)?;
         let state = host.block_state_string(level.block_state(host, click.pos)?)?;
-        let id = state.strip_prefix("foodandfestivities:")?.split('[').next()?;
-        Some(STATIONS.contains(&id) || name_of(&state).is_some())
+        Some(name_of(&state).is_some())
     };
     if event.phase != UsePhase::Block || hit() != Some(true) {
         return Flow::Continue;
@@ -361,7 +353,7 @@ impl Keeper {
             return done;
         };
         if store.collect(host, &hand)? == 0 {
-            let full = Text::translate("foodandfestivities.store.full", vec![]);
+            let full = Text::translate("furnitureanddecor.store.full", vec![]);
             let _ = player.action_bar(host, full);
             return done;
         }
@@ -372,7 +364,7 @@ impl Keeper {
         let numbers = [count, STORE_LIMIT].map(|n| Text::literal(n.to_string()));
         let name = host.hover_name_text(stack).ok()?;
         let line = Text::translate(
-            "foodandfestivities.store.count",
+            "furnitureanddecor.store.count",
             [name].into_iter().chain(numbers).collect(),
         );
         let _ = player.action_bar(host, line);
@@ -466,66 +458,50 @@ impl BlockEntityPart for Keeper {
     }
 
     fn screen(&self, _: &dyn Host, _: &mut ScreenEvent<'_>) -> Option<Screen> {
-        let [x, y] = bag(self.kinds);
-        Some(Screen {
-            width: WIDTH,
-            height: y + 82.,
-            slots: vec![None],
-            inventory_x: x,
-            inventory_y: y,
-            ..Screen::default()
-        })
+        Some(workbench::screen(0., HEIGHT))
     }
 
     fn screen_draw_v2(&self, host: &dyn ClientHost, e: &mut ScreenDrawV2Event<'_>) {
-        let Some(stock) = seen(host, e.pos) else {
-            return;
-        };
-        let [x, y] = e.origin;
-        let cursor = host.cursor();
-        let at = [cursor[0] - x, cursor[1] - y];
-        let d = &mut *e.draw;
-        let what = host.translate(&format!("foodandfestivities.store.{}", self.name));
-        let what = what.unwrap_or_default();
-        d.text(&what, [x + 8., y + 17.], 0xff707070, false);
+        let stock = seen(host, e.pos).unwrap_or_else(|| vec![None; self.kinds]);
+        let word = |key: String| host.translate(&key).unwrap_or_default();
+        let mut sheet = Sheet::new(&mut *e.draw, e.origin, host.cursor());
+        sheet.panel([0., 0., WIDTH, HEIGHT]);
+        let title = word(format!("block.furnitureanddecor.{}", self.name));
+        sheet.text(&title, [8., 6.], 160., INK);
+        let what = word(format!("furnitureanddecor.store.{}", self.name));
+        sheet.text(&what, [8., 18.], 160., 0xff6a6a6a);
         for (place, held) in stock.iter().enumerate() {
-            let [u, v, w, h] = cell(self.kinds, place);
-            let rect = [x + u, y + v, w, h];
-            d.fill(rect, 0xffffffff);
-            d.fill([rect[0], rect[1], w - 1., h - 1.], 0xff373737);
-            d.fill([rect[0] + 1., rect[1] + 1., w - 2., h - 2.], 0xff8b8b8b);
+            let rect = place_at(self.kinds, place);
+            let [x, _, w, _] = rect;
+            sheet.hollow(rect);
+            sheet.fill([x, SHELF + 2., w, 3.], 0xff373737);
+            sheet.fill([x, SHELF + 2., w, 2.], 0xff8b8b8b);
             if let Some(stack) = held {
-                let count = stack.count().to_string();
-                let middle = rect[0] + w / 2.;
-                d.gui_draw_item_tinted(stack, [middle - 8., rect[1] + 3.], Some(""), u32::MAX);
-                let half = d.text_width(&count) / 2.;
-                d.text(&count, [middle - half, rect[1] + 20.], 0xffffffff, true);
-                let bar = [rect[0] + 3., rect[1] + h - 4., w - 6., 2.];
-                d.fill(bar, 0xff373737);
                 let part = stack.count() as f32 / STORE_LIMIT as f32;
-                d.fill([bar[0], bar[1], (bar[2] * part).max(1.), 2.], 0xff80c71f);
+                let colour = if part > 0.9 { ALMOST_FULL } else { LOW };
+                sheet.item(stack, rect, 1, true);
+                sheet.fill([x, SHELF + 2., (w * part).round().max(1.), 2.], colour);
+                let count = stack.count().to_string();
+                sheet.centred(&count, [x + w / 2., SHELF + 7.], w, INK);
             }
-            if within([u, v, w, h], at) {
-                d.fill([rect[0] + 1., rect[1] + 1., w - 2., h - 2.], 0x50ffffff);
-            }
+            sheet.shine(rect);
         }
-        let [u, v, w, h] = button(self.kinds);
         let bagged = host.local_inventory().unwrap_or_default();
         let ready = bagged
             .iter()
             .flatten()
             .any(|stack| fits(host, self.name, stack) && room(&stock, stack));
-        let label = Text::translate("foodandfestivities.store.put", vec![]);
-        let hovered = ready && within([u, v, w, h], at);
-        let _ = d.widget_button([x + u, y + v, w, h], &label, ready, hovered);
+        let label = Text::translate("furnitureanddecor.store.put", vec![]);
+        sheet.button(BUTTON, &label, ready);
+        sheet.bag(host, 0., HEIGHT);
     }
 
     fn screen_click(&self, host: &dyn ClientHost, e: &mut ScreenClickEvent<'_>) -> Option<i32> {
-        if within(button(self.kinds), e.at) {
+        if within(BUTTON, e.at) {
             host.play_local_sound(&SoundPlay::ui("minecraft:ui.button.click"), 0);
             return Some(Press::All.id());
         }
-        let place = (0..self.kinds).find(|&place| within(cell(self.kinds, place), e.at))?;
+        let place = place_under(self.kinds, e.at)?;
         let press = if host.modifiers().shift() {
             Press::Quick(place)
         } else if e.right {
@@ -538,13 +514,9 @@ impl BlockEntityPart for Keeper {
 
     fn screen_tooltip(&self, host: &dyn ClientHost, e: &mut ScreenTooltipEvent<'_>) {
         let stock = seen(host, host.screen_pos()).unwrap_or_default();
-        for (place, stack) in stock.iter().enumerate() {
-            if let Some(stack) = stack
-                && within(cell(self.kinds, place), e.at)
-            {
-                e.lines.push(host.hover_name(stack));
-                e.lines.push(format!("{} / {STORE_LIMIT}", stack.count()));
-            }
+        if let Some(Some(stack)) = place_under(self.kinds, e.at).and_then(|place| stock.get(place)) {
+            e.lines.push(host.hover_name(stack));
+            e.lines.push(format!("{} / {STORE_LIMIT}", stack.count()));
         }
     }
 
@@ -616,7 +588,7 @@ pub fn breaks(host: &mut dyn ServerHost, event: &BreakBlockEvent<'_>) -> Option<
     }
     let stock = store.stock(host);
     if player.is_creative(host)? && stock.iter().any(Option::is_some) {
-        let id = format!("foodandfestivities:{}", store.name);
+        let id = format!("furnitureanddecor:{}", store.name);
         let item = host.item_key(&Identifier::parse(&id).ok()?)?;
         let mut stack = ItemStack::new(item, 1)?;
         let data = Compound::from([(CUSTOM.into(), Tag::Compound(saved(host, &stock)?))]);
@@ -650,7 +622,7 @@ struct Packed(&'static str);
 impl ItemPart for Packed {
     fn tooltip(&self, host: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
         const GREY: u32 = 0xffaaaaaa;
-        let what = Text::translate(format!("foodandfestivities.store.{}", self.0), vec![]);
+        let what = Text::translate(format!("furnitureanddecor.store.{}", self.0), vec![]);
         event.lines.push((what, GREY));
         let Some(stock) = packed(event.stack) else {
             return;
@@ -729,48 +701,9 @@ fn stack_in(host: &dyn Host, stock: &Stock, place: usize) -> Option<u32> {
     Some(held.count().min(host.max_stack_size(held.item())?.max(1)))
 }
 
-type Bag = Vec<Option<ItemStack>>;
-
-fn bag_of(host: &dyn Host, player: PlayerRef) -> Option<Bag> {
-    let mut bag = vec![None; 36];
-    for (i, stack) in player.inventory_slots(host)? {
-        if let Some(slot) = bag.get_mut(i as usize) {
-            *slot = Some(stack);
-        }
-    }
-    Some(bag)
-}
-
-fn write_bag(host: &mut dyn ServerHost, player: PlayerRef, old: &Bag, new: Bag) -> Option<()> {
-    host.transaction(|host, _| {
-        for (i, (old, new)) in old.iter().zip(new).enumerate() {
-            if *old != new {
-                player.set_inventory_slot(host, i as u32, new)?;
-            }
-        }
-        Ok::<_, PlayerDataRefusal>(())
-    })
-    .ok()
-}
-
-/// Puts things into the first places that take them, if there is room for all.
-fn insert(slots: &mut Bag, made: &ItemStack, limit: u32) -> Option<()> {
-    let mut left = made.count();
-    for stack in slots.iter_mut().flatten() {
-        if left > 0 && stack.is_stackable_with(made) {
-            let n = left.min(limit.saturating_sub(stack.count()));
-            stack.set_count(stack.count() + n).ok()?;
-            left -= n;
-        }
-    }
-    for slot in slots.iter_mut().filter(|slot| slot.is_none()) {
-        if left == 0 {
-            break;
-        }
-        *slot = Some(of(made, left.min(limit))?);
-        left -= left.min(limit);
-    }
-    (left == 0).then_some(())
+fn write(host: &mut dyn ServerHost, player: PlayerRef, old: &Bag, new: Bag) -> Option<()> {
+    host.transaction(|host, _| bag::write(host, player, old, new))
+        .ok()
 }
 
 /// Takes a stack straight into the bag, if it fits.
@@ -783,15 +716,15 @@ fn take(
     let amount = stack_in(host, stock, place)?;
     let taken = remove(stock, place, amount)?;
     let limit = host.max_stack_size(taken.item())?.max(1);
-    let before = bag_of(host, player)?;
+    let before = bag::read(host, player)?;
     let mut after = before.clone();
-    insert(&mut after, &taken, limit)?;
-    write_bag(host, player, &before, after)
+    bag::insert(&mut after, &taken, limit)?;
+    write(host, player, &before, after)
 }
 
 /// Puts everything in the bag that belongs here into the store.
 fn fill(host: &mut dyn ServerHost, player: PlayerRef, name: &str, stock: &mut Stock) -> Option<()> {
-    let before = bag_of(host, player)?;
+    let before = bag::read(host, player)?;
     let mut after = before.clone();
     for slot in &mut after {
         if let Some(stack) = slot.take_if(|stack| fits(host, name, stack)) {
@@ -799,41 +732,28 @@ fn fill(host: &mut dyn ServerHost, player: PlayerRef, name: &str, stock: &mut St
             *slot = of(&stack, stack.count() - went);
         }
     }
-    write_bag(host, player, &before, after)
+    write(host, player, &before, after)
 }
 
-const WIDTH: f32 = 176.;
-/// A place in the menu, with a picture over a number and a bar.
-const CELL: [f32; 2] = [40., 35.];
-const TOP: f32 = 29.;
-const BUTTON: [f32; 2] = [120., 20.];
+const HEIGHT: f32 = 184.;
+/// The bottom of the places. A gauge and a number stand below each one.
+const SHELF: f32 = 55.;
+const BUTTON: Rect = [65., 72., 104., 16.];
+const LOW: u32 = 0xff5fbf4a;
+const ALMOST_FULL: u32 = 0xffd9a441;
 
-fn within([x, y, w, h]: [f32; 4], at: [f32; 2]) -> bool {
-    at[0] >= x && at[0] < x + w && at[1] >= y && at[1] < y + h
+/// A place with its gauge. Many kinds stand closer together.
+fn place_at(kinds: usize, place: usize) -> Rect {
+    let (step, size) = if kinds > 6 { (20., 18.) } else { (27., 26.) };
+    let left = (WIDTH - kinds as f32 * step) / 2. + place as f32 * step;
+    let left = (left + (step - size) / 2.).round();
+    [left, SHELF - size, size, size]
 }
-fn columns(kinds: usize) -> usize {
-    if kinds > 4 { kinds.div_ceil(2) } else { kinds }
-}
-fn cell(kinds: usize, place: usize) -> [f32; 4] {
-    let columns = columns(kinds);
-    let left = (WIDTH - columns as f32 * CELL[0]) / 2.;
-    let [x, y] = [place % columns, place / columns].map(|n| n as f32);
-    [
-        left + x * CELL[0] + 1.,
-        TOP + y * CELL[1],
-        CELL[0] - 2.,
-        CELL[1] - 2.,
-    ]
-}
-fn button(kinds: usize) -> [f32; 4] {
-    let rows = kinds.div_ceil(columns(kinds)) as f32;
-    let left = (WIDTH - BUTTON[0]) / 2.;
-    [left, TOP + rows * CELL[1] + 2., BUTTON[0], BUTTON[1]]
-}
-/// The top left slot of the bag.
-fn bag(kinds: usize) -> [f32; 2] {
-    let [_, y, _, h] = button(kinds);
-    [8., y + h + 16.]
+fn place_under(kinds: usize, at: [f32; 2]) -> Option<usize> {
+    (0..kinds).find(|&place| {
+        let [x, y, w, h] = place_at(kinds, place);
+        within([x, y, w, h + 6.], at)
+    })
 }
 
 /// The contents of the store behind an open menu, as the client knows them.
@@ -870,15 +790,16 @@ mod tests {
     #[test]
     fn the_places_of_every_store_fit_on_its_panel() {
         for &(name, kinds) in STORES {
-            let cells: Vec<_> = (0..kinds).map(|place| cell(kinds, place)).collect();
-            for (i, a) in cells.iter().enumerate() {
-                assert!(a[0] >= 7. && a[0] + a[2] <= WIDTH - 7., "{name}");
-                assert!(a[1] + a[3] <= button(kinds)[1], "{name}");
-                for b in &cells[..i] {
-                    let apart = |k: usize| a[k] + a[k + 2] <= b[k] || b[k] + b[k + 2] <= a[k];
-                    assert!(apart(0) || apart(1), "{name}");
-                }
+            let mut last = 7.;
+            for place in 0..kinds {
+                let [x, y, w, h] = place_at(kinds, place);
+                assert!(x >= last && x + w <= WIDTH - 7., "{name}");
+                // The caption stays clear above, the button below the numbers.
+                assert!(y >= 27. && y + h + 16. <= BUTTON[1], "{name}");
+                assert_eq!(place_under(kinds, [x, y]), Some(place));
+                last = x + w;
             }
+            assert_eq!(place_under(kinds, [3., SHELF]), None);
         }
     }
 
@@ -902,10 +823,10 @@ mod tests {
     #[test]
     fn a_store_is_known_by_its_block() {
         for store in STORES {
-            let state = format!("foodandfestivities:{}[facing=south]", store.0);
+            let state = format!("furnitureanddecor:{}[facing=south]", store.0);
             assert_eq!(name_of(&state), Some(store));
         }
-        assert!(name_of("foodandfestivities:mint[age=2]").is_none());
+        assert!(name_of("furnitureanddecor:book_stack[facing=south]").is_none());
         assert!(name_of("minecraft:barrel[facing=up]").is_none());
     }
 }

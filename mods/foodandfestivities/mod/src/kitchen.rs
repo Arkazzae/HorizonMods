@@ -1,5 +1,10 @@
 use super::larder::{self, Larder};
-use super::{ID, Recipe, achievements::earn, generated::RECIPES};
+use super::{
+    ID, Recipe,
+    achievements::earn,
+    bag::{self, Bag},
+    generated::{JOBS, MOVED, RECIPES, STATIONS},
+};
 use mod_api::*;
 use std::collections::HashMap;
 
@@ -8,7 +13,7 @@ pub const FUEL: &[&str] = &["minecraft:coal", "minecraft:charcoal"];
 pub struct Bench(pub &'static str);
 
 pub fn uses_heat(station: &str) -> bool {
-    super::generated::HEATED.contains(&station)
+    station == "stove"
 }
 
 impl Bench {
@@ -22,12 +27,7 @@ impl Bench {
         if player.is_secondary_use_active(host) == Some(true) {
             return None;
         }
-        let station = format!("{ID}:{}", self.0);
-        let index = host.registry_protocol_id(
-            &Identifier::parse("minecraft:menu").ok()?,
-            &Identifier::parse(&station).ok()?,
-        )?;
-        let key = *host.menu_keys().get(usize::try_from(index).ok()?)?;
+        let key = bag::menu(host, &format!("{ID}:{}", self.0))?;
         let title = Text::translate(format!("block.{ID}.{}", self.0), vec![]);
         let data = pos.into_iter().flat_map(i32::to_le_bytes).collect();
         let opened =
@@ -119,7 +119,24 @@ pub fn known_as(host: &dyn Host, stack: &ItemStack) -> String {
         _ => name,
     }
 }
-type Inventory = Vec<Option<ItemStack>>;
+/// The stations act on the server alone. End the click here on the client, so nobody eats or
+/// plants what they hold or empties a bucket over one.
+pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
+    let click = event.click;
+    let hit = || {
+        let level = host.player(click.player)?.entity().level(host)?;
+        let state = host.block_state_string(level.block_state(host, click.pos)?)?;
+        let id = state.split('[').next()?;
+        let old = MOVED.iter().any(|(old, _)| *old == id);
+        let here = id.strip_prefix(ID)?.strip_prefix(':')?;
+        Some(old || STATIONS.contains(&here))
+    };
+    if event.phase != UsePhase::Block || hit() != Some(true) {
+        return Flow::Continue;
+    }
+    *event.cancellation_result = InteractionResult::Consume;
+    Flow::Cancel
+}
 
 /// An ingredient for one slot of the grid, from the bag or from the furniture nearby.
 pub struct Found {
@@ -128,13 +145,13 @@ pub struct Found {
 }
 /// Everything at hand. The bag goes first.
 struct Stock {
-    bag: Inventory,
+    bag: Bag,
     names: Vec<Option<String>>,
     larder: Larder,
     fetched: Vec<&'static str>,
 }
 impl Stock {
-    fn new(host: &dyn Host, bag: Inventory, larder: Larder) -> Self {
+    fn new(host: &dyn Host, bag: Bag, larder: Larder) -> Self {
         let name = |stack: &Option<ItemStack>| Some(known_as(host, stack.as_ref()?));
         Self {
             names: bag.iter().map(name).collect(),
@@ -176,30 +193,10 @@ impl Stock {
         None
     }
 }
-fn insert(host: &dyn Host, slots: &mut Inventory, id: &str, mut count: u32) -> Option<()> {
-    let base = stack(host, id)?;
-    let limit = host.max_stack_size(base.item())?.max(1);
-    for s in slots.iter_mut().flatten() {
-        if !s.is_stackable_with(&base) {
-            continue;
-        }
-        let n = count.min(limit.saturating_sub(s.count()));
-        s.set_count(s.count() + n).ok()?;
-        count -= n;
-        if count == 0 {
-            return Some(());
-        }
-    }
-    for s in slots.iter_mut().filter(|s| s.is_none()) {
-        let mut next = base.clone();
-        next.set_count(count.min(limit)).ok()?;
-        count -= next.count();
-        *s = Some(next);
-        if count == 0 {
-            return Some(());
-        }
-    }
-    None
+fn insert(host: &dyn Host, bag: &mut Bag, id: &str, count: u32) -> Option<()> {
+    let made = bag::of(&stack(host, id)?, count)?;
+    let limit = host.max_stack_size(made.item())?.max(1);
+    bag::insert(bag, &made, limit)
 }
 pub struct Plan {
     pub grid: [Option<Found>; 9],
@@ -207,12 +204,14 @@ pub struct Plan {
     pub has_fuel: bool,
     /// What comes from the furniture, one by one.
     fetched: Vec<&'static str>,
-    after: Option<Inventory>,
+    after: Option<Bag>,
 }
 impl Plan {
     pub fn status(&self) -> &'static str {
-        if !self.enough || !self.has_fuel {
+        if !self.enough {
             "need"
+        } else if !self.has_fuel {
+            "cold"
         } else if self.after.is_none() {
             "full"
         } else {
@@ -220,7 +219,7 @@ impl Plan {
         }
     }
 }
-pub fn plan(host: &dyn Host, bag: Inventory, larder: Larder, r: &Recipe, remaining: u8) -> Plan {
+pub fn plan(host: &dyn Host, bag: Bag, larder: Larder, r: &Recipe, remaining: u8) -> Plan {
     let mut enough = true;
     let mut stock = Stock::new(host, bag, larder);
     let grid = r.slots.map(|choices| {
@@ -248,7 +247,7 @@ pub fn plan(host: &dyn Host, bag: Inventory, larder: Larder, r: &Recipe, remaini
     }
 }
 /// How many of each ingredient there are at hand, in the bag and nearby.
-pub fn at_hand(host: &dyn Host, bag: &Inventory, larder: &Larder) -> Larder {
+pub fn at_hand(host: &dyn Host, bag: &Bag, larder: &Larder) -> Larder {
     let mut all = larder.clone();
     for stack in bag.iter().flatten() {
         *all.entry(known_as(host, stack)).or_default() += stack.count();
@@ -269,16 +268,14 @@ pub fn covers(all: &Larder, r: &Recipe, remaining: u8) -> bool {
     r.slots.iter().all(|ids| ids.is_empty() || take(ids))
         && (!uses_heat(r.station) || remaining > 0 || take(FUEL))
 }
-pub fn nearby(eye: [f64; 3], pos: [i32; 3]) -> bool {
-    (0..3)
-        .map(|i| (eye[i] - pos[i] as f64 - 0.5).powi(2))
-        .sum::<f64>()
-        <= 64.0
+/// How long the coals glow after a dish, in ticks.
+fn burns(r: &Recipe) -> i64 {
+    if JOBS[r.job].0 == "baking" { 1200 } else { 600 }
 }
 fn station_state(current: &str, r: &Recipe) -> Option<String> {
     let h = heat(current);
     let mut next = current.replace(&format!("heat=h{h}"), &format!("heat=h{}", (h + 7) % 8));
-    if r.station == "stove" {
+    if JOBS[r.job].0 == "cooking" {
         let dish = next.split_once("dish=")?.1.split([',', ']']).next()?;
         let id = r.output.split_once(':')?.1;
         next = next.replace(&format!("dish={dish}"), &format!("dish={id}"));
@@ -293,25 +290,13 @@ pub fn craft(
     button: i32,
 ) -> Option<()> {
     let r = RECIPES.get(usize::try_from(button).ok()?)?;
-    let player = host.player(who)?;
-    let entity = player.entity();
-    let level = entity.level(host)?;
-    let state = level.block_state(host, pos)?;
-    let current = host.block_state_string(state)?;
-    if r.station != station
-        || !current.starts_with(&format!("{ID}:{station}["))
-        || player.is_spectator(host)?
-        || !entity.is_alive(host)?
-        || !nearby(entity.eye_position(host)?, pos)
-    {
+    let player = bag::worker(host, who, pos)?;
+    let level = player.entity().level(host)?;
+    let current = host.block_state_string(level.block_state(host, pos)?)?;
+    if r.station != station || !current.starts_with(&format!("{ID}:{station}[")) {
         return None;
     }
-    let mut before = vec![None; 36];
-    for (i, s) in player.inventory_slots(host)? {
-        if let Some(place) = before.get_mut(i as usize) {
-            *place = Some(s)
-        }
-    }
+    let before = bag::read(host, player)?;
     // Somebody else may have changed the furniture, so look again.
     let around = larder::look(host, level, pos);
     let plan = plan(host, before.clone(), around.clone(), r, heat(&current));
@@ -327,16 +312,9 @@ pub fn craft(
     // Plan all stacks, including empty containers, before touching the world.
     host.transaction(|host, tx| {
         larder::fetch(host, tx, level, pos, &plan.fetched).ok_or(())?;
-        for (i, (old, new)) in before.iter().zip(after).enumerate() {
-            if old == &new {
-                continue;
-            }
-            player
-                .set_inventory_slot(host, i as u32, new)
-                .map_err(|_| ())?;
-        }
+        bag::write(host, player, &before, after)?;
         if let Some(next) = next {
-            super::block_timers::arm(host, level, pos, if station == "oven" { 1200 } else { 600 })?;
+            super::block_timers::arm(host, level, pos, burns(r))?;
             if level.set_block(host, pos, next, BlockUpdateFlags::CLIENTS) != Ok(true) {
                 return Err(());
             }
@@ -399,10 +377,5 @@ mod tests {
         assert!(!covers(&all, recipe, 0));
         all.insert("minecraft:charcoal".into(), 1);
         assert!(covers(&all, recipe, 0));
-    }
-    #[test]
-    fn reach_is_measured_to_center() {
-        assert!(nearby([8.5, 0.5, 0.5], [0; 3]));
-        assert!(!nearby([8.6, 0.5, 0.5], [0; 3]));
     }
 }

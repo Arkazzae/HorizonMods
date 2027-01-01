@@ -63,7 +63,7 @@ const ROOMS={
     ]},
   kitchen:{name:'Kuchnia',floor:(x,z)=>(x+z)%2?'smooth_stone':'polished_andesite',wall:y=>y===1?'quartz_bricks':'calcite',window:[5,6,1,2],
     lamps:[[2.5,.6,1],[5.5,2.5,1.5],[4,1.5,4],[8.5,2.4,3.5]],
-    guests:[['stove',2,0,0],['oven',3,0,0]],
+    guests:[['table',2,0,0],['stove',3,0,0]],
     pieces:[
       ['kitchen_corner',0,0,0],['kitchen_counter',1,0,0],['kitchen_drawers',4,0,0],['kitchen_sink',5,0,0],['kitchen_shelves',6,0,0,0,1],['ice_box',7,0,0],
       ['kitchen_drawers',0,0,1,3],['kitchen_counter',0,0,2,3],
