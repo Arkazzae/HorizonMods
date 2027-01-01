@@ -38,7 +38,12 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     }
     let chunks = std::mem::take(&mut *LOADED.lock().unwrap());
     for (chunk, new) in chunks {
+        if !crate::ocean::is_ready(h, l, chunk) {
+            LOADED.lock().unwrap().push((chunk, new));
+            continue;
+        }
         crate::storm::found(h, l, chunk);
+        crate::ocean::found(h, l, chunk, new);
         for start in l.structure_starts(h, chunk).unwrap_or_default() {
             if new && start.structure == GUEST.0 {
                 for piece in &start.pieces {

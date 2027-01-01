@@ -115,7 +115,8 @@ impl<C: Cave> Caves<C> {
 
 impl<C: Cave> StructureType for Caves<C> {
     fn find_generation_point(&self, context: &mut dyn GenerationContext) -> Option<FoundStructure> {
-        let place = C::place(context)?;
+        let chunk = context.chunk();
+        let place = crate::ocean::is_far(context.seed(), chunk.x * 16 + 8, chunk.z * 16 + 8, 90).then(|| C::place(context))??;
         let cave = C::drawn().for_version(place.seed, C::NEWEST);
         let cave = cave.get_or_init(|| C::versioned(place.seed, C::NEWEST));
         // One piece for each chunk, so that their boxes follow the outline of the cave.

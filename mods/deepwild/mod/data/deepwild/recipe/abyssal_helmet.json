@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SSS",
+    "SLS"
+  ],
+  "key": {
+    "S": "deepwild:leviathan_scale",
+    "L": "deepwild:lanternfish_light"
+  },
+  "result": {
+    "id": "deepwild:abyssal_helmet"
+  }
+}

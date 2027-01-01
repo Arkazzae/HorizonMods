@@ -84,6 +84,10 @@
     "deepwild:shard_sconce",
     "deepwild:mirror",
     "deepwild:light_catcher",
-    "deepwild:light_sender"
+    "deepwild:light_sender",
+    "deepwild:river_stone",
+    "deepwild:stone_prismarine_ore",
+    "deepwild:deepslate_prismarine_ore",
+    "deepwild:vent"
   ]
 }

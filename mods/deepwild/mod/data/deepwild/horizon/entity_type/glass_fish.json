@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:drowned",
+  "width": 0.4,
+  "height": 0.3,
+  "attributes": {
+    "minecraft:max_health": 2,
+    "minecraft:movement_speed": 0.5,
+    "minecraft:follow_range": 32,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:armor": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.glass_fish.hurt",
+    "death": "deepwild:entity.glass_fish.death",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": true
+}

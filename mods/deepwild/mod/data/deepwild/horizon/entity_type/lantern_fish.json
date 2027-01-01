@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:drowned",
+  "width": 1.3,
+  "height": 1.2,
+  "attributes": {
+    "minecraft:max_health": 30,
+    "minecraft:movement_speed": 0.5,
+    "minecraft:follow_range": 32,
+    "minecraft:knockback_resistance": 0,
+    "minecraft:armor": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.lantern_fish.hurt",
+    "death": "deepwild:entity.lantern_fish.death",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": false
+}

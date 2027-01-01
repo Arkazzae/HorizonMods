@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "deepwild:underground_ocean",
+  "step": "raw_generation"
+}

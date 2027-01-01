@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:drowned",
+  "width": 1.5,
+  "height": 1.1,
+  "attributes": {
+    "minecraft:max_health": 40,
+    "minecraft:movement_speed": 0.5,
+    "minecraft:follow_range": 32,
+    "minecraft:knockback_resistance": 0.7,
+    "minecraft:armor": 0,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.catfish.hurt",
+    "death": "deepwild:entity.catfish.death",
+    "step": "none"
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": true
+}

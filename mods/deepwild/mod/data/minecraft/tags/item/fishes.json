@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "deepwild:blind_fish",
+    "deepwild:glass_fish",
+    "deepwild:raw_eel",
+    "deepwild:raw_catfish",
+    "deepwild:cooked_eel",
+    "deepwild:cooked_catfish"
+  ]
+}

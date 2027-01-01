@@ -24,6 +24,9 @@ node mods/deepwild/design/crystal-caves/geodes/scolopendra.mjs
 for mob in frizzle hermit sandman; do
   node "mods/deepwild/design/storm-caves/$mob.mjs"
 done
+for mob in leviathan lanternfish catfish eel glass; do
+  node "mods/deepwild/design/underground-ocean/$mob.mjs"
+done
 python3 mods/deepwild/design/build.py
 node mods/deepwild/design/hot-springs/export.mjs
 node mods/deepwild/design/mushroom-halls/export.mjs
@@ -33,6 +36,7 @@ done
 node mods/deepwild/design/crystal-caves/blocks.mjs
 node mods/deepwild/design/crystal-caves/geodes/export.mjs
 node mods/deepwild/design/storm-caves/export.mjs
+node mods/deepwild/design/underground-ocean/export.mjs
 for part in blocks spider tardigrade shardling export; do
   node "mods/deepwild/design/gravity-caves/$part.mjs"
 done

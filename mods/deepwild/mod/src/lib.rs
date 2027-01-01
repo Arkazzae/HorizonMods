@@ -20,6 +20,7 @@ pub mod mob_rates;
 mod mobs;
 mod models;
 mod nbt;
+mod ocean;
 mod ore_sight;
 mod pill_bug;
 mod place;
@@ -62,6 +63,7 @@ impl Hooks for Deepwild {
         meals::register(r);
         ore_sight::register(r);
         springs::register(r);
+        ocean::register(r);
         storm::register(r);
         warrens::register(r);
         grey::register(r);
@@ -198,6 +200,7 @@ impl Hooks for Deepwild {
         e: &mut RegisterParticleProvidersEvent<'_>,
     ) {
         gravity::dust::providers(e.providers);
+        ocean::providers(e.providers);
         springs::providers(e.providers);
         halls::spores::providers(e.providers);
         warrens::providers(e.providers)
@@ -218,6 +221,7 @@ impl Hooks for Deepwild {
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         gravity::ceiling::client_tick(host);
         gravity::dust::client_tick(host);
+        ocean::client_tick(host);
         gravity::legs::client_tick(host);
         warrens::release(host);
         mob_models::client_tick(host);
@@ -239,7 +243,8 @@ impl Hooks for Deepwild {
     }
     fn local_player_moved(&self, host: &mut dyn ClientHost, e: &mut LocalPlayerMovedEvent) {
         gravity::ceiling::moved(host, e.player);
-        gravity::flight::moved(host, e.player)
+        gravity::flight::moved(host, e.player);
+        ocean::moved(host)
     }
     fn camera_roll(&self, _: &dyn ClientHost, e: &mut CameraRollEvent) {
         gravity::ceiling::roll(e)
@@ -251,6 +256,7 @@ impl Hooks for Deepwild {
         gravity::ceiling::size(host, e)
     }
     fn render_fog(&self, host: &dyn ClientHost, e: &mut RenderFogEvent<'_>) {
+        ocean::fog(e);
         warrens::murk(host, e)
     }
     fn register_fluid_models(&self, _: &RegistrationContext, e: &mut RegisterFluidModelsEvent<'_>) {
@@ -283,6 +289,7 @@ impl Hooks for Deepwild {
         snatcher::swallow::reset();
         scolopendra::view::reset();
         grey::reset();
+        ocean::reset();
         ore_sight::reset()
     }
     fn render_non_living_pre(&self, _: &dyn ClientHost, e: &mut RenderNonLivingPreEvent<'_>) -> Flow {
@@ -290,6 +297,9 @@ impl Hooks for Deepwild {
     }
     fn render_level_stage(&self, _: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         ore_sight::draw(e)
+    }
+    fn fluid_flow(&self, context: &dyn LoopContext, e: &mut FluidFlowEvent<'_>) {
+        ocean::push(context.side(), e)
     }
     fn chunk_load(&self, _: &mut dyn ServerHost, e: &mut ChunkLoadEvent<'_>) {
         claims::loaded(e)
@@ -307,6 +317,7 @@ impl Hooks for Deepwild {
             gravity::fauna::tick(h, e.level);
             gravity::field::tick(h, e.level);
             gravity::wood::tick(h, e.level);
+            ocean::tick(h, e.level);
             storm::tick(h, e.level);
             lurker::tick(h, e.level);
             snatcher::tick(h, e.level);
@@ -410,6 +421,7 @@ impl Hooks for Deepwild {
         gravity::field::clear();
         gravity::fauna::clear();
         halls::clear();
+        ocean::clear();
         storm::clear();
         springs::clear();
         lurker::clear();

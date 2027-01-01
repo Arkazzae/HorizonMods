@@ -114,7 +114,8 @@ struct Warrens(Keys);
 
 impl StructureType for Warrens {
     fn find_generation_point(&self, context: &mut dyn GenerationContext) -> Option<FoundStructure> {
-        let place = search(context)?;
+        let chunk = context.chunk();
+        let place = crate::ocean::is_far(context.seed(), chunk.x * 16 + 8, chunk.z * 16 + 8, 90).then(|| search(context))??;
         let boxes = place.boxes(layout(place.seed, place.version).outline());
         let piece = |bounds| Arc::new(Piece { place, bounds, keys: self.0.clone() }) as _;
         Some(FoundStructure {
