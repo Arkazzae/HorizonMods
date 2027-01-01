@@ -467,6 +467,7 @@ const SOUL_FLAME: vec3<f32> = vec3<f32>(0.11, 0.73, 1.0);
 const RED_FLAME: vec3<f32> = vec3<f32>(1.0, 0.04, 0.02);
 
 fn material(raw: MaterialInput) -> Surface {
+    sky_there = raw.light.y;
     let id = looks_like(raw.material);
     let medium = frame.eye_in;
     let shining_from = climate[C_LIGHT_FROM].xyz;

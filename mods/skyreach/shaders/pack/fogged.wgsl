@@ -5,6 +5,8 @@ override cloud_quality: u32 = 2u;
 const ROOM_AIR: f32 = 16.0;
 // How much of the last surface the air hides.
 var<private> hidden_by_air: f32;
+// Skylight on the surface itself.
+var<private> sky_there: f32 = 1.0;
 
 fn fogged(lit: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
     return fogged_lamp(lit, BLACK, position);
@@ -68,7 +70,11 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     }
     var room = 0.0;
     var way_out = open;
+    var day_there = 1.0;
     if access < 1.0 {
+        // The ceiling of a great cave lies above the map of roofs. Its far walls have no skylight, the land outside does.
+        day_there = mix(1.0, smoothstep(0.0, 0.2, sky_there), climate[C_EASED].y * open);
+        way_out *= day_there;
         if open > 0.0 && distance > ROOM_AIR { way_out *= open_way(position, moving_noise(pixel)); }
         room = (distance - max(distance - ROOM_AIR, 0.0) * way_out) * fade_out(0.9, 1.0, access);
     }
@@ -83,7 +89,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     // Nearby walls scatter room light. Further away the haze is that of the sky, but not under a roof.
     // Keep the sky gradient at the far clip plane.
     let haze = smoothstep(32.0, 96.0, distance) * (1.0 - open + way_out);
-    let outside = max(access, max(edge, haze));
+    let outside = max(access, max(edge, haze) * day_there);
     var horizon = mix(inside, sky_gradient(direction), outside);
     if medium == 1u {
         horizon = inside;
@@ -92,7 +98,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         // only clouds between the camera and the surface belong on the terrain.
         let uv = clip.xy / clip.w * TO_SCREEN + 0.5;
         let sky = textureSampleLevel(cloud_view, noise_sampler, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
-        let weight = smoothstep(0.35, 1.0, amount) * smoothstep(90.0, 280.0, distance);
+        let weight = smoothstep(0.35, 1.0, amount) * smoothstep(90.0, 280.0, distance) * day_there;
         horizon = mix(horizon, horizon * sky.a + sky.rgb, weight);
         // Distant snowfall is in there as well. In a blizzard it would lie over the mountains twice and bring them out of
         // the white as pale shapes.

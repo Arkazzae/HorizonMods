@@ -8,7 +8,7 @@ const DRY_COVER: f32 = 0.14;
 const DRY_TOPS: f32 = 63.0;
 
 const C_FOG: u32 = 0u;         // local fog colour, density
-const C_TOP: u32 = 1u;         // colour of the sky overhead, how open the sky is (0 deep underground)
+const C_TOP: u32 = 1u;         // colour of the sky overhead, whether the sky can be seen (0 deep underground)
 const C_AMBIENT: u32 = 2u;     // light that reaches everywhere, exposure
 const C_SKY_LIGHT: u32 = 3u;   // light of the whole sky, saturation
 const C_LIGHT: u32 = 4u;       // light of the sun or moon, how well the shadow map agrees with it

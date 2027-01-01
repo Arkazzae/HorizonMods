@@ -7,7 +7,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 - [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
-- [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [sun prism](#rainbow-of-a-sun-prism), [fulgurite](#reflected-light-from-fulgurite), [skylight](#daylight-in-a-tunnel) and [fog](#fog-in-custom-dimensions)
+- [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [sun prism](#rainbow-of-a-sun-prism), [fulgurite](#reflected-light-from-fulgurite), [skylight](#daylight-in-a-tunnel), [pits](#the-sky-over-a-pit) and [fog](#fog-in-custom-dimensions)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
@@ -2622,6 +2622,40 @@ fill 40 54 1 40 63 1 minecraft:air
 
 Run `python3 mods/skyreach/shaders/tools/check_skylight.py /path/to/shots`
 with each set of captures, with ray tracing on and off.
+
+### The sky over a pit
+
+Daylight reaches the bottom of an open pit however deep it goes, and the
+sky in the exit of a mine is the one outside. Use a normal world with the
+ground near y 70.
+
+```mcfunction
+gamerule minecraft:max_block_modifications 200000
+execute in minecraft:overworld run tp @s 30 80 30
+time set 5000
+weather clear
+fill 0 24 0 60 63 50 minecraft:stone
+fill 5 24 5 55 63 45 minecraft:air
+fill 0 -16 0 60 23 50 minecraft:stone
+fill 5 -16 5 55 23 45 minecraft:air
+fill 0 -42 0 60 -17 50 minecraft:stone
+fill 5 -40 5 55 -17 45 minecraft:air
+fill 5 64 5 55 110 45 minecraft:air
+fill 56 -40 23 90 -36 27 minecraft:stone hollow
+fill 54 -39 24 89 -37 26 minecraft:air
+```
+
+Save one picture from each place after eight seconds.
+
+| Camera | Expected |
+| --- | --- |
+| `30.5 -38.4 25.5 90 -60` | Blue sky with clouds, walls in the shade of a day |
+| `58.5 -37.5 25.5 90 -20` | The bright pit behind a dark tunnel |
+| `75.5 -37.5 25.5 90 0` | The tunnel stays dark, the pit is still bright |
+
+Then visit a large natural cave below y 50 with no daylight. Its far walls
+have to fade into the dark, not into blue, also where the ceiling is more
+than 64 blocks up. Repeat under water and at midnight.
 
 ### Long halls and the view from a room
 

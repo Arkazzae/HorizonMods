@@ -29,7 +29,7 @@ reach = 64
 
 [[before_world]]
 file = "climate.wgsl"
-files = ["heavens.wgsl", "palette.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl"]
+files = ["heavens.wgsl", "palette.wgsl", "climate_layout.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl", "cover.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
 reads = ["lamp_source_previous", "weather_map_previous"]

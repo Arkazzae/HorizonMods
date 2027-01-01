@@ -7,6 +7,7 @@ const DROP_BLUE: vec3<f32> = vec3<f32>(0.033, 0.073, 1.0);
 const SPECK_BLUE: vec3<f32> = vec3<f32>(0.133, 0.133, 0.448);
 
 fn entity(raw: EntityInput) -> Surface {
+    sky_there = raw.light.y;
     var input = raw;
     let face = select(input.normal, vec3<f32>(0.0), input.kind == 4u);
     let filtered = filter_moving(input.position, face, input.light.x, input.colored_light);

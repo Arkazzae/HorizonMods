@@ -133,6 +133,19 @@ fn past_weather(p: Palette, body: vec3<f32>) -> f32 {
     return 1.0 - fog_amount(max(CLOUD_FOOT - frame.camera_position.y, 0.0) / max(body.y, 0.1), thick);
 }
 
+const CAVE_AIR: vec4<f32> = vec4<f32>(0.031, 0.0285, 0.0255, 0.011);
+
+// The share of the ground around the camera that has no roof.
+fn open_ground() -> f32 {
+    let eye = frame.camera_position - cover_corner();
+    var count = 0.0;
+    for (var i = 0; i < 25; i += 1) {
+        let column = vec2<i32>(floor(eye.xz)) + 4 * vec2<i32>(i % 5 - 2, i / 5 - 2);
+        count += step(f32(atomicLoad(&local_sources[cover_index(column)])), eye.y);
+    }
+    return count / 25.0;
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
@@ -161,11 +174,18 @@ fn compute(input: ComputeInput) {
 
     // ---- How much of the sky belongs here ----
     let eye_sky = max(frame.eye_light.y, frame.eye_light_smooth.y);
-    let below = max(smoothstep(24.0, 70.0, depth), smoothstep(2.0, 14.0, depth) * (1.0 - smoothstep(0.0, 0.3, eye_sky)));
+    let deep = smoothstep(24.0, 70.0, depth);
+    // At the bottom of an open pit it is day, however deep it goes. Under a narrow shaft the cave stays a cave.
+    let pit = smoothstep(0.55, 0.95, eye_sky) * smoothstep(0.10, 0.35, open_ground());
+    let below = max(deep * (1.0 - pit), smoothstep(2.0, 14.0, depth) * (1.0 - smoothstep(0.0, 0.3, eye_sky)));
     // A custom surface may lie below the Overworld's sea level.
     var hidden = select(select(1.0, 0.0, sky), below, frame.dimension == 0);
     hidden = mix(old.y, hidden, select(ease(0.4), 1.0, fresh));
     let open = 1.0 - hidden;
+    // A mine is a cave up to its exit, but the sky outside is the real one. Only deep down, where no daylight comes, holes
+    // in land that hasn't loaded yet must not shine.
+    let in_sight = select(open, 1.0 - deep * (1.0 - smoothstep(0.0, 0.12, eye_sky)), frame.dimension == 0 && frame.eye_in == 0u);
+    let sight = mix(climate[C_TOP].w, in_sight, select(ease(0.4), 1.0, fresh));
 
     // The ground under the camera, for the mist: falls quickly and rises slowly, so a jump doesn't lift the mist.
     let feet = frame.camera_position.y - 1.6;
@@ -195,13 +215,13 @@ fn compute(input: ComputeInput) {
     let lit = smoothstep(0.15, 0.45, frame.eye_light_smooth.x);
     var ambient = mix(vec3<f32>(0.085, 0.083, 0.080), p.ambient, open);
     var exposure = mix(1.2, p.exposure, open);
-    var fog = mix(vec4<f32>(0.031, 0.0285, 0.0255, 0.011), vec4<f32>(p.horizon, p.density), open);
+    var fog = mix(CAVE_AIR, vec4<f32>(p.horizon, p.density), open);
     ambient = mix(ambient, vec3<f32>(0.042, 0.048, 0.063), indoors);
     ambient = mix(ambient, vec3<f32>(0.068, 0.049, 0.037), indoors * lit);
     exposure = mix(exposure, mix(1.2, 1.10, lit), indoors);
     let room = mix(vec4<f32>(0.015, 0.026, 0.045, 0.0112), vec4<f32>(0.048, 0.036, 0.025, 0.006), lit);
     // A dark room can open onto a bright horizon in a single frame.
-    let outside = fog.rgb;
+    let outside = mix(CAVE_AIR.rgb, p.horizon, sight);
     fog = mix(fog, room, indoors);
 
     let haze = open * smoothstep(0.22, 0.78, eye_sky);
@@ -264,7 +284,7 @@ fn compute(input: ComputeInput) {
     let dark_water = mix(vec3<f32>(0.006, 0.015, 0.020), vec3<f32>(0.010, 0.012, 0.005), peat) * (1.0 + lit);
     let lake = vec4<f32>(mix(dark_water, sunlit_water, open * daylight_access), 0.045);
     fog = mix(fog, lake, wet);
-    var top = mix(vec3<f32>(0.021, 0.019, 0.017), p.top, open);
+    var top = mix(vec3<f32>(0.021, 0.019, 0.017), p.top, sight);
     top = mix(top, lake.rgb, wet);
 
     if frame.dimension != 0 {
@@ -303,7 +323,7 @@ fn compute(input: ComputeInput) {
         base_mist.w + humid * (0.15 + 0.08 * twilight + 0.06 * h.storm));
     let low_height = mix(5.0, mix(4.0 + 2.0 * twilight, 3.0, h.blizzard), open) + humid * 12.0;
 
-    let sky_visible = open * (1.0 - wet);
+    let sky_visible = sight * (1.0 - wet);
     let steady = smoothstep(0.0, 0.12, abs(h.daylight - 0.5));
     let theirs = frame.light_direction;
     let same_way = dot(normalize(p.light_from.xz + vec2<f32>(1e-5, 0.0)), normalize(theirs.xz + vec2<f32>(1e-5, 0.0)));
@@ -323,7 +343,7 @@ fn compute(input: ComputeInput) {
     let clear_air = exterior * clear_day;
     climate[C_GRID_BEFORE] = vec4<f32>(before, select(0.0, clear_day, land));
     climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), clear_air);
-    climate[C_TOP] = vec4<f32>(top, open);
+    climate[C_TOP] = vec4<f32>(top, sight);
     climate[C_AMBIENT] = vec4<f32>(ambient, exposure);
     // End stone receives diffuse skylight. There is no solar disc or moving
     // shadow to follow, even when the light engine reports full sky.
