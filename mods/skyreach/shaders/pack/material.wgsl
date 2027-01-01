@@ -861,7 +861,8 @@ fn material(raw: MaterialInput) -> Surface {
     if pane {
         // Alpha blending alone adds the dye colour over bright scenery.
         // Filter part of the background and leave room for other translucent layers.
-        let transmitted = behind_at(input.screen).color * glass_tint(input.material);
+        // The haze in front of a pane has no dye in it, or far windows would hang in the air after their walls have faded.
+        let transmitted = behind_at(input.screen).color * mix(glass_tint(input.material), WHITE, hidden_by_air);
         let share = (1.0 - alpha) * 0.72;
         surface = (surface * alpha + transmitted * share) / (alpha + share);
         alpha += share;

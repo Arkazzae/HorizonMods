@@ -3,6 +3,8 @@ override cloud_quality: u32 = 2u;
 
 // How far the air of a room reaches when the eye looks out of it. Behind a door it is as clear as the weather.
 const ROOM_AIR: f32 = 16.0;
+// How much of the last surface the air hides.
+var<private> hidden_by_air: f32;
 
 fn fogged(lit: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
     return fogged_lamp(lit, BLACK, position);
@@ -101,6 +103,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     let clear = mix(climate[C_HORIZON].w, climate[C_GRID_BEFORE].w, way_out) * fade_out(0.05, 0.85, amount);
     let scatter = mix(WHITE, SCATTERED, clear);
     color = mix(color, horizon * scatter, amount);
+    hidden_by_air = amount;
     if snow.depth > 0.0 {
         let falls_there = curtain(frame.camera_position, direction, snow);
         color = mix(falls_there.light + FLASH * climate[C_FLASH].w * falls_there.flash, color, exp(-snow.depth));

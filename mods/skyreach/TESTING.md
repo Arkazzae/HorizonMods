@@ -2229,6 +2229,11 @@ red glass on the inside of one of them. Set the time to 1100. Both
 patches on the floor should fade into the shade without a pale line
 around them.
 
+To check glass in the distance, build a white wall with windows of red
+and blue glass and look at it from 300 blocks away in rain. The panes
+should fade into the haze with the wall. Without the wall around them no
+coloured marks may remain.
+
 #### Checking the blend
 
 Use the turn test settings and the native mod. Set the camera with
