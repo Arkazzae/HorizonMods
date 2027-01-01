@@ -57,6 +57,8 @@ impl Plan {
         let near = self.chunks.get(&[x >> 4, z >> 4])?;
         let place = (x as f32, z as f32);
         let mut best: Option<(f32, f32, &Piece)> = None;
+        // A pool below a fall has no current of its own, so the stream that leads through it is kept apart.
+        let mut course: Option<(f32, f32, &Piece)> = None;
         let mut cut = 1e4;
         let mut dam = f32::MIN;
         // All pieces shape the land together. One cut after another would leave walls between two streams.
@@ -68,6 +70,9 @@ impl Plan {
             }
             if best.is_none_or(|(_, least, _)| shore < least) {
                 best = Some((gap, shore, piece));
+            }
+            if piece.speed > 0. && course.is_none_or(|(_, least, _)| shore < least) {
+                course = Some((gap, shore, piece));
             }
             let level = piece.level as f32;
             // The valley gets steeper away from the water and ends before the edge of the plate.
@@ -89,12 +94,17 @@ impl Plan {
             let cut = cut.max(dam).max(piece.level as f32);
             return Some(Shape { cut, dam, water: None, flow: [0.; 2], shore });
         }
-        let way = [piece.to[0] - piece.from[0], piece.to[1] - piece.from[1]];
-        let length = way[0].hypot(way[1]).max(1e-3);
         let half = gap - shore;
         let middle = 1. - (gap / half).powi(2);
         let bed = (piece.level - (1. + (half * 0.5).min(4.) * middle).round() as i32) as f32;
-        let flow = way.map(|w| w / length * piece.speed * (0.45 + 0.55 * middle));
+        let flow = course.map_or([0.; 2], |(gap, shore, piece)| {
+            let way = [piece.to[0] - piece.from[0], piece.to[1] - piece.from[1]];
+            let length = way[0].hypot(way[1]).max(1e-3);
+            // Fastest in the middle. Beside its course the water of a pool slows down over four blocks.
+            let middle = (1. - (gap / (gap - shore)).powi(2)).max(0.);
+            let share = (0.45 + 0.55 * middle) * (1. - shore / 4.).clamp(0., 1.);
+            way.map(|w| w / length * piece.speed * share)
+        });
         Some(Shape { cut: bed, dam: if piece.bank { bed } else { f32::MIN }, water: Some(piece.level), flow, shore })
     }
 
