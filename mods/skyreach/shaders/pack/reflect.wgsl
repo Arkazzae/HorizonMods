@@ -99,13 +99,22 @@ fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
     var near = 0.0;
     var hit = -1.0;
     var at = vec2<f32>(0.0);
+    var ahead = 0.0;
     for (var i = 0u; i < steps; i += 1u) {
         let k = (f32(i) + 0.4 + dither * 0.6) / f32(steps);
-        let t = 0.12 + k + k * k * (9.0 + reach * k * k);
+        var t = 0.12 + k + k * k * (9.0 + reach * k * k);
+        // A long stride can pass over the top of a post that it was heading for. Stop where the ray comes as far as what it
+        // saw ahead, if that still stands in the way there.
+        let meets = (ahead - origin.w) / ray.w;
+        if meets > near && meets < t {
+            let there = scene_depth(screen_uv(origin + ray * meets));
+            if abs(there - ahead) < 1.0 { t = clamp((there - origin.w) / ray.w + 0.05, near, t); }
+        }
         let point = origin + ray * t;
         let uv = screen_uv(point);
         if point.w <= 0.05 || any(abs(uv - 0.5) >= vec2<f32>(0.5 + beside, 0.5)) { break; }
-        let behind = point.w - scene_depth(uv);
+        ahead = scene_depth(uv);
+        let behind = point.w - ahead;
         // Things have some thickness, but not without end: a ray may pass behind a post and go on.
         if behind > 0.0 && behind < 0.6 + (t - near) * 1.4 {
             hit = t;

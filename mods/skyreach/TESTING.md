@@ -892,7 +892,8 @@ down at the open sea with `horizon-ctl camera pose 3712 200 768 315 40`.
 The dark water should be even, without two sets of bright lines that cross
 like a lattice, in a small window and in 4K alike. Then look across
 the water from a block and a half above it. The reflections of posts
-should stay upright, without thin horizontal streaks.
+should stay upright, without thin horizontal streaks, and show the post up
+to its top.
 
 Turn **Water mirror** and ray tracing off. Stand by a swamp at time 8000
 with a dark shore across the whole screen and turn slowly. Its reflection
