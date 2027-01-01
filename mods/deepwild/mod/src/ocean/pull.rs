@@ -23,6 +23,11 @@ const CHUNKS: i32 = 4;
 const TOLD: f32 = 84.;
 /// Ticks between two looks at who needs to hear what.
 const LOOKS: i64 = 10;
+/// How far from the player the bubbles are made. They drift in threads along the current, so that one sees its way at a
+/// glance: bubbles in a thread, and the blocks between two of them.
+const SEEN: f32 = 16.;
+const THREAD: i32 = 5;
+const GAP: f64 = 0.42;
 /// Water that is slower than this stands still.
 const STILL: f64 = 0.02;
 
@@ -207,38 +212,41 @@ pub fn client_tick(h: &mut dyn ClientHost) {
         return;
     }
     let Some(now) = level.game_time(h) else { return };
-    let mut bubbles = Vec::new();
+    let mut threads = Vec::new();
     {
         let mut waters = lock(&CLIENT);
         let Some(waters) = waters.as_mut() else { return };
         waters.now = now;
         waters.tides.retain(|tide| tide.until > now);
         let mut dice = Dice(now as u64 ^ 0xB0B);
-        let near = |push: &&Push| (0..3).all(|i| (push.at[i] - at[i] as f32).abs() < 22.);
+        let near = |push: &&Push| (0..3).all(|i| (push.at[i] - at[i] as f32).abs() < SEEN);
         let [x, z] = [at[0], at[2]].map(|v| v.floor() as i32 >> 4);
         let chunks = (-1..=1).flat_map(|a| (-1..=1).map(move |b| [x + a, z + b]));
         let all: Vec<&Push> = chunks.filter_map(|chunk| waters.runs.get(&chunk)).flatten().filter(near).collect();
-        for _ in 0..(all.len() / 9).min(4) {
-            bubbles.push((*all[dice.roll(0, all.len() as i32 - 1) as usize], CAVE[0] * 0.7, 1.));
+        for _ in 0..all.len().div_ceil(6).min(4) {
+            threads.push((*all[dice.roll(0, all.len() as i32 - 1) as usize], CAVE[0] * 0.7, 1.));
         }
-        for tide in waters.tides.iter().filter(|tide| tide.is_near(at, 26.)) {
+        for tide in waters.tides.iter().filter(|tide| tide.is_near(at, SEEN + 4.)) {
             let line: Vec<&Push> = tide.line.iter().filter(near).collect();
-            for _ in 0..line.len().div_ceil(5) {
-                bubbles.push((*line[dice.roll(0, line.len() as i32 - 1) as usize], OPEN[0], tide.strength(now)));
+            for _ in 0..line.len().div_ceil(4) {
+                threads.push((*line[dice.roll(0, line.len() as i32 - 1) as usize], OPEN[0], tide.strength(now)));
             }
         }
     }
     let mut dice = Dice(now as u64 ^ 0xB1B);
-    for (push, wide, strength) in bubbles {
+    for (push, wide, strength) in threads {
         if dice.unit() > f64::from(strength) {
             continue;
         }
-        let at = std::array::from_fn(|i| f64::from(push.at[i]) + (dice.unit() - 0.5) * 2. * f64::from(wide));
-        let block = at.map(|v: f64| v.floor() as i32);
-        if level.block(h, block) == h.block_key("minecraft:water")
-            && let Some(drift) = drift(h, level, at)
-        {
-            h.add_particle(&ParticleOptions::simple(*key), at, drift);
+        let at: [f64; 3] = std::array::from_fn(|i| f64::from(push.at[i]) + (dice.unit() - 0.5) * 2. * f64::from(wide));
+        let Some(drift) = drift(h, level, at) else { continue };
+        let fast = drift.iter().map(|v| v * v).sum::<f64>().sqrt();
+        for n in 0..THREAD {
+            let behind = (f64::from(n) + dice.unit() * 0.5) * GAP / fast;
+            let at: [f64; 3] = std::array::from_fn(|i| at[i] - drift[i] * behind + (dice.unit() - 0.5) * 0.16);
+            if level.block(h, at.map(|v| v.floor() as i32)) == h.block_key("minecraft:water") {
+                h.add_particle(&ParticleOptions::simple(*key), at, drift);
+            }
         }
     }
 }
@@ -249,7 +257,7 @@ impl ParticleProvider for Bubble {
     fn tick(&self, p: &mut ModParticle) {
         let part = f64::from(p.age) / f64::from(p.lifetime.max(1));
         (0..3).for_each(|i| p.position[i] += p.velocity[i]);
-        p.rgba[3] = ((part * 5.).min(1.) * ((1. - part) * 4.).min(1.) * 0.75) as f32;
+        p.rgba[3] = ((part * 5.).min(1.) * ((1. - part) * 4.).min(1.) * 0.9) as f32;
     }
 }
 

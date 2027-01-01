@@ -693,10 +693,10 @@ With cheats enabled, use `/locate biome deepwild:underground_ocean`.
 Currents run through the caves and carry you two to three and a half blocks in
 a second, fastest in the middle. They run like the rivers of
 [Hydroflow](../hydroflow), and where a cave opens into one of those the river
-has the say. Bubbles show where the water runs. Ribbon Weed leans the way the
-water runs, and branches without a current are the way back. In the open sea
-currents come and go by themselves within a minute or two. Look for pockets of
-air under the roof.
+has the say. Threads of bubbles drift along with the water. Ribbon Weed leans
+the way the water runs, and branches without a current are the way back. In
+the open sea currents come and go by themselves within a minute or two. Look
+for pockets of air under the roof.
 
 ### Plants and stone
 
