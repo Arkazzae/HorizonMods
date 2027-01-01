@@ -194,3 +194,17 @@ fn a_boat_can_follow_every_stream_to_its_end() {
         }
     }
 }
+
+#[test]
+fn a_guest_hears_what_the_server_says() {
+    let mut words = Box::new([0; 256]);
+    for i in [0, 7, 8, 100, 255] {
+        words[i] = i as u32 * 7919 + 1;
+    }
+    for tile in [None, Some(words)] {
+        assert_eq!(guests::unpack(&guests::pack(&tile)), Some(tile));
+    }
+    let broken = vec![255; 40];
+    assert_eq!(guests::unpack(&broken), None);
+    assert_eq!(guests::unpack(&broken[..9]), None);
+}

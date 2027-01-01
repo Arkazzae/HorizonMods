@@ -6,6 +6,7 @@
 //! Mulla, 2014), and the land that drains through a place decides how wide the stream is there.
 mod carve;
 mod current;
+pub mod guests;
 mod plan;
 mod plates;
 mod water;

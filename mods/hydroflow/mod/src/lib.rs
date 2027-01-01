@@ -1,5 +1,6 @@
 mod client_config;
 mod companions;
+mod post;
 pub mod rivers;
 pub mod sea;
 mod streambed;
@@ -95,6 +96,7 @@ impl Hooks for Hydroflow {
             let _ = registrar.register_setting(spec);
         }
         companions::register(registrar, cx, ID);
+        post::register(registrar);
         registrar.register_density_function_type("rivers", valleys::RiverType);
         let stream = streambed::Stream::new(registrar);
         registrar.register_feature_type("stream", vec![], stream);
@@ -123,6 +125,9 @@ impl Hooks for Hydroflow {
         {
             if let Some(seed) = event.level.seed(host) {
                 rivers::know(seed);
+            }
+            if event.level.game_time(host).is_some_and(|now| now % post::PAUSE == 0) {
+                post::tell(host, event.level);
             }
             blow(false, event.level.weather(host));
         }
@@ -162,10 +167,12 @@ impl Hooks for Hydroflow {
 
     fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut ClientPlayerLoggingOutEvent) {
         *sea::side(true) = Side::default();
+        rivers::guests::forget();
     }
 
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
         *sea::side(false) = Side::default();
         rivers::close();
+        post::close();
     }
 }

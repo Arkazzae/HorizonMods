@@ -209,6 +209,9 @@ fn here(x: i32, z: i32) -> Option<(i64, Arc<Patch>)> {
 
 /// The current of the stream at a place, with its direction and speed.
 pub fn flow(x: i32, y: i32, z: i32) -> Option<[f32; 2]> {
+    if opened().is_none() {
+        return super::current::heard_flow(x, y, z);
+    }
     // A tick must not wait for a plan. The boat drifts a moment later.
     let patch = ready(x >> 4, z >> 4).ok()??;
     let shape = patch.at(x, z)?;
