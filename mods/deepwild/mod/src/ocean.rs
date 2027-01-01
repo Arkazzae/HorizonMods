@@ -2,6 +2,7 @@
 //! it with currents that run there. `chart` says where the seas are, `guests` what the game builds below them, and `net`
 //! draws the caves. `carve` makes it all, `grow` lets plants grow there, `realm` gives it its biomes, and `fauna` its
 //! animals.
+pub mod adrift;
 mod basin;
 mod breath;
 mod carve;
@@ -58,6 +59,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     }
     if l.dimension().id(h).is_some_and(|id| id == "minecraft:overworld") {
         pull::tick(h, l);
+        adrift::tick(h, l);
     }
 }
 /// The whirl moves the player.
@@ -73,6 +75,7 @@ pub fn clear() {
     chart::Chart::close();
     basin::clear();
     pull::clear();
+    adrift::clear();
     fauna::clear();
 }
 /// The player has left the world.

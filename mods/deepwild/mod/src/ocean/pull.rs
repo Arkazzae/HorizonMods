@@ -194,6 +194,18 @@ pub fn push(side: LoopSide, e: &mut FluidFlowEvent<'_>) {
         *e.flow = flow.map(f64::from);
     }
 }
+/// Whether any water of the caves or the sea runs on the server.
+pub fn runs() -> bool {
+    RUNS[0].load(Relaxed)
+}
+/// The current at a place of the server's world if it is one of the caves or the sea, and not a river that goes before it.
+pub fn own_flow(h: &dyn Host, l: LevelRef, at: [f64; 3]) -> Option<Spot> {
+    let block = at.map(|v| v.floor());
+    let flow = flow(block.map(|v| v + 0.5))?;
+    let real = l.fluid_flow(h, block.map(|v| v as i32))?;
+    let is_own = [real.x, real.y, real.z].iter().zip(flow).all(|(real, own)| (real - f64::from(own)).abs() < STILL);
+    is_own.then_some(flow)
+}
 /// How far the water at a place carries things in a tick, whoever makes it run.
 pub fn drift(h: &dyn Host, l: LevelRef, at: [f64; 3]) -> Option<[f64; 3]> {
     let flow = l.fluid_flow(h, at.map(|v| v.floor() as i32))?;

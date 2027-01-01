@@ -105,6 +105,7 @@ impl Hooks for Deepwild {
         gravity::field::joined(e.entity);
         gravity::fauna::join(e.entity, e.kind);
         ocean::fauna::join(e.entity, e.kind);
+        ocean::adrift::join(e.entity, e.kind);
         lurker::join(e.entity, e.kind);
         whale::join(e.entity, e.kind);
         bud::join(e.entity, e.kind);
@@ -121,6 +122,7 @@ impl Hooks for Deepwild {
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
         gravity::fauna::leave(e.entity);
         ocean::fauna::leave(e.entity);
+        ocean::adrift::leave(e.entity);
         lurker::leave(e.entity);
         whale::leave(e.entity);
         bud::leave(e.entity);
