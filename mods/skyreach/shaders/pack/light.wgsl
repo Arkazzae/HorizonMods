@@ -721,7 +721,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     total += climate[C_AMBIENT].rgb * contact * shade;
     // Under the open sky the side towards the sun is warmer than the other one, and lit snow throws some light back up.
     let side = dot(normal.xz, climate[C_SUN].xz);
-    var above = clouds.sky * (1.0 - 0.18 * side) + climate[C_GLOW].rgb * (0.10 + 0.20 * max(side, 0.0)) * clouds.sun;
+    var above = clouds.sky * (1.0 - 0.18 * side) + climate[C_GLOW].rgb * (0.10 + 0.20 * max(side, 0.0));
     let openness = open_sky * (1.45 - 0.45 * open_sky);
     let diffuse = mix(0.35, 1.0, openness);
     above *= diffuse;
