@@ -1,6 +1,9 @@
 // Air between the camera and a surface. Clouds in front of the land use the final depth in post/veil.wgsl.
 override cloud_quality: u32 = 2u;
 
+// How far the air of a room reaches when the eye looks out of it. Behind a door it is as clear as the weather.
+const ROOM_AIR: f32 = 16.0;
+
 fn fogged(lit: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
     return fogged_lamp(lit, BLACK, position);
 }
@@ -26,6 +29,11 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     let distance = length(position);
     let direction = position / max(distance, 1e-3);
     var color = lit;
+    let medium = frame.eye_in;
+    let open = climate[C_TOP].w;
+    let access = climate[C_EASED].w;
+    let inside = climate[C_FOG].rgb;
+    let theirs = frame.fog_color;
     if mist_quality == 0u {
         let shape = mist_layer(position, climate[C_LOW_SHAPE], climate[C_HORIZON].w);
         color = mix(color, climate[C_LOW].rgb, low_mist(position, shape));
@@ -33,7 +41,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     // Terrain ends at the render distance, so the fog closes there whatever the density is.
     let reach = max(length(position.xz), abs(position.y));
     let edge = smoothstep(frame.fog_render.x * 0.9, frame.fog_render.y, reach) * step(1.0, frame.fog_render.y);
-    if frame.eye_in == 1u && frame.dimension == 0 {
+    if medium == 1u && frame.dimension == 0 {
         // Use the lake's absorption spectrum for the return path as well.
         // Diffuse light travels farther than the direct beam through the surface.
         let way = distance * fog_scale * (1.0 - 0.45 * frame.night_vision);
@@ -41,24 +49,29 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         let clear = exp(-loss * way);
         // More light reaches a ray looking towards the surface. Keep the
         // far clipping plane the exact colour of the underwater sky pass.
-        let lake = climate[C_FOG].rgb;
         let up = smoothstep(-0.75, 0.95, direction.y);
-        let access = climate[C_EASED].w * climate[C_TOP].w;
-        let scatter = lake * (1.0 + (up - 0.48) * 0.86 * access);
+        let scatter = inside * (1.0 + (up - 0.48) * 0.86 * access * open);
         let water = mix(scatter, lit, clear) + own * exp(-loss * way * 0.62);
         let engine = engine_fog_only();
-        return mix(mix(water, lake, edge), frame.fog_color, vanilla_fog(position) * engine);
+        return mix(mix(water, inside, edge), theirs, vanilla_fog(position) * engine);
     }
     let clip = frame.projection * frame.view * vec4<f32>(position, 1.0);
     let pixel = (clip.xy / clip.w * 0.5 + 0.5) * frame.resolution;
     var snow = Falling(0.0, 900.0, distance);
     // Even a dry ray can cross different fog densities. Only a uniform
     // thick_way() makes the distance in the local shower irrelevant.
-    let need_path = showers[0] != 0u || climate[C_FOG].w > climate[C_BOUNCE].w;
-    if need_path && distance > CURTAINS_FROM * 0.5 && climate[C_TOP].w > 0.0 && frame.eye_in == 0u {
+    let need_path = showers[0] != 0u || climate[C_GRID].w > climate[C_BOUNCE].w;
+    if need_path && distance > CURTAINS_FROM * 0.5 && open > 0.0 && medium == 0u {
         snow = falling(frame.camera_position, direction, distance, 8u, moving_noise(pixel));
     }
-    var amount = max(fog_amount(thick_way(distance, snow.here), 1.0), edge);
+    var room = 0.0;
+    var way_out = open;
+    if access < 1.0 {
+        if open > 0.0 && distance > ROOM_AIR { way_out *= open_way(position, moving_noise(pixel)); }
+        room = (distance - max(distance - ROOM_AIR, 0.0) * way_out) * fade_out(0.9, 1.0, access);
+    }
+    let way = thick_way(distance, snow.here, room);
+    var amount = max(fog_amount(way, 1.0), edge);
     let wall = climate[C_WALL];
     if wall.z > 0.0 {
         // A blizzard on its way swallows the land on the side that it comes from, further and closer.
@@ -67,13 +80,11 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     }
     // Nearby walls scatter room light. Further away the haze is that of the sky, but not under a roof.
     // Keep the sky gradient at the far clip plane.
-    var haze = smoothstep(32.0, 96.0, distance);
-    let open = climate[C_TOP].w;
-    if haze > 0.0 && climate[C_EASED].w < 1.0 && open > 0.0 { haze *= mix(1.0, open_way(position, moving_noise(pixel)), open); }
-    let outside = max(climate[C_EASED].w, max(edge, haze));
-    var horizon = mix(climate[C_FOG].rgb, sky_gradient(direction), outside);
-    if frame.eye_in == 1u {
-        horizon = climate[C_FOG].rgb;
+    let haze = smoothstep(32.0, 96.0, distance) * (1.0 - open + way_out);
+    let outside = max(access, max(edge, haze));
+    var horizon = mix(inside, sky_gradient(direction), outside);
+    if medium == 1u {
+        horizon = inside;
     } else if cloud_quality > 0u && open > 0.01 && amount > 0.35 && clip.w > 0.0 {
         // Use the same sky behind the silhouette as the sky pass. At short range
         // only clouds between the camera and the surface belong on the terrain.
@@ -87,7 +98,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     }
     // The full horizon radiance belongs at the far clip. Short paths
     // scatter less sky light, especially looking down over the canopy.
-    let clear = climate[C_HORIZON].w * fade_out(0.05, 0.85, amount);
+    let clear = mix(climate[C_HORIZON].w, climate[C_GRID_BEFORE].w, way_out) * fade_out(0.05, 0.85, amount);
     let scatter = mix(WHITE, SCATTERED, clear);
     color = mix(color, horizon * scatter, amount);
     if snow.depth > 0.0 {
@@ -97,10 +108,10 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
 
     let engine = engine_fog_only();
     if engine > 0.0 {
-        color = mix(color, frame.fog_color, vanilla_fog(position) * engine);
+        color = mix(color, theirs, vanilla_fog(position) * engine);
     }
     // A lantern shines further through fog than a lit wall. Both fade
     // at the same render distance and share the engine's fog transition.
-    let lamp_fog = max(fog_amount(distance * 0.62, climate[C_FOG].w), edge);
+    let lamp_fog = max(fog_amount(way * 0.62, 1.0), edge);
     return color + own * (1.0 - lamp_fog) * (1.0 - engine);
 }

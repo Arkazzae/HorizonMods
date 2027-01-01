@@ -2635,6 +2635,20 @@ fill 101 188 -2 155 188 2 minecraft:glass
 Look along the hall from `102 184 0.5 -90 2` at FOV 70. The walls should
 keep their brightness to the far end, without a step 15 blocks away.
 
+The air of a dark room is thick, but it ends at the door. Add a room that
+is open to the east, far above the land:
+
+```mcfunction
+fill 100 180 -25 130 189 -11 minecraft:stone_bricks
+fill 101 181 -24 129 188 -12 minecraft:air
+fill 130 181 -21 130 187 -14 minecraft:air
+```
+
+Look out from `104 184 -17.5 -90 6` and then from `129 184 -17.5 -90 6`.
+The land should be as clear from the back of the room as from its edge.
+Repeat with `weather rain` and `weather thunder`, where both views should
+be equally veiled.
+
 ### Fog in custom dimensions
 
 A dimension can supply a different fog colour on consecutive frames. Check

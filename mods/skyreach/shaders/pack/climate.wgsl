@@ -208,7 +208,8 @@ fn compute(input: ComputeInput) {
     // Morning mist gathers near the ground. Above the tree line it leaves a
     // clear foreground with the haze still visible between distant ridges.
     let dawn_mist = local.z * mix(1.0, 0.47, smoothstep(SEA_LEVEL + 6.0, SEA_LEVEL + 64.0, feet));
-    fog.w += haze * (dawn_mist * 0.0042 + local.w * 0.012 + local.x * 0.0015);
+    let hanging = dawn_mist * 0.0042 + local.w * 0.012 + local.x * 0.0015;
+    fog.w += haze * hanging;
     let dust = vec3<f32>(0.54, 0.34, 0.17) * (0.25 + 0.75 * h.daylight);
     fog = vec4<f32>(mix(fog.rgb, dust, haze * local.w), fog.w);
     let horizon = mix(outside, dust, haze * local.w);
@@ -309,15 +310,18 @@ fn compute(input: ComputeInput) {
     let agree = smoothstep(0.86, 0.96, same_way) * (1.0 - smoothstep(0.55, 0.75, abs(p.light_from.y - theirs.y))) * f32(frame.has_shadow);
 
     nearest_lamps();
-    climate[C_GRID_BEFORE] = select(climate[C_GRID], vec4<f32>(grid_corner(frame.camera_position), 0.0), fresh);
-    climate[C_GRID] = vec4<f32>(grid_corner(frame.camera_position), 0.0);
+    let corner = grid_corner(frame.camera_position);
+    let before = select(climate[C_GRID].xyz, corner, fresh);
+    let land = frame.dimension == 0 && frame.eye_in == 0u && engine_fog_only() == 0.0;
+    let beyond = select(fog.w, mix(p.density + hanging, fog.w, daylight_access), land);
+    climate[C_GRID] = vec4<f32>(corner, beyond);
 
     climate[C_FOG] = fog;
-    let land = frame.dimension == 0 && frame.eye_in == 0u && engine_fog_only() == 0.0;
     // Clear air above the terrain and airborne snow or dust have
     // different scattering densities. Preserve the weather front.
     let clear_day = sunlit * (1.0 - max(h.dust, max(h.snow, h.storm)));
     let clear_air = exterior * clear_day;
+    climate[C_GRID_BEFORE] = vec4<f32>(before, select(0.0, clear_day, land));
     climate[C_HORIZON] = vec4<f32>(select(fog.rgb, mix(horizon, lake.rgb, wet), land), clear_air);
     climate[C_TOP] = vec4<f32>(top, open);
     climate[C_AMBIENT] = vec4<f32>(ambient, exposure);

@@ -81,10 +81,12 @@ fn falling(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dith
 }
 
 // Fog is thick where it snows and thin elsewhere, so a way that leaves the shower around the camera gets clear again.
-fn thick_way(distance: f32, here: f32) -> f32 {
-    let thick = climate[C_FOG].w;
+// The first `room` blocks lie in the air of the room around the camera.
+fn thick_way(distance: f32, here: f32, room: f32) -> f32 {
+    let thick = climate[C_GRID].w;
     let clear = min(climate[C_BOUNCE].w, thick);
-    return distance * clear + here * (thick - clear);
+    let rest = distance - room;
+    return room * climate[C_FOG].w + rest * clear + min(here, rest) * (thick - clear);
 }
 
 // The light of the curtains, and what they add at a stroke of lightning.
@@ -95,7 +97,7 @@ fn curtain(origin: vec3<f32>, direction: vec3<f32>, snow: Falling) -> Curtain {
     let cosine = dot(direction, climate[C_CLOUD_FROM].xyz);
     let light = climate[C_CLOUD_SKY].rgb * 0.80 + climate[C_CLOUD_SUN].rgb * (0.07 + 0.05 * min(forward(cosine, 0.6), 6.0));
     // Fog hides them as it hides the land, or land that is lost in it would stand out against the storm behind.
-    let haze = max(1.0 - exp(-pow(distance * climate[C_CLOUD_SUN].w, 1.6)), fog_amount(thick_way(distance, min(snow.here, distance)), 1.0));
+    let haze = max(1.0 - exp(-pow(distance * climate[C_CLOUD_SUN].w, 1.6)), fog_amount(thick_way(distance, snow.here, 0.0), 1.0));
     var flash = 0.0;
     if climate[C_FLASH].w > 0.0 {
         let near = length(climate[C_FLASH].xyz - origin - direction * distance) / 190.0;
