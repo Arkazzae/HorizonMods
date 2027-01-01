@@ -705,7 +705,9 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     let diffuse = mix(0.35, 1.0, openness);
     above *= diffuse;
     let reflected = mix(0.12, 1.0, openness);
-    let ground = climate[C_BOUNCE].rgb * mix(0.22, 1.0, clouds.sun);
+    // On a clear day open land throws back little of it, so that its shade stays deep (climate.wgsl). Under a roof most of
+    // the light has met a floor or a wall first. It comes back in full there.
+    let ground = climate[C_BOUNCE].rgb * mix(0.22, 1.0, clouds.sun) * (1.0 + 0.71 * climate[C_HORIZON].w * (1.0 - openness));
     above += ground * (0.5 - 0.5 * normal.y) * levels.y * reflected;
     // Most daylight in a room has already met its walls, so the windows only lean it towards their colour.
     above *= 1.0 - stain * 0.45;
