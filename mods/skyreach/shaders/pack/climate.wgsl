@@ -172,10 +172,14 @@ fn compute(input: ComputeInput) {
     let ground = select(mix(old.z, feet, ease(select(3.0, 0.5, feet < old.z))), feet, fresh);
     // The camera can see daylight through a window while standing in shade.
     // Keep the sky pass independent of the light available to the nearby water and air.
-    // Stop scattering sky colour as soon as the last shaft closes.
-    // The camera can take longer to adjust when stepping outside.
+    // Stop scattering sky colour as soon as the last shaft closes, which is when the light goes out around a camera that
+    // stands still. On the way into a hall the whole picture would change its colour at once, so take longer there.
     let daylight = smoothstep(0.0, 0.40, frame.eye_light.y);
-    let response = ease(select(0.24, 0.045, daylight < old.w));
+    let daylight_before = climate[C_DAYLIGHT].x;
+    let still = all(frame.camera_motion == vec3<f32>(0.0));
+    let closing = daylight < old.w - 0.01 && ((still && daylight < daylight_before - 0.01) || climate[C_DAYLIGHT].y > 0.5);
+    climate[C_DAYLIGHT] = vec4<f32>(daylight, select(0.0, 1.0, closing), 0.0, 0.0);
+    let response = ease(select(select(0.5, 0.24, daylight > old.w), 0.045, closing));
     let daylight_access = mix(old.w, daylight, select(response, 1.0, fresh));
     climate[C_EASED] = vec4<f32>(1.0, hidden, ground, daylight_access);
 

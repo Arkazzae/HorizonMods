@@ -2645,6 +2645,10 @@ fill 40 54 1 40 63 1 minecraft:air
 Run `python3 mods/skyreach/shaders/tools/check_skylight.py /path/to/shots`
 with each set of captures, with ray tracing on and off.
 
+Walk through a large church towards its windows with ray tracing on. The
+light in the apse should change slowly all the way. The eyes only adapt
+at once when a block closes the daylight off while you stand still.
+
 ### The sky over a pit
 
 Daylight reaches the bottom of an open pit however deep it goes, and the

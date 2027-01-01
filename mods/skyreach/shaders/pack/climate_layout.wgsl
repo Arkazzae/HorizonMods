@@ -64,6 +64,7 @@ const C_FAIR: u32 = 55u;       // cover on a dry day (follows the calendar slowl
 const C_FULGURITE: u32 = 56u;  // where the camera last had fulgurite around it, whether that is still close enough to see any
 const C_SHAFT_DAY: u32 = 57u;  // colour and strength of daylight through fulgurite
 const C_WATER_DUSK: u32 = 58u; // direction and strength of the last glint on water
+const C_DAYLIGHT: u32 = 59u;    // daylight at the camera in this frame, whether it is going out around it (1) or the camera leaves it (0)
 const C_CELLS: u32 = 64u;       // the weather the client simulated: 64 x 64 cells, four in a row, packed as they came plus one (0 is "nothing yet")
 const C_LAMPS: u32 = 1088u;     // the lamps nearest to the camera, two rows each, nearest first: place in the world, light level 0-1 (0 ends the list) | colour, how much of it is there: a lamp far away or just found is less
 const LAMPS: u32 = 24u;
