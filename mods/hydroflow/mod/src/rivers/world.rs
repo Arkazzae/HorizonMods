@@ -56,6 +56,13 @@ thread_local! {
     static LAST: RefCell<Vec<Last>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Whether worlds that are made from now on get rivers.
+static WANTED: AtomicBool = AtomicBool::new(true);
+
+pub fn want(rivers: bool) {
+    WANTED.store(rivers, Ordering::Relaxed);
+}
+
 /// Only worlds that began with Hydroflow have its rivers. In an older one they would end at the edge of the explored land.
 pub fn belongs(root: &Path) -> bool {
     let mark = root.join("data").join("hydroflow").join("rivers.json");
@@ -65,7 +72,7 @@ pub fn belongs(root: &Path) -> bool {
     let explored = ["region", "dimensions/minecraft/overworld/region"]
         .iter()
         .any(|folder| std::fs::read_dir(root.join(folder)).is_ok_and(|mut files| files.next().is_some()));
-    if explored {
+    if explored || !WANTED.load(Ordering::Relaxed) {
         return false;
     }
     let made = mark.parent().is_some_and(|folder| std::fs::create_dir_all(folder).is_ok());

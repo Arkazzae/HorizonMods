@@ -1,4 +1,6 @@
 {
   "setting.hydroflow.sea_waves": "Sea Waves",
-  "setting.hydroflow.sea_waves.tip": "Waves follow the weather and carry boats. They need the Skyreach shaders to be seen."
+  "setting.hydroflow.sea_waves.tip": "Waves follow the weather and carry boats. They need the Skyreach shaders to be seen.",
+  "setting.hydroflow.rivers": "Rivers in New Worlds",
+  "setting.hydroflow.rivers.tip": "Worlds you create get rivers that flow down to the sea. Worlds that exist stay as they are."
 }

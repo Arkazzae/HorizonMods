@@ -66,7 +66,10 @@ pub fn tilt_end() -> Option<usize> {
 }
 
 fn settings() -> Vec<SettingSpec> {
-    vec![SettingSpec::toggle("sea_waves", "setting.hydroflow.sea_waves", true).tooltip("setting.hydroflow.sea_waves.tip")]
+    vec![
+        SettingSpec::toggle("sea_waves", "setting.hydroflow.sea_waves", true).tooltip("setting.hydroflow.sea_waves.tip"),
+        SettingSpec::toggle("rivers", "setting.hydroflow.rivers", true).tooltip("setting.hydroflow.rivers.tip"),
+    ]
 }
 
 /// One tick of the sea on one side. A player who joins in a storm finds the waves already high.
@@ -114,6 +117,7 @@ impl Hooks for Hydroflow {
         client_config::init(host, ID, settings);
         companions::tick(host, ID);
         *TICKED.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Instant::now());
+        rivers::want(host.setting_bool("rivers").unwrap_or(true));
         let on = host.setting_bool("sea_waves").unwrap_or(true);
         let level = host.client_session().client_level().filter(|level| on && overworld(host, *level));
         blow(true, level.and_then(|level| level.weather(host)));

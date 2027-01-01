@@ -1,4 +1,6 @@
 {
   "setting.hydroflow.sea_waves": "Fale na morzu",
-  "setting.hydroflow.sea_waves.tip": "Fale rosną z pogodą i unoszą łodzie. Widać je z shaderami Skyreach."
+  "setting.hydroflow.sea_waves.tip": "Fale rosną z pogodą i unoszą łodzie. Widać je z shaderami Skyreach.",
+  "setting.hydroflow.rivers": "Rzeki w nowych światach",
+  "setting.hydroflow.rivers.tip": "Nowo tworzone światy dostają rzeki płynące do morza. Istniejące światy się nie zmieniają."
 }
