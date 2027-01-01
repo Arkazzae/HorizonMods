@@ -1,12 +1,16 @@
 // Mobs, items, particles and the hand, lit as the terrain is.
 
+const DRIP: vec3<f32> = vec3<f32>(0.25, 0.37, 0.43);
+
 fn entity(raw: EntityInput) -> Surface {
     var input = raw;
     let face = select(input.normal, vec3<f32>(0.0), input.kind == 4u);
     let filtered = filter_moving(input.position, face, input.light.x, input.colored_light);
     input.light.x = filtered.a;
     input.colored_light = filtered.rgb;
-    let base = input.albedo.rgb * input.tint.rgb;
+    // The game dyes drops that drip from leaves and ceilings a pure blue. Next to this water they look like paint.
+    let drop = input.kind == 4u && input.tint.b > 0.9 && input.tint.r < 0.06 && input.tint.g < 0.12;
+    let base = input.albedo.rgb * select(input.tint.rgb, DRIP, drop);
     let alpha = input.albedo.a * input.tint.a;
     // The game lays its flash (a hurt mob, TNT) over the surface in its gamma, before the light.
     let gamma = vec3<f32>(1.0 / 2.2);
