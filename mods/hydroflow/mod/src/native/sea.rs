@@ -27,7 +27,11 @@ fn depths(game: &Game<'_>, [cx, cz]: At) -> Option<Depths> {
     }))
 }
 
-/// Stores how open the sea is in the two lowest bits of each colour of its surface.
+/// The two lowest bits of each colour.
+const HIDDEN: u32 = 0x0003_0303;
+
+/// Stores how open the sea is in the two lowest bits of each colour of its surface. All other water gets a zero there, or
+/// the shader would take a river a few blocks above for a part of the sea.
 pub fn mark(mut uploads: Uploads, game: &Game<'_>) -> Uploads {
     // Also with the waves switched off and while the shader pack still loads. The pack takes whatever it finds in these bits
     // once it is there, and the meshes are not made again for it.
@@ -38,6 +42,9 @@ pub fn mark(mut uploads: Uploads, game: &Game<'_>) -> Uploads {
     let now = game.world.game_time;
     for ((cx, section, cz), mesh) in &mut uploads {
         let bottom = game.world.layout().min_y() + *section * 16;
+        for vertex in mesh.translucent.iter_mut().filter(|vertex| vertex.color & SOLID_BIT == 0) {
+            vertex.color &= !HIDDEN;
+        }
         if bottom != TOP & !15 || mesh.translucent.is_empty() {
             continue;
         }
@@ -55,7 +62,7 @@ pub fn mark(mut uploads: Uploads, game: &Game<'_>) -> Uploads {
             let corner = |v: f32| (v.round() as usize).min(16);
             let value = chart.0[corner(vertex.pos[2])][corner(vertex.pos[0])].min(MOST);
             let bits = u32::from(value >> 4) | u32::from(value >> 2 & 3) << 8 | u32::from(value & 3) << 16;
-            vertex.color = vertex.color & !0x0003_0303 | bits;
+            vertex.color |= bits;
             open = open.max(value);
         }
         if open > 0 && let Some([low, high]) = &mut mesh.bounds {
