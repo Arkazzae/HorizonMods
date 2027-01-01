@@ -20,7 +20,6 @@ SIGNS = dict(village='wheat', mine='iron_ingot', harbour='oak_boat', pines='spru
 CHALK = ['white', 'red', 'yellow', 'green', 'blue', 'glow']
 CHALK_USES = 32
 TRAIL = ['red', 'blue', 'green', 'yellow', 'black']
-SIGNALS = ['red', 'golden', 'green', 'blue']
 FACING = ['south', 'west', 'north', 'east']
 
 
@@ -149,10 +148,6 @@ def content():
         'max_cost': {'base': 50, 'per_level_above_first': 0},
         'anvil_cost': 4, 'slots': ['hand'], 'effects': {},
     })
-    for color in SIGNALS:
-        dye = 'yellow' if color == 'golden' else color
-        add(color+'_flare', 'stick gunpowder glowstone_dust '+dye+'_dye', count=2)
-        add(color+'_signal_rocket', T+color+'_flare paper gunpowder')
     for tool, blocks in tools.items():
         save(DATA.parent, 'minecraft/tags/block/mineable/'+tool, {'replace': False, 'values': blocks})
     save(DATA, 'horizon/creative_tab/trailbound', {'title':'itemGroup.trailbound.gear',
@@ -161,7 +156,7 @@ def content():
 
 
 def verify(entries):
-    assert len(entries) == 47
+    assert len(entries) == 39
     assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
     assert all('lantern' not in key for key in entries)
     for color in CHALK:

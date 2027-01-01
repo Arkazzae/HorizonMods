@@ -27,8 +27,6 @@ pub enum Kind {
     /// Hangs from the fist instead of standing in it.
     Lantern,
     Chalk,
-    /// Shot into the sky out of the hand.
-    Rocket,
     /// Held up while it gathers its power.
     Crystal,
     Shield,
@@ -90,9 +88,7 @@ fn named(id: &str) -> Kind {
         ("shears", Shears),
         ("shield", Own),
         ("bucket", Bucket),
-        ("flare", Thrown),
         ("frost_charge", Thrown),
-        ("signal_rocket", Rocket),
         ("chalk", Chalk),
         ("return_crystal", Crystal),
         ("meeting_crystal", Crystal),
@@ -464,7 +460,7 @@ fn hold(kind: Kind, look: &Look) -> ([Mount; 2], Pose) {
         Mushroom => 1.08,
         Bedroll => 0.82,
         Bucket | Igniter | Shears => 0.85,
-        Thrown | Thing | Chalk | Rocket | Crystal | Backpack if look.flat && !look.handheld => 0.72,
+        Thrown | Thing | Chalk | Crystal | Backpack if look.flat && !look.handheld => 0.72,
         // As long as the game's own tools.
         _ if cut_out => 0.68 / look.sides[0].scale[0],
         _ => 1.,
@@ -604,7 +600,6 @@ impl Kind {
             Bucket => &clips::POUR,
             Igniter | Shears => &clips::STRIKE,
             Chalk => &clips::SCRIBBLE,
-            Rocket => &clips::SIGNAL,
             Crystal => &clips::OFFER,
             _ => &clips::PLACE,
         }
@@ -678,9 +673,7 @@ pub(crate) mod tests {
             ("angler:fishing_rod", Rod),
             ("angler:cork_rod", Rod),
             ("minecraft:blaze_rod", Thing),
-            ("trailbound:red_flare", Thrown),
             ("trailbound:glow_chalk", Chalk),
-            ("trailbound:blue_signal_rocket", Rocket),
             ("minecraft:ice", Thing),
         ] {
             assert_eq!(named(id), kind, "{id}");

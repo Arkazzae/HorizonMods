@@ -1,7 +1,7 @@
 # ![Trailbound](../../docs/banners/trailbound.png)
 
 Leave directions at a fork, draw on the ceiling of a cave and set up camp
-with a temporary respawn point. Trailbound adds 47 craftable items for
+with a temporary respawn point. Trailbound adds 39 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
 Collect leather to discover packs in the crafting table's recipe book.
@@ -215,18 +215,13 @@ your other gear, inside the body if Lifeline collects your drops. With
 
 ![The backpack slot above the offhand slot in the Survival inventory](../../docs/trailbound-inventory.webp)
 
-## Camp and signals
+## Camp
 
 ![Two sleeping bags set out by a campfire with a trail pole, chest and crafting table](../../docs/trailbound-camp.webp)
 
-- Place either sleeping bag like a bed. The quilt takes a four-by-two
-  space for four players. Sneak and use an empty hand to roll it up.
-  Your earlier spawn point is restored when the sleeping bag is gone.
-- Right-click with a flare and hold it while it lights. It flies in an
-  arc, trailing sparks. A flare that hits a wall falls to the ground.
-  Follow the glow, smoke and hiss to the landing spot. The flare burns
-  for three minutes. Use a rocket under open sky for a burst followed
-  by a 30-second descent. Both signals end when the server stops.
+Place either sleeping bag like a bed. The quilt takes a four-by-two
+space for four players. Sneak and use an empty hand to roll it up.
+Your earlier spawn point is restored when the sleeping bag is gone.
 
 ## Build and test
 
@@ -253,10 +248,6 @@ other player break the block, replace it and reload the chunk. Check that
 the marks stay gone and a neighboring block keeps its drawing. Compare
 chalk durability before and after a multicolor edit, an erasure, a
 cancelled edit and a rejected save.
-
-Throw red and blue flares across level ground, into a wall and over a
-drop of at least 33 blocks. Compare flight and landing on two clients.
-Walk out of range and back, then watch the light and sound fade.
 
 In Survival, put supplies in a held pack, set it down and open it on two
 clients. Check that transfers appear on both screens. Restart the world,

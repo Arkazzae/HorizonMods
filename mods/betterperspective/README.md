@@ -139,8 +139,8 @@ They follow the hand setting in first person and the body setting in third
 person. Each gesture shows an attempt. The server still checks ownership,
 distance and feeding cooldowns.
 
-With [Trailbound](../trailbound) chalk scribbles on the wall, a signal
-rocket is held up to the sky and a crystal stays raised while it charges.
+With [Trailbound](../trailbound) chalk scribbles on the wall and a crystal
+stays raised while it charges.
 In first person, either hand grips a backpack at the outer seam so the
 front pockets stay in view.
 No companion mod is required for the vanilla animations.

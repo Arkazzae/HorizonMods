@@ -631,7 +631,7 @@ impl Actor {
     /// One hand reaches out to place or use something.
     pub fn reach(&mut self, now: f64, hand: Hand) {
         let mut kind = self.kind(hand);
-        // The last flare is gone before the hand has thrown it.
+        // The last snowball is gone before the hand has thrown it.
         if kind == Kind::Empty
             && let Some((at, held)) = self.clicked
             && now - at < 6.
@@ -740,7 +740,6 @@ impl Actor {
             | Kind::Igniter
             | Kind::Lantern
             | Kind::Chalk
-            | Kind::Rocket
             | Kind::Crystal
             | Kind::Thing => self.reach(now, Hand::Main),
             kind if quick && !kind.fights() => self.work(now, true),
@@ -1232,7 +1231,7 @@ mod tests {
         assert!(!a.gives(13., Hand::Main));
     }
     #[test]
-    fn the_last_flare_is_thrown_though_it_is_gone() {
+    fn the_last_snowball_is_thrown_though_it_is_gone() {
         for (after, clip) in [(2., &clips::THROW), (30., &clips::TOUCH)] {
             let mut a = ready(Kind::Thrown);
             a.uses(20.);

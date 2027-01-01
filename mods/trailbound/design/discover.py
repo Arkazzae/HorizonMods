@@ -7,7 +7,7 @@ DATA = Path(__file__).resolve().parents[1] / 'mod/data/trailbound'
 
 def discovery(recipe, ingredients):
     # Each family starts with its defining ingredient (wool, leather, calcite,
-    # a matching flare, etc.). A stick is too generic to announce every flare.
+    # etc.). A stick is too generic to announce a recipe.
     key = ingredients[0]
     if key == 'minecraft:stick':
         key = ingredients[1]

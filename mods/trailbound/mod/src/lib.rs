@@ -11,7 +11,6 @@ mod landing;
 mod meeting;
 mod packs;
 pub mod server_activity;
-mod signals;
 mod stroke;
 mod symbols;
 
@@ -88,7 +87,6 @@ enum Deed {
     GroundPack(Pos),
     Pack,
     RollUp(Pos),
-    Signal(Hand),
     Crystal(Hand, Option<Pos>),
     CrystalChoice(panel::Decision),
     Mark(Hand, Pos, Pos),
@@ -191,7 +189,6 @@ impl Hooks for Trailbound {
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         beds::register(r);
         packs::register(r);
-        signals::register(r);
         chalk::register(r);
         crystal::register(r);
         panel::register(r);
@@ -285,7 +282,6 @@ impl Hooks for Trailbound {
                 Deed::RollUp(pos) => beds::roll_up(h, l, p, pos),
                 Deed::CrystalChoice(decision) => panel::apply(h, p, decision),
                 Deed::Crystal(hand, pos) => crystal::activate(h, l, p, hand, pos),
-                Deed::Signal(hand) => signals::fire(h, l, p, hand),
                 Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),
                 Deed::Save(page) => chalk::save(h, l, p, page),
             }
@@ -297,7 +293,6 @@ impl Hooks for Trailbound {
         beds::tick(h, l, &players);
 
         crystal::tick(h, l, &players);
-        signals::tick(h, l);
     }
     fn chunk_load(&self, _: &mut dyn ServerHost, e: &mut ChunkLoadEvent<'_>) {
         if !e.new {
@@ -366,7 +361,6 @@ impl Hooks for Trailbound {
         chalk::closed();
         meeting::closed();
         crystal::closed();
-        signals::closed();
     }
     fn client_setup(&self, h: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         controls::setup(h);
@@ -390,14 +384,12 @@ impl Hooks for Trailbound {
     }
     fn client_level_load(&self, _: &mut dyn ClientHost, _: &mut ClientLevelLoadEvent<'_>) {
         crystal::activation::reset();
-        signals::view::reset();
         chalk::reset();
         panel::closed();
         editor::closed()
     }
     fn render_hand(&self, h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
         crystal::activation::hand(h, e.render);
-        signals::view::hand(h, e.render);
         Flow::Continue
     }
     fn gui_render_post(&self, h: &dyn ClientHost, e: &mut GuiRenderPostEvent<'_>) {
@@ -423,17 +415,9 @@ impl Hooks for Trailbound {
         e: &mut RegisterRenderPipelinesEvent<'_>,
     ) {
         stroke::register(e);
-        signals::view::pipeline(e);
-    }
-    fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
-        signals::view::models(e);
-    }
-    fn model_baking_completed(&self, h: &mut dyn ClientHost, _: &mut ModelBakingCompletedEvent) {
-        signals::view::baked(h);
     }
     fn submit_custom_geometry(&self, h: &dyn ClientHost, e: &mut SubmitCustomGeometryEvent<'_>) {
         chalk::draw(h, e);
-        signals::view::draw(h, e);
     }
     fn screen_render_post(&self, h: &dyn ClientHost, e: &mut ScreenRenderPostEvent<'_>) {
         if h.mod_screen() == Some(MOD_ID) && !panel::draw(h, e.draw, e.screen.mouse) {

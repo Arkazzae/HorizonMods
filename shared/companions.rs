@@ -258,8 +258,8 @@ const LINKS: &[Link] = &[
     link(
         "betterperspective",
         "trailbound",
-        "Adds chalk, signals and crystals with their own hand animations.",
-        "Dodaje kredę, sygnały i kryształy z własnymi animacjami dłoni.",
+        "Adds chalk and crystals with their own hand animations.",
+        "Dodaje kredę i kryształy z własnymi animacjami dłoni.",
     ),
     link(
         "deepwild",

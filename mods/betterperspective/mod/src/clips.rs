@@ -183,7 +183,6 @@ actions! {
     SET_DOWN => "set_down",
     WHISTLE => "whistle",
     SCRIBBLE => "scribble",
-    SIGNAL => "signal",
     CHARGE => "charge",
     LOOSE => "loose",
     RECOIL => "recoil",
