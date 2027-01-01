@@ -65,8 +65,16 @@ fn sea_state() -> f32 {
 // water, two in each channel, where no eye can see them. The colour is the same for a whole block, so what lies between
 // its corners is just the mean of these bits.
 fn sea_open(tint: vec3<f32>) -> f32 {
-    let c = pow(tint, vec3<f32>(1.0 / 2.2)) * 255.0 + 0.02;
-    return saturate(dot(c - 4.0 * floor(c * 0.25) - 0.02, vec3<f32>(16.0, 4.0, 1.0)) / 63.0);
+    return sea_bits(pow(tint, vec3<f32>(1.0 / 2.2)) * 255.0);
+}
+
+// At a corner the number is whole. Two blocks with different colours must read the same there, or the surface would tear.
+fn sea_open_corner(tint: vec3<f32>) -> f32 {
+    return sea_bits(round(pow(tint, vec3<f32>(1.0 / 2.2)) * 255.0));
+}
+
+fn sea_bits(c: vec3<f32>) -> f32 {
+    return saturate(dot(c - 4.0 * floor((c + 0.5) * 0.25), vec3<f32>(16.0, 4.0, 1.0)) / 63.0);
 }
 
 fn swell(at: vec2<f32>, open: f32) -> Swell {

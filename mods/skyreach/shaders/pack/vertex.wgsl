@@ -91,7 +91,7 @@ fn vertex(input: VertexInput) -> vec3<f32> {
             let edge = frame.render_distance;
             let side = max(abs(position.x), abs(position.z));
             let kept = 1.0 - smoothstep(0.62 * edge, 0.94 * edge, side);
-            return position + vec3<f32>(0.0, swell(p.xz, sea_open(input.shaded_tint.rgb)).height * free * kept, 0.0);
+            return position + vec3<f32>(0.0, swell(p.xz, sea_open_corner(input.shaded_tint.rgb)).height * free * kept, 0.0);
         }
         if free == 0.0 || away > 120.0 || wave_height == 0.0 { return position; }
         let rise = water_rise(p.xz, sea_level);

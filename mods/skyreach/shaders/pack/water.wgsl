@@ -223,6 +223,14 @@ fn sea_here(input: MaterialInput) -> f32 {
     return mix(sea_open(input.shaded_tint.rgb), select(0.0, 1.0, sea_level), smoothstep(0.86 * edge, 0.98 * edge, side));
 }
 
+// Where a pixel of the sea lies without its waves. The blocks around it only know that level.
+fn at_rest(input: MaterialInput) -> vec3<f32> {
+    let p = world(input.position);
+    let still = input.material != M_WATER_FLOW && abs(input.normal.y) > 0.35 && abs(p.y - SEA_LEVEL) < 8.0;
+    if !still || !sea_known() || sea_open(input.shaded_tint.rgb) <= 0.0 { return p; }
+    return vec3<f32>(p.x, SEA_LEVEL - 0.111, p.z);
+}
+
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
 fn water_film(input: MaterialInput) -> vec4<f32> {
     let here = input.position;
@@ -297,7 +305,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let face = input.normal;
     let levels = input.light;
     let open_sky = levels.y;
-    let p = world(here);
+    let p = at_rest(input);
     let place = p.xz;
     let height = p.y;
     let distance = length(here);
@@ -588,7 +596,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         var drawn = vec4<f32>(0.0);
         var clear = 0.0;
         let land = max(frame.fog_render.y, 128.0);
-        if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(height - ripple.height - frame.water_plane) < 0.7 {
+        if water_mirror && frame.has_reflection == 1u && clear_sky > 0.0 && abs(height - select(ripple.height, 0.0, sea_known()) - frame.water_plane) < 0.7 {
             // A crest that leans towards the eye lifts the mirrored ray. One that leans aside turns it only as much as the
             // view points down, so far away the picture is drawn out upwards and not torn sideways.
             let lean = vec2<f32>(dot(leans, vec2<f32>(ahead.y, -ahead.x)) * view.y, dot(leans, ahead)) * 2.4 / (20.0 + distance);
@@ -658,7 +666,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let cap = max(run.cap.w, select(turn.share, 0.0, turn.landing));
     let coverage = max(cap, select(1.0, rapid, lying));
     var color = body;
-    let alpha = select(1.0, mix(0.80, 1.0, share), water_quality == 0u);
+    // One wave in front of another hides it. With both showing, the outline of the nearer one would lie on the water.
+    let cover = max(share, select(0.0, smoothstep(0.0, 0.25, sea_state()) * sea.open, sea_known()));
+    let alpha = select(1.0, mix(0.80, 1.0, cover), water_quality == 0u);
     var deep = 3.0;
     // A full sheet resolves its own background below.
     if water_quality > 0u && coverage < 1.0 {
