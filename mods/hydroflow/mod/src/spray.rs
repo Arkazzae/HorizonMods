@@ -244,7 +244,7 @@ impl Eyes<'_> {
     fn drift(&self, at: [f64; 3]) -> [f64; 2] {
         let [x, y, z] = at.map(|v| v.floor() as i32);
         let flow = if self.sea { rivers::flow(x, y, z) } else { None };
-        flow.map_or([0.; 2], |flow| flow.map(|v| f64::from(v) * 0.07))
+        flow.map_or([0.; 2], |flow| flow.map(|v| f64::from(v) * crate::rivers::DRIFT))
     }
 }
 

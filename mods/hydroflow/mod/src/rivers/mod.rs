@@ -47,6 +47,29 @@ pub struct Spot {
     pub rain: f32,
 }
 
+/// Blocks that a swimmer drifts in a tick where the current is 1.
+pub const DRIFT: f64 = 0.07;
+/// What running water adds to the speed of an item or an orb in a tick, the same in any current.
+const PUSH: f64 = 0.014;
+
+/// The speed with which an item or an orb in the water of a river goes into its next tick. Vanilla pushes them with all its
+/// strength, and in water hardly anything slows them down. Its streams end after eight blocks, but on a river they would
+/// race ahead of the water. `pushed` is whether the water has pushed it since it last moved.
+pub fn drift([x, y, z]: [f64; 3], speed: [f64; 2], pushed: bool) -> Option<[f64; 2]> {
+    let [x, y, z] = [x, y, z].map(|v| v.floor() as i32);
+    Some(carry(speed, flow(x, y, z)?, pushed))
+}
+
+fn carry(speed: [f64; 2], flow: [f32; 2], pushed: bool) -> [f64; 2] {
+    let strength = flow[0].hypot(flow[1]).max(1e-6);
+    std::array::from_fn(|i| {
+        let push = f64::from(flow[i] / strength) * PUSH;
+        let now = if pushed { speed[i] - push } else { speed[i] };
+        // The water pushes once more before it moves.
+        now + (f64::from(flow[i]) * DRIFT - now) * 0.25 - push
+    })
+}
+
 /// How much rain a biome gets, 1 in a temperate one. Dry land has few streams and thin ones.
 pub fn rain_in(biome: &str) -> f32 {
     let biome = biome.rsplit(':').next().unwrap_or(biome);

@@ -247,3 +247,25 @@ fn a_guest_hears_what_the_server_says() {
     assert_eq!(guests::unpack(&broken), None);
     assert_eq!(guests::unpack(&broken[..9]), None);
 }
+
+#[test]
+fn what_falls_into_a_river_drifts_as_fast_as_the_water() {
+    for flow in [[2.5_f32, 0.], [-0.6, 0.8], [0.1, 0.]] {
+        let strength = f64::from(flow[0].hypot(flow[1]));
+        for again in [true, false] {
+            let (mut speed, mut moved) = ([0.3, -0.2], [0.; 2]);
+            for _ in 0..200 {
+                // A tick of the game: the water pushes, it moves and slows down, and the water pushes an item again.
+                let push = flow.map(|v| f64::from(v) / strength * 0.014);
+                speed = carry(speed, flow, again);
+                moved = [speed[0] + push[0], speed[1] + push[1]];
+                speed = moved.map(|v| v * 0.99 * 0.98);
+                if again {
+                    speed = [speed[0] + push[0], speed[1] + push[1]];
+                }
+            }
+            let [now, water] = [moved[0].hypot(moved[1]), strength * DRIFT];
+            assert!((0.88..1.01).contains(&(now / water)), "{now} in water that runs {water}");
+        }
+    }
+}

@@ -114,6 +114,13 @@ bindings = [
 ]
 
 [[native.mixin]]
+id = "drift_in_rivers"
+target = "horizon_client::game::item_entities::Game<'_>::tick_items"
+kind = "HEAD"
+helper = "src/native/drift_in_rivers.rs"
+bindings = [{ name = "game", ty = "&mut Game<'_>", value = "&mut *self" }]
+
+[[native.mixin]]
 id = "camera_in_waves"
 target = "horizon_client::game::render_tick::Game<'_>::camera_submersion"
 kind = "RETURN"
