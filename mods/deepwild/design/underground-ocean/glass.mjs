@@ -1,4 +1,5 @@
 // The glass fish of the currents: one can see its spine, and what it has eaten.
+import { middle } from './mobs.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync, inflateSync, crc32 } from 'node:zlib';
 import { ink, ramps, Rig, save } from '../../../../shared/mobs/rig.mjs';
@@ -65,7 +66,7 @@ for (const [name, s] of [['l', 1], ['r', -1]]) {
   rig.bone('fin_' + name, 'body', [s, -1, 4], [0, s * 30, 0]).card(1, -1, s > 0 ? [1, 2] : [-4, 2], s > 0 ? [4, 4] : [-1, 4], () => KEY.b);
 }
 const film = filmed(({ t, pace = 0.8, wag = 1 }) => ({ turn: { body: [0, 5 * wag * wave(t, pace), 0], tail: [0, 18 * wag * wave(t, pace, 0.18), 0], fan: [0, 24 * wag * wave(t, pace, 0.34), 0], hem: [0, 0, 16 * wave(t, pace / 2)], feeler_l: [6 * wave(t, 1.6), 6 * wave(t, 0.8), 0], feeler_r: [6 * wave(t, 1.6, 0.3), -6 * wave(t, 0.8), 0], fin_l: [0, 0, 24 * wave(t, 0.4)], fin_r: [0, 0, -24 * wave(t, 0.4)] }, size: {}, move: {} }));
-save({ id: 'glass_fish', rig, skins, clips: { swim: film(1.6, true, (t) => ({ t }))(rig), rest: film(1.6, true, (t) => ({ t, wag: 0.35, pace: 1.6 }))(rig) }, code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/glass.mjs', scale: 1, pace: 2 });
+save({ id: 'glass_fish', lift: middle('glass_fish'), rig, skins, clips: { swim: film(1.6, true, (t) => ({ t }))(rig), rest: film(1.6, true, (t) => ({ t, wag: 0.35, pace: 1.6 }))(rig) }, code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/glass.mjs', scale: 1, pace: 2 });
 
 // The kit writes full pictures only, so the glass gets thinner here, pixel by pixel.
 const file = new URL('assets/deepwild/textures/entity/glass_fish.png', out), png = readFileSync(file), parts = [];

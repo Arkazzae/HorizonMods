@@ -2,7 +2,7 @@
 use super::*;
 pub static CATFISH: Model = Model {
     id: "catfish",
-    scale: 1.3, lift: 0.0, pace: 2.0,
+    scale: 1.3, lift: 0.55, pace: 2.0,
     atlas: [4, 5], glow_atlas: None,
     skins: &["default"], quads: 89,
     options: &[],

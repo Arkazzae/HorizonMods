@@ -1,5 +1,6 @@
 // The leviathan: an armoured eel without eyes. Plates of bone cover its head and back, and from above it looks like the
 // bottom of the sea. One pixel is a quarter of a block. `node leviathan.mjs` writes the model in the format of the mods.
+import { middle } from './mobs.mjs';
 import { hash, ink, ramps, Rig, save } from '../../../../shared/mobs/rig.mjs';
 import { during, filmed, over, wave } from './film.mjs';
 import { slab } from './slab.mjs';
@@ -179,4 +180,4 @@ export const CLIPS = {
   // The gills stand wide open while it lies dazed.
   dazed: film(4, true, (t) => ({ t, sway: 0.18, open: 0.35 + 0.08 * wave(t, 2), gills: 1 + 0.12 * wave(t, 1), nod: 7 + 2 * wave(t, 4), turn: 3 * wave(t, 4, 0.2), fins: -0.8 })),
 };
-save({ id: 'leviathan', rig, skins, clips: Object.fromEntries(Object.entries(CLIPS).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/leviathan.mjs', scale: 4, pace: 6 });
+save({ id: 'leviathan', lift: middle('leviathan'), rig, skins, clips: Object.fromEntries(Object.entries(CLIPS).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/leviathan.mjs', scale: 4, pace: 6 });

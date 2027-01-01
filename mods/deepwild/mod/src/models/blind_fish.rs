@@ -2,7 +2,7 @@
 use super::*;
 pub static BLIND_FISH: Model = Model {
     id: "blind_fish",
-    scale: 1.0, lift: 0.0, pace: 2.0,
+    scale: 1.0, lift: 0.2, pace: 2.0,
     atlas: [1, 1], glow_atlas: None,
     skins: &["default"], quads: 26,
     options: &[],

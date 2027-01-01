@@ -2,7 +2,7 @@
 use super::*;
 pub static GLASS_FISH: Model = Model {
     id: "glass_fish",
-    scale: 1.0, lift: 0.0, pace: 2.0,
+    scale: 1.0, lift: 0.15, pace: 2.0,
     atlas: [2, 1], glow_atlas: None,
     skins: &["default"], quads: 41,
     options: &[],

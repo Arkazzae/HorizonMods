@@ -1,4 +1,6 @@
 #[rustfmt::skip]
+mod blind_fish;
+#[rustfmt::skip]
 mod brood_burrower;
 #[rustfmt::skip]
 mod brood_keeper;
@@ -13,13 +15,23 @@ mod brood_spitter;
 #[rustfmt::skip]
 mod capling;
 #[rustfmt::skip]
+mod catfish;
+#[rustfmt::skip]
+mod crevice_eel;
+#[rustfmt::skip]
 mod crystal_sloth;
 #[rustfmt::skip]
 mod frizzle;
 #[rustfmt::skip]
 mod frozen_whale;
 #[rustfmt::skip]
+mod glass_fish;
+#[rustfmt::skip]
 mod icicle_lurker;
+#[rustfmt::skip]
+mod lantern_fish;
+#[rustfmt::skip]
+mod leviathan;
 #[rustfmt::skip]
 mod moss_snail;
 #[rustfmt::skip]
@@ -46,7 +58,7 @@ mod vine_snatcher;
 mod vine_snatcher_ground;
 /// It is no mob: a block of a Glacier Crevasse draws it.
 pub use frozen_whale::FROZEN_WHALE;
-pub static MODELS: [&Model; 18] = [
+pub static MODELS: [&Model; 24] = [
     &icicle_lurker::ICICLE_LURKER,
     &capling::CAPLING,
     &crystal_sloth::CRYSTAL_SLOTH,
@@ -65,6 +77,12 @@ pub static MODELS: [&Model; 18] = [
     &frizzle::FRIZZLE,
     &pot_hermit::POT_HERMIT,
     &sandman::SANDMAN,
+    &blind_fish::BLIND_FISH,
+    &catfish::CATFISH,
+    &crevice_eel::CREVICE_EEL,
+    &glass_fish::GLASS_FISH,
+    &lantern_fish::LANTERN_FISH,
+    &leviathan::LEVIATHAN,
 ];
 
 pub fn all() -> impl Iterator<Item = &'static Model> {
@@ -77,8 +95,8 @@ pub fn all() -> impl Iterator<Item = &'static Model> {
         &scolopendra_tail::SCOLOPENDRA_TAIL,
     ])
 }
-pub fn swims(_: &str) -> bool {
-    false
+pub fn swims(id: &str) -> bool {
+    ["blind_fish", "catfish", "crevice_eel", "glass_fish", "lantern_fish", "leviathan"].contains(&id)
 }
 
 #[test]

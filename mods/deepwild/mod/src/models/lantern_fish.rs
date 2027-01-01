@@ -2,7 +2,7 @@
 use super::*;
 pub static LANTERN_FISH: Model = Model {
     id: "lantern_fish",
-    scale: 1.25, lift: 0.0, pace: 3.0,
+    scale: 1.25, lift: 0.6, pace: 3.0,
     atlas: [4, 6], glow_atlas: Some([1, 1]),
     skins: &["default"], quads: 116,
     options: &[],

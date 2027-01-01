@@ -1,5 +1,6 @@
 // The lantern fish, which stands upright among the star kelp and holds its light like a bud over its open mouth. It is built
 // swimming, nose to the front, and the clip `lurk` turns it up. Its light uses the colours of the bud.
+import { middle } from './mobs.mjs';
 import { hash, ink, ramps, Rig, save } from '../../../../shared/mobs/rig.mjs';
 import { during, filmed, over, wave } from './film.mjs';
 import { slab } from './slab.mjs';
@@ -95,4 +96,4 @@ const CLIPS = {
   swim: film(1.2, true, (t) => ({ t, rod: [-18 + 3 * wave(t, 1.2), 34], open: 0.1 })),
   snap: film(1.1, false, (t) => ({ t, up: 1 - 0.35 * over(t, 0.3, 0.9), wag: 0.5, open: 1.5 * during(t, 0, 0.5, 0.16), rod: [16 - 62 * during(t, 0.05, 1, 0.2), 22], bob: 12 * during(t, 0.15, 1, 0.25) })),
 };
-save({ id: 'lantern_fish', rig, skins, clips: Object.fromEntries(Object.entries(CLIPS).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/lanternfish.mjs', scale: 1.25, pace: 3 });
+save({ id: 'lantern_fish', lift: middle('lantern_fish'), rig, skins, clips: Object.fromEntries(Object.entries(CLIPS).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/lanternfish.mjs', scale: 1.25, pace: 3 });

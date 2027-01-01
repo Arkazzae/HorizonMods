@@ -8,7 +8,7 @@ mod beam;
 mod caves;
 mod flash;
 mod frizzle;
-mod herd;
+pub mod herd;
 mod hermit;
 mod lamps;
 mod light;

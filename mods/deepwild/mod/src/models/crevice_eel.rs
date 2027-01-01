@@ -2,7 +2,7 @@
 use super::*;
 pub static CREVICE_EEL: Model = Model {
     id: "crevice_eel",
-    scale: 1.0, lift: 0.0, pace: 2.0,
+    scale: 1.0, lift: 0.25, pace: 2.0,
     atlas: [4, 2], glow_atlas: None,
     skins: &["default"], quads: 78,
     options: &[],

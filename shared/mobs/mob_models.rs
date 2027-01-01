@@ -31,9 +31,12 @@ const BABY_HEAD: f32 = 1.35;
 const HURT: u32 = 0xff7a7a;
 /// Ticks after which a mob nobody has drawn is forgotten.
 const FORGET: f64 = 200.0;
-/// A mob much longer than it is wide. The game draws a mob only while its own narrow box is in view, so an empty
+/// Mobs much longer than they are wide, and where their middle is. The game draws a mob only while its own narrow box is in view, so an empty
 /// `minecraft:item_display` with a box as big as the whole animal goes with it and draws it ([`draw_body`]).
-const LONG: &str = "whale";
+const LONG: [(&str, f32); 2] = [("whale", 1.3), ("leviathan", 1.8)];
+fn long(model: &Model) -> Option<f32> {
+    LONG.iter().find(|(id, _)| *id == model.id).map(|(_, middle)| *middle)
+}
 
 /// What a mob does and wears, for everybody who sees it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -341,7 +344,7 @@ pub fn draw_body(event: &mut RenderNonLivingPreEvent<'_>) -> Flow {
         return Flow::Continue;
     };
     if let Err(error) = renderer.submit(event.entity, event.draw) {
-        eprintln!("{MOD_ID}: a {LONG} could not be drawn: {error}");
+        eprintln!("{MOD_ID}: a long mob could not be drawn: {error}");
     }
     Flow::Cancel
 }
@@ -360,7 +363,7 @@ pub fn register(event: &mut RegisterEntityRenderersEvent<'_>) {
     for &model in &MODELS {
         let id = format!("{MOD_ID}:{}", model.id);
         let renderer = Arc::new(MobRenderer::new(model, 1.0));
-        if model.id == LONG {
+        if long(model).is_some() {
             let _ = LONG_ONE.set(renderer.clone());
         }
         event.renderers.register(id, renderer);
@@ -415,7 +418,7 @@ impl EntityRenderer for MobRenderer {
         let stage = &mut *stage;
         let mut living = entity.living;
         let mut body = None;
-        if self.puppet.model.id == LONG {
+        if long(self.puppet.model).is_some() {
             body = stage.bodies.get(&entity.id).copied();
             if let Some(body) = body {
                 let told = stage.living.get(&body.mob);
@@ -483,7 +486,7 @@ impl EntityRenderer for MobRenderer {
             } else {
                 poses[head].turn[0] += living.x_rot.clamp(-28., 30.).to_radians();
             }
-            if living.is_baby && model.id != LONG {
+            if living.is_baby && long(model).is_none() {
                 poses[head].size = poses[head].size.map(|s| s * BABY_HEAD);
             }
         }
@@ -584,7 +587,7 @@ impl EntityRenderer for MobRenderer {
         }
         draw.rotate_about([0.0, 1.0, 0.0], -yaw, [0.0; 3]);
         if tilt[0].abs() + tilt[1].abs() > 0.01 {
-            let pivot = [0., if model.id == LONG { 1.3 * size } else { 0.45 }, 0.];
+            let pivot = [0., long(model).map_or(0.45, |middle| middle * size), 0.];
             draw.rotate_about([1., 0., 0.], tilt[0], pivot);
             draw.rotate_about([0., 0., 1.], tilt[1], pivot);
         }

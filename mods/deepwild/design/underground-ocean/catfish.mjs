@@ -1,10 +1,11 @@
 // The whiskered giant of the rivers, and the blind fish. Both lost their eyes and most of their colour in the dark.
+import { middle } from './mobs.mjs';
 import { hash, ink, ramps, Rig, save } from '../../../../shared/mobs/rig.mjs';
 import { during, filmed, wave } from './film.mjs';
 import { slab } from './slab.mjs';
 
 const out = new URL('../../mod/', import.meta.url);
-const to = (id, rig, skins, clips, more) => save({ id, rig, skins, clips: Object.fromEntries(Object.entries(clips).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/catfish.mjs', ...more });
+const to = (id, rig, skins, clips, more) => save({ id, lift: middle(id), rig, skins, clips: Object.fromEntries(Object.entries(clips).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/catfish.mjs', ...more });
 {
   const skins = { default: ramps({ skin: '6c5f62 82747a 9a8a8c b1a09d c8b8b0 dccfc3', belly: 'b9a79d cfc0b4 e2d6c9 efe6da', blot: '4f474d 635860 776a70', mouth: '5b2f33 7c4548', fin: '7a6a6d 94827f b09c95' }) };
   const skin = (n) => ink('skin', n);

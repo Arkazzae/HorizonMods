@@ -56,3 +56,5 @@ export const MOBS = {
     },
   },
 };
+/** The models have their origin in the middle of the body, and the game puts an animal where its feet would be. */
+export const middle = (id) => MOBS[id].size[1] / 2;

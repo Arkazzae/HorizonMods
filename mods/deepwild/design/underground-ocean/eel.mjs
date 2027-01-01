@@ -1,10 +1,11 @@
 // The eel that lives in the cracks of the flooded caves.
+import { middle } from './mobs.mjs';
 import { hash, ink, ramps, Rig, save } from '../../../../shared/mobs/rig.mjs';
 import { during, filmed, wave } from './film.mjs';
 import { slab } from './slab.mjs';
 
 const out = new URL('../../mod/', import.meta.url);
-const to = (id, rig, skins, clips, more) => save({ id, rig, skins, clips: Object.fromEntries(Object.entries(clips).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/eel.mjs', ...more });
+const to = (id, rig, skins, clips, more) => save({ id, lift: middle(id), rig, skins, clips: Object.fromEntries(Object.entries(clips).map(([n, make]) => [n, make(rig)])), code: new URL('src/models/', out), assets: new URL('assets/deepwild/', out), source: 'design/underground-ocean/eel.mjs', ...more });
 const rows = (art) => art.trim().split('\n').map((r) => r.trim());
 
 {

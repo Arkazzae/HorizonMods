@@ -89,6 +89,7 @@ impl Hooks for Deepwild {
             || warrens::bug(&e.kind)
             || storm::is_own(&e.kind)
             || gravity::fauna::is_own(&e.kind)
+            || ocean::fauna::is_own(&e.kind)
         {
             Flow::Cancel
         } else {
@@ -98,6 +99,7 @@ impl Hooks for Deepwild {
     fn entity_join_level(&self, h: &mut dyn ServerHost, e: &mut EntityJoinLevelEvent<'_>) -> Flow {
         gravity::field::joined(e.entity);
         gravity::fauna::join(e.entity, e.kind);
+        ocean::fauna::join(e.entity, e.kind);
         lurker::join(e.entity, e.kind);
         snatcher::join(e.entity, e.kind);
         snail::join(e.entity, e.kind);
@@ -110,6 +112,7 @@ impl Hooks for Deepwild {
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
         gravity::fauna::leave(e.entity);
+        ocean::fauna::leave(e.entity);
         lurker::leave(e.entity);
         snatcher::leave(e.entity);
         snail::leave(e.entity);
@@ -135,6 +138,7 @@ impl Hooks for Deepwild {
     }
     fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
         gravity::fauna::drops(h, e);
+        ocean::fauna::drops(h, e);
         lurker::drops(h, e);
         snatcher::drops(h, e);
         snail::drops(h, e);
@@ -170,6 +174,7 @@ impl Hooks for Deepwild {
             .or_else(|| sloth::interact(h, e))
             .or_else(|| storm::interact(h, e))
             .or_else(|| gravity::fauna::interact(h, e))
+            .or_else(|| ocean::fauna::interact(h, e))
     }
     fn add_pack_finders(&self, _: HostSide<'_>, e: &mut AddPackFindersEvent<'_>) {
         halls::solid::offer(e.packs);
@@ -207,6 +212,7 @@ impl Hooks for Deepwild {
     }
     fn block_animate_tick(&self, host: &mut dyn ClientHost, e: &mut BlockAnimateTickEvent<'_>) {
         gravity::dust::animate(host, e);
+        ocean::animate(host, e);
         springs::animate(host, e);
         halls::spores::animate(host, e);
         grey::animate(e);
@@ -293,10 +299,13 @@ impl Hooks for Deepwild {
         ore_sight::reset()
     }
     fn render_non_living_pre(&self, _: &dyn ClientHost, e: &mut RenderNonLivingPreEvent<'_>) -> Flow {
-        scolopendra::view::body(e)
+        if scolopendra::view::body(e) == Flow::Cancel { Flow::Cancel } else { mob_models::draw_body(e) }
     }
     fn render_level_stage(&self, _: &dyn ClientHost, e: &mut RenderLevelStageEvent<'_>) {
         ore_sight::draw(e)
+    }
+    fn living_breathe(&self, h: &mut dyn ServerHost, e: &mut LivingBreatheEvent) {
+        ocean::breathe(h, e)
     }
     fn fluid_flow(&self, context: &dyn LoopContext, e: &mut FluidFlowEvent<'_>) {
         ocean::push(context.side(), e)
@@ -333,6 +342,7 @@ impl Hooks for Deepwild {
     fn player_tick_post(&self, side: HostSide<'_>, e: &mut PlayerTickPostEvent) {
         if let HostSide::Server(h) = side {
             gravity::ceiling::mark(h, e.player);
+            ocean::surface(h, e.player);
             flora::nearby(h, e.player);
             meals::tick(h, e.player);
             springs::bathe(h, e.player);
@@ -350,6 +360,7 @@ impl Hooks for Deepwild {
         if let HostSide::Server(h) = side {
             meals::finish(h, e);
             springs::finish(h, e);
+            ocean::finish(h, e);
         }
     }
     fn living_incoming_damage(
@@ -396,10 +407,13 @@ impl Hooks for Deepwild {
         Flow::Continue
     }
     fn right_click_block(&self, side: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
-        if let HostSide::Server(h) = side
-            && warrens::click(h, e.click).is_some()
-        {
+        let HostSide::Server(h) = side else { return Flow::Continue };
+        if warrens::click(h, e.click).is_some() {
             *e.cancellation_result = InteractionResult::SuccessServer;
+            return Flow::Cancel;
+        }
+        if let Some(result) = ocean::fauna::pour(h, e.click) {
+            *e.cancellation_result = result;
             return Flow::Cancel;
         }
         Flow::Continue
