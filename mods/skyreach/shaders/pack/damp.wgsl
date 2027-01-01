@@ -34,12 +34,12 @@ fn wetness(position: vec3<f32>, sky: f32, normal_y: f32, distance: f32) -> f32 {
 // trough fit inside their cell until the last ripple dies away. XY is
 // the slope for reflections, Z the brief glint of the splash.
 fn rain_ripples(position: vec3<f32>, sky: f32, distance: f32) -> vec3<f32> {
-    if precipitation_quality == 0u || climate[C_DAMP].z <= 0.0 || distance >= 15.0 { return vec3<f32>(0.0); }
+    if precipitation_quality == 0u || climate[C_DAMP].z <= 0.0 || distance >= 15.0 { return BLACK; }
     let rain = climate[C_DAMP].z * rain_access(position, sky, distance) * (1.0 - smoothstep(7.0, 15.0, distance));
-    if rain <= 0.0 { return vec3<f32>(0.0); }
+    if rain <= 0.0 { return BLACK; }
     let p = vec2<f32>(frame.camera_block.xz & vec2<i32>(255)) + frame.camera_fraction.xz + position.xz;
     let pixel = distance * 2.0 / (frame.resolution.y * frame.projection[1].y);
-    var sum = vec3<f32>(0.0);
+    var sum = BLACK;
     for (var i = 0u; i < precipitation_quality; i++) {
         let tile = p * 2.0 + f32(i) * 0.5;
         let hit = rain_impact(vec2<i32>(floor(tile)), i, false);
@@ -80,7 +80,7 @@ fn shimmer(at: vec3<f32>, normal: vec3<f32>, distance: f32) -> f32 {
 
 // The glare of the lamps on a wet surface that is a little rough (Trowbridge and Reitz, 1975).
 fn lamp_glare(position: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, level: f32, rough: f32) -> vec3<f32> {
-    var sum = vec3<f32>(0.0);
+    var sum = BLACK;
     if level <= 0.0 { return sum; }
     for (var i = 0u; i < 8u; i += 1u) {
         let lamp = climate[C_LAMPS + i * 2u];

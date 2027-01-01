@@ -49,7 +49,7 @@ fn pool_open(slot: u32, way: vec3<f32>, face: vec3<f32>) -> f32 {
 
 fn pool_light(position: vec3<f32>, normal: vec3<f32>, level: f32, screen: vec2<f32>) -> vec3<f32> {
     var total = 0.0;
-    var pick = vec3<f32>(0.0);
+    var pick = BLACK;
     var flash = false;
     let dice = pool_dice(screen);
     let traced = pool_traced(position);

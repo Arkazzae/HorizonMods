@@ -86,7 +86,7 @@ fn snow_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distan
     let facing = saturate(dot(normal, view));
     let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y) * max(facing, 0.08));
     let near = (1.0 - smoothstep(18.0, 46.0, distance)) * (1.0 - smoothstep(0.025, 0.13, pixel));
-    if near <= 0.0 { return SnowSurface(vec3<f32>(0.0), vec3<f32>(1.0)); }
+    if near <= 0.0 { return SnowSurface(BLACK, WHITE); }
 
     // Project in world space so the nap continues across neighbouring blocks and thin layers.
     let p = world(input.position);
@@ -97,7 +97,7 @@ fn snow_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distan
     // Blend in the two side projections only where the snow turns down.
     let top = smoothstep(0.18, 0.78, abs(normal.y));
     let side = smoothstep(0.25, 0.75, abs(normal.x) - abs(normal.z) + 0.5);
-    var powder = SnowSurface(vec3<f32>(0.0), vec3<f32>(0.0));
+    var powder = SnowSurface(BLACK, BLACK);
     if top > 0.0 {
         let layer = snow_plane(p.xz, strength, pixel, facing);
         powder = SnowSurface(layer.tilt.xzy * top, layer.tint * top);

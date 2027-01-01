@@ -112,7 +112,7 @@ struct Shaft { light: vec3<f32>, hue: vec3<f32>, strongest: f32, count: u32 }
 fn shafts_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>, list: vec2<u32>, near: f32) -> Shaft {
     var best: array<vec4<f32>, 4>;
     var tall: array<f32, 4>;
-    var out = Shaft(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0u);
+    var out = Shaft(BLACK, WHITE, 0.0, 0u);
     var total = 0.0;
     var flash = false;
     for (var i = 0u; i < min(list.y, 24u); i += 1u) {
@@ -226,7 +226,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     if list.y == 0u { return no_rays(); }
 
     let fades = 1.0 - smoothstep(RAYS_FADE, RAYS_END, away);
-    var shafts = Shaft(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0u);
+    var shafts = Shaft(BLACK, WHITE, 0.0, 0u);
     if !quick && climate[C_FULGURITE].w > 0.5 { shafts = shafts_on(position, face, normal, level, soft, screen, list, fades); }
     let lamps = list.y - min(list.y, shafts.count);
     if lamps == 0u || fades <= 0.0 { return only_shafts(shafts, level); }
@@ -329,7 +329,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     if strongest <= 0.0 { return only_shafts(shafts, level); }
 
     let dice = flame_sample(vec2<u32>(screen * frame.resolution));
-    let start = position + select(face * 0.02, vec3<f32>(0.0), soft > 0.6);
+    let start = position + select(face * 0.02, BLACK, soft > 0.6);
     var hue = vec4<f32>(0.0);
     var whole = 0.0;
     var sampled = 0.0;

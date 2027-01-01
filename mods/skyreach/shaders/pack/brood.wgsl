@@ -38,7 +38,7 @@ fn acid(input: MaterialInput) -> vec4<f32> {
     let lying = abs(input.normal.y) > 0.35;
     let detail = 1.0 / (1.0 + distance * 0.045);
     let t = frame.time;
-    var bend = vec3<f32>(0.0);
+    var bend = BLACK;
     if lying {
         // Broad slow folds and no ripples.
         let a = p.xz;

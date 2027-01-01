@@ -10,8 +10,6 @@ override water_foam: bool = true;
 
 const WATER_INDEX: f32 = 1.333;
 const UP: vec3<f32> = vec3<f32>(0.0, 1.0, 0.0);
-// The lamps in the ceiling of the Inner Earth stand in for a sun there.
-const CEILING_FROM: vec3<f32> = vec3<f32>(0.520, 0.720, 0.460);
 
 // What the water scatters back, what it does to the light that crosses it, and its foam.
 const LAKE: vec3<f32> = vec3<f32>(0.010, 0.040, 0.056);

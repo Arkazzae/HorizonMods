@@ -17,6 +17,11 @@ const HAIR_DOWN: vec3<f32> = vec3<f32>(0.0, -0.002, 0.0);
 const ROPE_PLATE: vec2<f32> = vec2<f32>(0.26, 0.13);
 const PARALLAX: vec2<f32> = vec2<f32>(0.35, 1.0);
 const LAMP_ABOVE: vec3<f32> = vec3<f32>(0.3, 1.0, 0.2);
+const CLIFF_LEAN: vec2<f32> = vec2<f32>(0.38, -0.51);
+const CRUST_DRIFT: vec2<f32> = vec2<f32>(0.037, -0.052);
+const RIDGE_DX: vec2<f32> = vec2<f32>(0.024, 0.0);
+const RIDGE_DY: vec2<f32> = vec2<f32>(0.0, 0.024);
+const TWO_PHASES: vec2<f32> = vec2<f32>(0.0, 0.5);
 const PULSE_STEPS: vec3<f32> = vec3<f32>(0.9, 1.7, 1.3);
 
 // Far tiles keep the block sprite and biome dye, but many pixels cover
@@ -36,7 +41,7 @@ fn landscape(input: MaterialInput, id: u32, distance: f32, albedo: vec3<f32>) ->
     // crowns and ledges. Fade the smaller pattern before it aliases.
     let region = snow_noise(p.xz / 768.0).rg - 0.5;
     let patch_at = vec2<f32>(0.8 * p.x + 0.6 * p.z, 0.8 * p.z - 0.6 * p.x)
-        + vec2<f32>(0.38, -0.51) * p.y;
+        + CLIFF_LEAN * p.y;
     let detail = snow_noise(patch_at / 164.0).gb - 0.5;
     let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y));
     // The local grain fills in as a block starts to span several pixels.
@@ -146,7 +151,7 @@ fn lava_ridge(q: vec2<f32>, falling: bool, t: f32) -> f32 {
     if !falling {
         // On a pool the crust breaks up into cells. A plane wave here
         // would draw long parallel stripes through the drifting skin.
-        let cells = lava_noise(q * 1.25 + vec2<f32>(0.037, -0.052) * t) - 0.5;
+        let cells = lava_noise(q * 1.25 + CRUST_DRIFT * t) - 0.5;
         return 0.21 * cells.x + 0.094 * cells.y - 0.12 * cells.x * cells.x;
     }
     let v = q.y + 0.48 * t;
@@ -209,8 +214,8 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
     let shift = vec2<f32>(dot(view, u), dot(view, v)) / max(0.60, dot(view, normal));
     at += shift * raised * (0.57 * near);
     let height = lava_ridge(at, falling, t);
-    let slope = vec2<f32>(lava_ridge(at + vec2<f32>(0.024, 0.0), falling, t) - height,
-                          lava_ridge(at + vec2<f32>(0.0, 0.024), falling, t) - height) / 0.024;
+    let slope = vec2<f32>(lava_ridge(at + RIDGE_DX, falling, t) - height,
+                          lava_ridge(at + RIDGE_DY, falling, t) - height) / 0.024;
     var skin: vec2<f32>;
     var plate: vec4<f32>;
     if falling {
@@ -226,7 +231,7 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
         // other carries the full pattern, including its fine cracks.
         let roll = lava_noise(at * 0.42 + vec2<f32>(t * 0.026, -t * 0.036)) - 0.5;
         let current = roll * 0.88 + normal.xz / max(0.24, length(normal.xz));
-        let phase = fract(vec2<f32>(0.0, 0.5) + t * 0.13);
+        let phase = fract(TWO_PHASES + t * 0.13);
         at += roll * 0.74 + PARALLAX * height;
         let a = at - current * (phase.x - 0.5);
         let b = at - current * (phase.y - 0.5);
@@ -462,29 +467,31 @@ const SOUL_FLAME: vec3<f32> = vec3<f32>(0.11, 0.73, 1.0);
 const RED_FLAME: vec3<f32> = vec3<f32>(1.0, 0.04, 0.02);
 
 fn material(raw: MaterialInput) -> Surface {
-    var input = raw;
-    let id = looks_like(input.material);
+    let id = looks_like(raw.material);
     let sand = id == M_SAND;
-    let bank = (id == M_SNOW && snow_bank(input.shaded_tint.rgb))
-        || (sand && snow_bank(input.shaded_tint.bgr));
-    var normal = input.normal;
-    var texel = input.albedo;
+    let bank = (id == M_SNOW && snow_bank(raw.shaded_tint.rgb))
+        || (sand && snow_bank(raw.shaded_tint.bgr));
+    var normal = raw.normal;
+    var texel = raw.albedo;
     if bank {
         // Banks encode their smooth normal in the UVs. Recover the top face's
         // sprite coordinates so the same texture continues across the foot of the slope.
-        normal = bank_normal(input);
-        texel = block_texture(fract(world(input.position).xz));
+        normal = bank_normal(raw);
+        texel = block_texture(fract(world(raw.position).xz));
     }
     // Keep the normal texture cutouts when the pack shapes a falling jet.
-    let under_ice = frame.eye_in == 1u && input.material == M_ICE && normal.y < -0.5;
+    let under_ice = frame.eye_in == 1u && raw.material == M_ICE && normal.y < -0.5;
     // Keep fine blades covered when mip filtering starts to average
     // them with the transparent texels around them.
-    let blade = meadow_sprite(input.material);
-    let cutoff = select(0.5, 0.5 - 0.12 * smoothstep(18.0, 48.0, length(input.position)), blade);
-    if !under_ice && texel.a < select(cutoff, 0.01, input.translucent) { discard; }
-    let filtered = filter_moving(input.position, normal, input.light.x, input.colored_light);
-    input.light.x = filtered.a;
-    input.colored_light = filtered.rgb;
+    let blade = meadow_sprite(raw.material);
+    let cutoff = select(0.5, 0.5 - 0.12 * smoothstep(18.0, 48.0, length(raw.position)), blade);
+    if !under_ice && texel.a < select(cutoff, 0.01, raw.translucent) { discard; }
+    let filtered = filter_moving(raw.position, normal, raw.light.x, raw.colored_light);
+    var lit = raw;
+    lit.light.x = filtered.a;
+    lit.colored_light = filtered.rgb;
+    // A value costs the shader compiler less than a variable that every line below reads again.
+    let input = lit;
     if input.material >= M_BROOD && input.material <= M_CHITIN { of_the_nest = 1.0; }
     if input.material == M_ACID { return Surface(acid(input)); }
     if input.fluid == 1u { return Surface(water(input)); }
@@ -661,7 +668,7 @@ fn material(raw: MaterialInput) -> Surface {
         // Every texel of a rock leans its own way. Water that stands in a hollow is nearly flat.
         let grain = hash33(floor((world(input.position) - normal * 0.01) * 16.0)) - 0.5;
         let still = smoothstep(0.7, 1.0, wet) * step(0.9, normal.y);
-        var rings = vec3<f32>(0.0);
+        var rings = BLACK;
         if still > 0.0 { rings = rain_ripples(input.position, levels.y, distance) * still; }
         let polished = normalize(normal + grain * mix(0.34, 0.05, still) * smoothstep(40.0, 6.0, distance)
             - vec3<f32>(rings.x, 0.0, rings.y));

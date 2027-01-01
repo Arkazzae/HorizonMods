@@ -5,6 +5,8 @@ override shadows: bool = true;
 override shadow_softness: u32 = 1u;
 override lamp_relief: bool = true;
 
+// The lamps in the ceiling of the Inner Earth stand in for a sun there.
+const CEILING_FROM: vec3<f32> = vec3<f32>(0.520, 0.720, 0.460);
 // No light at all. WHITE is in stained.wgsl.
 const BLACK: vec3<f32> = vec3<f32>(0.0);
 
@@ -51,7 +53,7 @@ struct Source {
 }
 
 // Metal cannot initialize these structure values with a global constructor.
-fn no_source() -> Source { return Source(vec3<f32>(1.0), 0.0, 0.0, 0.0, 0.0); }
+fn no_source() -> Source { return Source(WHITE, 0.0, 0.0, 0.0, 0.0); }
 
 // How well the block light at a place agrees with a lamp of level `lamp` so far away. It spreads in steps along the axes,
 // so behind a wall or round a corner there is less of it than the distance promises.
@@ -182,7 +184,7 @@ fn direct_sample(at: vec3<f32>, row: i32) -> vec4<f32> {
     }
     // At arm's length the same values already occupy the filtered atlas.
     let room = at - 24.0;
-    if all(room >= vec3<f32>(0.0)) && all(room < vec3<f32>(39.0)) {
+    if all(room >= BLACK) && all(room < vec3<f32>(39.0)) {
         return local_sample(room, f32(row * 100));
     }
     let base = lamp_index(vec3<i32>(floor(at))) + u32(row);
@@ -339,7 +341,7 @@ struct Traced {
     radial: f32,
 }
 
-fn no_rays() -> Traced { return Traced(vec3<f32>(0.0), vec3<f32>(1.0), 0.0, 0.0, 0.0); }
+fn no_rays() -> Traced { return Traced(BLACK, WHITE, 0.0, 0.0, 0.0); }
 
 // The colour a lamp's light has here, `share` is how sure it is. Under the open sky flames look redder, next to all that
 // blue. Strings of coloured bulbs add up to a pale pink there, so only a colour that is clearly one colour counts.
@@ -361,11 +363,11 @@ fn lamp_strength(flicker: f32) -> f32 {
 fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
     var fixed = BLACK;
     if level > 0.0 {
-        let source = source_of(position, vec3<f32>(0.0), level, 0.0);
-        let probe = lamp_probe(position, vec3<f32>(0.0));
+        let source = source_of(position, BLACK, level, 0.0);
+        let probe = lamp_probe(position, BLACK);
         fixed = lamp_light_of(level, source) * (1.0 - source.shadow * probe.w) * lamp_strength(0.0);
     }
-    return lamp_highlights(max(fixed, moving_lamps(local_probe(position, vec3<f32>(0.0)))));
+    return lamp_highlights(max(fixed, moving_lamps(local_probe(position, BLACK))));
 }
 
 fn lamp_light_of(block_level: f32, source: Source) -> vec3<f32> {
@@ -472,13 +474,13 @@ fn sun_tap(disc: SunDisc, i: u32, count: u32, radius: f32) -> vec3<f32> {
 fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>) -> vec4<f32> {
     let gate = smoothstep(0.72, 1.0, sky_level);
     let agree = climate[C_LIGHT].w;
-    if !shadows || agree <= 0.0 || sky_level <= 0.02 { return vec4<f32>(1.0, 1.0, 1.0, gate); }
+    if !shadows || agree <= 0.0 || sky_level <= 0.02 { return vec4<f32>(WHITE, gate); }
     let here = shadow_position(position);
     let extent = abs(here * 2.0 - 1.0);
     let edge = smoothstep(0.84, 0.985, max(extent.x, max(extent.y, extent.z)));
     // A mountain too far away for the map shades the ground in front of the camera too.
     let beyond = terrain_sun(position, frame.light_direction, frame.shadow_distance * (1.0 - edge));
-    if edge >= 1.0 { return vec4<f32>(1.0, 1.0, 1.0, gate * mix(1.0, beyond, agree)); }
+    if edge >= 1.0 { return vec4<f32>(WHITE, gate * mix(1.0, beyond, agree)); }
     let sunward = frame.light_direction;
     let facing = dot(normal, sunward);
     // Texels get larger away from the camera, most of all along the line from it.
@@ -682,8 +684,8 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
         reach = sun.w * clouds.sun;
         direct = climate[C_LIGHT].rgb * sun.rgb * stacked * facing * reach;
     }
-    // The lamps in the ceiling of the Inner Earth stand in for a sun. No shadow map follows them.
-    let ceiling = saturate(dot(normal, vec3<f32>(0.520, 0.720, 0.460)) + soft * 0.3);
+    // No shadow map follows the lamps in the ceiling.
+    let ceiling = saturate(dot(normal, CEILING_FROM) + soft * 0.3);
     direct += climate[C_CEILING].rgb * ceiling * occlusion;
     total += direct + flash_light(position, normal, levels.y) * occlusion;
     return Lit(total, lamps, direct, reach, clouds);
