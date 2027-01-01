@@ -65,8 +65,8 @@ world, so all players in one place see the same.
   gone. A roof keeps all of it out. A thunderstorm of the game brings one to
   dry lands too.
 - **Heat wave.** On about every fourth day the desert is far hotter from
-  morning to evening. With Skyreach the air shimmers and pools of water that
-  are not there lie on the distant sand.
+  morning to evening. The sky turns pale and pools of water that are not there
+  lie on the distant sand. With Skyreach the air shimmers too.
 - **Dust devils.** Small whirls wander over sand around noon. They pick up
   dropped items and toss whoever walks into them.
 - **Freezing nights.** Between dusk and dawn the desert is as cold as a snowy
@@ -81,6 +81,11 @@ world, so all players in one place see the same.
   opens, then the other side arrives.
 
 Savannas get a weaker version of the weather of deserts.
+
+All of it shows without a shader pack as well. The mod then draws the walls, the
+haze and the fog in one pass of its own, and that pass costs nothing in clear
+weather. Under Skyreach they come from the pack, with its light. Other packs
+only get the colour and the reach of the fog.
 
 An operator can call each of them for the land they stand in:
 

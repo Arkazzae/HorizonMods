@@ -58,6 +58,15 @@ impl Weather {
         self
     }
 
+    /// The part of it that is left behind thick ground.
+    pub fn behind(mut self, share: f32) -> Self {
+        let w = &mut self.warm;
+        for v in [&mut self.dust, &mut self.rain, &mut self.storm, &mut self.mist, &mut w.canopy, &mut w.steam, &mut w.rain, &mut w.wave] {
+            *v *= share;
+        }
+        self
+    }
+
     pub fn visibility(self) -> f32 {
         let w = self.warm;
         let thick = 42. * self.dust * self.dust + 14. * w.canopy + 9. * w.steam + 8. * w.rain * w.rain;
@@ -99,6 +108,14 @@ mod tests {
         assert!(inside.dust == 1. && inside.visibility() < 40.);
         // Nobody told us about this land.
         assert_eq!(thunder.with(Climate::Dry, Warm::default()).dust, 1.);
+    }
+
+    #[test]
+    fn a_cave_keeps_the_sand_out() {
+        let wall = Warm { sand: 1., dry: 1., ..Warm::default() };
+        let inside = Weather::at(Climate::Dry, 0., 0., 6000).with(Climate::Dry, wall);
+        assert_eq!(inside.behind(1.).visibility(), inside.visibility());
+        assert_eq!(inside.behind(0.).visibility(), Weather::default().visibility());
     }
 
     #[test]

@@ -14,7 +14,7 @@ const SIDE_ROOM: f64 = 13.;
 const CLEAR: f64 = 1.8;
 /// Whirls farther away than this are not drawn.
 const SIGHT: f64 = 120.;
-const SAND: [u32; 2] = [0xd9_c793, 0xb8_6430];
+const SAND: [u32; 2] = [0xa8_8450, 0xa4_5c30];
 const LIT_SAND: [u32; 2] = [0x6e_4827, 0x5e_341f];
 const LEAVES: [[f32; 4]; 3] = [[0.25, 0.55, 0.14, 1.], [0.34, 0.63, 0.19, 1.], [0.19, 0.44, 0.12, 1.]];
 /// Turns the lift of a whirl into a hop of one and a half blocks.
@@ -57,6 +57,11 @@ pub struct Outdoors {
 impl Outdoors {
     pub fn sky(&self) -> Sky {
         self.sky
+    }
+
+    /// How much open sky is over the player.
+    pub fn open(&self) -> f32 {
+        self.open
     }
 
     fn unit(&mut self) -> f64 {

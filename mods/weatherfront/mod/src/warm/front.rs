@@ -151,6 +151,16 @@ impl Front {
         }
     }
 
+    /// Far away it is only a bank over the horizon. It towers up on its way, and long after it has passed it sinks again.
+    pub fn risen(&self, ahead: f32) -> f32 {
+        let deep = self.kind.speed() as f32 * self.lasts;
+        match self.kind {
+            Kind::Sand => smooth(615., 430., ahead) * smooth(-deep - 1500., -deep - 500., ahead),
+            Kind::Downpour => smooth(415., 270., ahead) * smooth(-deep - 1300., -deep - 400., ahead),
+            Kind::Cyclone => smooth(58., -60., ahead),
+        }
+    }
+
     /// Cover, height of growth and rain over a cell of the cloud map, or nothing where the front changes none.
     pub fn clouds(&self, pos: [f64; 2], now: f64) -> Option<[f32; 3]> {
         let here = self.at(pos, now);
@@ -229,6 +239,16 @@ mod tests {
             let ([a, b], [c, d]) = (wind(x, z), wind(-x, -z));
             assert!((a + c).abs() < 1e-3 && (b + d).abs() < 1e-3);
             assert!((a * x as f32 + b * z as f32).abs() < 0.5 * size([a, b]) * 140.);
+        }
+    }
+
+    #[test]
+    fn it_rises_out_of_nothing_and_stands_before_it_arrives() {
+        for kind in Kind::ALL {
+            let front = Front::towards(kind, [0., 0.], 0., 0, LONG);
+            let ahead = |now: f64| front.at([0., 0.], now).ahead;
+            assert!(front.risen(ahead(0.)) < 0.01, "{kind:?} stands there from the start");
+            assert_eq!(front.risen(-60.), 1.);
         }
     }
 

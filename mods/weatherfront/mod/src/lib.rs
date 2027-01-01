@@ -5,6 +5,7 @@ mod companions;
 mod exposure;
 mod fronts;
 mod outdoors;
+mod plain;
 mod server;
 pub mod server_activity;
 mod snow;
@@ -14,9 +15,10 @@ pub use fronts::{ROWS, rows};
 pub use snow::changed_sections;
 
 use mod_api::{
-    BiomePrecipitation, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent,
-    ClientTickPostEvent, ComputeFogColorEvent, DataPackFilesEvent, Flow, FogType, Hooks, ItemTooltipEvent, Registrar,
-    RegisterCommandsEvent, RegistrationContext, RenderFogEvent, RunModCommandEvent, ServerHost, SettingSpec, ShaderParamsEvent,
+    BiomePrecipitation, ClientHost, ClientPlayerLoggingOutEvent, ClientResourcesReloadedEvent, ClientSetupEvent,
+    ClientTickPostEvent, ComputeCloudColorEvent, ComputeFogColorEvent, DataPackFilesEvent, Flow, FogType, Hooks,
+    ItemTooltipEvent, Registrar, RegisterCommandsEvent, RegisterRenderPipelinesEvent, RegistrationContext, RenderFogEvent,
+    RenderLevelStageEvent, RunModCommandEvent, ServerHost, SettingSpec, ShaderParamsEvent,
 };
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use warm::Moment;
@@ -32,6 +34,7 @@ struct View {
     exposure: Option<exposure::body::Body>,
     air: Option<air::Air>,
     outdoors: outdoors::Outdoors,
+    seen: plain::Seen,
     /// Rain of the level without that of a front.
     rain: f32,
 }
@@ -120,6 +123,19 @@ impl Hooks for Weatherfront {
 
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         companions::setup(host, "weatherfront");
+        plain::resolve(host);
+    }
+
+    fn client_resources_reloaded(&self, host: &mut dyn ClientHost, _: &mut ClientResourcesReloadedEvent) {
+        plain::resolve(host);
+    }
+
+    fn register_render_pipelines(&self, _: &RegistrationContext, event: &mut RegisterRenderPipelinesEvent<'_>) {
+        plain::register(event);
+    }
+
+    fn render_level_stage(&self, host: &dyn ClientHost, event: &mut RenderLevelStageEvent<'_>) {
+        plain::draw(host, event);
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
@@ -219,8 +235,9 @@ impl Hooks for Weatherfront {
         }
         let (Some(clock), Some(level)) = (host.clock(), host.client_session().client_level()) else { return };
         let pos = [eye[0], eye[2]];
-        let View { air, snow, outdoors, .. } = &mut *state;
+        let View { air, snow, outdoors, seen, .. } = &mut *state;
         outdoors.hear(told.unwrap_or_default());
+        seen.tick(host, eye.map(|v| f64::from(v) + 0.5), outdoors.sky().lands.tropic);
         let now = Moment { game: clock.game_time as f64, sun: clock.day_time };
         // The host lets this player see the rain of a front. It is no rain of the level.
         let sky = outdoors.sky();
@@ -267,32 +284,61 @@ impl Hooks for Weatherfront {
     }
 
     fn compute_fog_color(&self, host: &dyn ClientHost, event: &mut ComputeFogColorEvent<'_>) {
-        if event.fog_type != FogType::Atmospheric {
+        let mut state = view();
+        state.seen.clear = event.fog_type == FogType::Atmospheric;
+        if !state.seen.clear {
             return;
         }
-        let state = view();
+        let plain = plain::draws(host);
         let (Some(weather), Some(clock)) = (state.weather, host.clock()) else { return };
+        let weather = weather.behind(state.seen.open());
         let day = 0.12 + 0.88 * warm::sun(clock.day_time).sqrt();
-        let [pale, red] = [[0.80, 0.66, 0.43], [0.72, 0.42, 0.22]];
+        let [pale, red] = [[0.80, 0.66, 0.43], [0.74, 0.50, 0.31]];
         let warm = weather.warm;
+        for v in event.rgb.iter_mut() {
+            // A heat wave bleaches the sky.
+            *v += (0.86 * day - *v) * if plain { 0.5 } else { 0.25 } * warm.wave;
+        }
+        if plain {
+            // Thunder turns the game's fog nearly black, but this rain falls by day.
+            for (v, grey) in event.rgb.iter_mut().zip([0.47, 0.53, 0.57]) {
+                *v += (grey * day - *v) * 0.75 * warm.rain;
+            }
+        }
+        state.seen.horizon = event.rgb.map(|v| v.max(0.).powf(2.2));
         // The air turns yellow before the wall is there.
-        let share = weather.dust.max(0.55 * warm::smooth(260., 0., warm.ahead) * warm.dry * f32::from(warm.ahead > 0.));
+        let share = weather.dust.max(0.55 * state.seen.open() * warm::smooth(260., 0., warm.ahead) * warm.dry * f32::from(warm.ahead > 0.));
         for (i, v) in event.rgb.iter_mut().enumerate() {
             let sand = (pale[i] + (red[i] - pale[i]) * state.outdoors.red) * day;
             *v += (sand - *v) * share;
-            // A heat wave bleaches the sky.
-            *v += (0.86 * day - *v) * 0.25 * warm.wave;
         }
     }
 
-    fn render_fog(&self, _: &dyn ClientHost, event: &mut RenderFogEvent<'_>) {
+    fn compute_cloud_color(&self, host: &dyn ClientHost, event: &mut ComputeCloudColorEvent<'_>) {
+        if let Some(weather) = view().weather.filter(|_| plain::draws(host)) {
+            // Single clouds would show through the sand and the rain, and hot air bleaches them.
+            let warm = weather.warm;
+            event.color[3] *= (1. - warm.sand.max(warm.rain).min(1.)) * (1. - 0.5 * warm.wave);
+        }
+    }
+
+    fn render_fog(&self, host: &dyn ClientHost, event: &mut RenderFogEvent<'_>) {
         if event.fog_type == FogType::Atmospheric {
-            if let Some(weather) = view().weather {
+            let mut state = view();
+            if let Some(weather) = state.weather {
+                let mut weather = weather.behind(state.seen.open());
+                if plain::draws(host) {
+                    // The pass draws most of these with a surface, and the crowns of the trees stand out of it.
+                    weather.mist *= 1. - 0.7 * weather.warm.canopy;
+                    weather.warm.canopy *= 0.3;
+                    weather.warm.steam *= 0.4;
+                }
                 let reach = weather.visibility();
                 // Dust fills the whole view, not only its end.
                 let from = if weather.dust > 0.1 { 0.05 } else { 0.6 };
                 event.fog.environmental_end = event.fog.environmental_end.min(reach);
                 event.fog.environmental_start = event.fog.environmental_start.min(reach * from);
+                state.seen.reach = event.fog.environmental_end.min(event.fog.render_distance_end);
             }
         }
     }
