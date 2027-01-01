@@ -162,7 +162,10 @@ fn post(input: PostInput) -> vec4<f32> {
     // than 135 blocks. Keep disocclusions and silhouettes rejected above.
     let seam = detail_blend(position) * smoothstep(30.0, 60.0, distance_now);
     let distant = max(seam, smoothstep(60.0, 135.0, distance_now)) * (1.0 - smoothstep(2200.0, 2700.0, distance_now));
-    let slack = 0.045 * distant * stable * (1.0 - smoothstep(0.075, 0.16, length(old - mean)));
+    // A blizzard hides such cells, and each gust makes the whole of the land lighter or darker. With any slack, slopes would
+    // lag behind their own edges and ridges stand out as bright lines.
+    let calm = 1.0 - min(local_weather().y, local_storm());
+    let slack = 0.045 * distant * stable * calm * (1.0 - smoothstep(0.075, 0.16, length(old - mean)));
     let window = spread * 1.25 + vec3<f32>(slack);
     let held = clamp(old, mean - window, mean + window);
     let ages = kept_age(textureGather(3, steady_previous, linear_sampler, old_uv));

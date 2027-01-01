@@ -420,6 +420,14 @@ horizon-ctl export start gust --size 1280x720 --fps 30 --frames 540
 python3 mods/skyreach/shaders/tools/check_precipitation.py /path/to/shots --gust /path/to/exports/gust
 ```
 
+In a blizzard a distant mountain disappears as a whole. Where snow falls
+over a range of mountains, stand on low ground a few hundred blocks away
+with distant terrain on and run `weather thunder`. Record from the first
+flakes until the storm has settled, then raise the contrast, for example
+with `magick frame.png -level 15%,65% out.png`. Ridges must not show as
+pale shapes against the clouds or as bright lines, neither while the storm
+builds nor when a gust comes or goes. Snowfall without thunder keeps its look.
+
 In clear weather compare `-181 103 -229 -14 -18` at 5500 with
 `-181 110 -229 90 -17` at 11200. Check for rounded cloud tops, shaded
 undersides and bright edges toward the sun. Start a snowfall and tilt

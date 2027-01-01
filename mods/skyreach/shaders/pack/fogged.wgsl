@@ -81,6 +81,9 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         let sky = textureSampleLevel(cloud_view, noise_sampler, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
         let weight = smoothstep(0.35, 1.0, amount) * smoothstep(90.0, 280.0, distance);
         horizon = mix(horizon, horizon * sky.a + sky.rgb, weight);
+        // Distant snowfall is in there as well. In a blizzard it would lie over the mountains twice and bring them out of
+        // the white as pale shapes.
+        snow.depth *= 1.0 - weight * sqrt(climate[C_WEATHER].y);
     }
     // The full horizon radiance belongs at the far clip. Short paths
     // scatter less sky light, especially looking down over the canopy.
