@@ -16,3 +16,16 @@ fn heavens() -> Heavens {
     h.aurora = -1.0;
     return h;
 }
+
+// Height of the foot of the clouds.
+const CLOUD_FOOT: f32 = 192.0;
+
+// How thick the clouds of a plain rainy day are, in blocks.
+const RAIN_CLOUD: f32 = 98.0;
+
+// How much of the rain or snow is left at a height, under clouds so many blocks thick. It thins out towards their tops, and
+// above them the air is dry. Only a blizzard is the same everywhere.
+fn falls_at(height: f32, thick: f32, h: Heavens) -> f32 {
+    let top = CLOUD_FOOT + thick;
+    return max(1.0 - smoothstep(top - 40.0, top + 5.0, height), h.blizzard);
+}

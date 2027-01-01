@@ -232,10 +232,11 @@ fn precipitation(input: PostInput, scene: vec3<f32>) -> vec3<f32> {
         if !snow { amount += splashes(ray, reach, pixel); }
     }
     let gust = select(climate[C_SQUALL].w, climate[C_WEATHER].y, snow);
+    let strength = open * smoothstep(0.0, 0.24, climate[C_SQUALL].z);
     var color = scene;
     let flash = FLASH * climate[C_FLASH].w * flash_in_air(ray);
     if gust > 0.0 {
-        let veil = drift(ray, reach, snow) * gust * open;
+        let veil = drift(ray, reach, snow) * gust * strength;
         color = mix(color, exposed(climate[C_HORIZON].rgb * 1.32 + flash), veil);
     }
     if amount.x > 0.0 {
@@ -253,7 +254,6 @@ fn precipitation(input: PostInput, scene: vec3<f32>) -> vec3<f32> {
             let reflected = exposed(sky + lamp + flash * 1.5);
             lit = through * 0.47 + reflected * (0.195 + glint * 0.76);
         }
-        let strength = open * smoothstep(0.0, 0.24, climate[C_SQUALL].z);
         color = mix(color, lit, saturate(amount.x) * strength);
     }
     return color;

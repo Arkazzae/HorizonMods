@@ -227,6 +227,7 @@ Sand and red sand darken near water and in exposed rain.
   fall and look thinner when seen edge-on. Fine spray turns with a gust before the
   heavier drops. Each streak follows the drop’s motion relative to the
   camera. Close drops bend the view and catch light along their rims.
+  Above the clouds the air is dry, except in a blizzard.
   Near the ground, some drops split on impact and kick up smaller beads.
   On water the ripple starts where the drop lands.
   **Medium** draws one layer within 7 blocks and skips the airborne

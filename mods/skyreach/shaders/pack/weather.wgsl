@@ -18,6 +18,6 @@ fn weather(input: WeatherInput) -> vec4<f32> {
     let fog = fog_amount(distance, p.density);
     let tint = select(vec3<f32>(0.62, 0.76, 0.88), vec3<f32>(0.92, 0.96, 1.0), input.snow);
     let color = mix(light * tint, p.horizon, 0.2 + 0.8 * fog);
-    let alpha = input.color.a * fade * smoothstep(0.16, 0.48, faces) * select(0.32, 0.85, input.snow);
+    let alpha = input.color.a * fade * smoothstep(0.16, 0.48, faces) * select(0.32, 0.85, input.snow) * falls_at(frame.camera_position.y + input.position.y, RAIN_CLOUD, h);
     return vec4<f32>(color, alpha * (1.0 - fog * 0.6));
 }

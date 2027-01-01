@@ -102,9 +102,6 @@ fn shaft_sun(h: Heavens) -> vec4<f32> {
     return vec4<f32>(hue, mix(0.95, 1.0, h.daylight) * (1.0 - 0.35 * h.clouds));
 }
 
-// Height of the foot of the clouds.
-const CLOUD_FOOT: f32 = 192.0;
-
 // The share of light from a body of the sky that gets through falling snow and rain, which reach up to the clouds. They hide
 // the land as well. Without this, a ridge that is gone in the haze would still cut the square of a low sun off.
 fn past_weather(p: Palette, body: vec3<f32>) -> f32 {

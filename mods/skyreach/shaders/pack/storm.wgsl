@@ -7,18 +7,16 @@ fn travel(old: vec4<f32>, velocity: vec3<f32>, turn: f32) -> vec4<f32> {
 }
 
 fn transport(h: Heavens, local: vec4<f32>, mapped: bool) {
-    var shower = 1.0;
-    if mapped {
-        // This is the filtered shower field that also draws the rain shafts.
-        // Leave a floor under rainfall while the first map rows arrive.
-        let cell = textureSampleLevel(weather_map_previous, noise_sampler, frame.camera_position.xz / 4096.0, 0.0);
-        shower = 0.54 + 0.46 * cell.z;
-    }
+    let cell = textureSampleLevel(weather_map_previous, noise_sampler, frame.camera_position.xz / 4096.0, 0.0);
+    // This is the filtered shower field that also draws the rain shafts.
+    // Leave a floor under rainfall while the first map rows arrive.
+    let shower = select(1.0, 0.54 + 0.46 * cell.z, mapped);
     let snow = local.y > local.x;
     let breeze = select(0.65, 0.26, snow) + h.gust * 0.72;
     let gale = (1.7 + 4.7 * h.gust) * select(1.0, 1.45, snow);
     let wind = h.wind * (breeze + gale * h.storm) * mix(0.75, 1.0, shower);
-    let strength = saturate((local.x + local.y) * shower * (0.74 + 0.26 * h.gust) + 0.30 * h.storm);
+    let strength = saturate((local.x + local.y) * shower * (0.74 + 0.26 * h.gust) + 0.30 * h.storm)
+        * falls_at(frame.camera_position.y, max(cell.y, RAIN_CLOUD) * (1.0 + 0.25 * h.storm), h);
     climate[C_SQUALL] = vec4<f32>(wind, strength, h.storm);
     // Fine mist follows a gust immediately. A heavy drop takes longer
     // to change direction, even after the gust has passed.
