@@ -6,7 +6,7 @@ Install it on the host and each player's client. Open **Food & Festivities**
 in the creative inventory or craft the equipment in survival. Worlds made with the old
 `christmasfestivities` mod ID do not migrate. Keep them on their original build.
 
-![A pot of borscht simmering beside the bread oven, kitchen table and griddle](../../docs/foodandfestivities.webp)
+![A pot of borscht simmering on the stove beside the kitchen table, under a window at dusk](../../docs/foodandfestivities.webp)
 
 *Captured in Horizon with [Skyreach](../skyreach) and [Furniture & Decor](../furnitureanddecor).*
 

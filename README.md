@@ -333,7 +333,7 @@ the album, foods in the journal and clothes you wear count from the next login.
 
 ### [Food & Festivities](mods/foodandfestivities)
 
-![A pot of borscht simmering beside the bread oven, kitchen table and griddle](docs/foodandfestivities.webp)
+![A pot of borscht simmering on the stove beside the kitchen table, under a window at dusk](docs/foodandfestivities.webp)
 
 ### [Better Perspective](mods/betterperspective)
 
