@@ -49,8 +49,9 @@ fn flash_in_air(direction: vec3<f32>) -> f32 {
 
 // What falls on a surface under the open sky. No shadows: the light comes out of a whole cloud.
 fn flash_light(position: vec3<f32>, normal: vec3<f32>, sky_level: f32) -> vec3<f32> {
-    if climate[C_FLASH].w <= 0.0 || sky_level <= 0.0 { return vec3<f32>(0.0); }
-    let way = climate[C_FLASH].xyz - frame.camera_position - position;
+    let flash = climate[C_FLASH];
+    if flash.w <= 0.0 || sky_level <= 0.0 { return vec3<f32>(0.0); }
+    let way = flash.xyz - frame.camera_position - position;
     let facing = 0.35 + 0.65 * saturate(dot(normal, way / max(length(way), 1.0)) * 0.8 + 0.2);
-    return FLASH * climate[C_FLASH].w * climate[C_TOP].w * facing * flash_upon(climate[C_FLASH].xyz, position, sky_level);
+    return FLASH * flash.w * climate[C_TOP].w * facing * flash_upon(flash.xyz, position, sky_level);
 }

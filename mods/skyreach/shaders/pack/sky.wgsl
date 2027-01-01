@@ -86,9 +86,10 @@ fn cloud_sample(uv: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(cloud_view, noise_sampler, clamp(uv, edge, 1.0 - edge), 0.0);
 }
 
-// Filter the half-size cloud buffer only while its history fills.
+// Filter the half-size cloud buffer only while its history fills. Lightning adds its light to that history by a single ray
+// each time, and where a near cloud ends before a far one, the grain of the rays would show in it.
 fn sky_clouds(uv: vec2<f32>) -> vec4<f32> {
-    let count = climate[C_CLOUD_HISTORY].w;
+    let count = min(climate[C_CLOUD_HISTORY].w, 5.0 - 4.0 * saturate(climate[C_FLASH].w * 40.0));
     if count >= 5.0 { return cloud_sample(uv); }
     // Convolve bilinear sampling with a three-tap kernel per axis.
     // Pair adjacent taps so four filtered reads cover all sixteen texels.
