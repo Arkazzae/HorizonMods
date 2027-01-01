@@ -362,8 +362,43 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     assert standalone[2][:3] == standalone[3][:3] == [69] * 3, "standalone mist followed the camera"
 
 
+def check_overcast():
+    """Under grey clouds most light comes from overhead, so a rainy noon must not look like night."""
+    common = source("pack/common")
+    code = common[common.index("struct Heavens {"):common.index("// Weatherfront v1")] + functions(common, "luma") + """
+struct Frame { fog_render: vec2f, luminance: vec3f }
+var<private> frame: Frame;
+""" + source("pack/palette") + """
+@group(0) @binding(0) var<storage, read_write> skies: array<vec4f>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    frame.fog_render = vec2f(200.0, 256.0);
+    frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
+    var sky: Heavens;
+    sky.daylight = select(1.0, 0.0, id.x == 4u);
+    sky.altitude = select(50.0, -50.0, id.x == 4u);
+    sky.sun = vec3f(0.0, sign(sky.altitude), 0.0);
+    sky.moon = -sky.sun;
+    sky.clouds = select(1.0, 0.0, id.x == 0u);
+    sky.storm = select(0.0, 1.0, id.x == 2u);
+    sky.snow = select(0.0, 1.0, id.x == 3u);
+    let p = palette(sky);
+    skies[id.x] = vec4f(luma(p.sky_light + p.ambient), luma(p.horizon), luma(p.light), p.exposure);
+}
+"""
+    clear, rain, storm, snow, night = compute_with_buffers({}, {0: (5, 4, "f")}, code, n=5)[0].tolist()
+    assert 2.2 < rain[0] / rain[1] < 3.0, "overcast light does not fit the grey of the sky"
+    assert rain[0] + rain[2] < 0.5 * (clear[0] + clear[2]), "a rainy day is as bright as a clear one"
+    assert rain[0] > 3.0 * night[0], "a rainy noon is as dark as night"
+    assert night[0] < storm[0] < 0.75 * rain[0], "a thunderstorm should be darker than rain"
+    assert 1.5 < snow[0] / snow[1] < 2.1, "snow under clouds outshines the sky"
+    assert 1.2 * clear[3] < rain[3] < 1.5 * clear[3], "the eye does not adapt to rain"
+    assert storm[3] == clear[3], "a thunderstorm was brightened"
+
+
 def main():
     check_jungle()
+    check_overcast()
     check_relief()
     captures = compute_with_buffers({}, {0: (33, 11, 4, "f")}, shader(), n=33)[0].tolist()
     drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light = zip(*captures)

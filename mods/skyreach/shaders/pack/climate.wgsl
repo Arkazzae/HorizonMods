@@ -173,7 +173,7 @@ fn compute(input: ComputeInput) {
     let shine = mix(vec3<f32>(1.0, 0.97, 0.90), vec3<f32>(1.0), open);
     let cool = mix(vec3<f32>(0.99, 1.015, 1.0), vec3<f32>(0.935, 1.006, 1.048), sunlit);
     let warm = mix(vec3<f32>(1.0), vec3<f32>(1.068, 1.006, 0.902), 0.30 * sunlit + 0.70 * golden);
-    climate[C_SHADE] = vec4<f32>(mix(shade, cool, exterior), exterior * (0.32 + 0.68 * h.daylight));
+    climate[C_SHADE] = vec4<f32>(mix(shade, cool, exterior), exterior * (0.32 + (0.68 - 0.40 * h.clouds) * h.daylight));
     climate[C_SHINE] = vec4<f32>(mix(shine, warm, exterior), exterior * (0.04 + 0.11 * sunlit));
     // ---- Indoors on the surface: a warm room, or a dark cave in a mountain ----
     let indoors = open * (1.0 - daylight_access);
@@ -367,7 +367,7 @@ fn compute(input: ComputeInput) {
     climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, 1.0 / cloud_range);
     climate[C_CLOUD_FROM] = vec4<f32>(p.cloud_from, select(0.0, 1.0, mapped));
     cloud_history();
-    climate[C_CLOUD_SKY] = vec4<f32>(mix(p.top * 0.55 + p.horizon * 0.60, p.sky_light, 0.35) * mix(vec3<f32>(1.22, 1.02, 1.16), vec3<f32>(0.92, 0.96, 1.04), h.clouds), mix(0.45, 0.9, h.daylight) * (1.0 - h.clouds) * min(cloud_amount, 1.0));
+    climate[C_CLOUD_SKY] = vec4<f32>(mix(p.top * 0.55 + p.horizon * 0.60, p.cloud_sky, 0.35) * mix(vec3<f32>(1.22, 1.02, 1.16), vec3<f32>(0.92, 0.96, 1.04), h.clouds), mix(0.45, 0.9, h.daylight) * (1.0 - h.clouds) * min(cloud_amount, 1.0));
     // Whole tiles in a turn of the game's clock, see clouds.wgsl. Billows rise by one tile a day.
     let carried = -frame.game_time * vec2<f32>(2.0, 1.0) * 2400.0;
     // The palette already dims the light in rain. Keep the local contrast

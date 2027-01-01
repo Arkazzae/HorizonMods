@@ -5,7 +5,7 @@ fn weather(input: WeatherInput) -> vec4<f32> {
     let p = palette(h);
     let distance = length(input.position);
     let lamp = lamp_falloff(input.light.x, 0.0) * WARM * 1.3;
-    let light = p.sky_light * 1.5 * input.light.y + p.ambient + p.light * 0.35 * smoothstep(0.6, 1.0, input.light.y) + lamp;
+    let light = p.cloud_sky * 1.5 * input.light.y + p.ambient + p.light * 0.35 * smoothstep(0.6, 1.0, input.light.y) + lamp;
     let sheet = cross(dpdx(input.position), dpdy(input.position));
     let faces = abs(dot(sheet, input.position)) / max(length(sheet) * distance, 1e-9);
     let local = local_weather();

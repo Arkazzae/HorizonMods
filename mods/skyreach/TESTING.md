@@ -438,6 +438,16 @@ Move sideways over the water. Streaks should tilt with the movement
 while the ripples stay in place. Compare **Medium** at the same spot.
 It should keep the ripples and omit the extra beads.
 
+### Daylight in the rain
+
+On seed 24 run `time set 5000` and `weather rain`, wait 25 seconds and run
+`tick freeze`, so that the clouds stand still. Look from
+`600.5 115 568.5 280 8` over the meadow and from `488.5 84 -527.5 255 8`
+over the birches, both at FOV 70. The grass should read as green and the
+forest floor stay visible, much brighter than at `time set 18000`, while
+the sky keeps its folds. Unfreeze and run `weather thunder`: the same
+views get much darker. Repeat in the snow at `-181 110 -229 90 5`.
+
 ### Snow from inside a cloud
 
 Find a snowy slope with a wide view and the ground below y 130. Run

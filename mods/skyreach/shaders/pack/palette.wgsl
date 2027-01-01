@@ -7,6 +7,8 @@ struct Palette {
     // Light of the whole sky, and light that reaches everywhere.
     sky_light: vec3<f32>,
     ambient: vec3<f32>,
+    // Light of the sky on the clouds themselves.
+    cloud_sky: vec3<f32>,
     // Light of the body that casts shadows, and where it stands.
     light: vec3<f32>,
     light_from: vec3<f32>,
@@ -83,21 +85,26 @@ fn palette(h: Heavens) -> Palette {
     let squall = (h.storm - h.blizzard) * (0.74 + 0.26 * h.gust);
     let grey = mix(vec3<f32>(0.043, 0.066, 0.093), vec3<f32>(0.232, 0.274, 0.308), h.daylight)
         * mix(vec3<f32>(1.0), vec3<f32>(0.46, 0.58, 0.66), squall);
-    let cloud_light = mix(vec3<f32>(0.055, 0.079, 0.106), vec3<f32>(0.196, 0.234, 0.268), h.daylight)
+    let veil = mix(vec3<f32>(0.055, 0.079, 0.106), vec3<f32>(0.196, 0.234, 0.268), h.daylight)
         * (1.0 - 0.53 * squall);
+    // The grey above is what stands at the horizon. Overhead an overcast sky is about three times as bright (CIE), and
+    // that is where the ground gets its light from. Falling snow evens the sky out.
+    let overhead = mix(1.0, mix(2.6, 1.7, h.snow), h.daylight);
 
     var p: Palette;
     p.top = mix(top.rgb, grey * 0.85, h.clouds);
     let lit_air = horizon.rgb + vec3<f32>(0.038, 0.009, -0.033) * evening
         + vec3<f32>(0.016, 0.014, 0.023) * morning;
     p.horizon = mix(lit_air, grey, h.clouds);
-    p.sky_light = mix(sky_light.rgb, cloud_light, h.clouds) * (1.0 - 0.20 * clear_day);
+    p.cloud_sky = mix(sky_light.rgb, veil, h.clouds) * (1.0 - 0.20 * clear_day);
+    p.sky_light = mix(sky_light.rgb, veil * overhead, h.clouds) * (1.0 - 0.20 * clear_day);
     p.ambient = ambient.rgb * (1.0 - 0.05 * h.clouds - 0.27 * clear_day);
     p.glow = mix(GLOW[i], GLOW[j], k) * warmth * open;
     p.belt = mix(BELT[i], BELT[j], k) * open;
     p.stars = top.w * open;
     p.aurora = select(h.aurora, horizon.w * open, h.aurora < 0.0);
-    p.exposure = sky_light.w;
+    // The eye opens up when rain takes the sun away. A thunderstorm stays dark.
+    p.exposure = sky_light.w * (1.0 + 0.32 * h.clouds * h.daylight * (1.0 - h.storm));
     // The air of a clear day is so thin that the land would end in a hard line where the game stops drawing it. The less
     // it draws, the thicker the air.
     p.clear = max(ambient.w, LAST_LAND / max(frame.fog_render.y, 32.0)) * (1.0 - 0.26 * clear_day - 0.13 * evening * open);
