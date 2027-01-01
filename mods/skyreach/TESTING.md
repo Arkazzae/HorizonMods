@@ -1130,6 +1130,9 @@ reach the floor after teleporting. Look up along its right edge while
 moving between these views. The rounded crests should overlap without
 diagonal slits through to the wall. The wall should stay visible outside
 the falling sheet, including between its upper edge and the ceiling.
+The water is lit like the rock beside it: dark at the bottom of the cave
+by day and by night, bright near a torch, without steps where the light
+from above runs out.
 
 ```sh
 horizon-ctl command 'tp @s 1273.9 37.27 -163.23 -1 -19.5'

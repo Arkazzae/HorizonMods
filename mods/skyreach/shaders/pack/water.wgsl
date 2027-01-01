@@ -316,7 +316,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var bent = Turn();
     if experimental_water && !under && water_quality > 1u {
         if distance < 62.0 {
-            set_surface(face, 1.0, select(1.0, 0.5, lying));
+            // The light at the water goes along, or the streams of Compose would shine like the open day in a cave.
+            let tag = vec2<f32>(0.984, select(0.984, 0.484, lying)) + 0.016 * levels;
+            set_surface(face, tag.x, tag.y);
         }
         if distance < 58.0 {
             column = fall_at(p - face * select(0.10, 0.0, lying));
