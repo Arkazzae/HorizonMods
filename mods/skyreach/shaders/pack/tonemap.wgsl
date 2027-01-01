@@ -1,4 +1,4 @@
-// The film curve of art/vibe. Exposure and saturation are already in the picture.
+// The film curve of helpers.wgsl. Exposure and saturation are already in the picture.
 
 fn tonemap(input: TonemapInput) -> vec3<f32> {
     var color = film(input.color);

@@ -13,7 +13,7 @@ fn hash31(p: vec3<f32>) -> f32 {
     return fract((q.x + q.y) * q.z * 5.17);
 }
 
-// The film curve of art/vibe: Narkowicz's published fit of ACES. Per channel, linear light in and out.
+// The film curve, Narkowicz's published fit of ACES. Per channel, linear light in and out.
 fn film(color: vec3<f32>) -> vec3<f32> {
     let c = max(color, vec3<f32>(0.0));
     return saturate(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14));

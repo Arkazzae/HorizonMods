@@ -282,7 +282,7 @@ fn daylight_foliage(color: vec3<f32>, daylight: f32) -> vec3<f32> {
     return saturated(color, 1.0 - 0.22 * daylight * smoothstep(0.12, 0.70, green));
 }
 
-// Vanilla's directional shade, decoded, and the one of art/vibe. Slanted faces (plants) have none.
+// Vanilla's directional shade, decoded, and the softer one of this pack. Slanted faces (plants) have none of the first.
 fn vanilla_shade(n: vec3<f32>) -> f32 {
     let a = abs(n);
     if max(a.x, max(a.y, a.z)) < 0.99 { return 1.0; }
@@ -290,13 +290,12 @@ fn vanilla_shade(n: vec3<f32>) -> f32 {
     return select(0.3250, 0.6121, a.z > 0.99);
 }
 
-fn vibe_shade(n: vec3<f32>) -> f32 {
+fn soft_shade(n: vec3<f32>) -> f32 {
     let k = n * n;
     return k.x * 0.66 + k.y * select(0.5, 1.0, n.y > 0.0) + k.z * 0.84;
 }
 
-// Block light by distance from the lamp: each block takes 15%, and level 0 is dark. (art/vibe takes 18%, but its
-// crystals start brighter than a block of light level 6 does in the game.) `dim_lamps` is 1 in the crystal caves
+// Block light by distance from the lamp: each block takes 15%, and level 0 is dark. `dim_lamps` is 1 in the crystal caves
 // and the dark ocean, where only crystals and plants shine and their weak light has to colour the rock around them.
 fn lamp_falloff(level: f32, dim_lamps: f32) -> f32 {
     let steps = 15.0 * (1.0 - saturate(level));

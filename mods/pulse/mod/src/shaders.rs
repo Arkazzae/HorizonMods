@@ -81,7 +81,7 @@ pub(crate) fn specialize(
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // The vertex stage reads only the wind. Beams take the colour of glass.
-        ("skyreach", 0x80e3dbe6f40b66ab) => (
+        ("skyreach", 0x2daa556101179c9a) => (
             0x44fedcacf8639753,
             SKYREACH_ROOM_MIST,
             None,

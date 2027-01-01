@@ -1,5 +1,5 @@
 // How a surface is lit. Used by the terrain and by entities, so a mob standing in the snow matches the snow.
-// The sum is the one of art/vibe/engine.js: lamps * 1.5 + ambient + sky + sun, times the colour of the surface.
+// The sum is lamps, the light of the ground and the sky, and the sun, times the colour of the surface.
 
 override shadows: bool = true;
 override shadow_softness: u32 = 1u;
@@ -640,7 +640,7 @@ fn lit_surface(position: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, occlus
 
 // The same for a face with a relief: light falls on `normal`, shadows on the flat `face`.
 fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: vec2<f32>, vertex_ao: f32, soft: f32, screen: vec2<f32>, sun_offset: f32, block_face: bool) -> Lit {
-    let shade = vibe_shade(normal);
+    let shade = soft_shade(normal);
     let cell = local_probe(position, face);
     var absorption = vec4<f32>(0.0);
     var occlusion = vertex_ao;

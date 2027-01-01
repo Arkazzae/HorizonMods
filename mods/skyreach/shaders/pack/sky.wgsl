@@ -1,5 +1,5 @@
-// The polar sky: gradient, stars, aurora, a square sun and moon, and the halo of diamond dust. Port of the `sky`
-// shader of art/vibe/engine.js. Underground the gradient is the fog of the layer, so holes in the terrain don't glow.
+// The sky: gradient, stars, aurora, a square sun and moon, and a halo when ice crystals float in the air. Underground the
+// gradient is the fog of the layer, so holes in the terrain don't glow.
 
 fn stars(direction: vec3<f32>) -> f32 {
     // Stereographic coordinates cover the whole upper hemisphere in one
