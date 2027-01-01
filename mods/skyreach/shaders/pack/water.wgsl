@@ -441,7 +441,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let drawn = streams_seen(p, distance);
         swell.slope += drawn.xy * wave_height;
         threads = drawn.z;
-        if turbulence + threads > 0.001 || run.bank > 0.0 || wind.w > 0.0 {
+        if turbulence + threads > 0.001 || run.bank > 0.0 || wind.w > 0.0 || wild > 0.2 {
             let drift = velocity + WAVE_WIND * (0.19 * (1.0 - rushing));
             parcel = drift_water(place - swell.broad * 0.36, drift, length(along), select(0.0, max(run.foam, max(surge, 0.7 * threads)), water_foam));
             // Small transverse ripples catch the sky on the forward face.
