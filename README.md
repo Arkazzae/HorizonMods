@@ -1,6 +1,6 @@
 # HorizonMods
 
-Twenty-one native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
+Twenty-two native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-28-a397cae`**.
 
@@ -102,46 +102,53 @@ Night encounters with the Postman and a seven-minute escape<br>
 </tr>
 <tr>
 <td width="50%" valign="top">
+<a href="mods/hydroflow"><img src="docs/banners/hydroflow.png" alt="Hydroflow"></a><br>
+Rivers that flow to the sea, storm waves that carry boats, surf, splashes and foaming waterfalls<br>
+<code>tools/hydroflow pack</code>
+</td>
+<td width="50%" valign="top">
 <a href="mods/lifeline"><img src="docs/banners/lifeline.png" alt="Lifeline"></a><br>
 Teammate rescue and gear recovery after death<br>
 <code>tools/lifeline pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/pulse"><img src="docs/banners/pulse.png" alt="Pulse"></a><br>
 Frame and tick timings, profiling, optimizations and chunk pregeneration<br>
 <code>tools/pulse pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/snowbound"><img src="docs/banners/snowbound.png" alt="Snowbound"></a><br>
 Sleds, husky teams and reindeer<br>
 <code>tools/snowbound pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/toysandgadgets"><img src="docs/banners/toysandgadgets.png" alt="Toys &amp; Gadgets"></a><br>
 Grappling hooks, a glider, skates, sonar and weapons<br>
 <code>tools/toysandgadgets pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/trailbound"><img src="docs/banners/trailbound.png" alt="Trailbound"></a><br>
 Shared chalk drawings, signposts, travel crystals and backpacks<br>
 <code>tools/trailbound pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/voxtrail"><img src="docs/banners/voxtrail.png" alt="Voxtrail"></a><br>
 Proximity voice chat and room acoustics<br>
 <code>tools/voxtrail pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/wardrobe"><img src="docs/banners/wardrobe.png" alt="Wardrobe"></a><br>
 Headwear, 19 outfits and a shared back slot over armor<br>
 <code>tools/wardrobe pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/weatherfront"><img src="docs/banners/weatherfront.png" alt="Weatherfront"></a><br>
 Physical snow, fog, blizzards, wetness and cold<br>
@@ -167,7 +174,7 @@ cargo +1.99.1 install --locked --git https://github.com/horizon-rust/horizon --r
 
 | Additional requirement | Where you need it |
 | --- | --- |
-| Node.js 24+ | All mods except Breakfall, Essentials, Pulse, Sightline, Skyreach and Undersky |
+| Node.js 24+ | All mods except Breakfall, Essentials, Hydroflow, Pulse, Sightline, Skyreach and Undersky |
 | Python 3.9+ | Better Perspective and its resource packs, Deepwild, Trailbound, Wardrobe, Furniture & Decor model archives, Angler model exports and selected Pulse tools |
 | Python 3.11+ and rsync | Skyreach. Its [shader tests](mods/skyreach#build-on-linux) also require `horizon-shader`. |
 | pkg-config and ALSA development headers | Voxtrail on Linux |
@@ -184,8 +191,8 @@ Every mod supports `pack` and `test`. Start with `pack` on a fresh checkout
 so the Horizon CLI can fetch the pinned SDK into `.horizon/` before any
 standalone Cargo tests. Some mods run tests during packaging as well.
 The scripts copy shared sources and generate any required assets.
-For Skyreach and Weatherfront, the CLI reports that native mixins require
-the launcher. The scripts still check the archives. The launcher compiles
+For Hydroflow, Skyreach and Weatherfront, the CLI reports that native mixins
+require the launcher. The scripts still check the archives. The launcher compiles
 the native code during installation.
 
 ## Install
@@ -242,11 +249,11 @@ names missing companions once, soon after you join a world.
 
 ## Achievements
 
-Every mod for host and players except [Pulse](mods/pulse) has achievements of its
-own. They hang from one tree named HorizonMods in the game's **Advancements**
-screen, with a branch for each mod in the world. A few need two mods and appear
-only with both. With [Frost UI](mods/frostui#achievements) the tree gets a screen
-of its own.
+Every mod for host and players except [Hydroflow](mods/hydroflow) and
+[Pulse](mods/pulse) has achievements of its own. They hang from one tree named
+HorizonMods in the game's **Advancements** screen, with a branch for each mod in
+the world. A few need two mods and appear only with both. With
+[Frost UI](mods/frostui#achievements) the tree gets a screen of its own.
 
 ![The spruce with the branches of Furniture & Decor, Food & Festivities, Trailbound and Angler](docs/frostui-achievements.webp)
 

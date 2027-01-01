@@ -189,6 +189,10 @@ Sand and red sand darken near water and in exposed rain.
   ground snow and local fog. Without it, Skyreach reads the game’s weather.
   After the last distant shower fades, Skyreach skips the precipitation
   samples for the sky. Terrain still follows changes in fog density.
+- [Hydroflow](../hydroflow) adds waves that grow with the weather and lift
+  boats, surf that follows the coast and currents you can see in rivers.
+  Without it the sea only ripples. The waves run on the clock of the game,
+  so every player sees the same ones.
 - **Clouds** in the sky settings controls the detail of the clouds,
   their reflections and moving shadows. Towers grow in clusters above
   ragged bases. Look toward a low sun for bright edges around the towers.

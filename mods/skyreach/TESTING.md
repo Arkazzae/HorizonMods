@@ -955,6 +955,28 @@ teleporting to the coast above. At **Waves** 1, watch the glints and the
 light on the bed move, then dive and repeat at **Waves** 0. The pattern
 of sunlight should settle above and below the water.
 
+### Waves, surf and currents of Hydroflow
+
+Install [Hydroflow](../hydroflow) and open a new world with seed 24. Turn off
+`advance_weather`, run `/weather thunder` and wait two minutes for the sea to
+rise.
+
+1. Look north from -503 75 1790. White bands should follow both sides of the
+   spit and tear into patches behind the crest. No straight lines should show
+   on the water further out.
+2. Fly to 150 blocks above the open sea. The streaks of foam should run with
+   the wind and never form a grid.
+3. Clear the weather. The bands should shrink to short patches within a few
+   minutes, and the sea should calm down.
+4. Open a new world with seed 77 and follow the river at 261 67 -258. Threads
+   of foam should travel downstream and part around a stone placed in it.
+
+Hydroflow writes the state of the sea into `frame.mods[7].y`, the openness of
+the sea into the two lowest bits of each colour of its surface, and currents
+and coasts into `river_flow`. It looks for `rounded_water` to learn whether
+the pack draws the foam of waterfalls. Keep those four when you change the
+pack. Its tests compare `waves.wgsl` and `surf.wgsl` with their Rust copies.
+
 ### Spray regression
 
 For the in-game water tests in this section, turn on **Experimental →
