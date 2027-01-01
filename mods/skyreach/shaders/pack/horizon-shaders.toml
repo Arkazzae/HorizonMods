@@ -1057,6 +1057,11 @@ sprites = ["block/grass_block_top", "block/grass_block_side_overlay", "block/mos
 id = "earth"
 sprites = ["block/dirt", "block/coarse_dirt", "block/grass_block_side", "block/podzol_*", "block/gravel", "block/stone", "block/andesite", "block/tuff"]
 
+# As bright as snow in the texture, though real sand is far darker.
+[[tags]]
+id = "pale"
+sprites = ["block/sand", "block/sandstone*", "block/cut_sandstone", "block/chiseled_sandstone"]
+
 [[materials]]
 id = 55
 sprites = ["block/sand", "block/red_sand"]

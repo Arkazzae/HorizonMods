@@ -121,9 +121,13 @@ def check_materials():
         assert material("short_grass") == material("tall_grass_bottom") == 84
         assert material("tall_grass_top") == 85
         assert material("large_fern_top") == material("tall_seagrass_top") == 18
-        assert [tag["id"] for tag in manifest["tags"]][:6] == [
-            "warm_flame", "soul_flame", "red_flame", "powder", "meadow", "earth",
+        assert [tag["id"] for tag in manifest["tags"]] == [
+            "warm_flame", "soul_flame", "red_flame", "powder", "meadow", "earth", "pale",
         ]
+        # Red sand is no brighter than earth and keeps all of its sunlight.
+        pale = manifest["tags"][6]["sprites"]
+        for tile, listed in (("sand", True), ("sandstone_top", True), ("sandstone", True), ("red_sand", False), ("red_sandstone", False)):
+            assert any(fnmatchcase("block/" + tile, pattern) for pattern in pale) == listed, tile
         # A small mushroom or a layer of litter must leave the cell
         # above the floor open to light. Giant mushroom blocks stay solid.
         assert material("leaf_litter") == 81
