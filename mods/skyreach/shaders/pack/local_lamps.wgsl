@@ -77,7 +77,7 @@ fn small_emitter(id: u32) -> bool {
 
 // Keep each emitter's colour and light level in one place. Both the
 // visibility field and the ray path read this table.
-const LICHEN = vec4<f32>(0.72, 1.0, 0.66, 7.0);
+const LICHEN = vec4<f32>(0.87, 1.0, 0.82, 7.0);
 const CHANTERELLE = vec4<f32>(1.0, 0.83, 0.46, 5.0);
 const GLOWCAP = vec4<f32>(0.88, 1.0, 0.94, 8.0);
 const RED_TORCH = vec4<f32>(1.0, 0.2, 0.14, 7.0);

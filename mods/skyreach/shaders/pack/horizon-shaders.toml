@@ -1375,7 +1375,11 @@ blocks = ["shroomlight", "ochre_froglight", "deepwild:rust_film"]
 
 [[lights]]
 color = [0.72, 1.0, 0.66]
-blocks = ["verdant_froglight", "glow_lichen", "deepwild:algae_film"]
+blocks = ["verdant_froglight"]
+
+[[lights]]
+color = [0.87, 1.0, 0.82]
+blocks = ["glow_lichen", "deepwild:algae_film"]
 
 [[lights]]
 color = [1.0, 0.72, 0.93]

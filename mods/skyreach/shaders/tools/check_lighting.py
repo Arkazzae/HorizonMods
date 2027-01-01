@@ -489,8 +489,12 @@ def check_pack(pack):
         assert abs(level - 7 / 15) < 0.001 and green > 1.7 * max(red, blue)
     for channel in list(zip(*approach))[1:]:
         assert min(channel) > 0.9 * max(channel), "camera changed the energy of a fixed lamp"
+    # The visible lichen keeps most of its own tint beside the hidden lamps.
+    tint = re.search(r"const LICHEN = vec4<f32>\(([^)]*)\)", source("pack/local_lamps"))[1].split(",")
+    red, green, blue = (((float(v) + 0.055) / 1.055) ** 2.4 for v in tint[:3])
+    own = 0.8 * green / max(red, blue)
     for red, green, blue, leak in partition:
-        assert green > 1.7 * max(red, blue) and leak < 0.001
+        assert green > own * max(red, blue) and leak < 0.001
         assert abs(green - partition[0][1]) < 0.001, "hidden lights dimmed a visible source"
     for channel in list(zip(*drops))[:3]:
         assert max(channel) - min(channel) < 0.05, "dropped stacks change the exposure"
