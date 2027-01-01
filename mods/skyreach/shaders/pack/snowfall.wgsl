@@ -16,7 +16,7 @@ fn forward(cosine: f32, g: f32) -> f32 {
     return (1.0 - k) / pow(1.0 + k - 2.0 * g * cosine, 1.5);
 }
 
-// How hard it snows out of this weather, 0-1, as `Overhead::falls` in mod/src/sky/src/air/map.rs has it.
+// How hard it snows out of this weather, 0-1.
 fn falls(weather: vec4<f32>) -> f32 {
     return saturate(weather.x * 2.0) * (0.35 + 0.65 * saturate(weather.z * 2.0));
 }
