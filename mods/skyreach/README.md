@@ -56,6 +56,9 @@ at the mother and runs through the nest as a wave, so you can follow it back
 to her. **Less flashing** turns it off. You can see the floor through the acid,
 single bubbles rise in it, and glands light the chambers and cast shadows.
 
+The rock of the [Gravity Caves](../deepwild#gravity-caves) is almost black. Clear
+air and a cold, even light keep the Ring in sight from across the hall.
+
 In the [Crystal Caves](../deepwild#crystal-caves), the light of a lamp takes
 the colour of the crystals it shines through. This works with and without ray
 tracing.

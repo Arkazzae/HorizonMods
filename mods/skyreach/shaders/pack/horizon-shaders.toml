@@ -244,6 +244,10 @@ biomes = ["minecraft:swamp"]
 key = 21
 biomes = ["minecraft:mangrove_swamp"]
 
+[[biomes]]
+key = 30
+biomes = ["deepwild:gravity_caves"]
+
 [entity]
 file = "entity.wgsl"
 files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "cover.wgsl", "indoors.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]

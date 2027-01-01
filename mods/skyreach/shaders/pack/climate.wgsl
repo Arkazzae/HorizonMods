@@ -227,10 +227,14 @@ fn compute(input: ComputeInput) {
     fog = mix(fog, vec4<f32>(0.016, 0.025, 0.043, 0.0115), ice_cave);
     // Mushroom Halls are dusky: small pools of light, and a blue-green haze between the giants that keeps their outlines.
     let halls = mix(climate[C_HALLS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 2u), adapted);
-    climate[C_HALLS] = vec4<f32>(halls, 0.0, 0.0, 0.0);
+    let heavy = mix(climate[C_HALLS].y, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 30u), adapted);
+    climate[C_HALLS] = vec4<f32>(halls, heavy, 0.0, 0.0);
     ambient = mix(ambient, vec3<f32>(0.068, 0.082, 0.086), halls);
     exposure = mix(exposure, 1.05, halls);
     fog = mix(fog, vec4<f32>(0.010, 0.017, 0.020, 0.015), halls);
+    // The rock of the Gravity Caves is almost black. Clear air and a cold, even light keep the Ring in sight across the hall.
+    ambient = mix(ambient, vec3<f32>(0.30, 0.31, 0.36), heavy);
+    fog = mix(fog, vec4<f32>(0.019, 0.021, 0.031, 0.009), heavy);
     // The Crystal Caves are wide. A dim haze shows how far their walls are. It has no colour, because each cave has its own.
     let crystals = mix(climate[C_CRYSTALS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 4u), adapted);
     climate[C_CRYSTALS] = vec4<f32>(crystals, 0.0, 0.0, 0.0);
