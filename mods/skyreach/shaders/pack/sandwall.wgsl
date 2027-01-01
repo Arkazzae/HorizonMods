@@ -105,7 +105,8 @@ fn sandstorm(direction: vec3<f32>, far: f32, dice: f32, steps: u32, close: bool)
             t += max(stride, -depth * 0.55);
             continue;
         }
-        let length_here = min(stride, span.y - t);
+        // A short march ends in one long step, or the clouds behind would shine through what it didn't reach.
+        let length_here = min(select(stride, max(stride, 160.0), !close && i + 1u == steps), span.y - t);
         t += stride;
         if depth <= 0.0 { continue; }
         var thick = smoothstep(0.0, 15.0, depth) * mix(1.0, 0.55, saturate((p.y - SEA_LEVEL) / 150.0)) * sand_tail(p) * there;
@@ -129,8 +130,8 @@ fn sandstorm(direction: vec3<f32>, far: f32, dice: f32, steps: u32, close: bool)
     through = max(through - 0.035, 0.0) / 0.965;
     let hidden = 1.0 - through;
     if hidden <= 0.001 { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
-    // The air before it pales it like the land.
-    let pale = fog_amount(middle / hidden, climate[C_BOUNCE].w);
+    // The air before it pales it like the land, but even in thick fog of a short view it stays a dark wall.
+    let pale = min(fog_amount(middle / hidden, climate[C_BOUNCE].w), 0.45);
     return vec4<f32>(mix(light, sky_gradient(direction) * hidden, pale), through);
 }
 
