@@ -803,7 +803,10 @@ without loose dots or contour lines.
 For the surface itself, fly 100 blocks above a lake at time 380 and 350
 blocks above it at time 1150, with the morning sun in front of you and a
 render distance of 24 or more. Move sideways. There should be one soft,
-irregular path of light and no grid or rows that repeat. Then look across
+irregular path of light and no grid or rows that repeat. At time 6000 look
+down at the open sea with `horizon-ctl camera pose 3712 200 768 315 40`.
+The dark water should be even, without two sets of bright lines that cross
+like a lattice, in a small window and in 4K alike. Then look across
 the water from a block and a half above it. The reflections of posts
 should stay upright, without thin horizontal streaks.
 

@@ -185,8 +185,49 @@ def check_stream_optics():
     print("Stream opacity, grazing reflections and foam passed at 129 depths")
 
 
+def check_distant_swell():
+    """The crests of the long waves cross each other. Seen from high up they would draw a lattice on the sea."""
+    ripples = (PACK / "ripples.wgsl").read_text()
+    shader = "\n".join([
+        """
+        struct Frame { time: f32, resolution: vec2f }
+        var<private> frame: Frame;
+        const PI = 3.14159265;
+        const BANDS = 0u;
+        fn noise_at(q: vec2f) -> vec4f { return vec4f(0.5); }
+        fn band_size(i: u32) -> f32 { return 1.0; }
+        fn band_turn(i: u32) -> mat2x2f { return mat2x2f(1, 0, 0, 1); }
+        fn band_at(q: vec2f, i: u32, turn: mat2x2f, size: f32) -> vec4f { return vec4f(0); }
+        """,
+        (PACK / "waves.wgsl").read_text(),
+        ripples[ripples.index("struct Waves {"):ripples.index("fn band_at")],
+        ripples[ripples.index("fn band_slope"):ripples.index("// Light that waves gather")],
+        """
+        @group(0) @binding(0) var<storage, read_write> samples: array<vec4f>;
+        @compute @workgroup_size(1)
+        fn main(@builtin(global_invocation_id) id: vec3u) {
+            let view = id.x / 256u;
+            // The sides of a pixel near the shore, from 400 blocks away, and from there in 4K.
+            let lines = select(720.0, 2160.0, view == 2u);
+            let side = select(1000.0, 60.0, view == 0u) / lines;
+            frame.resolution = vec2f(lines * 16.0 / 9.0, lines);
+            let at = vec2f(f32(id.x % 256u) * 1.7, f32(id.x % 256u) * 0.9);
+            let seen = waves(at, Sea(0.1, 0.5), vec2f(side, 0), vec2f(0, side), true);
+            samples[id.x] = vec4f(seen.height, seen.slope, seen.lost);
+        }
+        """,
+    ])
+    rows = compute_with_buffers({}, {0: (768, 4, "f")}, shader, n=768)[0].tolist()
+    near, far, sharp = rows[:256], rows[256:512], rows[512:]
+    assert max(r[0] for r in near) - min(r[0] for r in near) > 0.2, "the swell is gone near the shore"
+    for view in (far, sharp):
+        assert all(r[0] == r[1] == r[2] == 0 for r in view), "distant swell draws a lattice"
+        assert min(r[3] for r in view) > max(r[3] for r in near), "distant swell leaves the sea too smooth"
+
+
 def main():
     check_water_styles()
+    check_distant_swell()
     check_stream_optics()
     water = (PACK / "water.wgsl").read_text()
     shader = "\n".join([
