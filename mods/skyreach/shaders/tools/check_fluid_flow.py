@@ -636,6 +636,7 @@ def main():
         re.sub(r"lamp_seen\[([^\]]+)\]", r"lamp_entry(\1)", turns),
         functions("post/lamp_spread", "column_offset", "row_cap", "shelf_foot", "stream_cap"),
         functions("material", "cascade").replace("surface_data(", "stair_sample("),
+        *(line for line in (PACK / "material.wgsl").read_text().splitlines() if line.startswith(("const EAST", "const SOUTH", "const LAVA_"))),
         functions("material", "fluid_slope", "lava_noise", "lava_ridge", "Lava", "lava_plate", "lava_skin"),
         TEST.replace("WET", re.search(r"let wet = [^;]+;", climate)[0]),
     ])

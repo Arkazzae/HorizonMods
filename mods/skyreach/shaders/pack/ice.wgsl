@@ -3,6 +3,29 @@
 // the dark sea under it, cracks and bubbles frozen inside, and snow the wind has laid down in drifts. All of it is drawn in
 // the texels of the game. Only the snow cover depends on the sky reaching the ice.
 
+// The colours of ice. As in material.wgsl, they are constants to save room in the stage.
+const FLOE_SHALLOW: vec3<f32> = vec3<f32>(0.26, 0.53, 0.64);
+const FLOE_DEEP: vec3<f32> = vec3<f32>(0.05, 0.23, 0.32);
+const FLOE_EDGE: vec3<f32> = vec3<f32>(0.56, 0.78, 0.84);
+const CAVE_ICE: vec3<f32> = vec3<f32>(0.10, 0.28, 0.39);
+const BELOW_BARE: vec3<f32> = vec3<f32>(0.62, 1.15, 1.25);
+const BELOW_SNOW: vec3<f32> = vec3<f32>(0.20, 0.42, 0.52);
+const SUNK_CLEAR: vec3<f32> = vec3<f32>(0.12, 0.39, 0.53);
+const SUNK_FROST: vec3<f32> = vec3<f32>(0.53, 0.84, 0.93);
+const SUNK_CRACK: vec3<f32> = vec3<f32>(0.90, 1.12, 1.16);
+const SHEET_CLEAR: vec3<f32> = vec3<f32>(0.020, 0.075, 0.105);
+const SHEET_MILKY: vec3<f32> = vec3<f32>(0.13, 0.27, 0.34);
+const SHEET_IN_CAVE: vec3<f32> = vec3<f32>(0.025, 0.068, 0.09);
+const SHEET_CRACK: vec3<f32> = vec3<f32>(0.62, 0.76, 0.83);
+const THIN_SNOW: vec3<f32> = vec3<f32>(0.56, 0.68, 0.79);
+const THICK_SNOW: vec3<f32> = vec3<f32>(0.80, 0.84, 0.89);
+const TIP_DARK: vec3<f32> = vec3<f32>(0.13, 0.34, 0.43);
+const TIP_PALE: vec3<f32> = vec3<f32>(0.70, 0.92, 0.98);
+const LAMP_ICE: vec3<f32> = vec3<f32>(0.54, 0.83, 0.92);
+const ECHO_DEEP: vec3<f32> = vec3<f32>(0.20, 0.31, 0.60);
+const ECHO_PALE: vec3<f32> = vec3<f32>(0.90, 1.05, 1.20);
+const ECHO_LIGHT: vec3<f32> = vec3<f32>(0.16, 0.62, 1.0);
+
 struct Ice {
     color: vec3<f32>,
     alpha: f32,
@@ -46,12 +69,12 @@ fn cracks(at: vec2<f32>, size: f32, width: f32, broken: f32) -> f32 {
 fn floe_side(input: MaterialInput, sky: f32) -> vec3<f32> {
     let down = saturate(SEA_LEVEL - world(input.position).y);
     let own = luma(input.albedo.rgb) / 0.45;
-    let deep = mix(vec3<f32>(0.26, 0.53, 0.64), vec3<f32>(0.05, 0.23, 0.32), sqrt(down)) * mix(1.0, own, 0.5);
-    let frosted = mix(deep, vec3<f32>(0.56, 0.78, 0.84), smoothstep(0.22, 0.10, down) * 0.5);
+    let deep = mix(FLOE_SHALLOW, FLOE_DEEP, sqrt(down)) * mix(1.0, own, 0.5);
+    let frosted = mix(deep, FLOE_EDGE, smoothstep(0.22, 0.10, down) * 0.5);
     let p = world(input.position);
     let plane = select(p.xy, p.zy, abs(input.normal.x) > 0.5);
     let veins = textureSampleLevel(noise, noise_sampler, plane * vec2<f32>(0.06, 0.15), 0.0).g;
-    return mix(vec3<f32>(0.10, 0.28, 0.39) * (0.72 + veins * 0.60), frosted, sky);
+    return mix(CAVE_ICE * (0.72 + veins * 0.60), frosted, sky);
 }
 
 // How high the snow lies on the ice; below 0 it is bare. Drifts are long along the wind that brought them.
@@ -72,7 +95,7 @@ fn ice_texel(at: vec2<f32>, distance: f32) -> vec2<f32> {
 // The underside seen from air, for example below an overhanging shelf.
 fn floe_below(input: MaterialInput) -> vec3<f32> {
     let height = snow_height(ice_texel(world(input.position).xz, length(input.position)));
-    return mix(vec3<f32>(0.62, 1.15, 1.25), vec3<f32>(0.20, 0.42, 0.52), smoothstep(-0.02, 0.06, height));
+    return mix(BELOW_BARE, BELOW_SNOW, smoothstep(-0.02, 0.06, height));
 }
 
 // Water and ice have very similar refractive indices. Light diffuses through
@@ -83,7 +106,7 @@ fn submerged_ice(input: MaterialInput, view: vec3<f32>, distance: f32, sky: f32)
     let grain = snow_noise(p / 37.0 + 0.37).r;
     let frost = smoothstep(0.35, 0.95, grain);
     let snow = smoothstep(-0.02, 0.07, snow_height(p)) * sky;
-    var base = mix(vec3<f32>(0.12, 0.39, 0.53), vec3<f32>(0.53, 0.84, 0.93), frost);
+    var base = mix(SUNK_CLEAR, SUNK_FROST, frost);
     if pixel < 0.20 {
         let width = 0.026 + pixel;
         let fade = (0.026 / width) * (1.0 - smoothstep(0.06, 0.20, pixel));
@@ -91,7 +114,7 @@ fn submerged_ice(input: MaterialInput, view: vec3<f32>, distance: f32, sky: f32)
         let vein = cracks(p + 31.0, 3.4, width * 0.7, 0.46);
         let air = bubbles(p, vec2<f32>(0.0)) * (1.0 - smoothstep(0.008, 0.032, pixel));
         let white = max(max(line, vein * 0.52), air * 0.72) * fade;
-        base = mix(base, vec3<f32>(0.90, 1.12, 1.16), white);
+        base = mix(base, SUNK_CRACK, white);
     }
     return base * (1.0 - 0.48 * snow) * mix(0.72, 1.0, saturate(-view.y));
 }
@@ -143,12 +166,12 @@ fn ice_sheet(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, sky: f32)
     }
 
     var ice: Ice;
-    ice.color = mix(vec3<f32>(0.020, 0.075, 0.105), vec3<f32>(0.13, 0.27, 0.34), milky);
+    ice.color = mix(SHEET_CLEAR, SHEET_MILKY, milky);
     ice.alpha = mix(0.34, 0.62, milky);
     // Keep the crystal structure continuous at a cave entrance. Only the tint and drift depth change.
-    ice.color += vec3<f32>(0.025, 0.068, 0.09) * (1.0 - sky);
+    ice.color += SHEET_IN_CAVE * (1.0 - sky);
     let pale = max(line, dots * 0.5);
-    ice.color = mix(ice.color, vec3<f32>(0.62, 0.76, 0.83), pale * 0.85);
+    ice.color = mix(ice.color, SHEET_CRACK, pale * 0.85);
     ice.alpha = mix(ice.alpha, 0.92, pale);
 
     // One kind of snow: thin at its edge, where the ice still darkens it, thick and white a step further in.
@@ -159,7 +182,7 @@ fn ice_sheet(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, sky: f32)
     let from_light = normalize(climate[C_LIGHT_FROM].xz + vec2<f32>(1e-4, 0.0));
     let relief = clamp((height - snow_height(texel + from_light * 0.19)) * 9.0, -1.0, 1.0);
     let grain = (hash21(floor(p * 16.0)) - 0.5) * 0.05 * close;
-    let white = mix(vec3<f32>(0.56, 0.68, 0.79), vec3<f32>(0.80, 0.84, 0.89), thick) * (1.0 + 0.16 * relief + grain);
+    let white = mix(THIN_SNOW, THICK_SNOW, thick) * (1.0 + 0.16 * relief + grain);
     ice.color = mix(ice.color, white, ice.snow);
     ice.alpha = mix(ice.alpha, 1.0, ice.snow);
     let bump = textureSampleLevel(noise, noise_sampler, p / 17.0, 0.0).rg - 0.5;
@@ -191,7 +214,7 @@ fn ice_point(id: u32, position: vec3<f32>, normal: vec3<f32>, tangent: vec4<f32>
         progress = mix(progress, 0.5, smoothstep(20.0, 30.0, length(position)));
     }
     let facet = smoothstep(0.28, 0.88, value);
-    let tip = mix(vec3<f32>(0.13, 0.34, 0.43), vec3<f32>(0.70, 0.92, 0.98), facet);
+    let tip = mix(TIP_DARK, TIP_PALE, facet);
     // Fine highlights appear just past the joint, before the tip turns pale.
     let detail = smoothstep(0.01, 0.24, progress);
     return mix(base, tip, 0.24 * detail + 0.76 * smoothstep(0.08, 0.84, progress));
@@ -235,13 +258,13 @@ fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) 
     if input.material == M_CALCITE {
         // Only a calcite face that meets ice picks up a frosted margin.
         let frost = (1.0 - edge) * (0.62 + 0.35 * band) * near;
-        return vec4<f32>(mix(base, vec3<f32>(0.10, 0.28, 0.39), frost), 0.0);
+        return vec4<f32>(mix(base, CAVE_ICE, frost), 0.0);
     }
     let value = luma(input.albedo.rgb);
     // Only the light in the lamp comes here. The ice around them is ordinary ice.
     let shard = mix(0.72, smoothstep(0.30, 0.95, value), detail);
     let core = (1.0 - snow) * (0.75 + 0.25 * band) * (0.16 + 0.84 * shard);
-    let mineral = mix(base, vec3<f32>(0.54, 0.83, 0.92), core * 0.64);
+    let mineral = mix(base, LAMP_ICE, core * 0.64);
     return vec4<f32>(mineral, core);
 }
 
@@ -327,9 +350,9 @@ fn echo_ice(input: MaterialInput, base: vec3<f32>, view: vec3<f32>, snow: f32, d
     let scratch = smoothstep(0.22, 0.60, luma(input.albedo.rgb)) * 0.62;
     let pale = max(veins, scratch) * detail;
 
-    let deep = base * vec3<f32>(0.20, 0.31, 0.60) * mix(0.65, 1.35, smoothstep(0.35, 0.65, milk));
+    let deep = base * ECHO_DEEP * mix(0.65, 1.35, smoothstep(0.35, 0.65, milk));
     var echo: Echo;
-    echo.color = mix(base, mix(deep, base * vec3<f32>(0.90, 1.05, 1.20), pale), inside * 0.94);
-    echo.glow = vec3<f32>(0.16, 0.62, 1.0) * echo_wave(q) * (0.10 + 0.90 * pale) * inside;
+    echo.color = mix(base, mix(deep, base * ECHO_PALE, pale), inside * 0.94);
+    echo.glow = ECHO_LIGHT * echo_wave(q) * (0.10 + 0.90 * pale) * inside;
     return echo;
 }

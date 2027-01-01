@@ -149,6 +149,24 @@ struct Lava {
     normal: vec3<f32>,
 }
 
+const EAST: vec3<f32> = vec3<f32>(1.0, 0.0, 0.0);
+const SOUTH: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
+
+// The colours of lava, from its molten core to the crust on it. They are constants because each part of a vector written
+// inside a function counts towards the 24,000 expressions that a stage may hold.
+const LAVA_FAR: vec3<f32> = vec3<f32>(0.53, 0.071, 0.006);
+const LAVA_DIM: vec3<f32> = vec3<f32>(0.56, 0.016, 0.001);
+const LAVA_CORE: vec3<f32> = vec3<f32>(1.65, 0.32, 0.008);
+const LAVA_SEAM: vec3<f32> = vec3<f32>(0.35, 0.29, 0.041);
+const LAVA_COOLED: vec3<f32> = vec3<f32>(0.009, 0.0055, 0.005);
+const LAVA_CRUST: vec3<f32> = vec3<f32>(0.18, 0.005, 0.001);
+const LAVA_EMBER: vec3<f32> = vec3<f32>(0.162, 0.006, 0.001);
+const LAVA_SHINE: vec3<f32> = vec3<f32>(0.19, 0.025, 0.002);
+const LAVA_SKY_SHINE: vec3<f32> = vec3<f32>(0.10, 0.085, 0.078);
+const LAVA_RIM: vec3<f32> = vec3<f32>(0.37, 0.18, 0.13);
+const LAVA_LANDING: vec3<f32> = vec3<f32>(0.195, 0.014, 0.001);
+const LAVA_SPILL: vec3<f32> = vec3<f32>(0.42, 0.046, 0.001);
+
 // Fracture depth, grain and the two slopes of the cooling plate.
 // Read a single periodic field so the glowing seams move with the ridges.
 fn lava_plate(q: vec2<f32>) -> vec4<f32> {
@@ -157,12 +175,12 @@ fn lava_plate(q: vec2<f32>) -> vec4<f32> {
 
 fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sky: f32, falling: bool) -> Lava {
     let near = 1.0 - smoothstep(25.0, 68.0, distance);
-    let distant = vec3<f32>(0.53, 0.071, 0.006);
+    let distant = LAVA_FAR;
     if near <= 0.0 { return Lava(distant, normal); }
 
     let t = frame.time;
-    let u = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(abs(normal.z), 0.0, abs(normal.x)), falling);
-    let v = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0), falling);
+    let u = select(EAST, vec3<f32>(abs(normal.z), 0.0, abs(normal.x)), falling);
+    let v = select(SOUTH, UP, falling);
     var at = select(p.xz, vec2<f32>(p.x + p.z, p.y), falling);
     let raised = lava_ridge(at, falling, t);
     let shift = vec2<f32>(dot(view, u), dot(view, v)) / max(0.60, dot(view, normal));
@@ -202,20 +220,20 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
     let age = 1.0 - heat + 0.38 * (rock - 0.5) - select(0.39, 0.125, falling) * seam;
     let rind = smoothstep(0.32, 0.53, age + select(0.092, -0.195, falling));
     let core = smoothstep(0.43, 0.93, heat + 0.28 * seam);
-    let hot = mix(vec3<f32>(0.56, 0.016, 0.001), vec3<f32>(1.65, 0.32, 0.008), core)
-        + vec3<f32>(0.35, 0.29, 0.041) * seam * (0.18 + 0.82 * core);
-    let cooled = vec3<f32>(0.009, 0.0055, 0.005) * (0.30 + rock + 0.58 * grit.x);
-    let crust = mix(cooled, vec3<f32>(0.18, 0.005, 0.001), saturate(0.63 - age + 0.42 * seam));
+    let hot = mix(LAVA_DIM, LAVA_CORE, core)
+        + LAVA_SEAM * seam * (0.18 + 0.82 * core);
+    let cooled = LAVA_COOLED * (0.30 + rock + 0.58 * grit.x);
+    let crust = mix(cooled, LAVA_CRUST, saturate(0.63 - age + 0.42 * seam));
     let bent = slope + (plate.xy - 0.5) * (0.80 * detail) + (fine - 0.5) * 0.15;
     let n = normalize(normal - (u * bent.x + v * bent.y) * near);
     let away = reflect(-view, n);
     let warmth = saturate(0.50 + height * 2.3 - slope.x * 0.49 - slope.y * 0.33);
     // Even a dark fold on a moving stream has a molten core. Only
     // the stable plates on a pool can cool all the way to black.
-    let ember = select(vec3<f32>(0.0), vec3<f32>(0.162, 0.006, 0.001), falling);
+    let ember = select(vec3<f32>(0.0), LAVA_EMBER, falling);
     let body = mix(hot, crust, rind) * (0.42 + 0.87 * warmth) + ember * rind;
     let facing = select(away.y, dot(away, u * 0.90 + normal * 0.42), falling);
-    let shine = mix(vec3<f32>(0.19, 0.025, 0.002), vec3<f32>(0.10, 0.085, 0.078), sky)
+    let shine = mix(LAVA_SHINE, LAVA_SKY_SHINE, sky)
         * smoothstep(0.74, 0.99, facing) * (1.0 - 0.65 * rind);
     return Lava(mix(distant, body + shine, near), n);
 }
@@ -244,7 +262,7 @@ fn cascade(p: vec3<f32>, n: vec3<f32>, fluid: u32, distance: f32, view: vec3<f32
         cell = floor(p + offset);
         data = surface_data(cell);
         if (data & mask) != tag {
-            cell = floor(p - offset) + vec3<f32>(0.0, 1.0, 0.0);
+            cell = floor(p - offset) + UP;
             data = surface_data(cell);
         }
     }
@@ -342,14 +360,14 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
         }
         if rim > 0.0005 && near > 0.01 { discard; }
         let crust = smoothstep(-0.15, 0.0, rim) * near;
-        result.color *= mix(vec3<f32>(1.0), vec3<f32>(0.37, 0.18, 0.13), crust);
+        result.color *= mix(vec3<f32>(1.0), LAVA_RIM, crust);
     }
     if shape < 256u { return result; }
     let lift = max(0.0, p.y - cell.y - 0.93);
     let landing = near * (1.0 - smoothstep(0.15, 1.04, lift));
     // Keep the red underglow continuous over the last cell boundary.
     if all(joins == vec2<u32>(0u)) {
-        result.color += vec3<f32>(0.195, 0.014, 0.001) * landing * (1.0 - smoothstep(2.40, 2.76, radius));
+        result.color += LAVA_LANDING * landing * (1.0 - smoothstep(2.40, 2.76, radius));
     }
     let run = max(0.0, radius - 0.50);
     let t = frame.time;
@@ -368,7 +386,7 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
     let at = vec3<f32>(foot.x, p.y - travel + 0.095 * swell, foot.y);
     let ribbon = lava_skin(at, bent, view, distance, sky, true);
     let skin = ribbon.color * (1.0 + 0.24 * swell)
-        + vec3<f32>(0.42, 0.046, 0.001) * (1.0 - smoothstep(0.64, 1.68, run));
+        + LAVA_SPILL * (1.0 - smoothstep(0.64, 1.68, run));
     result.color = mix(result.color, skin, hot);
     result.normal = normalize(mix(result.normal, ribbon.normal, hot));
     return result;
@@ -379,8 +397,8 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
 fn lamp_data(input: MaterialInput, albedo: vec3<f32>) -> f32 {
     var hue = albedo / max(max(albedo.r, albedo.g), max(albedo.b, 0.001));
     if (input.tags & 1u) != 0u { hue = FLAME; }
-    if (input.tags & 2u) != 0u { hue = vec3<f32>(0.11, 0.73, 1.0); }
-    if (input.tags & 4u) != 0u { hue = vec3<f32>(1.0, 0.04, 0.02); }
+    if (input.tags & 2u) != 0u { hue = SOUL_FLAME; }
+    if (input.tags & 4u) != 0u { hue = RED_FLAME; }
     if small_emitter(input.material) { hue = horizon_decode(local_tint(input.material)); }
     if input.material == M_BROOD_VEIN || input.material == M_BROOD_BIT || input.material == M_GLAND || input.material == M_ACID { hue = NEST_LIGHT; }
     let rgb = vec3<u32>(round(saturate(hue) * 63.0));
@@ -405,6 +423,18 @@ fn stained_glass(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, light
     let alpha = mix(cover, 1.0, mirror);
     return vec4<f32>(mix(body, seen, mirror / alpha), alpha);
 }
+
+const SNOW_SHADE: vec3<f32> = vec3<f32>(0.79, 0.89, 1.0);
+const SNOW_HOLLOW: vec3<f32> = vec3<f32>(0.45, 0.37, 0.23);
+const SNOW_WITHIN: vec3<f32> = vec3<f32>(0.10, 0.16, 0.28);
+const FLOE_UNLIT: vec3<f32> = vec3<f32>(0.12, 0.32, 0.40);
+const FLOE_TAKES: vec3<f32> = vec3<f32>(0.84, 0.72, 0.62);
+const FLOE_CRACK: vec3<f32> = vec3<f32>(0.20, 0.32, 0.42);
+const LEAF_THROUGH: vec3<f32> = vec3<f32>(0.85, 0.78, 0.48);
+const FILM_WAVES: vec3<f32> = vec3<f32>(0.045, 0.06, 0.03);
+const FILM_HUES: vec3<f32> = vec3<f32>(0.0, 0.33, 0.67);
+const SOUL_FLAME: vec3<f32> = vec3<f32>(0.11, 0.73, 1.0);
+const RED_FLAME: vec3<f32> = vec3<f32>(1.0, 0.04, 0.02);
 
 fn material(raw: MaterialInput) -> Surface {
     var input = raw;
@@ -491,7 +521,7 @@ fn material(raw: MaterialInput) -> Surface {
         leaning = drift.xyz;
         ridge = drift.w;
         if bank {
-            leaning = normalize(normal + drift.xyz - vec3<f32>(0.0, 1.0, 0.0));
+            leaning = normalize(normal + drift.xyz - UP);
             if input.translucent {
                 let p = world(input.position);
                 let fringe = snow_noise(p.xz * 0.64).g;
@@ -504,7 +534,7 @@ fn material(raw: MaterialInput) -> Surface {
         let powder = snow_surface(input, normal, view, distance, cover);
         if id == M_SNOW {
             let hollow = min(0.52, 1.0 - saturate(leaning.y));
-            albedo *= mix(vec3<f32>(1.0), vec3<f32>(0.79, 0.89, 1.0) - hollow * vec3<f32>(0.45, 0.37, 0.23), cover * min(snow_relief, 1.0));
+            albedo *= mix(vec3<f32>(1.0), SNOW_SHADE - hollow * SNOW_HOLLOW, cover * min(snow_relief, 1.0));
         }
         leaning = normalize(leaning + powder.tilt);
         albedo *= powder.tint;
@@ -518,7 +548,7 @@ fn material(raw: MaterialInput) -> Surface {
             albedo = submerged_ice(input, view, distance, ice_sky);
             total += light.clouds.sky * ice_sky * 0.55;
         } else if normal.y < -0.5 {
-            albedo = mix(vec3<f32>(0.12, 0.32, 0.40), floe_below(input), ice_sky);
+            albedo = mix(FLOE_UNLIT, floe_below(input), ice_sky);
         } else {
             albedo = floe_side(input, ice_sky);
         }
@@ -526,7 +556,7 @@ fn material(raw: MaterialInput) -> Surface {
         // the other face over it would draw a second moving sky.
         alpha = select(1.0, 0.92, input.translucent && !under_ice);
         // Most of the low sun goes into the ice and comes out blue somewhere else, so no side of a floe is a white stripe.
-        total = max(total - light.direct * vec3<f32>(0.84, 0.72, 0.62), light.total * 0.1);
+        total = max(total - light.direct * FLOE_TAKES, light.total * 0.1);
     }
 
     var core = 0.0;
@@ -550,12 +580,12 @@ fn material(raw: MaterialInput) -> Surface {
     if id == M_LEAVES || id == M_PLANT || id == M_GLOW_PLANT {
         // Backlit leaves transmit a little warm daylight.
         let against = saturate(dot(-view, climate[C_LIGHT_FROM].xyz));
-        total += climate[C_LIGHT].rgb * light.reach * vec3<f32>(0.85, 0.78, 0.48) * (0.12 + 0.75 * against * against * against);
+        total += climate[C_LIGHT].rgb * light.reach * LEAF_THROUGH * (0.12 + 0.75 * against * against * against);
         total += (light.clouds.sky * input.light.y + climate[C_AMBIENT].rgb) * 0.36 * occlusion;
     }
     if id == M_SNOW {
         // Light spreads inside snow, so its shadows are never black, only blue.
-        total += light.clouds.sky * vec3<f32>(0.10, 0.16, 0.28) * input.light.y;
+        total += light.clouds.sky * SNOW_WITHIN * input.light.y;
     }
     if frame.eye_in == 1u && normal.y > -0.5 && climate[C_WAVES].z > 0.0 {
         let depth = 15.0 * (1.0 - input.light.y) + 1.0;
@@ -613,7 +643,7 @@ fn material(raw: MaterialInput) -> Surface {
     }
 
     if cover > 0.0 && snow_sparkle {
-        let crystal_face = select(normal, vec3<f32>(0.0, 1.0, 0.0), bank);
+        let crystal_face = select(normal, UP, bank);
         let bright = (climate[C_LIGHT].rgb * smoothstep(0.3, 0.9, input.light.y) * 0.10 * light.clouds.sun + light.direct * 0.8) * cover;
         color += cover * glints(input.position, crystal_face, climate[C_LIGHT_FROM].xyz) * (bright * 2.4 + light.clouds.sky * input.light.y * 0.7);
         if levels.x > 0.3 {
@@ -650,7 +680,7 @@ fn material(raw: MaterialInput) -> Surface {
             let p = world(input.position) + inward * (0.35 / max(-dot(inward, normal), 0.2));
             let plane = select(select(p.xy, p.zy, abs(normal.x) > 0.5), p.xz, abs(normal.y) > 0.5);
             let crack = textureSampleLevel(noise, noise_sampler, floor(plane * 16.0) / 16.0 / 11.0, 0.0).b;
-            color += total * vec3<f32>(0.20, 0.32, 0.42) * smoothstep(0.86, 1.0, crack) * 0.5;
+            color += total * FLOE_CRACK * smoothstep(0.86, 1.0, crack) * 0.5;
         }
         if id == M_ICE { alpha = mix(alpha, 1.0, share); }
     }
@@ -671,7 +701,7 @@ fn material(raw: MaterialInput) -> Surface {
         // The sun in the prism makes the tree around it shimmer from within.
         let sunlit = in_rainbow(input.position);
         if sunlit > 0.0 {
-            let film = 0.5 + 0.5 * cos(6.2831853 * (dot(world(input.position), vec3<f32>(0.045, 0.06, 0.03)) - frame.time * 0.07 + vec3<f32>(0.0, 0.33, 0.67)));
+            let film = 0.5 + 0.5 * cos(6.2831853 * (dot(world(input.position), FILM_WAVES) - frame.time * 0.07 + FILM_HUES));
             glow += film * film * sunlit * 0.10;
         }
     } else if id == M_CRYSTAL {
