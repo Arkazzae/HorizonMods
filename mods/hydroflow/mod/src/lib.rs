@@ -1,15 +1,19 @@
 mod client_config;
 mod companions;
+mod foam;
 mod post;
 pub mod rivers;
 pub mod sea;
+pub mod spray;
 mod streambed;
 pub mod valleys;
 
 use mod_api::{
-    FluidFlowEvent, FluidTickEvent, LoopContext, LevelDimension, LevelHost, Flow, ClientHost, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Hooks, HostSide, LevelRef,
-    LevelTickPostEvent, Registrar, RegistrationContext, RenderNonLivingPostEvent, RenderNonLivingPreEvent, ServerHost, ServerStoppedEvent, SettingChangedEvent, SettingSpec,
-    ShaderParamsEvent,
+    ClientHost, ClientParticleAddedEvent, ClientPlayerLoggingOutEvent, ClientSetupEvent, ClientTickPostEvent, Flow, FluidFlowEvent, FluidTickEvent,
+    Hooks, HostSide, LevelDimension, LevelHost, LevelRef, LevelTickPostEvent, LoopContext, ModelBakingCompletedEvent,
+    RegisterParticleGroupsEvent, RegisterParticleProvidersEvent, Registrar, RegistrationContext, RenderNonLivingPostEvent, RenderNonLivingPreEvent,
+    ServerHost, ServerStoppedEvent, SettingChangedEvent, SettingSpec, ShaderParamsEvent, StandaloneModelsEvent,
+    SubmitCustomGeometryEvent,
 };
 use sea::{Side, State};
 use std::cell::Cell;
@@ -68,6 +72,9 @@ pub fn tilt_end() -> Option<usize> {
 fn settings() -> Vec<SettingSpec> {
     vec![
         SettingSpec::toggle("sea_waves", "setting.hydroflow.sea_waves", true).tooltip("setting.hydroflow.sea_waves.tip"),
+        SettingSpec::toggle("splashes", "setting.hydroflow.splashes", true).tooltip("setting.hydroflow.splashes.tip"),
+        SettingSpec::toggle("waterfall_sounds", "setting.hydroflow.waterfall_sounds", true)
+            .tooltip("setting.hydroflow.waterfall_sounds.tip"),
         SettingSpec::toggle("rivers", "setting.hydroflow.rivers", true).tooltip("setting.hydroflow.rivers.tip"),
     ]
 }
@@ -100,6 +107,7 @@ impl Hooks for Hydroflow {
         }
         companions::register(registrar, cx, ID);
         post::register(registrar);
+        spray::register(registrar);
         registrar.register_density_function_type("rivers", valleys::RiverType);
         let stream = streambed::Stream::new(registrar);
         registrar.register_feature_type("stream", vec![], stream);
@@ -121,6 +129,32 @@ impl Hooks for Hydroflow {
         let on = host.setting_bool("sea_waves").unwrap_or(true);
         let level = host.client_session().client_level().filter(|level| on && overworld(host, *level));
         blow(true, level.and_then(|level| level.weather(host)));
+        let [splashes, sounds] = ["splashes", "waterfall_sounds"].map(|key| host.setting_bool(key).unwrap_or(true));
+        spray::tick(host, splashes, sounds);
+    }
+
+    fn register_particle_providers(&self, _: &RegistrationContext, event: &mut RegisterParticleProvidersEvent<'_>) {
+        spray::providers(event.providers);
+    }
+
+    fn register_particle_groups(&self, _: &RegistrationContext, event: &mut RegisterParticleGroupsEvent<'_>) {
+        spray::groups(event.groups);
+    }
+
+    fn client_particle_added(&self, _: &dyn LoopContext, event: &mut ClientParticleAddedEvent<'_>) -> Flow {
+        spray::replace(event)
+    }
+
+    fn standalone_models(&self, _: &RegistrationContext, event: &mut StandaloneModelsEvent<'_>) {
+        spray::declare(event);
+    }
+
+    fn model_baking_completed(&self, host: &mut dyn ClientHost, _: &mut ModelBakingCompletedEvent) {
+        spray::load(host);
+    }
+
+    fn submit_custom_geometry(&self, _: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) {
+        spray::draw(event);
     }
 
     fn level_tick_post(&self, host: HostSide<'_>, event: &mut LevelTickPostEvent) {
@@ -173,7 +207,8 @@ impl Hooks for Hydroflow {
 
     fn render_non_living_post(&self, _: &dyn ClientHost, _: &mut RenderNonLivingPostEvent<'_>) {}
 
-    fn client_player_logging_out(&self, _: &mut dyn ClientHost, _: &mut ClientPlayerLoggingOutEvent) {
+    fn client_player_logging_out(&self, host: &mut dyn ClientHost, _: &mut ClientPlayerLoggingOutEvent) {
+        spray::forget(host);
         *sea::side(true) = Side::default();
         rivers::guests::forget();
     }

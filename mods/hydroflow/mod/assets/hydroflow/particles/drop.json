@@ -1,0 +1,15 @@
+{
+  "textures": [
+    "hydroflow:drop_0",
+    "hydroflow:drop_1",
+    "hydroflow:drop_2",
+    "hydroflow:drop_3"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 40,
+    "size": [
+      0.25,
+      0.25
+    ]
+  }
+}

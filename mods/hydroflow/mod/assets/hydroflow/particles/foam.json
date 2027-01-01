@@ -1,0 +1,17 @@
+{
+  "textures": [
+    "hydroflow:foam_0",
+    "hydroflow:foam_1",
+    "hydroflow:foam_2",
+    "hydroflow:foam_3",
+    "hydroflow:foam_4",
+    "hydroflow:foam_5"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 20,
+    "size": [
+      0.2,
+      0.3
+    ]
+  }
+}

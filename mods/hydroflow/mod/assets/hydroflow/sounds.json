@@ -1,0 +1,10 @@
+{
+  "waterfall.bright": {
+    "subtitle": "subtitles.hydroflow.waterfall",
+    "sounds": ["hydroflow:waterfall/bright"]
+  },
+  "waterfall.deep": {
+    "subtitle": "subtitles.hydroflow.waterfall",
+    "sounds": ["hydroflow:waterfall/deep"]
+  }
+}

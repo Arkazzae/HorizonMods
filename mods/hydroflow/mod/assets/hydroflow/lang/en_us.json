@@ -2,5 +2,10 @@
   "setting.hydroflow.sea_waves": "Sea Waves",
   "setting.hydroflow.sea_waves.tip": "Waves follow the weather and carry boats. They need the Skyreach shaders to be seen.",
   "setting.hydroflow.rivers": "Rivers in New Worlds",
-  "setting.hydroflow.rivers.tip": "Worlds you create get rivers that flow down to the sea. Worlds that exist stay as they are."
+  "setting.hydroflow.rivers.tip": "Worlds you create get rivers that flow down to the sea. Worlds that exist stay as they are.",
+  "setting.hydroflow.splashes": "Splashes and Foam",
+  "setting.hydroflow.splashes.tip": "Foam and mist below waterfalls, and water that splashes around everything that falls into it.",
+  "setting.hydroflow.waterfall_sounds": "Waterfall Sounds",
+  "setting.hydroflow.waterfall_sounds.tip": "Waterfalls are heard from afar, the big ones as a deep roar.",
+  "subtitles.hydroflow.waterfall": "Waterfall roars"
 }

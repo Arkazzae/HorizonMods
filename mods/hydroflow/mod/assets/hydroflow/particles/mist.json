@@ -1,0 +1,13 @@
+{
+  "textures": [
+    "hydroflow:mist_0",
+    "hydroflow:mist_1"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 60,
+    "size": [
+      0.5,
+      0.8
+    ]
+  }
+}
