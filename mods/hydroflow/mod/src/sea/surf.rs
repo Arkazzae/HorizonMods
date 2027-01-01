@@ -1,6 +1,6 @@
 //! When a wave breaks on the shore. `surf.wgsl` in Skyreach draws the same ones from the same numbers, so spray and sound
 //! belong to the crest that everybody sees.
-use super::coast::{MARK, SECOND};
+use super::coast::read;
 use super::waves::State;
 
 /// Waves in a day of the game and seconds between two of them.
@@ -28,11 +28,7 @@ fn ease(from: f32, to: f32, x: f32) -> f32 {
 
 /// The last wave that passed the middle of a column, `word` being what `Chart` says of it.
 pub fn breaker(word: u32, x: i32, z: i32, ticks: f64, State(state): State) -> Option<Breaker> {
-    if word < MARK {
-        return None;
-    }
-    let byte = |shift: u32| (word >> shift & 255) as f32;
-    let (time, depth, open) = (byte(0) / SECOND, byte(8) / 10., byte(16) / 255.);
+    let (time, depth, open) = read(word)?;
     let (x, z) = (f64::from(x) + 0.5, f64::from(z) + 0.5);
     let ahead = 0.16 * (0.047 * x + 0.031 * z).sin() + 0.13 * (-0.036 * x + 0.059 * z + 1.7).sin();
     let turns = DAY * (ticks / 24000.).rem_euclid(1.) + f64::from(time) / GAP - 0.004 * (0.8944272 * x + 0.4472136 * z) + ahead;
@@ -50,11 +46,8 @@ pub fn breaker(word: u32, x: i32, z: i32, ticks: f64, State(state): State) -> Op
 
 #[cfg(test)]
 mod tests {
+    use super::super::coast::pack as word;
     use super::*;
-
-    fn word(time: f32, depth: f32, open: f32) -> u32 {
-        MARK | ((open * 255.) as u32) << 16 | ((depth * 10.) as u32) << 8 | (time * SECOND) as u32
-    }
 
     fn day(word: u32, state: f32) -> Vec<Breaker> {
         (0..24000).filter_map(|t| breaker(word, 40, -7, f64::from(t), State(state))).collect()
@@ -62,10 +55,10 @@ mod tests {
 
     #[test]
     fn a_wave_comes_every_eight_seconds_and_reaches_the_land_last() {
-        let near = day(word(0.5, 1., 1.), 1.);
+        let near = day(word(0.5, 1, 1.), 1.);
         assert_eq!(near.iter().filter(|wave| wave.after < 0.05).count(), 150);
         // What passes a second further out arrives here a second later.
-        let (out, land) = (word(2., 3., 1.), word(1., 1.5, 1.));
+        let (out, land) = (word(2., 3, 1.), word(1., 2, 1.));
         for t in (0..24000).step_by(77) {
             let [a, b] = [(out, t), (land, t + 20)].map(|(word, t)| breaker(word, 40, -7, f64::from(t), State(1.)).unwrap().after);
             assert!((a - b).abs() < 0.01 || (a - b).abs() > 7.9, "{a} {b}");
@@ -75,12 +68,12 @@ mod tests {
     #[test]
     fn a_storm_breaks_everywhere_and_a_calm_sea_in_places() {
         let share = |state| {
-            let waves = day(word(0.3, 1., 1.), state);
+            let waves = day(word(0.3, 1, 1.), state);
             waves.iter().filter(|wave| wave.broken > 0.5).count() as f32 / waves.len() as f32
         };
         assert!((0.2..0.8).contains(&share(0.)), "{}", share(0.));
         assert!(share(1.) > 0.98, "{}", share(1.));
-        assert!(day(word(3., 9., 1.), 0.).iter().all(|wave| wave.broken == 0.), "deep water");
+        assert!(day(word(3., 9, 1.), 0.).iter().all(|wave| wave.broken == 0.), "deep water");
         assert!(breaker(0x3e00_1122, 0, 0, 5., State(1.)).is_none(), "a river is no coast");
     }
 

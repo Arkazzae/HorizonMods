@@ -15,7 +15,7 @@ struct Surf { slope: vec2<f32>, foam: f32 }
 fn surf_column(cell: vec2<i32>) -> vec4<f32> {
     let word = river_word(cell);
     if (word >> 24u) != 255u { return vec4<f32>(0.0); }
-    return vec4<f32>(f32(word & 255u) / 14.0, f32((word >> 8u) & 255u) / 10.0, f32((word >> 16u) & 255u) / 255.0, 1.0);
+    return vec4<f32>(f32(word & 4095u) / 200.0, f32((word >> 12u) & 31u), f32((word >> 17u) & 127u) / 127.0, 1.0);
 }
 
 fn surf(p: vec2<f32>, away: f32) -> Surf {
@@ -59,15 +59,17 @@ fn surf(p: vec2<f32>, away: f32) -> Surf {
     // Seconds since the crest went by, or until it comes.
     let after = passed * SURF_GAP;
     let before = (1.0 - passed) * SURF_GAP;
-    // The face is steep and the back long, more so the shallower it is.
-    let back = exp(-after * 2.4);
-    let face = exp(-before * mix(5.0, 9.0, breaks));
-    let lean = high * clear * smoothstep(0.02, 0.2, open) * (2.4 * back - 5.0 * face);
+    // Over deep water it is a round swell. Where it breaks the face is steep, the back long and the crest an edge, which
+    // has to be hidden under foam.
+    let crest = select(after, -before, before < after);
+    let swell = 4.0 * crest * exp(-1.2 * crest * crest);
+    let sharp = 2.4 * exp(-after * 2.4) - 5.0 * exp(-before * 9.0);
+    let lean = high * clear * smoothstep(0.02, 0.2, open) * mix(swell, sharp, broken);
     // Time shrinks toward the land, so the surface falls that way in front of the crest.
     let slope = -steeper * lean * 0.55;
 
     // Fresh foam covers all, then it tears into nets and patches, which last longest in the wash at the edge.
-    let lasts = mix(mix(1.0, 2.1, state), 3.4, 1.0 - smoothstep(0.2, 0.9, time));
+    let lasts = mix(mix(1.0, 3.0, state), 3.4 + 2.0 * state, 1.0 - smoothstep(0.2, 0.9, time));
     let left = exp(-after / lasts) * smoothstep(0.0, 0.16, before);
     let drift = toward * (0.35 * (after - 2.0));
     let small = textureSampleLevel(noise, noise_sampler, (p + drift) / 27.0, 0.0).rgb;

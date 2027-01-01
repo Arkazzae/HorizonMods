@@ -8,7 +8,7 @@ mod waves;
 
 pub use chart::{Chart, Depths, MOST, SEEN};
 pub use charts::{At, Charts};
-pub use coast::{Coast, MARK, SECOND};
+pub use coast::Coast;
 pub use surf::{Breaker, breaker};
 pub use waves::{State, Swell, swell};
 
