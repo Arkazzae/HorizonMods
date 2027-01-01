@@ -4,8 +4,9 @@
   "setting.hydroflow.rivers": "Rzeki w nowych światach",
   "setting.hydroflow.rivers.tip": "Nowo tworzone światy dostają rzeki płynące do morza. Istniejące światy się nie zmieniają.",
   "setting.hydroflow.splashes": "Rozbryzgi i piana",
-  "setting.hydroflow.splashes.tip": "Piana i mgiełka pod wodospadami oraz woda pryskająca wokół wszystkiego, co do niej wpada.",
-  "setting.hydroflow.waterfall_sounds": "Dźwięki wodospadów",
-  "setting.hydroflow.waterfall_sounds.tip": "Wodospady słychać z daleka, a te wielkie huczą nisko.",
+  "setting.hydroflow.splashes.tip": "Piana i mgiełka pod wodospadami, bryzgi fal na brzegu oraz woda pryskająca wokół wszystkiego, co do niej wpada.",
+  "setting.hydroflow.water_sounds": "Dźwięki wody",
+  "setting.hydroflow.water_sounds.tip": "Wodospady słychać z daleka, a te wielkie huczą nisko. Fale szumią na brzegu, a w sztormie uderzają o niego z hukiem.",
+  "subtitles.hydroflow.surf": "Fala uderza o brzeg",
   "subtitles.hydroflow.waterfall": "Szum wodospadu"
 }

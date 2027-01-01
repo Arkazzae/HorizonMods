@@ -14,12 +14,12 @@ SECONDS = 9
 COUNT = RATE * SECONDS
 
 
-def noise(dice, shape):
+def noise(dice, shape, count=COUNT):
     """Noise with the loudness `shape(hertz)`. It is a sum of whole waves, so its end meets its beginning."""
-    hertz = np.fft.rfftfreq(COUNT, 1 / RATE)
+    hertz = np.fft.rfftfreq(count, 1 / RATE)
     spectrum = shape(np.maximum(hertz, 1)) * np.exp(2j * np.pi * dice.random(hertz.size))
     spectrum[0] = 0
-    wave = np.fft.irfft(spectrum, COUNT)
+    wave = np.fft.irfft(spectrum, count)
     return wave / wave.std()
 
 
@@ -58,6 +58,26 @@ def deep(dice):
     return 0.3 * roar + 0.13 * body + 0.4 * bubbles(dice, 500, 110, 420)
 
 
+def surf(dice, seconds, force):
+    """One wave on the shore: it topples, rushes up the sand and runs back hissing."""
+    count = int(RATE * seconds)
+    t = np.arange(count) / RATE
+    rise = 0.28 - 0.14 * force
+    fall = lambda start, up, down: np.where(t < start, 0, 1 - np.exp(-np.maximum(t - start, 0) / up)) * np.exp(-np.maximum(t - start, 0) / down)
+    wave = 0.30 * noise(dice, band(500, 3800, -0.4), count) * fall(0, rise, 0.9)
+    wave += 0.16 * noise(dice, band(1800, 8500, -0.3), count) * np.exp(-((t - 1.9) / 0.95) ** 2) * (1 + 0.3 * np.sin(23 * t + 3 * np.sin(5 * t)))
+    wave += force * 0.75 * noise(dice, band(55, 380, -0.6), count) * fall(0.02, 0.05, 0.55)
+    ring = np.zeros(count)
+    for _ in range(int(500 + 500 * force)):
+        pitch = 420 * 7 ** dice.random()
+        fade = pitch * 0.06 * (0.7 + 0.8 * dice.random())
+        at = int(RATE * min(0.1 + dice.exponential(1.1), seconds - 0.5))
+        s = np.arange(min(int(6 / fade * RATE), count - at)) / RATE
+        ring[at:at + s.size] += np.sin(2 * np.pi * pitch * (s + 0.6 * s * s)) * np.exp(-fade * s) * np.minimum(s * 900, 1) * dice.random() ** 2 * np.exp(-at / RATE)
+    wave += 0.22 * ring
+    return wave * np.minimum(1, (seconds - t) / 0.8) * np.minimum(1, t / 0.02)
+
+
 def write(name, wave):
     wave = np.tanh(wave / np.abs(wave).max() * 1.6) * 0.8
     path = OUT / f"{name}.ogg"
@@ -70,3 +90,6 @@ def write(name, wave):
 
 for i, make in enumerate([bright, deep]):
     write(f"waterfall/{make.__name__}", make(np.random.default_rng(40 + i)))
+for i in range(3):
+    write(f"surf/wash_{i + 1}", surf(np.random.default_rng(50 + i), 4.5, 0.12) * 0.8)
+    write(f"surf/crash_{i + 1}", surf(np.random.default_rng(60 + i), 5, 1))

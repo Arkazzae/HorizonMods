@@ -6,5 +6,13 @@
   "waterfall.deep": {
     "subtitle": "subtitles.hydroflow.waterfall",
     "sounds": ["hydroflow:waterfall/deep"]
+  },
+  "surf.wash": {
+    "subtitle": "subtitles.hydroflow.surf",
+    "sounds": ["hydroflow:surf/wash_1", "hydroflow:surf/wash_2", "hydroflow:surf/wash_3"]
+  },
+  "surf.crash": {
+    "subtitle": "subtitles.hydroflow.surf",
+    "sounds": ["hydroflow:surf/crash_1", "hydroflow:surf/crash_2", "hydroflow:surf/crash_3"]
   }
 }

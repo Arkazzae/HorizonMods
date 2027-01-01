@@ -1,4 +1,5 @@
-//! Foam, drops and mist where water falls, the crown around whoever jumps into it, and the sound of a waterfall.
+//! Foam, drops and mist where water falls or a wave breaks on the shore, the crown around whoever jumps into it, and the
+//! sounds of all that.
 use crate::foam::entry::{Bodies, Meets, splash};
 use crate::foam::falls::{Cell, Falls, Foot, Group, SIDES};
 use crate::foam::{Dice, ease};
@@ -19,6 +20,11 @@ const MOST_FOAM: f64 = 90.;
 const MOST_SHAPES: usize = 48;
 /// Waterfalls that are heard at once, each with two loops.
 const HEARD: usize = 2;
+/// Blocks around the player in which the surf sprays, and the columns in there that are looked at in a tick.
+const SURF: f64 = 22.;
+const LOOKS: usize = 90;
+/// Blocks within which a wave is heard as it meets the shore.
+const ROAR: i32 = 28;
 /// Blocks around the player in which bodies splash.
 const NEAR: f64 = 30.;
 /// A mob that walks through deep water is a splash, one that stands in it is not. These never are.
@@ -86,6 +92,8 @@ struct Scene {
     shapes: Vec<Shape>,
     jets: Vec<Jet>,
     loops: Vec<Loop>,
+    /// Where waves were last heard on the shore, and in which tick.
+    roars: Vec<([f64; 3], u64)>,
     models: Vec<Option<ModelRef>>,
     states: [Option<BlockState>; 16],
     ticks: u64,
@@ -98,6 +106,7 @@ static SCENE: Mutex<Scene> = Mutex::new(Scene {
     shapes: Vec::new(),
     jets: Vec::new(),
     loops: Vec::new(),
+    roars: Vec::new(),
     models: Vec::new(),
     states: [None; 16],
     ticks: 0,
@@ -164,6 +173,7 @@ pub fn forget(host: &dyn ClientHost) {
     scene.bodies.clear();
     scene.shapes.clear();
     scene.jets.clear();
+    scene.roars.clear();
     scene.states = [None; 16];
     for one in scene.loops.drain(..) {
         one.sound.stop(host);
@@ -422,6 +432,84 @@ impl Scene {
         }
     }
 
+    /// Spray from the crests that run up a shore close by.
+    fn surf(&mut self, eyes: &Eyes, me: [f64; 3], births: &mut Vec<Birth>) {
+        if !eyes.sea || (me[1] - sea::REST).abs() > SURF {
+            return;
+        }
+        let plain = if ROUNDED.load(Ordering::Relaxed) { 0.35 } else { 1. };
+        let side = sea::side(true);
+        let mut tint = None;
+        for _ in 0..LOOKS {
+            let (sin, cos) = (self.dice.roll() * std::f64::consts::TAU).sin_cos();
+            let away = SURF * self.dice.roll().sqrt();
+            let (x, z) = ((me[0] + cos * away).floor() as i32, (me[2] + sin * away).floor() as i32);
+            let Some(wave) = side.breaker(x, z, eyes.now as f64).filter(|wave| wave.after < 0.3 && wave.broken > 0.1) else {
+                continue;
+            };
+            let [a, b] = side.ashore(x, z);
+            let (high, broken) = (f64::from(wave.high), f64::from(wave.broken));
+            let y = sea::REST + side.wave(x.into(), z.into(), eyes.now as f64).unwrap_or(0.) + 0.05;
+            let tint = *tint.get_or_insert_with(|| eyes.tint([x.into(), y, z.into()]));
+            // It jumps up where it meets the land, and only topples forward on its way there.
+            let hits = 1. - ease(0.1, 0.45, wave.time.into());
+            for _ in 0..self.dice.count(broken * high * (1.5 + 5. * hits) * thin(away)) {
+                let up = (0.1 + 0.16 * hits) * (0.5 + 0.6 * high) * self.dice.between(0.6, 1.3);
+                let (on, aside) = (self.dice.between(0.03, 0.12) * (1. - 0.5 * hits), self.dice.between(-0.03, 0.03));
+                births.push(Birth {
+                    kind: DROP,
+                    at: [f64::from(x) + self.dice.roll(), y + 0.1, f64::from(z) + self.dice.roll()],
+                    speed: [a * on - b * aside, up, b * on + a * aside],
+                    data: [y as f32, 0.25, packed(tint), 0.],
+                });
+            }
+            for _ in 0..self.dice.count(broken * (0.5 + high) * 1.6 * plain * thin(away)) {
+                let on = self.dice.between(0.02, 0.08);
+                births.push(Birth {
+                    kind: FOAM,
+                    at: [f64::from(x) + self.dice.roll(), y + 0.05, f64::from(z) + self.dice.roll()],
+                    speed: [a * on, self.dice.between(0., 0.05 + 0.07 * hits * high), b * on],
+                    data: [y as f32, self.dice.between(0.08, 0.17) as f32, packed(0xff_ffff), 1.],
+                });
+            }
+        }
+    }
+
+    /// A wave is heard once, where it first meets the shore near the player.
+    fn roar(&mut self, eyes: &Eyes, me: [f64; 3]) {
+        self.roars.retain(|(_, then)| self.ticks - then < 90);
+        if !eyes.sea {
+            return;
+        }
+        let [x, z] = [me[0], me[2]].map(|v| v.floor() as i32);
+        let mut best: Option<(f64, [f64; 3], f64)> = None;
+        {
+            let side = sea::side(true);
+            for (dx, dz) in (-ROAR..=ROAR).step_by(2).flat_map(|dx| (-ROAR..=ROAR).step_by(2).map(move |dz| (dx, dz))) {
+                let Some(wave) = side.breaker(x + dx, z + dz, eyes.now as f64) else { continue };
+                if wave.time > 0.45 || wave.after > 0.3 || wave.broken < 0.25 {
+                    continue;
+                }
+                let at = [f64::from(x + dx) + 0.5, sea::REST, f64::from(z + dz) + 0.5];
+                let loud = f64::from(wave.high * wave.broken);
+                let worth = (0.2 + loud) / (5. + far(at, me));
+                if best.is_none_or(|(most, ..)| worth > most) {
+                    best = Some((worth, at, loud));
+                }
+            }
+        }
+        let Some((_, at, loud)) = best else { return };
+        if self.roars.len() >= 4 || self.roars.iter().any(|(there, _)| far(*there, at) < 14.) {
+            return;
+        }
+        self.roars.push((at, self.ticks));
+        let event = if loud > 0.62 { "hydroflow:surf.crash" } else { "hydroflow:surf.wash" };
+        let volume = if loud > 0.62 { 0.5 + 0.9 * loud } else { 0.25 + 0.7 * loud };
+        let pitch = self.dice.between(0.9, 1.1) as f32;
+        let sound = SoundPlay::at(event, SoundSource::Ambient, at).with_volume(volume as f32).with_pitch(pitch);
+        eyes.host.play_local_sound(&sound, 0);
+    }
+
     /// Two loops for each of the nearest falls: a bright one that every fall has, and a deep one that grows with it.
     fn listen(&mut self, host: &dyn ClientHost, ear: [f64; 3], on: bool) {
         let mut groups: Vec<Group> = if on { self.falls.groups() } else { vec![] };
@@ -500,6 +588,10 @@ pub fn tick(host: &mut dyn ClientHost, splashes: bool, sounds: bool) {
         }
         if splashes {
             scene.show(&eyes, at, &mut births);
+            scene.surf(&eyes, at, &mut births);
+        }
+        if sounds && scene.ticks % 4 == 0 {
+            scene.roar(&eyes, at);
         }
     } else {
         scene.falls.clear();

@@ -73,8 +73,8 @@ fn settings() -> Vec<SettingSpec> {
     vec![
         SettingSpec::toggle("sea_waves", "setting.hydroflow.sea_waves", true).tooltip("setting.hydroflow.sea_waves.tip"),
         SettingSpec::toggle("splashes", "setting.hydroflow.splashes", true).tooltip("setting.hydroflow.splashes.tip"),
-        SettingSpec::toggle("waterfall_sounds", "setting.hydroflow.waterfall_sounds", true)
-            .tooltip("setting.hydroflow.waterfall_sounds.tip"),
+        SettingSpec::toggle("water_sounds", "setting.hydroflow.water_sounds", true)
+            .tooltip("setting.hydroflow.water_sounds.tip"),
         SettingSpec::toggle("rivers", "setting.hydroflow.rivers", true).tooltip("setting.hydroflow.rivers.tip"),
     ]
 }
@@ -129,7 +129,7 @@ impl Hooks for Hydroflow {
         let on = host.setting_bool("sea_waves").unwrap_or(true);
         let level = host.client_session().client_level().filter(|level| on && overworld(host, *level));
         blow(true, level.and_then(|level| level.weather(host)));
-        let [splashes, sounds] = ["splashes", "waterfall_sounds"].map(|key| host.setting_bool(key).unwrap_or(true));
+        let [splashes, sounds] = ["splashes", "water_sounds"].map(|key| host.setting_bool(key).unwrap_or(true));
         spray::tick(host, splashes, sounds);
     }
 

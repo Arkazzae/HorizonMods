@@ -4,8 +4,9 @@
   "setting.hydroflow.rivers": "Rivers in New Worlds",
   "setting.hydroflow.rivers.tip": "Worlds you create get rivers that flow down to the sea. Worlds that exist stay as they are.",
   "setting.hydroflow.splashes": "Splashes and Foam",
-  "setting.hydroflow.splashes.tip": "Foam and mist below waterfalls, and water that splashes around everything that falls into it.",
-  "setting.hydroflow.waterfall_sounds": "Waterfall Sounds",
-  "setting.hydroflow.waterfall_sounds.tip": "Waterfalls are heard from afar, the big ones as a deep roar.",
+  "setting.hydroflow.splashes.tip": "Foam and mist below waterfalls, spray where waves break on the shore, and water that splashes around everything that falls into it.",
+  "setting.hydroflow.water_sounds": "Water Sounds",
+  "setting.hydroflow.water_sounds.tip": "Waterfalls are heard from afar, the big ones as a deep roar. Waves wash up the shore, and in a storm they crash on it.",
+  "subtitles.hydroflow.surf": "Wave breaks",
   "subtitles.hydroflow.waterfall": "Waterfall roars"
 }
