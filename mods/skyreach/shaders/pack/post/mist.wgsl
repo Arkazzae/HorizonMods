@@ -380,7 +380,11 @@ fn post(input: PostInput) -> vec4<f32> {
     }
     light += lamp_air(direction, select(400.0, length(view_position(input.uv, depth)), depth > 0.0), wind, dither);
     let share = low.w * (1.0 - exp(-thickness));
-    var seen = vec4<f32>(low.rgb * share + light, 1.0 - share);
+    // In a blizzard this is snow in the same light as the rest of the white air. Only rays that go down meet it, so in a tone
+    // of its own it would end in a line at the horizon.
+    var air = low.rgb;
+    if climate[C_WEATHER].y > 0.0 { air = mix(air, sky_gradient(direction), climate[C_WEATHER].y); }
+    var seen = vec4<f32>(air * share + light, 1.0 - share);
 
     if experimental_water && frame.eye_in == 0u && lamp_seen[FALL_BOUNDS] != 0u {
         let spray = fall_spray(direction, far, screen_noise(input.pixel));

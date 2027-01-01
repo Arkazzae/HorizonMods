@@ -428,6 +428,10 @@ with `magick frame.png -level 15%,65% out.png`. Ridges must not show as
 pale shapes against the clouds or as bright lines, neither while the storm
 builds nor when a gust comes or goes. Snowfall without thunder keeps its look.
 
+With distant terrain off, stand on a cliff or fly at about y 100 in the same
+storm and look along the horizon, pitch 8°, with the contrast raised as above.
+The white must go over from the sky to the land without a line, also in a gust.
+
 In clear weather compare `-181 103 -229 -14 -18` at 5500 with
 `-181 110 -229 90 -17` at 11200. Check for rounded cloud tops, shaded
 undersides and bright edges toward the sun. Start a snowfall and tilt

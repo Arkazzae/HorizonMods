@@ -61,7 +61,7 @@ const SKYREACH_TERRAIN_MIST: u64 = 0x93c16fe2509c522e;
 const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
 const SKYREACH_OPTIONAL_SPRAY: u64 = 0x724c9e06d987b958;
 const SKYREACH_SEA_MIST: u64 = 0xa72002f1eff29db8;
-const SKYREACH_ROOM_MIST: u64 = 0xe47b8a379fc45792;
+const SKYREACH_ROOM_MIST: u64 = 0x203d7f6061eb2a19;
 // Clouds in front of the land come through the taps of the mist.
 const SKYREACH_VEILED_AIR: u64 = 0x3a81b326f53d9a4b;
 
