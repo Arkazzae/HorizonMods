@@ -270,6 +270,19 @@ fn fall_spray(direction: vec3<f32>, far: f32, grain: f32) -> vec4<f32> {
     return vec4<f32>(color * alpha + body * visible + vec3<f32>(0.75, 0.92, 1.0) * drops * 0.92, alpha + visible);
 }
 
+// Sunlight spreads behind the edge that cut it, and behind the last pane of a window. The air right before the camera fills
+// the whole picture with the light of one point: with sharp edges that picture would change its colour and brightness at
+// once as the camera passes from one pane to the next, fifty blocks away from the window.
+const SPREAD: vec3<f32> = vec3<f32>(0.07, 6.0, 4.0); // blocks a block, where it begins, the most
+// Water scatters it far more. Without this every block of a reef hangs a dark column with straight edges below it.
+const SPREAD_IN_SEA: vec3<f32> = vec3<f32>(0.45, 0.0, 3.0);
+
+// How many blocks it is along the light to what stands in it there, glass or not. The map with the glass starts as a copy of
+// the other one.
+fn blocks_to_edge(p: vec3<f32>, blocks: f32) -> f32 {
+    return (p.z - textureLoad(shadow_map_translucent, shadow_texel(p), 0)) * blocks;
+}
+
 fn post(input: PostInput) -> vec4<f32> {
     let depth = input.depth;
     let direction = horizon_view_direction(input.uv);
@@ -318,6 +331,7 @@ fn post(input: PostInput) -> vec4<f32> {
     // The sun is a disc, and moist air blurs its beams further. With a sharp rim the shade of a tower ends in a straight line
     // across the sky when the eye looks along it. Beams from a window nearby stay narrow.
     let softness = select(0.05, 0.0, in_sea);
+    let spreading = select(SPREAD, SPREAD_IN_SEA, in_sea);
     let dither = moving_noise(input.pixel);
     var thickness = 0.0;
     var light = vec3<f32>(0.0);
@@ -339,8 +353,20 @@ fn post(input: PostInput) -> vec4<f32> {
             thickness += 0.07 * height * height * drifting(p, wind) * length_here;
         }
         if sunlit {
-            let blur = (fract(dither * vec3<f32>(57.0, 131.0, 93.0) + f32(i) * vec3<f32>(0.755, 0.570, 0.430)) - 0.5) * softness * t;
-            let s = shadow_position(direction * t + blur);
+            let dice = fract(dither * vec3<f32>(57.0, 131.0, 93.0) + f32(i) * vec3<f32>(0.755, 0.570, 0.430)) - 0.5;
+            var at = direction * t + dice * softness * t;
+            var s = shadow_position(at);
+            var spread = (blocks_to_edge(s, blocks) - spreading.y) * spreading.x;
+            if spread < spreading.z {
+                // The light beside the edge is softer as well.
+                let beside = blocks_to_edge(shadow_position(at + dice.yzx * spreading.z), blocks);
+                spread = max(spread, (beside - spreading.y) * spreading.x);
+            }
+            spread = min(spread, spreading.z);
+            if spread > 0.1 {
+                at += dice.zxy * spread;
+                s = shadow_position(at);
+            }
             if all(s.xy > vec2<f32>(0.0)) && all(s.xy < vec2<f32>(1.0)) {
                 let lit = textureSampleCompareLevel(shadow_map, shadow_sampler, s.xy, s.z);
                 if in_sea {
@@ -361,7 +387,7 @@ fn post(input: PostInput) -> vec4<f32> {
                     var color = abs(pane.rgb);
                     if stacks && pane.w > 0.0 {
                         let sunward = frame.light_direction;
-                        color *= other_sheets(direction * t, sunward, light_side(sunward), pane.w, dither);
+                        color *= other_sheets(at, sunward, light_side(sunward), pane.w, dither);
                     }
                     light += sun_light * color * lit * phase * length_here * haze * exp(-t * 0.012) * cloud_shade(direction * t);
                 }
