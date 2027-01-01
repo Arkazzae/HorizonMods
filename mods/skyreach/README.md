@@ -346,8 +346,9 @@ your own Skyreach settings, so keep a copy of them.
 
 Ray tracing is a setting of the game, not of the pack. With it on, lamps
 cast real shadows. It needs a card that supports it and a restart of the game.
-Keep the distance of far terrain at 128 chunks or less with it: at 256 the
-frame rate drops while you fly.
+The distance of far terrain then costs more than any setting of the pack. At
+64 chunks every flight we measured held 60 FPS. At 128 some frames came late
+while climbing high above the land, and at 256 the frame rate dropped.
 
 With ray tracing on, Skyreach keeps 4 chunks around you for rays instead of
 the game's 8, because 8 slow the game down a lot. Lamps look the same, but
