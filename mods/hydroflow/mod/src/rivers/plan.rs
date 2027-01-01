@@ -197,6 +197,11 @@ impl Plan {
                 let way = [(to[0] - at[0]) / length, (to[1] - at[1]) / length];
                 if level - below >= FALL {
                     self.falls.push(Fall { at, way, top: level, foot: below, half });
+                    // Falling water digs a pool.
+                    let pool = (half + 1. + (level - below) as f32 * 0.16).min(6.5);
+                    let middle = [0, 1].map(|a| at[a] + way[a] * (half + pool - 0.5));
+                    let bank = below > sea || land.water(middle[0].round() as i32, middle[1].round() as i32).is_none();
+                    self.pieces.push(Piece { from: middle, to: middle, half: [pool; 2], level: below, speed: 0., bank });
                 }
                 level = below;
                 let speed = (0.55 + 5. * slope.max(0.)).min(2.5);

@@ -51,16 +51,13 @@ impl FeatureType for Stream {
                 let bed = shape.cut as i32;
                 if shape.water.is_some() {
                     for cell in cells(seed, x, z) {
-                        let pos = [x, cell.y, z];
-                        let free = context.block(pos).is_some_and(|block| context.is_air(block) || block.block() == self.water);
-                        if free {
-                            let state = match cell.water {
-                                Water::Still => still,
-                                Water::Running(level) => levels[usize::from(level)],
-                                Water::Falling => levels[8],
-                            };
-                            context.set_block(pos, state, flags);
-                        }
+                        // Leaves and litter of a neighbouring chunk may be here already. The water takes their place.
+                        let state = match cell.water {
+                            Water::Still => still,
+                            Water::Running(level) => levels[usize::from(level)],
+                            Water::Falling => levels[8],
+                        };
+                        context.set_block([x, cell.y, z], state, flags);
                     }
                 } else if shape.shore > 2.5 {
                     continue;

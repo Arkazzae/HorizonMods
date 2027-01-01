@@ -14,13 +14,16 @@ pub struct Column {
     pub shore: f32,
 }
 
-/// Distance from a place to the middle of a piece, and half the width of the water there.
-fn reach(piece: &Piece, x: f32, z: f32) -> (f32, f32) {
+/// Distance from a place to the middle of a piece, half the width of the water there, and how far past the end of the
+/// piece the place lies.
+fn reach(piece: &Piece, x: f32, z: f32) -> (f32, f32, f32) {
     let way = [piece.to[0] - piece.from[0], piece.to[1] - piece.from[1]];
     let off = [x - piece.from[0], z - piece.from[1]];
-    let t = ((off[0] * way[0] + off[1] * way[1]) / (way[0] * way[0] + way[1] * way[1]).max(1e-4)).clamp(0., 1.);
+    let length = way[0].hypot(way[1]).max(1e-2);
+    let along = (off[0] * way[0] + off[1] * way[1]) / length;
+    let t = (along / length).clamp(0., 1.);
     let gap = (off[0] - way[0] * t).hypot(off[1] - way[1] * t);
-    (gap, piece.half[0] + (piece.half[1] - piece.half[0]) * t)
+    (gap, piece.half[0] + (piece.half[1] - piece.half[0]) * t, (along - length).max(0.))
 }
 
 /// The smaller of two heights, with the corner between them rounded over `k` blocks.
@@ -58,7 +61,7 @@ impl Plan {
         let mut dam = f32::MIN;
         // All pieces shape the land together. One cut after another would leave walls between two streams.
         for piece in near.iter().map(|&i| &self.pieces[i as usize]) {
-            let (gap, half) = reach(piece, place.0, place.1);
+            let (gap, half, past) = reach(piece, place.0, place.1);
             let shore = gap - half;
             if gap >= BAND {
                 continue;
@@ -71,10 +74,12 @@ impl Plan {
             let out = (shore - 1.5).max(0.);
             cut = lower(cut, level + 1. + out * 0.45 + out * out * 0.03, 2.5);
             // On the low side of a slope a bank holds the water, and runs out gently.
+            // Past the end of a piece it drops at once, or a waterfall would stand between two walls.
+            let end = (past - half - 1.5).max(0.) * 2.5;
             dam = dam.max(match shore {
                 _ if !piece.bank => f32::MIN,
-                ..=1.5 => level,
-                ..20. => level - (shore - 1.5) * 0.8,
+                ..=1.5 => level - end,
+                ..20. => level - end - (shore - 1.5) * 0.8,
                 _ => f32::MIN,
             });
         }
