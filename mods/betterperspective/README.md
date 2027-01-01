@@ -17,7 +17,7 @@ replace its `.hmod` and rebuild native mods in the launcher first.
 
 | Pack | What it adds | Requires |
 | --- | --- | --- |
-| Handcrafted (`handcrafted.zip`) | 36 vanilla foods and drinks in either hand. Inventory icons and dropped items keep their original appearance. | No mods |
+| Handcrafted (`handcrafted.zip`) | 36 vanilla foods and drinks in either hand, the dishes of [Food & Festivities](../foodandfestivities) and the rods, tackle and fish of [Angler](../angler). Inventory icons keep their original appearance. | No mods |
 | Dynamics (`dynamics.zip`) | Hands, body motion, combat, tool use, meals and gestures. The client animates the items you already have. | Better Perspective |
 
 With both packs active, food gets smaller with each bite, bottles empty
@@ -116,11 +116,11 @@ meal. The held model stays whole in third person.
 | ![Both hands holding a bowl of borscht in the kitchen](../../docs/betterperspective-borscht.webp) | ![A player lifting a dumpling from a plate to their mouth](../../docs/betterperspective-pierogi.webp) |
 
 Dynamics covers 43 vanilla items, 51 from Food & Festivities and all
-29 edible [Angler](../angler) catches. Each catch keeps its Angler shape
-and markings through three bites. Angler owns the held models of vanilla fish.
+29 edible [Angler](../angler) catches. Each catch keeps its shape
+and markings through three bites.
 Cake stays a placed block. Drinkable potions share a blue bottle in
 first person and keep the game's tint in third person. Handcrafted supplies
-the held models for other vanilla foods and drinks. A higher-priority pack
+the held models. A higher-priority pack
 that replaces the same item definitions can override them.
 Turning off food and drink animations leaves the 3D models in hand.
 

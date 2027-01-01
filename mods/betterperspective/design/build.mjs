@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs';
 import {pack,display,heldItem,modelFor} from '../../../resourcepacks/pack.mjs';
 import {pose,duration,useStart,ease} from './motion.mjs';
 import {catches,fillet} from './fish.mjs';
+import {heldTackle} from '../../angler/design/hands.mjs';
+import {heldDishes} from '../../foodandfestivities/design/held.mjs';
 import {catalog} from '../../foodandfestivities/design/catalog.mjs';
 import {mealPose,pickup} from '../../foodandfestivities/design/meals.mjs';
 import {offset,mouth,mix} from '../../foodandfestivities/design/snacks.mjs';
@@ -127,7 +129,7 @@ const quantize=(values,scale)=>values.map(v=>{
   if(!Number.isFinite(n)||Math.abs(n)>32767)throw Error('Pose outside fixed point range '+v);
   return n;
 });
-// Angler supplies its own held fish. Potions keep the game's tint.
+// Angler has its own models of the game's fish. Potions keep the game's tint.
 function heldFood(item){
   if(!item.vanilla||item.id==='potion')return;
   const {id,style}=item;
@@ -141,6 +143,10 @@ function heldFood(item){
   const held=model(id+'_held',blocks,display(first,third));
   items.json('assets/minecraft/items/'+id+'.json',heldItem(held,'minecraft:item/'+id));
 }
+
+// What the other mods show flat. Furniture & Decor sets the dishes on this list upright on a table.
+heldTackle(items);
+items.put('assets/handcrafted/standing/dishes.txt',heldDishes(items).join('\n')+'\n');
 
 const polar=polarSampler(save,(name,data)=>items.put(assets+'textures/block/meal/'+name,data));
 for(const item of [...foods,...expedition]){

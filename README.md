@@ -211,7 +211,7 @@ ZIPs. `tools/betterperspective pack` also builds them alongside the camera mod.
 Copy the ZIPs you want from `dist/` to the client's `resourcepacks/` folder
 and enable them in **Options → Resource Packs**.
 
-- **Handcrafted** (`handcrafted.zip`) adds 3D models for held items, starting with 36 foods and drinks. It works on its own.
+- **Handcrafted** (`handcrafted.zip`) adds 3D models for held items: 36 foods and drinks of the game, the dishes of Food & Festivities and the rods and fish of Angler. It works on its own.
 - **Dynamics** (`dynamics.zip`) adds hand and body motion for tools, combat, meals and gestures. It requires [Better Perspective](mods/betterperspective#resource-packs).
 
 Enable both packs to see each bite and sip. The camera works with either pack or with both disabled.

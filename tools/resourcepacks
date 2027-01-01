@@ -2,6 +2,7 @@
 """Build the two optional client packs and check the contents of the actual ZIPs."""
 import argparse
 import json
+import re
 from pathlib import Path
 from shutil import copyfile
 from subprocess import run
@@ -23,6 +24,13 @@ def archive(name):
                 entry = ZipInfo(source.relative_to(folder).as_posix())
                 archive.writestr(entry, source.read_bytes(), compress_type=ZIP_DEFLATED)
     return path
+
+
+def models(node):
+    """The names of all the models that an item can show."""
+    if isinstance(node.get('model'), str):
+        return [node['model']]
+    return [name for key in ('on_true', 'on_false') for name in models(node[key])]
 
 
 def check(items, animations):
@@ -51,10 +59,27 @@ def check(items, animations):
         for frame in meal['frames']:
             assert len(frame) == 28 and all(-1 <= i < len(data['models']) for i in frame[:3]), meal['id']
 
+    # The food and the tackle of the other mods, and the game's own fish, are models everywhere but in a slot.
     overrides = {Path(p).stem for p in files if p.startswith('assets/minecraft/items/')}
-    assert {'apple', 'mushroom_stew', 'honey_bottle'} <= overrides
-    assert not overrides.intersection({'potion', 'cake', 'cod', 'salmon'})
-    for item in overrides:
+    shown = [p for p in files if re.match('assets/(angler|foodandfestivities)/items/', p)]
+    fish = {'cod', 'cooked_cod', 'salmon', 'cooked_salmon', 'tropical_fish', 'pufferfish'}
+    assert {'apple', 'mushroom_stew', 'honey_bottle', 'fishing_rod'} | fish <= overrides
+    assert not overrides.intersection({'potion', 'cake'})
+    shown += [f'assets/minecraft/items/{item}.json' for item in fish | {'fishing_rod'}]
+    for path in shown:
+        select = json.loads(items.read(path))['model']
+        ns, item = path.split('/')[1], Path(path).stem
+        assert select['property'] == 'minecraft:display_context', path
+        assert select['cases'][0] == {'when': 'gui', 'model': {'type': 'minecraft:model', 'model': f'{ns}:item/{item}'}}, path
+        for name in models(select['fallback']):
+            owner, model = name.split(':')
+            assert f'assets/{owner}/models/{model}.json' in files, (path, name)
+    dishes = items.read('assets/handcrafted/standing/dishes.txt').decode().split()
+    assert len(set(dishes)) == len(dishes) > 0
+    for dish in dishes:
+        assert 'assets/{}/items/{}.json'.format(*dish.split(':')) in files, dish
+
+    for item in overrides - fish - {'fishing_rod'}:
         select = json.loads(items.read(f'assets/minecraft/items/{item}.json'))['model']
         assert select['property'] == 'minecraft:display_context'
         assert select['fallback']['model'] == 'minecraft:item/' + item
@@ -66,20 +91,20 @@ def check(items, animations):
     layers = [box['faces']['north']['texture'] for box in bottle['elements']]
     assert layers.index('#pane') > max(i for i, layer in enumerate(layers) if layer != '#pane')
     for path in files:
-        if not path.startswith(assets + 'models/'):
+        if not re.match('assets/[a-z]+/models/', path):
             continue
         model = json.loads(items.read(path))
         for value in model['textures'].values():
             if value.startswith('#'):
                 assert value[1:] in model['textures'], path
-            else:
+            elif not value.startswith('minecraft:'):
                 ns, texture = value.split(':')
                 assert f'assets/{ns}/textures/{texture}.png' in files, (path, value)
         for box in model['elements']:
             for face in box['faces'].values():
                 assert face['texture'][1:] in model['textures'], path
                 assert all(0 <= n <= 16 for n in face['uv']), (path, face)
-    print(f"Checked {len(overrides)} held items, {len(data['meals'])} meal tracks and {len(clips)} actions.")
+    print(f"Checked {len(overrides) + len(shown) - 7} items, {len(data['meals'])} meal tracks and {len(clips)} actions.")
 
 
 parser = argparse.ArgumentParser(description=__doc__)
