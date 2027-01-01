@@ -5,6 +5,7 @@
 # ///
 """Exercise Skyreach's lighting functions on the GPU with synthetic block and light samples."""
 import re
+import struct
 from array import array
 from pathlib import Path
 
@@ -267,54 +268,95 @@ def check_relief():
 const SEA_LEVEL = 63.0;
 struct Frame { dimension: i32, camera_position: vec3f }
 var<private> frame: Frame;
-var<private> grain: f32;
-fn moving_noise(pixel: vec2f) -> f32 { return grain; }
 @group(0) @binding(0) var<storage, read> far_relief: array<u32>;
 @group(0) @binding(1) var<storage, read_write> samples: array<vec4f>;
 """ + source("pack/relief") + """
 @compute @workgroup_size(1)
 fn main(@builtin(global_invocation_id) id: vec3u) {
     frame.camera_position = vec3f(-32.0*f32(id.x), 64.0+64.0*f32(id.x), -128);
-    let p = vec3f(0,64,0) - frame.camera_position;
+    let eye = frame.camera_position;
+    let p = vec3f(0,64,0) - eye;
     let east = normalize(vec3f(1,0.12,0));
     let west = normalize(vec3f(-1,0.12,0));
     let up = vec3f(0,1,0);
-    samples[id.x] = vec4f(terrain_sun(p, east), terrain_sun(p, west),
-        terrain_sky(p+vec3f(5,0,0), up), terrain_sun(p+vec3f(-600,0,0), east));
+    samples[id.x] = vec4f(terrain_sun(p, east, 0.0), terrain_sun(p, west, 0.0),
+        terrain_sky(p+vec3f(5,0,0), up), terrain_sun(p+vec3f(-2200,0,0), east, 0.0));
     let local = vec4f(frame.camera_position.y - 1.5, 6, 0.5, 0.1);
     samples[2u + id.x] = vec4f(mist_layer(p, local, 1.0).x,
         mist_layer(p+vec3f(9,0,0), local, 1.0).x,
         mist_layer(p+vec3f(-600,0,0), local, 1.0).x,
         mist_layer(p, local, 0.0).x);
-    // A tower ten blocks wide stands further north. Walk away from it
-    // with every start of the first step. No gap may let the sun through.
+    // A tower ten blocks wide stands further north. Walk away from its wall. No gap may let the sun through.
     var lit = 0.0;
     for (var i = 0u; i < 800u; i++) {
-        grain = f32(i % 8u) / 8.0;
-        lit = max(lit, terrain_sun(vec3f(47.0 - f32(i / 8u), 64, -67) - frame.camera_position, east));
+        lit = max(lit, terrain_sun(vec3f(47.9 - f32(i) * 0.25, 64, -67) - eye, east, 0.0));
     }
-    samples[4u + id.x] = vec4f(lit);
+    // Its wall and roof stay in the light, and so does the ground beside it and far behind it.
+    // The wall stands inside its cell, as most of them do.
+    let wall = min(terrain_sun(vec3f(56.6, 90, -67) - eye, east, 0.0), terrain_sun(vec3f(53, 124, -67) - eye, east, 0.0));
+    let beside = min(terrain_sun(vec3f(0, 64, -55) - eye, east, 0.0), terrain_sun(vec3f(-500, 64, -67) - eye, east, 0.0));
+    // The shadow map covers what is near, and a little later in the morning the shade is shorter by just as much.
+    let covered = terrain_sun(vec3f(0, 64, -67) - eye, east, 400.0);
+    samples[4u + id.x] = vec4f(lit, wall, beside, covered);
+    let later = normalize(vec3f(1,0.15,0));
+    samples[6u + id.x] = vec4f(terrain_sun(vec3f(-320, 64, -67) - eye, later, 0.0), terrain_sun(vec3f(-320, 64, -67) - eye, east, 0.0),
+        terrain_sun(vec3f(-900, 64, 800) - eye, east, 0.0), terrain_sun(vec3f(-900, 64, 800) - eye, west, 0.0));
 }
 """
-    cells = array("i", [-512, -512, 512, 1]) + array("i", [32769 + 64]) * (512 * 512)
+    side, grid = 512, 4 + 512 * 512
+    slope = struct.unpack("I", struct.pack("f", 0.12))[0]
+    fine = array("I", [2**32 - 512, 2**32 - 512, side, slope]) + array("I", [32769 + 64]) * (side * side)
     for z in range(236, 276):
         for x in range(260, 263):
-            cells[4 + z * 512 + x] += 9
+            fine[4 + z * side + x] += 9
     for z in range(220, 225):
         for x in range(280, 285):
-            cells[4 + z * 512 + x] += 60
+            fine[4 + z * side + x] += 60
+    # Further out a mountain stands on a plain that only the wide grid holds.
+    wide = array("I", [2**32 - 2048, 2**32 - 2048, side, slope]) + array("I", [32769 + 64]) * (side * side)
+    for z in range(340, 370):
+        for x in range(170, 180):
+            wide[4 + z * side + x] += 150
+
+    def shade(words, cell):
+        """What the mod notes for light from the east (src/relief.rs)."""
+        out = array("I", [0]) * (side * side)
+        for z in range(side):
+            high, run = -2000.0, 0
+            for x in reversed(range(side)):
+                at = z * side + x
+                low = high - 0.12 * cell
+                out[at] = int((low + 1024) * 16) | (run + cell) << 16 if low > -1024 else 0
+                top = words[4 + at] - 32769
+                if top > high:
+                    high, run = top, 0
+                high -= 0.12 * cell
+                run += cell
+        return out
+
+    shades = shade(fine, 2) + shade(wide, 8)
+    assert len(fine) == len(wide) == grid
+
     def run():
-        return compute_with_buffers({0: cells}, {1: (6, 4, "f")}, code, n=2)[1].tolist()
-    before, after, ground, flight, *tower = run()
-    assert max(map(max, tower)) < 0.5, "the shadow of a tower broke into pieces"
+        return compute_with_buffers({0: fine + wide + shades}, {1: (8, 4, "f")}, code, n=2)[1].tolist()
+    before, after, ground, flight, tower, tower_after, far, far_after = run()
+    lit, wall, beside, covered = tower
+    assert lit < 0.25, "the shadow of a tower starts away from its wall or breaks into pieces"
+    assert wall == 1 and beside > 0.99, "a tower shades its own wall or the ground beside it"
+    assert covered == 1, "the height field shades what the shadow map covers"
+    later, earlier, valley, sunny = far
+    assert later > earlier + 0.1, "the shade did not follow the sun"
+    assert valley < 0.25 and sunny == 1, "a distant mountain casts no shade"
+    assert all(abs(a - b) < 0.001 for a, b in zip(tower + far, tower_after + far_after)), "shade moved with the camera"
     assert ground[:3] == flight[:3] == [64, 73, 69], "sunlit mist moved with the camera"
     assert [ground[3], flight[3]] == [62.5, 126.5], "local weather lost its original height"
-    cells[4 + 256 * 512 + 256] = 0
-    assert run()[2][:3] == [69, 73, 69], "missing tile supplied a mist height"
-    assert before == after, "a fixed point changed shade with the camera"
     east, west, sky, missing = before
+    assert max(abs(a - b) for a, b in zip(before, after)) < 0.001, "a fixed point changed shade with the camera"
     assert east < 0.4 and west == missing == 1 and 0.5 < sky < 1
-    cells[2] = 0
+    fine[4 + 256 * side + 256] = 0
+    assert run()[2][:3] == [69, 73, 69], "missing tile supplied a mist height"
+    # The mod clears both headers.
+    fine[:4] = wide[:4] = array("I", [0] * 4)
     standalone = run()
     assert standalone[:2] == [[1.0] * 4] * 2, "stale terrain shaded the standalone pack"
     assert standalone[2][:3] == standalone[3][:3] == [69] * 3, "standalone mist followed the camera"

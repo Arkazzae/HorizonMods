@@ -142,11 +142,12 @@ Sand and red sand darken near water and in exposed rain.
 - The shader carries contact shadows beyond the near terrain and shades
   distant crowns, fields and rock faces in world space. **Shadow distance**
   defaults to 128 blocks. High uses 192 blocks with a 4096² shadow map.
-  Beyond this map the native mod estimates sun and moon shadows from the
-  heights of resident Overworld tiles. A 512×512 grid uses about 1 MiB
-  of GPU memory. Each cell represents two blocks per side. Shadows soften
-  toward the edge, roughly 500 blocks from the player. This approximation
-  cannot resolve gaps under overhangs or between individual leaves.
+  Beyond this map the native mod works out sun and moon shadows from the
+  heights of resident Overworld tiles. Two 512×512 grids share 4 MiB of GPU
+  memory. Cells of two blocks reach 512 blocks from the player, cells of
+  eight reach 2,048. Distant towers and mountains cast their whole shadow,
+  which softens toward its tip. These heights cannot resolve gaps under
+  overhangs or between individual leaves.
 - In clear daylight the same height grid anchors mist to hills and tree
   crowns as you fly. Missing cells and the standalone shader use a layer
   six blocks above sea level. The sun casts a warmer light than the open

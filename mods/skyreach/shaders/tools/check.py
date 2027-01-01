@@ -232,7 +232,7 @@ def check_cloud_lighting():
         assert {"experimental_clouds", "cloud_form"}.issubset(pages["experimental"])
         assert "cloud_form" not in pages["sky"] and "cloud_lighting" in pages["sky"]
         resources = {r["name"]: r for r in manifest["resource"]}
-        assert resources["far_relief"]["buffer"] == 4 * (4 + 512 * 512)
+        assert resources["far_relief"]["buffer"] == 4 * 2 * (4 + 2 * 512 * 512)
         assert resources["far_relief"]["keep"] == "world"
         assert resources["far_lamps"]["buffer"] == 4 * (4 + 48 * 32 * 48 * (1 + 8 * 2))
         assert resources["far_lamps"]["keep"] == "world"

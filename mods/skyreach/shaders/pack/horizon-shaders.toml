@@ -203,10 +203,11 @@ buffer = 5013520
 element = "u32"
 keep = "world"
 
-# Local Overworld heights, a four-word header and 512² two-block cells.
+# Overworld heights in two grids of 512² cells, two and eight blocks wide, each behind a four-word header. Then how high
+# the shade stands in each cell of both.
 [[resource]]
 name = "far_relief"
-buffer = 1048592
+buffer = 4194336
 element = "u32"
 keep = "world"
 

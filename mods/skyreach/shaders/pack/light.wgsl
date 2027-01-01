@@ -470,9 +470,9 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     let here = shadow_position(position);
     let extent = abs(here * 2.0 - 1.0);
     let edge = smoothstep(0.84, 0.985, max(extent.x, max(extent.y, extent.z)));
-    var beyond = gate;
-    if edge > 0.0 { beyond *= terrain_sun(position, frame.light_direction); }
-    if edge >= 1.0 { return vec4<f32>(1.0, 1.0, 1.0, mix(gate, beyond, agree)); }
+    // A mountain too far away for the map shades the ground in front of the camera too.
+    let beyond = terrain_sun(position, frame.light_direction, frame.shadow_distance * (1.0 - edge));
+    if edge >= 1.0 { return vec4<f32>(1.0, 1.0, 1.0, gate * mix(1.0, beyond, agree)); }
     let sunward = frame.light_direction;
     let facing = dot(normal, sunward);
     // Texels get larger away from the camera, most of all along the line from it.
@@ -542,7 +542,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     }
     // Light doesn't reach where the sky doesn't, even past the edge of the map.
     lit *= smoothstep(0.0, 0.25, sky_level);
-    return vec4<f32>(mix(color, vec3<f32>(1.0), edge), mix(gate, mix(lit, beyond, edge), agree));
+    return vec4<f32>(mix(color, vec3<f32>(1.0), edge), mix(gate, mix(lit, gate, edge) * beyond, agree));
 }
 
 struct CloudLight {

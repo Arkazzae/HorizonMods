@@ -137,7 +137,14 @@ Keep the player at the camera for the streaming comparison.
    same side of each tree. Disable LOD, then re-enable it and check that
    no old silhouettes remain. Run `uv run mods/skyreach/shaders/tools/check_lighting.py`
    for a GPU comparison with a known ridge and two camera origins.
-6. Use `tp @s 304.96362 106.30784 -1408.07127 55.867615 1.050012` at
+6. Look at a tower or a mountain 300 to 1,500 blocks away at time 1000,
+   from its shaded side. The shadow should start at the foot of the
+   blocker and end in a soft tip, without gaps. Walk into it: a mountain
+   outside the shadow map should shade the ground around you as well, with
+   no ring of light around the camera. Run `time set 11000`. Within a
+   second the shadow should lie on the other side. Let the time run and
+   check that it grows without jumps.
+7. Use `tp @s 304.96362 106.30784 -1408.07127 55.867615 1.050012` at
    times 3091, 6000, 11000 and 12000. Compare the shaded forest on the
    left and the island across the river. Both should retain relief while
    the horizon fades. Fly up 40 blocks and back. Look for an opaque veil
