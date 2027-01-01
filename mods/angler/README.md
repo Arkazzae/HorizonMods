@@ -18,8 +18,9 @@ Update clients and host together. The workbench uses version 3 of Angler's netwo
 
 **Before upgrading**, back up the world. Albums and records from earlier
 versions keep their original order. Some fish used a different namespace
-in earlier builds. Existing mobs, eggs and items with those IDs have no automatic
-conversion.
+in earlier builds. Items with those IDs have no automatic conversion. Fish no
+longer swim in the world: the ones in older saves disappear, along with their
+eggs, the Glowing Lure and the Bucket of Glowing Fish.
 
 ## Your first catch
 
@@ -137,44 +138,30 @@ The leech is rare and grows up to 2.4 metres. Eat it for ten seconds of
 Regeneration II. Instead of a fish you can also pull out slimeballs, acid
 glands, Brood Chitin Plates, royal jelly or an enchanted book.
 
-## Fish in the world
+## Fish of the seas and caves
 
 The last nine album entries cover cod, salmon, tropical fish, pufferfish
-and five new swimming species. Only a catch with a rod fills the album,
-even when defeating the mob drops the same item. Every fish you land also
+and five species of the open sea and the caves. Only a catch with a rod fills
+the album, even when a mob drops the same item. Every fish you land also
 counts towards **Fish Caught** in the game's statistics. Vanilla fish keep their IDs.
 
-| Species | Where to look | Bait |
+| Species | Where to cast | Bait |
 | --- | --- | --- |
-| Greenland Shark | Near the bottom of a deep cold ocean | Raw cod |
-| Wolffish | Near gravel or stone in a cold ocean | Raw cod |
-| Anglerfish | In darkness below Y 30 in a deep ocean | Glow berries |
-| Glowing Fish | Near shipwrecks at night in a lukewarm ocean | Glow berries |
-| Blind Fish | In dark flooded caves outside oceans | Worm Tin |
+| Greenland Shark | Deep cold ocean | Raw cod |
+| Wolffish | Cold ocean | Raw cod |
+| Anglerfish | Deep ocean | Glow berries |
+| Glowing Fish | Lukewarm ocean at night | Glow berries |
+| Blind Fish | Water in a dark cave outside oceans | Worm Tin |
 
 Dolphins and nautiluses eat every fish from Angler. Huskies from
 [Snowbound](../snowbound) eat the raw ones.
 
-### Underwater encounters
+### Diver's Pickaxe
 
-- Throw a raw fish into the water within 12 blocks of a shark. After it
-  eats, you have five seconds to swim away. It eats at most once a minute
-  and has a 25% chance of dropping a tooth. Combine two teeth, an iron
-  pickaxe and a prismarine shard for a **Diver's Pickaxe**. It mines as
-  quickly underwater as on land and takes the usual pickaxe enchantments.
-  Repair it with a tooth at an anvil.
-- Feed a wolffish raw cod near a dock. For one game day it ignores players
-  and attacks drowned within eight blocks of the feeding spot.
-- Throw a blind fish into the water. The nearest anglerfish within 12 blocks
-  swims toward it if the path is clear. Feed the anglerfish glow berries
-  directly or throw them into the water. You have five seconds to shear
-  the **Glowing Lure**. It grows back in five minutes.
-- Right-click a boat or raft with the lure to attract swimming Angler fish
-  within 12 blocks at night. Sneak and use shears to recover the lure.
-- Catch a glowing fish in a water bucket. After dark, use the bucket on a
-  block face beside water. The fish leaves a glowing trail toward the nearest
-  shipwreck in loaded chunks within 64 blocks. Release it in open water
-  to avoid obstacles. You can catch it again.
+Every Greenland Shark you land also gives you a **Shark Tooth**. Combine two
+teeth, an iron pickaxe and a prismarine shard for a **Diver's Pickaxe**. It
+mines as quickly underwater as on land and takes the usual pickaxe
+enchantments. Repair it with a tooth at an anvil.
 
 ## Optional integrations
 
@@ -184,8 +171,6 @@ Dolphins and nautiluses eat every fish from Angler. Huskies from
   serve Christmas carp on a platter and make chowder with burbot.
 - [Wardrobe](../wardrobe) adds a fishing outfit. Its belt hides the float
   when you hold a rod in either hand.
-- [Essentials](../essentials#mob-spawning) lets the host turn fish off or
-  change how often they appear in the world. Catches stay the same.
 
 ## Build and test
 

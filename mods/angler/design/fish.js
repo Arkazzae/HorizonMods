@@ -93,7 +93,7 @@ const speciesSkins = {
     3,
   ],
 };
-const relatedMobs = { deep_sea_shark: 'greenland_shark', lightkeeper: 'anglerfish' };
+const relatives = { deep_sea_shark: 'greenland_shark', lightkeeper: 'anglerfish' };
 function mobSkin(key) {
   const dye = {
     mob_rekin_skora: '1d2332 252f40 303e50 3b4c60',
@@ -282,7 +282,7 @@ function makeSkin(o) {
 }
 const skins = {};
 for (const o of fish.flat()) {
-  const source = relatedMobs[o.id];
+  const source = relatives[o.id];
   const layers = {};
   if (source) for (const [, , , [key]] of entities[source]) layers[key] ??= mobSkin(key);
   else layers[o.id + '_skin'] = makeSkin(o);

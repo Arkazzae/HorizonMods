@@ -70,11 +70,7 @@ for (const name of [
 }
 const layers = Object.keys(TEX);
 for (const [id, n] of Object.entries({
-  glow_fish: 'rybka',
-  golden_glow_fish: 'rybka_zlota',
-  blind_fish: 'rybka_glebinowa',
   anglerfish: 'zabnica',
-  wolffish: 'zebacz',
   greenland_shark: 'rekin_polarny',
 })) {
   const e = new Ent({ n });

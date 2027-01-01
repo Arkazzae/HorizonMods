@@ -5,10 +5,10 @@ import {fish, encodePng} from '../../angler/design/assets.mjs';
 import {fishSolid} from '../../angler/design/sections.mjs';
 import {heldItem} from '../../angler/design/held.mjs';
 
-const wildlife=JSON.parse(readFileSync(new URL('../../angler/design/wildlife/items.json',import.meta.url)));
+const wild=JSON.parse(readFileSync(new URL('../../angler/design/catches/items.json',import.meta.url)));
 export const catches=[
   ...fish.flat().map(species=>({id:species.id, species})),
-  ...Object.entries(wildlife).map(([id,{rows,palette}])=>({id,species:{},shape:fishSolid(rows,palette,3)})),
+  ...Object.entries(wild).map(([id,{rows,palette}])=>({id,species:{},shape:fishSolid(rows,palette,3)})),
 ];
 
 export function fillet({id,species,shape}) {

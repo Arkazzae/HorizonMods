@@ -286,8 +286,6 @@ impl Session {
                             "Jazda, sanie i częstość mobów",
                         ),
                     ),
-                    ("friendsandfoes", l.t("Mob rates", "Częstość mobów")),
-                    ("angler", l.t("Mob rates", "Częstość mobów")),
                     ("deepwild", l.t("Mob rates", "Częstość mobów")),
                     ("heknockstwice", l.t("Private realms", "Prywatne wymiary")),
                 ] {

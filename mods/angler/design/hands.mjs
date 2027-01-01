@@ -272,11 +272,11 @@ export function heldTackle({ put, json }) {
   for (const [i, id] of ['line', 'hook', 'reel'].entries()) use(id, body(gear[3 + i], id));
   for (const species of fish.flat()) use(species.id, body(species, species.id));
   const solid = (id, { rows, palette }, radius, ns) => use(id, body({}, id, fishSolid(rows, palette, radius)), ns);
-  for (const [id, radius] of Object.entries({ shark_tooth: 3, diver_pickaxe: 2, glowing_lure: 3, glow_fish_bucket: 5 }))
+  for (const [id, radius] of Object.entries({ shark_tooth: 3, diver_pickaxe: 2 }))
     solid(id, drawing(id), radius);
   for (const [id, drawn] of Object.entries(broodFish)) solid(id, drawn, 3);
-  const animals = JSON.parse(readFileSync(new URL('./wildlife/items.json', import.meta.url)));
-  for (const [id, drawn] of Object.entries(animals)) solid(id, drawn, 3);
+  const wild = JSON.parse(readFileSync(new URL('./catches/items.json', import.meta.url)));
+  for (const [id, drawn] of Object.entries(wild)) solid(id, drawn, 3);
   fishDrawings(
     (id, radius, inside, rows) => solid(id, { rows, palette: artPalette }, radius, 'minecraft'),
     (rows, key) => rows.map((row) => [...row].map((c) => key[c] ?? c).join('')),

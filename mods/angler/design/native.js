@@ -1,5 +1,5 @@
 // The game bakes a layer0 item with a one-pixel rim. The UVs of the
-// segmented rod and the swimming entities use the same 16-pixel grid.
+// segmented rod and the sea creatures use the same 16-pixel grid.
 const pixels = Object.fromEntries(
   Object.entries(textures).map(([id, [colors, indices]]) => [
     id,
@@ -106,14 +106,12 @@ function nativeModel(o) {
       }
   }
   if (o.locations) {
-    if (relatedMobs[o.id]) for (const q of entities[relatedMobs[o.id]]) textured(...q);
+    if (relatives[o.id]) for (const q of entities[relatives[o.id]]) textured(...q);
     else buildFish(o, patch);
   } else if (o.shape === 'bench') drawCuboids(benchBlock, benchTiles, patch);
   else if (o.p === -1) drawCuboids(starterForms[Number(o.cast === true)], starterTiles, patch);
   else if (o.shape === 'board') buildRecordBoard(patch);
-  else if (o.shape === 'mob') {
-    for (const q of entities[o.id]) textured(...q);
-  } else if (o.shape === 'album') part('fish_album_model');
+  else if (o.shape === 'album') part('fish_album_model');
   else if (o.shape === 'pages') {
     part('album_body');
     const open = ([x, y, z]) => [6 - x, y, 18 - z];
@@ -218,8 +216,6 @@ function materialTiles(o) {
   if (o.shape === 'trout' && !o.locations) return { silver_herring: pixels.silver_herring };
   if (o.shape === 'bench') return benchTiles;
   if (o.shape === 'board') return boardTiles;
-  if (o.shape === 'mob')
-    return Object.fromEntries([...new Set(entities[o.id].map((q) => q[3][0]))].map((id) => [id, pixels[id]]));
   if (o.shape === 'rod' || o.shape === 'float') {
     const keys =
       o.shape === 'rod'

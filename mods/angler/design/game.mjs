@@ -384,21 +384,19 @@ write(
   ),
 );
 label('itemGroup.angler.tackle', 'Angler', 'Angler');
-// Keep animated wildlife source outside the generated asset tree.
-const wildlife = '../design/wildlife/';
-cpSync(wildlife + data, data, {recursive:true});
-cpSync(wildlife + assets, assets, {recursive:true});
+// Five fish of the open sea and the caves, and the sound of the album.
+const catches = '../design/catches/';
+cpSync(catches + data, data, {recursive:true});
+cpSync(catches + assets, assets, {recursive:true});
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 for (const [i, lang] of ['en_us','pl_pl'].entries()) {
-  Object.assign(names[i], read(wildlife + assets + 'lang/' + lang + '.json'));
+  Object.assign(names[i], read(catches + assets + 'lang/' + lang + '.json'));
 }
 item('shark_tooth', 'Shark Tooth', 'Ząb rekina');
 item('diver_pickaxe', "Diver's Pickaxe", 'Kilof nurka', {
   template: 'minecraft:iron_pickaxe',
   components: { 'minecraft:repairable': { items: 'angler:shark_tooth' } },
 }, picture('diver_pickaxe', icons.diver_pickaxe, 'handheld'));
-item('glowing_lure', 'Glowing Lure', 'Świetlny wabik');
-item('glow_fish_bucket', 'Bucket of Glowing Fish', 'Wiadro ze świecącą rybką', { max_stack_size: 1 });
 craft('diver_pickaxe', 'iron_pickaxe angler:shark_tooth*2 prismarine_shard');
 // The acid of Deepwild's Brood Warrens. `waters.rs` says where each of them bites.
 for (const [id, en, pl, where, rarity, nutrition, effect] of [
@@ -418,8 +416,8 @@ for (const [id, en, pl, where, rarity, nutrition, effect] of [
   label('gui.angler.fishing.' + id, ...where);
 }
 
-const swimmers = ['greenland_shark', 'wolffish', 'anglerfish', 'glow_fish', 'blind_fish'];
-for (const id of swimmers.flatMap((id) => [id, id + '_spawn_egg'])) {
+const wild = ['greenland_shark', 'wolffish', 'anglerfish', 'glow_fish', 'blind_fish'];
+for (const id of wild) {
   items.push('angler:' + id);
   json(assets + 'items/' + id, { model: picture(id) });
 }
@@ -433,7 +431,7 @@ for(const [id,en,pl] of [
 function tag(path, values) {
   json('data/minecraft/tags/' + path, { replace: false, values: values.map((id) => 'angler:' + id) });
 }
-tag('item/fishes', [...fish.flat().map((f) => f.id), ...swimmers, ...Object.keys(broodFish)]);
+tag('item/fishes', [...fish.flat().map((f) => f.id), ...wild, ...Object.keys(broodFish)]);
 tag('item/pickaxes', ['diver_pickaxe']);
 tag('block/mineable/axe', ['bench', 'board']);
 json(data + 'horizon/creative_tab/tackle', { title: 'itemGroup.angler.tackle', icon: 'angler:cork_rod', items });

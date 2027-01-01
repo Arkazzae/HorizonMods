@@ -3,9 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
 cp shared/{achievements,companions,wardrobe,workbench}.rs mods/angler/mod/src/
-cp shared/mobs/{mob_models,nbt}.rs mods/angler/mod/src/
-cp shared/{arm_pose,carry,mob_rates,server_activity}.rs mods/angler/mod/src/
-cp shared/mobs/{mesh,pose,mod}.rs mods/angler/mod/src/models/
+cp shared/{arm_pose,carry,server_activity}.rs mods/angler/mod/src/
 cd mods/angler
 case ${1:-pack} in
   models) node design/pack.mjs; exit ;;

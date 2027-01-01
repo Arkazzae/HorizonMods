@@ -454,34 +454,6 @@ bobbers[2].push({
   shape: 'float',
   place: 'Woda na wyspach',
 });
-const swimmers = [
-  [
-    'anglerfish',
-    'Żabnica',
-    'Głęboki ocean',
-    'Wabik na końcu elastycznego wyrostka świeci tuż nad rzędem szklanych zębów.',
-  ],
-  [
-    'greenland_shark',
-    'Rekin polarny',
-    'Zamarznięty ocean',
-    'Szeroki pysk i asymetryczny ogon odróżniają go od żarłacza z albumu.',
-  ],
-  [
-    'wolffish',
-    'Zębacz',
-    'Zimny ocean',
-    'Dolna szczęka wysuwa się przed pysk. Z boku widać, jak szeroko rozstawione są zęby.',
-  ],
-  ['glow_fish', 'Świecąca rybka', 'Bujne jaskinie', 'Niebieska odmiana rybki z ławicy.'],
-  [
-    'golden_glow_fish',
-    'Złota rybka',
-    'Bujne jaskinie',
-    'Złota odmiana korzysta z tego samego modelu co niebieska rybka.',
-  ],
-  ['blind_fish', 'Ślepa rybka', 'Głęboka ciemność', 'Blada rybka z jaskiń. Płetwy i ogon są cienkie jak papier.'],
-].map(([id, name, habitat, note]) => ({ id, name, habitat, note, shape: 'mob' }));
 const lists = fish.map((species, d) => [
   species,
   rods[d].map(([name, material, perk, place, p], i) => ({
@@ -503,7 +475,6 @@ const lists = fish.map((species, d) => [
   })),
   loot[d].map(([name, shape, p, chance, use]) => ({ name, shape, p, chance, use })),
   gear,
-  swimmers,
 ]);
 for (const [d, groups] of lists.entries())
   for (const [category, group] of groups.entries())

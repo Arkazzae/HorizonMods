@@ -1,0 +1,16 @@
+{
+  "item.album.open": {
+    "sounds": [
+      {
+        "name": "angler:item/album/open1"
+      },
+      {
+        "name": "angler:item/album/open2"
+      },
+      {
+        "name": "angler:item/album/open3"
+      }
+    ],
+    "subtitle": "subtitles.angler.item.album.open"
+  }
+}

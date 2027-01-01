@@ -91,16 +91,15 @@ test('a diver pick keeps iron tool properties and two teeth pay for one upgrade'
   assert.deepEqual(read(data + 'recipe/diver_pickaxe').ingredients, [
     'minecraft:iron_pickaxe', 'angler:shark_tooth', 'angler:shark_tooth', 'minecraft:prismarine_shard',
   ]);
-  assert.equal(read(data + 'horizon/item/glow_fish_bucket').max_stack_size, 1);
 });
 
 test('every catch counts as a fish and other mods feed animals all the raw ones', () => {
   const tag = (name) => read('data/minecraft/tags/' + name).values;
   const fishes = tag('item/fishes');
   const caught = [...readFileSync(path('src/catalog.rs'), 'utf8').matchAll(/Species\{id:"([^"]+)"/g)].map((m) => m[1]);
-  const swimmers = tab.items.filter((id) => id.endsWith('_spawn_egg')).map((id) => id.replace('_spawn_egg', ''));
+  const wild = [...readFileSync(path('src/waters.rs'), 'utf8').match(/const WILD[^;]*;[^;]*;/)[0].matchAll(/id: "(angler:[a-z_]+)"/g)].map((m) => m[1]);
   const acid = ['pickled_carp', 'spinefish', 'mothers_leech'].map((id) => 'angler:' + id);
-  assert.deepEqual([...fishes].sort(), [...caught, ...swimmers, ...acid].sort());
+  assert.deepEqual([...fishes].sort(), [...caught, ...wild, ...acid].sort());
   const shared = readFileSync(new URL('../../../shared/raw_fish.rs', import.meta.url), 'utf8');
   const raw = [...shared.matchAll(/"angler:([a-z_]+)"/g)].map((m) => 'angler:' + m[1]);
   assert.deepEqual(raw.sort(), fishes.filter((id) => !['angler:precooked_trout', 'angler:pickled_carp', 'angler:mothers_leech'].includes(id)).sort());

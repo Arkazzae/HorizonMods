@@ -1,4 +1,4 @@
-// Live fish in Angler. The base catalog's order is the on-disk save format.
+// Where each fish bites. The base catalog's order is the on-disk save format.
 use crate::{
     catalog::FISH,
     fish::Style,
@@ -184,7 +184,7 @@ pub fn species(i: usize) -> &'static Species {
         &ACID[i - ACID_START]
     }
 }
-pub(super) fn habitat(biome: &str, night: bool, cave: bool) -> Option<usize> {
+fn habitat(biome: &str, night: bool, cave: bool) -> Option<usize> {
     let index = match biome {
         "minecraft:deep_cold_ocean" => 0,
         "minecraft:cold_ocean" => 1,

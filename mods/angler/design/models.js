@@ -38,7 +38,7 @@ function model(o) {
   if (cache.has(o)) return cache.get(o);
   if (
     (o.locations && !o.itemOf) ||
-    ['mob', 'album', 'pages', 'rod', 'float', 'board', 'bench'].includes(o.shape)
+    ['album', 'pages', 'rod', 'float', 'board', 'bench'].includes(o.shape)
   ) {
     const object = nativeModel(o);
     cache.set(o, object);

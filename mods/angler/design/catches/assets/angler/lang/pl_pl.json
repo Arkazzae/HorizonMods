@@ -1,0 +1,13 @@
+{
+  "item.angler.greenland_shark": "Rekin polarny",
+  "item.angler.wolffish": "Zębacz",
+  "item.angler.anglerfish": "Żabnica",
+  "item.angler.glow_fish": "Świecąca rybka",
+  "item.angler.blind_fish": "Ślepa rybka",
+  "gui.angler.fishing.greenland_shark": "Głęboki zimny ocean",
+  "gui.angler.fishing.wolffish": "Zimny ocean",
+  "gui.angler.fishing.anglerfish": "Głęboki ocean",
+  "gui.angler.fishing.glow_fish": "Letni ocean nocą",
+  "gui.angler.fishing.blind_fish": "Ciemna jaskinia z wodą",
+  "subtitles.angler.item.album.open": "Otwiera się album ryb"
+}

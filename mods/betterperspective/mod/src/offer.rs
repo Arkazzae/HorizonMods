@@ -48,12 +48,7 @@ fn offered(target: &str, item: &str) -> bool {
         "friendsandfoes:feathered_raptor" => {
             matches!(item, "minecraft:chicken" | "friendsandfoes:raptor_saddle")
         }
-        "friendsandfoes:jellyfish" | "angler:glow_fish" => item == "minecraft:water_bucket",
-        "angler:anglerfish" => item == "minecraft:glow_berries",
-        "angler:wolffish" => item == "minecraft:cod",
-        id if id.starts_with("minecraft:") && (id.ends_with("_boat") || id.ends_with("_raft")) => {
-            item == "angler:glowing_lure"
-        }
+        "friendsandfoes:jellyfish" => item == "minecraft:water_bucket",
         _ => false,
     }
 }
@@ -125,7 +120,6 @@ pub fn place(host: &dyn ClientHost, event: &RightClickBlockEvent<'_>) {
         "friendsandfoes:raptor_egg"
             | "friendsandfoes:vine_rope"
             | "friendsandfoes:jellyfish_bucket"
-            | "angler:glow_fish_bucket"
     ) {
         begin(event.click.hand, &clips::SET_DOWN);
     }
@@ -153,11 +147,6 @@ mod tests {
                 "friendsandfoes:raptor_saddle",
             ),
             ("friendsandfoes:jellyfish", "minecraft:water_bucket"),
-            ("angler:glow_fish", "minecraft:water_bucket"),
-            ("angler:anglerfish", "minecraft:glow_berries"),
-            ("angler:wolffish", "minecraft:cod"),
-            ("minecraft:bamboo_raft", "angler:glowing_lure"),
-            ("minecraft:oak_chest_boat", "angler:glowing_lure"),
         ] {
             assert!(offered(target, item));
             assert!(!offered("minecraft:horse", item));

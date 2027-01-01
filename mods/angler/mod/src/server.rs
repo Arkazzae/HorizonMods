@@ -749,6 +749,11 @@ fn award(
         p.award_stat(host, StatType::Custom, "minecraft:fish_caught", 1);
     }
     gear::give(host, p, stack);
+    if prize.id == "angler:greenland_shark"
+        && let Some(tooth) = gear::stack(host, "angler:shark_tooth", 1)
+    {
+        gear::give(host, p, tooth);
+    }
     let (new, record) = prize
         .fish
         .map_or((None, None), |i| records::caught(host, p, i, prize.mm));

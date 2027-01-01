@@ -114,7 +114,7 @@ Open **Mobs** in `/essentials admin` to turn a mob off or change how often it ap
 - New chunks come with fewer animals below `100%`, but never with extra ones.
 - Bosses, golems, villagers and mobs that only an event or a structure brings are not on the list.
 
-Rates for the animals of [Angler](../angler), [Deepwild](../deepwild) and [Snowbound](../snowbound) need versions of these mods built together with Essentials. They still keep their distance from each other, so a high rate refills an area sooner and does not crowd it.
+Rates for the animals of [Deepwild](../deepwild) and [Snowbound](../snowbound) need versions of these mods built together with Essentials. They still keep their distance from each other, so a high rate refills an area sooner and does not crowd it.
 
 ## Permissions and history
 
@@ -155,7 +155,7 @@ Open **Integrations** for installed mod IDs. Build and install matching versions
 | [Trailbound](../trailbound) | A crystal charge blocks concurrent Essentials travel and inventory operations. TPA leaves Meeting Crystal grants and costs untouched. Standard slots preserve backpack components. |
 | [Wardrobe](../wardrobe) | Preview shows equipped item IDs. Essentials leaves clothing and Trailbound's worn pack in their own slots and refuses to recreate an extra item of a worn type. |
 | [Snowbound](../snowbound) | Dismount before travel or inventory recovery. Active drivers keep their sled and team together. [Mob rates](#mob-spawning) cover huskies and reindeer. |
-| [Angler](../angler), [Deepwild](../deepwild) | [Mob rates](#mob-spawning) cover their natural encounters. |
+| [Deepwild](../deepwild) | [Mob rates](#mob-spawning) cover its natural encounters. |
 | [He Knocks Twice](../heknockstwice) | Private escape realms cannot be used as homes, warps or Essentials travel destinations. Finish the encounter before travelling or restoring inventory. |
 
 World data lives in `<world>/essentials/`. Back up this directory with the rest of the world. `settings.json` contains current rules and previous revisions. `players/` and `inventory/` use player UUIDs. `activity.json` retains up to 200 activity records. Stop the server before editing these files directly.

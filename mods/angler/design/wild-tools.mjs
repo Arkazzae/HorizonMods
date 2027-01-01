@@ -35,35 +35,6 @@ rRrWWWrRrrc
 .crr.........w
 crr
 rr`,
-  glowing_lure: `
-.....ccc
-....cC.CC
-....c..CC
-.....ccc
-......w
-.....gag
-....gwagg
-...gwwaagG
-...gwaaagG
-....gaagG
-.....GGG
-......W
-...W..W
-...WWW`,
-  glow_fish_bucket: `
-...WWWWWWWW
-.WWwwwwwwwwWW
-WwbaaaaaaaabwW
-WbbbbbbbbbbbbW
-.WwwwwwwwwwwW
-.WWbbbbbbbbBW
-.WbbGGgggbbBW
-..WbaagaggaW
-..WggggaagbW
-..WbbbgggbBW
-...WwbbbbBW
-...WWwwwwWW
-....WWWWWW`,
 };
 
 export function drawing(id) {

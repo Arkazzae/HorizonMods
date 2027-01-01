@@ -14,13 +14,7 @@ mod client;
 mod companions;
 mod fight;
 mod fish;
-mod habitat;
 mod hold;
-mod mob_models;
-pub mod mob_rates;
-mod models;
-mod nbt;
-mod shoal;
 mod wardrobe;
 mod waters;
 const MOD_ID: &str = "angler";
@@ -28,6 +22,7 @@ mod gear;
 mod line;
 mod menu;
 mod panel;
+mod pickaxe;
 mod plaque;
 mod records;
 mod reel;
@@ -52,27 +47,6 @@ static TO_SERVER: OnceLock<ToServer<Packet>> = OnceLock::new();
 struct Angler;
 #[mod_api::horizon_mod]
 impl Hooks for Angler {
-    fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
-        // Skip the template's loadout roll.
-        // The entity still spawns with the attributes declared by its type.
-        if shoal::Kind::from(e.kind).is_some() {
-            Flow::Cancel
-        } else {
-            Flow::Continue
-        }
-    }
-
-    fn entity_join_level(&self, _: &mut dyn ServerHost, e: &mut EntityJoinLevelEvent<'_>) -> Flow {
-        shoal::join(e.entity, e.kind);
-        Flow::Continue
-    }
-    fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
-        shoal::leave(e.entity)
-    }
-    fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
-        shoal::drops(h, e);
-        Flow::Continue
-    }
     fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
         album::declare(e);
         hold::declare(e)
@@ -80,7 +54,6 @@ impl Hooks for Angler {
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         album::load(host);
         hold::load(host);
-        mob_models::load_clips(host);
         companions::setup(host, MOD_ID)
     }
     fn client_resources_reloaded(
@@ -89,18 +62,9 @@ impl Hooks for Angler {
         _: &mut ClientResourcesReloadedEvent,
     ) {
         album::load(host);
-        hold::load(host);
-        mob_models::load_clips(host)
-    }
-    fn register_entity_renderers(
-        &self,
-        _: &RegistrationContext,
-        e: &mut RegisterEntityRenderersEvent<'_>,
-    ) {
-        mob_models::register(e)
+        hold::load(host)
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
-        mob_models::client_tick(host);
         companions::tick(host, MOD_ID)
     }
     fn player_tick_pre(&self, side: HostSide<'_>, e: &mut PlayerTickPreEvent) {
@@ -150,7 +114,6 @@ impl Hooks for Angler {
         server::register(r);
         plaque::register(r);
         hold::register(r);
-        shoal::encounters::register(r);
         let mut payloads = r.payload_handlers();
         let mut view = payloads.registrar("3");
         let up = view.play_to_server_typed::<Packet>(
@@ -182,31 +145,15 @@ impl Hooks for Angler {
         }
         server::item(host, e)
     }
-    fn right_click_block(&self, mut host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
-        if let HostSide::Server(h) = host.reborrow()
-            && shoal::encounters::release(h, e.click).is_some()
-        {
-            *e.cancellation_result = InteractionResult::Success;
-            return Flow::Cancel;
-        }
+    fn right_click_block(&self, host: HostSide<'_>, e: &mut RightClickBlockEvent<'_>) -> Flow {
         server::block(host, e)
-    }
-    fn entity_interact(
-        &self,
-        host: HostSide<'_>,
-        event: &mut EntityInteractEvent<'_>,
-    ) -> Option<InteractionResult> {
-        if let HostSide::Server(h) = host {
-            return shoal::encounters::interact(h, event);
-        }
-        None
     }
     fn player_break_speed(&self, host: HostSide<'_>, event: &mut PlayerBreakSpeedEvent) -> Flow {
         let h: &dyn Host = match host {
             HostSide::Client(h) => h,
             HostSide::Server(h) => h,
         };
-        shoal::encounters::mine(h, event);
+        pickaxe::mine(h, event);
         Flow::Continue
     }
     fn player_fish(&self, host: &mut dyn ServerHost, e: &mut PlayerFishEvent<'_>) -> Flow {
@@ -238,13 +185,11 @@ impl Hooks for Angler {
         server::left(e.player)
     }
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut ServerStoppedEvent) {
-        shoal::reset();
         server::close()
     }
     fn level_tick_post(&self, side: HostSide<'_>, e: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = side {
-            server::tick(host, e.level);
-            shoal::tick(host, e.level);
+            server::tick(host, e.level)
         }
     }
     fn interaction_key_mapping_triggered(
