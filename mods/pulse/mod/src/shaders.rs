@@ -67,7 +67,7 @@ const SKYREACH_WARM_MIST: u64 = 0x8b97736ed1c6d185;
 // Clouds in front of the land come through the taps of the mist.
 const SKYREACH_VEILED_AIR: u64 = 0xe5fac72e9ccafaf9;
 // Without the mist the wall of a sandstorm is drawn at the end.
-const SKYREACH_BARE_SAND: u64 = 0x60b3bd28f670667b;
+const SKYREACH_BARE_SAND: u64 = 0xb77f5909e3966b1b;
 
 pub(crate) fn specialize(
     id: &str,

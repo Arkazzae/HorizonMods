@@ -54,6 +54,43 @@ fn bare_sandstorm(input: PostInput) -> vec4<f32> {
     return mix(sand, vec4<f32>(0.0, 0.0, 0.0, 1.0), room);
 }
 
+// How much fog lies below a height, where it is even up to its surface and thins out over it.
+fn fog_below(y: f32) -> f32 {
+    return select(4.0 * (1.0 - exp(-max(y, 0.0) / 4.0)), y, y < 0.0);
+}
+
+// And without that pass the morning fog and the steam of a jungle lie here, over ground that counts as level.
+fn bare_jungle_fog(input: PostInput) -> vec4<f32> {
+    let fog = climate[C_HEAT].z * climate[C_TOP].w;
+    let steam = climate[C_HEAT].y * climate[C_TOP].w;
+    let direction = horizon_view_direction(input.uv);
+    var far = 440.0;
+    if input.depth > 0.0 { far = min(far, length(view_position(input.uv, input.depth))); }
+    let top = mix(7.0, 15.0, fog / (fog + steam));
+    // On a slope most of the forest lies lower than the ground under the camera.
+    let ground = climate[C_LOW_SHAPE].x - 5.0 - frame.camera_position.y;
+    var through = 1.0;
+    var start = 0.0;
+    for (var i = 1; i <= 6; i += 1) {
+        let k = f32(i) / 6.0;
+        let end = far * k * k;
+        let place = (direction * (0.5 * (start + end))).xz + frame.camera_position.xz - climate[C_WIND].zw;
+        let wide = textureSampleLevel(noise, noise_sampler, place / 118.0, 0.0).r;
+        let surface = ground + top * (0.55 + 0.75 * wide);
+        let a = direction.y * start - surface;
+        let b = direction.y * end - surface;
+        var mean = select(exp(-max(a, 0.0) / 4.0), 1.0, a < 0.0);
+        if abs(b - a) > 0.01 { mean = (fog_below(b) - fog_below(a)) / (b - a); }
+        through *= exp(-mean * (end - start) * (fog * 0.011 + steam * 0.0075 * (0.3 + 1.3 * wide)));
+        start = end;
+    }
+    through = mix(1.0, through, mix(smoothstep(7.0, 16.0, far), 1.0, climate[C_EASED].w));
+    let toward_light = saturate(dot(direction, climate[C_LIGHT_FROM].xyz));
+    let light = climate[C_SKY_LIGHT].rgb * 0.85 + climate[C_HORIZON].rgb * 0.25
+        + climate[C_LIGHT].rgb * climate[C_LIGHT].w * (0.13 + 0.45 * pow(toward_light, 7.0));
+    return vec4<f32>(light * (1.0 - through), through);
+}
+
 fn post(input: PostInput) -> vec4<f32> {
     var color = rapid_surface(input, input.color.rgb);
     let seen = mirror(input.uv, input.depth, input.pixel);
@@ -80,6 +117,10 @@ fn post(input: PostInput) -> vec4<f32> {
             color *= pow(vec3<f32>(mix(1.0, air.nook, contact)), vec3<f32>(1.0, 0.96, 0.86));
         }
         if mist_quality > 0u { color = color * air.mist.a + air.mist.rgb; }
+    }
+    if mist_quality == 0u && climate[C_HEAT].y + climate[C_HEAT].z > 0.01 && frame.eye_in == 0u && frame.dimension == 0 && climate[C_TOP].w > 0.0 {
+        let fog = bare_jungle_fog(input);
+        color = color * fog.a + fog.rgb;
     }
     if mist_quality == 0u && climate[C_FRONT].x == 1.0 && frame.eye_in == 0u && frame.dimension == 0 && climate[C_TOP].w > 0.0 {
         let sand = bare_sandstorm(input);

@@ -268,10 +268,10 @@ fn compute(input: ComputeInput) {
     // Morning mist gathers near the ground. Above the tree line it leaves a
     // clear foreground with the haze still visible between distant ridges.
     let dawn_mist = local.z * mix(1.0, 0.47, smoothstep(SEA_LEVEL + 6.0, SEA_LEVEL + 64.0, feet));
-    // The sand in the air is drawn on its own. Without the mist pass the fog of a jungle has to be as thick by itself.
+    // The sand in the air is drawn on its own. Without the mist pass that of a jungle is a plain layer, see `bare_jungle_fog`, and the air helps it a little.
     let volumes = mist_quality > 0u;
-    let hanging = dawn_mist * (0.0042 + select(0.0, select(0.0075, -0.0026, volumes), heat.z > 0.0)) + local.w * 0.005
-        + local.x * 0.0015 + heat.y * select(0.006, 0.0015, volumes) + 0.007 * select(0.0, local.x * local.x, climate[C_FRONT].x >= 2.0);
+    let hanging = dawn_mist * (0.0042 + select(0.0, select(0.0022, -0.0026, volumes), heat.z > 0.0)) + local.w * 0.005
+        + local.x * 0.0015 + heat.y * select(0.0028, 0.0015, volumes) + 0.007 * select(0.0, local.x * local.x, climate[C_FRONT].x >= 2.0);
     fog.w += haze * hanging;
     let dust = climate[C_SAND].rgb * mix(vec3<f32>(0.018, 0.023, 0.032), vec3<f32>(0.265, 0.262, 0.240), h.daylight);
     fog = vec4<f32>(mix(fog.rgb, dust, haze * local.w), fog.w);
