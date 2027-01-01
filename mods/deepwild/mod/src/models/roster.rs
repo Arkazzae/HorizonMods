@@ -1,6 +1,4 @@
 #[rustfmt::skip]
-mod antlion;
-#[rustfmt::skip]
 mod brood_burrower;
 #[rustfmt::skip]
 mod brood_keeper;
@@ -17,21 +15,21 @@ mod capling;
 #[rustfmt::skip]
 mod crystal_sloth;
 #[rustfmt::skip]
+mod frizzle;
+#[rustfmt::skip]
 mod frozen_whale;
 #[rustfmt::skip]
 mod icicle_lurker;
-#[rustfmt::skip]
-mod jerboa;
-#[rustfmt::skip]
-mod lacewing;
 #[rustfmt::skip]
 mod moss_snail;
 #[rustfmt::skip]
 mod pill_bug;
 #[rustfmt::skip]
+mod pot_hermit;
+#[rustfmt::skip]
 mod ring_keeper;
 #[rustfmt::skip]
-mod sandgrouse;
+mod sandman;
 #[rustfmt::skip]
 mod scolopendra_head;
 #[rustfmt::skip]
@@ -48,17 +46,13 @@ mod vine_snatcher;
 mod vine_snatcher_ground;
 /// It is no mob: a block of a Glacier Crevasse draws it.
 pub use frozen_whale::FROZEN_WHALE;
-pub static MODELS: [&Model; 19] = [
+pub static MODELS: [&Model; 18] = [
     &icicle_lurker::ICICLE_LURKER,
-    &antlion::ANTLION,
     &capling::CAPLING,
     &crystal_sloth::CRYSTAL_SLOTH,
-    &jerboa::JERBOA,
-    &lacewing::LACEWING,
     &moss_snail::MOSS_SNAIL,
     &pill_bug::PILL_BUG,
     &ring_keeper::RING_KEEPER,
-    &sandgrouse::SANDGROUSE,
     &shardling::SHARDLING,
     &tardigrade::TARDIGRADE,
     &vine_snatcher::VINE_SNATCHER,
@@ -68,6 +62,9 @@ pub static MODELS: [&Model; 19] = [
     &brood_keeper::BROOD_KEEPER,
     &brood_mother::BROOD_MOTHER,
     &brood_pet::BROOD_PET,
+    &frizzle::FRIZZLE,
+    &pot_hermit::POT_HERMIT,
+    &sandman::SANDMAN,
 ];
 
 pub fn all() -> impl Iterator<Item = &'static Model> {
@@ -115,16 +112,12 @@ fn every_model_has_its_files() {
 
 #[test]
 fn mobs_have_the_clips_they_ask_for() {
-    let needs: [(&str, &[&str]); 19] = [
+    let needs: [(&str, &[&str]); 18] = [
         (crate::capling::ID, &["idle", "walk", "hide", "dance", "sneeze"]),
         (crate::gravity::fauna::keeper::ID, &["idle", "leap", "strike", "broken", "mend", "die"]),
         (crate::gravity::fauna::shardling::ID, &["idle", "walk", "dig"]),
         (crate::gravity::fauna::tardigrade::ID, &["swim", "idle", "curl", "uncurl"]),
         (crate::pill_bug::ID, &["idle", "walk", "graze", "curl", "roll", "uncurl"]),
-        (crate::oasis::SANDGROUSE, &["idle", "walk", "drink", "soak", "fly", "glide"]),
-        (crate::oasis::JERBOA, &["idle", "walk", "dig", "sleep"]),
-        (crate::oasis::ANTLION, &["idle", "walk", "lurk", "toss", "bite"]),
-        (crate::oasis::LACEWING, &["idle", "fly"]),
         (
             crate::lurker::ID,
             &["idle", "hide", "reveal", "land", "attack", "walk", "die"],
@@ -149,6 +142,9 @@ fn mobs_have_the_clips_they_ask_for() {
         ("deepwild:brood_keeper", &["shut", "walk", "die"]),
         ("deepwild:brood_mother", &["idle", "walk", "sleep", "die"]),
         ("deepwild:brood_pet", &["idle", "walk", "die"]),
+        ("deepwild:frizzle", &["idle", "walk", "dash", "rub", "charged"]),
+        ("deepwild:pot_hermit", &["idle", "walk", "hide", "peek", "stand", "duck", "pinch"]),
+        ("deepwild:sandman", &["idle", "walk", "lurk", "rise", "sink", "throw", "slap"]),
     ];
     for (id, clips) in needs {
         let model = MODELS

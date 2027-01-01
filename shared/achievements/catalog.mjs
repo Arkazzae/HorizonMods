@@ -159,7 +159,7 @@ export const mods = [
           place: on('location', {
             player: is({
               'minecraft:location': {
-                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'gravity_caves', 'hidden_oasis', 'hot_springs', 'mushroom_halls'].map((x) => `deepwild:${x}`)],
+                biomes: ['minecraft:ice_caves', ...['brood_warrens', 'crystal_caves', 'fern_gardens', 'gravity_caves', 'hot_springs', 'mushroom_halls'].map((x) => `deepwild:${x}`)],
               },
             }),
           }),
@@ -174,6 +174,11 @@ export const mods = [
       a('bath', 'enter', 'task', 'deepwild:hot_water_bottle', ['Jeszcze pięć minut', 'Five More Minutes'], ['Wygrzej się w gorącym źródle', 'Soak in a hot spring until you are warm']),
       a('geyser', 'bath', 'task', 'deepwild:geyser', ['Winda parowa', 'Steam Lift'], ['Daj się wyrzucić gejzerowi', 'Let a geyser throw you into the air']),
       a('snatcher', 'geyser', 'goal', 'deepwild:snatcher_fruit', ['Łapy przy sobie', 'Hands Off'], ['Zdobądź owoc Pnączaka', 'Get your hands on a Vine Snatcher’s fruit'], { when: holds('deepwild:snatcher_fruit') }),
+      a('bottle', 'enter', 'task', 'deepwild:bottled_lightning', ['Butelkowany na miejscu', 'Bottled at the Source'], ['Napełnij butelkę piorunem z fulgurytu', 'Fill a bottle with lightning from fulgurite']),
+      a('statue', 'bottle', 'goal', 'deepwild:sandman_spawn_egg', ['Prosto z pieca', 'Fresh from the Kiln'], ['Zamień Piaskuna w szklany posąg', 'Turn a Sandman into a statue of glass']),
+      a('signal', 'statue', 'challenge', 'deepwild:light_sender', ['Łączność optyczna', 'Fibre Optics'], ['Odbierz sygnał z nadajnika odległego o 100 bloków', 'Receive the signal of a Light Sender 100 blocks away']),
+      a('frizzle', 'enter', 'task', 'deepwild:static_fluff', ['Zły dzień na fryzurę', 'Bad Hair Day'], ['Wyczesz Najeżka, kiedy futro stoi mu dęba', 'Brush a Frizzle while its fur stands on end']),
+      a('hermit', 'frizzle', 'task', 'minecraft:decorated_pot', ['Przeprowadzka', 'Moving Day'], ['Daj Pustelnikowi nowy dzban', 'Give a Pot Hermit a new pot']),
       a('gravity', 'enter', 'task', 'deepwild:umbrite', ['Gdzie jest dół?', 'Which Way Is Down?'], ['Wejdź do Jaskini grawitacyjnej', 'Enter a Gravity Cave'], {
         when: { place: on('location', { player: is({ 'minecraft:location': { biomes: ['deepwild:gravity_caves'] } }) }) },
       }),

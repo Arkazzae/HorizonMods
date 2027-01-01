@@ -134,32 +134,17 @@ fn search(context: &mut dyn GenerationContext) -> Option<Place> {
     let chunk = context.chunk();
     let seed = context.random().next_long();
     let turn = context.random().next_int_bound(8);
-    search_from(context, [chunk.x, chunk.z], seed, turn, |context, [x, y, z]| context.column_has_valid_biome(x, z, y, y))
-}
-/// The columns of the nest that would start in a chunk with these random numbers, if every biome lets it.
-pub fn columns(context: &mut dyn GenerationContext, start: [i32; 2], seed: i64, turn: i32) -> Option<Vec<([i32; 2], [i32; 2])>> {
-    let place = search_from(context, start, seed, turn, |_, _| true)?;
-    let world = |([x, z], [low, high]): ([i32; 2], [i32; 2])| {
-        let [[x, low, z], [_, high, _]] = [low, high].map(|y| place.world([x, y, z]));
-        ([x, z], [low, high])
-    };
-    Some(layout(place.seed, place.version).outline().into_iter().map(world).collect())
-}
-fn search_from(
-    context: &mut dyn GenerationContext,
-    start: [i32; 2],
-    seed: i64,
-    turn: i32,
-    right: fn(&mut dyn GenerationContext, Pos) -> bool,
-) -> Option<Place> {
     let rooms = layout::chambers(seed as u64);
     let near = [0, -12, 12, -24, 24];
-    let spots = near.into_iter().flat_map(|x| near.map(|z| [start[0] * 16 + 8 + x, start[1] * 16 + 8 + z]));
+    let spots = near.into_iter().flat_map(|x| near.map(|z| [chunk.x * 16 + 8 + x, chunk.z * 16 + 8 + z]));
     spots.into_iter().find_map(|[x, z]| {
         let y = cave(&context.noise_column(x, z), context.min_y())?;
         (0..8).map(|i| ((turn + i) % 8) as u8).find_map(|turn| {
             let place = Place::around(CRACK, [x, y, z], seed, turn);
-            let fits = rooms.iter().all(|&at| right(context, place.world(at)));
+            let fits = rooms.iter().all(|&at| {
+                let [x, y, z] = place.world(at);
+                context.column_has_valid_biome(x, z, y, y)
+            });
             fits.then_some(place)
         })
     })

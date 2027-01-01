@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.9,
+  "height": 1.25,
+  "attributes": {
+    "minecraft:max_health": 20,
+    "minecraft:movement_speed": 0.17,
+    "minecraft:follow_range": 16,
+    "minecraft:knockback_resistance": 0.7,
+    "minecraft:attack_damage": 3
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.pot_hermit.hurt",
+    "death": "deepwild:entity.pot_hermit.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.5,
+  "allowed_in_peaceful": true
+}

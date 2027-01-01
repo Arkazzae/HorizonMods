@@ -10,7 +10,7 @@ mod spitter;
 use super::{scent, spit, spray};
 use crate::{
     Pos, mob_models,
-    mobs::{self, Player, Point, Settler, animate, distance, face},
+    mobs::{self, Home, Player, Point, Settler, animate, distance, face},
 };
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
@@ -490,9 +490,9 @@ fn soft(s: &Scene<'_>, [x, y, z]: Point) -> bool {
 /// The nest is never empty for long.
 fn refill(h: &mut dyn ServerHost, l: LevelRef, now: i64, foes: &[Foe]) {
     const SETTLERS: [Settler; 3] = [
-        Settler { id: "deepwild:brood_larva", biome: super::ID, size: [0.6, 0.5], apart: 9., most: 1, above: 12 },
-        Settler { id: "deepwild:brood_spitter", biome: super::ID, size: [1.1, 1.1], apart: 22., most: 1, above: 12 },
-        Settler { id: "deepwild:brood_burrower", biome: super::ID, size: [1.1, 0.9], apart: 26., most: 1, above: 12 },
+        Settler { id: "deepwild:brood_larva", home: Home::Biome(super::ID), size: [0.6, 0.5], apart: 9., most: 1, above: 12 },
+        Settler { id: "deepwild:brood_spitter", home: Home::Biome(super::ID), size: [1.1, 1.1], apart: 22., most: 1, above: 12 },
+        Settler { id: "deepwild:brood_burrower", home: Home::Biome(super::ID), size: [1.1, 0.9], apart: 26., most: 1, above: 12 },
     ];
     let settler = &SETTLERS[[0, 0, 1, 2][(now / 100 % 4) as usize]];
     let players: Vec<_> = foes.iter().map(|foe| &foe.player).collect();

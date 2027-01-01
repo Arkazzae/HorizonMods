@@ -1,5 +1,5 @@
 //! What the mobs of the caves share.
-use crate::{Pos, meals, mob_models, mob_rates::Rates};
+use crate::{Pos, meals, mob_models, mob_rates::Rates, storm};
 use mod_api::*;
 use std::borrow::Borrow;
 
@@ -110,10 +110,17 @@ pub fn name(h: &dyn ServerHost, l: LevelRef, pos: Pos) -> Option<String> {
     Some(l.block(h, pos)?.id(h).to_string())
 }
 
-/// How a kind of mob settles in its biome.
+/// Where a kind of mob lives.
+pub enum Home {
+    Biome(&'static str),
+    /// Around a passage of the Storm Caves, which have no biome of their own.
+    StormCaves,
+}
+
+/// How a kind of mob settles at its home.
 pub struct Settler {
     pub id: &'static str,
-    pub biome: &'static str,
+    pub home: Home,
     /// Width and height.
     pub size: [f64; 2],
     /// So many of them live within this distance.
@@ -123,7 +130,7 @@ pub struct Settler {
     pub above: i32,
 }
 
-/// Looks for a place in its biome around the players but out of their sight, never loading a chunk.
+/// Looks for a place at its home around the players but out of their sight, never loading a chunk.
 /// `seat` says where in the open part of a column, from its floor to its ceiling, the mob belongs.
 pub fn settle(
     h: &mut dyn ServerHost,
@@ -162,9 +169,14 @@ fn place(
             let [x, z] =
                 [cx + angle.cos() * away, cz + angle.sin() * away].map(|n| n.floor() as i32);
             let base = cy.floor() as i32;
-            if !l.is_loaded(h, [x, base, z])
-                || l.biome_at(h, [x, base, z]).as_deref() != Some(settler.biome)
-            {
+            if !l.is_loaded(h, [x, base, z]) {
+                continue;
+            }
+            let is_home = match settler.home {
+                Home::Biome(id) => l.biome_at(h, [x, base, z]).as_deref() == Some(id),
+                Home::StormCaves => storm::runs_under(h, l, [x, base, z]),
+            };
+            if !is_home {
                 continue;
             }
             let mut floor = None;

@@ -9,7 +9,7 @@ mod ways;
 
 use crate::{
     Pos, crystal,
-    mobs::{self, Settler, distance, name, players, stack},
+    mobs::{self, Home, Settler, distance, name, players, stack},
 };
 pub use body::ID as BODY;
 use hunt::Hunter;
@@ -18,7 +18,7 @@ use std::{collections::BTreeMap, sync::Mutex};
 
 pub const ID: &str = "deepwild:crystal_scolopendra";
 const HIGH: f64 = 0.7;
-const SETTLER: Settler = Settler { id: ID, biome: crystal::ID, size: [0.9, HIGH], apart: 64., most: 1, above: 30 };
+const SETTLER: Settler = Settler { id: ID, home: Home::Biome(crystal::ID), size: [0.9, HIGH], apart: 64., most: 1, above: 30 };
 /// Ticks for which a dead one lies around.
 const LIES: i64 = 70;
 

@@ -8,8 +8,8 @@ under dark forests, with dancing Caplings and mold that grows in the dark.
 chimney that is open to the sky. **Brood Warrens** are a nest of bugs as deep
 as the Deep Dark, with lakes of acid and a mother asleep among her eggs. In
 **Crystal Caves**, giant crystals cross burst geodes, and black ones take the
-colours out of everything near them. A **Hidden Oasis** lies deep under
-the desert, where glass made by lightning brings down the light of the day.
+colours out of everything near them. **Storm Caves** branch out under the
+desert, where glass made by lightning brings down the light of the day.
 In **Gravity Caves**, on the bedrock, things fall down, then nowhere, then up.
 Install Deepwild on the **host and all players**. It works on its own. Explore
 new terrain to see the changes.
@@ -507,80 +507,169 @@ breaking it. Give it Loftite until it follows you. Then it carries two stacks
 for you, in the circle of pebbles around it. Give it something with a full
 hand and take it back with an empty one. What it digs out it brings to you.
 
-## Hidden Oasis
+## Storm Caves
 
-![Three sandgrouse at a turquoise pool between date palms, papyrus and prickly pears, with daylight falling from the roof](../../docs/deepwild-oasis.webp)
+![A shaft of daylight falls from a tube of glass into a narrow sandstone cave, with pale veins of glass in the walls](../../docs/deepwild-storm.webp)
 
-*Midday, ninety blocks below the desert.* The cave is as the game generated it,
-near (2136, −22, −2088) on seed `5`. We only called the birds. The screenshot
-uses [Skyreach](../skyreach) with ray tracing, 10% brightness and no night
-vision. The date palms come from [Food & Festivities](../foodandfestivities).
-Without it, palms with trunks of jungle wood grow here.
+*Noon in a cave under the badlands.* The cave is as the game generated it, near
+(-1757, 40, -6659) on seed `24`. The screenshot uses [Skyreach](../skyreach) with
+ray tracing, 50% brightness and no night vision.
 
-Caves with a pool in the middle lie under deserts and badlands. They generate in
-new chunks, usually a few hundred blocks apart. Look for a canyon in the sand,
-or for sticks of pale glass that stand out of the ground. The canyon leads down
-to six rooms on two loops, so you can walk through all but one of them and never
-turn back. With cheats enabled, use `/locate structure deepwild:hidden_oasis`.
+Narrow passages wind and branch under deserts and badlands. They generate in new
+chunks. Look for sticks of pale glass that stand out of the sand: lightning struck
+there, and the glass goes all the way down. Some passages also climb up to the
+surface and end in a slot in the ground.
 
-| Room | What is there |
-| --- | --- |
-| Hourglass | Sand runs from the roof onto a dune. Jump onto it to get down, and take the ledge along the wall to get out. |
-| Glass Forest | The most fulgurite of all rooms. |
-| Oasis | Water, date palms, and most of the plants and animals. |
-| Cistern | A still pool with stepping stones, below an old well. The well is a short way in, if you dare to jump. |
-| Funnels | Antlions, and a path between them. |
-| Lost Caravan | A dead end with barrels, and with suspicious sand to brush. |
+Light comes in only where there is glass. Follow the veins in the walls and
+ceilings. They beat softly, and the beat runs away from the sky. Passages without
+glass are dark, so bring torches.
+
+### When a storm comes
+
+![Lightning strikes a stick of glass that stands out of the sand, between red hills and a pale desert](../../docs/deepwild-lightning.webp)
+
+It never rains over the desert, so ordinary thunderstorms have no lightning there.
+With Deepwild they do: dry lightning strikes about twice a minute near every player
+in a desert or in badlands. It likes glass that stands out of the sand. This
+lightning only flashes, so it burns nothing and hurts nobody.
+
+Underground, a white flash runs down the glass and along the veins and lights up
+the passage for a moment. After that the glass stays **charged** for 30 seconds:
+its open ends stay bright, and sparks jump out of it.
+
+- **Bottled Lightning.** Use an empty Glass Bottle on any part of charged glass. That
+  takes the charge out of all the glass it is joined with. One strike charges up to
+  six networks of glass around it.
+- **Throw it**, and real lightning strikes where it breaks. It hurts and burns mobs,
+  charges creepers, and it starts fires, so keep away from wood. Glass struck this
+  way flashes too, but it isn't charged.
+- **Without a storm**, put four Static Fluff into a Glass Bottle. The fluff comes
+  from a [Frizzle](#animals).
+- **New fulgurite.** Lightning that strikes sand or red sand may leave a twig of
+  glass in it. A thrown bottle always does.
 
 ### Fulgurite
 
 Lightning melted the sand into tubes of glass. A tube that touches the open sky
 passes the light on to all the glass it is joined with, however far down it goes,
 and the light falls out of the lower ends. It is as bright as the sky above:
-level 15 by day, 8 at night, and it flashes when lightning strikes nearby.
+level 15 by day and 8 at night.
 
 Use it to bring daylight into your base. Put a tube under the open sky, build down
 from it, and leave the last one hanging from the ceiling.
 
 - A tube gives 1–3 shards, up to four with Fortune. Silk Touch takes the block.
   Four shards make a new one.
-- If you break a line, both ends look for each other within eight blocks and grow
-  together again, also through sand and rock. A block of new glass takes
-  30 seconds. Right after lightning struck within 96 blocks it takes a moment.
-- Use a honeycomb on a torn end and it stays as it is.
-- Crops grow in its light by day. At night it is too dim for them, and they can
-  fall out of the soil when a block next to them changes, so give them a lamp too.
+- Glass also runs through rock: sand, sandstone, terracotta, stone, granite,
+  deepslate and more. Take such a block with Silk Touch and build your own vein
+  into a wall. It joins the glass next to it.
+- If you break a line, everything below the gap goes dark. Put the glass back and
+  the light returns.
+- Crops grow in the light by day. At night it is too dim for them, and they can
+  fall out of the soil, so put a Day Lamp next to them.
+
+### Lights
+
+| Light | How to make it | What it does |
+| --- | --- | --- |
+| **Day Lamp** | 4 Copper Ingots in the corners, 4 Fulgurite Shards between them, any wool or Static Fluff in the middle | Level 15 whenever it is dark above, as long as it has a charge |
+| **Shard Sconce** | Fulgurite Shard above a Copper Ingot, makes 2 | Level 9 on a wall, day and night |
+
+A Day Lamp fills up in daylight: under an open end of fulgurite, next to a tube, or
+under the open sky. The fluff inside shows how full it is. It fills up in a little over
+three minutes, and then it lasts a whole night. Broken lamps lose their charge.
+
+### Mirrors and signals
+
+![A beam of daylight crosses a dark cave, turns at a small mirror and ends in a block beside a lit lamp](../../docs/deepwild-mirror.webp)
+
+| Block | How to make it |
+| --- | --- |
+| **Mirror** | Fulgurite Shard next to an Iron Ingot, a Copper Ingot under the shard, makes 2 |
+| **Light Catcher** | 3 Copper Ingots above and below, a Fulgurite Shard and 2 Redstone Dust between them |
+| **Light Sender** | 6 Copper Ingots, a Fulgurite Shard at the top and one on the right, Redstone Dust in the middle |
+
+Put a **Mirror** under an open end of fulgurite, and the daylight turns and goes along
+the ground. Right-click the mirror to turn it, or sneak to turn it back. The beam
+is too dim for crops, but it fills a Day Lamp that it falls on. It goes on for 64
+blocks over up to eight mirrors. Put a mirror into a beam, and it turns
+the beam to where you look. One under a ceiling takes light from below.
+
+Any block in the way stops a beam, except glass that you can see through. Players and
+mobs don't.
+
+A **Light Catcher** makes a redstone signal of the light that falls into its eye:
+
+| Light | Signal |
+| --- | --- |
+| Noon | 15 |
+| Night | 4 |
+| Thunderstorm | 3, and 15 for a moment whenever lightning flashes through the glass |
+
+![A copper block under a tall tube of glass sends a thin beam over the desert at dusk](../../docs/deepwild-sender.webp)
+
+A **Light Sender** carries a redstone signal through the air. Point its barrel at the
+eye of a Light Catcher, put fulgurite tubes on top of it and power it from any side.
+The catcher gives the same signal, as strong as it went in. Every block of glass is
+worth 10 blocks, so 10 blocks reach 100, and 16 blocks reach 160, which is as far as
+it goes. Mirrors turn this beam too. It gives no light and doesn't care what time it is.
 
 ### Plants
 
-![The same pool at night, with large white flowers open on the shore](../../docs/deepwild-oasis-night.webp)
+![A blue flower with open petals and pebbles with white blossoms on sand, near a thin shaft of grey daylight](../../docs/deepwild-storm-flower.webp)
 
-*The same place at midnight.* The Queens of the Night open after dark.
+*The same cave as below, in a thunderstorm.*
 
 | Plant | What it does |
 | --- | --- |
-| Papyrus | Grows up to four blocks high on wet sand or mud, and on sand or soil right next to water. Three make three sheets of paper. |
-| Prickly Pear | Pick the fruit and it grows back. Eat it, or make magenta dye from it. |
-| Queen of the Night | A cactus that opens at night and shines with light level 9. |
+| **Storm Flower** | Hangs its bud in clear weather, lifts it in the rain and opens in a thunderstorm. It knows the weather even deep underground. A comparator reads 0, 7 or 15 from it. Makes light blue dye. |
+| **Living Stones** | Look like pebbles until it rains. Then they bloom, and they close again some time after the rain. They spread slowly while they bloom. |
+
+Both grow on sand, sandstone, terracotta and dirt. Plant them wherever you like. Bone
+meal makes a Storm Flower spread while it rains. Living Stones take it for rain: they
+bloom and then spread.
 
 ### Animals
 
-| Animal | What it does |
-| --- | --- |
-| Sandgrouse | Drinks at the pool, soaks its feathers and carries the water away over the dunes. If you are lost, its trail of drops leads back to the water. |
-| Jerboa | Sleeps by day. At night it buries seeds in wet sand, and papyrus or a prickly pear comes up. Give it seeds and it digs up something for you: fulgurite, gold nuggets, a fruit, and once in a while an emerald or a pottery sherd. |
-| Antlion | Waits at the bottom of a funnel of loose sand. Whoever steps in slides down to its jaws. |
-| Antlion Lacewing | A grown antlion. It harms nobody. At night it flies over the water and visits prickly pears, whose fruit ripens then. |
+![A round spiky animal with a spark on its tail, and behind it a crab that looks out of a dark pot, with a blue bud and living stones in front](../../docs/deepwild-storm-animals.webp)
 
-### Antlion
+*A Frizzle and a Pot Hermit.* We put the animals into a cave that the game
+generated near (3882, 30, 669) on seed `24`. The pictures of plants and animals
+use [Skyreach](../skyreach) with ray tracing, 50% brightness and no night vision.
 
-![A player slides down a funnel of loose sand towards the jaws of an antlion](../../docs/deepwild-antlion.webp)
+**Frizzle.** Harmless. It rubs itself in the sand until its fur stands on end and
+a spark sits on its tail. Then it looks for dark glass, touches it, and the glass
+shines for 30 seconds.
 
-*One step too far.* We staged this in the Funnels of the same caves.
+- It follows Living Stones in your hand. Feed it one and it is charged at once.
+- Use a brush on it while its fur stands on end. You get 1–2 **Static Fluff**, and it
+  needs two or three minutes for a new charge.
+- Static Fluff lights dark glass in the same way. Use it on any part of the glass.
+  You can't bottle this light.
 
-It bites for two and a half hearts and rests for a moment after that, which is
-your chance to climb out. Sneak and the sand doesn't move. Throw it three pieces
-of meat and it turns into a lacewing. It does not hunt on Peaceful.
+**Pot Hermit.** It lives in a decorated pot, and when you come closer than six
+blocks it pulls everything in. Sneak to see it walk around.
+
+- Give it a new Decorated Pot, whatever is on it. It moves in and leaves the old pot
+  behind, along with what it kept inside: shards, gold nuggets, fluff and now and
+  then something better. It wants one new pot a day.
+- The old pot has a pattern of its own, **Storm** or **Sun**. Break it with a tool to
+  get the sherds.
+- Don't hit it. The pot stops three quarters of the damage, and it comes after you and
+  pinches.
+
+![A hooded figure of sand with glowing eyes stands in a dark passage at the edge of torchlight](../../docs/deepwild-sandman.webp)
+
+**Sandman.** Hostile. In dark passages it lies like a heap of sand with
+splinters of glass in it. It gets up when you come within seven blocks, or half of that
+if you sneak. It throws sand in your face, which slows and blinds you, and slaps you when
+you are close.
+
+- It never steps into light of level 7 or more. A torch is enough to keep it away.
+- Throw Bottled Lightning at it and it turns into a **statue of glass**. The statue stays
+  for good and does nothing. Hit it once, and it breaks into 4–7 Fulgurite Shards.
+
+![The same figure as a statue of pale glass, in the daylight of a sandy cave](../../docs/deepwild-sandman-statue.webp)
 
 ## Hot Springs
 
@@ -759,9 +848,10 @@ create a world with seed `77` and go to `-240 2 -234` in spectator mode. The bla
 geode is at `-225 0 -225`. There is a honey cave at `380 1 -810` and a rose one at
 `1523 12 -480`.
 
-Hidden Oasis has [design notes](design/hidden-oasis) too. To see the oasis from the
-pictures, create a world with seed `5` and go to `2148 -19 -2077` in spectator
-mode. Look north-west. The funnels are around `2146 -14 -2010`.
+Storm Caves has [design notes](design/storm-caves) too. To see the cave from the
+pictures, create a world with seed `24`, use `/time set noon` and go to
+`-1746 40 -6669` in spectator mode. Look south-west. A slot leads down from the desert near
+`3885 70 678`.
 
 For a controlled check, use `/give @s deepwild:echo_ice` and place it on
 a thick stone wall. Leave one solid layer behind the ice. Compare a 2 × 2 × 2

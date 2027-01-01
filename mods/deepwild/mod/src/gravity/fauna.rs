@@ -10,7 +10,7 @@ use super::{
 use crate::{
     Pos,
     mob_rates::Rates,
-    mobs::{self, Player, Settler, players},
+    mobs::{self, Home, Player, Settler, players},
     place::Dice,
 };
 use keeper::Keeper;
@@ -28,8 +28,8 @@ const HARMLESS: [&str; 4] = ["minecraft:in_wall", "minecraft:fall", "minecraft:c
 /// What can't hurt rock.
 const HEAT: [&str; 4] = ["minecraft:lava", "minecraft:in_fire", "minecraft:on_fire", "minecraft:hot_floor"];
 const SETTLERS: [Settler; 2] = [
-    Settler { id: tardigrade::ID, biome: super::ID, size: [0.9, 0.8], apart: 64., most: 4, above: super::layout::ROOF + 2 },
-    Settler { id: shardling::ID, biome: super::ID, size: [0.8, 0.9], apart: 64., most: 3, above: super::layout::ROOF + 2 },
+    Settler { id: tardigrade::ID, home: Home::Biome(super::ID), size: [0.9, 0.8], apart: 64., most: 4, above: super::layout::ROOF + 2 },
+    Settler { id: shardling::ID, home: Home::Biome(super::ID), size: [0.8, 0.9], apart: 64., most: 3, above: super::layout::ROOF + 2 },
 ];
 /// How near a player has to come before the Ring gets its keeper.
 const WAKES: f64 = 56.;

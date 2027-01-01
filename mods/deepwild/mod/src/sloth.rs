@@ -2,7 +2,7 @@
 //! on its back in the same colour and can be brushed off.
 use crate::{
     Pos, crystal, mob_models,
-    mobs::{self, Player, Point, Settler, animate, distance, face, free, mix, name, players, stack},
+    mobs::{self, Home, Player, Point, Settler, animate, distance, face, free, mix, name, players, stack},
 };
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
@@ -11,7 +11,7 @@ pub const ID: &str = "deepwild:crystal_sloth";
 /// Height of its box. It hangs from the top of it.
 const HIGH: f64 = 1.3;
 const SETTLER: Settler =
-    Settler { id: ID, biome: crystal::ID, size: [0.9, HIGH], apart: 26., most: 3, above: 30 };
+    Settler { id: ID, home: Home::Biome(crystal::ID), size: [0.9, HIGH], apart: 26., most: 3, above: 30 };
 /// Followed by the game time at which its crystals are ripe again.
 const BARE: &str = "deepwild_bare_";
 const REGROWS: i64 = 6000;

@@ -2,13 +2,13 @@
 //! few minutes, and pull their hats down to the ground when something scares them.
 use crate::{
     halls, mob_models,
-    mobs::{self, Player, Point, Settler, animate, distance, players, stack},
+    mobs::{self, Home, Player, Point, Settler, animate, distance, players, stack},
 };
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
 
 pub const ID: &str = "deepwild:capling";
-const SETTLER: Settler = Settler { id: ID, biome: halls::ID, size: [0.6, 0.95], apart: 72., most: 7, above: 12 };
+const SETTLER: Settler = Settler { id: ID, home: Home::Biome(halls::ID), size: [0.6, 0.95], apart: 72., most: 7, above: 12 };
 /// Its look, its hat and what it leaves behind. The first one carries the light and walks in front.
 const KINDS: [[&str; 3]; 7] = [
     ["glowcap", "lamp", "deepwild:glowcap"],

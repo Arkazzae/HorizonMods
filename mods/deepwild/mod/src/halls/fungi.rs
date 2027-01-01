@@ -75,7 +75,7 @@ impl BlockPart for Ground {
 }
 
 /// Grows on the side of a block. `facing` is where it looks, like the shelf mushrooms of the game.
-struct OnWall;
+pub struct OnWall;
 
 fn held(level: &dyn LevelHost, BlockPos { x, y, z }: BlockPos, state: BlockState) -> Option<bool> {
     let (wall, face) = match level.state_property(state, "facing")? {

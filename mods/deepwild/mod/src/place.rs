@@ -160,7 +160,8 @@ impl Chambers {
     }
 }
 
-fn mix(pos: Pos) -> u32 {
+/// A number that depends only on where a block is.
+pub fn mix(pos: Pos) -> u32 {
     pos.iter().fold(0x9e37_79b9_u32, |hash, n| {
         (hash ^ *n as u32).wrapping_mul(0x0100_0193).rotate_left(13)
     })

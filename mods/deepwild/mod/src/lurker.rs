@@ -184,6 +184,9 @@ pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
             .push(ItemDrop::new(stack, pos, [0., 0.15, 0.], 10));
     }
 }
+pub fn is_around() -> bool {
+    !ACTIVE.lock().unwrap().is_empty()
+}
 pub fn impact(h: &mut dyn ServerHost, event: &ProjectileImpactEvent<'_>) {
     if event.kind != "minecraft:snowball" || event.entity_kind != ID {
         return;

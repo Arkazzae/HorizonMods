@@ -1,7 +1,7 @@
 //! The Moss Snail. It creeps over the moss, grazes, and carries mushrooms that can be picked.
 use crate::{
     mob_models,
-    mobs::{self, Player, Point, Settler, animate, distance, players, stack},
+    mobs::{self, Home, Player, Point, Settler, animate, distance, players, stack},
 };
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, sync::Mutex};
 pub const ID: &str = "deepwild:moss_snail";
 const SETTLER: Settler = Settler {
     id: ID,
-    biome: crate::garden::ID,
+    home: Home::Biome(crate::garden::ID),
     size: [0.9, 0.95],
     apart: 14.,
     most: 1,

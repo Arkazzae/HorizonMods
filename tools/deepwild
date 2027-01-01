@@ -21,8 +21,8 @@ for mob in capling pillbug; do
 done
 node mods/deepwild/design/crystal-caves/sloth.mjs
 node mods/deepwild/design/crystal-caves/geodes/scolopendra.mjs
-for mob in sandgrouse jerboa antlion lacewing; do
-  node "mods/deepwild/design/hidden-oasis/$mob.mjs"
+for mob in frizzle hermit sandman; do
+  node "mods/deepwild/design/storm-caves/$mob.mjs"
 done
 python3 mods/deepwild/design/build.py
 node mods/deepwild/design/hot-springs/export.mjs
@@ -32,7 +32,7 @@ for part in larva spitter burrower keeper mother export; do
 done
 node mods/deepwild/design/crystal-caves/blocks.mjs
 node mods/deepwild/design/crystal-caves/geodes/export.mjs
-node mods/deepwild/design/hidden-oasis/export.mjs
+node mods/deepwild/design/storm-caves/export.mjs
 for part in blocks spider tardigrade shardling export; do
   node "mods/deepwild/design/gravity-caves/$part.mjs"
 done

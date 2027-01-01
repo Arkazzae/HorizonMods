@@ -20,7 +20,6 @@ pub mod mob_rates;
 mod mobs;
 mod models;
 mod nbt;
-mod oasis;
 mod ore_sight;
 mod pill_bug;
 mod place;
@@ -30,6 +29,7 @@ mod sloth;
 mod snail;
 mod snatcher;
 mod springs;
+mod storm;
 mod wardrobe;
 mod warrens;
 const MOD_ID: &str = ID;
@@ -60,9 +60,9 @@ impl Hooks for Deepwild {
         crystal::register(r);
         freeze::crevasse::register(r);
         meals::register(r);
-        oasis::register(r, cx);
         ore_sight::register(r);
         springs::register(r);
+        storm::register(r);
         warrens::register(r);
         grey::register(r);
         for name in flora::ALL {
@@ -85,7 +85,7 @@ impl Hooks for Deepwild {
     fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
         if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID, scolopendra::ID].contains(&&*e.kind)
             || warrens::bug(&e.kind)
-            || oasis::fauna::is_own(&e.kind)
+            || storm::is_own(&e.kind)
             || gravity::fauna::is_own(&e.kind)
         {
             Flow::Cancel
@@ -103,7 +103,7 @@ impl Hooks for Deepwild {
         pill_bug::join(e.entity, e.kind);
         warrens::join(e.entity, e.kind);
         sloth::join(e.entity, e.kind);
-        oasis::fauna::joined(e.entity, e.kind);
+        storm::join(e.entity, e.kind);
         if scolopendra::join(h, e) { Flow::Continue } else { Flow::Cancel }
     }
     fn entity_leave_level(&self, _: &mut dyn ServerHost, e: &mut EntityLeaveLevelEvent<'_>) {
@@ -116,14 +116,19 @@ impl Hooks for Deepwild {
         warrens::leave(e.entity);
         sloth::leave(e.entity);
         scolopendra::leave(e.entity);
-        oasis::fauna::left(e.entity);
+        storm::leave(e.entity);
     }
     fn lightning_strike(&self, h: &mut dyn ServerHost, e: &mut LightningStrikeEvent<'_>) -> Flow {
-        oasis::strike(h, e);
+        storm::strike(h, e);
         Flow::Continue
+    }
+    /// The game tells of impacts only when a bottle of lightning flies or somebody may hit an icicle lurker.
+    fn hears_projectile_impacts(&self, _: &dyn Host, e: &mut HearsProjectileImpactsEvent) {
+        e.hears |= storm::is_throwing() || lurker::is_around();
     }
     fn projectile_impact(&self, h: &mut dyn ServerHost, e: &mut ProjectileImpactEvent<'_>) -> Flow {
         lurker::impact(h, e);
+        storm::land(h, e);
         Flow::Continue
     }
     fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
@@ -136,7 +141,7 @@ impl Hooks for Deepwild {
         warrens::drops(h, e);
         sloth::drops(h, e);
         scolopendra::drops(h, e);
-        oasis::fauna::drops(h, e);
+        storm::drops(h, e);
         // The game asks for drops even while the world has none.
         if e.kind.starts_with("deepwild:")
             && let Some(level) = h.entity(e.entity).and_then(|mob| mob.level(h))
@@ -161,7 +166,7 @@ impl Hooks for Deepwild {
             .or_else(|| pill_bug::interact(h, e))
             .or_else(|| warrens::interact(h, e))
             .or_else(|| sloth::interact(h, e))
-            .or_else(|| oasis::fauna::interact(h, e))
+            .or_else(|| storm::interact(h, e))
             .or_else(|| gravity::fauna::interact(h, e))
     }
     fn add_pack_finders(&self, _: HostSide<'_>, e: &mut AddPackFindersEvent<'_>) {
@@ -302,7 +307,7 @@ impl Hooks for Deepwild {
             gravity::fauna::tick(h, e.level);
             gravity::field::tick(h, e.level);
             gravity::wood::tick(h, e.level);
-            oasis::tick(h, e.level);
+            storm::tick(h, e.level);
             lurker::tick(h, e.level);
             snatcher::tick(h, e.level);
             snail::tick(h, e.level);
@@ -344,11 +349,8 @@ impl Hooks for Deepwild {
         if e.kind == lurker::ID && e.source.damage_type == "minecraft:fall" {
             return Flow::Cancel;
         }
-        if oasis::fauna::floats(e.kind, &e.source.damage_type) {
-            return Flow::Cancel;
-        }
         let soft = gravity::fauna::unharmed(e) || gravity::field::soft(e) || springs::soft_landing(e);
-        if soft || sloth::unharmed(e) || scolopendra::unharmed(e) {
+        if soft || sloth::unharmed(e) || scolopendra::unharmed(e) || storm::damage(e) {
             return Flow::Cancel;
         }
         meals::damage(e);
@@ -393,7 +395,7 @@ impl Hooks for Deepwild {
     }
     fn right_click_item(&self, side: HostSide<'_>, e: &mut RightClickItemEvent<'_>) -> Flow {
         if let HostSide::Server(h) = side
-            && springs::fill(h, e.click).is_some()
+            && (springs::fill(h, e.click).is_some() || storm::throw(h, e.click).is_some())
         {
             *e.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
@@ -408,7 +410,7 @@ impl Hooks for Deepwild {
         gravity::field::clear();
         gravity::fauna::clear();
         halls::clear();
-        oasis::clear();
+        storm::clear();
         springs::clear();
         lurker::clear();
         snatcher::clear();

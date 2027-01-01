@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:husk",
+  "width": 0.9,
+  "height": 1.9,
+  "attributes": {
+    "minecraft:max_health": 26,
+    "minecraft:movement_speed": 0.19,
+    "minecraft:follow_range": 18,
+    "minecraft:knockback_resistance": 0.5,
+    "minecraft:attack_damage": 4
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "deepwild:entity.sandman.hurt",
+    "death": "deepwild:entity.sandman.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.6,
+  "allowed_in_peaceful": false
+}

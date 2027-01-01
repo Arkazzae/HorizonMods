@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:wolf",
+  "width": 0.7,
+  "height": 0.75,
+  "attributes": {
+    "minecraft:max_health": 10,
+    "minecraft:movement_speed": 0.24,
+    "minecraft:follow_range": 16,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "deepwild:entity.frizzle.ambient",
+    "hurt": "deepwild:entity.frizzle.hurt",
+    "death": "deepwild:entity.frizzle.death",
+    "step": "none"
+  },
+  "shadow_radius": 0.4,
+  "allowed_in_peaceful": true
+}

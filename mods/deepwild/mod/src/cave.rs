@@ -27,13 +27,6 @@ pub enum Kind {
     Other,
 }
 
-/// What a tile finds in its place.
-pub struct Spot<'a> {
-    pub old: &'a str,
-    /// How far it is above the first free block of the land. Below zero it lies in the ground.
-    pub above: i32,
-}
-
 /// The drawing of a cave.
 pub trait Cave: Sized + Send + Sync + 'static {
     type Tile: Copy + Eq + Hash;
@@ -76,21 +69,6 @@ pub trait Cave: Sized + Send + Sync + 'static {
     fn place(context: &mut dyn GenerationContext) -> Option<Place> {
         Place::search(context, &Self::SITE, Self::fits)
     }
-    /// Whether a tile depends on what is there. Then `fitted` says what comes of it, `None` for nothing.
-    fn minds(_: Self::Tile, _outside: bool) -> bool {
-        false
-    }
-    fn fitted(_: Self::Tile, _: Spot, _: Place) -> Option<Block> {
-        None
-    }
-    /// What a tile is where the land shows, `None` for the block that is there already.
-    fn in_land(tile: Self::Tile, _old: &str) -> Option<Self::Tile> {
-        Some(tile)
-    }
-    /// The blocks that only `fitted` gives.
-    fn fittings() -> Vec<&'static str> {
-        Vec::new()
-    }
     /// What was built here before the cave and gives way to it.
     fn clears(_old: &str) -> bool {
         false
@@ -123,7 +101,7 @@ const PALE: [&str; 7] = [
 pub fn register<C: Cave>(r: &mut dyn Registrar, id: &str) {
     let place = Place { seed: 0, origin: [0; 3], turn: 0 };
     let keys = C::every().into_iter().flat_map(|tile| [false, true].map(|deep| C::block(tile, deep, place).0));
-    let keys = keys.chain(C::fittings()).map(|name| (name, r.block_key(name))).collect();
+    let keys = keys.map(|name| (name, r.block_key(name))).collect();
     r.register_structure_type(id, Caves::<C>(Arc::new(keys), PhantomData));
 }
 
@@ -241,16 +219,6 @@ impl<C: Cave> StructurePiece for Piece<C> {
                     let local = self.place.local(pos);
                     let Some(tile) = cave.tile(local) else { continue };
                     let Some(state) = context.block(pos) else { continue };
-                    if C::minds(tile, self.outside) {
-                        let ground = context.height(HeightmapType::WorldSurfaceWg, x, z);
-                        let name = context.metadata().name(state.block()).unwrap_or_default();
-                        let spot = Spot { old: name, above: ground.map_or(-1, |ground| y - ground) };
-                        if let Some((name, properties)) = C::fitted(tile, spot, self.place) {
-                            let state = context.state_with(self.keys[name], &properties);
-                            context.set_block(pos, state);
-                        }
-                        continue;
-                    }
                     let (old, kept) = *olds.entry((tile, state)).or_insert_with(|| {
                         let name = context.metadata().name(state.block()).unwrap_or_default();
                         (if C::clears(name) { Old::Heap } else { old(context, state) }, C::keeps(tile, name))
@@ -264,8 +232,6 @@ impl<C: Cave> StructurePiece for Piece<C> {
                         Old::Plant => cave.loose(local),
                         Old::Fluid | Old::Heap => false,
                     };
-                    let shown = |context: &mut dyn PieceContext| C::in_land(tile, context.metadata().name(state.block()).unwrap_or_default());
-                    let Some(tile) = (if self.outside { shown(context) } else { Some(tile) }) else { continue };
                     let foot = |way: Pos| self.place.world(std::array::from_fn(|i| local[i] - way[i]));
                     if stays || self.outside && C::grows(tile).is_some_and(|way| empty(context, foot(way))) {
                         continue;

@@ -7,6 +7,7 @@ pub mod mold;
 pub mod solid;
 pub mod spores;
 
+pub use fungi::OnWall;
 use crate::{
     Pos,
     cave::{self, Block, Cave, Kind},
@@ -60,7 +61,7 @@ fn turned(place: Place, side: usize) -> usize {
     SIDES.iter().position(|s| *s == side).unwrap_or_default()
 }
 type Property = (&'static str, &'static str);
-fn flag(on: bool) -> &'static str {
+pub fn flag(on: bool) -> &'static str {
     if on { "true" } else { "false" }
 }
 /// Properties of a block that has something on some of its sides.

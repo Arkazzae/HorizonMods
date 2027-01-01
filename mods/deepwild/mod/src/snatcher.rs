@@ -5,7 +5,7 @@ pub mod swallow;
 
 use crate::{
     meals, mob_models,
-    mobs::{self, Player, Point, Settler, animate, distance, players, stack},
+    mobs::{self, Home, Player, Point, Settler, animate, distance, players, stack},
 };
 use hunt::{Plant, Snare, Spot};
 use mod_api::*;
@@ -17,7 +17,7 @@ const FRUIT: &str = "deepwild:snatcher_fruit";
 const SPROUTS: i64 = 65;
 const SETTLER: Settler = Settler {
     id: ID,
-    biome: crate::garden::ID,
+    home: Home::Biome(crate::garden::ID),
     size: [1.2, 3.],
     apart: 20.,
     most: 1,

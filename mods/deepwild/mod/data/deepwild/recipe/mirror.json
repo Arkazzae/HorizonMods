@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "deepwild:fulgurite_shard",
+    "c": "minecraft:copper_ingot",
+    "i": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    "#i",
+    "c "
+  ],
+  "result": {
+    "id": "deepwild:mirror",
+    "count": 2
+  }
+}

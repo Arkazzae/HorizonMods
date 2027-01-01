@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "deepwild:fulgurite_shard",
+    "c": "minecraft:copper_ingot",
+    "w": "#deepwild:lamp_fluff"
+  },
+  "pattern": [
+    "c#c",
+    "#w#",
+    "c#c"
+  ],
+  "result": {
+    "id": "deepwild:day_lamp"
+  }
+}

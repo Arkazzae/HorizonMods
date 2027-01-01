@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "deepwild:fulgurite_shard",
+    "c": "minecraft:copper_ingot",
+    "r": "minecraft:redstone"
+  },
+  "pattern": [
+    "c#c",
+    "cr#",
+    "ccc"
+  ],
+  "result": {
+    "id": "deepwild:light_sender"
+  }
+}

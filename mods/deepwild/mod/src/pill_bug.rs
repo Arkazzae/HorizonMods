@@ -3,13 +3,13 @@ use crate::{
     Pos,
     halls::{self, mold},
     mob_models,
-    mobs::{self, Player, Point, Settler, animate, distance, players, stack},
+    mobs::{self, Home, Player, Point, Settler, animate, distance, players, stack},
 };
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
 
 pub const ID: &str = "deepwild:pill_bug";
-const SETTLER: Settler = Settler { id: ID, biome: halls::ID, size: [0.9, 0.7], apart: 32., most: 2, above: 12 };
+const SETTLER: Settler = Settler { id: ID, home: Home::Biome(halls::ID), size: [0.9, 0.7], apart: 32., most: 2, above: 12 };
 /// Ticks: rolling up, rolling and opening again.
 const CURLS: i64 = 14;
 const ROLLS: i64 = 45;

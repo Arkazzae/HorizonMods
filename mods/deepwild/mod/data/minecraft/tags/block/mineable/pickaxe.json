@@ -76,6 +76,14 @@
     "deepwild:umbrite",
     "deepwild:broken_umbrite",
     "deepwild:hollow_umbrite",
-    "deepwild:dusty_umbrite"
+    "deepwild:dusty_umbrite",
+    "deepwild:fulgurite_andesite",
+    "deepwild:fulgurite_diorite",
+    "deepwild:fulgurite_tuff",
+    "deepwild:day_lamp",
+    "deepwild:shard_sconce",
+    "deepwild:mirror",
+    "deepwild:light_catcher",
+    "deepwild:light_sender"
   ]
 }

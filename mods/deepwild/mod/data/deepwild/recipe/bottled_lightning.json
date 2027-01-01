@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "deepwild:static_fluff",
+    "deepwild:static_fluff",
+    "deepwild:static_fluff",
+    "deepwild:static_fluff"
+  ],
+  "result": {
+    "id": "deepwild:bottled_lightning"
+  }
+}
