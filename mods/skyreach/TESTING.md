@@ -1284,14 +1284,16 @@ the folds across the short vertical step at the lip. Turn the camera
 slowly and check that the step stays blended near both screen edges.
 
 To check a single stream, replace the wide fall with one source above a
-column of falling lava. A stack of sources spreads sideways and invalidates
-this test. Check that the middle of the stream is one block wide in the
-world and that both sides curve in the picture.
+column of falling lava. A source in the open spreads sideways within two
+seconds and invalidates this test, so keep it between stone. Check that
+the middle of the stream is one block wide in the world and that both
+sides curve in the picture.
 
 ```mcfunction
 fill 117 146 33 133 165 45 minecraft:air
-fill 125 146 40 125 158 40 minecraft:lava[level=8]
-fill 125 159 40 125 159 40 minecraft:lava
+fill 124 160 39 126 160 41 minecraft:stone
+fill 125 146 40 125 159 40 minecraft:lava[level=8]
+fill 125 160 40 125 160 40 minecraft:lava
 ```
 
 ```sh
@@ -2477,8 +2479,10 @@ the colour average. For a moving sun it projects a cell onto each layer
 along the main direction of the beam. The tint changes with the area
 covered by each pane and the surrounding frame.
 
-Use the three pillars from the preceding test at noon. Set the camera
-to `0.5 172.8 -1 0 19 --fov 70` and save `base.png`.
+Use the three pillars from the preceding test at noon. Turn **Clouds**
+off, or a cloud before the sun takes the colour out of some of the
+shots. Set the camera to `0.5 172.8 -1 0 19 --fov 70` and save
+`base.png`.
 
 1. Change only the camera X coordinate. Use 0.30, 0.12, 0.04, -0.04,
    -0.12, -0.30, 0.04 and 0.50 in order. Save `step0.png` through

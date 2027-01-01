@@ -51,6 +51,21 @@ def channel(folder, number):
     return len(widths), median(widths or [0]), len(positions)
 
 
+def unbroken(folder, number):
+    """The longest run of rows whose brightest points lie next to each other. A bolt is one line, raindrops are not."""
+    with Image.open(folder / f"frame_{number:06d}.png") as frame:
+        sky = frame.crop((100, 104, 930, 360)).convert("L")
+    contrast = ImageChops.subtract(sky, sky.filter(ImageFilter.GaussianBlur(12))).tobytes()
+    longest = run = 0
+    last = None
+    for row in range(0, len(contrast), sky.width):
+        band = contrast[row:row + sky.width]
+        x = band.index(max(band)) if max(band) >= 30 else None
+        run = run + 1 if None not in (x, last) and abs(x - last) <= 6 else 0
+        longest, last = max(longest, run), x
+    return longest
+
+
 def lightning(folder):
     # Allow for the render frame between selection and drawing, and the
     # game tick on which the summon command takes effect.
@@ -58,7 +73,7 @@ def lightning(folder):
     print(f"Strike crosses {rows} rows at a median width of {width} pixels in {span} columns")
     if rows < 160 or not 1 <= width <= 6 or span < 20:
         raise SystemExit("Check the shape and width of the ground strike")
-    if max(channel(folder, n)[0] for n in (68, 150)) > 60:
+    if max(unbroken(folder, n) for n in (68, 150)) > 40:
         raise SystemExit("Check for a lingering bolt or an unrelated strike in the capture")
 
 
