@@ -315,6 +315,9 @@ fn post(input: PostInput) -> vec4<f32> {
 
     let blocks = shadow_blocks();
     let stacks = local_sources[ANY_STACK] != 0u;
+    // The sun is a disc, and moist air blurs its beams further. With a sharp rim the shade of a tower ends in a straight line
+    // across the sky when the eye looks along it. Beams from a window nearby stay narrow.
+    let softness = select(0.05, 0.0, in_sea);
     let dither = moving_noise(input.pixel);
     var thickness = 0.0;
     var light = vec3<f32>(0.0);
@@ -336,7 +339,8 @@ fn post(input: PostInput) -> vec4<f32> {
             thickness += 0.07 * height * height * drifting(p, wind) * length_here;
         }
         if sunlit {
-            let s = shadow_position(direction * t);
+            let blur = (fract(dither * vec3<f32>(57.0, 131.0, 93.0) + f32(i) * vec3<f32>(0.755, 0.570, 0.430)) - 0.5) * softness * t;
+            let s = shadow_position(direction * t + blur);
             if all(s.xy > vec2<f32>(0.0)) && all(s.xy < vec2<f32>(1.0)) {
                 let lit = textureSampleCompareLevel(shadow_map, shadow_sampler, s.xy, s.z);
                 if in_sea {
