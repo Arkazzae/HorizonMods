@@ -485,15 +485,6 @@ option = "mist_quality"
 reads = ["climate", "cloud_shadow", "lamp_seen", "far_relief", "local_sources"]
 
 [[post]]
-file = "post/pillars.wgsl"
-files = ["climate_layout.wgsl"]
-name = "Light pillars"
-output = "pillar_light"
-scale = 0.25
-option = "bloom"
-reads = ["climate"]
-
-[[post]]
 file = "post/nooks.wgsl"
 files = ["climate_layout.wgsl"]
 name = "Nooks"
@@ -885,7 +876,7 @@ step = 0.05
 [[options]]
 id = "bloom"
 name = "Bloom"
-description = "Lamps, crystals and the sun glow. Light pillars need it. / Lampy, kryształy i słońce mają poświatę. Potrzebne też słupom światła."
+description = "Lamps, crystals and the sun glow. / Lampy, kryształy i słońce mają poświatę."
 type = "bool"
 default = true
 

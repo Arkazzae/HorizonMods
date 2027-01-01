@@ -1,4 +1,4 @@
-// Puts the picture together: mist, bloom, light pillars, cloud lightning, exposure.
+// Puts the picture together: mist, bloom, cloud lightning, exposure.
 
 override bloom_strength: f32 = 1.0;
 override bloom: bool = true;
@@ -74,7 +74,6 @@ fn post(input: PostInput) -> vec4<f32> {
         let wide = doubled(bloom_quarter, input.uv) / 4.0;
         let tight = textureSampleLevel(glow_half, linear_sampler, input.uv, 0.0).rgb;
         color += (wide * 1.65 + tight * 0.20) * climate[C_LOW_SHAPE].w * 2.0 * bloom_strength;
-        color += textureSampleLevel(pillar_light, linear_sampler, input.uv, 0.0).rgb;
     }
     color = saturated(graded(exposed(color)), climate[C_SKY_LIGHT].w * saturation_scale);
     return vec4<f32>(min(color, vec3<f32>(64.0)), 1.0);

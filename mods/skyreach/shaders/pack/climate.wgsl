@@ -337,7 +337,7 @@ fn compute(input: ComputeInput) {
     climate[C_WATER_TINT] = vec4<f32>(mix(vec3<f32>(0.62, 0.84, 0.88), vec3<f32>(0.58, 0.87, 0.90), open), peat);
     climate[C_SHAFTS] = vec4<f32>(select(0.0, open * clear_day, land), 0.0, 0.0, h.dust * open);
     climate[C_CEILING] = vec4<f32>(vec3<f32>(0.0), wet);
-    climate[C_WEATHER] = vec4<f32>(h.snow, h.blizzard, h.gust, h.pillars * open);
+    climate[C_WEATHER] = vec4<f32>(h.snow, h.blizzard, h.gust, 0.0);
     let wall_from = select(vec2<f32>(-1.0, 0.0), normalize(h.wall_from + vec2<f32>(1e-5, 0.0)), dot(h.wall_from, h.wall_from) > 0.1);
     climate[C_WALL] = vec4<f32>(wall_from, h.wall * sky_visible, open * smoothstep(0.3, 0.9, eye_sky));
     climate[C_WALL_COLOR] = vec4<f32>(mix(vec3<f32>(0.10, 0.125, 0.19), vec3<f32>(0.42, 0.45, 0.52), h.daylight), 0.0);

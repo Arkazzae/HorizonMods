@@ -189,7 +189,6 @@ struct Heavens {
     gust: f32,
     wall_from: vec2<f32>,
     wall: f32,
-    pillars: f32,
 }
 
 

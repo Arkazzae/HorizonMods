@@ -63,7 +63,7 @@ const SKYREACH_OPTIONAL_SPRAY: u64 = 0x724c9e06d987b958;
 const SKYREACH_SEA_MIST: u64 = 0xa72002f1eff29db8;
 const SKYREACH_ROOM_MIST: u64 = 0x65ffe3defb0c2674;
 // Clouds in front of the land come through the taps of the mist.
-const SKYREACH_VEILED_AIR: u64 = 0xa78677cf202f9b8d;
+const SKYREACH_VEILED_AIR: u64 = 0x3a81b326f53d9a4b;
 
 pub(crate) fn specialize(
     id: &str,
@@ -81,7 +81,7 @@ pub(crate) fn specialize(
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // The vertex stage reads only the wind. Beams take the colour of glass.
-        ("skyreach", 0x705137d86484a54e) => (
+        ("skyreach", 0xf73da5ace30f81b2) => (
             0x44fedcacf8639753,
             SKYREACH_ROOM_MIST,
             None,
