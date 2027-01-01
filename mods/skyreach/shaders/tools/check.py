@@ -127,6 +127,10 @@ def check_materials():
         # A small mushroom or a layer of litter must leave the cell
         # above the floor open to light. Giant mushroom blocks stay solid.
         assert material("leaf_litter") == 81
+        # The trees of Fern Gardens sway as one with what hangs from them. Ferns of several blocks stay in one piece.
+        for tile, tag in (("willow_leaves", 15), ("willow_fronds", 15), ("blooming_azalea_leaves_2", 15), ("tree_fern_leaves", 15),
+                          ("tree_fern_fronds", 15), ("river_fern", 19), ("small_ferns", 19), ("tree_fern_log", 0)):
+            assert first(rules, "sprites", "deepwild:block/" + tile) == tag, tile
         for tile in ("inkcap", "coral_fungus", "red_mushroom", "brown_mushroom", "crimson_fungus", "warped_fungus"):
             assert first(rules, "sprites", "deepwild:block/" + tile) == 81, tile
         local = (PACK / "local_lamps.wgsl").read_text()

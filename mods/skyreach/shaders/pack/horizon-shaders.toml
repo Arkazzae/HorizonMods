@@ -1005,11 +1005,12 @@ sprites = ["block/large_fern_top", "block/tall_seagrass_top"]
 
 [[materials]]
 id = 19
-# Deepwild animates the whole plant. Keep the individual pieces attached.
+# Deepwild animates the whole plant, or builds it from several blocks. Keep the individual pieces attached.
 sprites = [
     "block/vine",
     "deepwild:block/echo_blossom", "deepwild:block/echo_root", "deepwild:block/cryococoon", "deepwild:block/ice_fan",
     "deepwild:block/frost_mimosa", "deepwild:block/winter_heart", "deepwild:block/rime", "deepwild:block/night_queen",
+    "deepwild:block/river_fern", "deepwild:block/small_ferns",
 ]
 
 [[materials]]
@@ -1018,7 +1019,12 @@ sprites = ["block/*moss_block", "block/*moss_carpet*"]
 
 [[materials]]
 id = 15
-sprites = ["block/*_leaves", "block/*vine*", "block/*kelp*"]
+sprites = [
+    "block/*_leaves", "block/*vine*", "block/*kelp*",
+    # The trees of Fern Gardens, with what hangs from their leaves.
+    "deepwild:block/willow_leaves", "deepwild:block/willow_fronds", "deepwild:block/blooming_azalea_leaves*",
+    "deepwild:block/tree_fern_leaves", "deepwild:block/tree_fern_fronds",
+]
 
 # Door halves share the _bottom suffix with tall plants. Only plant stems bend.
 [[materials]]
