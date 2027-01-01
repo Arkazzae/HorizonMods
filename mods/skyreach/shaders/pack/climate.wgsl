@@ -228,13 +228,17 @@ fn compute(input: ComputeInput) {
     // Mushroom Halls are dusky: small pools of light, and a blue-green haze between the giants that keeps their outlines.
     let halls = mix(climate[C_HALLS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 2u), adapted);
     let heavy = mix(climate[C_HALLS].y, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 30u), adapted);
-    climate[C_HALLS] = vec4<f32>(halls, heavy, 0.0, 0.0);
+    let sea = mix(climate[C_HALLS].z, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 31u), adapted);
+    let flooded = mix(climate[C_HALLS].w, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 32u), adapted);
+    climate[C_HALLS] = vec4<f32>(halls, heavy, sea, flooded);
     ambient = mix(ambient, vec3<f32>(0.068, 0.082, 0.086), halls);
     exposure = mix(exposure, 1.05, halls);
     fog = mix(fog, vec4<f32>(0.010, 0.017, 0.020, 0.015), halls);
     // The rock of the Gravity Caves is almost black. Clear air and a cold, even light keep the Ring in sight across the hall.
     ambient = mix(ambient, vec3<f32>(0.30, 0.31, 0.36), heavy);
     fog = mix(fog, vec4<f32>(0.019, 0.021, 0.031, 0.009), heavy);
+    // No daylight reaches the water below the ground. Close rock stays in sight there, and far down everything else is black.
+    ambient = mix(ambient, vec3<f32>(0.185, 0.215, 0.222), max(sea, flooded));
     // The Crystal Caves are wide. A dim haze shows how far their walls are. It has no colour, because each cave has its own.
     let crystals = mix(climate[C_CRYSTALS].x, select(0.0, enclosed, frame.dimension == 0 && frame.biome_key == 4u), adapted);
     climate[C_CRYSTALS] = vec4<f32>(crystals, 0.0, 0.0, 0.0);
@@ -266,7 +270,8 @@ fn compute(input: ComputeInput) {
     let sunlit_water = mix(vec3<f32>(0.012, 0.062, 0.093), vec3<f32>(0.036, 0.041, 0.014), peat)
         * (mix(0.18, 0.34, peat) + h.daylight) * exp(-mix(0.038, 0.12, peat) * max(depth, 0.0));
     let dark_water = mix(vec3<f32>(0.006, 0.015, 0.020), vec3<f32>(0.010, 0.012, 0.005), peat) * (1.0 + lit);
-    let lake = vec4<f32>(mix(dark_water, sunlit_water, open * daylight_access), 0.045);
+    let black_water = dark_water * mix(1.0, mix(0.16, 0.80, smoothstep(-34.0, 26.0, feet)), max(sea, flooded * 0.5));
+    let lake = vec4<f32>(mix(black_water, sunlit_water, open * daylight_access), 0.045);
     fog = mix(fog, lake, wet);
     var top = mix(vec3<f32>(0.021, 0.019, 0.017), p.top, sight);
     top = mix(top, lake.rgb, wet);
@@ -413,7 +418,9 @@ fn compute(input: ComputeInput) {
     let day = climate[C_SUN_COLOR].w > 0.5;
     let disc = select(climate[C_BELT].w, climate[C_GLOW].w, day);
     let clear_loss = -log(clamp(climate[C_WATER_TINT].rgb, vec3<f32>(0.02), vec3<f32>(0.995))) * 0.5;
-    let loss = mix(clear_loss, vec3<f32>(0.26, 0.23, 0.50), climate[C_WATER_TINT].w * wet);
+    // The water below the ground is still, and clearer than that of a lake.
+    let still_loss = clear_loss * mix(1.0, 0.55, max(climate[C_HALLS].z, climate[C_HALLS].w) * wet);
+    let loss = mix(still_loss, vec3<f32>(0.26, 0.23, 0.50), climate[C_WATER_TINT].w * wet);
     climate[C_WATER_LOSS] = vec4<f32>(loss, open * saturate(0.03 + disc));
     let sun = climate[C_SUN].xyz;
     let last = climate[C_GLOW].w * open * smoothstep(-0.05, 0.02, sun.y) * (1.0 - risen);

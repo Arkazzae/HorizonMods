@@ -117,6 +117,8 @@ def check_materials():
         assert first(manifest["biomes"], "biomes", "minecraft:ice_caves", "key") == 1
         assert first(manifest["biomes"], "biomes", "deepwild:mushroom_halls", "key") == 2
         assert first(manifest["biomes"], "biomes", "deepwild:brood_warrens", "key") == 3
+        assert first(manifest["biomes"], "biomes", "deepwild:underground_ocean", "key") == 31
+        assert first(manifest["biomes"], "biomes", "deepwild:flooded_caves", "key") == 32
         assert first(manifest["biomes"], "biomes", "minecraft:frozen_ocean", "key") not in (1, 2, 3)
 
         def material(name):

@@ -59,6 +59,10 @@ single bubbles rise in it, and glands light the chambers and cast shadows.
 The rock of the [Gravity Caves](../deepwild#gravity-caves) is almost black. Clear
 air and a cold, even light keep the Ring in sight from across the hall.
 
+No daylight reaches the [Underground Ocean](../deepwild#underground-ocean) and its
+flooded caves. The rock around you stays in sight, the water gets blacker the
+deeper you dive, and it is clear enough to show far lights.
+
 In the [Crystal Caves](../deepwild#crystal-caves), the light of a lamp takes
 the colour of the crystals it shines through. This works with and without ray
 tracing.
