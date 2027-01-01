@@ -63,6 +63,8 @@ const LASTS: [f32; 2] = [1200., 2400.];
 const SWELL: i64 = 100;
 /// The squares of the sea.
 const SQUARE: i32 = 76;
+/// The id of a current is below this, and each later part of it has this much more.
+const PART: i32 = 1 << 24;
 impl Tide {
     pub fn strength(&self, now: i64) -> f32 {
         ((now - self.from).min(self.until - now) as f32 / SWELL as f32).clamp(0., 1.)
@@ -70,8 +72,23 @@ impl Tide {
     pub fn is_near(&self, at: [f64; 3], reach: f32) -> bool {
         self.line.iter().step_by(3).any(|push| (0..3).all(|a| (push.at[a] - at[a] as f32).abs() < reach))
     }
+    /// Takes out the part where the land is loaded, and gives what of it is in the water of the sea. The rest waits under
+    /// another id, and runs as a current of its own once it is loaded too.
+    pub fn take(&mut self, is_loaded: impl Fn([i32; 3]) -> bool, is_sea: impl Fn([i32; 3]) -> bool) -> Option<Self> {
+        let block = |push: &Push| push.at.map(|v| v.floor() as i32);
+        let (mut line, rest): (Vec<Push>, Vec<Push>) = self.line.iter().partition(|push| is_loaded(block(push)));
+        if line.is_empty() {
+            return None;
+        }
+        line.retain(|push| is_sea(block(push)));
+        let part = Self { line, ..*self };
+        self.line = rest;
+        self.id += PART;
+        (!part.line.is_empty()).then_some(part)
+    }
 }
-/// The currents that begin in one turn of a sea.
+/// The currents that begin in one turn of a sea. They come from its map alone, which knows nothing of the land above, see
+/// [`Tide::take`].
 pub fn tides(sea: &Sea, turn: i64) -> Vec<Tide> {
     let side = super::chart::REACH / SQUARE + 1;
     let squares = (-side..=side).flat_map(|a| (-side..=side).map(move |b| [a, b]));
@@ -179,6 +196,40 @@ fn currents_come_and_go_in_the_open_sea() {
         let chunk = [middle.at[0], middle.at[2]].map(|v| v as i32 >> 4);
         let back = unpack(&pack(&tide.line, chunk), chunk);
         assert!(back.iter().zip(&tide.line).all(|(a, b)| (0..3).all(|i| (a.at[i] - b.at[i]).abs() < 0.1 && (a.flow[i] - b.flow[i]).abs() < 0.03)));
+    }
+}
+
+#[test]
+fn a_lake_above_the_sea_stays_calm() {
+    let chart = super::chart::Chart::of(5);
+    let sea = chart.near(680, -520).unwrap();
+    // A valley with its ground at 45, full of water.
+    let ground = 45;
+    let all: Vec<Tide> = (0..4).flat_map(|turn| tides(&sea, turn)).collect();
+    let in_lake = |tide: &Tide| {
+        let waters = Waters { tides: vec![tide.clone()], now: tide.from + 300, ..Waters::default() };
+        tide.line.iter().any(|push| (ground..=WATER).any(|y| waters.flow([push.at[0], y as f32 + 0.5, push.at[2]].map(f64::from)).is_some()))
+    };
+    assert!(all.iter().any(in_lake));
+    let left: Vec<Tide> = all.iter().cloned().filter_map(|mut tide| tide.take(|_| true, |at| sea.is_roofed(at, ground))).collect();
+    assert!(left.len() > all.len() / 4 && !left.iter().any(in_lake), "{} of {}", left.len(), all.len());
+}
+
+#[test]
+fn a_current_loses_nothing_where_the_land_loads_late() {
+    let sea = super::chart::Chart::of(5).near(680, -520).unwrap();
+    for whole in (0..4).flat_map(|turn| tides(&sea, turn)) {
+        let (mut rest, mut parts) = (whole.clone(), Vec::new());
+        assert!(rest.take(|_| false, |_| true).is_none() && rest == whole);
+        // One chunk after the other.
+        for push in &whole.line {
+            let chunk = [push.at[0], push.at[2]].map(|v| v.floor() as i32 >> 4);
+            parts.extend(rest.take(|at| [at[0] >> 4, at[2] >> 4] == chunk, |_| true));
+        }
+        let ids: std::collections::HashSet<i32> = parts.iter().map(|part| part.id).collect();
+        assert!(rest.line.is_empty() && ids.len() == parts.len() && ids.iter().all(|id| *id > 0));
+        let flow = |tides: Vec<Tide>, at: Spot| Waters { tides, now: whole.from + 300, ..Waters::default() }.flow(at.map(f64::from));
+        assert!(whole.line.iter().all(|push| flow(parts.clone(), push.at) == flow(vec![whole.clone()], push.at)));
     }
 }
 

@@ -187,6 +187,10 @@ impl Sea {
         let lid = self.lid(x, z);
         Column { inside, floor: self.floor(x, z, inside).max(lid + ROUGH), roof, lid, rocks: self.rocks(x, z) }
     }
+    /// Whether a place lies under the roof of the sea if the land above, or the bed of a lake there, is this high.
+    pub fn is_roofed(&self, [x, y, z]: Pos, ground: i32) -> bool {
+        (y as f32) < self.column(x, z, ground).roof
+    }
     fn rocks(&self, x: i32, z: i32) -> Vec<[f32; 2]> {
         let cell = [x, z].map(|n| n.div_euclid(COLUMN));
         let around = (-1..=1).flat_map(|i| (-1..=1).map(move |k| [cell[0] + i, cell[1] + k]));

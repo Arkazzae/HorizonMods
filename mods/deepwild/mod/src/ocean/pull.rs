@@ -21,6 +21,8 @@ const BUBBLE: &str = "deepwild:current";
 /// How far around a player the currents are told, in chunks and in blocks.
 const CHUNKS: i32 = 4;
 const TOLD: f32 = 84.;
+/// So close to a player, a current of the sea runs where the land is loaded, and doesn't wait for the rest.
+const CLOSE: f32 = 32.;
 /// Ticks between two looks at who needs to hear what.
 const LOOKS: i64 = 10;
 /// How far from the player the bubbles are made. They drift in threads along the current, so that one sees its way at a
@@ -41,6 +43,8 @@ type Told = HashMap<u128, (u32, HashSet<[i32; 2]>, HashSet<i32>)>;
 static TOLD_TO: Mutex<Option<Told>> = Mutex::new(None);
 /// The turns of the seas whose currents are drawn.
 static TURNS: Mutex<Option<HashSet<([i32; 2], i64)>>> = Mutex::new(None);
+/// Currents of the sea that nobody has been near to yet.
+static COMING: Mutex<Option<Vec<Tide>>> = Mutex::new(None);
 
 fn lock<T>(of: &'static Mutex<Option<T>>) -> MutexGuard<'static, Option<T>> {
     of.lock().unwrap_or_else(PoisonError::into_inner)
@@ -85,6 +89,7 @@ pub fn clear() {
     *lock(&SERVER) = None;
     *lock(&TOLD_TO) = None;
     *lock(&TURNS) = None;
+    *lock(&COMING) = None;
     RUNS[0].store(false, Relaxed);
 }
 /// The player has left the world.
@@ -131,22 +136,48 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) -> Option<()> {
         let turn = now.div_euclid(TURN);
         for turn in turn - 2..=turn {
             if lock(&TURNS).get_or_insert_default().insert((sea.middle, turn)) {
-                let new = tides(&sea, turn);
-                lock(&SERVER).get_or_insert_default().tides.extend(new);
-                RUNS[0].store(true, Relaxed);
+                lock(&COMING).get_or_insert_default().extend(tides(&sea, turn));
             }
         }
+        settle(h, l, &chart, at);
         tell(h, who, at, now);
     }
     if now % TURN == 0 {
         if let Some(waters) = lock(&SERVER).as_mut() {
             waters.tides.retain(|tide| tide.until > now);
         }
+        if let Some(coming) = lock(&COMING).as_mut() {
+            coming.retain(|tide| tide.until > now);
+        }
         if let Some(turns) = lock(&TURNS).as_mut() {
             turns.retain(|(_, turn)| *turn > now.div_euclid(TURN) - 4);
         }
     }
     Some(())
+}
+/// Lets the currents of the sea near a player run, but only in its own water: a valley above it can hold a lake, and land
+/// from before there was a sea has none.
+fn settle(h: &dyn Host, l: LevelRef, chart: &Chart, at: [f64; 3]) {
+    let is_loaded = |at| l.is_loaded(h, at);
+    let is_sea = |at: [i32; 3]| {
+        let [x, _, z] = at;
+        let bed = || l.chunk_ref(h, [x >> 4, z >> 4])?.heightmap(h, Heightmap::OceanFloor)?.get(((z & 15) * 16 + (x & 15)) as usize).copied();
+        let is_roofed = |bed: i16| chart.near(x, z).is_some_and(|sea| sea.is_roofed(at, bed.into()));
+        l.biome_at(h, at).is_some_and(|biome| biome == realm::SEA) && bed().is_some_and(is_roofed)
+    };
+    let mut new = Vec::new();
+    if let Some(coming) = lock(&COMING).as_mut() {
+        for tide in coming.iter_mut().filter(|tide| tide.is_near(at, TOLD)) {
+            if tide.is_near(at, CLOSE) || tide.line.iter().all(|push| is_loaded(push.at.map(|v| v.floor() as i32))) {
+                new.extend(tide.take(is_loaded, is_sea));
+            }
+        }
+        coming.retain(|tide| !tide.line.is_empty());
+    }
+    if !new.is_empty() {
+        lock(&SERVER).get_or_insert_default().tides.extend(new);
+        RUNS[0].store(true, Relaxed);
+    }
 }
 fn tell(h: &mut dyn ServerHost, who: PlayerRef, at: [f64; 3], now: i64) {
     let (Some(channel), id) = (CHANNEL.get(), who.entity().id()) else { return };
