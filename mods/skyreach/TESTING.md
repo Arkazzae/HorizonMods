@@ -6,7 +6,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 
 - [Coast and ice](#test-scene), [places with their own air](#places-with-their-own-air), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
-- [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
+- [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [the edge of the lamp map](#the-edge-of-the-lamp-map), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
 - [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [coloured crystals](#light-through-crystals), [fulgurite](#reflected-light-from-fulgurite), [mirrors](#beams-from-mirrors), [skylight](#daylight-in-a-tunnel), [pits](#the-sky-over-a-pit) and [fog](#fog-in-custom-dimensions)
 - [Ray tracing above distant terrain](#ray-tracing-above-distant-terrain)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
@@ -1853,6 +1853,30 @@ Wait four seconds. With Pillow installed and `horizon-ctl` on PATH, run
 The camera backs away and zooms in to keep the back wall the same size.
 Watch the shadow between the pillars and both pools of light. Omit the
 socket to repeat the measurement on an existing capture.
+
+### The edge of the lamp map
+
+The map of lamps ends 40 blocks from the camera. Use an empty area of a
+disposable world in spectator mode, clear weather, default shader settings,
+ray tracing on and a 16:9 window with the HUD hidden. Wait for the chunks
+after teleporting. These commands replace blocks.
+
+```mcfunction
+tp @s 0 255 -20
+gamerule minecraft:advance_time false
+time set 18000
+fill -9 247 -46 9 263 9 white_concrete hollow
+setblock -6 249 4 lantern
+fill 4 252 10 9 258 14 white_concrete hollow
+setblock 6 255 11 lantern
+```
+
+Wait four seconds. With Pillow installed and `horizon-ctl` on PATH, run
+`python3 mods/skyreach/shaders/tools/check_lamp_edge.py edge --socket /path/to/ctl.sock`.
+The camera backs away from 20 to 54 blocks and zooms in. The pool of light
+above the lantern shrinks slowly past 40 blocks and never goes out at once.
+The wall in front of the second lantern stays dark. Then fly along a hall
+with pillars and lamps: no pillar may light up at once on the way in.
 
 ### Walking between two lamps
 

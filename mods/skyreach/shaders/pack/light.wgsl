@@ -428,7 +428,8 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
             // Redstone torches have a list of their own.
             power = max(direct_sample(fixed.xyz, LIGHT_ROW).a, step(local_emitters(position + face * 0.05).w, -0.5));
         }
-        backed = max(smoothstep(0.0, 0.07, level), smoothstep(0.0, 0.02, power));
+        // The map ends 40 blocks away. Rays decide alone past it, or a pillar would light up at once on the way in.
+        backed = max(smoothstep(0.0, 0.07, level), mix(pool_traced(position), smoothstep(0.0, 0.02, power), fixed.w));
         if backed <= 0.0 { return bounce * (fixed.w * fixed.w * 1.5); }
     }
     let rays = traced_lamps(position, face, normal, level, soft, screen);

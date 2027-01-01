@@ -104,6 +104,7 @@ fn traced_lamps(p: vec3f, face: vec3f, normal: vec3f, level: f32, soft: f32, scr
     if ray < 0.0 { return no_rays(); }
     return Traced(vec3f(ray), vec3f(1.0), 1.0, 0.0, 0.0);
 }
+fn pool_traced(p: vec3f) -> f32 { return select(1.0, 0.0, ray < 0.0); }
 fn block_light_color(p: vec3f) -> vec4f { return field; }
 
 @group(0) @binding(0) var<storage, read_write> results: array<vec4f>;
@@ -111,7 +112,7 @@ fn block_light_color(p: vec3f) -> vec4f { return field; }
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let n = id.x;
     let t = f32(n) / 32.0;
-    let start = 13u * n;
+    let start = 14u * n;
     ray = -1.0;
     frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
     frame.fog_render = vec2f(180.0, 256.0);
@@ -228,7 +229,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     stationary = vec4f(0.0);
     let unknown = lamps_on(receiver, normal, normal, 0.0, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0)).r;
     results[start + 11u] = vec4f(across, into_beam, outside, unknown);
+    // Rays see the same lamp on a wall that crosses the edge of that map, 40 blocks away. No block light gets there.
     around_corner = vec3f(0.0);
+    stationary = vec4f(0.05);
+    ray = 0.5;
+    let away = vec3f(30.0 + 14.0 * t, 0.0, 0.5);
+    let edge = lamps_on(away, normal, normal, 0.0, 0.0, 1.0, vec2f(0.0), local_probe(away, normal), vec3f(0.0)).r;
+    results[start + 13u] = vec4f(edge, 0.0, 0.0, 0.0);
+    stationary = vec4f(0.0);
     ray = -1.0;
 
     // One lantern eight blocks away, from straight ahead round to a diagonal. Block light counts the steps along the axes.
@@ -461,23 +469,25 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     assert all(0.5 < value < 1 for value in rain[:3] + night[:3])
 
 
-def check_traced(lamp_edge):
+def check_traced(lamp_edge, far_wall):
     across, into_beam, outside, unknown = zip(*lamp_edge)
     assert max(across) - min(across) < 0.02 * max(across), "block light draws the edge of a traced lamp"
     assert all(b >= a - 1e-5 for lane in (into_beam, outside) for a, b in zip(lane, lane[1:])), "a wall gets darker in more light"
     assert into_beam[-1] > 2 * into_beam[0] > 0 and len(set(unknown)) == 1
+    assert min(far_wall) > 0.1, "a far wall loses a lamp that the rays see"
+    assert all(abs(a - b) < 0.1 * max(far_wall) for a, b in zip(far_wall, far_wall[1:])), "a wall lights up at the edge of the lamp map"
 
 
 def check_pack(pack):
-    captures = compute_with_buffers({}, {0: (33, 13, 4, "f")}, shader(pack), n=33)[0].tolist()
-    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light, lamp_edge, circle = zip(*captures)
+    captures = compute_with_buffers({}, {0: (33, 14, 4, "f")}, shader(pack), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light, lamp_edge, circle, map_edge = zip(*captures)
     if pack == "pack":
         around = [row[0] for row in circle]
         assert max(around) - min(around) < 0.02 * max(around), "without rays a lantern lights a diamond instead of a circle"
         totals = [row[3] for row in circle]
         assert all(y > x for x, y in zip(totals, totals[1:])), "a wall gets darker in more light"
     else:
-        check_traced(lamp_edge)
+        check_traced(lamp_edge, [row[0] for row in map_edge])
     for red, green, blue, covered in edge_light:
         assert green > max(red, blue, 0.001) and covered == 0
         assert abs(green - edge_light[0][1]) < 0.0001, "lichen exposed a block-light step"
