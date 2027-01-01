@@ -1,6 +1,6 @@
-<!-- intro 03b67831 -->
-Weatherfront dodaje do Overworldu lokalną pogodę, zalegający śnieg
-i wychłodzenie. Zainstaluj tę samą wersję **u hosta i każdego gracza**.
+<!-- intro 65c24ba1 -->
+Weatherfront dodaje do Overworldu lokalną pogodę, zalegający śnieg,
+wychłodzenie i upał. Zainstaluj tę samą wersję **u hosta i każdego gracza**.
 W grze jednoosobowej wystarczy jedna instalacja. Żeby wejść na serwer bez
 Weatherfront, wyłącz mod w launcherze. [Skyreach](../skyreach) jest opcjonalny.
 
@@ -39,7 +39,69 @@ i w trybie widza. Zagrożenia z podstawowej gry, takie jak sypki śnieg, działa
 jak zwykle. Poza Overworldem wychłodzenie się zatrzymuje. Po ponownym wejściu do
 gry zostaje takie samo, a po śmierci się zeruje.
 
-<!-- settings ceec7b24 -->
+<!-- keeping-cool 30078e4b -->
+## Jak się nie przegrzać
+
+Na pustyni, w badlandach, na sawannie, w dżungli, w namorzynach i na ciepłych
+oceanach ten sam wskaźnik ma drugą stronę. Gdy pasek ciepła jest pełny, a słońce
+nadal praży, zalewa go czerwień, a ikona zmienia się w słońce. Od trzech
+czwartych jesteś przegrzany i szybciej robisz się głodny. Przy pełnym
+przegrzaniu tracisz jedno serce co cztery sekundy. Zwykły upał zatrzymuje się na
+trzech sercach. **Fala upału może cię zabić pod gołym niebem.**
+
+Cień najbardziej pomaga w suchym powietrzu. Pod drzewem w dżungli jest prawie
+tak samo gorąco jak obok niego. Woda chłodzi od razu, a mokre ubranie chłodzi
+dalej, dopóki nie wyschnie. W wilgotnym powietrzu schnie dłużej, ale pot nic tam
+nie daje. Ciepłe ubrania z modu [Wardrobe](../wardrobe) pogarszają sprawę.
+
+Ochłodzi cię mleko, butelka wody i plasterek arbuza. Z modem
+[Food & Festivities](../foodandfestivities) pomogą też sok z Pnączaka, kompot
+z suszu, landrynka miętowa, lodowe naleśniki i termos, który już wystygł.
+
+<!-- weather-of-warm-lands c21fdb13 -->
+## Pogoda ciepłych krain
+
+Tę pogodę planuje host, według kalendarza świata. Dlatego wszyscy gracze w jednym
+miejscu widzą to samo.
+
+- **Ściana piasku.** Staje na horyzoncie około minuty przed nadejściem.
+  W środku widać na mniej niż 40 bloków, wiatr cię popycha, a słońce znika. Dach
+  chroni przed tym wszystkim. Na suche tereny przychodzi też razem ze zwykłą
+  burzą z gry.
+- **Fala upału.** Mniej więcej co czwarty dzień na pustyni od rana do wieczora
+  jest dużo goręcej. Niebo blednie, a daleko na piasku widać kałuże, których nie
+  ma. Ze Skyreach drga też powietrze.
+- **Wiry pyłowe.** Małe wiry wędrują po piasku w okolicy południa. Porywają
+  leżące przedmioty i podrzucają każdego, kto w nie wejdzie.
+- **Mroźne noce.** Od zmierzchu do świtu na pustyni jest zimno jak w śnieżnym
+  biomie, tylko trochę łagodniej.
+- **Ulewa.** Koło południa nad dżunglą piętrzą się chmury. Potem nadchodzi
+  ściana deszczu, leje przez około dwie minuty i nagle przestaje.
+- **Parówka.** Gdy po ulewie słońce suszy ziemię, powietrze jest tak wilgotne, że
+  ubranie prawie nie schnie.
+- **Poranna mgła.** Leży między pniami jeszcze dwie godziny po wschodzie słońca,
+  a korony drzew wystają ponad nią.
+- **Cyklon.** Rzadki i długi. Wiatr krąży wokół spokojnego oka, nad którym
+  otwiera się niebo. Potem nadchodzi druga strona.
+
+Na sawannie pogoda jest taka jak na pustyni, tylko słabsza.
+
+Wszystko to widać także bez shaderów. Mod sam rysuje wtedy ściany, zamglenie
+i mgłę w jednym własnym przebiegu, który przy ładnej pogodzie nic nie kosztuje.
+Ze Skyreach rysują je shadery, razem ze swoim światłem. Inne paczki shaderów
+dostają tylko kolor i zasięg mgły.
+
+Operator może przywołać każdą z nich tam, gdzie stoi:
+
+```mcfunction
+/weatherfront sandstorm
+/weatherfront heatwave
+/weatherfront downpour
+/weatherfront cyclone
+/weatherfront clear
+```
+
+<!-- settings 932ea2e6 -->
 ## Ustawienia
 
 Otwórz **Opcje → Mody → Weatherfront → Konfiguracja** albo, po pierwszym
@@ -52,6 +114,7 @@ warmth = true
 gauge = 0
 physical_snow = true
 cold_damage = true
+heat_damage = true
 ```
 
 - **Lokalne efekty pogody** dodają poranną mgłę, śnieżne szkwały i kurz
@@ -77,16 +140,20 @@ cold_damage = true
   z gry. Możesz je odkopać. Po wyłączeniu śnieg zaczyna stopniowo topnieć.
 - **Host: obrażenia od zimna** włącza szron na ekranie i obrażenia od
   zamarzania.
+- **Host: obrażenia od upału** sprawia, że pełne przegrzanie odbiera zdrowie.
+  Sam wskaźnik działa też bez tej opcji.
 
-Dwie ostatnie opcje dotyczą światów, które hostujesz, także w LAN. Serwer
+Trzy ostatnie opcje dotyczą światów, które hostujesz, także w LAN. Serwer
 dedykowany odczytuje `config/weatherfront/server.toml` przy uruchamianiu
-Overworldu. Jeśli pliku nie ma, tworzy go. Gdy którejś wartości brakuje albo
-jest błędna, obie zasady pozostają wyłączone, dopóki nie poprawisz pliku i nie
-uruchomisz serwera ponownie.
+Overworldu. Jeśli pliku nie ma, tworzy go. Gdy brakuje `physical_snow` albo
+`cold_damage` lub wartość jest błędna, wszystkie zasady pozostają wyłączone,
+dopóki nie poprawisz pliku i nie uruchomisz serwera ponownie. Plik ze starszej
+wersji nie ma `heat_damage`. Obrażenia od upału są wtedy włączone.
 
 ```toml
 physical_snow = true
 cold_damage = true
+heat_damage = true
 ```
 
 <!-- where-snow-settles 33ff800a -->
