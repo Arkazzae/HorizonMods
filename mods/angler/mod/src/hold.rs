@@ -46,13 +46,18 @@ const CHAIN: [&str; LINKS] = [
 ];
 #[derive(Clone, Copy)]
 struct Parts {
-    body: [ModelRef; 5],
+    body: [ModelRef; BODY.len()],
     links: [ModelRef; LINKS],
     float: ModelRef,
 }
 struct Models {
-    rods: [Option<Parts>; RODS],
+    rods: [Parts; RODS],
     line: ModelRef,
+}
+/// The Handcrafted resource pack brings the parts that move. Without it the game holds a flat rod as it holds its own.
+static MOVES: AtomicBool = AtomicBool::new(false);
+pub fn moves() -> bool {
+    MOVES.load(Ordering::Relaxed)
 }
 /// Better Perspective puts away what the hand held before a rod.
 static HELPED: AtomicBool = AtomicBool::new(false);
@@ -90,19 +95,19 @@ pub fn load(h: &dyn ClientHost) {
     HELPED.store(crate::carry::perspective_active(h), Ordering::Relaxed);
     let assets = h.render_assets();
     let get = |name: String| assets.model(&Identifier::parse(&path(&name)).ok()?).ok();
-    fn all<const N: usize>(get: impl Fn(usize) -> Option<ModelRef>) -> Option<[ModelRef; N]> {
+    fn all<T, const N: usize>(get: impl Fn(usize) -> Option<T>) -> Option<[T; N]> {
         (0..N).map(get).collect::<Option<Vec<_>>>()?.try_into().ok()
     }
-    *MODELS.lock().unwrap() = get("rod_line".into()).map(|line| Models {
-        rods: std::array::from_fn(|rod| {
-            Some(Parts {
-                body: all(|i| get(body(rod, i)))?,
-                links: all(|i| get(link(rod, i)))?,
-                float: get(float(rod))?,
-            })
-        }),
-        line,
+    let rods = all(|rod| {
+        Some(Parts {
+            body: all(|i| get(body(rod, i)))?,
+            links: all(|i| get(link(rod, i)))?,
+            float: get(float(rod))?,
+        })
     });
+    let models = rods.zip(get("rod_line".into()));
+    MOVES.store(models.is_some(), Ordering::Relaxed);
+    *MODELS.lock().unwrap() = models.map(|(rods, line)| Models { rods, line });
     *ARMS.lock().unwrap() = None
 }
 
@@ -110,7 +115,9 @@ pub fn load(h: &dyn ClientHost) {
 static THROWN: AtomicU32 = AtomicU32::new(0);
 /// The rod throws in its own way here, so the swing that the server sends for it is left out.
 pub fn thrown() {
-    THROWN.store(20, Ordering::Relaxed)
+    if moves() {
+        THROWN.store(20, Ordering::Relaxed)
+    }
 }
 struct Throws;
 #[mod_api::horizon_part]
@@ -333,7 +340,7 @@ impl State {
 
 /// Belongs to `render_hand`, for the hand that has no rod: while the other one fights a fish, it is on the crank.
 pub fn helps(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
-    if e.render.hand == Hand::Main {
+    if e.render.hand == Hand::Main || !moves() {
         return Flow::Continue;
     }
     let away = STATE
@@ -356,6 +363,9 @@ pub fn helps(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>) -> Flow {
 
 /// Belongs to `render_hand`. `thrown` is the swing with which the world has drawn the line in this frame.
 pub fn render(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, thrown: Option<f32>) -> Flow {
+    if !moves() {
+        return Flow::Continue;
+    }
     let (hand, partial) = (e.render.hand, e.render.partial);
     let shown = e
         .render
@@ -381,7 +391,7 @@ pub fn render(h: &dyn ClientHost, e: &mut RenderHandEvent<'_, '_>, thrown: Optio
     s.sway.step(h, now);
     let s = &*s;
     let models = MODELS.lock().unwrap();
-    let Some((parts, piece)) = models.as_ref().and_then(|m| Some((m.rods[rod]?, m.line))) else {
+    let Some((parts, piece)) = models.as_ref().and_then(|m| Some((m.rods[rod], m.line))) else {
         return Flow::Continue;
     };
     let held = next == Some(rod);

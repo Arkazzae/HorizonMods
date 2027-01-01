@@ -39,6 +39,8 @@ mod server;
 pub mod server_activity;
 mod tuning;
 mod wire;
+mod workbench;
+mod workshop;
 
 #[derive(PayloadCodec)]
 struct Packet {
@@ -276,6 +278,13 @@ impl Hooks for Angler {
         e: &mut ScreenMouseButtonPressedPreEvent<'_>,
     ) -> Flow {
         client::click(host, e.screen.mouse)
+    }
+    fn screen_mouse_scrolled_pre(
+        &self,
+        host: &dyn ClientHost,
+        e: &mut ScreenMouseScrolledPreEvent<'_>,
+    ) -> Flow {
+        client::scroll(host, e.scroll[1] as f32)
     }
     fn screen_closing(&self, _: &dyn ClientHost, _: &mut ScreenClosingEvent<'_>) {
         client::closed()

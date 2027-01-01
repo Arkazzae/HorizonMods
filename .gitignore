@@ -39,6 +39,10 @@ __pycache__/
 # Each mod with a companion embeds a copy of shared/companions.rs.
 /mods/*/mod/src/companions.rs
 
+# The bag and the window that the workbenches share.
+/mods/*/mod/src/bag.rs
+/mods/*/mod/src/workbench.rs
+
 # Achievements written by shared/achievements/write.mjs.
 /mods/*/mod/src/achievements.rs
 /mods/*/mod/data/*/advancement/

@@ -64,12 +64,15 @@ pub fn receive(bytes: &[u8]) -> Option<()> {
     let mut ui = UI.lock().unwrap();
     match tag {
         BOOK | BOARD | BENCH => {
-            let menu = Menu::read(tag, &mut r)?;
+            let mut menu = Menu::read(tag, &mut r)?;
             if tag != BOOK {
                 crate::album::cancel()
             }
             // Holding the key asks again while the album is still opening.
             ui.open |= ui.menu.is_none();
+            if let Some(old) = &ui.menu {
+                menu.follow(old)
+            }
             ui.menu = Some(menu);
             return Some(());
         }
@@ -244,6 +247,9 @@ pub fn frame(host: &mut dyn ClientHost, dt: f32) {
     match action {
         Some(Action::Close) => host.mod_screen_close("angler"),
         Some(Action::Submit(w)) => out.push(w),
+        Some(Action::Sound(id)) => {
+            host.play_local_sound(&SoundPlay::ui(id), 0);
+        }
         _ => {}
     }
     for packet in out {
@@ -257,7 +263,6 @@ pub fn screen(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: [f32; 2]) {
     let mut ui = UI.lock().unwrap();
     ui.size = d.size();
     if let Some(m) = &mut ui.menu {
-        m.total = crate::waters::shown(h);
         m.draw(h, d, mouse)
     }
 }
@@ -272,6 +277,15 @@ pub fn click(h: &dyn ClientHost, mouse: [f32; 2]) -> Flow {
         return Flow::Cancel;
     }
     Flow::Continue
+}
+pub fn scroll(h: &dyn ClientHost, by: f32) -> Flow {
+    if h.mod_screen() != Some("angler") || by == 0. {
+        return Flow::Continue;
+    }
+    if let Some(m) = &mut UI.lock().unwrap().menu {
+        m.scroll(by);
+    }
+    Flow::Cancel
 }
 pub fn tr(h: &dyn ClientHost, key: &str) -> String {
     h.translate(&format!("gui.angler.{key}"))

@@ -1,5 +1,8 @@
 //! Attach the line to the last guide in the active camera view.
-use crate::rod::DEPTH;
+use crate::{
+    catalog::{FLAT_TIP, THIRD_PERSON_TIP},
+    rod::DEPTH,
+};
 use mod_api::*;
 
 const HAND_FOV: f32 = 70.;
@@ -121,13 +124,18 @@ pub fn third_person(h: &dyn ClientHost, e: &RenderPlayerPostEvent<'_>) -> Option
     if player.is_crouching(h) == Some(true) {
         feet[1] -= 0.125;
     }
-    Some(arm_tip(feet, e.player.body_yaw, arm, side))
+    let tip = if crate::hold::moves() {
+        THIRD_PERSON_TIP
+    } else {
+        FLAT_TIP
+    };
+    Some(arm_tip(feet, e.player.body_yaw, arm, side, tip))
 }
 
-fn arm_tip(feet: [f64; 3], yaw: f32, arm: PartPose, side: f32) -> [f64; 3] {
+fn arm_tip(feet: [f64; 3], yaw: f32, arm: PartPose, side: f32, tip: [f32; 3]) -> [f64; 3] {
     // ItemInHandLayer rotates the item by -90 degrees around X and 180
     // around Y, with a grip offset of (side, 2, -10) model pixels.
-    let [across, up, depth] = crate::catalog::THIRD_PERSON_TIP;
+    let [across, up, depth] = tip;
     let x = -side * (1. + across) * arm.x_scale;
     let y = (10. - depth) * arm.y_scale;
     let z = (-2. - up) * arm.z_scale;
@@ -176,8 +184,8 @@ mod tests {
         let unit = 0.9375 / 16.;
         for side in [-1., 1.] {
             let mut arm = PartPose::offset(-5. * side, 2., 0.);
-            let south = arm_tip(feet, 0., arm, side);
-            let west = arm_tip(feet, 90., arm, side);
+            let south = arm_tip(feet, 0., arm, side, THIRD_PERSON_TIP);
+            let west = arm_tip(feet, 90., arm, side, THIRD_PERSON_TIP);
             let close = |a: f64, b: f64| assert!((a - b).abs() < 1e-6);
             close(south[0], feet[0] - f64::from(side) * 7.08 * unit);
             close(south[1], feet[1] + 14.1 * unit);
@@ -185,7 +193,7 @@ mod tests {
             close(west[0] - feet[0], feet[2] - south[2]);
             close(west[2] - feet[2], south[0] - feet[0]);
             arm.x_rot = -std::f32::consts::FRAC_PI_2;
-            let raised = arm_tip(feet, 0., arm, side);
+            let raised = arm_tip(feet, 0., arm, side, THIRD_PERSON_TIP);
             close(raised[1], feet[1] + 42.75 * unit);
             close(raised[2], feet[2] + 7.9 * unit);
         }

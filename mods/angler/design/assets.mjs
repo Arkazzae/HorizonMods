@@ -15,7 +15,6 @@ const files = [
   'progression.js',
   'png.js',
   'hud.js',
-  'gui.js',
   'export.js',
 ];
 const sources = await Promise.all(files.map((name) => readFile(new URL(name, import.meta.url), 'utf8')));
@@ -36,8 +35,6 @@ export const {
   fishingHud,
   fishingScenes,
   fishingLamps,
-  benchPanel,
-  slotPos,
   stages,
   albumStage,
   upgrades,
@@ -54,7 +51,7 @@ export const {
   boardBoxes,
 } = runInNewContext(
   sources.join('\n') +
-    '\n;({parts,fish,gear,waters,lists,rodFor,model,glb,pixels,itemArt,materialTiles,encodeTiles,encodePng,fishingHud,fishingScenes,fishingLamps,benchPanel,slotPos,stages,albumStage,upgrades,planFor,buildCost,rodStats,catchTable,validBuild,treasureTable,starterRod,chitinRod,starterForms,benchBlock,boardBoxes})',
+    '\n;({parts,fish,gear,waters,lists,rodFor,model,glb,pixels,itemArt,materialTiles,encodeTiles,encodePng,fishingHud,fishingScenes,fishingLamps,stages,albumStage,upgrades,planFor,buildCost,rodStats,catchTable,validBuild,treasureTable,starterRod,chitinRod,starterForms,benchBlock,boardBoxes})',
   { TextEncoder },
 );
 export const models = [...new Set(lists.flat(2)), starterRod.cast, ...fish.flat().map((o) => o.item)];

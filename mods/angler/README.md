@@ -1,8 +1,7 @@
 # ![Angler](../../docs/banners/angler.png)
 
 Fish in the Overworld, Nether lava and even the void below the End.
-Angler adds a fishing minigame, 12 rods, a 3D model for the standard rod
-and a 33-species album. With [Deepwild](../deepwild) you can also fish in
+Angler adds a fishing minigame, 12 rods and a 33-species album. With [Deepwild](../deepwild) you can also fish in
 acid, and the album has four more species. Angler runs independently of
 MerryChristmasCraft.
 The interface supports English and Polish.
@@ -12,8 +11,9 @@ The interface supports English and Polish.
 ## Install
 
 [Build the mod](#build-and-test) and [install](../../README.md#install)
-`dist/angler.hmod` on the host and every player's client. The mod includes
-the rod models and textures.
+`dist/angler.hmod` on the host and every player's client. Rods and fish look
+flat in the hand, like the game's own. The
+[Handcrafted](../betterperspective#resource-packs) resource pack shows them in 3D.
 Update clients and host together. The workbench uses version 3 of Angler's network protocol.
 
 **Before upgrading**, back up the world. Albums and records from earlier
@@ -36,9 +36,9 @@ conversion.
 4. Hang a board on a full block face. Every five seconds it shows another
    record, the angler's name and the length. Adjacent boards show different records.
 
-In first person, the bobber swings as you walk, jump and turn. The rod bends
-under tension and your free hand turns the reel. The bobber flashes and dips
-at a bite. Other players see the standard bobber on the water.
+The bobber flashes and dips at a bite. With Handcrafted enabled, it also swings
+from the rod in first person as you walk, jump and turn, the rod bends under
+tension and your free hand turns the reel. Other players see the standard bobber on the water.
 
 ## Recipes
 
@@ -69,18 +69,17 @@ counts once and the requirements are cumulative. All rods are available in Creat
 | End water | 3 Nether species | 5 | III |
 | Void | Gingerbread Eel and Void Koi in End water | 6 | III |
 
-In **Upgrade**, choose a rod from the list or inventory. Each row shows
-remaining durability and fitted parts. Click parts in your inventory and
-click the rod on the right to confirm. Each level costs one part and one slot.
-Click a fitted part to remove a level and get the part back on confirmation.
-Switch rods or close the window to cancel. The album icon shows the next
-milestone. Bonuses apply to base stats.
-
-Open **Craft** to browse the recipes, stats and album requirements even
-without a rod. Red ingredients are missing. For advanced models, click the
-specific standard rod to use in your inventory. Click the result to craft
-it in that slot. The new rod keeps fitted parts, enchantments and a custom
+The workbench has two tabs. **New rod** shows all the recipes with their stats,
+even without a rod. Red ingredients are missing and a lock marks the rods that
+need more species in your album. Advanced models use up a standard rod. With
+more than one in your inventory, click the one to use. **Craft** puts the new rod
+in its slot. The new rod keeps fitted parts, enchantments and a custom
 name. Ordinary crafting recipes remain available.
+
+In **Rod upgrades**, choose a rod at the top or in your inventory and click parts
+in your inventory to add them. Each level costs one part and one slot. Click a
+fitted part to take a level off. **Fit** confirms the change and returns the parts
+you took off. Switch rods or close the window to cancel. Bonuses apply to base stats.
 
 The host backs up each nonempty album in the world's
 `horizon-mod-data/angler/albums-v1/<uuid>.dat`. After a catch, on login,
@@ -143,8 +142,7 @@ glands, Brood Chitin Plates, royal jelly or an enchanted book.
 The last nine album entries cover cod, salmon, tropical fish, pufferfish
 and five new swimming species. Only a catch with a rod fills the album,
 even when defeating the mob drops the same item. Every fish you land also
-counts towards **Fish Caught** in the game's statistics. Vanilla fish keep their IDs
-and have 3D held models, including cooked cod and salmon.
+counts towards **Fish Caught** in the game's statistics. Vanilla fish keep their IDs.
 
 | Species | Where to look | Bait |
 | --- | --- | --- |
@@ -208,16 +206,18 @@ Run commands from the repository root.
 `dist/angler-models.zip` contains GLB meshes, PNG textures, and JSON models
 for the workbench and rod. Icons are also available in `dist/angler-icons.zip`.
 `dist/angler-rod-26.4.1.zip` replaces the standard rod before and after casting.
-The full mod includes this replacement.
+Handcrafted includes this replacement.
 
 ## Asset sources
 
 [The generator](design/game.mjs) writes the resources and `mod/src/catalog.rs`.
+[The icons](design/icons.mjs) are drawn by hand, and [the held models](design/hands.mjs)
+go into the Handcrafted resource pack.
 Run it before using Cargo directly. The host resolves catches, upgrades and
 records. The fishing logic, world interactions, networking and UI live in `mod/src/`.
 
-The fish data, some icons, album animation and sounds, rod motion and minigame
-tuning come from MerryChristmasCraft. [fish.js](design/fish.js) adds icons
+The fish data, album animation and sounds, rod motion and minigame
+tuning come from MerryChristmasCraft. [fish.js](design/fish.js) adds drawings
 for Rainbow Trout, Magma Carp, Soul Ray and Void Koi. To refresh the models and icon pixels in
 `mcc.js` from a local checkout, run
 `node import-mcc.mjs /path/to/merrychristmascraft` in `mods/angler/design/`.

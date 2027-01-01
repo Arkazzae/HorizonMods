@@ -17,8 +17,6 @@ import {
   encodePng,
   fishingHud,
   fishingScenes,
-  benchPanel,
-  slotPos,
   benchBlock,
   stages,
   planFor,
@@ -284,28 +282,6 @@ test('enchantments protect the loot share and cannot remove the bite delay', () 
   assert.ok(odds[0][1] > catchTable(0, 0, 1)[0][1]);
   assert.equal(odds.at(-1)[1], 20);
 });
-test('the inventory fits all 36 slots on each native workshop background', () => {
-  const files = new Set();
-  for (let d = 0; d < 4; d++) {
-    const panel = benchPanel(d);
-    assert.equal(panel.length, 176 * 200);
-    assert.equal(panel[0], null);
-    const positions = new Set();
-    for (let i = 0; i < 36; i++) {
-      const [x, y] = slotPos(i);
-      assert.ok(x >= 0 && y >= 0 && x + 18 <= 176 && y + 18 <= 200);
-      assert.equal(panel[(y + 1) * 176 + x + 1], '#8b8b8b');
-      positions.add(y * 176 + x);
-    }
-    assert.equal(positions.size, 36);
-    const png = Buffer.from(encodePng(panel, 176, 200));
-    assert.equal(png.readUInt32BE(16), 176);
-    assert.equal(png.readUInt32BE(20), 200);
-    files.add(png.toString('base64'));
-  }
-  assert.equal(files.size, 4);
-});
-
 test('inventory art covers all items with valid 16px tiles', () => {
   const rodIds = lists.flatMap((g) => g[1]).map((o) => o.id);
   const keys = [

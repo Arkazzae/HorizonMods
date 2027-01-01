@@ -27,7 +27,7 @@ benchTile('spruce', benchWood, [
 benchTile('joinery', benchWood, [...Array(12).fill('6542654265426542'), ...Array(4).fill('5442544254425442')]);
 benchTile(
   'fittings',
-  '20212a 38343a 514c50 706864 939091 c9c5b7 eff1db 702f1f ad5b23 d58931 f3b849 ffe0a2 831e21 d0342f fceac7 49838c',
+  '20212a 38343a 514c50 706864 939091 c9c5b7 eff1db 3b2614 ad5b23 d58931 f3b849 ffe0a2 831e21 d0342f fceac7 49838c',
   [
     '5555555555555555',
     '3333333333333333',
@@ -47,23 +47,24 @@ benchTile(
     '0123456789abcdef',
   ],
 );
+// The cloth is woven like wool: short runs of two near tones. On the right is the label of the bait tin.
 benchTile('angler_mat', '0c2831 123d47 1b555b 236b6c 398681 65aaa0 e7c48a fff3cd', [
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2222222222222222',
-  '2277727222222222',
-  '2707777222222222',
-  '2277727222222222',
-  '2222222222222222',
-  '2222222222222222',
   '1111111111111111',
+  '1111111134443333',
+  '2332223233777733',
+  '3666666233766733',
+  '2632232622777722',
+  '3622332622222222',
+  '2633223611111111',
+  '3622372622222222',
+  '2637772622222222',
+  '3677022622222222',
+  '2637772622222222',
+  '3622372622222222',
+  '2666666322222222',
+  '2322323222222222',
+  '1221221222222222',
+  '6161616122222222',
 ]);
 benchTile(
   'braid',
@@ -92,13 +93,13 @@ function workbenchBlock() {
   }
   const spruce = ['spruce'],
     post = ['joinery'],
-    shadow = ['joinery', 3, 2, 1, 1],
+    shadow = ['fittings', 7, 12, 1, 1],
     iron = ['fittings', 0, 0, 4, 4],
     brass = ['fittings', 0, 4, 4, 4],
     red = ['fittings', 13, 12, 1, 1],
     ivory = ['fittings', 14, 12, 1, 1],
     braid = ['braid', 0, 0, 1, 4],
-    mat = ['angler_mat', 0, 0, 8, 8];
+    tin = ['angler_mat', 8, 1, 8, 4];
   const solid = (i) => ['fittings', i, 12, 1, 1];
   // Corner posts, inset side panels and lower stretcher.
   for (const x of [1, 12]) for (const z of [1, 12]) box(x, 0, z, 3, 14, 3, post, spruce);
@@ -111,7 +112,7 @@ function workbenchBlock() {
   for (const x of [6, 9]) box(x, 10, 15, 1, 2, 0.5, solid(2));
   box(6, 10.5, 15.5, 4, 1, 0.5, solid(10));
   // A bait tin and two replacement spools on the open shelf.
-  box(4, 3, 8, 5, 2.5, 6, mat, iron);
+  box(4, 3, 8, 5, 2.5, 6, tin, iron);
   box(4, 5.5, 8, 5, 0.75, 6, solid(4));
   box(6, 4.75, 14, 1, 1.5, 0.4, solid(10));
   function spool(x, y, z, size, h, thread) {
@@ -124,7 +125,7 @@ function workbenchBlock() {
   // Hemmed cloth and the two iron rests for the rod.
   box(0, 14, 0, 16, 2, 15, spruce);
   for (const x of [0, 12]) box(x, 14, 15, 4, 2, 1, spruce);
-  box(4, 16, 4, 8, 0.2, 12, mat, ['angler_mat', 0, 4, 8, 12]);
+  box(4, 16, 4, 8, 0.2, 12, solid(7), ['angler_mat', 0, 2, 8, 12]);
   box(4, 14, 15, 8, 2, 1, solid(1), solid(1), ['angler_mat', 0, 14, 8, 2]);
   spool(0.75, 16, 1, 4, 5.5, braid);
   for (const x of [2, 12]) {

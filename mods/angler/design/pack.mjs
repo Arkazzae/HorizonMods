@@ -5,18 +5,17 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   models,
-  itemArt,
   glb,
   materialTiles,
   encodeTiles,
   encodePng,
   fishingHud,
   fishingScenes,
-  benchPanel,
   benchBlock,
   starterForms,
   starterRod,
 } from './assets.mjs';
+import { icons } from './icons.mjs';
 const dest = new URL('../../../dist/', import.meta.url);
 await mkdir(dest, { recursive: true });
 const dir = await mkdtemp(join(tmpdir(), 'angler-'));
@@ -25,7 +24,7 @@ try {
   await mkdir(join(dir, 'models'));
   await mkdir(join(dir, 'textures', 'hud'), { recursive: true });
   await mkdir(join(dir, 'textures', 'icons'));
-  for (const [key, tile] of Object.entries(itemArt))
+  for (const [key, tile] of Object.entries(icons))
     await writeFile(join(dir, 'textures', 'icons', key + '.png'), encodeTiles([tile]));
   const icons = fileURLToPath(new URL('angler-icons.zip', dest));
   execFileSync('python3', ['-m', 'zipfile', '-c', icons, 'icons'], { cwd: join(dir, 'textures') });
@@ -33,11 +32,6 @@ try {
   for (const [d, [id]] of fishingScenes.entries())
     for (const [key, colors] of Object.entries(fishingHud(d)))
       await writeFile(join(dir, 'textures', 'hud', id + '_' + key + '.png'), encodePng(colors, 300, 94));
-  for (const [d, world] of ['overworld', 'nether', 'end'].entries())
-    await writeFile(
-      join(dir, 'textures', 'hud', 'bench_' + world + '.png'),
-      encodePng(benchPanel(d), 176, 200),
-    );
   const resource = join(dir, 'assets', 'angler');
   // The existing fishing_rod/cast condition in 26.4.1 selects these filenames.
   const vanilla = join(dir, 'assets', 'minecraft', 'models', 'item');
