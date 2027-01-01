@@ -8,6 +8,19 @@ fn fogged(lit: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
 const TO_SCREEN: vec2<f32> = vec2<f32>(0.5, -0.5);
 const SCATTERED: vec3<f32> = vec3<f32>(0.50, 0.57, 0.62);
 
+// Whether some of the way to `position` lies under the open sky, 0 in a closed hall. Through a door the haze in front of
+// the land counts, not the air of the room before it, so the last of four places is enough by itself. It comes first.
+fn open_way(position: vec3<f32>, dice: f32) -> f32 {
+    let eye = frame.camera_position - cover_corner();
+    var open = 0.0;
+    for (var i = 3.0; i >= 0.0 && open < 1.0; i -= 1.0) {
+        let at = eye + position * ((i + dice) * 0.25);
+        let roof = f32(local_sources[cover_index(vec2<i32>(floor(at.xz)))]);
+        open += step(roof, max(at.y, 0.0) + 1.0) * select(0.75, 1.0, i == 3.0);
+    }
+    return min(open, 1.0);
+}
+
 // The same for a surface that shines with light of its own.
 fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
     let distance = length(position);
@@ -52,12 +65,16 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         let ahead = dot(position.xz, wall.xy) - mix(1900.0, 160.0, wall.z);
         amount = max(amount, 1.0 - exp(-max(ahead, 0.0) * 0.012));
     }
-    // Nearby walls scatter room light. Keep the sky gradient at the far clip plane.
-    let outside = max(climate[C_EASED].w, max(edge, smoothstep(32.0, 96.0, distance)));
+    // Nearby walls scatter room light. Further away the haze is that of the sky, but not under a roof.
+    // Keep the sky gradient at the far clip plane.
+    var haze = smoothstep(32.0, 96.0, distance);
+    let open = climate[C_TOP].w;
+    if haze > 0.0 && climate[C_EASED].w < 1.0 && open > 0.0 { haze *= mix(1.0, open_way(position, moving_noise(pixel)), open); }
+    let outside = max(climate[C_EASED].w, max(edge, haze));
     var horizon = mix(climate[C_FOG].rgb, sky_gradient(direction), outside);
     if frame.eye_in == 1u {
         horizon = climate[C_FOG].rgb;
-    } else if cloud_quality > 0u && climate[C_TOP].w > 0.01 && amount > 0.35 && clip.w > 0.0 {
+    } else if cloud_quality > 0u && open > 0.01 && amount > 0.35 && clip.w > 0.0 {
         // Use the same sky behind the silhouette as the sky pass. At short range
         // only clouds between the camera and the surface belong on the terrain.
         let uv = clip.xy / clip.w * TO_SCREEN + 0.5;

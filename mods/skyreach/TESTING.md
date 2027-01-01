@@ -2435,9 +2435,15 @@ window and the open end with stone bricks and repeat the walk for
 Run `python3 mods/skyreach/shaders/tools/check_room_shafts.py /path/to/shots`
 with ray tracing on and off. It compares the wall below the window with
 the wall on either side. The beam should be visible from the far end and
-change little from one step to the next. The sealed hall should stay dark.
-More than 40 blocks away the fog still washes over a dark wall, so the
-check for darkness starts with the fourth shot.
+change little from one step to the next. The sealed hall should stay dark
+from the first shot on. Distant haze has the colour of the sky only where
+some of the way to the wall lies under the open sky.
+
+Open the west end again and look out from X = 20. The land outside should
+fade into the same haze as from the doorstep. Then stand at the centre of
+a roof 57 blocks wide and 12 blocks above a meadow and look out in all
+four directions. The haze over the land should not change at the edge of
+the roof's shadow or anywhere else.
 
 ### Rainbow of a sun prism
 

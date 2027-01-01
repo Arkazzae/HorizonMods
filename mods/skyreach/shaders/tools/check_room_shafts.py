@@ -44,7 +44,7 @@ def check(folder):
 
     beam, wall = walk("sealed")
     print("Sealed hall, beam", *map(round, beam), "and wall", *map(round, wall))
-    if max(map(abs, beam)) > 4 or max(wall[3:]) > 40:
+    if max(map(abs, beam)) > 4 or max(wall) > 40:
         raise SystemExit("The sealed hall is not dark")
 
 
