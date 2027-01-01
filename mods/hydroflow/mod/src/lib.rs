@@ -18,6 +18,7 @@ use mod_api::{
 use sea::{Side, State};
 use std::cell::Cell;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 const ID: &str = "hydroflow";
@@ -79,10 +80,18 @@ fn settings() -> Vec<SettingSpec> {
     ]
 }
 
-/// One tick of the sea on one side. A player who joins in a storm finds the waves already high.
+/// Whether the shaders draw the waves. A computer without a screen takes them for drawn, since others may see them.
+static DRAWN: AtomicBool = AtomicBool::new(true);
+
+pub fn drawn(by_shaders: bool) {
+    DRAWN.store(by_shaders, Ordering::Relaxed);
+}
+
+/// One tick of the sea on one side. A player who joins in a storm finds the waves already high. Boats stay level on a sea
+/// that looks level.
 fn blow(client: bool, weather: Option<(f32, f32)>) {
     let mut side = sea::side(client);
-    let Some((rain, thunder)) = weather else {
+    let Some((rain, thunder)) = weather.filter(|_| DRAWN.load(Ordering::Relaxed)) else {
         side.awake = false;
         return;
     };

@@ -54,6 +54,7 @@ pub fn update(game: &Game<'_>) {
     SENT.with_borrow_mut(|sent| {
         if sent.asked.is_none_or(|at| at.elapsed() > AGAIN) {
             sent.asked = Some(Instant::now());
+            hydroflow::drawn(kept(game, "river_flow").is_some());
             // This one is only there while the pack rounds running water, and nothing but its size says so.
             hydroflow::spray::rounded(kept(game, "rounded_water").is_some_and(|buffer| buffer.size() >= 16));
         }
