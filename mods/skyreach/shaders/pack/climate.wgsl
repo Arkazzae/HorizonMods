@@ -36,8 +36,7 @@ fn nearest_nest() {
 
 // Daylight out of fulgurite costs every pixel some time, so nothing asks for it far away from any.
 fn nearest_fulgurite() {
-    let oasis = frame.dimension == 0 && frame.biome_key == 5u;
-    if oasis || atomicLoad(&local_sources[FULGURITE_FLAG]) != 0u {
+    if atomicLoad(&local_sources[FULGURITE_FLAG]) != 0u {
         climate[C_FULGURITE] = vec4<f32>(frame.camera_position, 1.0);
     } else if frame.reset_reasons != 0u || distance(climate[C_FULGURITE].xyz, frame.camera_position) > 96.0 {
         climate[C_FULGURITE].w = 0.0;

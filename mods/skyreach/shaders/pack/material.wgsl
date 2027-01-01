@@ -493,13 +493,16 @@ fn material(raw: MaterialInput) -> Surface {
     var lit = raw;
     lit.light.x = filtered.a;
     lit.colored_light = filtered.rgb;
+    // Its model lights the glass of a vein as if it were a lamp. Its own glow does that here, and a lamp of no known colour
+    // would paint it like a flame. A little is left, so that a shaft nearby still falls on it.
+    if raw.material == M_VEIN { lit.light.x = min(lit.light.x, 0.12); }
     // A value costs the shader compiler less than a variable that every line below reads again.
     let input = lit;
     if input.material >= M_BROOD && input.material <= M_CHITIN { of_the_nest = 1.0; }
     if input.material == M_ACID { return Surface(acid(input)); }
     if input.fluid == 1u { return Surface(water(input)); }
     if input.material == M_FILM { return Surface(water_film(input)); }
-    if input.material == M_SHAFT || input.material == M_SHAFT_FLASH { return Surface(light_shaft(input)); }
+    if input.material >= M_BEAM && input.material <= M_SHAFT_FLASH { return Surface(light_shaft(input)); }
 
     // Keep biome dye separate from corner shade. Dividing by the
     // strongest dyed channel made every sunlit leaf equally bright.
@@ -805,6 +808,8 @@ fn material(raw: MaterialInput) -> Surface {
     } else if input.material == M_GILLS {
         // Only a few blocks below a giant glowcap are lamps, but all of its gills shine alike.
         glow = albedo * glow_mask(input, 0.42) * strength * 0.12;
+    } else if input.material == M_VEIN {
+        glow = vein_glass(texel.rgb) * strength;
     } else if is_shaft(input.material) {
         if input.emission > 0.0 { glow = lit_glass(texel.rgb, input.material == M_FULGURITE_FLASH) * strength; }
     } else if input.emission > 0.0 {

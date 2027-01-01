@@ -9,7 +9,7 @@ fn lets_light_through(id: u32) -> bool {
         id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PRISM || id == M_DROP || id == M_PLANT_TOP || id == M_VINE_STILL ||
         id == M_GRASS || id == M_GRASS_TOP || id == M_LANTERN || id == M_SOUL_LANTERN ||
         id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT ||
-        id == M_SLIGHT || small_emitter(id) || id == M_GLOW_HANGING || id == M_SHAFT || id == M_SHAFT_FLASH;
+        id == M_SLIGHT || small_emitter(id) || id == M_GLOW_HANGING || (id >= M_BEAM && id <= M_SHAFT_FLASH);
 }
 
 // Glass that is open on two opposite sides belongs to one sheet, whatever its neighbours look like. The result is the axis

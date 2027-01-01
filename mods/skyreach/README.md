@@ -63,11 +63,12 @@ In the [Crystal Caves](../deepwild#crystal-caves), the light of a lamp takes
 the colour of the crystals it shines through. This works with and without ray
 tracing.
 
-In the [Hidden Oasis](../deepwild#hidden-oasis), light falls out of fulgurite,
+In the [Storm Caves](../deepwild#storm-caves), light falls out of fulgurite,
 warm by day and blue at night. Where it falls into water, the water throws
 moving light onto the walls and the roof around it. Solid walls stop the
 light, even without ray tracing. Ray tracing also gives the rock near the
-shaft the colour of the hour.
+shaft the colour of the hour. Beams from a mirror or a Light Sender are
+paler than the shaft and leave the cave dark.
 
 Inside Ice Caves, the ice between lamps stays blue. The transition
 follows the biome and the light from the sky. Crossing the boundary

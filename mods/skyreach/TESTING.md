@@ -7,7 +7,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 - [Coast and ice](#test-scene), [sand](#sand-at-the-waterline), [snow banks](#snow-banks) and [dimensions](#dimension-changes)
 - [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
-- [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [coloured crystals](#light-through-crystals), [fulgurite](#reflected-light-from-fulgurite), [skylight](#daylight-in-a-tunnel), [pits](#the-sky-over-a-pit) and [fog](#fog-in-custom-dimensions)
+- [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [coloured crystals](#light-through-crystals), [fulgurite](#reflected-light-from-fulgurite), [mirrors](#beams-from-mirrors), [skylight](#daylight-in-a-tunnel), [pits](#the-sky-over-a-pit) and [fog](#fog-in-custom-dimensions)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
@@ -2581,9 +2581,29 @@ fill 2041 100 -2084 2041 103 -2081 minecraft:stone
 ```
 
 The moving light should appear opposite the opening and disappear when
-you seal it. Repeat with ray tracing on. In a natural Hidden Oasis, look
-at the walls above the pool at noon and again at midnight. Check that the
-papyrus and the shaft itself let the reflected light through.
+you seal it. Repeat with ray tracing on, at noon and again at midnight.
+Check that the shaft itself lets the reflected light through.
+
+### Beams from mirrors
+
+Stay in the same world and build a dark room with a beam that turns once.
+
+```mcfunction
+fill 2030 98 -2110 2055 110 -2094 minecraft:stone
+fill 2031 100 -2109 2054 109 -2095 minecraft:air
+setblock 2035 110 -2097 deepwild:fulgurite[up=true]
+setblock 2035 111 -2097 deepwild:fulgurite[down=true]
+setblock 2035 100 -2097 deepwild:mirror[aim=east]
+setblock 2050 100 -2097 deepwild:mirror[aim=north_west]
+setblock 2050 100 -2107 deepwild:light_catcher[facing=south]
+```
+
+Look along the beam, across it and from above. It should be one even line
+without bright marks between blocks, and the room should stay dark around it.
+Repeat at `time set 13000` and `time set midnight`. At night the beam is pale,
+not blue like the shaft. In `weather thunder`, run
+`summon minecraft:lightning_bolt 2035 112 -2097`: the beam and the room flash
+white for a moment.
 
 ### Daylight in a tunnel
 

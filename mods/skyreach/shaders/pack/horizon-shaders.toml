@@ -225,10 +225,6 @@ key = 4
 biomes = ["deepwild:crystal_caves"]
 
 [[biomes]]
-key = 5
-biomes = ["deepwild:hidden_oasis"]
-
-[[biomes]]
 key = 6
 biomes = ["minecraft:jungle", "minecraft:bamboo_jungle"]
 
@@ -1138,6 +1134,18 @@ id = 64
 sprites = ["deepwild:block/shaft_*"]
 
 [[materials]]
+id = 62
+sprites = ["deepwild:block/beam_flash"]
+
+[[materials]]
+id = 63
+sprites = ["deepwild:block/beam_signal"]
+
+[[materials]]
+id = 61
+sprites = ["deepwild:block/beam_*"]
+
+[[materials]]
 id = 67
 sprites = ["deepwild:block/fulgurite_flash", "deepwild:block/fulgurite_glass_flash"]
 
@@ -1145,13 +1153,17 @@ sprites = ["deepwild:block/fulgurite_flash", "deepwild:block/fulgurite_glass_fla
 id = 66
 sprites = ["deepwild:block/fulgurite*"]
 
+# The glass of a vein. Its picture beats by itself, and the one that stands still has no light in it.
+[[materials]]
+id = 60
+sprites = ["deepwild:block/vein_a_*", "deepwild:block/vein_b_*", "deepwild:block/vein_c_*", "deepwild:block/vein_d_*", "deepwild:block/vein_flash_*"]
+
 # Thin ground cover leaves the cell above the soil open to light.
 [[materials]]
 id = 81
 sprites = [
     "block/leaf_litter*", "block/crimson_fungus", "block/warped_fungus",
-    "deepwild:block/papyrus*", "deepwild:block/prickly_pear", "deepwild:block/sandfall", "deepwild:block/sandspray",
-    "deepwild:block/loose_sand", "block/short_dry_grass", "block/tall_dry_grass",
+    "block/short_dry_grass", "block/tall_dry_grass",
     "deepwild:block/inkcap", "deepwild:block/coral_fungus", "deepwild:block/hanging_hyphae",
     "deepwild:block/red_mushroom", "deepwild:block/brown_mushroom",
     "deepwild:block/crimson_fungus", "deepwild:block/warped_fungus",
@@ -1304,7 +1316,12 @@ blocks = ["lantern", "*copper_lantern", "glowstone", "redstone_lamp",
 # Daylight and moonlight share one colour here, so it is neutral. Rays give the true one, see shaft.wgsl.
 [[lights]]
 color = [0.94, 0.97, 1.0]
-blocks = ["deepwild:shaft", "deepwild:fulgurite"]
+blocks = ["deepwild:shaft", "deepwild:beam", "deepwild:mirror", "deepwild:fulgurite*"]
+
+# Daylight that was kept in fluff, and a shard that only remembers it.
+[[lights]]
+color = [1.0, 0.86, 0.66]
+blocks = ["deepwild:day_lamp", "deepwild:shard_sconce", "deepwild:light_catcher", "deepwild:light_sender"]
 
 # Paler than a flame: a spring has dozens of them, and its cream stone has to stay cream.
 [[lights]]

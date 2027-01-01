@@ -45,6 +45,10 @@ const M_FILM: u32 = 56u;
 const M_AFLOAT: u32 = 57u;
 const M_RIPE_MOLD: u32 = 58u;
 const M_GILLS: u32 = 59u;
+const M_VEIN: u32 = 60u;
+const M_BEAM: u32 = 61u;
+const M_BEAM_FLASH: u32 = 62u;
+const M_BEAM_SIGNAL: u32 = 63u;
 const M_SHAFT: u32 = 64u;
 const M_SHAFT_FLASH: u32 = 65u;
 const M_FULGURITE: u32 = 66u;
@@ -151,7 +155,7 @@ fn looks_like(material: u32) -> u32 {
         case M_GLOWCAP, M_CHANTERELLE: { return 0u; }
         case M_VINE_STILL: { return M_LEAVES; }
         case M_LANTERN, M_SOUL_LANTERN, M_SEA_LANTERN, M_TORCH, M_RED_TORCH: { return M_LAMP; }
-        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT, M_RIPE_MOLD, M_GILLS, M_BROOD, M_BROOD_SINEW, M_BROOD_VEIN, M_GLAND, M_BROOD_BIT, M_CHITIN, M_TRUNK, M_FULGURITE, M_FULGURITE_FLASH, M_SLIGHT: { return 0u; }
+        case M_MOSS, M_CLEAR_GLASS, M_ABSORBER, M_RED_WALL, M_BLUE_WALL, M_GREEN_WALL, M_WHITE_WALL, M_CALCITE, M_WOOD, M_AFLOAT, M_RIPE_MOLD, M_GILLS, M_BROOD, M_BROOD_SINEW, M_BROOD_VEIN, M_GLAND, M_BROOD_BIT, M_CHITIN, M_TRUNK, M_VEIN, M_FULGURITE, M_FULGURITE_FLASH, M_SLIGHT: { return 0u; }
         default: { return material; }
     }
 }

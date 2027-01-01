@@ -231,7 +231,7 @@ def check_peat():
     tints = {
         "swamp": "617b64", "mangrove swamp": "3a7a6a", "ocean": "3f76e4", "cold": "3d57d6", "frozen": "3938c9", "lukewarm": "45adf2",
         "warm": "43d5ee", "pale garden": "76889d", "meadow": "0e4ecf", "cherry grove": "5db7ef", "hot springs": "6ceee6",
-        "fern gardens": "2ba39d", "hidden oasis": "2fb3a4", "mushroom halls": "4a6f8f", "brood warrens": "56618f", "crystal caves": "4a4a9c",
+        "fern gardens": "2ba39d", "mushroom halls": "4a6f8f", "brood warrens": "56618f", "crystal caves": "4a4a9c",
     }
     linear = [((c / 255 + 0.055) / 1.055) ** 2.4 for h in tints.values() for c in bytes.fromhex(h)]
     rows = ", ".join(f"vec3f({linear[i]:.5f}, {linear[i + 1]:.5f}, {linear[i + 2]:.5f})" for i in range(0, len(linear), 3))

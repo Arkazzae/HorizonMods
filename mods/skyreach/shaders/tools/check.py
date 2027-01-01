@@ -171,11 +171,9 @@ def check_materials():
             assert first(rules, "sprites", "deepwild:block/" + mold) == 0, mold
         assert first(rules, "sprites", "deepwild:block/mold_head") == 58
         assert first(rules, "sprites", "deepwild:block/glowcap_gills") == 59
-        # The shaft and the vegetation around a pool let reflected light pass.
+        # The shaft and the plants of a date palm let reflected light pass.
         for sky in ("day", "night", "flash"):
             assert first(rules, "sprites", "deepwild:block/shaft_" + sky) == (65 if sky == "flash" else 64)
-        for tile in ("papyrus", "papyrus_stalk", "prickly_pear", "sandfall", "sandspray", "loose_sand"):
-            assert first(rules, "sprites", "deepwild:block/" + tile) == 81, tile
         for tile in ("frond", "fruit"):
             assert first(rules, "sprites", food + "block/" + tile) == 81, tile
         for index, nest in ((68, "brood_flesh brood_bumps gizzard_stone slime"), (69, "brood_sinew"), (70, "brood_flesh_vein"),

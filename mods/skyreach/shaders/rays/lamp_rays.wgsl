@@ -101,8 +101,8 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, level: f32, known: f32, slo
 const SHAFT_HALF: f32 = 3.0;
 // How wide the light seems to be: wide enough for a shadow without an edge.
 const SHAFT_WIDE: f32 = 1.5;
-// The most light it gives. A white floor keeps its texture under it.
-const SHAFT_MOST: f32 = 0.44;
+// The most light it gives. In a narrow cave every wall stands close to it, and pale sandstone has to keep its texture.
+const SHAFT_MOST: f32 = 0.27;
 // Light that the air and the walls scatter into its shadows.
 const SHAFT_SCATTER: f32 = 0.30;
 
@@ -172,7 +172,7 @@ fn shafts_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32
     let lit = total * mix(SHAFT_SCATTER * smoothstep(0.02, 0.30, level), 1.0, share);
     let day = shaft_daylight(flash);
     out.hue = day.rgb;
-    out.light = day.rgb * day.a * SHAFT_MOST * (1.0 - exp(-1.2 * lit / SHAFT_MOST));
+    out.light = day.rgb * day.a * SHAFT_MOST * (1.0 - exp(-0.75 * lit / SHAFT_MOST));
     return out;
 }
 
