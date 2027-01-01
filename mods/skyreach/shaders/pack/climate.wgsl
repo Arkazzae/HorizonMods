@@ -164,7 +164,7 @@ fn warm_lands(h: Heavens) -> f32 {
         let reach = max(edge.z, 1.0) * max(sunward.y, 0.02) / max(toward, 0.05);
         hidden = smoothstep(150.0, 95.0, reach) * smoothstep(0.02, 0.15, toward) * smoothstep(0.3, 1.0, risen) * edge.w;
     }
-    climate[C_SAND] = vec4<f32>(mix(vec3<f32>(0.80, 0.545, 0.285), vec3<f32>(0.70, 0.315, 0.135), blow.w), hidden);
+    climate[C_SAND] = vec4<f32>(mix(vec3<f32>(0.80, 0.545, 0.285), vec3<f32>(0.71, 0.395, 0.205), blow.w), hidden);
     return hidden;
 }
 
@@ -268,9 +268,9 @@ fn compute(input: ComputeInput) {
     // Morning mist gathers near the ground. Above the tree line it leaves a
     // clear foreground with the haze still visible between distant ridges.
     let dawn_mist = local.z * mix(1.0, 0.47, smoothstep(SEA_LEVEL + 6.0, SEA_LEVEL + 64.0, feet));
-    // mist.wgsl draws the sand itself. Only without it the plain fog has to be as thick.
+    // The sand in the air is drawn on its own. Without the mist pass the fog of a jungle has to be as thick by itself.
     let volumes = mist_quality > 0u;
-    let hanging = dawn_mist * select(0.0042, 0.0016, volumes && heat.z > 0.0) + local.w * select(0.034, 0.005, volumes)
+    let hanging = dawn_mist * (0.0042 + select(0.0, select(0.0075, -0.0026, volumes), heat.z > 0.0)) + local.w * 0.005
         + local.x * 0.0015 + heat.y * select(0.006, 0.0015, volumes) + 0.007 * select(0.0, local.x * local.x, climate[C_FRONT].x >= 2.0);
     fog.w += haze * hanging;
     let dust = climate[C_SAND].rgb * mix(vec3<f32>(0.018, 0.023, 0.032), vec3<f32>(0.265, 0.262, 0.240), h.daylight);
@@ -444,15 +444,7 @@ fn compute(input: ComputeInput) {
     climate[C_WEATHER] = vec4<f32>(h.snow, h.blizzard, h.gust, 0.0);
     let wall_from = select(vec2<f32>(-1.0, 0.0), normalize(h.wall_from + vec2<f32>(1e-5, 0.0)), dot(h.wall_from, h.wall_from) > 0.1);
     climate[C_WALL] = vec4<f32>(wall_from, h.wall * sky_visible, open * smoothstep(0.3, 0.9, eye_sky));
-    let sand_front = climate[C_FRONT];
-    if sand_front.x == 1.0 && !volumes {
-        // The plain wall of a blizzard in the colour of sand. It hides the land from its edge on.
-        let edge = climate[C_FRONT_EDGE];
-        let ahead = dot(frame.camera_position.xz - edge.xy, sand_front.yz);
-        let seen = saturate((1900.0 - ahead) / 1740.0) * edge.z * edge.w * smoothstep(-sand_front.w, -sand_front.w * 0.7, ahead);
-        climate[C_WALL] = vec4<f32>(-sand_front.yz, seen * sky_visible, climate[C_WALL].w);
-    }
-    climate[C_WALL_COLOR] = vec4<f32>(select(mix(vec3<f32>(0.10, 0.125, 0.19), vec3<f32>(0.42, 0.45, 0.52), h.daylight), dust, sand_front.x == 1.0), 0.0);
+    climate[C_WALL_COLOR] = vec4<f32>(mix(vec3<f32>(0.10, 0.125, 0.19), vec3<f32>(0.42, 0.45, 0.52), h.daylight), 0.0);
     let mapped = mod_is_live() && frame.mods[0].x > 0.5;
     transport(h, local, mapped);
     let blown = climate[C_WIND].zw + mix(h.wind * 2.0, climate[C_SQUALL].xy, h.storm) * frame.delta_time;

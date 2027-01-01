@@ -35,6 +35,25 @@ fn air_at(uv: vec2<f32>, depth: f32, veiled: bool) -> Air {
     return Air(sum / weights, nook / weights, over / weights);
 }
 
+// The plain wall doesn't ask for roofs, see `bare_sandstorm`.
+fn sheltered(p: vec3<f32>) -> f32 { return 0.0; }
+
+// Without the mist pass a wall of sand is drawn here, in fewer steps.
+fn bare_sandstorm(input: PostInput) -> vec4<f32> {
+    var far = 1e5;
+    if input.depth > 0.0 {
+        let point = view_position(input.uv, input.depth);
+        far = length(point);
+        // The wall behind the last land comes out of the same fade.
+        let reach = max(length(point.xz), abs(point.y));
+        if smoothstep(frame.fog_render.x * 0.9, frame.fog_render.y, reach) * step(1.0, frame.fog_render.y) > 0.5 { far = 1e5; }
+    }
+    let sand = sandstorm(horizon_view_direction(input.uv), far, moving_noise(input.pixel), 17u, false);
+    // None of it gets into a room.
+    let room = (1.0 - climate[C_EASED].w) * smoothstep(16.0, 7.0, far);
+    return mix(sand, vec4<f32>(0.0, 0.0, 0.0, 1.0), room);
+}
+
 fn post(input: PostInput) -> vec4<f32> {
     var color = rapid_surface(input, input.color.rgb);
     let seen = mirror(input.uv, input.depth, input.pixel);
@@ -61,6 +80,10 @@ fn post(input: PostInput) -> vec4<f32> {
             color *= pow(vec3<f32>(mix(1.0, air.nook, contact)), vec3<f32>(1.0, 0.96, 0.86));
         }
         if mist_quality > 0u { color = color * air.mist.a + air.mist.rgb; }
+    }
+    if mist_quality == 0u && climate[C_FRONT].x == 1.0 && frame.eye_in == 0u && frame.dimension == 0 && climate[C_TOP].w > 0.0 {
+        let sand = bare_sandstorm(input);
+        color = color * sand.a + sand.rgb;
     }
 
     if climate[C_BOLT].z > 0.0 && (climate[C_BOLT].x == 0.0 || replaced_strike()) {

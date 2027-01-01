@@ -66,6 +66,8 @@ const SKYREACH_ROOM_MIST: u64 = 0xfdcf075fa497f573;
 const SKYREACH_WARM_MIST: u64 = 0x8b97736ed1c6d185;
 // Clouds in front of the land come through the taps of the mist.
 const SKYREACH_VEILED_AIR: u64 = 0xe5fac72e9ccafaf9;
+// Without the mist the wall of a sandstorm is drawn at the end.
+const SKYREACH_BARE_SAND: u64 = 0x60b3bd28f670667b;
 
 pub(crate) fn specialize(
     id: &str,
@@ -258,11 +260,10 @@ pub(crate) fn specialize(
             .unwrap_or(mist);
         count += edit(files, "post/mist.wgsl", mist_revision, fog);
         count += edit(files, "post/mirror.wgsl", 0x6c33f61c00362c4a, mirror);
-        let composition = if source(files, "post/compose.wgsl", SKYREACH_VEILED_AIR).is_some() {
-            SKYREACH_VEILED_AIR
-        } else {
-            composition
-        };
+        let composition = [SKYREACH_VEILED_AIR, SKYREACH_BARE_SAND]
+            .into_iter()
+            .find(|revision| source(files, "post/compose.wgsl", *revision).is_some())
+            .unwrap_or(composition);
         count += edit(files, "post/compose.wgsl", composition, compose);
         for (dome, shade) in [
             (0xda44d4a9ab2e056, 0xf96ec3df4f0baa93),

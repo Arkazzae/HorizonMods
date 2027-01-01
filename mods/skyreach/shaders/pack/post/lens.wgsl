@@ -98,6 +98,13 @@ fn through_hot_air(here: vec2<f32>, depth: f32) -> vec2<f32> {
 
 // ---- A heat wave, see `C_HEAT` ----
 
+// How steeply the land falls from a point to what the picture shows some pixels lower.
+fn slope_below(uv: vec2<f32>, point: vec3<f32>, pixels: f32) -> f32 {
+    let at = uv + vec2<f32>(0.0, pixels / frame.resolution.y);
+    let below = view_position(at, max(depth_at(at), 1e-7));
+    return abs(below.y - point.y) / max(length(below.xz - point.xz), 0.05);
+}
+
 // Over scorching sand light from the sky turns back up before it meets the ground. From afar that is a pool which mirrors
 // whatever stands behind it, and it is gone for whoever comes closer, because the angle has to stay flat.
 fn mirage(color: vec3<f32>, uv: vec2<f32>, ray: vec3<f32>, point: vec3<f32>) -> vec3<f32> {
@@ -108,18 +115,15 @@ fn mirage(color: vec3<f32>, uv: vec2<f32>, ray: vec3<f32>, point: vec3<f32>) -> 
     let steep = mix(0.085, 0.21, smoothstep(26.0, 90.0, away));
     let flat_enough = smoothstep(-steep, -steep * 0.55, ray.y) * smoothstep(-0.0015, -0.005, ray.y) * smoothstep(18.0, 44.0, away) * smoothstep(420.0, 240.0, away);
     if flat_enough <= 0.0 { return color; }
-    // Only level ground. Neighbours on the same ground lie at the same height.
-    let pixel = 1.0 / frame.resolution;
-    let beside = view_position(uv + vec2<f32>(3.0, 0.0) * pixel, max(depth_at(uv + vec2<f32>(3.0, 0.0) * pixel), 1e-7));
-    let below = view_position(uv + vec2<f32>(0.0, 2.0) * pixel, max(depth_at(uv + vec2<f32>(0.0, 2.0) * pixel), 1e-7));
-    let level = smoothstep(0.55 + 0.006 * away, 0.15 + 0.003 * away, max(abs(beside.y - point.y), abs(below.y - point.y)));
+    // Only level ground. A little lower in the picture it is much nearer, while a cliff stands as far away as before.
+    let level = smoothstep(0.34, 0.16, max(slope_below(uv, point, 2.0), slope_below(uv, point, 7.0)));
     let world = point.xz + frame.camera_position.xz;
     let pools = textureSampleLevel(noise, noise_sampler, world / 190.0, 0.0).r * 0.7 + textureSampleLevel(noise, noise_sampler, world / 61.0, 0.0).g * 0.3;
-    let share = heat * flat_enough * level * smoothstep(0.44, 0.60, pools);
+    let share = heat * flat_enough * level * smoothstep(0.49, 0.62, pools);
     if share <= 0.01 { return color; }
     // The mirrored ray, broken by the moving air. It takes the blue of the sky from above the pale haze, or a pool would
     // have the colour of the sand around it.
-    let wave = textureSampleLevel(noise, noise_sampler, vec2<f32>(atan2(ray.z, ray.x) * 9.0, ray.y * 60.0 + frame.time * 0.33), 0.0).g - 0.5;
+    let wave = textureSampleLevel(noise, noise_sampler, vec2<f32>(atan2(ray.z, ray.x) * 0.8, ray.y * 3.2 - frame.time * 0.06), 0.0).g - 0.5;
     let up = normalize(vec3<f32>(ray.x, 0.07 - ray.y * 1.3 + 0.09 * wave, ray.z));
     let clip = frame.projection * frame.view * vec4<f32>(up, 0.0);
     if clip.w <= 0.0 { return color; }
