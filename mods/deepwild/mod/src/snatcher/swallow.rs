@@ -25,8 +25,8 @@ struct Reach {
 /// Belongs to `client_setup`.
 pub fn setup() {
     mob_models::limbs(|model: &'static Model| {
-        if let Some(legs) = crate::gravity::legs::limbs(model) {
-            return Some(legs);
+        if let Some(limbs) = crate::gravity::legs::limbs(model).or_else(|| crate::bud::stalk::limbs(model)) {
+            return Some(limbs);
         }
         let rig = Rig::new(model)?;
         let head = ["maw", "neck3"].iter().filter_map(|name| model.bone(name));

@@ -218,6 +218,11 @@ impl Dice {
         f64::from(((v ^ (v >> 31)) >> 32) as u32) / 4294967296.
     }
 
+    /// From `low` up to `high`.
+    pub fn range(&mut self, low: f64, high: f64) -> f64 {
+        low + self.unit() * (high - low)
+    }
+
     /// Inclusive at both ends.
     pub fn roll(&mut self, low: i32, high: i32) -> i32 {
         low + (self.unit() * f64::from(high - low + 1)) as i32

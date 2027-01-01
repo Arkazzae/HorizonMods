@@ -128,32 +128,32 @@ pub struct Rig {
     straight: f32,
 }
 
-fn add(a: V, b: V) -> V {
+pub fn add(a: V, b: V) -> V {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
-fn sub(a: V, b: V) -> V {
+pub fn sub(a: V, b: V) -> V {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
-fn mul(a: V, k: f32) -> V {
+pub fn mul(a: V, k: f32) -> V {
     a.map(|v| v * k)
 }
-fn mix(a: V, b: V, t: f32) -> V {
+pub fn mix(a: V, b: V, t: f32) -> V {
     [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)
 }
 fn dot(a: V, b: V) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
-fn cross(a: V, b: V) -> V {
+pub fn cross(a: V, b: V) -> V {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
         a[0] * b[1] - a[1] * b[0],
     ]
 }
-fn length(a: V) -> f32 {
+pub fn length(a: V) -> f32 {
     dot(a, a).sqrt()
 }
-fn unit(a: V) -> V {
+pub fn unit(a: V) -> V {
     let l = length(a);
     if l < 1e-4 {
         [0., 0., 1.]
@@ -161,23 +161,23 @@ fn unit(a: V) -> V {
         mul(a, 1. / l)
     }
 }
-fn smooth(t: f32) -> f32 {
+pub fn smooth(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
-fn flat(angle: f32) -> V {
+pub fn flat(angle: f32) -> V {
     [angle.sin(), 0., angle.cos()]
 }
 fn turned(from: f32, to: f32) -> f32 {
     (to - from + PI).rem_euclid(TAU) - PI
 }
-fn bezier(p: [V; 4], t: f32) -> V {
+pub fn bezier(p: [V; 4], t: f32) -> V {
     let u = 1. - t;
     let w = [u * u * u, 3. * u * u * t, 3. * u * t * t, t * t * t];
     [0, 1, 2].map(|i| (0..4).map(|k| p[k][i] * w[k]).sum())
 }
 /// A smooth line through points, `t` from 0 to 1.
-fn through(points: &[V], t: f32) -> V {
+pub fn through(points: &[V], t: f32) -> V {
     let last = points.len() - 1;
     let at = (t.clamp(0., 1.) * last as f32).min(last as f32 - 1e-3);
     let i = at as usize;
@@ -192,7 +192,7 @@ fn through(points: &[V], t: f32) -> V {
     })
 }
 /// `N` points at equal distances along a curve.
-fn even<const N: usize>(curve: impl Fn(f32) -> V) -> [V; N] {
+pub fn even<const N: usize>(curve: impl Fn(f32) -> V) -> [V; N] {
     const FINE: usize = 48;
     let mut fine = [[0.; 3]; FINE + 1];
     let mut run = [0.; FINE + 1];
@@ -218,7 +218,7 @@ fn even<const N: usize>(curve: impl Fn(f32) -> V) -> [V; N] {
 }
 
 /// Turns about z, then y, then x that carry +z to `z` and keep +y as close to `up` as it goes.
-fn frame(z: V, up: V) -> (V, V) {
+pub fn frame(z: V, up: V) -> (V, V) {
     let z = unit(z);
     let mut x = cross(up, z);
     if length(x) < 0.05 {
@@ -687,7 +687,7 @@ fn root(i: usize, rest: f32) -> f32 {
     rest + PI / 4. + i as f32 * PI / 2. + [0.12, -0.2, 0.16, -0.08][i]
 }
 
-fn ease(rate: f32, dt: f32, fresh: bool) -> f32 {
+pub fn ease(rate: f32, dt: f32, fresh: bool) -> f32 {
     if fresh { 1. } else { 1. - (-rate * dt).exp() }
 }
 

@@ -1,4 +1,4 @@
-// Written by design/glow_bud.mjs.
+// Written by design/fern-gardens/glow-bud.mjs.
 use super::*;
 pub static GLOW_BUD: Model = Model {
     id: "glow_bud",

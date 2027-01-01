@@ -88,6 +88,20 @@ pub fn stack(h: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {
     ItemStack::new(h.item_key(&Identifier::parse(id).ok()?)?, count)
 }
 
+/// The number that a tag with this beginning keeps for a mob, or 0.
+pub fn read(tags: &[String], key: &str) -> i64 {
+    tags.iter().find_map(|tag| tag.strip_prefix(key)?.parse().ok()).unwrap_or(0)
+}
+/// Keeps a number in a tag, or takes the tag away for 0.
+pub fn write(h: &mut dyn ServerHost, e: EntityRef, key: &str, n: i64) {
+    for tag in e.tags(h).unwrap_or_default().iter().filter(|tag| tag.starts_with(key)) {
+        e.remove_tag(h, tag);
+    }
+    if n > 0 {
+        e.add_tag(h, &format!("{key}{n}"));
+    }
+}
+
 /// Uses up shears.
 pub fn wear(h: &mut dyn ServerHost, who: PlayerRef, hand: Hand) {
     let living = LivingRef::new(who.entity());
@@ -140,25 +154,32 @@ pub fn settle(
     settler: &Settler,
     seat: impl Fn(&dyn ServerHost, Pos, i32) -> Option<Point>,
 ) {
-    if l.game_rule(h, "minecraft:spawn_mobs") == Ok(Some(GameRuleValue::Bool(false))) {
+    if !may_settle(h, l) {
         return;
     }
+    let Some(dimension) = l.dimension().id(h).map(|id| id.to_string()) else { return };
     let tries = Rates::read(h, "deepwild").tries(settler.id, now);
     for round in 0..i32::from(tries) {
-        place(h, l, now, players, settler, &seat, round);
+        if let Some(at) = find(h, l, now, players, settler, &seat, round) {
+            h.summon(&dimension, settler.id, at, Compound::new());
+        }
     }
 }
+/// Whether the world lets mobs appear by themselves.
+pub fn may_settle(h: &dyn ServerHost, l: LevelRef) -> bool {
+    l.game_rule(h, "minecraft:spawn_mobs") != Ok(Some(GameRuleValue::Bool(false)))
+}
 
-fn place(
-    h: &mut dyn ServerHost,
+/// One round of looking for a place, without putting anything there. See [`settle`].
+pub fn find(
+    h: &dyn ServerHost,
     l: LevelRef,
     now: i64,
     players: &[impl Borrow<Player>],
     settler: &Settler,
     seat: &impl Fn(&dyn ServerHost, Pos, i32) -> Option<Point>,
     round: i32,
-) -> Option<()> {
-    let dimension = l.dimension().id(h)?.to_string();
+) -> Option<Point> {
     for player in players.iter().map(Borrow::borrow) {
         let [cx, cy, cz] = player.pos;
         for i in round * 10..round * 10 + 10 {
@@ -216,8 +237,7 @@ fn place(
                 {
                     continue;
                 }
-                h.summon(&dimension, settler.id, at, Compound::new());
-                return Some(());
+                return Some(at);
             }
         }
     }

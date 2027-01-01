@@ -1,12 +1,11 @@
 // The whale: a humpback with long fins, a grooved throat and barnacles. Its pixels are as big as on the other giants of the
-// game. Friends & Foes gets the living ones, and Deepwild the one that froze in a Glacier Crevasse.
+// game. The living ones swim in the deep oceans, and one of another colour froze in a Glacier Crevasse.
 //
-//   node mods/friendsandfoes/design/whale.mjs
-import { readFileSync } from 'node:fs';
-import { clamp, clip, hash, ink, put, ramps, Rig, save } from '../../../shared/mobs/rig.mjs';
-import { decodePng, texturePng } from '../../furnitureanddecor/design/lib/png.mjs';
+//   node mods/deepwild/design/deep-freeze/whale.mjs
+import { clamp, clip, hash, ink, ramps, Rig, save } from '../../../../shared/mobs/rig.mjs';
+import { spawnEgg } from '../eggs.mjs';
 
-const mods = new URL('../../', import.meta.url);
+const root = new URL('../../mod/', import.meta.url);
 const SCALE = 2.25;
 
 /* ------------------------------------------------------------- palettes */
@@ -275,18 +274,11 @@ const CLIPS = {
 const STIFF = posed({ bend: -0.55, open: 0.34, nod: -4, fins: 1.1, flap: 0.6, beat: [0, 0, 0.3, 0.5, 0.7] }).turn;
 
 const palettes = (skins) => Object.fromEntries(Object.entries(skins).map(([name, skin]) => [name, ramps(skin)]));
-for (const { mod, id, skins, rig, films } of [
-  { mod: 'friendsandfoes', id: 'whale', skins: SKINS, rig: whale().rig, films: CLIPS },
-  { mod: 'deepwild', id: 'frozen_whale', skins: { default: FROZEN }, rig: frosted(whale(STIFF)), films: {} },
+for (const { id, skins, rig, films } of [
+  { id: 'whale', skins: SKINS, rig: whale().rig, films: CLIPS },
+  { id: 'frozen_whale', skins: { default: FROZEN }, rig: frosted(whale(STIFF)), films: {} },
 ]) {
-  const root = new URL(`${mod}/mod/`, mods);
   const clips = Object.fromEntries(Object.entries(films).map(([name, make]) => [name, make(rig)]));
-  save({ id, rig, skins: palettes(skins), clips, scale: SCALE, pace: 3, code: new URL('src/models/', root), assets: new URL(`assets/${mod}/`, root), source: 'mods/friendsandfoes/design/whale.mjs' });
+  save({ id, rig, skins: palettes(skins), clips, scale: SCALE, pace: 3, code: new URL('src/models/', root), assets: new URL('assets/deepwild/', root), source: 'design/deep-freeze/whale.mjs' });
 }
-
-// Its spawn egg: the one of the narwhal in other colours.
-const items = new URL('friendsandfoes/mod/assets/friendsandfoes/textures/item/', mods);
-const egg = decodePng(readFileSync(new URL('narwhal_spawn_egg.png', items)));
-const DYES = { '#525957': '#1b2636', '#c3d4ce': '#3b516c', '#faffff': '#647f99', '#345365': '#cdd6d5' };
-const pixels = Array.from({ length: 256 }, (_, i) => { const color = egg.at(i % 16, i >> 4); return DYES[color] ?? color; });
-put(items, 'whale_spawn_egg.png', texturePng([pixels]));
+spawnEgg('whale', ['#1b2636', '#3b516c', '#647f99', '#cdd6d5']);

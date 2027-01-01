@@ -395,10 +395,10 @@ const clips = Object.fromEntries(Object.entries(CLIPS).map(([name, make]) => [na
 const model = { rig, skins, options: { water: ['water_high', 'water_mid', 'water_low', 'spill'] }, source: 'mods/deepwild/design/hot-springs/springback.mjs' };
 // For the preview.
 save({ ...model, id: 'springback', clips, code: new URL('src/models/', dist), assets: new URL('assets/deepwild/', dist) });
-// In the game it belongs to Friends & Foes. A mob in water plays `swim`.
+// For the game, where a mob in water plays `swim`.
 const { soak: swim, ...rest } = clips;
-const mod = new URL('../../../friendsandfoes/mod/', import.meta.url);
-save({ ...model, id: 'springback', clips: { ...rest, swim }, code: new URL('src/models/', mod), assets: new URL('assets/friendsandfoes/', mod) });
+const mod = new URL('../../mod/', import.meta.url);
+save({ ...model, id: 'springback', clips: { ...rest, swim }, code: new URL('src/models/', mod), assets: new URL('assets/deepwild/', mod) });
 
 // Its spawn egg: the rings of its hide around a basin of water, and its two eyes.
 const EGG = [
@@ -428,4 +428,4 @@ EGG.forEach((row, y) =>
     egg.writeUInt32BE(skins.default[ramp][step] * 256 + 255, (y * 16 + x) * 4);
   }),
 );
-put(new URL('assets/friendsandfoes/', mod), 'textures/item/springback_spawn_egg.png', encodePng(16, 16, egg));
+put(new URL('assets/deepwild/', mod), 'textures/item/springback_spawn_egg.png', encodePng(16, 16, egg));

@@ -13,8 +13,6 @@ use std::{
 };
 
 pub const ID: &str = "deepwild:geyser";
-/// The lizard of the springs is at home here and stays.
-const HOME: &str = "friendsandfoes:springback";
 const WHISTLE: &str = "deepwild:block.horsetail.whistle";
 const ERUPT: &str = "deepwild:block.geyser.erupt";
 /// Ticks from one eruption to the next, how long one lasts, and how long before it the horsetails whistle.
@@ -251,8 +249,8 @@ fn throw(h: &mut dyn ServerHost, l: LevelRef, [x, y, z]: Pos, top: f64, now: i64
         let who = people.iter().find(|p| p.entity.id() == e.id()).map(|p| p.who);
         let stays = match who {
             Some(_) => e.is_crouching(h) == Some(true),
-            // Things that lie in the water go on cooking.
-            None => h.mob(e).is_none() || e.kind(h).is_none_or(|kind| kind.id(h) == HOME),
+            // Things that lie in the water go on cooking, and the lizard of the springs is at home here.
+            None => h.mob(e).is_none() || e.kind(h).is_none_or(|kind| kind.id(h) == super::springback::ID),
         };
         let Some(pos) = e.position(h).filter(|_| !stays) else { continue };
         let look = e.view_vector(h).unwrap_or([1., 0., 0.]);

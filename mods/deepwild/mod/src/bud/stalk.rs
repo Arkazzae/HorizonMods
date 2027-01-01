@@ -1,11 +1,10 @@
 //! Lays the neck, the head and the vines of a Glow Bud along curves, so that it sways and unfolds.
 //! Lengths are in sixteenths of a block from the mob's origin, y goes up.
 
-use crate::mob_models::{self, Frame, Limbs, Pose};
+use crate::mob_models::{Frame, Limbs, Pose};
 use crate::models::Model;
+use crate::snatcher::rig::{Place, V, add, bezier, ease, even, flat, frame, length, mix, mul, smooth, sub, through, unit};
 use std::f32::consts::PI;
-
-type V = [f32; 3];
 
 /// Bones along the neck and along each vine, and their length in the model.
 const NECK: usize = 4;
@@ -50,15 +49,6 @@ struct Scene {
     dt: f32,
 }
 
-/// Where one bone goes: offset, turn (radians about z, then y, then x) and size.
-#[derive(Clone, Copy, Debug)]
-struct Place {
-    bone: usize,
-    at: V,
-    turn: V,
-    size: V,
-}
-
 struct Rig {
     base: usize,
     maw: usize,
@@ -72,102 +62,6 @@ struct Rig {
     started: bool,
     /// How far the neck has turned into a stalk, 0 to 1.
     straight: f32,
-}
-
-fn add(a: V, b: V) -> V {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-fn sub(a: V, b: V) -> V {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-fn mul(a: V, k: f32) -> V {
-    a.map(|v| v * k)
-}
-fn mix(a: V, b: V, t: f32) -> V {
-    [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)
-}
-fn cross(a: V, b: V) -> V {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-fn length(a: V) -> f32 {
-    (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
-}
-fn unit(a: V) -> V {
-    let l = length(a);
-    if l < 1e-4 { [0., 0., 1.] } else { mul(a, 1. / l) }
-}
-fn smooth(t: f32) -> f32 {
-    let t = t.clamp(0., 1.);
-    t * t * (3. - 2. * t)
-}
-fn flat(angle: f32) -> V {
-    [angle.sin(), 0., angle.cos()]
-}
-fn bezier(p: [V; 4], t: f32) -> V {
-    let u = 1. - t;
-    let w = [u * u * u, 3. * u * u * t, 3. * u * t * t, t * t * t];
-    [0, 1, 2].map(|i| (0..4).map(|k| p[k][i] * w[k]).sum())
-}
-/// A smooth line through points, `t` from 0 to 1.
-fn through(points: &[V], t: f32) -> V {
-    let last = points.len() - 1;
-    let at = (t.clamp(0., 1.) * last as f32).min(last as f32 - 1e-3);
-    let i = at as usize;
-    let f = at - i as f32;
-    let p = |k: isize| points[(i as isize + k).clamp(0, last as isize) as usize];
-    let [a, b, c, d] = [p(-1), p(0), p(1), p(2)];
-    [0, 1, 2].map(|k| {
-        0.5 * (2. * b[k]
-            + (c[k] - a[k]) * f
-            + (2. * a[k] - 5. * b[k] + 4. * c[k] - d[k]) * f * f
-            + (3. * b[k] - a[k] - 3. * c[k] + d[k]) * f * f * f)
-    })
-}
-/// `N` points at equal distances along a curve.
-fn even<const N: usize>(curve: impl Fn(f32) -> V) -> [V; N] {
-    const FINE: usize = 48;
-    let mut fine = [[0.; 3]; FINE + 1];
-    let mut run = [0.; FINE + 1];
-    for i in 0..=FINE {
-        fine[i] = curve(i as f32 / FINE as f32);
-        if i > 0 {
-            run[i] = run[i - 1] + length(sub(fine[i], fine[i - 1]));
-        }
-    }
-    let mut k = 1;
-    std::array::from_fn(|n| {
-        let want = run[FINE] * n as f32 / (N - 1) as f32;
-        while k < FINE && run[k] < want {
-            k += 1;
-        }
-        let gap = (run[k] - run[k - 1]).max(1e-4);
-        mix(
-            fine[k - 1],
-            fine[k],
-            ((want - run[k - 1]) / gap).clamp(0., 1.),
-        )
-    })
-}
-
-/// Turns about z, then y, then x that carry +z to `z` and keep +y as close to `up` as it goes.
-fn frame(z: V, up: V) -> (V, V) {
-    let z = unit(z);
-    let mut x = cross(up, z);
-    if length(x) < 0.05 {
-        x = cross([0.31, 0., 0.95], z);
-    }
-    let x = unit(x);
-    let y = cross(z, x);
-    let b = (-x[2]).clamp(-1., 1.).asin();
-    ([y[2].atan2(z[2]), b, x[1].atan2(x[0])], y)
-}
-
-fn ease(rate: f32, dt: f32, fresh: bool) -> f32 {
-    if fresh { 1. } else { 1. - (-rate * dt).exp() }
 }
 
 impl Rig {
@@ -340,9 +234,9 @@ fn route(i: usize, now: f32) -> [V; JOINTS + 1] {
     even(|t| through(&points, t))
 }
 
-/// Belongs to `client_setup`.
-pub fn setup() {
-    mob_models::limbs(|model: &'static Model| Some(Box::new(Rig::new(model)?)));
+/// The limbs of a Glow Bud. No other model has such bones.
+pub fn limbs(model: &'static Model) -> Option<Box<dyn Limbs>> {
+    (model.id == "glow_bud").then(|| Rig::new(model)).flatten().map(|rig| Box::new(rig) as Box<dyn Limbs>)
 }
 
 impl Limbs for Rig {
@@ -392,8 +286,8 @@ mod tests {
     }
 
     #[test]
-    fn only_the_glow_bud_has_limbs() {
-        let with: Vec<_> = crate::models::all().filter(|m| Rig::new(m).is_some()).map(|m| m.id).collect();
+    fn only_the_glow_bud_has_its_limbs() {
+        let with: Vec<_> = crate::models::all().filter(|m| limbs(m).is_some()).map(|m| m.id).collect();
         assert_eq!(with, ["glow_bud"]);
     }
 

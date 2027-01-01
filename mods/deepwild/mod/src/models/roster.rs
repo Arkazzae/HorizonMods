@@ -27,6 +27,8 @@ mod frozen_whale;
 #[rustfmt::skip]
 mod glass_fish;
 #[rustfmt::skip]
+mod glow_bud;
+#[rustfmt::skip]
 mod icicle_lurker;
 #[rustfmt::skip]
 mod lantern_fish;
@@ -51,21 +53,28 @@ mod scolopendra_tail;
 #[rustfmt::skip]
 mod shardling;
 #[rustfmt::skip]
+mod springback;
+#[rustfmt::skip]
 mod tardigrade;
 #[rustfmt::skip]
 mod vine_snatcher;
 #[rustfmt::skip]
 mod vine_snatcher_ground;
+#[rustfmt::skip]
+mod whale;
 /// It is no mob: a block of a Glacier Crevasse draws it.
 pub use frozen_whale::FROZEN_WHALE;
-pub static MODELS: [&Model; 24] = [
+pub static MODELS: [&Model; 27] = [
     &icicle_lurker::ICICLE_LURKER,
+    &whale::WHALE,
+    &glow_bud::GLOW_BUD,
     &capling::CAPLING,
     &crystal_sloth::CRYSTAL_SLOTH,
     &moss_snail::MOSS_SNAIL,
     &pill_bug::PILL_BUG,
     &ring_keeper::RING_KEEPER,
     &shardling::SHARDLING,
+    &springback::SPRINGBACK,
     &tardigrade::TARDIGRADE,
     &vine_snatcher::VINE_SNATCHER,
     &brood_larva::BROOD_LARVA,
@@ -96,7 +105,7 @@ pub fn all() -> impl Iterator<Item = &'static Model> {
     ])
 }
 pub fn swims(id: &str) -> bool {
-    ["blind_fish", "catfish", "crevice_eel", "glass_fish", "lantern_fish", "leviathan"].contains(&id)
+    ["blind_fish", "catfish", "crevice_eel", "glass_fish", "lantern_fish", "leviathan", "whale"].contains(&id)
 }
 
 #[test]

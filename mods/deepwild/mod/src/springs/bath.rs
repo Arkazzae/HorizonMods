@@ -159,16 +159,21 @@ pub fn fill(h: &mut dyn ServerHost, click: &ItemClick<'_>) -> Option<()> {
     if hit.miss || !hot(h, l, hit.block, now) {
         return None;
     }
+    pour(h, who, click.hand)
+}
+/// Turns the glass bottle in a hand into one of hot water.
+pub fn pour(h: &mut dyn ServerHost, who: PlayerRef, hand: Hand) -> Option<()> {
     let full = stack(h, BOTTLE, 1)?;
+    let e = who.entity();
     let living = LivingRef::new(e);
-    let held = living.hand_item(h, click.hand)?;
+    let held = living.hand_item(h, hand)?;
     if who.is_creative(h) == Some(true) {
         who.give_stack(h, full).ok()?;
     } else if let Some(rest) = held.shrink(1) {
-        living.set_hand_item(h, click.hand, Some(rest)).ok()?;
+        living.set_hand_item(h, hand, Some(rest)).ok()?;
         who.give_stack(h, full).ok()?;
     } else {
-        living.set_hand_item(h, click.hand, Some(full)).ok()?;
+        living.set_hand_item(h, hand, Some(full)).ok()?;
     }
     e.play_sound(h, "minecraft:item.bottle.fill", 1., 1.);
     Some(())

@@ -7,9 +7,10 @@ These scripts draw the plants, mobs and items of the [Fern Gardens](../../README
 | `plants.mjs` | Textures, models, block definitions, icons and loot of the seven plants |
 | `tree-fern.mjs` | The same for the tree fern, the fiddleheads and the rock fern |
 | `trees.mjs` | The shapes of the willow and the azalea from `trees.json`, as Rust data for the generator |
-| `harvest.mjs` | Ingredients, the campfire skewer with its recipes, and both spawn eggs, in the shape of `../egg.png` |
+| `harvest.mjs` | Ingredients, the campfire skewer with its recipes, and the spawn eggs of the snail and the snatcher, in the shape of `../egg.png` |
 | `snail.mjs` | The Moss Snail: model, skins, clips and loot |
 | `snatcher.mjs` | The Vine Snatcher, standing and hanging, with the jaws that close over the screen, clips and loot |
+| `glow-bud.mjs` | The Glow Bud of all Lush Caves: model, skins, clips, loot and spawn egg |
 
 The three kitchen dishes belong to Food & Festivities, in `design/food/ferns.mjs`.
 

@@ -12,7 +12,8 @@ colours out of everything near them. **Storm Caves** branch out under the
 desert, where glass made by lightning brings down the light of the day.
 In **Gravity Caves**, on the bedrock, things fall down, then nowhere, then up.
 The **Underground Ocean** fills whole mountains with black water down to the
-bedrock, and flooded caves with currents lead to it.
+bedrock, and flooded caves with currents lead to it. Far above, whales swim in
+the deep oceans.
 Install Deepwild on the **host and all players**. It works on its own. Explore
 new terrain to see the changes.
 
@@ -57,8 +58,8 @@ Half of them hold the skeleton of an ancient whale that stands in the ice. Its
 ribs are far enough apart to walk through. About one in five has a whole whale
 instead. It froze when it came up through the lake for air, or the ice of a wall
 holds one side of it. You can climb on its back. Dig through to its middle and
-it falls to pieces, without any drops. Living whales swim in the oceans of
-[Friends & Foes](../friendsandfoes#whale).
+it falls to pieces, without any drops. Living [whales](#whale) swim in the deep
+oceans.
 
 Find one with `/locate structure deepwild:glacier_crevasse`. It needs a large
 stretch of Ice Caves, so it can be far away. Smaller caves of the glacier open
@@ -154,8 +155,8 @@ base. Long icicles gradually lighten all the way to the tip.
 ![Vanilla icicles hanging from the ice beside a patch of calcite](../../docs/deepwild-icicles.webp)
 
 `design/deep-freeze/ice.mjs` draws the tiles of echo ice and the lamp,
-`plants.mjs` the five plants below and `lurker.mjs` the Icicle Lurker.
-The frozen whale comes from the [whale of Friends & Foes](../friendsandfoes/design/whale.mjs).
+`plants.mjs` the five plants below, `lurker.mjs` the Icicle Lurker and
+`whale.mjs` both the living and the frozen whale.
 They share the blue shades in `palette.mjs`. Echo Blossom has teal leaves
 with frosted tips and amber stamens.
 The original ground plants use
@@ -212,10 +213,11 @@ one drops one ice block.
 Natural encounters require loaded Overworld Ice Caves, mob spawning
 enabled and a difficulty above Peaceful. The host can change how often
 Deepwild's mobs appear in [Essentials](../essentials#mob-spawning).
-The creature, its egg, sounds and animations belong to Deepwild.
-Friends & Foes is optional. Update both together if installed.
-Back up existing worlds before upgrading, as old
-`friendsandfoes:icicle_lurker` entities and eggs have no ID remap.
+The Icicle Lurker, the [Glow Bud](#glow-bud), the [Springback](#springback)
+and the [whale](#whale) once belonged to Friends & Foes, which is optional.
+Update both together if installed. Back up existing worlds before upgrading:
+entities and eggs with the old IDs, such as `friendsandfoes:whale`, have no
+ID remap.
 
 ## Fern Gardens
 
@@ -267,6 +269,20 @@ the jaws closing over the screen, and then spat out.
 
 Killing it also gives a fruit, along with vines, bones and sometimes the
 valuables of an earlier visitor. It does not hunt on Peaceful.
+
+### Glow Bud
+
+![An orange flower on the moss, open, with a golden heart](../../docs/deepwild-glow-bud.webp)
+
+A pointed flower bud with glow berries dangling over it. Use it with your hand
+and it opens. It drops glow berries and a treasure, such as amethyst, emeralds,
+gold or, with luck, a diamond, an echo shard or a golden apple. It shuts again
+after a day and from then on holds only berries. Hurt it and it wilts without
+its treasure.
+
+Glow Buds grow on moss near cave vines anywhere in Lush Caves, one within 96
+blocks every three days. Try it with `/summon deepwild:glow_bud` on moss. A
+sprout needs about three seconds to grow.
 
 ### Moss Snail
 
@@ -735,6 +751,21 @@ It leaves 6 to 10 scales. Five of them and a light make the **Abyssal Helmet**,
 which keeps the pressure away. Each sea has one Leviathan, and it never comes
 back.
 
+## Whale
+
+A humpback, about 16 blocks long, in deep, deep cold and deep lukewarm oceans.
+One swims alone or with one or two others, and a calf keeps to its side. Every
+minute or two it comes up for air and blows a spout that you can see from afar.
+When it goes down again it lifts its tail out of the water. Now and then one
+leaps and falls back with a splash.
+
+It never attacks. Hit it and it flees into the deep. Whales are rare: a pod
+comes at most once in two days within 224 blocks, and after a while it swims
+on. In a [Glacier Crevasse](#glacier-crevasse) there can be one that froze long
+ago.
+
+Try it with `/summon deepwild:whale` in deep water.
+
 ## Hot Springs
 
 ![Two Springbacks at a pool of turquoise water, with horsetails of different heights on the shore](../../docs/deepwild-springs.webp)
@@ -784,9 +815,21 @@ blocks. A redstone signal starts an eruption after a second and a half.
 | Rust, ochre and algae mats and films | Craft them into orange, yellow and green dye. The film from the hottest pool gives cyan. |
 | Travertine | A building stone with stairs and slabs. Pointed Travertine hangs and stands like pointed dripstone. |
 
-With [Friends & Foes](../friendsandfoes#springback) installed, Springbacks
-live here. They carry hot water on their backs and leave you alone unless
-you hurt them.
+### Springback
+
+![An orange lizard with basins of water on its back, standing at the edge of a pool](../../docs/deepwild-springback.webp)
+
+A lizard that carries a small hot spring on its back. Two or three live in every
+spring. They lie on warm stone, float in the pools and ignore you. Hit one and
+it fights back for 20 seconds.
+
+Others guard their rocks near lava: in Dripstone Caves below Y 0, and in purple
+in the Nether Wastes and Basalt Deltas. Those bite, and spit boiling water from
+up to 14 blocks away. A spit that hits the front of an unlit furnace gives it
+fuel for ten seconds.
+
+Use a glass bottle on a Springback to fill it with hot water. The basins on its
+back refill after two minutes, or after five seconds in a pool.
 
 ## Brood Warrens
 

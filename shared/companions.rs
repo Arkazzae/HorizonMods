@@ -289,8 +289,8 @@ const LINKS: &[Link] = &[
     link(
         "deepwild",
         "friendsandfoes",
-        "Brings calm Springbacks to the Hot Springs.",
-        "Sprowadza spokojne Źródlarki do gorących źródeł.",
+        "Adds echo bats that your Echo Blossoms lure.",
+        "Dodaje nietoperze, które zwabisz Echokwiatem.",
     ),
     link(
         "deepwild",
@@ -331,8 +331,8 @@ const LINKS: &[Link] = &[
     link(
         "friendsandfoes",
         "deepwild",
-        "Adds Hot Springs where calm Springbacks live.",
-        "Dodaje gorące źródła, w których żyją spokojne Źródlarki.",
+        "Adds Echo Blossoms that lure echo bats.",
+        "Dodaje Echokwiaty, które wabią nietoperze.",
     ),
     link(
         "friendsandfoes",

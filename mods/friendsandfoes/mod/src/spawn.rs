@@ -3,7 +3,6 @@ use crate::{
     mob_rates::Rates,
     rng::{Rng, hash_pos},
     species::{Kind, SPECIES},
-    wildlife::{springback::HOME, whale},
 };
 use mod_api::*;
 
@@ -29,16 +28,6 @@ impl Realm {
 
     fn terrain(self, name: &str, [x, y, z]: Pos, base: &str) -> bool {
         match (self, name) {
-            (Self::Nether, "springback") => {
-                y < 124
-                    && matches!(
-                        base,
-                        "minecraft:netherrack"
-                            | "minecraft:basalt"
-                            | "minecraft:blackstone"
-                            | "minecraft:smooth_basalt"
-                    )
-            }
             (Self::Nether, "scorpion") => {
                 y < 124 && matches!(base, "minecraft:soul_sand" | "minecraft:soul_soil")
             }
@@ -64,16 +53,12 @@ fn shift([x, y, z]: Pos, dx: i32, dy: i32, dz: i32) -> Pos {
 fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(usize, usize)> {
     let day = time < 12000;
     let night = (13000..23000).contains(&time);
-    if biome == HOME {
-        return (realm == Realm::Overworld && k.name() == "springback").then_some((2, 3));
-    }
     let biome = biome.strip_prefix("minecraft:")?;
     // The broad cave rules below apply only in the Overworld.
     match realm {
         Realm::Nether => {
             return match (k.name(), biome) {
-                ("springback", "basalt_deltas" | "nether_wastes")
-                | ("scorpion", "soul_sand_valley") => Some((1, 1)),
+                ("scorpion", "soul_sand_valley") => Some((1, 1)),
                 _ => None,
             };
         }
@@ -95,12 +80,10 @@ fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(
         ("frostbite", "ice_spikes") if night => (1, 1),
         ("muskox", "snowy_plains" | "snowy_slopes") => (3, 5),
         ("ptarmigan", "grove" | "snowy_taiga") if day => (2, 4),
-        ("glow_bud", "lush_caves") => (1, 1),
         ("echo_bat", "dripstone_caves") => (2, 4),
-        ("quiet_one", "deep_dark") | ("springback", "dripstone_caves") => (1, 1),
+        ("quiet_one", "deep_dark") => (1, 1),
         ("narwhal", "deep_frozen_ocean") => (1, 1),
         ("jellyfish", "warm_ocean") => (3, 6),
-        (whale::NAME, "deep_ocean" | "deep_cold_ocean" | "deep_lukewarm_ocean") => (1, 3),
         ("fennec", "desert" | "eroded_badlands") if (11500..13500).contains(&time) => (2, 2),
         ("scorpion", "desert" | "badlands" | "eroded_badlands") if night => (1, 1),
         ("capybara", "mangrove_swamp" | "swamp") => (2, 4),
@@ -123,9 +106,6 @@ impl Site<'_> {
     fn water(&self, p: Pos) -> bool {
         self.level.block(self.h, p) == self.h.block_key("minecraft:water")
             && self.level.is_loaded(self.h, p)
-    }
-    fn home(&self, p: Pos) -> bool {
-        self.level.biome_at(self.h, p).as_deref() == Some(HOME)
     }
     fn sky(&self, p: Pos) -> bool {
         self.level.can_see_sky(self.h, p) == Some(true)
@@ -202,18 +182,14 @@ impl Site<'_> {
                 b == "minecraft:packed_ice" && self.block(shift(q, 0, 5, 0)) == b
             }),
             "ptarmigan" => near("minecraft:spruce_log"),
-            "glow_bud" => self.nearby(p, 4, 0..=4, |b, _| b.starts_with("minecraft:cave_vines")),
             "quiet_one" if self.realm == Realm::End => near("minecraft:chorus_plant"),
             "quiet_one" => !self.structure(p, "minecraft:ancient_city"),
-            "springback" if self.home(p) => near("minecraft:water"),
-            "springback" => near("minecraft:lava"),
             "narwhal" => {
                 (1..=6).any(|i| self.ice(shift(p, 0, i, 0)))
                     && self.nearby(p, 5, 1..=5, |b, q| {
                         b == "minecraft:water" && self.sky(shift(q, 0, 1, 0))
                     })
             }
-            whale::NAME => whale::room(self.h, self.level, p.map(f64::from)),
             "jellyfish" => self.nearby(p, 4, -3..=2, |b, _| {
                 b.contains("coral") && !b.contains("dead_")
             }),
@@ -243,16 +219,6 @@ impl Site<'_> {
             "minecraft:air" | "minecraft:cave_air"
         );
         let ceil = k.height.ceil() as i32;
-        let stone = matches!(
-            base.as_str(),
-            "minecraft:stone"
-                | "minecraft:deepslate"
-                | "minecraft:dripstone_block"
-                | "minecraft:tuff"
-                | "minecraft:andesite"
-                | "minecraft:granite"
-                | "minecraft:diorite"
-        );
         let snow = matches!(base.as_str(), "minecraft:snow" | "minecraft:snow_block");
         let soil = matches!(
             base.as_str(),
@@ -277,7 +243,6 @@ impl Site<'_> {
             "wicked_snowman" | "muskox" | "frostbite" => snow && self.sky(p),
             "ptarmigan" => base == "minecraft:snow",
             "seal" => snow || soil,
-            "glow_bud" => base == "minecraft:moss_block" && !self.sky(p),
             "echo_bat" => {
                 let roof = self.block(shift(p, 0, ceil, 0));
                 !matches!(
@@ -304,8 +269,6 @@ impl Site<'_> {
                     && self.dark(p)
             }
             "quiet_one" => base == "minecraft:sculk",
-            "springback" if biome == HOME => stone || base.starts_with("deepwild:"),
-            "springback" => stone && y < 0,
             "narwhal" => y >= 56,
             "fennec" | "scorpion" => {
                 matches!(base.as_str(), "minecraft:sand" | "minecraft:red_sand") && self.sky(p)
@@ -341,7 +304,6 @@ impl Site<'_> {
             match k.name() {
                 "narwhal" => (56, 62),
                 "jellyfish" => (26, 61),
-                whale::NAME => (42, 52),
                 "candle_bee" => (y, y + 2),
                 _ => (y - 15, y + 16),
             }
@@ -349,12 +311,8 @@ impl Site<'_> {
         let water = self.h.block_key("minecraft:water");
         let air = self.h.block_key("minecraft:air");
         let cave = self.h.block_key("minecraft:cave_air");
-        // Each reef probe already covers six vertical blocks, and a whale needs a lot of room.
-        let stride = if leader && matches!(k.name(), "jellyfish" | whale::NAME) {
-            5
-        } else {
-            1
-        };
+        // Each reef probe already covers six vertical blocks.
+        let stride = if leader && k.name() == "jellyfish" { 5 } else { 1 };
         for y in (lo..=hi).rev().step_by(stride) {
             let p = [x, y, z];
             let block = self.level.block(self.h, p);
@@ -404,17 +362,6 @@ fn plan(site: &Site, players: &[Point], center: Pos, rng: &mut Rng) -> Option<(K
     if kind.name() == "candle_bee" {
         anchor = shift(site.hive(center)?, 1, 1, 0)
     }
-    if kind.name() == whale::NAME {
-        // Rare, and far enough away that nobody sees it appear.
-        if !rng.chance(0.04) {
-            return None;
-        }
-        let from = players.iter().min_by(|a, b| {
-            let far = |p: &Point| squared(*p, center.map(f64::from));
-            far(a).total_cmp(&far(b))
-        })?;
-        anchor = [0, 1, 2].map(|i| (from[i] + (f64::from(center[i]) - from[i]) * 2.) as i32);
-    }
     let point = site.column(kind, anchor, true)?;
     let safe = |q| players.iter().all(|&p| squared(q, p) > 24. * 24.);
     if !safe(point) {
@@ -459,7 +406,6 @@ fn plan(site: &Site, players: &[Point], center: Pos, rng: &mut Rng) -> Option<(K
             break;
         }
         let (dx, dz) = offsets[(start + i) % offsets.len()];
-        let (dx, dz) = if kind.name() == whale::NAME { (dx * 4, dz * 4) } else { (dx, dz) };
         if let Some(q) = site.column(kind, shift(center, dx, 0, dz), false)
             && safe(q)
         {
@@ -521,20 +467,10 @@ pub fn tick(h: &mut dyn ServerHost, level: LevelRef, now: i64) {
                     if kind.name() == "feathered_raptor" {
                         crate::family::wild_nest(h, level, points[0]);
                     }
-                    if kind.name() == "glow_bud" && !crate::wildlife::bud::grows(h, points[0], now)
-                    {
-                        break;
-                    }
-                    if kind.name() == whale::NAME && !whale::comes(h, points[0], now) {
-                        break;
-                    }
-                    for (i, at) in points.into_iter().enumerate() {
+                    for at in points {
                         let mut data = Compound::from([("NoAI".into(), Tag::Byte(1))]);
                         if kind.flies() || kind.swims() {
                             data.insert("NoGravity".into(), Tag::Byte(1));
-                        }
-                        if kind.name() == whale::NAME {
-                            whale::born(&mut data, i, now);
                         }
                         h.summon(&dimension, kind.id, at, data);
                     }
@@ -562,8 +498,8 @@ mod tests {
         use Realm::*;
         assert_eq!(Realm::from_id("other:the_end"), None);
         for (realm, biome, species) in [
-            (Nether, "basalt_deltas", vec!["springback"]),
-            (Nether, "nether_wastes", vec!["springback"]),
+            (Nether, "basalt_deltas", vec![]),
+            (Nether, "nether_wastes", vec![]),
             (Nether, "soul_sand_valley", vec!["scorpion"]),
             (Nether, "warped_forest", vec![]),
             (End, "the_end", vec![]),
@@ -588,22 +524,6 @@ mod tests {
         assert!(!End.terrain("quiet_one", [1500, 65, 0], "minecraft:sculk"));
         assert!(Nether.terrain("scorpion", [0, 66, 0], "minecraft:soul_soil"));
         assert!(!Nether.terrain("scorpion", [0, 129, 0], "minecraft:soul_soil"));
-        assert!(Nether.terrain("springback", [0, 32, 0], "minecraft:basalt"));
-        assert!(!Nether.terrain("springback", [0, 32, 0], "minecraft:lava"));
-    }
-    #[test]
-    fn only_springbacks_live_in_the_hot_springs() {
-        for realm in [Realm::Overworld, Realm::Nether, Realm::End] {
-            for k in SPECIES {
-                let lives = realm == Realm::Overworld && k.name() == "springback";
-                assert_eq!(
-                    group(realm, k, HOME, 500, false),
-                    lives.then_some((2, 3)),
-                    "{}",
-                    k.id
-                );
-            }
-        }
     }
     #[test]
     fn neighbouring_habitats_keep_their_time_windows() {
@@ -655,13 +575,10 @@ fn encounters_are_limited_to_their_realm_or_gift_interaction() {
         ("frostbite", "ice_spikes"),
         ("muskox", "snowy_plains"),
         ("ptarmigan", "grove"),
-        ("glow_bud", "lush_caves"),
         ("echo_bat", "dripstone_caves"),
         ("quiet_one", "deep_dark"),
-        ("springback", "dripstone_caves"),
         ("narwhal", "deep_frozen_ocean"),
         ("jellyfish", "warm_ocean"),
-        (whale::NAME, "deep_ocean"),
         ("fennec", "desert"),
         ("scorpion", "desert"),
         ("capybara", "mangrove_swamp"),

@@ -1,12 +1,25 @@
 //! The whale: big, slow and calm. It looks for a long way through the open sea, comes up for air with a spout that can be
 //! seen from afar, and shows its tail when it goes down again. Calves keep to the nearest adult, and adults to one of them.
-use super::{Point, distance};
-use crate::{field, mob_models, places, rng::Rng};
+use crate::{
+    haunts, mob_models,
+    mob_rates::Rates,
+    mobs::{self, Player, Point, animate, distance},
+    place::Dice,
+    storm::herd::{Beast, Crowd, Herd},
+};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
 
-pub const NAME: &str = "whale";
-const ID: &str = "friendsandfoes:whale";
+pub const ID: &str = "deepwild:whale";
+/// Where nature brings them, and the heights at which it looks for room.
+const SEAS: [&str; 3] = ["minecraft:deep_ocean", "minecraft:deep_cold_ocean", "minecraft:deep_lukewarm_ocean"];
+const HEIGHTS: [i32; 3] = [52, 47, 42];
+/// Ticks between two looks for a place, and how many of them come to something in the right sea.
+const EVERY: i64 = 60;
+const LUCK: f64 = 0.04;
+/// Width and height of its box.
+const SIZE: [f64; 2] = [3.6, 2.9];
+static WHALES: Herd<Swim> = Herd::new();
 /// Whales and the displays that draw them (`mob_models::LONG`).
 static BODIES: Mutex<Vec<(EntityRef, EntityRef)>> = Mutex::new(Vec::new());
 /// The box of a display holds the whole whale in any pose, even when the whale is a few ticks ahead of it.
@@ -14,8 +27,8 @@ const ROOM: f64 = 22.;
 const MINUTE: i64 = 1200;
 const DAY: i64 = 24000;
 /// Tags: when nature brought it here, and when a calf is grown.
-const WILD: &str = "cff_wild_";
-const GROWN: &str = "cff_grown_";
+const WILD: &str = "deepwild_wild_";
+const GROWN: &str = "deepwild_grown_";
 /// How far away it is still sent to players.
 const SEEN: f64 = 160.;
 /// From its belly to its back. Half a block of the back shows when it breathes.
@@ -24,7 +37,7 @@ const SHOWN: f64 = 0.5;
 /// How far its nose is from its middle.
 const NOSE: f64 = 7.;
 /// Where pods were met, how far apart they are and how long a place stays empty.
-static MET: places::Store = places::store("whales");
+static MET: haunts::Store = haunts::store("whales");
 const APART: f64 = 224.;
 const AGAIN: i64 = 2 * DAY;
 
@@ -40,8 +53,35 @@ pub fn register(r: &mut dyn Registrar) {
     let _ = DROPS.set(Drops { mist: key("minecraft:cloud"), splash: key("minecraft:splash"), bubble: key("minecraft:bubble") });
 }
 
-/// Takes away the displays of whales that are gone from this level.
+pub fn join(id: u32, kind: &str) {
+    WHALES.join(id, kind);
+}
+pub fn leave(id: u32) {
+    WHALES.leave(id);
+}
+pub fn clear() {
+    WHALES.clear();
+    BODIES.lock().unwrap().clear();
+}
 pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
+    let Some(now) = l.game_time(h) else { return };
+    let mut crowd = Crowd::new(l);
+    WHALES.tick(h, l, now, &mut crowd);
+    sweep(h, l);
+    if now % EVERY == 0 && l.dimension().id(h).is_some_and(|id| id == "minecraft:overworld") {
+        let players = crowd.get(h);
+        settle(h, l, now, players);
+    }
+}
+/// A whale leaves nothing behind.
+pub fn drops(event: &mut LivingDropsEvent<'_>) {
+    if event.kind == ID {
+        event.drops.clear();
+    }
+}
+
+/// Takes away the displays of whales that are gone from this level.
+fn sweep(h: &mut dyn ServerHost, l: LevelRef) {
     let gone = |(whale, body): &mut (EntityRef, EntityRef)| match body.level(h) {
         Some(level) => level == l && whale.kind(h).is_none(),
         None => true,
@@ -50,9 +90,6 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     for (_, body) in gone {
         body.discard(h);
     }
-}
-pub fn reset() {
-    BODIES.lock().unwrap().clear();
 }
 
 /// What it is busy with. Each starts at `Swim::since`.
@@ -75,6 +112,7 @@ enum Act {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Swim {
+    awake: bool,
     /// Which way it swims, which way it turns to and which way it would like to go, in degrees.
     yaw: f32,
     course: f32,
@@ -171,7 +209,7 @@ fn depth(h: &dyn Host, l: LevelRef, [x, y, z]: Point, most: i32) -> f64 {
     f64::from((1..=most).find(|i| !water(h, l, [x, y - f64::from(*i), z])).unwrap_or(most + 1) - 1)
 }
 /// How far it gets in one direction before something is in its way, up to `far`.
-fn clear(h: &dyn Host, l: LevelRef, at: Point, yaw: f32, far: f64) -> f64 {
+fn reach(h: &dyn Host, l: LevelRef, at: Point, yaw: f32, far: f64) -> f64 {
     let steps = (far / 3.) as i32;
     let blocked = |i: &i32| {
         let on = f64::from(*i) * 3.;
@@ -180,54 +218,115 @@ fn clear(h: &dyn Host, l: LevelRef, at: Point, yaw: f32, far: f64) -> f64 {
     (1..=steps).find(blocked).map_or(far, |i| f64::from(i - 1) * 3.)
 }
 /// Whether there is room for a whole whale.
-pub fn room(h: &dyn Host, l: LevelRef, at: Point) -> bool {
-    (0..8).all(|i| clear(h, l, at, i as f32 * 45., 9.) >= 9.) && depth(h, l, at, 6) >= 4. && top(h, l, at).is_some_and(|t| t.open)
-}
-/// Whether nature may bring some here, which it then remembers.
-pub fn comes(h: &mut dyn ServerHost, at: Point, now: i64) -> bool {
-    places::claim(h, &MET, at, now, APART, AGAIN)
+fn room(h: &dyn Host, l: LevelRef, at: Point) -> bool {
+    (0..8).all(|i| reach(h, l, at, i as f32 * 45., 9.) >= 9.) && depth(h, l, at, 6) >= 4. && top(h, l, at).is_some_and(|t| t.open)
 }
 /// What one of a pod is saved with. The second one is a calf.
-pub fn born(data: &mut Compound, index: usize, now: i64) {
-    data.insert("PersistenceRequired".into(), Tag::Byte(1));
+fn born(index: usize, now: i64) -> Compound {
+    let mut data = Compound::from(["NoAI", "NoGravity", "PersistenceRequired"].map(|key| (key.into(), Tag::Byte(1))));
     data.insert("Tags".into(), Tag::List(vec![Tag::String(format!("{WILD}{now}").as_str().into())]));
     if index == 1 {
         data.insert("IsBaby".into(), Tag::Byte(1));
     }
+    data
 }
 
-fn show(h: &mut dyn ServerHost, e: EntityRef, clip: &str, now: i64) {
-    let _ = mob_models::look(h, e, |look| {
-        if look.clip != clip {
-            (look.clip, look.since) = (clip.to_owned(), now);
-        }
-    });
+/// Where one of a pod fits in a column of the sea: enough water, and nothing in it.
+fn berth(h: &dyn ServerHost, l: LevelRef, [x, y, z]: [i32; 3]) -> Option<Point> {
+    let is_sea = l.is_loaded(h, [x, y, z]) && l.biome_at(h, [x, y, z]).is_some_and(|id| SEAS.contains(&id.as_str()));
+    let at = [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5];
+    let half = SIZE[0] / 2.;
+    let body = [at[0] - half, at[1], at[2] - half, at[0] + half, at[1] + SIZE[1], at[2] + half];
+    let wet = |up: i32| l.block(h, [x, y + up, z]) == h.block_key("minecraft:water");
+    (is_sea && (0..3).all(wet) && l.has_collisions(h, body) == Some(false)).then_some(at)
 }
+/// Brings a pod to a deep sea now and then, far enough away that nobody sees it appear.
+fn settle(h: &mut dyn ServerHost, l: LevelRef, now: i64, players: &[Player]) -> Option<()> {
+    if !mobs::may_settle(h, l) {
+        return None;
+    }
+    let dimension = l.dimension().id(h)?.to_string();
+    let tries = Rates::read(h, crate::ID).tries(ID, now);
+    for player in players {
+        let mut rng = rng_of(player.entity, now);
+        for _ in 0..2 * tries {
+            let (angle, away) = (rng.range(0., std::f64::consts::TAU), rng.range(58., 94.));
+            let [x, _, z] = player.pos;
+            let spot = [x + angle.cos() * away, z + angle.sin() * away].map(|v| v.floor() as i32);
+            if rng.unit() >= LUCK {
+                continue;
+            }
+            let Some(pod) = pod(h, l, spot, players, &mut rng) else { continue };
+            if haunts::claim(h, &MET, pod[0], now, APART, AGAIN) {
+                for (i, at) in pod.into_iter().enumerate() {
+                    h.summon(&dimension, ID, at, born(i, now));
+                }
+            }
+            break;
+        }
+    }
+    Some(())
+}
+/// The places of one to three whales around a spot.
+fn pod(h: &dyn ServerHost, l: LevelRef, [x, z]: [i32; 2], players: &[Player], rng: &mut Dice) -> Option<Vec<Point>> {
+    let safe = |at: &Point| players.iter().all(|p| distance(p.pos, *at) > 24.);
+    let first = HEIGHTS.iter().find_map(|&y| berth(h, l, [x, y, z]).filter(|at| safe(at) && room(h, l, *at)))?;
+    let near = l.entities_in(h, first.map(|v| v - 48.), first.map(|v| v + 48.))?;
+    if near.iter().any(|e| e.kind(h).is_some_and(|kind| kind.id(h) == ID)) {
+        return None;
+    }
+    let size = rng.roll(1, 3) as usize;
+    let around = [(8, 0), (-8, 0), (0, 8), (0, -8), (8, 8), (-8, 8), (-8, -8), (8, -8), (12, 4), (-12, -4), (4, -12), (-4, 12)];
+    let start = rng.roll(0, around.len() as i32 - 1) as usize;
+    let [x, y, z] = block(first);
+    let others = around.iter().cycle().skip(start).take(around.len()).filter_map(|(dx, dz)| {
+        (-2..=2).rev().find_map(|dy| berth(h, l, [x + dx, y + dy, z + dz]).filter(safe))
+    });
+    Some(std::iter::once(first).chain(others).take(size).collect())
+}
+
 fn spray(h: &mut dyn ServerHost, l: LevelRef, key: ParticleKey, at: Point, spread: Point, speed: f64, count: i32) {
     l.send_particles_forced(h, &ParticleOptions::simple(key), None, at, spread, speed, count);
 }
 
+impl Beast for Swim {
+    const ID: &'static str = ID;
+    fn is_quick(&self) -> bool {
+        true
+    }
+    fn step(&mut self, h: &mut dyn ServerHost, e: EntityRef, l: LevelRef, now: i64, players: &[Player]) -> Option<()> {
+        let pos = e.position(h)?;
+        if !self.awake {
+            self.awake = true;
+            self.wake(h, e, pos, now, &mut rng_of(e, now));
+        }
+        self.swim(h, l, e, pos, now, players)
+    }
+}
 impl Swim {
     fn start(&mut self, act: Act, now: i64) {
         (self.act, self.since) = (act, now);
     }
 
     /// The first look at the world, after it was born or loaded.
-    pub fn wake(&mut self, h: &mut dyn ServerHost, e: EntityRef, pos: Point, now: i64, rng: &mut Rng) {
+    fn wake(&mut self, h: &mut dyn ServerHost, e: EntityRef, pos: Point, now: i64, rng: &mut Dice) {
         self.yaw = e.rotation(h).map_or(0., |[yaw, _]| yaw);
         (self.course, self.want, self.level) = (self.yaw, self.yaw, pos[1]);
         self.speed = 0.06;
-        self.breath = now + MINUTE / 4 + rng.below(900) as i64;
-        self.meal = now + MINUTE + rng.below(2400) as i64;
-        self.song = now + 200 + rng.below(900) as i64;
+        self.breath = now + MINUTE / 4 + i64::from(rng.roll(0, 900));
+        self.meal = now + MINUTE + i64::from(rng.roll(0, 2400));
+        self.song = now + 200 + i64::from(rng.roll(0, 900));
         self.health = LivingRef::new(e).health(h).unwrap_or_default();
         e.set_tracking_range(h, Some(SEEN));
+        e.set_no_gravity(h, true);
         if let Some(mob) = h.mob(e) {
+            mob.set_no_ai(h, true);
+            mob.set_navigation_ticks(h, true);
             mob.set_persistence_required(h);
         }
         let calf = LivingRef::new(e).baby(h) == Some(true);
-        if calf && e.tags(h).is_some_and(|tags| field::read(&tags, GROWN) == 0) {
-            field::write(h, e, GROWN, now + 3 * DAY);
+        if calf && e.tags(h).is_some_and(|tags| mobs::read(&tags, GROWN) == 0) {
+            mobs::write(h, e, GROWN, now + 3 * DAY);
         }
         let _ = mob_models::look(h, e, |look| look.skin = if calf { "calf" } else { "default" }.into());
     }
@@ -273,7 +372,7 @@ impl Swim {
     }
 
     /// Where it would like to go: beside its mate, away from whoever hurt it, or wherever it pleases.
-    fn wish(&mut self, h: &dyn ServerHost, e: EntityRef, pos: Point, calf: bool, threat: Option<Point>, now: i64, rng: &mut Rng) {
+    fn wish(&mut self, h: &dyn ServerHost, e: EntityRef, pos: Point, calf: bool, threat: Option<Point>, now: i64, rng: &mut Dice) {
         if now < self.scared {
             if let Some(p) = threat {
                 self.want = towards([pos[0] - p[0], pos[2] - p[2]]);
@@ -295,9 +394,9 @@ impl Swim {
                 self.level = slot[1];
             }
         } else if now >= self.turns {
-            self.turns = now + 240 + rng.below(360) as i64;
-            self.want = self.yaw + rng.range(-75., 75.);
-            self.level += f64::from(rng.range(-5., 5.));
+            self.turns = now + 240 + i64::from(rng.roll(0, 360));
+            self.want = self.yaw + rng.range(-75., 75.) as f32;
+            self.level += rng.range(-5., 5.);
         }
     }
 
@@ -317,7 +416,7 @@ impl Swim {
     fn steer(&mut self, h: &dyn ServerHost, l: LevelRef, pos: Point) -> f64 {
         let mut best = (-1., self.want);
         for off in [0., 24., -24., 50., -50., 80., -80., 115., -115., 150., -150., 180.] {
-            let free = clear(h, l, pos, self.want + off, 27.);
+            let free = reach(h, l, pos, self.want + off, 27.);
             if free > best.0 {
                 best = (free, self.want + off);
             }
@@ -326,7 +425,7 @@ impl Swim {
             }
         }
         self.course = best.1;
-        clear(h, l, pos, self.yaw, 15.)
+        reach(h, l, pos, self.yaw, 15.)
     }
 
     /// Keeps it between the ground and the surface.
@@ -343,7 +442,7 @@ impl Swim {
     }
 
     /// Decides what comes next. `high` is where its back shows.
-    fn act(&mut self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, over: Option<Top>, size: f64, now: i64, rng: &mut Rng) {
+    fn act(&mut self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, over: Option<Top>, size: f64, now: i64, rng: &mut Dice) {
         let age = now - self.since;
         let high = over.filter(|t| t.open).map(|t| t.y - (TALL - SHOWN) * size);
         let calf = size < 1.;
@@ -355,7 +454,7 @@ impl Swim {
                     return;
                 };
                 let deep = high - pos[1] + depth(h, l, pos, 14);
-                if !calf && deep > 13. && rng.chance(0.16) {
+                if !calf && deep > 13. && rng.unit() < 0.16 {
                     self.start(Act::Aim, now);
                     self.level = (high - 11.).max(pos[1] - depth(h, l, pos, 14) + 2.);
                 } else {
@@ -364,8 +463,8 @@ impl Swim {
             }
             Act::Cruise if now >= self.meal && !calf => {
                 self.start(Act::Feed, now);
-                self.meal = now + 2 * MINUTE + rng.below(3600) as i64;
-                show(h, e, "feed", now);
+                self.meal = now + 2 * MINUTE + i64::from(rng.roll(0, 3600));
+                animate(h, e, "feed", now);
             }
             Act::Feed if age >= 120 => self.start(Act::Cruise, now),
             Act::Rise => match high {
@@ -394,17 +493,17 @@ impl Swim {
                 }
                 if age > 230 {
                     self.start(Act::Dive, now);
-                    self.breath = now + MINUTE + rng.below(1500) as i64;
-                    self.level = pos[1] - f64::from(rng.range(9., 17.)) * size.max(0.7);
+                    self.breath = now + MINUTE + i64::from(rng.roll(0, 1500));
+                    self.level = pos[1] - rng.range(9., 17.) * size.max(0.7);
                     if !calf {
-                        show(h, e, "dive", now);
+                        animate(h, e, "dive", now);
                     }
                 }
             }
             Act::Dive if age >= 100 => self.start(Act::Cruise, now),
             Act::Aim if pos[1] <= self.level + 1. || age > 260 => {
                 self.start(Act::Leap, now);
-                show(h, e, "breach", now);
+                animate(h, e, "breach", now);
             }
             _ => {}
         }
@@ -412,7 +511,7 @@ impl Swim {
 
     /// Air and water from its blowhole.
     fn blow(&self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, size: f64) {
-        e.play_sound(h, "friendsandfoes:entity.whale.blow", if size < 1. { 1.5 } else { 3. }, if size < 1. { 1.4 } else { 1. });
+        e.play_sound(h, "deepwild:entity.whale.blow", if size < 1. { 1.5 } else { 3. }, if size < 1. { 1.4 } else { 1. });
         let Some(drops) = DROPS.get() else { return };
         let hole = beside(pos, self.yaw, [0., 2.9 * size, 2.7 * size]);
         for i in 0..30 {
@@ -426,7 +525,7 @@ impl Swim {
 
     /// Water thrown up all around it, at the height of the surface.
     fn splash(&self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, surface: f64, big: f64) {
-        e.play_sound(h, "friendsandfoes:entity.whale.splash", 1. + big as f32 * 2., 1.);
+        e.play_sound(h, "deepwild:entity.whale.splash", 1. + big as f32 * 2., 1.);
         let Some(drops) = DROPS.get() else { return };
         let middle = [pos[0], surface + 0.1, pos[2]];
         for i in 0..(30. + 60. * big) as i32 {
@@ -451,9 +550,9 @@ impl Swim {
             self.splash(h, l, e, pos, over.map_or(pos[1] + 1., |t| t.y), 1.);
             self.climb = -0.22;
             self.level = pos[1] - 9.;
-            self.breath = now + MINUTE + rng_of(e, now).below(1500) as i64;
+            self.breath = now + MINUTE + i64::from(rng_of(e, now).roll(0, 1500));
             self.start(Act::Cruise, now);
-            show(h, e, "", now);
+            animate(h, e, "", now);
             return false;
         }
         if self.act != Act::Leap {
@@ -462,7 +561,7 @@ impl Swim {
         let Some(Top { y, open: true }) = over else {
             self.climb = self.climb.min(0.1);
             self.start(Act::Cruise, now);
-            show(h, e, "", now);
+            animate(h, e, "", now);
             return false;
         };
         self.climb = (self.climb.max(0.) + 0.055).min(0.98);
@@ -487,8 +586,8 @@ impl Swim {
         self.health = health;
     }
 
-    /// What it does in one tick. `players` are those who are close enough to matter.
-    pub fn step(&mut self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, now: i64, players: &[Point]) -> Option<()> {
+    /// What it does in one tick.
+    fn swim(&mut self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, now: i64, players: &[Player]) -> Option<()> {
         let calf = LivingRef::new(e).baby(h) == Some(true);
         let size = if calf { 0.5 } else { 1. };
         let mut rng = rng_of(e, now);
@@ -518,7 +617,7 @@ impl Swim {
             self.seek(h, l, e, pos, calf);
         }
         if beat % 10 == 0 {
-            let near = players.iter().copied().min_by(|a, b| distance(*a, pos).total_cmp(&distance(*b, pos)));
+            let near = players.iter().map(|p| p.pos).min_by(|a, b| distance(*a, pos).total_cmp(&distance(*b, pos)));
             self.wish(h, e, pos, calf, near, now, &mut rng);
             let free = self.steer(h, l, pos);
             if now < self.scared || self.mate.is_none() && self.act != Act::Leap {
@@ -562,7 +661,7 @@ impl Swim {
     }
 
     /// Clips, bubbles and its song.
-    fn seem(&mut self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, calf: bool, now: i64, rng: &mut Rng) {
+    fn seem(&mut self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, calf: bool, now: i64, rng: &mut Dice) {
         let clip = match self.act {
             _ if now < self.scared => "flee",
             Act::Cruise if self.speed < 0.085 => "idle",
@@ -570,11 +669,11 @@ impl Swim {
             // Those show their clip once, at the start.
             Act::Dive | Act::Feed | Act::Leap => return self.bubbles(h, l, pos, now),
         };
-        show(h, e, clip, now);
+        animate(h, e, clip, now);
         if now >= self.song && !calf {
-            self.song = now + 500 + rng.below(1100) as i64;
+            self.song = now + 500 + i64::from(rng.roll(0, 1100));
             if self.act == Act::Cruise {
-                e.play_sound(h, "friendsandfoes:entity.whale.song", 4., rng.range(0.9, 1.1));
+                e.play_sound(h, "deepwild:entity.whale.song", 4., rng.range(0.9, 1.1) as f32);
             }
         }
     }
@@ -589,24 +688,24 @@ impl Swim {
     }
 
     /// A calf grows up. A wild whale moves on after a day when nobody is around.
-    fn leaves(&mut self, h: &mut dyn ServerHost, e: EntityRef, pos: Point, calf: bool, now: i64, players: &[Point]) -> bool {
+    fn leaves(&mut self, h: &mut dyn ServerHost, e: EntityRef, pos: Point, calf: bool, now: i64, players: &[Player]) -> bool {
         let Some(tags) = e.tags(h) else { return false };
-        if calf && now >= field::read(&tags, GROWN) {
-            field::write(h, e, GROWN, 0);
+        if calf && now >= mobs::read(&tags, GROWN) {
+            mobs::write(h, e, GROWN, 0);
             if let Some(mob) = h.mob(e) {
                 mob.set_baby(h, false);
             }
             let _ = mob_models::look(h, e, |look| look.skin = "default".into());
         }
-        let came = field::read(&tags, WILD);
-        let alone = players.iter().all(|p| distance(*p, pos) > SEEN);
+        let came = mobs::read(&tags, WILD);
+        let alone = players.iter().all(|p| distance(p.pos, pos) > SEEN);
         let named = e.custom_name(h).is_ok_and(|name| name.is_some());
         came > 0 && now - came > DAY && alone && !named && e.discard(h)
     }
 }
 
-fn rng_of(e: EntityRef, now: i64) -> Rng {
-    Rng::new(now as u64 ^ u64::from(e.id()).rotate_left(29))
+fn rng_of(e: EntityRef, now: i64) -> Dice {
+    Dice(now as u64 ^ u64::from(e.id()).rotate_left(29))
 }
 
 #[cfg(test)]
@@ -640,17 +739,13 @@ mod tests {
 
     #[test]
     fn one_calf_in_a_pod() {
-        let calf = |index| {
-            let mut data = Compound::new();
-            born(&mut data, index, 70);
-            data.get(&"IsBaby".into()).is_some()
-        };
+        let calf = |index| born(index, 70).get(&"IsBaby".into()).is_some();
         assert_eq!([0, 1, 2].map(calf), [false, true, false]);
     }
 
     #[test]
     fn its_clips_are_there() {
-        let model = crate::models::MODELS.iter().find(|m| m.id == NAME).unwrap();
+        let model = crate::models::MODELS.iter().find(|m| ID.ends_with(m.id)).unwrap();
         for clip in ["idle", "swim", "flee", "feed", "dive", "breach"] {
             assert!(model.clip(clip).is_some(), "{clip}");
         }

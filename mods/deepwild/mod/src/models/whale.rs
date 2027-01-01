@@ -1,4 +1,4 @@
-// Written by mods/friendsandfoes/design/whale.mjs.
+// Written by design/deep-freeze/whale.mjs.
 use super::*;
 pub static WHALE: Model = Model {
     id: "whale",

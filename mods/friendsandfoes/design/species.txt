@@ -5,13 +5,10 @@ seal
 frostbite
 muskox
 ptarmigan
-glow_bud
 echo_bat
 quiet_one
-springback
 narwhal
 jellyfish
-whale
 fennec
 scorpion
 capybara

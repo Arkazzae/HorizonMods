@@ -1,6 +1,6 @@
 //! The Vine Snatcher, a plant that hunts. It hangs from the moss above low passages or stands on the moss below.
 mod hunt;
-mod rig;
+pub mod rig;
 pub mod swallow;
 
 use crate::{

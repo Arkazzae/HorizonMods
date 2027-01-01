@@ -1869,5 +1869,163 @@
       }
     ],
     "subtitle": "subtitles.deepwild.entity.leviathan.whirl"
+  },
+  "entity.whale.blow": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/dolphin/blowhole1",
+        "pitch": 0.55,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/dolphin/blowhole2",
+        "pitch": 0.55,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.whale.blow"
+  },
+  "entity.whale.death": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/whale/death",
+        "pitch": 0.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.whale.death"
+  },
+  "entity.whale.hurt": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/whale/hurt1",
+        "pitch": 0.5
+      },
+      {
+        "name": "deepwild:entity/whale/hurt2",
+        "pitch": 0.5
+      },
+      {
+        "name": "deepwild:entity/whale/hurt3",
+        "pitch": 0.5
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.whale.hurt"
+  },
+  "entity.whale.song": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/whale/song1",
+        "pitch": 0.5,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "deepwild:entity/whale/song1",
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "deepwild:entity/whale/song2",
+        "pitch": 0.5,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "deepwild:entity/whale/song2",
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "deepwild:entity/whale/song3",
+        "pitch": 0.5,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "deepwild:entity/whale/song3",
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.whale.song"
+  },
+  "entity.whale.splash": {
+    "sounds": [
+      {
+        "name": "minecraft:liquid/heavy_splash",
+        "pitch": 0.7,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.whale.splash"
+  },
+  "entity.springback.ambient": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/springback/ambient1"
+      },
+      {
+        "name": "deepwild:entity/springback/ambient2"
+      },
+      {
+        "name": "deepwild:entity/springback/ambient3"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.springback.ambient"
+  },
+  "entity.springback.crawl": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/springback/crawl1"
+      },
+      {
+        "name": "deepwild:entity/springback/crawl2"
+      },
+      {
+        "name": "deepwild:entity/springback/crawl3"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.springback.crawl"
+  },
+  "entity.springback.death": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/springback/death"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.springback.death"
+  },
+  "entity.springback.hurt": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/springback/hurt1"
+      },
+      {
+        "name": "deepwild:entity/springback/hurt2"
+      },
+      {
+        "name": "deepwild:entity/springback/hurt3"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.springback.hurt"
+  },
+  "entity.springback.ignite": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/springback/ignite1"
+      },
+      {
+        "name": "deepwild:entity/springback/ignite2"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.springback.ignite"
+  },
+  "entity.springback.spit": {
+    "sounds": [
+      {
+        "name": "deepwild:entity/springback/spit1"
+      },
+      {
+        "name": "deepwild:entity/springback/spit2"
+      }
+    ],
+    "subtitle": "subtitles.deepwild.entity.springback.spit"
   }
 }

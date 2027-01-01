@@ -458,5 +458,22 @@
   "subtitles.deepwild.entity.leviathan.crash": "Lewiatan uderza w skałę",
   "subtitles.deepwild.entity.leviathan.breathe": "Coś wielkiego oddycha",
   "subtitles.deepwild.entity.leviathan.whirl": "Woda wiruje",
-  "entity.deepwild.leviathan_back": "Lewiatan"
+  "entity.deepwild.leviathan_back": "Lewiatan",
+  "entity.deepwild.glow_bud": "Świetlisty pąk",
+  "item.deepwild.glow_bud_spawn_egg": "Jajo przywołujące: Świetlisty pąk",
+  "entity.deepwild.whale": "Wieloryb",
+  "item.deepwild.whale_spawn_egg": "Jajo przywołujące: Wieloryb",
+  "subtitles.deepwild.entity.whale.blow": "Wieloryb zaczerpuje powietrza",
+  "subtitles.deepwild.entity.whale.death": "Wieloryb ginie",
+  "subtitles.deepwild.entity.whale.hurt": "Wieloryb obrywa",
+  "subtitles.deepwild.entity.whale.song": "Wieloryb śpiewa",
+  "subtitles.deepwild.entity.whale.splash": "Wieloryb uderza o wodę",
+  "subtitles.deepwild.entity.springback.ambient": "Źródlarka oblizuje oko",
+  "subtitles.deepwild.entity.springback.crawl": "Źródlarka chodzi",
+  "subtitles.deepwild.entity.springback.death": "Źródlarka umiera",
+  "subtitles.deepwild.entity.springback.hurt": "Źródlarka obrywa",
+  "subtitles.deepwild.entity.springback.ignite": "Źródlarka kipi",
+  "subtitles.deepwild.entity.springback.spit": "Źródlarka pluje wrzątkiem",
+  "entity.deepwild.springback": "Źródlarka",
+  "item.deepwild.springback_spawn_egg": "Jajo przywołujące: Źródlarka"
 }

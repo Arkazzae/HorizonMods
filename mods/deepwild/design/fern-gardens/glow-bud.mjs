@@ -1,13 +1,14 @@
-// The Glow Bud: its model, textures and clips.
+// The Glow Bud: its model, textures, clips, loot and spawn egg.
 // Few big boxes, flat cards for the leaves, and colours of the lush caves: moss, spore blossom, glow berries.
 // Shut, its head is a pointed flower bud on a stalk. The neck, the head and the vines are laid along curves by
-// mod/src/stalk.rs. Clips only move what hangs on the head: petals, pearl and lure.
+// mod/src/bud/stalk.rs. Clips only move what hangs on the head: petals, pearl and lure.
 //
-//   node mods/friendsandfoes/design/glow_bud.mjs
-import { THIN, Rig, clamp, clip, fromRows, hash, ink, patch, ramps, save } from '../../../shared/mobs/rig.mjs';
+//   node mods/deepwild/design/fern-gardens/glow-bud.mjs
+import { THIN, Rig, clamp, clip, fromRows, hash, ink, patch, put, ramps, save } from '../../../../shared/mobs/rig.mjs';
+import { spawnEgg } from '../eggs.mjs';
 
-const mod = new URL('../mod/', import.meta.url);
-const assets = new URL('assets/friendsandfoes/', mod);
+const mod = new URL('../../mod/', import.meta.url);
+const assets = new URL('assets/deepwild/', mod);
 /** Light levels of the pearl and of the berries. */
 const FAINT = 9;
 const BRIGHT = 15;
@@ -276,4 +277,24 @@ const rig = plant();
 const clips = Object.fromEntries(
   Object.entries(CLIPS).map(([name, [loop, frames]]) => [name, clip(rig, loop, between(frames).map(([t, p]) => [t, posed(p)]))]),
 );
-save({ id: 'glow_bud', rig, skins, clips, assets, code: new URL('src/models/', mod), source: 'design/glow_bud.mjs' });
+save({ id: 'glow_bud', rig, skins, clips, assets, code: new URL('src/models/', mod), source: 'design/fern-gardens/glow-bud.mjs' });
+spawnEgg('glow_bud', ['#0f180a', '#233817', '#2d481d', '#f5b041']);
+
+/* ---------------------------------------------------------------- loot */
+
+const some = (name, min, max, more) => ({
+  type: 'minecraft:item',
+  name: 'minecraft:' + name,
+  modifier: [{ type: 'minecraft:set_count', count: { type: 'minecraft:uniform', min, max } }],
+  ...more,
+});
+const one = (name, weight) => ({ type: 'minecraft:item', name: 'minecraft:' + name, weight });
+const table = (path, type, ...pools) =>
+  put(new URL('data/deepwild/', mod), `loot_table/${path}.json`, JSON.stringify({ type: 'minecraft:' + type, pools: pools.map((entries) => ({ rolls: 1, entries })) }, null, 2) + '\n');
+// What is left of one that was hurt, what the first hand gets and what every later one gets.
+table('entities/glow_bud', 'entity', [some('glow_berries', 0, 2)]);
+table('gameplay/glow_bud', 'chest', [some('glow_berries', 2, 4)], [
+  some('amethyst_shard', 3, 6, { weight: 28 }), some('emerald', 2, 4, { weight: 26 }), some('gold_ingot', 2, 3, { weight: 20 }),
+  some('diamond', 1, 2, { weight: 14 }), one('echo_shard', 5), one('golden_apple', 7),
+], [one('spore_blossom', 1), { type: 'minecraft:empty', weight: 3 }]);
+table('gameplay/glow_bud_regrown', 'chest', [some('glow_berries', 2, 5)]);

@@ -458,5 +458,22 @@
   "subtitles.deepwild.entity.leviathan.crash": "Leviathan hits rock",
   "subtitles.deepwild.entity.leviathan.breathe": "Something big breathes",
   "subtitles.deepwild.entity.leviathan.whirl": "Water whirls",
-  "entity.deepwild.leviathan_back": "Leviathan"
+  "entity.deepwild.leviathan_back": "Leviathan",
+  "entity.deepwild.glow_bud": "Glow Bud",
+  "item.deepwild.glow_bud_spawn_egg": "Glow Bud Spawn Egg",
+  "entity.deepwild.whale": "Whale",
+  "item.deepwild.whale_spawn_egg": "Whale Spawn Egg",
+  "subtitles.deepwild.entity.whale.blow": "Whale comes up for air",
+  "subtitles.deepwild.entity.whale.death": "Whale dies",
+  "subtitles.deepwild.entity.whale.hurt": "Whale hurts",
+  "subtitles.deepwild.entity.whale.song": "Whale sings",
+  "subtitles.deepwild.entity.whale.splash": "Whale hits the water",
+  "subtitles.deepwild.entity.springback.ambient": "Springback licks its eye",
+  "subtitles.deepwild.entity.springback.crawl": "Springback walks",
+  "subtitles.deepwild.entity.springback.death": "Springback dies",
+  "subtitles.deepwild.entity.springback.hurt": "Springback hurts",
+  "subtitles.deepwild.entity.springback.ignite": "Springback boils over",
+  "subtitles.deepwild.entity.springback.spit": "Springback spits boiling water",
+  "entity.deepwild.springback": "Springback",
+  "item.deepwild.springback_spawn_egg": "Springback Spawn Egg"
 }

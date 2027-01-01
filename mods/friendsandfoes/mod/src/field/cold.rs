@@ -165,41 +165,6 @@ pub fn dispense(h: World, e: &DispenserActsEvent<'_>) -> Option<Dispensed> {
     }
     Some((e.stack.clone().shrink(1), 1000))
 }
-fn furnace(h: World, l: LevelRef, p: Pos, face: Pos) {
-    if id(h, l, p) != "minecraft:furnace" {
-        return;
-    }
-    let side = match face {
-        [1, 0, 0] => "east",
-        [-1, 0, 0] => "west",
-        [0, 0, 1] => "south",
-        [0, 0, -1] => "north",
-        _ => return,
-    };
-    if l.block_property(h, p, "facing").as_deref() != Some(side) {
-        return;
-    }
-    if let Some(be) = h.block_entity(l, p)
-        && let Some(data) = be.data(h)
-    {
-        let key = if data.contains_key(&"BurnTime".into()) {
-            "BurnTime"
-        } else {
-            "lit_time_remaining"
-        };
-        if !matches!(data.get(&key.into()),Some(Tag::Short(n)) if *n>0)
-            && !matches!(data.get(&key.into()),Some(Tag::Int(n)) if *n>0)
-        {
-            let _ = be.merge_data(
-                h,
-                Compound::from([
-                    (key.into(), Tag::Short(200)),
-                    ("lit_total_time".into(), Tag::Short(200)),
-                ]),
-            );
-        }
-    }
-}
 pub fn impact(h: World, event: &ProjectileImpactEvent<'_>, kind: Option<Kind>) -> Option<()> {
     if event.kind != "minecraft:snowball" {
         return None;
@@ -252,7 +217,6 @@ pub fn impact(h: World, event: &ProjectileImpactEvent<'_>, kind: Option<Kind>) -
                 change(h, l, p, "minecraft:snow[layers=1]");
             }
         }
-        "springback" => furnace(h, l, at, event.face),
         _ => {}
     }
     None

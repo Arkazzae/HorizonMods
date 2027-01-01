@@ -11,8 +11,8 @@
   },
   "sounds": {
     "ambient": "none",
-    "hurt": "friendsandfoes:entity.whale.hurt",
-    "death": "friendsandfoes:entity.whale.death",
+    "hurt": "deepwild:entity.whale.hurt",
+    "death": "deepwild:entity.whale.death",
     "step": "none",
     "volume": 2.5
   },

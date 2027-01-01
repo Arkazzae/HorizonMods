@@ -1,6 +1,3 @@
-pub mod bud;
-pub mod springback;
-pub mod whale;
 use crate::{achievements::earn, mob_models, rng::Rng, spawn, species::Kind};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
@@ -14,10 +11,6 @@ struct Brain {
     next_hit: i64,
     next_move: i64,
     rest_until: i64,
-    mood: springback::Mood,
-    /// Where a plant took root.
-    roots: Option<Point>,
-    swim: whale::Swim,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Hit {
@@ -61,7 +54,6 @@ pub fn leave(id: u32) {
     SHOTS.lock().unwrap().remove(&id);
 }
 pub fn reset() {
-    whale::reset();
     MOBS.lock().unwrap().clear();
     SHOTS.lock().unwrap().clear();
 }
@@ -110,10 +102,6 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
         "scorpion" if !crate::field::stinger(h, attacker) => None,
         "jellyfish" | "scorpion" => Some("minecraft:poison"),
         "quiet_one" => Some("minecraft:darkness"),
-        "springback" => {
-            victim.set_remaining_fire_ticks(h, 50);
-            None
-        }
         _ => None,
     };
     if let Some(key) = effect.and_then(|id| h.effect_key(id)) {
@@ -147,14 +135,7 @@ fn throw(h: &mut dyn ServerHost, e: EntityRef, k: Kind, from: Point, to: Point) 
     let pitch = -(delta[1] + 0.013 * range * range).atan2(range).to_degrees();
     e.set_rotation(h, yaw as f32, pitch as f32);
     let id = Identifier::parse("minecraft:snowball").ok()?;
-    let ammo = stack(
-        h,
-        if k.name() == "springback" {
-            "minecraft:magma_cream"
-        } else {
-            "minecraft:snowball"
-        },
-    )?;
+    let ammo = stack(h, "minecraft:snowball")?;
     let p = h.spawn_projectile_from_rotation(LivingRef::new(e), &id, &ammo, 0., 1.15, 0.6)?;
     SHOTS.lock().unwrap().insert(p.entity().id(), (k, e.id()));
     e.play_sound(h, "minecraft:entity.snowball.throw", 0.7, 1.);
@@ -284,20 +265,6 @@ pub fn feed(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Option<I
     }
     Some(InteractionResult::Consume)
 }
-/// A hand on a Glow Bud.
-pub fn touch(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Option<InteractionResult> {
-    if Kind::from(event.kind)?.name() != "glow_bud" {
-        return None;
-    }
-    let p = h.players().acting_player()?;
-    let e = h.entity(event.entity as u32)?;
-    if p.is_spectator(h)? || !e.is_alive(h)? || distance(e.position(h)?, p.entity().position(h)?) > 5. {
-        return None;
-    }
-    let now = e.level(h)?.game_time(h)?;
-    bud::open(h, e, now)?;
-    Some(InteractionResult::Consume)
-}
 /// Cave spiders sometimes leave a plate for the boots that climb walls.
 fn plate(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Option<()> {
     let e = h.entity(event.entity)?;
@@ -340,24 +307,12 @@ pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
         );
         return;
     }
-    if k.name() == "glow_bud" {
-        if let Some(e) = h.entity(event.entity)
-            && let (Some(level), Some(pos)) = (e.level(h), e.position(h))
-            && let Ok(Some(loot)) =
-                level.roll_loot(h, "friendsandfoes:entities/glow_bud", pos, None, None)
-        {
-            let drop = |stack| ItemDrop::new(stack, pos, [0., 0.15, 0.], 10);
-            event.drops.extend(loot.into_iter().map(drop));
-        }
-        return;
-    }
     let loot = match k.name() {
         "biting_present" => "minecraft:emerald",
         "ptarmigan" | "feathered_raptor" => "minecraft:feather",
         "muskox" => "minecraft:leather",
         "wicked_snowman" | "frostbite" => "minecraft:snowball",
         "scorpion" => "minecraft:spider_eye",
-        "springback" => "minecraft:magma_cream",
         "echo_bat" => "minecraft:phantom_membrane",
         "quiet_one" => "minecraft:sculk",
         "jellyfish" => "minecraft:slime_ball",
@@ -393,29 +348,15 @@ impl Brain {
         now: i64,
         players: &[Player],
     ) -> Option<()> {
-        let mut pos = e.position(h)?;
+        let pos = e.position(h)?;
         let mob = h.mob(e)?;
         let name = k.name();
-        if let Some(roots) = self.roots.filter(|roots| *roots != pos) {
-            // Whoever bumps into a plant shifts it a little. A command takes it further, and there it stays.
-            if distance(roots, pos) < 1. {
-                e.teleport_to(h, roots, None);
-                pos = roots;
-            } else {
-                self.roots = Some(pos);
-            }
-        }
         let mut rng = Rng::new(now as u64 ^ (e.id() as u64).rotate_left(29));
         let loaded = !self.ready;
         if loaded {
             mob.set_no_ai(h, true);
             mob.set_navigation_ticks(h, true);
-            let rooted = name == "glow_bud";
-            e.set_no_gravity(h, k.flies() || k.swims() || rooted);
-            if rooted {
-                self.roots = Some(pos);
-                e.set_velocity(h, [0.; 3]);
-            }
+            e.set_no_gravity(h, k.flies() || k.swims());
             let uuid = e.uuid(h).unwrap_or_default();
             let variants = crate::models::MODELS.iter().find(|m| m.id == name)?.skins;
             let dimension = l.dimension().id(h).map(|id| id.to_string());
@@ -436,10 +377,7 @@ impl Brain {
                         .unwrap_or(variants[0])
                 }
                 (Some("minecraft:the_end"), "quiet_one") => "silver",
-                (Some("minecraft:the_nether"), springback::NAME) => "dusk",
-                (_, springback::NAME) => springback::skin(h, l, pos, uuid),
                 (Some("minecraft:the_nether"), "scorpion") => "walnut",
-                (_, whale::NAME) => variants[0],
                 _ => {
                     variants[match uuid % 6 {
                         0 => 1,
@@ -448,10 +386,7 @@ impl Brain {
                     }]
                 }
             };
-            let mut sprout = false;
             let _ = mob_models::look(h, e, |look| {
-                sprout = rooted && !look.rooted;
-                look.rooted = rooted;
                 look.skin = skin.into();
                 look.clip.clear();
             });
@@ -473,13 +408,6 @@ impl Brain {
                     1.,
                 );
             }
-            if name == whale::NAME {
-                self.swim.wake(h, e, pos, now, &mut rng);
-            }
-            if sprout {
-                self.rest_until = now + 65;
-                animate(h, e, "grow", now);
-            }
             if name == "thieving_monkey" {
                 self.next_hit = e
                     .tags(h)
@@ -495,10 +423,6 @@ impl Brain {
             self.strike = None;
             return Some(());
         }
-        if name == whale::NAME {
-            let all: Vec<_> = players.iter().map(|p| p.pos).collect();
-            return self.swim.step(h, l, e, pos, now, &all);
-        }
         let wet = e.is_in_water(h) == Some(true);
         if k.swims() {
             e.set_no_gravity(h, wet);
@@ -508,12 +432,6 @@ impl Brain {
                 }
                 return Some(());
             }
-        }
-        if name == springback::NAME {
-            springback::tend(h, l, e, &mut self.mood, pos, wet, now);
-        }
-        if name == "glow_bud" {
-            return if now >= self.rest_until { bud::step(h, e, now) } else { Some(()) };
         }
 
         if let Some(strike) = self.strike {
@@ -543,7 +461,7 @@ impl Brain {
             self.acting_until = 0;
             animate(h, e, "", now);
         }
-        let hostile = (!k.peaceful || name == "jellyfish") && !self.mood.calm(now);
+        let hostile = !k.peaceful || name == "jellyfish";
         let nearest = players
             .iter()
             .filter(|p| {
@@ -635,7 +553,7 @@ impl Brain {
                     }
                     return Some(());
                 }
-                let ranged = matches!(name, "frostbite" | "wicked_snowman" | "springback");
+                let ranged = matches!(name, "frostbite" | "wicked_snowman");
                 if ranged && r < 14. {
                     mob.stop(h);
                     mob.look_at(h, p.pos);
@@ -715,29 +633,8 @@ impl Brain {
                 "fennec" => "dig",
                 "seal" => "rest",
                 "wicked_snowman" | "scorpion" => "hide",
-                springback::NAME if !wet => springback::pastime(h, l, self.mood.home, pos),
                 _ => "",
             };
-            let lizard = name == springback::NAME;
-            // It takes its time, in the sun and in the water.
-            if lizard && rng.chance(0.6) {
-                mob.stop(h);
-                animate(h, e, idle, now);
-                self.rest_until = now + 240;
-                self.next_move = now + 240;
-                return Some(());
-            }
-            if lizard
-                && !wet
-                && self.mood.home
-                && rng.chance(0.6)
-                && let Some(to) = springback::pool(h, l, pos, &mut rng)
-            {
-                mob.move_to(h, to, 0.64);
-                self.rest_until = 0;
-                self.next_move = now + 120;
-                return Some(());
-            }
             if !idle.is_empty() && rng.chance(0.33) {
                 mob.stop(h);
                 animate(h, e, idle, now);
@@ -763,15 +660,13 @@ impl Brain {
 pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     let Some(now) = l.game_time(h) else { return };
     spawn::tick(h, l, now);
-    whale::tick(h, l);
     // No lock spans a call into the host. A hit can cause a synchronous removal.
     let jobs: Vec<_> = MOBS
         .lock()
         .unwrap()
         .iter()
-        .filter(|(id, (k, b))| {
+        .filter(|(id, (_, b))| {
             !b.ready
-                || k.name() == whale::NAME
                 || b.strike.is_some_and(|s| s.due == now)
                 || (now + i64::from(**id)) % 5 == 0
         })
@@ -905,10 +800,7 @@ mod tests {
             assert_eq!(s.target, 7);
             assert_eq!(s.due - 100, (b.acting_until - 100) / 2);
             assert!((6..=15).contains(&(s.due - 100)), "{}", k.id);
-            if matches!(
-                k.name(),
-                "frostbite" | "springback" | "wicked_snowman"
-            ) {
+            if matches!(k.name(), "frostbite" | "wicked_snowman") {
                 assert!((12..=20).contains(&contact(k, "throw")));
             }
         }

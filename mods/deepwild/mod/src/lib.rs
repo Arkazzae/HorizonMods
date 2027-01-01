@@ -1,6 +1,7 @@
 //! Deepwild for Horizon 26.4.1.
 mod achievements;
 mod block_timers;
+mod bud;
 mod capling;
 mod cave;
 mod claims;
@@ -13,6 +14,7 @@ mod gravity;
 mod grey;
 mod ground;
 mod halls;
+mod haunts;
 mod lurker;
 mod meals;
 mod mob_models;
@@ -33,11 +35,13 @@ mod springs;
 mod storm;
 mod wardrobe;
 mod warrens;
+mod whale;
 const MOD_ID: &str = ID;
 const ID: &str = "deepwild";
 mod freeze;
 
 use mod_api::*;
+use springs::springback;
 
 type Pos = [i32; 3];
 const ICE: &str = "deepwild:echo_ice";
@@ -66,6 +70,7 @@ impl Hooks for Deepwild {
         ocean::register(r);
         storm::register(r);
         warrens::register(r);
+        whale::register(r);
         grey::register(r);
         for name in flora::ALL {
             let key = r.block_key(name);
@@ -85,7 +90,7 @@ impl Hooks for Deepwild {
         r.register_feature_type("deep_freeze", vec![], freeze);
     }
     fn finalize_spawn(&self, _: &dyn Host, e: &mut FinalizeSpawnEvent<'_>) -> Flow {
-        if [lurker::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID, scolopendra::ID].contains(&&*e.kind)
+        if [lurker::ID, whale::ID, bud::ID, springback::ID, snatcher::ID, snail::ID, capling::ID, pill_bug::ID, sloth::ID, scolopendra::ID].contains(&&*e.kind)
             || warrens::bug(&e.kind)
             || storm::is_own(&e.kind)
             || gravity::fauna::is_own(&e.kind)
@@ -101,6 +106,9 @@ impl Hooks for Deepwild {
         gravity::fauna::join(e.entity, e.kind);
         ocean::fauna::join(e.entity, e.kind);
         lurker::join(e.entity, e.kind);
+        whale::join(e.entity, e.kind);
+        bud::join(e.entity, e.kind);
+        springback::join(e.entity, e.kind);
         snatcher::join(e.entity, e.kind);
         snail::join(e.entity, e.kind);
         capling::join(e.entity, e.kind);
@@ -114,6 +122,9 @@ impl Hooks for Deepwild {
         gravity::fauna::leave(e.entity);
         ocean::fauna::leave(e.entity);
         lurker::leave(e.entity);
+        whale::leave(e.entity);
+        bud::leave(e.entity);
+        springback::leave(e.entity);
         snatcher::leave(e.entity);
         snail::leave(e.entity);
         capling::leave(e.entity);
@@ -127,19 +138,24 @@ impl Hooks for Deepwild {
         storm::strike(h, e);
         Flow::Continue
     }
-    /// The game tells of impacts only when a bottle of lightning flies or somebody may hit an icicle lurker.
+    /// The game tells of impacts only when a bottle of lightning or boiling water flies, or somebody may hit an
+    /// icicle lurker.
     fn hears_projectile_impacts(&self, _: &dyn Host, e: &mut HearsProjectileImpactsEvent) {
-        e.hears |= storm::is_throwing() || lurker::is_around();
+        e.hears |= storm::is_throwing() || springback::is_spitting() || lurker::is_around();
     }
     fn projectile_impact(&self, h: &mut dyn ServerHost, e: &mut ProjectileImpactEvent<'_>) -> Flow {
         lurker::impact(h, e);
         storm::land(h, e);
+        springback::impact(h, e);
         Flow::Continue
     }
     fn living_drops(&self, h: &mut dyn ServerHost, e: &mut LivingDropsEvent<'_>) -> Flow {
         gravity::fauna::drops(h, e);
         ocean::fauna::drops(h, e);
         lurker::drops(h, e);
+        whale::drops(e);
+        bud::drops(h, e);
+        springback::drops(h, e);
         snatcher::drops(h, e);
         snail::drops(h, e);
         capling::drops(h, e);
@@ -167,8 +183,13 @@ impl Hooks for Deepwild {
         side: HostSide<'_>,
         e: &mut EntityInteractEvent<'_>,
     ) -> Option<InteractionResult> {
-        let HostSide::Server(h) = side else { return None };
+        let h = match side {
+            HostSide::Server(h) => h,
+            HostSide::Client(h) => return springback::takes(h, e).then_some(InteractionResult::Success),
+        };
         snatcher::interact(h, e)
+            .or_else(|| bud::interact(h, e))
+            .or_else(|| springback::interact(h, e))
             .or_else(|| snail::interact(h, e))
             .or_else(|| pill_bug::interact(h, e))
             .or_else(|| warrens::interact(h, e))
@@ -333,6 +354,9 @@ impl Hooks for Deepwild {
             ocean::tick(h, e.level);
             storm::tick(h, e.level);
             lurker::tick(h, e.level);
+            whale::tick(h, e.level);
+            bud::tick(h, e.level);
+            springback::tick(h, e.level);
             snatcher::tick(h, e.level);
             snail::tick(h, e.level);
             capling::tick(h, e.level);
@@ -451,6 +475,9 @@ impl Hooks for Deepwild {
         storm::clear();
         springs::clear();
         lurker::clear();
+        whale::clear();
+        bud::clear();
+        springback::clear();
         snatcher::clear();
         snail::clear();
         capling::clear();

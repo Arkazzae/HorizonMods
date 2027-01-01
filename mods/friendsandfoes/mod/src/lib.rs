@@ -13,7 +13,6 @@ mod raw_fish;
 mod rng;
 pub mod server_activity;
 mod spawn;
-mod stalk;
 mod species;
 mod theft;
 mod wildlife;
@@ -29,7 +28,6 @@ impl Hooks for FriendsAndFoes {
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, MOD_ID);
         family::register(r);
-        wildlife::whale::register(r);
     }
     fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
         family::input(host, e);
@@ -126,16 +124,10 @@ impl Hooks for FriendsAndFoes {
         host: HostSide<'_>,
         e: &mut EntityInteractEvent<'_>,
     ) -> Option<InteractionResult> {
-        match host {
-            HostSide::Server(h) => family::interact(h, e)
-                .or_else(|| field::interact(h, e))
-                .or_else(|| wildlife::feed(h, e))
-                .or_else(|| wildlife::touch(h, e)),
-            // Otherwise the game goes on to use the bottle on the water behind the lizard.
-            HostSide::Client(h) => {
-                wildlife::springback::takes(h, e).then_some(InteractionResult::Success)
-            }
-        }
+        let HostSide::Server(h) = host else { return None };
+        family::interact(h, e)
+            .or_else(|| field::interact(h, e))
+            .or_else(|| wildlife::feed(h, e))
     }
     fn standalone_models(&self, _: &RegistrationContext, e: &mut StandaloneModelsEvent<'_>) {
         e.models.push(boots::MODEL.to_owned());
@@ -144,7 +136,6 @@ impl Hooks for FriendsAndFoes {
         boots::draw(host, e);
     }
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
-        stalk::setup();
         companions::setup(host, MOD_ID);
         boots::load(host);
         mob_models::load_clips(host)

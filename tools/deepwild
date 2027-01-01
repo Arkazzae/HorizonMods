@@ -10,15 +10,16 @@ case ${1:-pack} in
   pack|test) ;;
   *) echo "usage: tools/deepwild [test|pack]" >&2; exit 2 ;;
 esac
-for part in ice plants lurker; do
+for part in ice plants lurker whale; do
   node "mods/deepwild/design/deep-freeze/$part.mjs"
 done
-for part in trees plants tree-fern harvest snail snatcher; do
+for part in trees plants tree-fern harvest snail snatcher glow-bud; do
   node "mods/deepwild/design/fern-gardens/$part.mjs"
 done
 for mob in capling pillbug; do
   node "mods/deepwild/design/mushroom-halls/$mob.mjs"
 done
+node mods/deepwild/design/hot-springs/springback.mjs
 node mods/deepwild/design/crystal-caves/sloth.mjs
 node mods/deepwild/design/crystal-caves/geodes/scolopendra.mjs
 for mob in frizzle hermit sandman; do

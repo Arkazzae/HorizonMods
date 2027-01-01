@@ -6,6 +6,7 @@ mod geyser;
 mod layout;
 mod plants;
 mod plan;
+pub mod springback;
 mod steam;
 
 use crate::{

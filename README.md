@@ -84,7 +84,7 @@ Kitchen stations, crops, a food journal, appetite and extra hearts for a varied 
 </td>
 <td width="50%" valign="top">
 <a href="mods/friendsandfoes"><img src="docs/banners/friendsandfoes.png" alt="Friends &amp; Foes"></a><br>
-18 creatures across three dimensions, breeding and animal equipment<br>
+16 creatures across three dimensions, breeding and animal equipment<br>
 <code>tools/friendsandfoes pack</code>
 </td>
 </tr>
