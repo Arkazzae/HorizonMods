@@ -673,8 +673,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
                     reflected = mix(reflected, seen.color, sure);
                     sure = 0.0;
                 }
-                // The waves move the surface up and down, the rays only know it at rest.
-                let above = here + vec3<f32>(0.0, 0.03 + 0.3 * open * saturate(wave_height), 0.0);
+                // The waves move the surface up and down, the rays only know it at rest. From a trough of Hydroflow's sea
+                // they would hit that flat sea from below.
+                let sunk = p.y - world(here).y;
+                let above = here + vec3<f32>(0.0, max(0.03 + 0.3 * open * saturate(wave_height), sunk + 0.03), 0.0);
                 let beyond = ray_mirror(above, way, screen, share * (1.0 - sure));
                 reflected = mix(reflected, beyond.color, beyond.share * near_enough);
             }
