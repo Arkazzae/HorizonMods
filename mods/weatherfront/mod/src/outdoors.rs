@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 const PUSH: f64 = 0.0085;
 const SIDE_ROOM: f64 = 13.;
 const SAND: [u32; 2] = [0xd9_c793, 0xb8_6430];
+const LIT_SAND: [u32; 2] = [0x9a_6a33, 0x84_3d1b];
 const LEAVES: [[f32; 4]; 3] = [[0.25, 0.55, 0.14, 1.], [0.34, 0.63, 0.19, 1.], [0.19, 0.44, 0.12, 1.]];
 /// Ticks in which a sound follows the weather.
 const GLIDE: u32 = 12;
@@ -130,28 +131,35 @@ impl Outdoors {
             let ticks = 12. + 10. * self.unit();
             let way = ticks * (0.75 + 0.5 * self.unit()) * (0.6 + 0.4 * f64::from(wind));
             let end = [start[0] + x * way, start[1] + self.within(0.7), start[2] + z * way];
-            let tint = self.tint();
+            let tint = self.tint(host);
             host.add_particle(&ParticleOptions::trail(keys.trail, end, tint, ticks as i32), start, [0.; 3]);
         }
     }
 
-    fn tint(&mut self) -> u32 {
-        let red = self.unit() < f64::from(self.red);
+    fn tint(&mut self, host: &dyn ClientHost) -> u32 {
+        // Skyreach lights grains by itself. In the plain colour they look like snow there.
+        let colors = if host.shader_pack_active() { LIT_SAND } else { SAND };
+        let color = colors[usize::from(self.unit() < f64::from(self.red))];
         let shade = 0.82 + 0.3 * self.unit();
-        let part = |shift: u32| (f64::from(SAND[usize::from(red)] >> shift & 255) * shade).min(255.) as u32;
+        let part = |shift: u32| (f64::from(color >> shift & 255) * shade).min(255.) as u32;
         part(16) << 16 | part(8) << 8 | part(0)
     }
 
     fn leaves(&mut self, host: &mut dyn ClientHost, eye: [f64; 3], warm: Warm) {
         let Some(keys) = KEYS.get() else { return };
         let wind = warm.blows();
-        let count = f64::from(wind * 2.2) + self.unit();
+        let count = f64::from(wind * 1.1) + self.unit();
         for _ in 0..count as usize {
-            let at = [eye[0] + self.within(14.), eye[1] + 1. + 7. * self.unit(), eye[2] + self.within(14.)];
-            if top(host, [at[0].floor() as i32, at[2].floor() as i32]).is_none_or(|t| f64::from(t) > at[1]) {
+            // Not right before the eye, and never high over the crowns that they come from.
+            let (turn, away) = (self.unit() * TAU, 5. + 11. * self.unit());
+            let at = [eye[0] + turn.cos() * away, eye[1] + 1. + 7. * self.unit(), eye[2] + turn.sin() * away];
+            let crowns = top(host, [at[0].floor() as i32, at[2].floor() as i32]).map(f64::from);
+            if crowns.is_none_or(|t| !(t..t + 9.).contains(&at[1])) {
                 continue;
             }
-            let color = LEAVES[(self.unit() * 3.) as usize % 3];
+            // Under the clouds of Skyreach the plain colours turn black.
+            let lit = if host.shader_pack_active() { 1.7 } else { 1. };
+            let color = LEAVES[(self.unit() * 3.) as usize % 3].map(|v| (v * lit).min(1.));
             let way = warm.wind.map(|v| f64::from(v) * (0.35 + 0.25 * self.unit()));
             host.add_particle(&ParticleOptions::colored(keys.leaves, color), at, [way[0], -0.05 + self.within(0.06), way[1]]);
         }
@@ -187,7 +195,7 @@ impl Outdoors {
                 let on = |turn: f64, wide: f64, height: f64| {
                     [foot[0] + turn.cos() * wide, foot[1] + height, foot[2] + turn.sin() * wide]
                 };
-                let tint = self.tint();
+                let tint = self.tint(host);
                 let end = on(turn + step, wide * 1.08, height + 1.1);
                 host.add_particle(&ParticleOptions::trail(keys.trail, end, tint, 6), on(turn, wide, height + 0.1), [0.; 3]);
             }

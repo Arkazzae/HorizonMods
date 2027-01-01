@@ -1,6 +1,6 @@
 # ![Weatherfront](../../docs/banners/weatherfront.png)
 
-Weatherfront adds local weather, snow accumulation and cold exposure to
+Weatherfront adds local weather, snow accumulation, cold and heat to
 the Overworld. Install the same build on the **host and every player**.
 A single install covers singleplayer. Joining a server without Weatherfront
 requires turning it off in the launcher. [Skyreach](../skyreach) is optional.
@@ -37,6 +37,61 @@ difficulty, creative mode and spectators are exempt from these hits.
 Vanilla hazards such as powder snow still work as usual. Exposure pauses
 outside the Overworld, persists across reconnects and resets on death.
 
+## Keeping cool
+
+In deserts, badlands, savannas, jungles, mangrove swamps and warm oceans the
+same gauge has a second side. Once the warmth is full and the sun still
+burns, red climbs over it and the icon changes to a sun. The gauge counts as
+overheated from three quarters on. You then get hungry faster. At full heat
+you lose one heart every four seconds, and ordinary heat stops at three
+hearts. **A heat wave can kill you outdoors.**
+
+Shade helps most in dry air. Under a tree in the jungle it is almost as hot as
+beside it. Water cools you at once, and wet clothes go on cooling while they
+dry. Damp air keeps them wet longer and makes sweat useless. Warm clothes from
+[Wardrobe](../wardrobe) make the heat worse.
+
+Milk, a water bottle and a slice of melon cool you. From
+[Food & Festivities](../foodandfestivities) so do snatcher juice, dried fruit
+compote, mint drops, ice pancakes and a flask that has gone cold.
+
+## Weather of warm lands
+
+The host plans this weather for every player and follows the calendar of the
+world, so all players in one place see the same.
+
+- **Wall of sand.** It stands on the horizon about a minute before it arrives.
+  Inside it you see less than 40 blocks, the wind pushes you and the sun is
+  gone. A roof keeps all of it out. A thunderstorm of the game brings one to
+  dry lands too.
+- **Heat wave.** On about every fourth day the desert is far hotter from
+  morning to evening. With Skyreach the air shimmers and pools of water that
+  are not there lie on the distant sand.
+- **Dust devils.** Small whirls wander over sand around noon. They pick up
+  dropped items and toss whoever walks into them.
+- **Freezing nights.** Between dusk and dawn the desert is as cold as a snowy
+  biome, a little more gently.
+- **Downpour.** Clouds tower over the jungle around noon, then a wall of rain
+  comes, pours for about two minutes and stops at once.
+- **Steam.** While the sun dries the ground after a downpour, the air is so
+  damp that clothes hardly dry.
+- **Morning fog.** It lies between the trunks until two hours after sunrise,
+  and the crowns stand out of it.
+- **Cyclone.** Rare and long. The wind turns around a calm eye where the sky
+  opens, then the other side arrives.
+
+Savannas get a weaker version of the weather of deserts.
+
+An operator can call each of them for the land they stand in:
+
+```mcfunction
+/weatherfront sandstorm
+/weatherfront heatwave
+/weatherfront downpour
+/weatherfront cyclone
+/weatherfront clear
+```
+
 ## Settings
 
 Open **Options → Mods → Weatherfront → Config** or close the game and edit
@@ -49,6 +104,7 @@ warmth = true
 gauge = 0
 physical_snow = true
 cold_damage = true
+heat_damage = true
 ```
 
 - **Local weather effects** adds morning mist, snow squalls and dust in dry
@@ -72,15 +128,18 @@ cold_damage = true
 - **Host: physical snow** places vanilla snow layers on exposed ground.
   You can dig them up. Switching this off starts a gradual thaw.
 - **Host: cold damage** enables frost on the screen and freezing damage.
+- **Host: heat damage** lets full heat take health. The gauge works without it.
 
-The last two options apply to worlds you host, including LAN. A dedicated
+The last three options apply to worlds you host, including LAN. A dedicated
 server reads `config/weatherfront/server.toml` at startup of the Overworld.
-It creates the file if missing. If either entry is missing or invalid, both
-rules stay off until you fix the file and restart.
+It creates the file if missing. If `physical_snow` or `cold_damage` is missing
+or invalid, all rules stay off until you fix the file and restart. A file from
+an older version has no `heat_damage`. Heat damage is then on.
 
 ```toml
 physical_snow = true
 cold_damage = true
+heat_damage = true
 ```
 
 ## Where snow settles
