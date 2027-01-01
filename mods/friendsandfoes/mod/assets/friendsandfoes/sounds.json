@@ -665,6 +665,92 @@
     ],
     "subtitle": "subtitles.friendsandfoes.entity.narwhal.song"
   },
+  "entity.whale.blow": {
+    "sounds": [
+      {
+        "name": "minecraft:mob/dolphin/blowhole1",
+        "pitch": 0.55,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "minecraft:mob/dolphin/blowhole2",
+        "pitch": 0.55,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.whale.blow"
+  },
+  "entity.whale.death": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/death",
+        "pitch": 0.5
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.whale.death"
+  },
+  "entity.whale.hurt": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/hurt1",
+        "pitch": 0.5
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/hurt2",
+        "pitch": 0.5
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/hurt3",
+        "pitch": 0.5
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.whale.hurt"
+  },
+  "entity.whale.song": {
+    "sounds": [
+      {
+        "name": "friendsandfoes:entity/narwhal/song1",
+        "pitch": 0.5,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/song1",
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/song2",
+        "pitch": 0.5,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/song2",
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/song3",
+        "pitch": 0.5,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "friendsandfoes:entity/narwhal/song3",
+        "pitch": 0.6,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.whale.song"
+  },
+  "entity.whale.splash": {
+    "sounds": [
+      {
+        "name": "minecraft:liquid/heavy_splash",
+        "pitch": 0.7,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.friendsandfoes.entity.whale.splash"
+  },
   "entity.scorpion.burst": {
     "sounds": [
       {

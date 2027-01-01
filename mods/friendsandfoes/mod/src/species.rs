@@ -15,7 +15,7 @@ impl Kind {
         self.id.split_once(':').unwrap().1
     }
     pub fn swims(self) -> bool {
-        matches!(self.name(), "narwhal" | "jellyfish")
+        matches!(self.name(), "narwhal" | "jellyfish" | "whale")
     }
     pub fn flies(self) -> bool {
         matches!(self.name(), "candle_bee" | "echo_bat")

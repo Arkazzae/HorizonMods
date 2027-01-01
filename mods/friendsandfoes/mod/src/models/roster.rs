@@ -4,5 +4,5 @@ pub fn all() -> impl Iterator<Item = &'static Model> {
     MODELS.into_iter()
 }
 pub fn swims(id: &str) -> bool {
-    id == "narwhal"
+    matches!(id, "narwhal" | "whale")
 }

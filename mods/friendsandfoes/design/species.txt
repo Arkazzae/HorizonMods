@@ -11,6 +11,7 @@ quiet_one
 springback
 narwhal
 jellyfish
+whale
 fennec
 scorpion
 capybara

@@ -1,5 +1,6 @@
 pub mod bud;
 pub mod springback;
+pub mod whale;
 use crate::{achievements::earn, mob_models, rng::Rng, spawn, species::Kind};
 use mod_api::*;
 use std::{collections::BTreeMap, sync::Mutex};
@@ -21,6 +22,7 @@ struct Brain {
     mood: springback::Mood,
     /// Where a plant took root.
     roots: Option<Point>,
+    swim: whale::Swim,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Hit {
@@ -64,6 +66,7 @@ pub fn leave(id: u32) {
     SHOTS.lock().unwrap().remove(&id);
 }
 pub fn reset() {
+    whale::reset();
     MOBS.lock().unwrap().clear();
     SHOTS.lock().unwrap().clear();
 }
@@ -429,6 +432,7 @@ impl Brain {
                 (Some("minecraft:the_nether"), springback::NAME) => "dusk",
                 (_, springback::NAME) => springback::skin(h, l, pos, uuid),
                 (Some("minecraft:the_nether"), "scorpion") => "walnut",
+                (_, whale::NAME) => variants[0],
                 _ => {
                     variants[match uuid % 6 {
                         0 => 1,
@@ -463,6 +467,9 @@ impl Brain {
                     1.,
                 );
             }
+            if name == whale::NAME {
+                self.swim.wake(h, e, pos, now, &mut rng);
+            }
             if sprout {
                 self.rest_until = now + 65;
                 animate(h, e, "grow", now);
@@ -482,6 +489,10 @@ impl Brain {
         if crate::field::step(h, l, e, k, now, pos) {
             self.strike = None;
             return Some(());
+        }
+        if name == whale::NAME {
+            let all: Vec<_> = players.iter().map(|p| p.pos).collect();
+            return self.swim.step(h, l, e, pos, now, &all);
         }
         let wet = e.is_in_water(h) == Some(true);
         if k.swims() {
@@ -928,14 +939,16 @@ impl Brain {
 pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     let Some(now) = l.game_time(h) else { return };
     spawn::tick(h, l, now);
+    whale::tick(h, l);
     // No lock spans a call into the host. A hit can cause a synchronous removal.
     let jobs: Vec<_> = MOBS
         .lock()
         .unwrap()
         .iter()
-        .filter(|(id, (_, b))| {
+        .filter(|(id, (k, b))| {
             !b.ready
                 || b.crawl.is_some()
+                || k.name() == whale::NAME
                 || b.strike.is_some_and(|s| s.due == now)
                 || (now + i64::from(**id)) % 5 == 0
         })

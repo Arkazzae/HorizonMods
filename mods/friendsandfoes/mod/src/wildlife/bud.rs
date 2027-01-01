@@ -1,6 +1,6 @@
 //! The Glow Bud: a harmless flower. It gives its pearl to whoever opens it by hand, and wilts without it when it is hurt.
-use super::{Point, distance};
-use crate::{MOD_ID, field, mob_models, places};
+use super::Point;
+use crate::{field, mob_models, places};
 use mod_api::*;
 
 /// Tags: the tick at which it was opened, and that its pearl is gone for good.
@@ -12,29 +12,11 @@ const DAY: i64 = 24000;
 const APART: f64 = 96.;
 const GROWS: i64 = 3 * DAY;
 
-static GROWN: AttachmentType<places::Places> = AttachmentType {
-    namespace: MOD_ID,
-    name: "glow_buds",
-    default: Vec::new,
-    copy_on_death: false,
-    sync: false,
-    codec: Some(places::CODEC),
-};
+static GROWN: places::Store = places::store("glow_buds");
 
-fn crowded(grown: &places::Places, at: Point, now: i64) -> bool {
-    let near = |pos: [i32; 3]| distance(pos.map(f64::from), at) < APART;
-    grown.iter().any(|&(pos, tick)| now - tick < GROWS && near(pos))
-}
-
-/// Whether nature may put one here, which it then remembers. Killing a bud doesn't make room for the next.
+/// Whether nature may put one here, which it then remembers.
 pub fn grows(h: &mut dyn ServerHost, at: Point, now: i64) -> bool {
-    let mut grown = GROWN.get_existing(h, Holder::Level).ok().flatten().unwrap_or_default();
-    if crowded(&grown, at, now) {
-        return false;
-    }
-    grown.retain(|(_, tick)| now - tick < GROWS);
-    grown.push((at.map(|v| v.floor() as i32), now));
-    GROWN.set(h, Holder::Level, grown).is_ok()
+    places::claim(h, &GROWN, at, now, APART, GROWS)
 }
 
 fn opened(tags: &[String]) -> Option<i64> {
@@ -86,14 +68,6 @@ pub fn open(h: &mut dyn ServerHost, bud: EntityRef, now: i64) -> Option<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_new_bud_needs_room_or_time() {
-        let grown = vec![([0, 40, 0], 1000)];
-        assert!(crowded(&grown, [60., 40., 60.], 1000 + DAY));
-        assert!(!crowded(&grown, [70., 40., 70.], 1000 + DAY));
-        assert!(!crowded(&grown, [0.; 3], 1000 + GROWS));
-    }
 
     #[test]
     fn the_tick_it_was_opened_at_survives_as_a_tag() {

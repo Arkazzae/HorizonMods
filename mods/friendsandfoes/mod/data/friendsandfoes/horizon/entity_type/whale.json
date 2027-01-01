@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:drowned",
+  "width": 3.6,
+  "height": 2.9,
+  "attributes": {
+    "minecraft:max_health": 120,
+    "minecraft:movement_speed": 0.2,
+    "minecraft:follow_range": 24,
+    "minecraft:knockback_resistance": 1,
+    "minecraft:attack_damage": 0
+  },
+  "sounds": {
+    "ambient": "none",
+    "hurt": "friendsandfoes:entity.whale.hurt",
+    "death": "friendsandfoes:entity.whale.death",
+    "step": "none",
+    "volume": 2.5
+  },
+  "shadow_radius": 0,
+  "allowed_in_peaceful": true
+}

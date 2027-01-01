@@ -1,6 +1,6 @@
 # ![Friends & Foes](../../docs/banners/friendsandfoes.png)
 
-Find penguins on sea ice and dive with narwhals. This standalone mod adds 18 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
+Find penguins on sea ice and dive with narwhals. This standalone mod adds 19 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
 
 ![Two penguins facing each other beside a seal on the sea ice](../../docs/friendsandfoes.webp)
 
@@ -14,7 +14,7 @@ Worlds made with the old `christmasfriends` mod ID do not migrate. Keep them on 
 
 ### Playing without companion mods
 
-The single package includes 18 species and the Glow Bud, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
+The single package includes 19 species and the Glow Bud, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
 
 ## Raising animals and using equipment
 
@@ -55,6 +55,7 @@ Natural encounters use loaded terrain around players, respect the mob spawning g
 | Lush caves | [Glow Buds](#glow-bud) on moss near cave vines, one within 96 blocks every three days |
 | Dripstone caves and deep dark | Echo bats in unlit chambers, [Springbacks](#springback) near lava below Y 0 and the Quiet One on sculk outside ancient cities |
 | Deep frozen ocean | Narwhals below ice |
+| Deep, deep cold and deep lukewarm oceans | [Whales](#whale), far apart |
 | Warm ocean | Jellyfish around coral |
 | Dark caves below Y 48 | Giant centipedes in dirt and gravel, away from the deep dark and ocean biomes |
 | Desert and badlands | Fennecs near dunes in deserts and eroded badlands at dusk. Scorpions on sand or red sand at night |
@@ -96,9 +97,17 @@ A lizard that carries a small hot spring on its back. In the Hot Springs of [Dee
 
 With Deepwild installed, use a glass bottle on it to fill the bottle with hot water. The basins on its back refill after two minutes, or after five seconds in a pool.
 
+## Whale
+
+A humpback, about 16 blocks long. One swims alone or with one or two others, and a calf keeps to its side. Every minute or two it comes up for air and blows a spout that you can see from afar. When it goes down again it lifts its tail out of the water. Now and then one leaps and falls back with a splash.
+
+It never attacks. Hit it and it flees into the deep. Whales are rare: a pod comes at most once in two days within 224 blocks, and after a while it swims on. In Ice Caves, [Deepwild](../deepwild#glacier-crevasse) has one that froze long ago.
+
+Try it with `/summon friendsandfoes:whale` in deep water.
+
 ## Giant centipede
 
-Each species has three colour variants. To try the centipede, stand on a wide patch of dirt and run `/summon friendsandfoes:giant_centipede ~ ~ ~8`. Switch to Survival on Normal difficulty. Sneak to pass quietly or walk to attract it from up to 16 blocks away. Loose soil rises over its back as it moves. The gravel crunch gives you 15 ticks to dodge before the bite. On hard ground it runs on the surface and bites faster.
+Each species except the whale has three colour variants. To try the centipede, stand on a wide patch of dirt and run `/summon friendsandfoes:giant_centipede ~ ~ ~8`. Switch to Survival on Normal difficulty. Sneak to pass quietly or walk to attract it from up to 16 blocks away. Loose soil rises over its back as it moves. The gravel crunch gives you 15 ticks to dodge before the bite. On hard ground it runs on the surface and bites faster.
 
 Burrowing uses ordinary mob navigation and leaves terrain intact. The exposed plates and soil show where to strike. A successful bite inflicts Poison I for five seconds. A shield can block it.
 
@@ -138,6 +147,10 @@ neck and vines along curves while the game runs.
 The Springback is drawn in Deepwild, next to the biome it belongs to. Run
 [springback.mjs](../deepwild/design/hot-springs/springback.mjs) to rebuild
 its model, textures, clips and spawn egg here.
+
+The whale is drawn by [whale.mjs](design/whale.mjs). Run it with Node.js
+to rebuild its model, textures, clips and spawn egg, and the frozen whale
+of Deepwild.
 
 For new equipment, add an entry to `kit` in [gear.mjs](design/gear.mjs)
 and its artwork and Polish name in [sprites.json](design/sprites.json).

@@ -3,7 +3,7 @@ use crate::{
     mob_rates::Rates,
     rng::{Rng, hash_pos},
     species::{Kind, SPECIES},
-    wildlife::springback::HOME,
+    wildlife::{springback::HOME, whale},
 };
 use mod_api::*;
 
@@ -101,6 +101,7 @@ fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(
         ("quiet_one", "deep_dark") | ("springback", "dripstone_caves") => (1, 1),
         ("narwhal", "deep_frozen_ocean") => (1, 1),
         ("jellyfish", "warm_ocean") => (3, 6),
+        (whale::NAME, "deep_ocean" | "deep_cold_ocean" | "deep_lukewarm_ocean") => (1, 3),
         ("fennec", "desert" | "eroded_badlands") if (11500..13500).contains(&time) => (2, 2),
         ("scorpion", "desert" | "badlands" | "eroded_badlands") if night => (1, 1),
         ("capybara", "mangrove_swamp" | "swamp") => (2, 4),
@@ -213,6 +214,7 @@ impl Site<'_> {
                         b == "minecraft:water" && self.sky(shift(q, 0, 1, 0))
                     })
             }
+            whale::NAME => whale::room(self.h, self.level, p.map(f64::from)),
             "jellyfish" => self.nearby(p, 4, -3..=2, |b, _| {
                 b.contains("coral") && !b.contains("dead_")
             }),
@@ -343,6 +345,7 @@ impl Site<'_> {
             match k.name() {
                 "narwhal" => (56, 62),
                 "jellyfish" => (26, 61),
+                whale::NAME => (42, 52),
                 "candle_bee" => (y, y + 2),
                 _ => (y - 15, y + 16),
             }
@@ -350,8 +353,8 @@ impl Site<'_> {
         let water = self.h.block_key("minecraft:water");
         let air = self.h.block_key("minecraft:air");
         let cave = self.h.block_key("minecraft:cave_air");
-        // Each reef probe already covers six vertical blocks.
-        let stride = if leader && k.name() == "jellyfish" {
+        // Each reef probe already covers six vertical blocks, and a whale needs a lot of room.
+        let stride = if leader && matches!(k.name(), "jellyfish" | whale::NAME) {
             5
         } else {
             1
@@ -408,6 +411,17 @@ fn plan(site: &Site, players: &[Point], center: Pos, rng: &mut Rng) -> Option<(K
     if kind.name() == "candle_bee" {
         anchor = shift(site.hive(center)?, 1, 1, 0)
     }
+    if kind.name() == whale::NAME {
+        // Rare, and far enough away that nobody sees it appear.
+        if !rng.chance(0.04) {
+            return None;
+        }
+        let from = players.iter().min_by(|a, b| {
+            let far = |p: &Point| squared(*p, center.map(f64::from));
+            far(a).total_cmp(&far(b))
+        })?;
+        anchor = [0, 1, 2].map(|i| (from[i] + (f64::from(center[i]) - from[i]) * 2.) as i32);
+    }
     let point = site.column(kind, anchor, true)?;
     let safe = |q| players.iter().all(|&p| squared(q, p) > 24. * 24.);
     if !safe(point) {
@@ -452,6 +466,7 @@ fn plan(site: &Site, players: &[Point], center: Pos, rng: &mut Rng) -> Option<(K
             break;
         }
         let (dx, dz) = offsets[(start + i) % offsets.len()];
+        let (dx, dz) = if kind.name() == whale::NAME { (dx * 4, dz * 4) } else { (dx, dz) };
         if let Some(q) = site.column(kind, shift(center, dx, 0, dz), false)
             && safe(q)
         {
@@ -517,10 +532,16 @@ pub fn tick(h: &mut dyn ServerHost, level: LevelRef, now: i64) {
                     {
                         break;
                     }
-                    for at in points {
+                    if kind.name() == whale::NAME && !whale::comes(h, points[0], now) {
+                        break;
+                    }
+                    for (i, at) in points.into_iter().enumerate() {
                         let mut data = Compound::from([("NoAI".into(), Tag::Byte(1))]);
                         if kind.flies() || kind.swims() {
                             data.insert("NoGravity".into(), Tag::Byte(1));
+                        }
+                        if kind.name() == whale::NAME {
+                            whale::born(&mut data, i, now);
                         }
                         h.summon(&dimension, kind.id, at, data);
                     }
@@ -647,6 +668,7 @@ fn encounters_are_limited_to_their_realm_or_gift_interaction() {
         ("springback", "dripstone_caves"),
         ("narwhal", "deep_frozen_ocean"),
         ("jellyfish", "warm_ocean"),
+        (whale::NAME, "deep_ocean"),
         ("fennec", "desert"),
         ("scorpion", "desert"),
         ("capybara", "mangrove_swamp"),

@@ -32,6 +32,7 @@ impl Hooks for FriendsAndFoes {
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, MOD_ID);
         family::register(r);
+        wildlife::whale::register(r);
     }
     fn movement_input(&self, host: &dyn ClientHost, e: &mut MovementInputEvent) {
         family::input(host, e);
@@ -165,6 +166,9 @@ impl Hooks for FriendsAndFoes {
         e: &mut RegisterEntityRenderersEvent<'_>,
     ) {
         mob_models::register(e)
+    }
+    fn render_non_living_pre(&self, _: &dyn ClientHost, e: &mut RenderNonLivingPreEvent<'_>) -> Flow {
+        mob_models::draw_body(e)
     }
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
         family::client_tick(host);

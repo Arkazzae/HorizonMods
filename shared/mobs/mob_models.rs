@@ -11,8 +11,8 @@ use crate::models::{Glow, MODELS, Model, Quad, blend};
 use mod_api::{
     AnimationChannel, AnimationTarget, AttachmentCodec, AttachmentError, AttachmentHolder,
     AttachmentQueries, AttachmentType, BlockEntityDrawContext, ClientHost, Compound, EntityRef,
-    EntityRenderState, EntityRenderer, Holder, Identifier, LivingRenderState, ModelPart,
-    ModelPolygon, ModelVertex, PartPose, RegisterEntityRenderersEvent, ServerHost, Tag,
+    EntityRenderState, EntityRenderer, Flow, Holder, Identifier, LightLayer, LivingRenderState, ModelPart,
+    ModelPolygon, ModelVertex, PartPose, RegisterEntityRenderersEvent, RenderNonLivingPreEvent, ServerHost, Tag,
 };
 
 use super::nbt;
@@ -31,6 +31,9 @@ const BABY_HEAD: f32 = 1.35;
 const HURT: u32 = 0xff7a7a;
 /// Ticks after which a mob nobody has drawn is forgotten.
 const FORGET: f64 = 200.0;
+/// A mob much longer than it is wide. The game draws a mob only while its own narrow box is in view, so an empty
+/// `minecraft:item_display` with a box as big as the whole animal goes with it and draws it ([`draw_body`]).
+const LONG: &str = "whale";
 
 /// What a mob does and wears, for everybody who sees it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -49,6 +52,8 @@ pub struct Look {
     pub crawl: Option<crate::surface::Crawl>,
     /// Options of the model that are on. `None`: as the model comes.
     pub wears: Option<Vec<String>>,
+    /// The mob that is drawn in place of this entity. See [`LONG`].
+    pub draws: Option<u32>,
 }
 
 static LOOK: AttachmentType<Look> = AttachmentType {
@@ -73,6 +78,9 @@ impl Look {
         ]);
         if let Some(prey) = self.prey {
             data.insert("prey".into(), Tag::Int(prey as i32));
+        }
+        if let Some(mob) = self.draws {
+            data.insert("draws".into(), Tag::Int(mob as i32));
         }
         if let Some(route) = self.crawl {
             let mut fields = vec![route.dir as i32, route.side as i32];
@@ -126,6 +134,10 @@ impl Look {
             skin: text(data.get(&"skin".into())),
             wears: match data.get(&"wears".into()) {
                 Some(Tag::List(wears)) => Some(wears.iter().map(|w| text(Some(w))).collect()),
+                _ => None,
+            },
+            draws: match data.get(&"draws".into()) {
+                Some(Tag::Int(mob)) => Some(*mob as u32),
                 _ => None,
             },
         }
@@ -190,6 +202,19 @@ struct Stage {
     eyes: HashMap<u32, [[f64; 3]; 2]>,
     /// The player whose eyes the camera is in.
     own: Option<u32>,
+    /// Long mobs by the displays that draw them.
+    bodies: HashMap<u32, Body>,
+    /// What the game last said about the long mobs, and when.
+    living: HashMap<u32, (f64, LivingRenderState)>,
+}
+
+#[derive(Clone, Copy)]
+struct Body {
+    mob: u32,
+    /// Where the mob was a tick ago and where it is.
+    at: [[f64; 3]; 2],
+    yaw: f32,
+    light: u32,
 }
 
 /// What a clip does with the bones: index of the bone and its channels.
@@ -291,11 +316,50 @@ pub fn client_tick(host: &dyn ClientHost) {
         .local_player()
         .filter(|_| host.camera_type().is_first_person())
         .map(|player| player.entity().id());
+    let old = &stage.bodies;
+    let bodies = stage.looks.iter().filter_map(|(id, look)| Some((*id, body(host, look.draws?, old.get(id))?)));
+    stage.bodies = bodies.collect();
     let newest = stage.acts.values().map(|act| act.drawn).fold(0.0, f64::max);
     stage
         .acts
         .retain(|_, act| (newest - act.drawn).abs() < FORGET);
+    stage
+        .living
+        .retain(|_, (told, _)| (newest - *told).abs() < FORGET);
 }
+
+fn body(host: &dyn ClientHost, mob: u32, old: Option<&Body>) -> Option<Body> {
+    let entity = host.entity(mob)?;
+    let now = entity.position(host)?;
+    let level = host.client_session().client_level()?;
+    let light = |layer: LightLayer| {
+        let over = [1.5, 3.2].map(|up| [now[0], now[1] + up, now[2]].map(|v| v.floor() as i32));
+        let light = over.into_iter().filter_map(|at| level.brightness(host, layer, at));
+        light.max().unwrap_or(0) as u32 * 16
+    };
+    Some(Body {
+        mob,
+        at: [old.filter(|old| old.mob == mob).map_or(now, |old| old.at[1]), now],
+        yaw: entity.rotation(host)?[0],
+        light: light(LightLayer::Sky) | light(LightLayer::Block) << 8,
+    })
+}
+
+/// Draws a long mob in place of its display. Belongs to `render_non_living_pre`, which it cancels then.
+#[allow(dead_code)]
+pub fn draw_body(event: &mut RenderNonLivingPreEvent<'_>) -> Flow {
+    if event.kind != "minecraft:item_display" || !stage().bodies.contains_key(&event.entity.id) {
+        return Flow::Continue;
+    }
+    let Some(renderer) = LONG_ONE.get() else {
+        return Flow::Continue;
+    };
+    if let Err(error) = renderer.submit(event.entity, event.draw) {
+        eprintln!("{MOD_ID}: a {LONG} could not be drawn: {error}");
+    }
+    Flow::Cancel
+}
+static LONG_ONE: OnceLock<Arc<MobRenderer>> = OnceLock::new();
 
 /// Who hunts this entity, and what the hunter does.
 #[allow(dead_code)]
@@ -309,9 +373,29 @@ pub fn hunter(prey: u32) -> Option<(u32, Look)> {
 pub fn register(event: &mut RegisterEntityRenderersEvent<'_>) {
     for &model in &MODELS {
         let id = format!("{MOD_ID}:{}", model.id);
-        event
-            .renderers
-            .register(id, Arc::new(MobRenderer::new(model, 1.0)));
+        let renderer = Arc::new(MobRenderer::new(model, 1.0));
+        if model.id == LONG {
+            let _ = LONG_ONE.set(renderer.clone());
+        }
+        event.renderers.register(id, renderer);
+    }
+}
+
+/// A model that stands still, for a block that looks like a mob.
+#[allow(dead_code)]
+pub struct Statue(Puppet);
+
+#[allow(dead_code)]
+impl Statue {
+    pub fn new(model: &'static Model) -> Self {
+        Self(Puppet::new(model))
+    }
+    /// Draws it with its feet at the origin of the pose.
+    pub fn draw(&self, draw: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
+        let model = self.0.model;
+        let poses: Vec<_> = (0..model.bones.len()).map(|bone| Pose::rest(model, bone)).collect();
+        let shown = model.shown(model.default_options());
+        self.0.draw(draw, &poses, &shown, 0, 0xffffff, 0.)
     }
 }
 
@@ -339,12 +423,28 @@ impl EntityRenderer for MobRenderer {
         entity: &EntityRenderState,
         draw: &mut dyn BlockEntityDrawContext,
     ) -> Result<(), String> {
-        let living = entity.living.as_ref();
         let ticks = draw.game_time() as f64 + f64::from(draw.partial());
 
         let mut stage = stage();
         let stage = &mut *stage;
-        let look = stage.looks.get(&entity.id);
+        let mut living = entity.living;
+        let mut body = None;
+        if self.puppet.model.id == LONG {
+            body = stage.bodies.get(&entity.id).copied();
+            if let Some(body) = body {
+                let told = stage.living.get(&body.mob);
+                living = told.filter(|(at, _)| (ticks - at).abs() < 2.).map(|(_, living)| *living);
+            } else if let Some(told) = living {
+                if stage.bodies.values().any(|body| body.mob == entity.id) {
+                    stage.living.insert(entity.id, (ticks, told));
+                    return Ok(());
+                }
+            }
+        }
+        let living = living.as_ref();
+        let (id, heading) = body.map_or((entity.id, entity.yaw), |body| (body.mob, body.yaw));
+        let wet = body.is_some() || living.is_some_and(|l| l.is_in_water);
+        let look = stage.looks.get(&id);
         let puppet = self
             .rooted
             .as_ref()
@@ -354,7 +454,7 @@ impl EntityRenderer for MobRenderer {
         // What it did in another form says nothing about this one.
         let old = stage
             .acts
-            .get(&entity.id)
+            .get(&id)
             .filter(|a| a.model == model.id && ticks >= a.drawn && ticks - a.drawn < 10.);
         let crawl = look
             .and_then(|l| l.crawl)
@@ -365,18 +465,20 @@ impl EntityRenderer for MobRenderer {
                 time: Time::Steps,
             }
         } else {
-            choose(model, look, living, entity.id, old.map(|a| a.now))
+            choose(model, look, living, wet, id, old.map(|a| a.now))
         };
         if old.is_none() {
             stage
                 .acts
-                .insert(entity.id, Act::new(model, part, entity.id, ticks));
+                .insert(id, Act::new(model, part, id, ticks));
         }
-        let act = stage.acts.get_mut(&entity.id).unwrap();
+        let act = stage.acts.get_mut(&id).unwrap();
         let dt = (ticks - act.drawn).clamp(0., 5.) as f32;
-        let delta = draw
-            .entity_transform()
-            .map(|tr| [0, 1, 2].map(|i| (tr.position[i] - tr.previous_position[i]) as f32));
+        let step = |from: [f64; 3], to: [f64; 3]| [0, 1, 2].map(|i| (to[i] - from[i]) as f32);
+        let delta = match body {
+            Some(body) => Some(step(body.at[0], body.at[1])),
+            None => draw.entity_transform().map(|tr| step(tr.previous_position, tr.position)),
+        };
         let horizontal = delta.map(|v| v[0].hypot(v[2]) * TICKS_PER_SECOND);
         if let Some(living) = living {
             let speed = if crawl.is_some() {
@@ -409,17 +511,17 @@ impl EntityRenderer for MobRenderer {
             } else {
                 poses[head].turn[0] += living.x_rot.clamp(-28., 30.).to_radians();
             }
-            if living.is_baby {
+            if living.is_baby && model.id != LONG {
                 poses[head].size = poses[head].size.map(|s| s * BABY_HEAD);
             }
         }
-        let swimming = living.is_some_and(|l| l.is_in_water) && crate::models::swims(model.id);
+        let swimming = wet && crate::models::swims(model.id);
         let flying = matches!(model.id, "echo_bat" | "candle_bee");
         let directed = swimming || flying;
         let target = if directed {
-            entity.yaw
+            heading
         } else {
-            living.map_or(entity.yaw, |l| l.body_rot)
+            living.map_or(heading, |l| l.body_rot)
         };
         if !act.yaw.is_finite() {
             act.yaw = target;
@@ -436,8 +538,11 @@ impl EntityRenderer for MobRenderer {
                 })
             .exp();
         act.yaw += turn * response;
+        // A leaping whale stands almost upright and falls back on its belly.
+        let leaps = model.clips[part.clip].name == "breach";
+        let (up, down) = if leaps { (65., 16.) } else { (24., 24.) };
         let pitch = delta.filter(|_| directed).map_or(0., |[x, y, z]| {
-            -y.atan2(x.hypot(z).max(0.04)).to_degrees().clamp(-24., 24.)
+            -(y.atan2(x.hypot(z).max(0.04)).to_degrees().clamp(-down, up))
         });
         act.pitch += (pitch - act.pitch) * response;
         let bank = if directed {
@@ -477,9 +582,10 @@ impl EntityRenderer for MobRenderer {
             }
         }
         let mut yaw = crawl.map_or(act.yaw, |r| r.yaw());
-        let size = living.map_or(1.0, |l| l.scale * l.age_scale * self.size);
+        let young = body.is_some() && look.is_some_and(|look| look.skin == "calf");
+        let size = living.map_or(if young { 0.5 } else { 1.0 }, |l| l.scale * l.age_scale * self.size);
         if let Some(limbs) = &mut act.limbs {
-            yaw = (entity.id.wrapping_mul(97) % 360) as f32;
+            yaw = (id.wrapping_mul(97) % 360) as f32;
             let prey = look.and_then(|look| look.prey);
             let place = draw.entity_transform().map(|tr| tr.position_at(entity.partial));
             let eyes = prey.and_then(|id| stage.eyes.get(&id)).zip(place);
@@ -491,7 +597,7 @@ impl EntityRenderer for MobRenderer {
                     Time::Steps => 0.,
                 },
                 // Two of them side by side don't move in step.
-                now: (ticks - act.born) as f32 + (entity.id % 97) as f32 * 13.,
+                now: (ticks - act.born) as f32 + (id % 97) as f32 * 13.,
                 dt,
                 rooted: look.is_some_and(|look| look.rooted),
                 prey: eyes.map(|([before, now], place)| {
@@ -520,22 +626,31 @@ impl EntityRenderer for MobRenderer {
         ));
 
         draw.push();
+        if let Some(body) = body {
+            if let Some(tr) = draw.entity_transform() {
+                let partial = f64::from(entity.partial);
+                let at = [0, 1, 2].map(|i| body.at[0][i] + (body.at[1][i] - body.at[0][i]) * partial);
+                draw.translate(step(tr.position_at(entity.partial), at));
+            }
+            draw.set_light(body.light);
+        }
         draw.rotate_about([0.0, 1.0, 0.0], -yaw, [0.0; 3]);
         if tilt[0].abs() + tilt[1].abs() > 0.01 {
-            let pivot = [0., 0.45, 0.];
+            let pivot = [0., if model.id == LONG { 1.3 * size } else { 0.45 }, 0.];
             draw.rotate_about([1., 0., 0.], tilt[0], pivot);
             draw.rotate_about([0., 0., 1.], tilt[1], pivot);
         }
-        if let Some(living) = living {
-            if dead && model.clip("die").is_none() {
-                draw.rotate_about(
-                    [0.0, 0.0, 1.0],
-                    (living.death_time / TICKS_PER_SECOND).min(1.0) * 90.0,
-                    [0.0; 3],
-                );
-            }
-            draw.scale([size; 3]);
+        if let Some(living) = living
+            && dead
+            && model.clip("die").is_none()
+        {
+            draw.rotate_about(
+                [0.0, 0.0, 1.0],
+                (living.death_time / TICKS_PER_SECOND).min(1.0) * 90.0,
+                [0.0; 3],
+            );
         }
+        draw.scale([size; 3]);
         let tint = if red { HURT } else { 0xffffff };
         let drawn = puppet.draw(
             draw,
@@ -555,6 +670,7 @@ fn choose(
     model: &Model,
     look: Option<&Look>,
     living: Option<&LivingRenderState>,
+    wet: bool,
     id: u32,
     now: Option<Part>,
 ) -> Part {
@@ -589,7 +705,7 @@ fn choose(
             RUNS
         };
         let names = [
-            (living.is_some_and(|l| l.is_in_water), "swim", false),
+            (wet, "swim", false),
             (speed > run, "run", true),
             (speed > walk, "walk", true),
             (true, "idle", false),
