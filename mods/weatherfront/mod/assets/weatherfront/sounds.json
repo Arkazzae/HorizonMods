@@ -1,5 +1,5 @@
 {
-  "weather.sand": { "sounds": [{ "name": "weatherfront:weather/sand", "volume": 0.32 }], "subtitle": "subtitles.weatherfront.sand" },
-  "weather.downpour": { "sounds": [{ "name": "weatherfront:weather/downpour", "volume": 0.32 }], "subtitle": "subtitles.weatherfront.downpour" },
-  "weather.gale": { "sounds": [{ "name": "weatherfront:weather/gale", "volume": 0.36 }], "subtitle": "subtitles.weatherfront.gale" }
+  "weather.sand": { "sounds": [{ "name": "weatherfront:weather/sand", "volume": 0.15 }], "subtitle": "subtitles.weatherfront.sand" },
+  "weather.downpour": { "sounds": [{ "name": "weatherfront:weather/downpour", "volume": 0.14 }], "subtitle": "subtitles.weatherfront.downpour" },
+  "weather.gale": { "sounds": [{ "name": "weatherfront:weather/gale", "volume": 0.18 }], "subtitle": "subtitles.weatherfront.gale" }
 }
