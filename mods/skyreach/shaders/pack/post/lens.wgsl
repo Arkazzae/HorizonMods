@@ -12,12 +12,18 @@ fn picture(uv: vec2<f32>) -> vec3<f32> {
 // ---- Hot air over lava (hot_air.wgsl) and over the noon sand of a desert. It bends light that comes from behind it, so the
 // far side of a lava lake wavers. ----
 
+// How hot the air is here. A heat wave is twice as hot as an ordinary noon, and it reaches savannas too.
+fn heated() -> f32 {
+    let wave = select(0.0, climate[C_HEAT].x * climate[C_EASED].w * climate[C_SUN_COLOR].w, frame.dimension == 0);
+    return max(climate[C_PLACE].z, wave);
+}
+
 // How much of the bend the air between the camera and a surface gives: none for the first blocks, all of it behind a lake.
 // `slope` is how steeply the view climbs.
 fn shimmer(uv: vec2<f32>, distance: f32, slope: f32) -> f32 {
     if frame.dimension == 0 {
         // The air is hot just above the sand, so a view that climbs leaves it.
-        return climate[C_PLACE].z * smoothstep(40.0, 220.0, distance) * exp(-max(slope, 0.0) * min(distance, 300.0) / 30.0);
+        return heated() * smoothstep(40.0, 220.0, distance) * exp(-max(slope, 0.0) * min(distance, 300.0) / 30.0);
     }
     let crossed = textureSampleLevel(hot_air, linear_sampler, uv, 0.0);
     var lava = mix(crossed.z, crossed.w, saturate((distance - 60.0) / 70.0));
@@ -72,7 +78,8 @@ const HOT_BEND: f32 = 0.0125;
 
 // Where the light of this pixel comes from.
 fn through_hot_air(here: vec2<f32>, depth: f32) -> vec2<f32> {
-    if !biome_atmosphere || climate[C_PLACE].z <= 0.01 || frame.eye_in != 0u { return here; }
+    let usual = !biome_atmosphere && climate[C_HEAT].x <= 0.0;
+    if usual || heated() <= 0.01 || frame.eye_in != 0u { return here; }
     let offset = view_position(here, max(depth, 1e-5));
     let distance = length(offset);
     let slope = offset.y / distance;
@@ -87,6 +94,34 @@ fn through_hot_air(here: vec2<f32>, depth: f32) -> vec2<f32> {
     let met = min(nearest_at(here + bend), distance);
     let there = here + bend * saturate(shimmer(here + bend, met, slope) / amount);
     return select(there, here, nearest_at(there) < 0.6 * met);
+}
+
+// ---- A heat wave, see `C_HEAT` ----
+
+// Over scorching sand light from the sky turns back up before it meets the ground. From afar that is a pool which mirrors
+// whatever stands behind it, and it is gone for whoever comes closer, because the angle has to stay flat.
+fn mirage(color: vec3<f32>, uv: vec2<f32>, ray: vec3<f32>, point: vec3<f32>) -> vec3<f32> {
+    let heat = climate[C_HEAT].x * climate[C_EASED].w * climate[C_SUN_COLOR].w;
+    let away = length(point.xz);
+    if heat <= 0.02 || ray.y >= -0.002 || away < 18.0 { return color; }
+    let flat_enough = smoothstep(-0.085, -0.034, ray.y) * smoothstep(-0.0015, -0.005, ray.y) * smoothstep(18.0, 44.0, away);
+    if flat_enough <= 0.0 { return color; }
+    // Only level ground. Neighbours on the same ground lie at the same height.
+    let pixel = 1.0 / frame.resolution;
+    let beside = view_position(uv + vec2<f32>(3.0, 0.0) * pixel, max(depth_at(uv + vec2<f32>(3.0, 0.0) * pixel), 1e-7));
+    let below = view_position(uv + vec2<f32>(0.0, 2.0) * pixel, max(depth_at(uv + vec2<f32>(0.0, 2.0) * pixel), 1e-7));
+    let level = smoothstep(0.55, 0.15, max(abs(beside.y - point.y), abs(below.y - point.y)));
+    let world = point.xz + frame.camera_position.xz;
+    let pools = textureSampleLevel(noise, noise_sampler, world / 190.0, 0.0).r * 0.7 + textureSampleLevel(noise, noise_sampler, world / 61.0, 0.0).g * 0.3;
+    let share = heat * flat_enough * level * smoothstep(0.44, 0.60, pools);
+    if share <= 0.01 { return color; }
+    // The mirrored ray, squeezed towards the horizon and broken by the moving air.
+    let wave = textureSampleLevel(noise, noise_sampler, vec2<f32>(atan2(ray.z, ray.x) * 9.0, ray.y * 60.0 + frame.time * 0.33), 0.0).g - 0.5;
+    let up = normalize(vec3<f32>(ray.x, -ray.y * (0.9 + 0.7 * wave) + 0.004, ray.z));
+    let clip = frame.projection * frame.view * vec4<f32>(up, 0.0);
+    if clip.w <= 0.0 { return color; }
+    let there = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+    return mix(color, picture(there) * vec3<f32>(0.93, 0.97, 1.0), share * 0.86);
 }
 
 fn post(input: PostInput) -> vec4<f32> {
@@ -105,8 +140,13 @@ fn post(input: PostInput) -> vec4<f32> {
     }
     uv = through_hot_air(uv, input.depth);
 
+    var seen = picture(uv);
+    if climate[C_HEAT].x > 0.0 && frame.eye_in == 0u && frame.dimension == 0 && input.depth > 0.0 {
+        seen = mirage(seen, input.uv, horizon_view_direction(uv), view_position(input.uv, input.depth));
+    }
+
     // Fast drops would leave ghosts in the temporal history.
-    var color = precipitation(input, picture(uv));
+    var color = precipitation(input, seen);
     // Weak on purpose: the game draws a vignette of its own in dark places.
     color *= 1.0 - r2 * 0.045 * vignette;
     return vec4<f32>(max(color, vec3<f32>(0.0)), 1.0);

@@ -62,6 +62,8 @@ const SKYREACH_WATER_MIST: u64 = 0xffb8b7ff54f859a0;
 const SKYREACH_OPTIONAL_SPRAY: u64 = 0x724c9e06d987b958;
 const SKYREACH_SEA_MIST: u64 = 0xa72002f1eff29db8;
 const SKYREACH_ROOM_MIST: u64 = 0xfdcf075fa497f573;
+// The weather of warm lands follows the march.
+const SKYREACH_WARM_MIST: u64 = 0x8b97736ed1c6d185;
 // Clouds in front of the land come through the taps of the mist.
 const SKYREACH_VEILED_AIR: u64 = 0xe5fac72e9ccafaf9;
 
@@ -206,6 +208,7 @@ pub(crate) fn specialize(
                 0xf02cfa2579d27071,
                 0x93c99dd0d6d15d23,
                 0x65485b47e16ceda9,
+                0xa1c6ce8c31101818,
             ] {
                 if edit(files, "weather_map.wgsl", rev, weather_map) == 1 {
                     count += 1;
@@ -247,6 +250,7 @@ pub(crate) fn specialize(
             ("skyreach", SKYREACH_STORM_MIST) => Some(0x5f93eb59ffbad38c),
             ("skyreach", SKYREACH_WATER_MIST) => Some(SKYREACH_TERRAIN_MIST),
             ("skyreach", SKYREACH_SEA_MIST) => Some(SKYREACH_OPTIONAL_SPRAY),
+            ("skyreach", SKYREACH_ROOM_MIST) => Some(SKYREACH_WARM_MIST),
             _ => None,
         };
         let mist_revision = alternate
@@ -264,6 +268,7 @@ pub(crate) fn specialize(
             (0xda44d4a9ab2e056, 0xf96ec3df4f0baa93),
             (0x73f7ec53d6b8d56f, 0xf96ec3df4f0baa93),
             (0xe4e8485470807841, 0xf96ec3df4f0baa93),
+            (0xfa8aa31889ff34d0, 0xf96ec3df4f0baa93),
             (0xe47850cb1b12c4a4, 0xdc0d670287200884),
             (0xbf4ebeea94afea87, 0xdc0d670287200884),
         ] {

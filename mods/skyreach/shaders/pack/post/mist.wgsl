@@ -402,6 +402,9 @@ fn post(input: PostInput) -> vec4<f32> {
     if climate[C_WEATHER].y > 0.0 { air = mix(air, sky_gradient(direction), climate[C_WEATHER].y); }
     var seen = vec4<f32>(air * share + light, 1.0 - share);
 
+    if frame.eye_in == 0u && frame.dimension == 0 && climate[C_TOP].w > 0.0 {
+        seen = warm_weather(direction, input, seen, dither);
+    }
     if experimental_water && frame.eye_in == 0u && lamp_seen[FALL_BOUNDS] != 0u {
         let spray = fall_spray(direction, far, screen_noise(input.pixel));
         seen = vec4<f32>(seen.rgb + seen.a * spray.rgb, seen.a * (1.0 - spray.a));

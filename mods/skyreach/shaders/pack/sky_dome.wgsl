@@ -4,6 +4,9 @@ const SHADOW_CELLS: f32 = 128.0;
 const SHADOW_SPAN: f32 = 1024.0;
 const FAR_SHADOW_SPAN: f32 = 4096.0;
 
+// Reflections are too coarse for the air of a room.
+fn sheltered(p: vec3<f32>) -> f32 { return 0.0; }
+
 fn dome_direction(uv: vec2<f32>) -> vec3<f32> {
     let p = uv * 2.0 - 1.0;
     let flat_direction = vec2<f32>(p.x + p.y, p.x - p.y) * 0.5;
@@ -32,7 +35,7 @@ fn shadow_at(place: vec2<f32>) -> vec2<f32> {
     }
     // Light that a cloud scatters forward still arrives, so a thin one only dims the sun.
     let optical = depth * stride * sqrt(1.0 + dot(way, way)) * CLOUD_THICK;
-    let transmission = 0.88 * exp(-optical * 0.22) + 0.12 * exp(-optical * 0.06);
+    let transmission = (0.88 * exp(-optical * 0.22) + 0.12 * exp(-optical * 0.06)) * sand_shadow(place);
     return vec2<f32>(transmission, middle / max(depth, 1e-3));
 }
 
@@ -113,6 +116,10 @@ fn compute(input: ComputeInput) {
             let low = clouds(frame.camera_position, direction, CLOUD_REACH, 14u, dither);
             seen = vec4<f32>(seen.rgb * low.through + low.light, seen.a * low.through);
             lit = low.flash;
+        }
+        if climate[C_FRONT].x == 1.0 {
+            let wall = sandstorm(direction, 1e5, dither, 14u, false);
+            seen = vec4<f32>(seen.rgb * wall.a + wall.rgb, seen.a * wall.a);
         }
         if climate[C_FLASH].w > 0.0 { streak = bolt(frame.camera_position, direction, 1e5, 2.0 / DOME).rgb; }
         seen = vec4<f32>(seen.rgb + (FLASH * lit * (1.0 - seen.a) + streak) * climate[C_FLASH].w, seen.a);

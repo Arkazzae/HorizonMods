@@ -56,6 +56,9 @@ fn compute(input: ComputeInput) {
         wanted = mix(wanted, vec4<f32>(cover, mix(62.0, 165.0, cell.g), cell.b, cell.w), saturate(weight));
     }
 
+    // No cloud lasts in the air of a heat wave.
+    wanted.x *= 1.0 - 0.9 * climate[C_HEAT].x;
+
     // Broad bands of rising and sinking air persist when the solver has
     // dried out. The same field drives the standalone pack. Whole periods
     // along both axes keep the air continuous across map and clock wraps.

@@ -14,7 +14,11 @@ fn transport(h: Heavens, local: vec4<f32>, mapped: bool) {
     let snow = local.y > local.x;
     let breeze = select(0.65, 0.26, snow) + h.gust * 0.72;
     let gale = (1.7 + 4.7 * h.gust) * select(1.0, 1.45, snow);
-    let wind = h.wind * (breeze + gale * h.storm) * mix(0.75, 1.0, shower);
+    let around = h.wind * (breeze + gale * h.storm) * mix(0.75, 1.0, shower);
+    // A downpour and a cyclone bring their own wind, in rain that is all but level at its worst.
+    let blow = climate[C_BLOW].xy;
+    let theirs = select(0.0, saturate(length(blow) * 2.5), climate[C_FRONT].x >= 2.0);
+    let wind = mix(around, blow * (7.0 + 3.5 * h.gust), theirs);
     let strength = saturate((local.x + local.y) * shower * (0.74 + 0.26 * h.gust) + 0.30 * h.storm)
         * falls_at(frame.camera_position.y, max(cell.y, RAIN_CLOUD) * (1.0 + 0.25 * h.storm), h);
     climate[C_SQUALL] = vec4<f32>(wind, strength, h.storm);

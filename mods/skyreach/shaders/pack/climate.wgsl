@@ -84,6 +84,7 @@ const MANGROVES: u32 = 21u;
 const FROSTY_DAYS: f32 = 0.6;
 
 override cloud_quality: u32 = 2u;
+override mist_quality: u32 = 1u;
 override cloud_lighting: f32 = 1.0;
 
 fn jungle_profile(biome: u32, previous: vec2<f32>, blend: vec2<f32>,
@@ -136,6 +137,37 @@ fn sea_swell(h: Heavens) -> f32 {
     return saturate(0.48 + 0.14 * h.snow + 0.52 * h.storm);
 }
 
+// 1 up to the rear edge of the wall, then nothing. `ahead` is the distance to its front.
+fn sand_rear(ahead: f32) -> f32 {
+    let deep = climate[C_FRONT].w;
+    return smoothstep(-deep, -deep * 0.65, ahead);
+}
+
+// What Weatherfront tells about the warm lands. Returns how much of the sun's light the wall of sand hides from the camera.
+fn warm_lands(h: Heavens) -> f32 {
+    let live = mod_is_live();
+    for (var i = 0u; i < 8u; i += 1u) { climate[C_FRONT + i] = select(vec4<f32>(0.0), fronts[i], live); }
+    let front = climate[C_FRONT];
+    let edge = climate[C_FRONT_EDGE];
+    let blow = climate[C_BLOW];
+    // Far away it is dust that rises over the horizon. Long after it has passed it sinks back there.
+    let risen = smoothstep(615.0, 430.0, edge.z) * smoothstep(-front.w - 1500.0, -front.w - 500.0, edge.z);
+    climate[C_FRONT_EDGE] = vec4<f32>(edge.xy, select(0.0, risen, front.x == 1.0), edge.w);
+    // Sand flies twice as fast as the front that raises it.
+    let blown = climate[C_BLOWN].xy + blow.xy * 17.0 * frame.delta_time;
+    climate[C_BLOWN] = vec4<f32>(select(vec2<f32>(0.0), blown, front.x == 1.0), 0.0, 0.0);
+    var hidden = 0.0;
+    if front.x == 1.0 {
+        // The top of the wall against the height of the sun on that side.
+        let sunward = select(h.moon, h.sun, h.daylight > 0.5);
+        let toward = -dot(sunward.xz, front.yz);
+        let reach = max(edge.z, 1.0) * max(sunward.y, 0.02) / max(toward, 0.05);
+        hidden = smoothstep(150.0, 95.0, reach) * smoothstep(0.02, 0.15, toward) * smoothstep(0.3, 1.0, risen) * edge.w;
+    }
+    climate[C_SAND] = vec4<f32>(mix(vec3<f32>(0.80, 0.545, 0.285), vec3<f32>(0.70, 0.315, 0.135), blow.w), hidden);
+    return hidden;
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
@@ -147,6 +179,7 @@ fn compute(input: ComputeInput) {
         && hash21(vec2<f32>(f32(frame.day_count % 4096u), 11.0)) < FROSTY_DAYS;
     h.dust = mix(climate[C_SHAFTS].z, select(0.0, (1.0 - h.clouds) * (1.0 - h.clouds), frosty), ease(6.0));
     var p = palette(h);
+    let behind_sand = warm_lands(h);
     climate[C_SHAFT_DAY] = shaft_sun(h);
 
     // Row 7 carries the custom skybox, ambient light and hidden sky bodies.
@@ -210,6 +243,13 @@ fn compute(input: ComputeInput) {
     climate[C_SHINE] = vec4<f32>(mix(shine, warm, exterior), exterior * (0.04 + 0.11 * sunlit));
     let place = atmosphere(h, p.horizon, feet, select(exterior, 1.0, frame.dimension == -1));
     if frame.dimension == 0 { p = in_place(p, place); }
+    let heat = climate[C_HEAT];
+    // Hot air is full of fine dust: the blue bleaches out, most of all low over the land.
+    let bleached = heat.x * h.daylight;
+    p.top = mix(p.top, vec3<f32>(0.232, 0.290, 0.322), 0.66 * bleached);
+    p.horizon = mix(p.horizon, vec3<f32>(0.690, 0.570, 0.372), 0.86 * bleached);
+    p.density += 0.0007 * bleached;
+    p.clear += 0.0007 * bleached;
     // ---- Indoors on the surface: a warm room, or a dark cave in a mountain ----
     let indoors = open * (1.0 - daylight_access);
     let lit = smoothstep(0.15, 0.45, frame.eye_light_smooth.x);
@@ -228,9 +268,12 @@ fn compute(input: ComputeInput) {
     // Morning mist gathers near the ground. Above the tree line it leaves a
     // clear foreground with the haze still visible between distant ridges.
     let dawn_mist = local.z * mix(1.0, 0.47, smoothstep(SEA_LEVEL + 6.0, SEA_LEVEL + 64.0, feet));
-    let hanging = dawn_mist * 0.0042 + local.w * 0.012 + local.x * 0.0015;
+    // mist.wgsl draws the sand itself. Only without it the plain fog has to be as thick.
+    let volumes = mist_quality > 0u;
+    let hanging = dawn_mist * select(0.0042, 0.0016, volumes && heat.z > 0.0) + local.w * select(0.034, 0.005, volumes)
+        + local.x * 0.0015 + heat.y * select(0.006, 0.0015, volumes) + 0.007 * select(0.0, local.x * local.x, climate[C_FRONT].x >= 2.0);
     fog.w += haze * hanging;
-    let dust = vec3<f32>(0.54, 0.34, 0.17) * (0.25 + 0.75 * h.daylight);
+    let dust = climate[C_SAND].rgb * mix(vec3<f32>(0.018, 0.023, 0.032), vec3<f32>(0.265, 0.262, 0.240), h.daylight);
     fog = vec4<f32>(mix(fog.rgb, dust, haze * local.w), fog.w);
     let horizon = mix(outside, dust, haze * local.w);
 
@@ -320,6 +363,14 @@ fn compute(input: ComputeInput) {
         if custom { ambient = max(ambient, vec3<f32>(saturate(settings.y))); }
     }
 
+    // Inside the sand all light has gone through it.
+    let wall_at = climate[C_FRONT_EDGE];
+    let to_wall = dot(frame.camera_position.xz - wall_at.xy, climate[C_FRONT].yz);
+    let yellow = select(0.0, 0.85 * smoothstep(130.0, 0.0, to_wall) * sand_rear(to_wall) * wall_at.z * wall_at.w, climate[C_FRONT].x == 1.0);
+    let sanded = mix(vec3<f32>(1.0), vec3<f32>(1.34, 0.98, 0.60), haze * max(local.w, yellow) * (1.0 - 0.25 * climate[C_BLOW].w));
+    ambient *= sanded;
+    exposure *= 1.0 - 0.16 * haze * local.w;
+
     ambient *= mix(0.75, 1.25, frame.brightness);
     ambient += vec3<f32>(0.30, 0.36, 0.40) * frame.night_vision;
     ambient *= 1.0 - 0.7 * frame.darkness;
@@ -362,13 +413,14 @@ fn compute(input: ComputeInput) {
     // End stone receives diffuse skylight. There is no solar disc or moving
     // shadow to follow, even when the light engine reports full sky.
     let diffuse = select(vec3<f32>(0.0), vec3<f32>(0.38, 0.33, 0.49), end_sky);
-    let skylight = p.sky_light * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.92, 1.04), filtered);
+    let skylight = p.sky_light * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.92, 1.04), filtered) * sanded;
     climate[C_SKY_LIGHT] = vec4<f32>(select(diffuse, skylight, sky), place.saturation);
     let through_gaps = p.light * mix(vec3<f32>(1.0), vec3<f32>(1.18, 1.01, 0.76), filtered);
     climate[C_LIGHT] = select(vec4<f32>(0.0), vec4<f32>(through_gaps * steady, agree), sky);
     climate[C_LIGHT_FROM] = vec4<f32>(p.light_from, h.altitude);
     let glow = select(sky_visible, 0.0, (mask & 4u) != 0u);
-    climate[C_GLOW] = vec4<f32>(p.glow * glow, select(h.sun_disc * sky_visible * past_weather(p, h.sun), 0.0, (mask & 1u) != 0u));
+    let in_front = 1.0 - behind_sand;
+    climate[C_GLOW] = vec4<f32>(p.glow * glow * in_front, select(h.sun_disc * sky_visible * past_weather(p, h.sun) * in_front, 0.0, (mask & 1u) != 0u));
     climate[C_BELT] = vec4<f32>(p.belt * glow, select(h.moon_disc * sky_visible * past_weather(p, h.moon), 0.0, (mask & 2u) != 0u));
     climate[C_SUN] = vec4<f32>(select(vec3<f32>(0.0, 1.0, 0.0), h.sun, sky), p.stars * sky_visible);
     // The biome precipitation class includes cold biomes on clear nights.
@@ -389,7 +441,15 @@ fn compute(input: ComputeInput) {
     climate[C_WEATHER] = vec4<f32>(h.snow, h.blizzard, h.gust, 0.0);
     let wall_from = select(vec2<f32>(-1.0, 0.0), normalize(h.wall_from + vec2<f32>(1e-5, 0.0)), dot(h.wall_from, h.wall_from) > 0.1);
     climate[C_WALL] = vec4<f32>(wall_from, h.wall * sky_visible, open * smoothstep(0.3, 0.9, eye_sky));
-    climate[C_WALL_COLOR] = vec4<f32>(mix(vec3<f32>(0.10, 0.125, 0.19), vec3<f32>(0.42, 0.45, 0.52), h.daylight), 0.0);
+    let sand_front = climate[C_FRONT];
+    if sand_front.x == 1.0 && !volumes {
+        // The plain wall of a blizzard in the colour of sand. It hides the land from its edge on.
+        let edge = climate[C_FRONT_EDGE];
+        let ahead = dot(frame.camera_position.xz - edge.xy, sand_front.yz);
+        let seen = saturate((1900.0 - ahead) / 1740.0) * edge.z * edge.w * smoothstep(-sand_front.w, -sand_front.w * 0.7, ahead);
+        climate[C_WALL] = vec4<f32>(-sand_front.yz, seen * sky_visible, climate[C_WALL].w);
+    }
+    climate[C_WALL_COLOR] = vec4<f32>(select(mix(vec3<f32>(0.10, 0.125, 0.19), vec3<f32>(0.42, 0.45, 0.52), h.daylight), dust, sand_front.x == 1.0), 0.0);
     let mapped = mod_is_live() && frame.mods[0].x > 0.5;
     transport(h, local, mapped);
     let blown = climate[C_WIND].zw + mix(h.wind * 2.0, climate[C_SQUALL].xy, h.storm) * frame.delta_time;
@@ -419,7 +479,9 @@ fn compute(input: ComputeInput) {
         }
     }
     climate[C_CLOUDS] = vec4<f32>(CLOUD_FOOT, 344.0, max(cover, select(0.0, 0.01, mapped)), mix(1.0, 0.8, h.clouds));
-    let cloud_range = mix(mix(3300.0, 1260.0, h.snow), mix(940.0, 435.0, h.gust), h.blizzard);
+    // A downpour hides the white clouds that stand beyond it.
+    let pouring = select(0.0, local.x, climate[C_FRONT].x >= 2.0);
+    let cloud_range = mix(mix(mix(3300.0, 1260.0, h.snow), mix(940.0, 435.0, h.gust), h.blizzard), 520.0, pouring);
     climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, max(1.0 / cloud_range, 0.35 * place.density.x));
     climate[C_CLOUD_FROM] = vec4<f32>(p.cloud_from, select(0.0, 1.0, mapped));
     cloud_history();

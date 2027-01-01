@@ -13,7 +13,7 @@ shared = ["common.wgsl"]
 
 [[resource]]
 name = "climate"
-buffer = 18192
+buffer = 18432
 element = "vec4<f32>"
 keep = "world"
 
@@ -24,6 +24,13 @@ buffer = 4
 element = "atomic<u32>"
 keep = "world"
 
+# Eight rows from Weatherfront about the weather of warm lands, written by its native part (mods/weatherfront/mod/src/fronts.rs).
+[[resource]]
+name = "fronts"
+buffer = 128
+element = "vec4<f32>"
+keep = "world"
+
 [kept]
 reach = 64
 
@@ -32,7 +39,7 @@ file = "climate.wgsl"
 files = ["heavens.wgsl", "palette.wgsl", "climate_layout.wgsl", "relief.wgsl", "places.wgsl", "sky_visibility.wgsl", "precipitation.wgsl", "falling.wgsl", "storm.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "local_lamps.wgsl", "fall_grid.wgsl", "cover.wgsl"]
 dispatch = [1, 1, 1]
 workgroup = [1, 1, 1]
-reads = ["lamp_source_previous", "weather_map_previous", "far_relief"]
+reads = ["lamp_source_previous", "weather_map_previous", "far_relief", "fronts"]
 writes = ["climate", "lamp_seen", "showers", "local_sources"]
 
 # Clouds are worked out before the world draws: once for the picture and once as a map of the sky for reflections.
@@ -84,7 +91,7 @@ writes = ["weather_map", "showers"]
 
 [[before_world]]
 file = "sky_dome.wgsl"
-files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl", "aurora.wgsl", "dome.wgsl", "bolt.wgsl"]
+files = ["climate_layout.wgsl", "sky_visibility.wgsl", "air.wgsl", "snowfall.wgsl", "clouds.wgsl", "cirrus.wgsl", "aurora.wgsl", "dome.wgsl", "bolt.wgsl", "sandwall.wgsl"]
 dispatch = [256, 256, 1]
 workgroup = [8, 8, 1]
 reads = ["climate", "weather_map", "sky_dome_previous"]
@@ -542,7 +549,7 @@ reads = ["bloom_8"]
 
 [[post]]
 file = "post/mist.wgsl"
-files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl", "relief.wgsl", "stained.wgsl", "cover.wgsl", "indoors.wgsl", "glass_stack.wgsl"]
+files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl", "relief.wgsl", "stained.wgsl", "cover.wgsl", "indoors.wgsl", "glass_stack.wgsl", "sandwall.wgsl", "post/blown.wgsl"]
 name = "Mist"
 output = "mist"
 scale = 0.5

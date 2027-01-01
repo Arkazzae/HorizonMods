@@ -74,3 +74,12 @@ const C_CELLS: u32 = 64u;       // the weather the client simulated: 64 x 64 cel
 const C_LAMPS: u32 = 1088u;     // the lamps nearest to the camera, two rows each, nearest first: place in the world, light level 0-1 (0 ends the list) | colour, how much of it is there: a lamp far away or just found is less
 const LAMPS: u32 = 24u;
 const C_DUST: u32 = 1136u;     // dust low over a desert: its colour, how much of the horizon it takes
+
+// Weather that Weatherfront brings to deserts and the tropics, see `fronts` in horizon-shaders.toml. All zero without it.
+const C_FRONT: u32 = 1140u;     // kind (1 sand, 2 downpour, 3 cyclone), the way it goes (x, z), how deep it is in blocks
+const C_FRONT_EDGE: u32 = 1141u; // its edge or middle (world x, z), how far it has risen over the horizon, how much of the land is made for it
+const C_HEAT: u32 = 1142u;      // heat wave, steam, morning fog in a jungle, eye of a cyclone
+const C_BLOW: u32 = 1143u;      // wind of the front (x, z), sand in the air here, how red it is
+const C_WHIRLS: u32 = 1144u;    // four dust devils: foot in the world, height
+const C_SAND: u32 = 1148u;      // colour of the sand in the air, how much of the sun the wall hides
+const C_BLOWN: u32 = 1149u;     // how far that wind has carried the sand (x, z)
