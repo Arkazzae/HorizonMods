@@ -3,12 +3,15 @@ use crate::warm::{Moment, Sky, Warm, devils, front::Kind, smooth};
 use mod_api::{
     ClientHost, Heightmap, LevelRef, ParticleKey, ParticleOptions, Registrar, SoundPlay, SoundRef, SoundSource, SoundState,
 };
+use std::collections::HashMap;
 use std::f64::consts::TAU;
 use std::sync::OnceLock;
 
 /// Blocks a tick that a full wind adds on the ground. Friction leaves a little more than twice as much.
 const PUSH: f64 = 0.0085;
 const SIDE_ROOM: f64 = 13.;
+/// Whirls farther away than this are not drawn.
+const SIGHT: f64 = 120.;
 const SAND: [u32; 2] = [0xd9_c793, 0xb8_6430];
 const LIT_SAND: [u32; 2] = [0x9a_6a33, 0x84_3d1b];
 const LEAVES: [[f32; 4]; 3] = [[0.25, 0.55, 0.14, 1.], [0.34, 0.63, 0.19, 1.], [0.19, 0.44, 0.12, 1.]];
@@ -43,6 +46,8 @@ pub struct Outdoors {
     dice: u64,
     /// Under the open sky, eased, for the sounds.
     open: f32,
+    /// Where each whirl stood a tick ago and where it stands now.
+    stands: HashMap<u32, [devils::Stand; 2]>,
 }
 
 impl Outdoors {
@@ -111,7 +116,10 @@ impl Outdoors {
             self.steam(host, level, at, warm);
         }
         if warm.dry > 0. {
-            self.whirls(host, level, at, warm, now, rain, !watches);
+            self.settle(host, level, at, warm, now, rain);
+            self.toss(host, at, warm, now, rain, !watches);
+        } else {
+            self.stands.clear();
         }
         Some(())
     }
@@ -180,10 +188,39 @@ impl Outdoors {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn whirls(&mut self, host: &mut dyn ClientHost, level: LevelRef, at: [f64; 3], warm: Warm, now: Moment, rain: f32, touches: bool) {
+    fn settle(&mut self, host: &dyn ClientHost, level: LevelRef, at: [f64; 3], warm: Warm, now: Moment, rain: f32) {
+        let mut stands = HashMap::new();
+        for devil in self.devils(at, now.game, warm, rain) {
+            let [x, z] = devil.at.map(|v| v.floor() as i32);
+            let Some(top) = top(host, [x, z]) else { continue };
+            let on_sand = redness(&name(host, level, [x, top - 1, z])).is_some();
+            let foot = f64::from(top);
+            let was = self.stands.get(&devil.key).map_or(devils::Stand { foot, held: f32::from(on_sand) }, |s| s[1]);
+            stands.insert(devil.key, [was, was.follow(foot, on_sand)]);
+        }
+        self.stands = stands;
+    }
+
+    fn devils(&self, at: [f64; 3], game: f64, warm: Warm, rain: f32) -> Vec<devils::Devil> {
+        let busy = devils::busy(warm.sun, warm.blows(), rain.max(warm.rain));
+        devils::near(self.sky.salt, [at[0], at[2]], game, busy, SIGHT)
+    }
+
+    /// The whirls around a place, each with its foot, at a part of a tick.
+    pub fn whirls(&self, at: [f64; 3], game: f64, warm: Warm, rain: f32, part: f32) -> Vec<(devils::Devil, [f64; 3])> {
+        let stands = |mut devil: devils::Devil| {
+            let [was, now] = self.stands.get(&devil.key)?;
+            let stand = was.between(*now, part);
+            let away = (devil.at[0] - at[0]).hypot(devil.at[1] - at[2]) as f32;
+            devil.force *= stand.held * smooth(SIGHT as f32, SIGHT as f32 - 25., away);
+            (devil.force > 0.02).then_some((devil, [devil.at[0], stand.foot, devil.at[1]]))
+        };
+        self.devils(at, game, warm, rain).into_iter().filter_map(stands).collect()
+    }
+
+    fn toss(&mut self, host: &mut dyn ClientHost, at: [f64; 3], warm: Warm, now: Moment, rain: f32, touches: bool) {
         let Some(keys) = KEYS.get() else { return };
-        for (devil, foot) in whirls(host, level, self.sky.salt, at, now.game, warm, rain) {
+        for (devil, foot) in self.whirls(at, now.game, warm, rain, 1.) {
             let size = f64::from(devil.size);
             for _ in 0..(5. + 11. * devil.force) as usize {
                 let up = self.unit().powf(0.8);
@@ -271,24 +308,4 @@ fn redness(ground: &str) -> Option<f32> {
     } else {
         None
     }
-}
-
-/// The whirls around a place that stand on sand, each with its foot.
-pub fn whirls(
-    host: &dyn ClientHost,
-    level: LevelRef,
-    salt: u32,
-    at: [f64; 3],
-    game: f64,
-    warm: Warm,
-    rain: f32,
-) -> Vec<(devils::Devil, [f64; 3])> {
-    let busy = devils::busy(warm.sun, warm.blows(), rain.max(warm.rain));
-    let on_sand = |devil: devils::Devil| {
-        let [x, z] = devil.at.map(|v| v.floor() as i32);
-        let top = top(host, [x, z])?;
-        redness(&name(host, level, [x, top - 1, z]))?;
-        Some((devil, [devil.at[0], f64::from(top), devil.at[1]]))
-    };
-    devils::near(salt, [at[0], at[2]], game, busy, 110.).into_iter().filter_map(on_sand).collect()
 }

@@ -303,15 +303,10 @@ fn draw_fronts(host: &dyn ClientHost, state: &View, partial: f32) {
     let read = || {
         let clock = host.clock()?;
         let at = host.local_player()?.entity().eye_position(host)?;
-        let level = host.client_session().client_level()?;
         let now = Moment { game: clock.game_time as f64 + f64::from(partial), sun: clock.day_time };
         let sky = state.outdoors.sky();
         let warm = sky.at([at[0], at[2]], now, state.rain);
-        let whirls = if warm.dry > 0. {
-            outdoors::whirls(host, level, sky.salt, at, now.game, warm, state.rain)
-        } else {
-            Vec::new()
-        };
+        let whirls = state.outdoors.whirls(at, now.game, warm, state.rain, partial);
         Some(fronts::pack(sky.front, warm, now.game, state.outdoors.red, &whirls))
     };
     fronts::set(read().unwrap_or([[0.; 4]; ROWS]));

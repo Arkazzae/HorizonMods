@@ -201,7 +201,7 @@ fn step(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, tick: i64
     }
     if rules & HEAT != 0 {
         if current.body.overheated() {
-            // As much as sprinting all the time.
+            // Half a drumstick of food about every 40 seconds.
             player.add_exhaustion(host, 0.1);
         }
         if tick % 80 == 0

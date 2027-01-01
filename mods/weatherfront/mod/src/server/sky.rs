@@ -32,6 +32,8 @@ struct State {
     given: HashMap<u128, [f32; 2]>,
     /// Places that had their wall of sand in this thunderstorm.
     served: Vec<[f64; 2]>,
+    /// Somebody cleared the sky, so the calendar waits until this tick.
+    quiet_until: i64,
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
@@ -153,7 +155,7 @@ fn launch(s: &mut State, kind: Kind, at: [f64; 2], now: i64, dice: &mut Dice) {
 
 fn plan(s: &mut State, lands: Lands, at: [f64; 2], salt: u32, now: Moment, level: (f32, f32), dice: &mut Dice) {
     let game = now.game as i64;
-    if s.fronts.iter().any(|f| f.matters(at, now.game)) {
+    if game < s.quiet_until || s.fronts.iter().any(|f| f.matters(at, now.game)) {
         return;
     }
     let tick = now.sun.rem_euclid(DAY);
@@ -208,6 +210,8 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, players: &[PlayerRef], g
     if weather.1 < 0.1 {
         s.served.clear();
     }
+    // Another dimension takes the rain away from a player, so it has to be given again.
+    s.given.retain(|id, _| players.iter().any(|p| p.uuid() == *id));
     let places: Vec<_> = players.iter().filter_map(|p| place(host, *p).map(|at| (*p, at))).collect();
     if game % 20 == 0 {
         s.fronts.retain(|f| places.iter().any(|(_, [x, _, z])| f.matters([*x, *z], now.game)));
@@ -380,6 +384,7 @@ fn order(host: &mut dyn ServerHost, e: &RunModCommandEvent<'_>, word: &str) -> R
         _ => {
             s.fronts.clear();
             s.wave_until = 0;
+            s.quiet_until = now + LATE;
             return Ok(player);
         }
     };

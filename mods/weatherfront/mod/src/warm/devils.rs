@@ -43,7 +43,9 @@ pub fn near(salt: u32, pos: [f64; 2], game: f64, busy: f32, reach: f64) -> Vec<D
             let shifted = time / TURN + f64::from(roll(salt, square, 1));
             let key = square ^ (shifted.floor() as i64 as u32).wrapping_mul(0x9e37_79b1);
             let dice = |n| roll(salt, key, n);
-            if dice(2) >= SHARE * busy {
+            // A rising wind wears a whirl out, it does not switch it off.
+            let spared = smooth(0., 0.07, SHARE * busy - dice(2));
+            if spared <= 0. {
                 continue;
             }
             let age = shifted.fract() as f32;
@@ -57,7 +59,7 @@ pub fn near(salt: u32, pos: [f64; 2], game: f64, busy: f32, reach: f64) -> Vec<D
                 start[1] + aside[1] + way.sin() * gone + way.cos() * sway,
             ];
             if (at[0] - pos[0]).hypot(at[1] - pos[1]) <= reach {
-                let force = smooth(0., 0.15, age) * (1. - smooth(0.8, 1., age));
+                let force = spared * smooth(0., 0.15, age) * (1. - smooth(0.8, 1., age));
                 found.push(Devil { at, size: 0.6 + 0.8 * dice(8), force, key });
             }
         }
@@ -79,9 +81,44 @@ pub fn swirl(devil: &Devil, [dx, dy, dz]: [f64; 3]) -> Option<[f64; 3]> {
     Some([-nz * round - nx * pull, 0.16 * force, nx * round - nz * pull])
 }
 
+/// How a whirl stands on the ground: the height of its foot, and how much of it is left off the sand.
+#[derive(Clone, Copy)]
+pub struct Stand {
+    pub foot: f64,
+    pub held: f32,
+}
+
+impl Stand {
+    /// A step of the land or the end of the sand is met in a few ticks, not at once.
+    pub fn follow(self, foot: f64, on_sand: bool) -> Self {
+        let held = self.held + if on_sand { 0.06 } else { -0.06 };
+        Self { foot: self.foot + (foot - self.foot) * 0.22, held: held.clamp(0., 1.) }
+    }
+
+    pub fn between(self, next: Self, part: f32) -> Self {
+        Self {
+            foot: self.foot + (next.foot - self.foot) * f64::from(part),
+            held: self.held + (next.held - self.held) * part,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_whirl_climbs_a_step_and_fades_off_the_sand() {
+        let mut stand = Stand { foot: 64., held: 1. };
+        for _ in 0..30 {
+            let next = stand.follow(66., false);
+            assert!(next.foot - stand.foot < 0.5 && stand.held - next.held < 0.07);
+            assert!((stand.between(next, 0.5).foot - (stand.foot + next.foot) / 2.).abs() < 1e-9);
+            stand = next;
+        }
+        assert!((stand.foot - 66.).abs() < 0.01);
+        assert_eq!(stand.held, 0.);
+    }
 
     #[test]
     fn they_wander_without_jumps_and_rise_from_nothing() {
@@ -101,6 +138,22 @@ mod tests {
             }
         }
         assert!(seen > 2000, "only {seen}");
+    }
+
+    #[test]
+    fn a_rising_wind_wears_them_out() {
+        let all = |busy: f32| near(5, [40., -700.], 9000., busy, 400.);
+        let mut before = all(1.);
+        assert!(!before.is_empty());
+        for step in (0..1000).rev() {
+            let now = all(step as f32 / 1000.);
+            for a in &before {
+                let left = now.iter().find(|b| b.key == a.key).map_or(0., |b| b.force);
+                assert!(a.force - left < 0.02, "{a:?} fell to {left}");
+            }
+            before = now;
+        }
+        assert!(before.is_empty());
     }
 
     #[test]
