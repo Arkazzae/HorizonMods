@@ -525,6 +525,12 @@ and return strokes take the same path. With **Less flashing** on, the
 strike should leave only a soft glow. Switch packs to check that Horizon
 draws its own bolt again.
 
+Strike once more while the storm is young: run `weather clear`, wait two
+minutes, run `weather thunder` and summon the bolt five seconds later, so
+that it rains under a sky with gaps between the clouds. During the flash
+those gaps must stay smooth. No outline like a distant mountain may
+appear in them, and the sun must not shine through one.
+
 Repeat the capture at render distance 8 with a strike 110 blocks away.
 Horizon draws bolts only up to 64 blocks there, but the Skyreach bolt and
 its flash must still appear one frame after `status` reports the bolt.

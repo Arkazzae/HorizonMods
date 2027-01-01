@@ -89,11 +89,11 @@ fn compute(input: ComputeInput) {
         }
         let past = mix(vec2<f32>(falling.through, 1.0), vec2<f32>(1.0, now.through), up_in_clouds());
         seen = vec4<f32>(now.light * past.x + falling.light * past.y, now.through * falling.through);
-        // The light of lightning on whatever cloud and snow there is, however much of it this one ray found.
-        let of_cloud = (1.0 - now.through) * past.x + 0.1;
+        // The light of lightning on the cloud and the rain or snow that this ray found, each by its own share.
+        let of_cloud = (1.0 - now.through) * past.x;
         let of_snow = (1.0 - falling.through) * past.y;
-        let flash = FLASH * (now.flash * of_cloud + falling.flash * of_snow) / (of_cloud + of_snow);
-        seen = vec4<f32>(seen.rgb + flash * climate[C_FLASH].w * (1.0 - seen.a), seen.a);
+        let flash = FLASH * (now.flash * of_cloud + falling.flash * of_snow);
+        seen = vec4<f32>(seen.rgb + flash * climate[C_FLASH].w, seen.a);
         seen = vec4<f32>(seen.rgb + sunbeams(direction, seen.a, dither), seen.a);
 
         // The sky behind is smooth. What seems to move is the cloud, however thin it is.
@@ -107,8 +107,13 @@ fn compute(input: ComputeInput) {
         let uv = before.xy / before.w * vec2<f32>(0.5, -0.5) + 0.5;
         if frame.reset_reasons == 0u && frame.delta_time > 0.0 && before.w > 0.0 && all(uv > vec2<f32>(0.0)) && all(uv < vec2<f32>(1.0)) {
             var old = textureSampleLevel(cloud_view_previous, linear_sampler, uv, 0.0);
-            // Lightning mustn't lag: the old picture gets as much more or less of it as there is now.
-            old = vec4<f32>(max(old.rgb + flash * (climate[C_FLASH].w - climate[C_BOLT].w) * (1.0 - old.a), vec3<f32>(0.0)), old.a);
+            // Lightning mustn't lag: the old picture gets as much more or less of it as there is now. Its cloud counts, not
+            // that of this ray, and where it shows only rain, no cloud may shine: the closest one changes from ray to ray,
+            // and its light on the rain would draw the outline of a mountain in the sky.
+            let cloud_then = saturate(1.0 - old.a / max(falling.through, 1e-3));
+            let snow_then = (1.0 - falling.through) * mix(1.0, 1.0 - cloud_then, up_in_clouds());
+            let flash_then = FLASH * (now.flash * cloud_then * past.x + falling.flash * snow_then);
+            old = vec4<f32>(max(old.rgb + flash_then * (climate[C_FLASH].w - climate[C_BOLT].w), vec3<f32>(0.0)), old.a);
             // One distance can't be right for all of a ray. The more the clouds shift against each other, the less of the old
             // picture is kept, or edges would trail behind in fast flight. What was there may have been closer and gone by now.
             let last = textureLoad(cloud_away_previous, vec2<i32>(uv * vec2<f32>(size)), 0).r;
