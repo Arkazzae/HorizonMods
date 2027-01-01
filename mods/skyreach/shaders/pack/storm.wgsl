@@ -30,6 +30,9 @@ fn transport(h: Heavens, local: vec4<f32>, mapped: bool) {
 
 // Positive path IDs mark the peak. The same negative ID marks the
 // cooling channel on the next tick. Keep the whole cloud lit a bit longer.
+// The game strikes up to four times down one path within a second. Only the
+// first stroke lights everything, the rest stir its fading light: at full
+// strength each time the whole picture would blink.
 fn lightning(h: Heavens, foot: f32) {
     let old = climate[C_FLASH];
     let last = climate[C_BOLT];
@@ -41,6 +44,7 @@ fn lightning(h: Heavens, foot: f32) {
     var ground = last.x;
     var seed = last.y;
     var visible = 0.0;
+    let fading = old.w * exp2(-frame.delta_time / select(0.16, 0.32, reduced_flashing));
     let striking = replaced_strike() || frame.lightning.w > 0.0;
     if striking {
         let stroke = frame.mods[5];
@@ -49,11 +53,12 @@ fn lightning(h: Heavens, foot: f32) {
         source = vec3<f32>(strike.x, max(foot + 12.0, ground + 64.0), strike.z);
         seed = floor(hash21(floor(strike.xz + 0.01)) * 65535.0) + select(0.0, abs(stroke.w), replaced_strike());
         let peak = !replaced_strike() || stroke.w > 0.0;
-        light = select(0.42, 0.86, peak);
+        let first = last.x == 0.0 || last.y != seed || old.w <= 0.005 || old.w > 0.8;
+        light = select(max(fading, select(0.2, 0.36, peak)), 0.86, peak && first);
         visible = select(0.48, 1.0, peak);
     } else if last.x != 0.0 && old.w > 0.005 {
         // Leave the cloud lit briefly between the bolt's return strokes.
-        light = old.w * exp2(-frame.delta_time / select(0.072, 0.32, reduced_flashing));
+        light = fading;
     } else if h.storm > h.blizzard && !reduced_flashing {
         // One possible discharge per eight seconds of game time. Keep
         // its source fixed during both strokes, even when the viewer moves.

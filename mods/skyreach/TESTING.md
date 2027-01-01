@@ -578,7 +578,9 @@ hold, run `summon minecraft:lightning_bolt 879 68 -375` and step 90 frames.
 Pass `--strike /path/to/export` to the precipitation check above to test
 the width and movement across the sky of the main channel and its disappearance.
 Check that the branches fade towards their tips, the trees hide the foot
-and return strokes take the same path. With **Less flashing** on, the
+and return strokes take the same path. Only the first stroke lights the
+whole picture. The return strokes that follow within a second stir its
+fading light, so the picture must not blink. With **Less flashing** on, the
 strike should leave only a soft glow. Switch packs to check that Horizon
 draws its own bolt again.
 
