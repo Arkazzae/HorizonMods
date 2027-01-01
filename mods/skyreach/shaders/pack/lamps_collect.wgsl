@@ -256,15 +256,20 @@ fn stack_glass(cell: vec3<i32>, corner: vec3<f32>, id: u32) {
     var along = vec3<i32>(0);
     across[(axis + 1u) % 3u] = 1;
     along[(axis + 2u) % 3u] = 1;
-    // The dye runs on for half a block behind a frame, or the soft edge of a patch of light would be pale.
-    let low = -2 * vec2<i32>(vec2<bool>(framed(cell - across), framed(cell - along)));
-    let high = 4 + 2 * vec2<i32>(vec2<bool>(framed(cell + across), framed(cell + along)));
+    // The dye runs on behind a frame, or the soft edge of a patch of light would be pale.
+    let low = -vec2<i32>(frame_steps(cell, -across), frame_steps(cell, -along));
+    let high = 4 + vec2<i32>(frame_steps(cell, across), frame_steps(cell, along));
     for (var y = low.y; y < high.y; y++) {
         for (var x = low.x; x < high.x; x++) {
             let point = corner + 0.5 + vec3<f32>(across) * (f32(x) * 0.25 - 0.375) + vec3<f32>(along) * (f32(y) * 0.25 - 0.375);
             atomicMax(&local_sources[stack_index(vec2<i32>(floor(stack_spot(point, right, up))))], word);
         }
     }
+}
+
+// Quarters of a block: a whole block behind a wall, and half of a bar between two windows.
+fn frame_steps(cell: vec3<i32>, step: vec3<i32>) -> i32 {
+    return select(0, select(2, 4, framed(cell + 2 * step)), framed(cell + step));
 }
 
 fn framed(at: vec3<i32>) -> bool {

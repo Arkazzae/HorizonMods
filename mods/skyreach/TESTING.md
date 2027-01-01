@@ -2212,6 +2212,13 @@ the colour of the outer sheet alone. Two touching layers of the same dye
 count as one thick pane. Between the lower two of three sheets the light
 also has the colour of the outer one alone.
 
+To check the edges, build a dark room with a white floor and a stone wall
+four blocks thick on the east side. Give the wall two windows of blue
+glass on the outside, five blocks wide and seven high, and add a sheet of
+red glass on the inside of one of them. Set the time to 1100. Both
+patches on the floor should fade into the shade without a pale line
+around them.
+
 #### Checking the blend
 
 Use the turn test settings and the native mod. Set the camera with

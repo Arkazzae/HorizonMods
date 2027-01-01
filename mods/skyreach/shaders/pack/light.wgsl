@@ -475,6 +475,20 @@ fn behind_solid(p: vec3<f32>, blocks: f32) -> f32 {
     return (p.z - textureLoad(shadow_map, shadow_texel(p), 0)) * blocks;
 }
 
+// What the samples of a disc find in the map of glass: the colours of those that the light gets through to and their number,
+// then how far away the panes are in total and how many samples met one.
+struct Panes { dyed: vec4<f32>, depth: vec2<f32> }
+
+fn panes_in(disc: SunDisc, count: u32, radius: f32, blocks: f32) -> Panes {
+    var seen: Panes;
+    for (var i = 0u; i < count; i += 1u) {
+        let pane = through_glass(sun_tap(disc, i, count, radius), blocks);
+        if pane.w > 0.0 { seen.depth += vec2<f32>(pane.w, 1.0); }
+        if pane.w >= 0.0 { seen.dyed += vec4<f32>(pane.rgb, 1.0); }
+    }
+    return seen;
+}
+
 // Whether the sun reaches a place, from a single look. Enough for the glow in a pane of glass.
 fn sun_reaches(position: vec3<f32>, sky_level: f32) -> f32 {
     let p = shadow_position(position);
@@ -518,9 +532,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     let looks = select(select(4u, 6u, shadow_softness > 1u), 1u, hard);
     var gap = 0.0;
     var hits = 0.0;
-    var depth = 0.0;
-    var found = 0.0;
-    var dyed = vec4<f32>(0.0);
+    var seen: Panes;
     for (var i = 0u; i < looks; i += 1u) {
         let p = sun_tap(disc, i, looks, widest);
         let there = behind_solid(p, blocks);
@@ -530,17 +542,8 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
         }
     }
     // Most of a room lies in full shade, where the glass needs no search.
-    if hits < f32(looks) {
-        for (var i = 0u; i < looks; i += 1u) {
-            let pane = through_glass(sun_tap(disc, i, looks, widest), blocks);
-            if pane.w > 0.0 {
-                depth += pane.w;
-                found += 1.0;
-            }
-            if pane.w >= 0.0 { dyed += vec4<f32>(pane.rgb, 1.0); }
-        }
-    }
-    let panes = found;
+    if hits < f32(looks) { seen = panes_in(disc, looks, widest, blocks); }
+    let panes = seen.depth.y;
     let most = max(widest, least);
     let radius = clamp(gap / max(hits, 1.0) * SUN_SPREAD, least, most);
     let samples = select(select(6u, 12u, shadow_softness > 1u || panes > 0.0), 1u, hard);
@@ -556,17 +559,18 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     if all * lit > 0.0 && (panes > 0.0 || local_sources[ANY_GLASS] != 0u) {
         // The frame decides how much light there is and only the panes what colour it has, or a pale rim would run
         // along every bar.
-        let wide = clamp((depth + gap) / all * GLASS_SPREAD, least, most);
+        let wide = clamp((seen.depth.x + gap) / all * GLASS_SPREAD, least, most);
         // High windows blur as far as the search has looked, so it knows their colour.
         if wide < widest * select(0.75, 2.0, panes == 0.0) {
-            dyed = vec4<f32>(0.0);
-            for (var i = 0u; i < 8u; i += 1u) {
-                let pane = through_glass(sun_tap(disc, i, 8u, wide), blocks);
-                if pane.w >= 0.0 { dyed += vec4<f32>(pane.rgb, 1.0); }
-            }
+            // Under a fine grating every one of these can end on a bar. The colour from the first search still holds then.
+            let closer = panes_in(disc, 8u, wide, blocks);
+            if closer.dyed.w > 0.0 { seen = closer; }
         }
-        if dyed.w > 0.0 { color = dyed.rgb / dyed.w; }
-        if panes > 0.0 && local_sources[ANY_STACK] != 0u { color *= other_sheets(start, sunward, right, depth / panes, dice); }
+        // The last trace of light around a patch, where no sample met the glass, would draw a pale line there.
+        if seen.dyed.w > 0.0 { color = seen.dyed.rgb / seen.dyed.w; } else if !hard { lit *= smoothstep(0.1, 0.35, lit); }
+        if seen.depth.y > 0.0 && local_sources[ANY_STACK] != 0u {
+            color *= other_sheets(start, sunward, right, seen.depth.x / seen.depth.y, dice);
+        }
     }
     // Light doesn't reach where the sky doesn't, even past the edge of the map.
     lit *= smoothstep(0.0, 0.25, sky_level);
