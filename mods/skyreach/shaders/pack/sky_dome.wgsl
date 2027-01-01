@@ -63,11 +63,13 @@ fn sky_over(place: vec2<f32>) -> vec4<f32> {
         total += weight;
         axis = vec2<f32>(-0.73737 * axis.x - 0.67549 * axis.y, 0.67549 * axis.x - 0.73737 * axis.y);
     }
-    // Less warm ground bounce reaches the sky under thick clouds.
-    // Moonlight already carries a cool tint.
+    // By day the white belly of a cloud is brighter than the blue it hides, so its shade is lit by more than a clear sky,
+    // and in a neutral colour. At night a cloud only hides stars. Under the closed cover of rain the palette already counts
+    // that light, and a heavy bank takes some of it.
     let daylight = climate[C_SUN_COLOR].w;
-    let loss = mix(vec3<f32>(0.26), vec3<f32>(0.44, 0.34, 0.20), daylight);
-    let light = 1.0 - (loss * shade + vec3<f32>(0.18) * storm) / total;
+    let closed = saturate((1.0 - climate[C_CLOUDS].w) * 5.0);
+    let lent = mix(vec3<f32>(-0.26), mix(vec3<f32>(2.60, 2.00, 1.20), vec3<f32>(-0.44, -0.34, -0.20), closed), daylight);
+    let light = 1.0 + (lent * shade - vec3<f32>(0.18) * storm) / total;
     return vec4<f32>(light, middle / max(shade, 0.001));
 }
 

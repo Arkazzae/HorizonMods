@@ -438,6 +438,16 @@ Move sideways over the water. Streaks should tilt with the movement
 while the ripples stay in place. Compare **Medium** at the same spot.
 It should keep the ripples and omit the extra beads.
 
+### In the shade of a cloud
+
+On seed 24 at time 6000 in clear weather, look from
+`-1799.5 92 -639.5 108 9` and wait until a cloud covers the trees. Run
+`tick freeze`. The shaded trees are much darker than those in the sun, but
+keep their colour and detail. The light in the shade is neutral, not blue.
+At night clouds still darken the ground. In settled weather clouds are
+rare, most of them come in the two minutes after rain. To keep them there
+for a test, raise `DRY_COVER` to 0.62 in a copy of the pack.
+
 ### Swamp water
 
 On seed 24 at time 5000 in clear weather, look from

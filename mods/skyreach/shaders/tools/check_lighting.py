@@ -398,9 +398,40 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     assert storm[3] == clear[3], "a thunderstorm was brightened"
 
 
+def check_cloud_shade():
+    """The shade of a white cloud gets its light from the cloud. Rain and night take light away instead."""
+    code = source("pack/climate_layout") + """
+struct Heap { height: f32, base: f32, slant: f32, storm: f32, anvil: f32, cap: f32 }
+const ANVIL = 254.0;
+const ANVIL_THICK = 38.0;
+const cloud_quality = 2u;
+var<private> climate: array<vec4f, 1136>;
+var<private> cover: f32;
+var<private> tower: f32;
+fn weather_over(at: vec2f) -> vec4f { return vec4f(0.0); }
+fn heap_over(at: vec2f, weather: vec4f) -> Heap { return Heap(300.0 * cover, 0.0, 1.0, tower, -1.0, 0.0); }
+""" + functions(source("pack/sky_dome"), "sky_over") + """
+@group(0) @binding(0) var<storage, read_write> lights: array<vec4f>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    cover = select(1.0, 0.0, id.x == 0u);
+    tower = select(0.0, 1.0, id.x == 2u);
+    climate[C_CLOUDS].w = select(1.0, 0.8, id.x == 3u);
+    climate[C_SUN_COLOR].w = select(1.0, 0.0, id.x == 4u);
+    lights[id.x] = sky_over(vec2f(0.0));
+}
+"""
+    clear, cloud, tower, rain, night = compute_with_buffers({}, {0: (5, 4, "f")}, code, n=5)[0].tolist()
+    assert clear[:3] == [1, 1, 1]
+    assert 2.7 < cloud[1] < 3.2 and cloud[0] > cloud[1] > cloud[2] > 1, "the shade of a cloud is too dark or too blue"
+    assert all(a < b for a, b in zip(tower[:3], cloud)), "a thundercloud lets more light through than a white one"
+    assert all(0.5 < value < 1 for value in rain[:3] + night[:3])
+
+
 def main():
     check_jungle()
     check_overcast()
+    check_cloud_shade()
     check_relief()
     captures = compute_with_buffers({}, {0: (33, 11, 4, "f")}, shader(), n=33)[0].tolist()
     drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light = zip(*captures)
