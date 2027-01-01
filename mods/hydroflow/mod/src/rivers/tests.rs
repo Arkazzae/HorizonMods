@@ -180,6 +180,45 @@ fn water_runs_down_every_step() {
 }
 
 #[test]
+fn running_water_ends_with_its_source() {
+    let seed = SEEDS[0];
+    let mut world = World::new(seed);
+    let mut shape = |x: i32, z: i32| {
+        let plate = plate_of(seed, x, z);
+        let plan = world.plans.entry(plate).or_insert_with(|| Plan::new(seed, plate, &world.land));
+        plan.shape(x, z)
+    };
+    let mut blocks: HashMap<[i32; 3], (u8, bool)> = HashMap::new();
+    for z in 300..900 {
+        for x in 300..900 {
+            for cell in super::water::column(&mut shape, x, z) {
+                let amount = match cell.water {
+                    Water::Running(level) => 8 - level,
+                    Water::Still | Water::Falling => 8,
+                };
+                blocks.insert([x, cell.y, z], (amount, cell.water == Water::Still));
+            }
+        }
+    }
+    let inside = |[x, _, z]: [i32; 3]| (310..890).contains(&x) && (310..890).contains(&z);
+    let running: Vec<[i32; 3]> = blocks.iter().filter(|(at, (_, spring))| !spring && inside(**at)).map(|(&at, _)| at).collect();
+    assert!(running.len() > 300, "{}", running.len());
+    for &at in &running {
+        assert!(fed(|at| blocks.get(&at).copied(), at), "{at:?} dries up by itself");
+    }
+    // A dam takes every spring away. Nothing may keep itself alive.
+    blocks.retain(|_, (_, spring)| !*spring);
+    loop {
+        let dry: Vec<[i32; 3]> = blocks.keys().copied().filter(|&at| !fed(|at| blocks.get(&at).copied(), at)).collect();
+        if dry.is_empty() {
+            break;
+        }
+        blocks.retain(|at, _| !dry.contains(at));
+    }
+    assert!(blocks.is_empty(), "{} blocks of water stay", blocks.len());
+}
+
+#[test]
 fn a_boat_can_follow_every_stream_to_its_end() {
     for seed in SEEDS {
         let land = Hills(seed);

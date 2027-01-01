@@ -69,3 +69,14 @@ pub(super) fn column(shape: &mut impl FnMut(i32, i32) -> Option<super::Shape>, x
     }
     cells
 }
+
+/// Whether water still reaches running water, which `water` gives as its amount and whether it is a spring. Once somebody
+/// builds a dam this fails for the first block below it, and as that dries up for one after the other.
+pub fn fed(water: impl Fn([i32; 3]) -> Option<(u8, bool)>, [x, y, z]: [i32; 3]) -> bool {
+    let amount = water([x, y, z]).map_or(0, |(amount, _)| amount);
+    water([x, y + 1, z]).is_some()
+        || [[x + 1, y, z], [x - 1, y, z], [x, y, z + 1], [x, y, z - 1]]
+            .into_iter()
+            .filter_map(&water)
+            .any(|(other, spring)| spring || other > amount)
+}

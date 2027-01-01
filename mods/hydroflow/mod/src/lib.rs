@@ -137,9 +137,13 @@ impl Hooks for Hydroflow {
         }
     }
 
-    fn fluid_tick(&self, _: &dyn LevelHost, event: &mut FluidTickEvent<'_>) -> Flow {
+    fn fluid_tick(&self, host: &dyn LevelHost, event: &mut FluidTickEvent<'_>) -> Flow {
         let [x, y, z] = [event.pos.x, event.pos.y, event.pos.z];
-        let ours = event.dimension == LevelDimension::Overworld && event.fluid.ends_with("water") && rivers::swift(x, y, z);
+        let water = |at| host.fluid_state(at).filter(|fluid| fluid.amount > 0).map(|fluid| (fluid.amount, fluid.source));
+        let ours = event.dimension == LevelDimension::Overworld
+            && event.fluid.ends_with("water")
+            && rivers::swift(x, y, z)
+            && rivers::fed(water, [x, y, z]);
         if ours { Flow::Cancel } else { Flow::Continue }
     }
 
