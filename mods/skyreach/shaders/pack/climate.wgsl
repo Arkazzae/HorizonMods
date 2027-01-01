@@ -122,6 +122,17 @@ fn shaft_sun(h: Heavens) -> vec4<f32> {
     return vec4<f32>(hue, mix(0.95, 1.0, h.daylight) * (1.0 - 0.35 * h.clouds));
 }
 
+// Height of the foot of the clouds.
+const CLOUD_FOOT: f32 = 192.0;
+
+// The share of light from a body of the sky that gets through falling snow and rain, which reach up to the clouds. They hide
+// the land as well. Without this, a ridge that is gone in the haze would still cut the square of a low sun off.
+fn past_weather(p: Palette, body: vec3<f32>) -> f32 {
+    let thick = p.density - p.clear;
+    if thick <= 0.0 { return 1.0; }
+    return 1.0 - fog_amount(max(CLOUD_FOOT - frame.camera_position.y, 0.0) / max(body.y, 0.1), thick);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);
@@ -319,8 +330,8 @@ fn compute(input: ComputeInput) {
     climate[C_LIGHT] = select(vec4<f32>(0.0), vec4<f32>(through_gaps * steady, agree), sky);
     climate[C_LIGHT_FROM] = vec4<f32>(p.light_from, h.altitude);
     let glow = select(sky_visible, 0.0, (mask & 4u) != 0u);
-    climate[C_GLOW] = vec4<f32>(p.glow * glow, select(h.sun_disc * sky_visible, 0.0, (mask & 1u) != 0u));
-    climate[C_BELT] = vec4<f32>(p.belt * glow, select(h.moon_disc * sky_visible, 0.0, (mask & 2u) != 0u));
+    climate[C_GLOW] = vec4<f32>(p.glow * glow, select(h.sun_disc * sky_visible * past_weather(p, h.sun), 0.0, (mask & 1u) != 0u));
+    climate[C_BELT] = vec4<f32>(p.belt * glow, select(h.moon_disc * sky_visible * past_weather(p, h.moon), 0.0, (mask & 2u) != 0u));
     climate[C_SUN] = vec4<f32>(select(vec3<f32>(0.0, 1.0, 0.0), h.sun, sky), p.stars * sky_visible);
     // The biome precipitation class includes cold biomes on clear nights.
     // Fade in on entry. Leaving the snow line or reaching dawn cuts the light.
@@ -359,7 +370,6 @@ fn compute(input: ComputeInput) {
     let late = was.z < 3.0 && mapped != (climate[C_CLOUD_FROM].w > 0.5);
     climate[C_FAIR] = vec4<f32>(usual, max(rained, 0.0), min(was.z + max(frame.delta_time, 0.001), 60.0), select(0.0, 1.0, late));
     let fair = select(usual * (1.0 - 0.5 * h.dust), DRY_COVER, mapped);
-    let foot: f32 = 192.0;
     let cover = mix(fair * cloud_amount, 1.36, smoothstep(0.0, 0.8, h.clouds));
     if mapped {
         let first = u32(frame.mods[0].x) - 1u;
@@ -370,7 +380,7 @@ fn compute(input: ComputeInput) {
             climate[C_CELLS + cell / 4u][cell % 4u] = frame.mods[i / 4u][i % 4u] + 1.0;
         }
     }
-    climate[C_CLOUDS] = vec4<f32>(foot, 344.0, max(cover, select(0.0, 0.01, mapped)), mix(1.0, 0.8, h.clouds));
+    climate[C_CLOUDS] = vec4<f32>(CLOUD_FOOT, 344.0, max(cover, select(0.0, 0.01, mapped)), mix(1.0, 0.8, h.clouds));
     let cloud_range = mix(mix(3300.0, 1260.0, h.snow), mix(940.0, 435.0, h.gust), h.blizzard);
     climate[C_CLOUD_SUN] = vec4<f32>(p.cloud_sun, 1.0 / cloud_range);
     climate[C_CLOUD_FROM] = vec4<f32>(p.cloud_from, select(0.0, 1.0, mapped));
@@ -384,7 +394,7 @@ fn compute(input: ComputeInput) {
     let shade_strength = select(0.0, open * cloud_lighting, active_clouds);
     climate[C_CLOUD_DRIFT] = vec4<f32>(carried, shade_strength, frame.game_time);
 
-    lightning(h, foot);
+    lightning(h, CLOUD_FOOT);
     // ---- Water ----
     climate[C_WAVES] = vec4<f32>(open, open * sea_swell(h), mix(0.036, sea_steepness(h), open), open * smoothstep(0.1, 0.8, h.storm));
     // At dusk the sun still reaches the water while the light source

@@ -432,6 +432,10 @@ With distant terrain off, stand on a cliff or fly at about y 100 in the same
 storm and look along the horizon, pitch 8°, with the contrast raised as above.
 The white must go over from the sky to the land without a line, also in a gust.
 
+Start a storm with a low sun just above a ridge, for example at time 11900. The
+square of the sun and the ridge should vanish together: no piece of the sun,
+cut off along a ridge that can no longer be seen.
+
 In clear weather compare `-181 103 -229 -14 -18` at 5500 with
 `-181 110 -229 90 -17` at 11200. Check for rounded cloud tops, shaded
 undersides and bright edges toward the sun. Start a snowfall and tilt
