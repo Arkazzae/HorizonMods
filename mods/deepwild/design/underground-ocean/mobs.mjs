@@ -44,7 +44,7 @@ export const MOBS = {
     },
   },
   leviathan: {
-    name: ['Leviathan', 'Lewiatan'], size: [4, 3.6], health: 400, armor: 8, monster: true, egg: ['#12191b', '#2f4244', '#62827c', '#9fb5a8'],
+    name: ['Leviathan', 'Lewiatan'], size: [6, 5.2], health: 400, armor: 8, monster: true, egg: ['#12191b', '#2f4244', '#62827c', '#9fb5a8'],
     sounds: {
       hurt: [heard('entity.elder_guardian.hurt', 0.5, 2), 'Leviathan hurts', 'Lewiatan obrywa'],
       death: [heard('entity.elder_guardian.death', 0.4, 4), 'Leviathan dies', 'Lewiatan umiera'],

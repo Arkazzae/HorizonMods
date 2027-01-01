@@ -10,6 +10,7 @@ mod climate;
 pub mod fauna;
 mod grow;
 mod guests;
+mod lair;
 mod murk;
 mod net;
 mod noise;
@@ -17,13 +18,14 @@ mod plants;
 mod pull;
 mod realm;
 mod stream;
+mod whirl;
 #[cfg(test)]
 mod tests;
 
 pub use breath::{breathe, finish, tick as surface};
 pub use murk::fog;
 pub use plants::animate;
-pub use pull::{moved, providers, push};
+pub use pull::{providers, push};
 pub use realm::is_far;
 
 use mod_api::*;
@@ -31,6 +33,7 @@ use mod_api::*;
 pub fn register(r: &mut dyn Registrar) {
     basin::register(r);
     pull::register(r);
+    whirl::register(r);
     plants::register(r);
     fauna::register(r);
     murk::register(r);
@@ -57,8 +60,14 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         pull::tick(h, l);
     }
 }
+/// The water moves the player.
+pub fn moved(h: &mut dyn ClientHost) {
+    pull::moved(h);
+    whirl::moved(h);
+}
 pub fn client_tick(h: &mut dyn ClientHost) {
     pull::client_tick(h);
+    whirl::client_tick(h);
     murk::client_tick(h);
 }
 pub fn clear() {
@@ -70,5 +79,6 @@ pub fn clear() {
 /// The player has left the world.
 pub fn reset() {
     pull::reset();
+    whirl::reset();
     murk::reset();
 }

@@ -2,6 +2,7 @@
 mod catfish;
 mod eel;
 mod lantern;
+mod leviathan;
 mod places;
 mod shoal;
 mod swim;
@@ -13,23 +14,29 @@ use crate::{
 use mod_api::*;
 use std::sync::OnceLock;
 
+pub use leviathan::{damage, dies, strike};
 pub use places::found;
 
-const KINDS: [&str; 5] = [shoal::BLIND, shoal::GLASS, eel::ID, catfish::ID, lantern::ID];
+const KINDS: [&str; 6] = [shoal::BLIND, shoal::GLASS, eel::ID, catfish::ID, lantern::ID, leviathan::ID];
 /// A released fish stays, however far away everybody is.
 const KEPT: &str = "deepwild_kept";
 
 static EELS: Herd<eel::Eel> = Herd::new();
 static CATFISH: Herd<catfish::Catfish> = Herd::new();
 static LANTERNS: Herd<lantern::Lantern> = Herd::new();
+static LEVIATHANS: Herd<leviathan::Leviathan> = Herd::new();
 
 struct Signs {
     heart: ParticleKey,
     bubble: ParticleKey,
+    shine: ParticleKey,
+    spark: ParticleKey,
+    dust: ParticleKey,
 }
 static SIGNS: OnceLock<Signs> = OnceLock::new();
 pub fn register(r: &mut dyn Registrar) {
-    let _ = SIGNS.set(Signs { heart: r.particle_key("minecraft:heart"), bubble: r.particle_key("minecraft:bubble") });
+    let mut key = |id: &str| r.particle_key(&format!("minecraft:{id}"));
+    let _ = SIGNS.set(Signs { heart: key("heart"), bubble: key("bubble"), shine: key("end_rod"), spark: key("crit"), dust: key("campfire_cosy_smoke") });
 }
 fn show(h: &mut dyn ServerHost, l: LevelRef, key: impl Fn(&Signs) -> ParticleKey, at: mobs::Point, spread: f64, count: i32) {
     if let Some(signs) = SIGNS.get() {
@@ -46,12 +53,16 @@ pub fn join(id: u32, kind: &str) {
     EELS.join(id, kind);
     CATFISH.join(id, kind);
     LANTERNS.join(id, kind);
+    LEVIATHANS.join(id, kind);
+    leviathan::dropped(id, kind);
 }
 pub fn leave(id: u32) {
     shoal::leave(id);
     EELS.leave(id);
     CATFISH.leave(id);
     LANTERNS.leave(id);
+    LEVIATHANS.leave(id);
+    leviathan::taken(id);
 }
 pub fn clear() {
     shoal::clear();
@@ -59,6 +70,8 @@ pub fn clear() {
     EELS.clear();
     CATFISH.clear();
     LANTERNS.clear();
+    LEVIATHANS.clear();
+    leviathan::clear();
 }
 /// Belongs to the tick of the overworld and of every other level that holds one of them.
 pub fn tick(h: &mut dyn ServerHost, l: LevelRef, now: i64) {
@@ -67,9 +80,13 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef, now: i64) {
     EELS.tick(h, l, now, &mut crowd);
     CATFISH.tick(h, l, now, &mut crowd);
     LANTERNS.tick(h, l, now, &mut crowd);
+    LEVIATHANS.tick(h, l, now, &mut crowd);
+    leviathan::tick_bodies(h, l);
+    leviathan::sink(h, l, now);
     if now % places::EVERY == 0 && l.dimension().id(h).is_some_and(|id| id == "minecraft:overworld") {
         let players = crowd.get(h);
         places::settle(h, l, now, players);
+        leviathan::settle(h, l, players);
     }
 }
 
@@ -94,6 +111,16 @@ pub fn more(h: &dyn ServerHost, player: Option<u128>, loot: &mut [ItemStack], po
         if let Some(grown) = ItemStack::new(stack.item(), stack.count() + luck % (level + 1)) {
             *stack = grown;
         }
+    }
+}
+
+pub fn experience(e: &mut LivingExperienceDropEvent<'_>) {
+    if is_own(e.kind) {
+        e.amount = match e.kind {
+            leviathan::ID => leviathan::WORTH,
+            lantern::ID => 5,
+            _ => e.amount.min(2),
+        };
     }
 }
 

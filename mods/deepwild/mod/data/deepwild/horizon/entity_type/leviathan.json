@@ -1,7 +1,7 @@
 {
   "template": "minecraft:drowned",
-  "width": 4,
-  "height": 3.6,
+  "width": 6,
+  "height": 5.2,
   "attributes": {
     "minecraft:max_health": 400,
     "minecraft:movement_speed": 0.5,

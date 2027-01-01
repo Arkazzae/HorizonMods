@@ -2,8 +2,8 @@
 use super::*;
 pub static LEVIATHAN: Model = Model {
     id: "leviathan",
-    scale: 4.0, lift: 1.8, pace: 6.0,
-    atlas: [4, 38], glow_atlas: None,
+    scale: 4.0, lift: 2.6, pace: 6.0,
+    atlas: [8, 19], glow_atlas: None,
     skins: &["default"], quads: 654,
     options: &[],
     clips: &[

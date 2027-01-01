@@ -159,6 +159,7 @@ impl Hooks for Deepwild {
     }
     fn living_experience_drop(&self, _: &mut dyn ServerHost, e: &mut LivingExperienceDropEvent<'_>) -> Flow {
         warrens::experience(e);
+        ocean::fauna::experience(e);
         Flow::Continue
     }
     fn entity_interact(
@@ -372,7 +373,7 @@ impl Hooks for Deepwild {
             return Flow::Cancel;
         }
         let soft = gravity::fauna::unharmed(e) || gravity::field::soft(e) || springs::soft_landing(e);
-        if soft || sloth::unharmed(e) || scolopendra::unharmed(e) || storm::damage(e) {
+        if soft || sloth::unharmed(e) || scolopendra::unharmed(e) || storm::damage(e) || ocean::fauna::damage(e) {
             return Flow::Cancel;
         }
         meals::damage(e);
@@ -381,6 +382,9 @@ impl Hooks for Deepwild {
         gravity::fauna::damage(e);
         warrens::damage(e);
         Flow::Continue
+    }
+    fn living_death(&self, h: &mut dyn ServerHost, e: &mut LivingDeathEvent<'_>) -> Flow {
+        if ocean::fauna::dies(h, e) { Flow::Cancel } else { Flow::Continue }
     }
     fn mob_effect_added(&self, h: &mut dyn ServerHost, e: &mut MobEffectAddedEvent) {
         gravity::field::float(h, e)
@@ -395,7 +399,7 @@ impl Hooks for Deepwild {
     }
     fn attack_entity(&self, h: &mut dyn ServerHost, e: &mut AttackEntityEvent<'_>) -> Flow {
         warrens::strike(h, e);
-        Flow::Continue
+        if ocean::fauna::strike(h, e) { Flow::Cancel } else { Flow::Continue }
     }
     fn sweep_attack(&self, side: HostSide<'_>, e: &mut SweepAttackEvent<'_>) -> Flow {
         if let HostSide::Server(h) = side

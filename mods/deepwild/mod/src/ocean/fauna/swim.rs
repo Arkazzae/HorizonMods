@@ -78,6 +78,13 @@ pub fn drive(h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, pos: Point, v: &
         turn_to(h, e, *v);
     }
 }
+/// Swims on with this speed, whatever is in the way.
+pub fn drive_free(h: &mut dyn ServerHost, e: EntityRef, v: Point) {
+    e.set_velocity(h, v);
+    if v[0].hypot(v[2]) > 0.008 {
+        turn_to(h, e, v);
+    }
+}
 /// Looks along a way.
 pub fn turn_to(h: &mut dyn ServerHost, e: EntityRef, way: Point) {
     let yaw = (-way[0]).atan2(way[2]).to_degrees() as f32;

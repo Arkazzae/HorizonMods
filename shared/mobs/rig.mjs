@@ -72,7 +72,8 @@ class Sheet {
     });
   }
   get size() {
-    const columns = Math.min(4, Math.max(1, this.tiles.length));
+    // The game takes no picture of a mob that is higher than 512 pixels.
+    const columns = this.tiles.length > 4 * 32 ? 8 : Math.min(4, Math.max(1, this.tiles.length));
     return [columns, Math.ceil(this.tiles.length / columns)];
   }
   png(ramp, empty = false) {

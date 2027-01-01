@@ -3,6 +3,7 @@
 use super::{
     climate::Climate,
     guests::{self, Guest},
+    lair::{self, Lair},
     net::Net,
     noise::{chance, ease, mix, noise, patch, swirl},
 };
@@ -84,7 +85,7 @@ impl Chart {
             let seed = (self.seed ^ self.seed >> 32) as u32 ^ 0x5ea;
             let middle = [x + a * STEP, z + b * STEP];
             let guests = guests::around(self.seed, climate, middle, REACH + CAVES + 120);
-            Arc::new(Sea { seed, middle, guests, net: OnceLock::new(), asked: AtomicBool::new(false) })
+            Arc::new(Sea { seed, middle, guests, net: OnceLock::new(), asked: AtomicBool::new(false), lair: OnceLock::new(), sought: AtomicBool::new(false) })
         })
     }
 }
@@ -96,6 +97,8 @@ pub struct Sea {
     guests: Vec<Guest>,
     net: OnceLock<Net>,
     asked: AtomicBool,
+    lair: OnceLock<Option<Lair>>,
+    sought: AtomicBool,
 }
 /// What the sea is like in a column of blocks. There is water between `floor` and `roof` if it is `inside`, which tells
 /// how many blocks it is to the shore.
@@ -134,6 +137,14 @@ impl Sea {
             }
         }
         self.net.get().is_some()
+    }
+    /// Where something big sleeps, if it has a place. Somebody looks for it on the side, until then there is none.
+    pub fn lair(self: &Arc<Self>) -> Option<Lair> {
+        if self.lair.get().is_none() && !self.sought.swap(true, Relaxed) {
+            let sea = self.clone();
+            let _ = std::thread::Builder::new().name("deepwild-lair".into()).spawn(move || sea.lair.get_or_init(|| lair::find(&sea)).is_some());
+        }
+        self.lair.get().copied().flatten()
     }
     /// How high the ground is on the map alone: a shelf along the shore and around the sunken mountains, then a step down
     /// into the dark, and the deep.
