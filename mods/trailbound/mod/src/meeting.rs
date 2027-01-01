@@ -153,7 +153,7 @@ pub fn interact(
     requests.retain(|q| q.created.elapsed() < TTL);
     if requests.iter().any(|q| q.from == from.uuid()) {
         drop(requests);
-        say(h, from, "meeting_wait", vec![]);
+        say(h, from, "meeting_pending", vec![]);
         return;
     }
     requests.push(Request {

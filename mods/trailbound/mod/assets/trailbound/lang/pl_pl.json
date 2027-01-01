@@ -111,7 +111,7 @@
   "message.trailbound.meeting_revoked": "Zgoda na teleportację cofnięta.",
   "message.trailbound.meeting_missing": "Nie znaleziono takiej prośby ani połączenia.",
   "message.trailbound.meeting_expired": "Stańcie blisko siebie. Trzymaj ten sam kryształ i ponów prośbę.",
-  "message.trailbound.meeting_wait": "Prośba już czeka na odpowiedź.",
+  "message.trailbound.meeting_pending": "Prośba już czeka na odpowiedź.",
   "message.trailbound.meeting_offline": "Gracz jest niedostępny lub w innym wymiarze.",
   "message.trailbound.meeting_forbidden": "Potrzebujesz zgody tego gracza.",
   "message.trailbound.meeting_pearl": "Potrzebujesz dwóch pereł Endu.",

@@ -111,7 +111,7 @@
   "message.trailbound.meeting_revoked": "Meeting permission revoked.",
   "message.trailbound.meeting_missing": "No matching request or link.",
   "message.trailbound.meeting_expired": "Stay close and keep the same crystal in hand. Send a new request.",
-  "message.trailbound.meeting_wait": "A request is already pending.",
+  "message.trailbound.meeting_pending": "A request is already pending.",
   "message.trailbound.meeting_offline": "That player is unavailable or in another dimension.",
   "message.trailbound.meeting_forbidden": "You need permission from this player.",
   "message.trailbound.meeting_pearl": "You need two Ender Pearls.",

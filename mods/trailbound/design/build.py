@@ -155,6 +155,13 @@ def content():
     return entries
 
 
+def unique(pairs):
+    # JSON keeps the last of two equal keys, so the first message would be lost in silence.
+    data = dict(pairs)
+    assert len(data) == len(pairs), [key for key, _ in pairs if [k for k, _ in pairs].count(key) > 1]
+    return data
+
+
 def verify(entries):
     assert len(entries) == 39
     assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
@@ -177,10 +184,11 @@ def verify(entries):
             assert T+path.stem in mineable['pickaxe'], path.stem
     languages = []
     for loc in ('en_us','pl_pl'):
-        lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'))
+        lang = json.loads((ASSETS / 'lang' / (loc+'.json')).read_text(encoding='utf8'), object_pairs_hook=unique)
         languages.append(set(lang))
         assert bond['description']['translate'] in lang
         assert '%s' in lang['message.trailbound.meeting_wait']
+        assert '%s' not in lang['message.trailbound.meeting_pending']
         for tip in ('chalk','sleep','stone','pack','crystal','meeting','meeting_panel','return_list'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint', 'visits', 'visits_hint', 'visits_empty', 'visits_wait',
