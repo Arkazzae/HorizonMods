@@ -521,8 +521,8 @@ file = "post/steady.wgsl"
 name = "Temporal smoothing"
 output = "steady"
 option = "temporal"
-files = ["post/shadow_sample.wgsl"]
-reads = ["steady_previous", "cloud_away"]
+files = ["climate_layout.wgsl", "post/shadow_sample.wgsl"]
+reads = ["climate", "steady_previous", "cloud_away"]
 
 [[post]]
 file = "post/sharpen.wgsl"

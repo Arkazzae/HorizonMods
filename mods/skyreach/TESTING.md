@@ -529,7 +529,9 @@ Strike once more while the storm is young: run `weather clear`, wait two
 minutes, run `weather thunder` and summon the bolt five seconds later, so
 that it rains under a sky with gaps between the clouds. During the flash
 those gaps must stay smooth. No outline like a distant mountain may
-appear in them, and the sun must not shine through one.
+appear in them, and the sun must not shine through one. In the first
+frame of the flash distant land in the haze must light up all at once,
+without dots on its walls or bright lines along its edges.
 
 Repeat the capture at render distance 8 with a strike 110 blocks away.
 Horizon draws bolts only up to 64 blocks there, but the Skyreach bolt and

@@ -212,6 +212,7 @@ pub(crate) fn specialize(
                 0xc2a492736e726c34,
                 0x275acb1c9d0e9973,
                 0xc86e8e32c6a8688e,
+                0x4798ba6339eb7dbf,
             ] {
                 if edit(files, "post/steady.wgsl", rev, history) == 1 {
                     count += 1;

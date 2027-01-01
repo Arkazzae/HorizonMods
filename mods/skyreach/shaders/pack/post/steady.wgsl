@@ -163,8 +163,9 @@ fn post(input: PostInput) -> vec4<f32> {
     let seam = detail_blend(position) * smoothstep(30.0, 60.0, distance_now);
     let distant = max(seam, smoothstep(60.0, 135.0, distance_now)) * (1.0 - smoothstep(2200.0, 2700.0, distance_now));
     // A blizzard hides such cells, and each gust makes the whole of the land lighter or darker. With any slack, slopes would
-    // lag behind their own edges and ridges stand out as bright lines.
-    let calm = 1.0 - min(local_weather().y, local_storm());
+    // lag behind their own edges and ridges stand out as bright lines. Lightning does the same within a single frame.
+    let flash = abs(climate[C_FLASH].w - climate[C_BOLT].w);
+    let calm = (1.0 - min(local_weather().y, local_storm())) * (1.0 - smoothstep(0.0, 0.01, flash));
     let slack = 0.045 * distant * stable * calm * (1.0 - smoothstep(0.075, 0.16, length(old - mean)));
     let window = spread * 1.25 + vec3<f32>(slack);
     let held = clamp(old, mean - window, mean + window);
