@@ -1,5 +1,6 @@
 use super::*;
 use crate::wildlife::springback;
+/// What the old centipedes left on ceilings. Worlds still have some.
 const SHELL: &str = "friendsandfoes:centipede_molt";
 const BUCKET: &str = "friendsandfoes:jellyfish_bucket";
 const STING: &str = "cff_sting_";
@@ -62,24 +63,6 @@ pub fn blocked(h: World, attacker: EntityRef, target: EntityRef) -> bool {
 pub fn stinger(h: &dyn Host, e: EntityRef) -> bool {
     let now = e.level(h).and_then(|l| l.game_time(h)).unwrap_or_default();
     read(&e.tags(h).unwrap_or_default(), STING) <= now
-}
-pub fn shed(h: World, l: LevelRef, p: Pos) {
-    if grief(h, l)
-        && matches!(id(h, l, p).as_str(), "minecraft:air" | "minecraft:cave_air")
-        && l.has_collisions(
-            h,
-            [
-                p[0] as f64 + 0.25,
-                p[1] as f64 + 1.,
-                p[2] as f64 + 0.25,
-                p[0] as f64 + 0.75,
-                p[1] as f64 + 1.1,
-                p[2] as f64 + 0.75,
-            ],
-        ) == Some(true)
-    {
-        change(h, l, p, SHELL);
-    }
 }
 pub fn collect(h: World, l: LevelRef, p: PlayerRef, c: &BlockClick<'_>) -> bool {
     if id(h, l, c.pos) != SHELL || !change(h, l, c.pos, "minecraft:air") {

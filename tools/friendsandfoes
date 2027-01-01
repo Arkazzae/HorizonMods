@@ -7,7 +7,7 @@ case ${1:-pack} in
   pack) node mods/friendsandfoes/design/gear.mjs ;;
   *) echo "usage: tools/friendsandfoes [test|pack]" >&2; exit 2 ;;
 esac
-cp shared/mobs/{mob_models,nbt,surface}.rs mods/friendsandfoes/mod/src/
+cp shared/mobs/{mob_models,nbt}.rs mods/friendsandfoes/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/friendsandfoes/mod/src/models/
 cp shared/{achievements,companions,mob_rates,raw_fish,server_activity}.rs mods/friendsandfoes/mod/src/
 node shared/achievements/write.mjs friendsandfoes

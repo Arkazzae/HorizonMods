@@ -86,7 +86,6 @@ fn group(realm: Realm, k: Kind, biome: &str, time: i64, storm: bool) -> Option<(
         Realm::Overworld => {}
     }
     Some(match (k.name(), biome) {
-        ("giant_centipede", b) if !b.ends_with("ocean") && b != "deep_dark" => (1, 1),
         ("penguin", "frozen_ocean" | "deep_frozen_ocean") if day => (3, 6),
         ("wicked_snowman", "snowy_plains" | "snowy_slopes") if night => {
             (1, if storm { 2 } else { 1 })
@@ -278,9 +277,6 @@ impl Site<'_> {
             "wicked_snowman" | "muskox" | "frostbite" => snow && self.sky(p),
             "ptarmigan" => base == "minecraft:snow",
             "seal" => snow || soil,
-            "giant_centipede" => {
-                y < 48 && crate::burrow::soft(&base) && !self.sky(p) && self.dark(p)
-            }
             "glow_bud" => base == "minecraft:moss_block" && !self.sky(p),
             "echo_bat" => {
                 let roof = self.block(shift(p, 0, ceil, 0));
@@ -394,9 +390,6 @@ fn plan(site: &Site, players: &[Point], center: Pos, rng: &mut Rng) -> Option<(K
     let mut candidates = Vec::new();
     for &k in &SPECIES {
         if peaceful && !k.peaceful {
-            continue;
-        }
-        if k.name() == "giant_centipede" && (center[1] >= 63 || site.sky(center)) {
             continue;
         }
         if let Some(bounds) = group(site.realm, k, &bi, site.time, site.storm) {
@@ -674,7 +667,6 @@ fn encounters_are_limited_to_their_realm_or_gift_interaction() {
         ("capybara", "mangrove_swamp"),
         ("thieving_monkey", "jungle"),
         ("feathered_raptor", "sparse_jungle"),
-        ("giant_centipede", "dripstone_caves"),
     ];
     let present = Kind::from("friendsandfoes:biting_present").unwrap();
     for realm in [Realm::Overworld, Realm::End, Realm::Nether] {

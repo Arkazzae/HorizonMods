@@ -1,6 +1,6 @@
 # ![Friends & Foes](../../docs/banners/friendsandfoes.png)
 
-Find penguins on sea ice and dive with narwhals. This standalone mod adds 19 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
+Find penguins on sea ice and dive with narwhals. This standalone mod adds 18 creatures across the three vanilla dimensions on Minecraft 26.4.1 with Horizon `nightly-2026-12-28-a397cae`. It leaves vanilla polar bears alone. Reindeer and huskies belong to [Snowbound](../snowbound).
 
 ![Two penguins facing each other beside a seal on the sea ice](../../docs/friendsandfoes.webp)
 
@@ -14,7 +14,7 @@ Worlds made with the old `christmasfriends` mod ID do not migrate. Keep them on 
 
 ### Playing without companion mods
 
-The single package includes 19 species and the Glow Bud, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
+The single package includes 18 species and the Glow Bud, their habitats, sounds, interactions and drops. Penguins and seals take raw cod or salmon. The five other fish now belong to Angler. Narwhals and jellyfish remain here.
 
 ## Raising animals and using equipment
 
@@ -29,7 +29,7 @@ The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each 
 | Raptor saddle | Saddle, two feathers and two copper ingots |
 | Echo horn | Goat horn, phantom membrane and amethyst shard |
 | Eight lengths of vine rope | Two vines and string |
-| Centipede boots | Leather boots, two Centipede Chitin Plates and a slime ball |
+| Centipede boots | Leather boots, two Chitin Plates and a slime ball |
 | Silent wraps | Two wool, sculk and string |
 | Eight poison arrows | Eight arrows and a scorpion stinger |
 | Four frost charges | Ice and four snowballs |
@@ -37,15 +37,15 @@ The Creative tab includes 13 pieces of equipment alongside the spawn eggs. Each 
 ## Field techniques
 
 - **Ice and snow.** Throw a frost charge, or fire it from a dispenser, at exposed source water. A strip up to three blocks wide and five long freezes for 15 seconds. The ice can also melt naturally. Block a Frostbite shot with a shield to send a freezing shot along your aim. Wicked snowmen leave snow on exposed solid blocks in cold areas.
-- **Caves.** The Icicle Lurker now lives in [Deepwild](../deepwild). Place a rope on a block face and click the rope with another length to extend it downward.
+- **Caves.** The Icicle Lurker now lives in [Deepwild](../deepwild), and the Giant Centipede gave way to its Crystal Scolopendra. Place a rope on a block face and click the rope with another length to extend it downward.
 - **Sound.** Use a goat horn near echo bats underground to make them search for an opening. An echo horn works without a bat. It sounds a reply from a nearby dark opening within 24 blocks and recharges in 30 seconds. A snowball hitting a wall draws the Quiet One away. Use silent wraps while wearing boots to muffle the next 128 steps. Landing and breaking blocks still make noise.
-- **Chitin and venom.** Shear a ceiling molt left after a successful centipede ambush. Wear centipede boots and hold jump against a wall to climb up to five blocks before landing. Each block costs one durability. One plate repairs 64 durability at an anvil. The boots take the same enchantments as other boots. Block a scorpion with your shield and use shears within three seconds to harvest its stinger. It grows back in five minutes. Poison arrows work in bows, crossbows and dispensers and apply Poison I for five seconds.
+- **Chitin and venom.** One in four cave spiders leaves a Chitin Plate. With [Deepwild](../deepwild#crystal-caves), a Crystal Scolopendra leaves two. Wear centipede boots and hold jump against a wall to climb up to five blocks before landing. Each block costs one durability. One plate repairs 64 durability at an anvil. The boots take the same enchantments as other boots. Block a scorpion with your shield and use shears within three seconds to harvest its stinger. It grows back in five minutes. Poison arrows work in bows, crossbows and dispensers and apply Poison I for five seconds.
 - **Water.** Use a water bucket on a jellyfish and release it by clicking a block face beside water or empty space. The bucket preserves the jellyfish’s color. Jellyfish slow nearby drowned. Feed a swimming narwhal raw salmon to ride for a minute. Look in the direction you want to swim. When your air runs low it rises and can break regular ice.
 - **Heat.** A [Springback](#springback) shot hitting the front of an unlit furnace provides 200 ticks of fuel. Extra hits while it burns do not stack.
 
 ## Encounters
 
-Natural encounters use loaded terrain around players, respect the mob spawning game rule and skip hostile groups on Peaceful. A suitable biome alone does not guarantee a spawn. The host can turn species off or change how often they appear in [Essentials](../essentials#mob-spawning).
+Most species come in three colours. Natural encounters use loaded terrain around players, respect the mob spawning game rule and skip hostile groups on Peaceful. A suitable biome alone does not guarantee a spawn. The host can turn species off or change how often they appear in [Essentials](../essentials#mob-spawning).
 
 | Habitat | What to look for |
 | --- | --- |
@@ -57,7 +57,6 @@ Natural encounters use loaded terrain around players, respect the mob spawning g
 | Deep frozen ocean | Narwhals below ice |
 | Deep, deep cold and deep lukewarm oceans | [Whales](#whale), far apart |
 | Warm ocean | Jellyfish around coral |
-| Dark caves below Y 48 | Giant centipedes in dirt and gravel, away from the deep dark and ocean biomes |
 | Desert and badlands | Fennecs near dunes in deserts and eroded badlands at dusk. Scorpions on sand or red sand at night |
 | Swamp and mangrove swamp | Capybaras on banks near lily pads or mangrove roots |
 | Jungle, bamboo jungle and sparse jungle | Thieving monkeys on jungle leaves near cocoa or bamboo. Feathered raptors in regular and sparse jungle at dawn |
@@ -104,14 +103,6 @@ A humpback, about 16 blocks long. One swims alone or with one or two others, and
 It never attacks. Hit it and it flees into the deep. Whales are rare: a pod comes at most once in two days within 224 blocks, and after a while it swims on. In Ice Caves, [Deepwild](../deepwild#glacier-crevasse) has one that froze long ago.
 
 Try it with `/summon friendsandfoes:whale` in deep water.
-
-## Giant centipede
-
-Each species except the whale has three colour variants. To try the centipede, stand on a wide patch of dirt and run `/summon friendsandfoes:giant_centipede ~ ~ ~8`. Switch to Survival on Normal difficulty. Sneak to pass quietly or walk to attract it from up to 16 blocks away. Loose soil rises over its back as it moves. The gravel crunch gives you 15 ticks to dodge before the bite. On hard ground it runs on the surface and bites faster.
-
-Burrowing uses ordinary mob navigation and leaves terrain intact. The exposed plates and soil show where to strike. A successful bite inflicts Poison I for five seconds. A shield can block it.
-
-When idle near a solid wall, the centipede climbs up, crosses the ceiling and walks down the far wall. Breaking its support makes it fall. Walk directly under it and it can drop to ambush you. It follows continuous full-block surfaces in a vertical plane.
 
 ## Optional integrations
 

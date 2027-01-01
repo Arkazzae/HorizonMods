@@ -1,9 +1,7 @@
 mod achievements;
 mod boots;
-mod burrow;
 mod companions;
 mod compat;
-mod crawl;
 mod family;
 mod field;
 mod mob_models;
@@ -17,7 +15,6 @@ pub mod server_activity;
 mod spawn;
 mod stalk;
 mod species;
-mod surface;
 mod theft;
 mod wildlife;
 use mod_api::*;

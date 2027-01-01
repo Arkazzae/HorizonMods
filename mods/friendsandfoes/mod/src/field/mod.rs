@@ -9,7 +9,7 @@ use crate::{
     wildlife::{animate, stack},
 };
 pub use cold::{dispense, impact};
-pub use encounters::{blocked, interact, jelly_color, shed, step, stinger};
+pub use encounters::{blocked, interact, jelly_color, step, stinger};
 pub use gear::{block, item, jump, loud, player, quiet, repair, vibration, wearing_boots};
 use mod_api::*;
 use std::collections::BTreeMap;

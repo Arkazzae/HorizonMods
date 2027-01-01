@@ -49,7 +49,6 @@ pub struct Look {
     pub rooted: bool,
     /// The entity it hunts. A mob with [`Limbs`] reaches for its eyes.
     pub prey: Option<u32>,
-    pub crawl: Option<crate::surface::Crawl>,
     /// Options of the model that are on. `None`: as the model comes.
     pub wears: Option<Vec<String>>,
     /// The mob that is drawn in place of this entity. See [`LONG`].
@@ -82,11 +81,6 @@ impl Look {
         if let Some(mob) = self.draws {
             data.insert("draws".into(), Tag::Int(mob as i32));
         }
-        if let Some(route) = self.crawl {
-            let mut fields = vec![route.dir as i32, route.side as i32];
-            fields.extend(route.planes);
-            data.insert("crawl".into(), Tag::IntArray(fields));
-        }
         if let Some(second) = self.still {
             data.insert("still".into(), Tag::Float(second.to_bits()));
         }
@@ -114,18 +108,6 @@ impl Look {
             clip: text(data.get(&"clip".into())),
             since: nbt::long(data, "since").unwrap_or(0),
             still: nbt::float(data, "still").ok(),
-            crawl: match data.get(&"crawl".into()) {
-                Some(Tag::IntArray(v))
-                    if v.len() == 7 && (0..4).contains(&v[0]) && (0..=4).contains(&v[1]) =>
-                {
-                    Some(crate::surface::Crawl {
-                        dir: v[0] as u8,
-                        side: v[1] as u8,
-                        planes: v[2..].try_into().unwrap(),
-                    })
-                }
-                _ => None,
-            },
             prey: match data.get(&"prey".into()) {
                 Some(Tag::Int(id)) => u32::try_from(*id).ok(),
                 _ => None,
@@ -456,17 +438,7 @@ impl EntityRenderer for MobRenderer {
             .acts
             .get(&id)
             .filter(|a| a.model == model.id && ticks >= a.drawn && ticks - a.drawn < 10.);
-        let crawl = look
-            .and_then(|l| l.crawl)
-            .filter(|_| model.id == "giant_centipede");
-        let part = if let Some(clip) = crawl.and_then(|_| model.clip("walk")) {
-            Part {
-                clip,
-                time: Time::Steps,
-            }
-        } else {
-            choose(model, look, living, wet, id, old.map(|a| a.now))
-        };
+        let part = choose(model, look, living, wet, id, old.map(|a| a.now));
         if old.is_none() {
             stage
                 .acts
@@ -481,11 +453,7 @@ impl EntityRenderer for MobRenderer {
         };
         let horizontal = delta.map(|v| v[0].hypot(v[2]) * TICKS_PER_SECOND);
         if let Some(living) = living {
-            let speed = if crawl.is_some() {
-                delta.map_or(2.7, |[x, y, z]| x.hypot(y).hypot(z) * TICKS_PER_SECOND)
-            } else {
-                horizontal.unwrap_or(living.walk_animation_speed * FULL_SPEED)
-            };
+            let speed = horizontal.unwrap_or(living.walk_animation_speed * FULL_SPEED);
             let pace = speed / (model.pace * living.age_scale * self.size).max(0.01);
             act.walked += pace.clamp(PACES.0, PACES.1) * dt / TICKS_PER_SECOND;
         }
@@ -527,16 +495,7 @@ impl EntityRenderer for MobRenderer {
             act.yaw = target;
         }
         let turn = angle_delta(act.yaw, target);
-        let response = 1.
-            - (-dt
-                * if directed {
-                    0.25
-                } else if model.id == "giant_centipede" {
-                    0.42
-                } else {
-                    0.9
-                })
-            .exp();
+        let response = 1. - (-dt * if directed { 0.25 } else { 0.9 }).exp();
         act.yaw += turn * response;
         // A leaping whale stands almost upright and falls back on its belly.
         let leaps = model.clips[part.clip].name == "breach";
@@ -563,25 +522,7 @@ impl EntityRenderer for MobRenderer {
                 }
             }
         }
-        if let (Some(route), Some(tr)) = (crawl, draw.entity_transform()) {
-            let pos = tr.position_at(entity.partial);
-            let unit = model.scale / 16.;
-            for (bone, pose) in model.bones.iter().zip(&mut poses) {
-                if bone.name != "head" && !bone.name.starts_with("plate") {
-                    continue;
-                }
-                let [z, y, angle] =
-                    route.plate(pos, (pose.at[2] * unit) as f64, (pose.at[1] * unit) as f64);
-                pose.at[1] = y / unit;
-                pose.at[2] = z / unit;
-                pose.turn[0] = angle;
-                // The wave in the spine turns in the surface's tangent plane.
-                let bend = pose.turn[1];
-                pose.turn[1] = bend * angle.cos();
-                pose.turn[2] = bend * angle.sin();
-            }
-        }
-        let mut yaw = crawl.map_or(act.yaw, |r| r.yaw());
+        let mut yaw = act.yaw;
         let young = body.is_some() && look.is_some_and(|look| look.skin == "calf");
         let size = living.map_or(if young { 0.5 } else { 1.0 }, |l| l.scale * l.age_scale * self.size);
         if let Some(limbs) = &mut act.limbs {
@@ -820,7 +761,7 @@ pub struct Pose {
 }
 
 impl Pose {
-    fn rest(model: &Model, bone: usize) -> Self {
+    pub fn rest(model: &Model, bone: usize) -> Self {
         let b = &model.bones[bone];
         let parent = b.parent.map_or([0.0; 3], |p| model.bones[p as usize].pivot);
         Self {
@@ -839,8 +780,8 @@ impl Pose {
 }
 
 /// A model cut into the pieces the game can draw: one tree of bones for every texture and every kind of light.
-struct Puppet {
-    model: &'static Model,
+pub struct Puppet {
+    pub model: &'static Model,
     sheets: Mutex<Vec<Sheet>>,
 }
 
@@ -874,7 +815,7 @@ enum Light {
 const STRONG: u8 = 10;
 
 impl Puppet {
-    fn new(model: &'static Model) -> Self {
+    pub fn new(model: &'static Model) -> Self {
         let mut faces: Vec<(Paper, Light, Vec<(Quad, [[f32; 2]; 4])>)> = Vec::new();
         for quad in model.mesh() {
             let paint = &model.paints[quad.paint];
@@ -921,7 +862,7 @@ impl Puppet {
     }
 
     /// Draws the model at the feet of the pose it is given. An error names a picture the game doesn't have.
-    fn draw(
+    pub fn draw(
         &self,
         draw: &mut dyn BlockEntityDrawContext,
         poses: &[Pose],

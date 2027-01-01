@@ -27,7 +27,6 @@ mod sloth;
 mod snail;
 mod snatcher;
 mod springs;
-mod surface;
 mod wardrobe;
 mod warrens;
 const MOD_ID: &str = ID;

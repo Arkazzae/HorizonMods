@@ -3,9 +3,9 @@ import {registerSpecies} from './species.mjs';
 import {dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {crc32,deflateSync} from 'node:zlib';
-// Remove obsolete generated egg definitions on incremental builds after the move to Deepwild.
+// Remove the generated egg definitions of the mobs that Deepwild has now.
 for (const path of ['data/friendsandfoes/horizon/item', 'assets/friendsandfoes/items', 'assets/friendsandfoes/models/item']) {
-  rmSync(new URL('../mod/'+path+'/icicle_lurker_spawn_egg.json',import.meta.url),{force:true});
+  for (const gone of ['icicle_lurker', 'giant_centipede']) rmSync(new URL('../mod/'+path+'/'+gone+'_spawn_egg.json',import.meta.url),{force:true});
 }
 const root=fileURLToPath(new URL('../mod/',import.meta.url));
 const ns='friendsandfoes',a='assets/'+ns+'/',d='data/'+ns+'/';
@@ -18,7 +18,7 @@ const kit={
   pack:['muskox_pack','Muskox Panniers','chest leather leather leather leather string string'],
   horn:['echo_horn','Echo Horn','goat_horn phantom_membrane amethyst_shard'],
   rope:['vine_rope','Vine Rope','vine vine string',8],
-  plate:['chitin_plate','Centipede Chitin Plate'],
+  plate:['chitin_plate','Chitin Plate'],
   boots:['centipede_boots','Centipede Boots','leather_boots :chitin_plate :chitin_plate slime_ball'],
   wrap:['silent_wraps','Silent Wraps','#wool #wool sculk string'],
   sting:['scorpion_sting','Scorpion Stinger'],

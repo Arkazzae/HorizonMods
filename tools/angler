@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
 cp shared/{achievements,companions,wardrobe,workbench}.rs mods/angler/mod/src/
-cp shared/mobs/{mob_models,nbt,surface}.rs mods/angler/mod/src/
+cp shared/mobs/{mob_models,nbt}.rs mods/angler/mod/src/
 cp shared/{arm_pose,carry,mob_rates,server_activity}.rs mods/angler/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/angler/mod/src/models/
 cd mods/angler

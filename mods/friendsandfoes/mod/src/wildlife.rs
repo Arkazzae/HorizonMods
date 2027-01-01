@@ -9,11 +9,6 @@ type Point = [f64; 3];
 #[derive(Default, Clone, Copy)]
 struct Brain {
     ready: bool,
-    hunt: crate::burrow::Hunt,
-    crawl: Option<crate::crawl::Crawl>,
-    patrol_at: i64,
-    drop_target: Option<(u32, i64)>,
-    molt: Option<([i32; 3], u32, i64)>,
     strike: Option<Strike>,
     acting_until: i64,
     next_hit: i64,
@@ -70,6 +65,10 @@ pub fn reset() {
     MOBS.lock().unwrap().clear();
     SHOTS.lock().unwrap().clear();
 }
+/// Whether somebody who went that far in a tick made a step that can be heard.
+fn footstep(ground: bool, sneaking: bool, delta: Point) -> bool {
+    ground && !sneaking && (0.015..1.5).contains(&delta[0].hypot(delta[2]))
+}
 pub(crate) fn distance(a: Point, b: Point) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
 }
@@ -109,7 +108,7 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
             Some("minecraft:slowness")
         }
         "scorpion" if !crate::field::stinger(h, attacker) => None,
-        "jellyfish" | "scorpion" | "giant_centipede" => Some("minecraft:poison"),
+        "jellyfish" | "scorpion" => Some("minecraft:poison"),
         "quiet_one" => Some("minecraft:darkness"),
         "springback" => {
             victim.set_remaining_fire_ticks(h, 50);
@@ -118,13 +117,7 @@ fn hurt(h: &mut dyn ServerHost, k: Kind, attacker: EntityRef, victim: EntityRef)
         _ => None,
     };
     if let Some(key) = effect.and_then(|id| h.effect_key(id)) {
-        let duration = if k.name() == "giant_centipede" {
-            100
-        } else {
-            55
-        };
-        LivingRef::new(victim)
-            .add_effect(h, &ActiveEffect::new(key, duration, 0, false, true, true));
+        LivingRef::new(victim).add_effect(h, &ActiveEffect::new(key, 55, 0, false, true, true));
     }
     true
 }
@@ -305,7 +298,21 @@ pub fn touch(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Option<
     bud::open(h, e, now)?;
     Some(InteractionResult::Consume)
 }
+/// Cave spiders sometimes leave a plate for the boots that climb walls.
+fn plate(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Option<()> {
+    let e = h.entity(event.entity)?;
+    let (who, pos, now) = (e.uuid(h)?, e.position(h)?, e.level(h)?.game_time(h)?);
+    if Rng::new(who as u64 ^ now as u64).chance(0.25) {
+        let plate = stack(h, "friendsandfoes:chitin_plate")?;
+        event.drops.push(ItemDrop::new(plate, pos, [0., 0.15, 0.], 10));
+    }
+    Some(())
+}
 pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
+    if event.kind == "minecraft:cave_spider" {
+        plate(h, event);
+        return;
+    }
     let Some(k) = Kind::from(event.kind) else {
         return;
     };
@@ -349,7 +356,7 @@ pub fn drops(h: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
         "ptarmigan" | "feathered_raptor" => "minecraft:feather",
         "muskox" => "minecraft:leather",
         "wicked_snowman" | "frostbite" => "minecraft:snowball",
-        "scorpion" | "giant_centipede" => "minecraft:spider_eye",
+        "scorpion" => "minecraft:spider_eye",
         "springback" => "minecraft:magma_cream",
         "echo_bat" => "minecraft:phantom_membrane",
         "quiet_one" => "minecraft:sculk",
@@ -445,7 +452,6 @@ impl Brain {
             let _ = mob_models::look(h, e, |look| {
                 sprout = rooted && !look.rooted;
                 look.rooted = rooted;
-                look.crawl = None;
                 look.skin = skin.into();
                 look.clip.clear();
             });
@@ -480,7 +486,6 @@ impl Brain {
                     .and_then(|tags| feeding_deadline(&tags, now))
                     .unwrap_or_default();
             }
-            self.patrol_at = now + 35;
             self.ready = true;
         }
         if crate::family::step(h, l, e, k, now, loaded) {
@@ -506,187 +511,6 @@ impl Brain {
         }
         if name == springback::NAME {
             springback::tend(h, l, e, &mut self.mood, pos, wet, now);
-        }
-        if name == "giant_centipede" {
-            use crate::burrow::Action;
-            let below = [
-                pos[0].floor() as i32,
-                (pos[1] - 0.1).floor() as i32,
-                pos[2].floor() as i32,
-            ];
-            let soil = !wet
-                && e.on_ground(h) == Some(true)
-                && l.block(h, below)
-                    .is_some_and(|b| crate::burrow::soft(&b.id(h).to_string()));
-            if let Some(mut route) = self.crawl {
-                let prey = players.iter().find(|p| {
-                    p.combat
-                        && p.audible
-                        && !p.wet
-                        && (pos[0] - p.pos[0]).hypot(pos[2] - p.pos[2])
-                            < if route.side == 2 { 1.8 } else { 3. }
-                        && (0.0..=8.).contains(&(pos[1] - p.pos[1]))
-                        && LivingRef::new(e).has_line_of_sight(h, p.entity) == Some(true)
-                });
-                if !wet
-                    && prey.is_none()
-                    && now < self.patrol_at
-                    && let Some(v) = route.step(h, l, pos, k)
-                {
-                    e.set_velocity(h, v);
-                    e.set_fall_distance(h, 0.);
-                    if self.crawl != Some(route) {
-                        self.crawl = Some(route);
-                        let _ = mob_models::look(h, e, |look| look.crawl = Some(route));
-                    }
-                    return Some(());
-                }
-                if route.side == 2
-                    && let Some(p) = prey
-                {
-                    let ceiling = route.planes[2];
-                    self.molt = Some((
-                        [pos[0].floor() as i32, ceiling - 1, pos[2].floor() as i32],
-                        p.entity.id(),
-                        now + 60,
-                    ));
-                }
-                self.crawl = None;
-                self.drop_target = prey.map(|p| (p.entity.id(), now + 23));
-                self.patrol_at = now + 65;
-                mob.set_navigation_ticks(h, true);
-                e.set_no_gravity(h, false);
-                e.set_velocity(h, [0.; 3]);
-                let _ = mob_models::look(h, e, |look| look.crawl = None);
-            }
-            if self.drop_target.is_some_and(|(_, until)| now > until) {
-                self.drop_target = None;
-            }
-            let target = players
-                .iter()
-                .filter(|p| {
-                    p.combat
-                        && (p.audible
-                            || self.drop_target.is_some_and(|(id, _)| id == p.entity.id()))
-                        && !p.wet
-                        && (p.pos[1] - pos[1]).abs() < 3.
-                })
-                .map(|p| (p, distance(p.pos, pos)))
-                .filter(|(_, r)| *r <= 16.)
-                .min_by(|a, b| a.1.total_cmp(&b.1));
-            let sound = target.map(|(p, r)| {
-                (
-                    p.entity.id(),
-                    p.pos,
-                    r,
-                    LivingRef::new(e).has_line_of_sight(h, p.entity) == Some(true),
-                )
-            });
-            match self.hunt.tick(now, soil, sound) {
-                Action::Listen => {
-                    mob.stop(h);
-                    if !wet && now >= self.patrol_at && e.on_ground(h) == Some(true) {
-                        self.patrol_at = now + 55;
-                        let yaw = e.rotation(h).map_or(0., |v| v[0]);
-                        if let Some(mut route) = crate::crawl::Crawl::start(h, l, pos, yaw, k)
-                            && let Some(v) = route.step(h, l, pos, k)
-                        {
-                            self.crawl = Some(route);
-                            self.patrol_at = now + 300;
-                            mob.set_navigation_ticks(h, true);
-                            e.set_no_gravity(h, true);
-                            e.set_velocity(h, v);
-                            e.set_rotation(h, route.yaw(), 0.);
-                            let _ = e.set_body_yaw(h, route.yaw());
-                            let _ = mob_models::look(h, e, |look| {
-                                look.crawl = Some(route);
-                                look.clip.clear()
-                            });
-                            return Some(());
-                        }
-                    }
-                    animate(h, e, "", now);
-                }
-                Action::Follow(at, dig) => {
-                    if now >= self.next_move {
-                        mob.set_navigation_ticks(h, true);
-                        // Aim short of the noise so the head, not the tail, reaches it.
-                        let range = (pos[0] - at[0]).hypot(pos[2] - at[2]).max(1.0);
-                        let goal = [
-                            at[0] + (pos[0] - at[0]) / range,
-                            at[1],
-                            at[2] + (pos[2] - at[2]) / range,
-                        ];
-                        mob.move_to(h, goal, 1.0);
-                        self.next_move = now + 10;
-                        if dig {
-                            l.play_sound(
-                                h,
-                                "minecraft:block.gravel.step",
-                                pos,
-                                SoundSource::Hostile,
-                                0.85,
-                                0.72,
-                            );
-                        }
-                    }
-                    animate(h, e, if dig { "dig" } else { "" }, now);
-                }
-                Action::Strike(_, dig) => {
-                    self.drop_target = None;
-                    mob.stop(h);
-                    mob.set_navigation_ticks(h, false);
-                    if let Some([_, vy, _]) = e.velocity(h) {
-                        e.set_velocity(h, [0., vy, 0.]);
-                    }
-                    if let Some((player, _)) = target {
-                        mob.look_at(h, player.pos);
-                        let yaw = (pos[0] - player.pos[0])
-                            .atan2(player.pos[2] - pos[2])
-                            .to_degrees() as f32;
-                        e.set_rotation(h, yaw, 0.);
-                        let _ = e.set_body_yaw(h, yaw);
-                    }
-                    animate(h, e, if dig { "attack" } else { "bite" }, now);
-                    l.play_sound(
-                        h,
-                        if dig {
-                            "minecraft:block.gravel.break"
-                        } else {
-                            "minecraft:entity.silverfish.ambient"
-                        },
-                        pos,
-                        SoundSource::Hostile,
-                        1.,
-                        0.66,
-                    );
-                }
-                Action::Hit(id) => {
-                    mob.set_navigation_ticks(h, true);
-                    if let Some(p) = players.iter().find(|p| {
-                        p.combat
-                            && p.entity.id() == id
-                            && distance(pos, p.pos) <= 2.45
-                            && LivingRef::new(e).has_line_of_sight(h, p.entity) == Some(true)
-                    }) {
-                        let hit = hurt(h, k, e, p.entity);
-                        if hit
-                            && let Some((spot, target, expires)) = self.molt.take()
-                            && target == id
-                            && now <= expires
-                            && LivingRef::new(p.entity).is_blocking(h) != Some(true)
-                        {
-                            crate::field::shed(h, l, spot);
-                        }
-                    }
-                }
-                Action::Wait => {
-                    if self.hunt.winding_up() && e.on_ground(h) == Some(true) {
-                        e.set_velocity(h, [0.; 3]);
-                    }
-                }
-            }
-            return Some(());
         }
         if name == "glow_bud" {
             return if now >= self.rest_until { bud::step(h, e, now) } else { Some(()) };
@@ -947,7 +771,6 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
         .iter()
         .filter(|(id, (k, b))| {
             !b.ready
-                || b.crawl.is_some()
                 || k.name() == whale::NAME
                 || b.strike.is_some_and(|s| s.due == now)
                 || (now + i64::from(**id)) % 5 == 0
@@ -960,7 +783,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
     let peaceful = l.difficulty(h) == Some("peaceful");
     let listening = jobs
         .iter()
-        .any(|(_, (k, _))| matches!(k.name(), "giant_centipede" | "quiet_one"));
+        .any(|(_, (k, _))| k.name() == "quiet_one");
     let players: Vec<_> = l
         .online_players(h)
         .unwrap_or_default()
@@ -979,7 +802,7 @@ pub fn tick(h: &mut dyn ServerHost, l: LevelRef) {
                 && (crate::field::loud(e, now)
                     || !crate::field::quiet(h, e)
                         && e.previous_position(h).is_some_and(|old| {
-                            crate::burrow::footstep(
+                            footstep(
                                 e.on_ground(h) == Some(true),
                                 e.is_shift_key_down(h) != Some(false)
                                     || e.is_crouching(h) == Some(true),
@@ -1054,9 +877,22 @@ mod tests {
     }
 
     #[test]
+    fn only_steps_are_heard() {
+        for (ground, sneak, dx, expected) in [
+            (true, false, 0., false),
+            (true, true, 0.2, false),
+            (false, false, 0.2, false),
+            (true, false, 0.2, true),
+            (true, false, 90., false),
+        ] {
+            assert_eq!(footstep(ground, sneak, [dx, 0., 0.]), expected);
+        }
+    }
+
+    #[test]
     fn impacts_land_on_the_contact_frame() {
         for k in crate::species::SPECIES {
-            if k.peaceful || k.name() == "giant_centipede" {
+            if k.peaceful {
                 continue;
             }
             let key = match k.name() {

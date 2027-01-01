@@ -60,14 +60,4 @@ mod tests {
             assert!(names.contains(k.name()));
         }
     }
-
-    #[test]
-    fn centipede_has_the_clips_used_in_combat_and_movement() {
-        let model = crate::models::all()
-            .find(|m| m.id == "giant_centipede")
-            .unwrap();
-        for clip in ["attack", "bite", "dig", "walk"] {
-            assert!(model.clip(clip).is_some());
-        }
-    }
 }
