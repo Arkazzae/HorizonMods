@@ -3,7 +3,10 @@
 use super::{noise::ease, stream::TURN};
 use crate::{mobs::Point, place::Dice};
 use mod_api::*;
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::{
+    f64::consts::TAU,
+    sync::{Arc, Mutex, OnceLock, PoisonError},
+};
 
 /// How far it reaches, to the side and below. Above it reaches half as far.
 pub const WIDE: f64 = 19.;
@@ -28,7 +31,9 @@ pub struct Whirl {
     pub until: i64,
 }
 static CHANNEL: OnceLock<ToClient<Told>> = OnceLock::new();
-static BUBBLE: OnceLock<ParticleKey> = OnceLock::new();
+/// Bubbles, and the silt that it sweeps up from the bottom.
+const LOOKS: [&str; 2] = ["deepwild:whirl", "deepwild:whirl_silt"];
+static KEYS: OnceLock<[ParticleKey; 2]> = OnceLock::new();
 /// What this player's game knows, and the time there.
 static HERE: Mutex<Option<(Whirl, i64)>> = Mutex::new(None);
 
@@ -53,7 +58,7 @@ impl Whirl {
 }
 
 pub fn register(r: &mut dyn Registrar) {
-    let _ = BUBBLE.set(r.particle_key("deepwild:current"));
+    let _ = KEYS.set(LOOKS.map(|id| r.particle_key(id)));
     let mut payloads = r.payload_handlers();
     let mut view = payloads.registrar("1");
     let channel = view.play_to_client_typed::<Told>(PayloadId("deepwild:whirl".into()), |told, _| {
@@ -100,16 +105,44 @@ pub fn client_tick(h: &mut dyn ClientHost) {
         }
         whirl
     };
-    let (Some(now), Some(key)) = (now, BUBBLE.get()) else { return };
+    let (Some(now), Some(&[bubble, silt])) = (now, KEYS.get()) else { return };
     let mut dice = Dice(now as u64 ^ 0x3817);
-    for _ in 0..(f64::from(whirl.strength(now)) * 46.) as i32 {
-        // A funnel, wide above and narrow below.
+    for i in 0..(f64::from(whirl.strength(now)) * 34.) as i32 {
+        // Three streaks wind down a funnel, wide above and narrow below.
         let low = dice.unit();
-        let far = 2. + (WIDE - 3.) * (1. - low).powf(1.5) + dice.unit() * 2.5;
-        let (sin, cos) = (dice.unit() * std::f64::consts::TAU).sin_cos();
-        let at = [whirl.at[0] + cos * far, whirl.at[1] + DEEP * (0.45 - 1.3 * low), whirl.at[2] + sin * far];
-        let fast = 0.2 + 0.35 * low;
-        h.add_particle(&ParticleOptions::simple(*key), at, [-sin * fast - cos * 0.05, -0.09, cos * fast - sin * 0.05]);
+        let far = 2.2 + 11.5 * (1. - low).powf(1.3) + dice.unit() * 1.6;
+        let angle = f64::from(i % 3) * TAU / 3. + now as f64 * 0.09 + low * 3.2 + (dice.unit() - 0.5) * 0.7;
+        let (sin, cos) = angle.sin_cos();
+        let at = [whirl.at[0] + cos * far, whirl.at[1] + DEEP * (0.45 - 1.2 * low), whirl.at[2] + sin * far];
+        let key = if i % 4 == 3 { silt } else { bubble };
+        h.add_particle(&ParticleOptions::simple(key), at, [0.; 3]);
+    }
+}
+
+pub fn providers(providers: &mut dyn ParticleProviders) {
+    providers.register(LOOKS[0].into(), Arc::new(Swirl { tint: [1.; 3], thick: 0.9 }));
+    providers.register(LOOKS[1].into(), Arc::new(Swirl { tint: [0.47, 0.5, 0.47], thick: 0.32 }));
+}
+/// Goes round in the whirl, closer and deeper all the time. Its file lets it start unseen, it has its colour a tick later.
+struct Swirl {
+    tint: [f32; 3],
+    thick: f64,
+}
+fn swirled(middle: Point, at: Point) -> Point {
+    let [x, z] = [at[0] - middle[0], at[2] - middle[2]];
+    let (sin, cos) = (0.055 + 0.3 / (x.hypot(z) + 1.5)).sin_cos();
+    [middle[0] + (x * cos - z * sin) * 0.984, at[1] - 0.14, middle[2] + (x * sin + z * cos) * 0.984]
+}
+impl ParticleProvider for Swirl {
+    fn tick(&self, p: &mut ModParticle) {
+        let Some((whirl, _)) = *HERE.lock().unwrap_or_else(PoisonError::into_inner) else {
+            p.removed = true;
+            return;
+        };
+        p.position = swirled(whirl.at, p.position);
+        let part = f64::from(p.age) / f64::from(p.lifetime.max(1));
+        let shows = (part * 5.).min(1.) * ((1. - part) * 3.).min(1.) * self.thick;
+        p.rgba = [self.tint[0], self.tint[1], self.tint[2], shows as f32];
     }
 }
 
@@ -121,4 +154,13 @@ fn a_whirl_draws_in_and_down_and_lets_go_in_its_eye() {
     let eye = whirl.pull([0.05, 40., 0.], 90).unwrap();
     assert!(eye[0].abs() < 0.001 && eye[2].abs() < 0.001);
     assert!(whirl.pull([WIDE + 1., 40., 0.], 90).is_none() && whirl.pull([10., 40., 0.], 181).is_none());
+}
+#[test]
+fn bubbles_go_the_way_that_swimmers_are_drawn() {
+    let whirl = Whirl { at: [0., 40., 0.], from: 0, until: 180 };
+    let (from, pull) = ([10., 40., 0.], whirl.pull([10., 40., 0.], 90).unwrap());
+    let to = swirled(whirl.at, from);
+    assert!((0..3).all(|i| (to[i] - from[i]) * pull[i] > 0.), "{to:?}");
+    let end = (0..45).fold(from, |at, _| swirled(whirl.at, at));
+    assert!(end[0].hypot(end[2]) < 6. && end[1] < 35.);
 }

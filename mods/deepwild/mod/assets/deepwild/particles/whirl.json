@@ -1,0 +1,16 @@
+{
+  "textures": [
+    "minecraft:bubble"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 44,
+    "size": [
+      0.1,
+      0.2
+    ],
+    "alpha": [
+      0.0,
+      0.0
+    ]
+  }
+}

@@ -76,6 +76,7 @@ pub fn register(r: &mut dyn Registrar) {
 }
 pub fn providers(providers: &mut dyn ParticleProviders) {
     providers.register(BUBBLE.into(), Arc::new(Bubble));
+    super::whirl::providers(providers);
 }
 pub fn clear() {
     *lock(&SERVER) = None;

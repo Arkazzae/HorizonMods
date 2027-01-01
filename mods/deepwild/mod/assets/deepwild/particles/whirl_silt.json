@@ -1,0 +1,19 @@
+{
+  "textures": [
+    "deepwild:steam_0",
+    "deepwild:steam_1",
+    "deepwild:steam_2",
+    "deepwild:steam_3"
+  ],
+  "horizon:behaviour": {
+    "lifetime": 44,
+    "size": [
+      0.9,
+      1.7
+    ],
+    "alpha": [
+      0.0,
+      0.0
+    ]
+  }
+}
