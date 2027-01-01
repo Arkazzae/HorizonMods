@@ -422,6 +422,17 @@ Move sideways over the water. Streaks should tilt with the movement
 while the ripples stay in place. Compare **Medium** at the same spot.
 It should keep the ripples and omit the extra beads.
 
+### Snow from inside a cloud
+
+Find a snowy slope with a wide view and the ground below y 130. Run
+`weather rain`, wait 45 seconds and freeze the simulation. Rise from
+y 150 to y 420 in a held 60 FPS export, once in 270 frames and once in 90.
+The snow should pass from in front of the clouds to behind them while
+the cloud base goes by, with no frame in which the picture jumps, y 192
+above all. Inside the cloud no thin bright line may follow the ridges
+and the horizon that it hides. Repeat with `weather thunder`, with
+**Weather** off in Weatherfront's settings, and without ray tracing.
+
 ### Lightning
 
 Use the same world, resolution and field of view as for falling rain.

@@ -9,6 +9,13 @@ fn cloud_floor() -> f32 {
     return climate[C_CLOUDS].x - mix(6.0, HANGS, max(climate[C_CLOUD_FROM].w, climate[C_SQUALL].w));
 }
 
+// 0 for whoever stands under the clouds, 1 for whoever is up in them. The snow they drop lies in front of them for the one
+// and behind them for the other.
+fn up_in_clouds() -> f32 {
+    let foot = climate[C_CLOUDS].x;
+    return smoothstep(foot - HANGS, foot, frame.camera_position.y);
+}
+
 // One bit per tile, rows running from top to bottom.
 fn sky_tile(uv: vec2<f32>) -> u32 {
     let tile = min(vec2<u32>(uv * vec2<f32>(8.0, 4.0)), vec2<u32>(7u, 3u));

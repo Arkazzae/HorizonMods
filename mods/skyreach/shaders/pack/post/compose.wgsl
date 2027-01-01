@@ -14,7 +14,8 @@ fn air_at(uv: vec2<f32>, depth: f32, veiled: bool) -> Air {
     let base = uv * size - 0.5;
     let corner = floor(base);
     let f = base - corner;
-    let here = 1.0 / max(depth, 1e-5);
+    // The sky lies far behind the furthest hill. It has no clouds in here, and with a share of it ridges shine through them.
+    let here = 1.0 / max(depth, 1e-7);
     var sum = vec4<f32>(0.0);
     var nook = 0.0;
     var over = vec4<f32>(0.0);
@@ -22,7 +23,8 @@ fn air_at(uv: vec2<f32>, depth: f32, veiled: bool) -> Air {
     for (var i = 0; i < 16; i += 1) {
         let o = vec2<f32>(f32(i & 3), f32(i >> 2u)) - 1.0;
         let at = (corner + o + 0.5) / size;
-        let there = 1.0 / max(depth_at(at), 1e-5);
+        // The middle of such a texel is the corner of four pixels. A quarter of one aside, veil.wgsl reads the same one.
+        let there = 1.0 / max(depth_at(at - 0.25 / frame.resolution), 1e-7);
         let share = max(2.2 - abs(o.x - f.x), 0.0) * max(2.2 - abs(o.y - f.y), 0.0);
         let weight = share / (0.02 + abs(there - here) / here) + 1e-5;
         if mist_quality > 0u { sum += textureSampleLevel(mist, linear_sampler, at, 0.0) * weight; }

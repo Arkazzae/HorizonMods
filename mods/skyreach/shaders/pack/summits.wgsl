@@ -9,10 +9,11 @@ fn among_clouds(position: vec3<f32>) -> bool {
     return eye + position.y > foot - HANGS || (eye > foot - HANGS && climate[C_WEATHER].x > 0.01);
 }
 
-// The light that clouds add in front of such a point (rgb) and the share of it that gets through (a). In a blizzard its own
-// fog hides all there is.
+// The light that clouds add in front of such a point (rgb) and the share of it that gets through (a). A blizzard hides
+// all there is from whoever stands in it.
 fn clouds_before(position: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
-    let calm = 1.0 - climate[C_WEATHER].y;
+    let below = 1.0 - up_in_clouds();
+    let calm = 1.0 - climate[C_WEATHER].y * below;
     if climate[C_TOP].w <= 0.01 || calm <= 0.0 || frame.eye_in == 1u {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
@@ -22,10 +23,10 @@ fn clouds_before(position: vec3<f32>, pixel: vec2<f32>) -> vec4<f32> {
     let direction = position / max(distance, 1e-3);
     let seen = clouds(frame.camera_position, direction, distance, 8u + 8u * cloud_quality, dither);
     var light = with_flash(seen);
-    if showers[0] != 0u && frame.camera_position.y < climate[C_CLOUDS].x && seen.through < 0.98 {
+    if showers[0] != 0u && below > 0.0 && seen.through < 0.98 {
         // From below there is falling snow in front of them. It lies over the land already, here it goes over the cloud.
         let falling = curtains(frame.camera_position, direction, distance, dither);
-        light = light * falling.through + with_flash(falling) * (1.0 - seen.through);
+        light = light * mix(1.0, falling.through, below) + with_flash(falling) * (1.0 - seen.through) * below;
     }
     return vec4<f32>(light * calm, mix(1.0, seen.through, calm));
 }

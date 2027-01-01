@@ -389,8 +389,8 @@ fn clouds(origin: vec3<f32>, direction: vec3<f32>, reach: f32, steps: u32, dithe
     let edge = max(max(haze, smoothstep(CLOUD_REACH * 0.30, CLOUD_REACH * 0.88, seen.distance)), level * smoothstep(400.0, 1600.0, seen.distance));
     // The feet of all far clouds come to lie in one line over the horizon. Haze takes them little by little from further up.
     let feet = (1.0 - smoothstep(0.0, 0.15, abs(direction.y))) * smoothstep(600.0, 2400.0, seen.distance);
-    // A blizzard buries the lowest of them, as it does the land below.
-    let buried_in_snow = climate[C_WEATHER].y * (1.0 - smoothstep(0.02, 0.15 + 0.15 * climate[C_WEATHER].z, abs(direction.y)));
+    // A blizzard buries the lowest of them, as it does the land below. Whoever is up in them has it under his feet.
+    let buried_in_snow = climate[C_WEATHER].y * (1.0 - up_in_clouds()) * (1.0 - smoothstep(0.02, 0.15 + 0.15 * climate[C_WEATHER].z, abs(direction.y)));
     seen.light = mix(seen.light, calm_gradient(direction) * (1.0 - seen.through), max(max(edge, feet), buried_in_snow));
     if climate[C_FLASH].w > 0.0 {
         // A ray that found little of a thin cloud asks at the place where it came closest, or the grain of the rays would show.

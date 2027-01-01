@@ -4,8 +4,9 @@
 
 fn post(input: PostInput) -> vec4<f32> {
     // Sky pixels have their clouds from cloud_view, and precipitation comes later.
-    if input.depth <= 0.0 || climate[C_TOP].w <= 0.0 { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
-    let point = view_position(input.uv - frame.jitter * vec2<f32>(0.5, -0.5), input.depth);
+    let depth = depth_at(input.uv - 0.25 / frame.resolution);
+    if depth <= 0.0 || climate[C_TOP].w <= 0.0 { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+    let point = view_position(input.uv - frame.jitter * vec2<f32>(0.5, -0.5), depth);
     if !among_clouds(point) {
         if frame.camera_position.y <= climate[C_CLOUDS].x - HANGS { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
         // Looking down out of the clouds, all of them end before this land does. The whole column is in cloud_view already,

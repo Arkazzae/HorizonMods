@@ -87,9 +87,7 @@ fn compute(input: ComputeInput) {
         if showers[0] != 0u {
             falling = curtains(frame.camera_position, direction, CLOUD_REACH, dither);
         }
-        // It snows below the clouds: in front of them for whoever stands down there, and behind them for whoever is up here.
-        let up_here = frame.camera_position.y > layer.x;
-        let past = select(vec2<f32>(falling.through, 1.0), vec2<f32>(1.0, now.through), up_here);
+        let past = mix(vec2<f32>(falling.through, 1.0), vec2<f32>(1.0, now.through), up_in_clouds());
         seen = vec4<f32>(now.light * past.x + falling.light * past.y, now.through * falling.through);
         // The light of lightning on whatever cloud and snow there is, however much of it this one ray found.
         let of_cloud = (1.0 - now.through) * past.x + 0.1;
