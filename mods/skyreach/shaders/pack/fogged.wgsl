@@ -98,7 +98,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
         // only clouds between the camera and the surface belong on the terrain.
         let uv = clip.xy / clip.w * TO_SCREEN + 0.5;
         let sky = textureSampleLevel(cloud_view, noise_sampler, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
-        let weight = smoothstep(0.35, 1.0, amount) * smoothstep(90.0, 280.0, distance) * day_there;
+        let weight = smoothstep(0.35, 1.0, amount) * smoothstep(40.0, 140.0, distance) * day_there;
         horizon = mix(horizon, horizon * sky.a + sky.rgb, weight);
         // Distant snowfall is in there as well. In a blizzard it would lie over the mountains twice and bring them out of
         // the white as pale shapes.
