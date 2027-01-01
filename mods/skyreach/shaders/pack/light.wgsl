@@ -695,6 +695,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     // At the last skylight vertex, fade the fill before the probe switches off.
     let daylight = smoothstep(0.0, 0.4, levels.y);
     let clouds = cloud_light(position, levels.y);
+    let sunlight = climate[C_LIGHT].rgb;
     let fill = 0.26 * (1.0 - open_sky) * levels.y;
     let contact = mix(occlusion, 1.0, fill) * terrain_sky(position, face);
     total += climate[C_AMBIENT].rgb * contact * shade;
@@ -718,19 +719,19 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
 
     // Reflected sunlight arrives from the room and already accounts for
     // blocked faces. Fade it out when the last opening closes.
-    total += climate[C_LIGHT].rgb * bounce * 0.5 * daylight * clouds.sun;
+    total += sunlight * bounce * 0.5 * daylight * clouds.sun;
 
     var direct = BLACK;
     var reach = 0.0;
     let from_light = dot(normal, climate[C_LIGHT_FROM].xyz);
     let facing = saturate((from_light + soft) / (1.0 + soft));
-    if facing > 0.0 && any(climate[C_LIGHT].rgb > BLACK) {
+    if facing > 0.0 && any(sunlight > BLACK) {
         // Light goes through a block of leaves, so it is what stands in front of that block that shades it.
         let thin = soft > 0.6;
         let probe = position + frame.light_direction * select(sun_offset, 0.9, thin);
         let sun = sun_shadow(probe, select(face, frame.light_direction, thin), levels.y, screen);
         reach = sun.w * clouds.sun;
-        direct = climate[C_LIGHT].rgb * sun.rgb * stacked * facing * reach;
+        direct = sunlight * sun.rgb * stacked * facing * reach;
     }
     // No shadow map follows the lamps in the ceiling.
     let ceiling = saturate(dot(normal, CEILING_FROM) + soft * 0.3);
