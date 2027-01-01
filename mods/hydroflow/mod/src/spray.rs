@@ -15,14 +15,14 @@ const DROP: usize = 1;
 const MIST: usize = 2;
 
 /// Puffs of foam that all waterfalls together may make in a tick.
-const MOST_FOAM: f64 = 90.;
+const MOST_FOAM: f64 = 150.;
 /// Crowns and rings that may be there at once.
 const MOST_SHAPES: usize = 48;
 /// Waterfalls that are heard at once, each with two loops.
 const HEARD: usize = 2;
 /// Blocks around the player in which the surf sprays, and the columns in there that are looked at in a tick.
 const SURF: f64 = 22.;
-const LOOKS: usize = 90;
+const LOOKS: usize = 200;
 /// Blocks within which a wave is heard as it meets the shore.
 const ROAR: i32 = 28;
 /// Blocks around the player in which bodies splash.
@@ -283,7 +283,7 @@ fn boil(dice: &mut Dice, [x, y, z]: [i32; 3], foot: &Foot, tint: u32, share: f64
     let sides = open.len() as f64;
     for _ in 0..dice.count(foam_of(foot) * plain) {
         let (at, speed) = edge(dice, [-0.2, 0.3], [0.015, 0.085]);
-        let size = dice.between(0.08, 0.18) * (0.85 + 0.06 * hard.min(6.));
+        let size = dice.between(0.045, 0.11) * (0.85 + 0.06 * hard.min(6.));
         births.push(Birth {
             kind: FOAM,
             at: [at[0], floor + dice.between(0.05, 0.4), at[1]],
@@ -325,7 +325,7 @@ fn boil(dice: &mut Dice, [x, y, z]: [i32; 3], foot: &Foot, tint: u32, share: f64
 /// Puffs of foam that a foot makes in a tick.
 fn foam_of(foot: &Foot) -> f64 {
     let sides = foot.open.iter().filter(|open| **open).count() as f64;
-    sides * (0.4 + 0.22 * f64::from(foot.drop).sqrt()) * if foot.pool { 1. } else { 0.6 }
+    sides * (0.8 + 0.44 * f64::from(foot.drop).sqrt()) * if foot.pool { 1. } else { 0.6 }
 }
 
 /// Drops that fly up and apart from a ring around `at`.
@@ -389,14 +389,14 @@ impl Scene {
         let count = self.dice.count(jet.half * (8. + 26. * jet.force));
         let up = (2. * 0.045 * tall * 2.2).sqrt();
         burst(&mut self.dice, at, jet.half * 0.3, count, [up * 0.55, up * 1.1], 0.02, tint, births);
-        for _ in 0..self.dice.count(jet.half * 14. * jet.force) {
+        for _ in 0..self.dice.count(jet.half * 20. * jet.force) {
             let (sin, cos) = (self.dice.roll() * std::f64::consts::TAU).sin_cos();
             let away = self.dice.between(0., jet.half);
             births.push(Birth {
                 kind: FOAM,
                 at: [at[0] + cos * away, at[1] + 0.1, at[2] + sin * away],
                 speed: [cos * 0.03, self.dice.between(0.02, 0.08), sin * 0.03],
-                data: [at[1] as f32, self.dice.between(0.07, 0.15) as f32, packed(0xff_ffff), 0.],
+                data: [at[1] as f32, self.dice.between(0.04, 0.1) as f32, packed(0xff_ffff), 0.],
             });
         }
     }
@@ -453,8 +453,8 @@ impl Scene {
             let tint = *tint.get_or_insert_with(|| eyes.tint([x.into(), y, z.into()]));
             // It jumps up where it meets the land, and only topples forward on its way there.
             let hits = 1. - ease(0.1, 0.45, wave.time.into());
-            for _ in 0..self.dice.count(broken * high * (1.5 + 5. * hits) * thin(away)) {
-                let up = (0.1 + 0.16 * hits) * (0.5 + 0.6 * high) * self.dice.between(0.6, 1.3);
+            for _ in 0..self.dice.count(broken * high * (1. + 6. * hits) * thin(away)) {
+                let up = (0.1 + 0.2 * hits) * (0.5 + 0.6 * high) * self.dice.between(0.4, 1.3);
                 let (on, aside) = (self.dice.between(0.03, 0.12) * (1. - 0.5 * hits), self.dice.between(-0.03, 0.03));
                 births.push(Birth {
                     kind: DROP,
@@ -463,13 +463,24 @@ impl Scene {
                     data: [y as f32, 0.25, packed(tint), 0.],
                 });
             }
-            for _ in 0..self.dice.count(broken * (0.5 + high) * 1.6 * plain * thin(away)) {
-                let on = self.dice.between(0.02, 0.08);
+            // Small and many: a few large puffs look like cotton wool.
+            for _ in 0..self.dice.count(broken * (0.3 + high) * (1. + 4. * hits) * plain * thin(away)) {
+                let on = self.dice.between(0.02, 0.1);
                 births.push(Birth {
                     kind: FOAM,
                     at: [f64::from(x) + self.dice.roll(), y + 0.05, f64::from(z) + self.dice.roll()],
-                    speed: [a * on, self.dice.between(0., 0.05 + 0.07 * hits * high), b * on],
-                    data: [y as f32, self.dice.between(0.08, 0.17) as f32, packed(0xff_ffff), 1.],
+                    speed: [a * on, self.dice.between(0., 0.04 + 0.17 * hits * high), b * on],
+                    data: [y as f32, self.dice.between(0.03, 0.075) as f32, packed(0xff_ffff), 2.],
+                });
+            }
+            // A heavy sea leaves a veil in the air, which the wind takes over the land.
+            for _ in 0..self.dice.count(0.5 * hits * broken * ease(0.6, 1.4, high) * thin(away)) {
+                let on = self.dice.between(0.03, 0.08);
+                births.push(Birth {
+                    kind: MIST,
+                    at: [f64::from(x) + self.dice.roll(), y + self.dice.between(0.3, 1.1), f64::from(z) + self.dice.roll()],
+                    speed: [a * on, self.dice.between(0.01, 0.05), b * on],
+                    data: [self.dice.between(0.35, 0.7) as f32, 0.2, 0., 0.],
                 });
             }
         }
@@ -758,18 +769,22 @@ fn fly(p: &mut ModParticle, pull: f64, slows: f64) {
 }
 
 /// A puff that is thrown up, falls back on the water and lies there until it is gone. `state`: height of the water, size,
-/// colour, and 1 for one that only lies.
+/// colour, and 1 for one that only lies or 2 for a fleck of a wave, which is heavy and soon gone.
 struct Foam;
 impl ParticleProvider for Foam {
     fn tick(&self, p: &mut ModParticle) {
         if p.age <= 1 {
             let luck = luck(p);
-            p.lifetime = 14 + (luck * 14.) as i32 + if p.state[3] > 0. { 12 } else { 0 };
+            p.lifetime = (luck * 14.) as i32 + if p.state[3] == 1. { 26 } else { 14 };
+            if p.state[3] == 2. {
+                p.lifetime /= 2;
+            }
             paint(p);
             // From now on this chooses between the two big pictures.
             p.state[2] = f64::from(u32::from((luck * 77.).fract() > 0.5));
         }
-        fly(p, 0.016, 0.91);
+        let pull = if p.state[3] == 2. { 0.035 } else { 0.016 };
+        fly(p, pull, 0.91);
         let part = (f64::from(p.age) / f64::from(p.lifetime.max(1))).min(1.);
         p.size = (p.state[1] * (0.75 + 0.35 * ease(0., 0.4, part))) as f32;
         let low = p.state[0] + f64::from(p.size) * 0.45;
