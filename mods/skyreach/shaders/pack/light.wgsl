@@ -52,10 +52,12 @@ struct Source {
     shadow: f32,
     // How well the map of lamps around the camera accounts for the block light here, 0-1. It leaves out lava and redstone torches.
     known: f32,
+    // The level of what the lamps in sight send here, as far as that map reaches. Only the picture without rays needs it.
+    near: f32,
 }
 
 // Metal cannot initialize these structure values with a global constructor.
-fn no_source() -> Source { return Source(WHITE, 0.0, 0.0, 0.0, 0.0, 0.0); }
+fn no_source() -> Source { return Source(WHITE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0); }
 
 // How well the block light at a place agrees with a lamp of level `lamp` so far away. It spreads in steps along the axes,
 // so behind a wall or round a corner there is less of it than the distance promises.
@@ -221,7 +223,8 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, base: Source) -> 
     let turned = lamp_shape(dot(normal, dir.xyz) / weight, soft);
     let refine = take * max(1.0 - base.share, shadow) * smoothstep(0.0, 0.25, visible);
     return Source(mix(base.color, hue, refine), base.level,
-        mix(base.turned, turned, refine), max(base.share, take), tracked * shadow * (1.0 - visible), take);
+        mix(base.turned, turned, refine), max(base.share, take), tracked * shadow * (1.0 - visible), take,
+        level_in_sight(probe, base.level, light, dir, tracked));
 }
 
 fn emitter_at(texel: vec2<i32>) -> vec4<f32> {
@@ -287,7 +290,7 @@ fn tile_source(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) ->
     let small = weak / total;
     let strength = mix(level, clamp(radial, level, min(level * 2.0, level + 2.0 / 15.0)), small);
     return Source(without_lava(horizon_decode(rgb / total)), strength,
-        mix(0.55, lamp_shape(angle, soft), smoothstep(0.18, 0.5, peak / total)), smoothstep(0.0, 0.008, total), 0.0, 0.0);
+        mix(0.55, lamp_shape(angle, soft), smoothstep(0.18, 0.5, peak / total)), smoothstep(0.0, 0.008, total), 0.0, 0.0, strength);
 }
 
 fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> Source {
@@ -296,7 +299,7 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         // Standalone pack, outside the world list or still streaming.
         // Horizon's alpha measures tint coverage, never brightness.
         let tint = lamp_color(position);
-        base = Source(tint.rgb, level, 0.55, tint.a, 0.0, 0.0);
+        base = Source(tint.rgb, level, 0.55, tint.a, 0.0, 0.0, level);
     }
     if !lamp_relief { return base; }
     let source = screened(position, normal, soft, base);
@@ -322,11 +325,12 @@ fn source_of(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) -> S
         weight += w;
         best = max(best, w);
     }
-    let take = probe.w * smoothstep(0.0, max(1.0, level * 15.0), best);
+    let torch = torch_in_sight(source, level, best, passing, probe.w);
+    let take = torch.x;
     return Source(mix(source.color, horizon_decode(local_tint(M_RED_TORCH)), take),
         mix(source.level, level * sqrt(passing), take),
         mix(source.turned, lamp_shape(angle / max(weight, 0.001), soft), take), max(source.share, take),
-        source.shadow * (1.0 - take), source.known * (1.0 - take));
+        source.shadow * (1.0 - take), source.known * (1.0 - take), torch.y);
 }
 
 // What rays say about the lamps around a place (lamp_rays.wgsl).
@@ -367,7 +371,7 @@ fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
     if level > 0.0 {
         let source = source_of(position, BLACK, level, 0.0);
         let probe = lamp_probe(position, BLACK);
-        fixed = lamp_light_of(level, source) * (1.0 - source.shadow * probe.w) * lamp_strength(0.0);
+        fixed = lamps_seen(lamp_light_of(level, source), source, probe.w) * lamp_strength(0.0);
     }
     return lamp_highlights(max(fixed, moving_lamps(local_probe(position, BLACK))));
 }
@@ -424,6 +428,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
     var seen = BLACK;
     var light = BLACK;
     var shadow = 0.0;
+    var near = BLACK;
     var traced = rays.share;
     var known = 0.0;
     var indirect = lamp_hue(rays.around, 1.0) * lamp_pool(mix(level, rays.radial, 0.92));
@@ -445,7 +450,9 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
         shadow = source.shadow * (1.0 - traced);
         known = source.known * faint;
         let relief = select(0.0, source.share, lamp_relief);
-        light = lamp_light_of(level, source) * mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, relief);
+        let leaning = mix(mix(shade, 1.0, 0.5), 0.55 + 0.80 * source.turned * source.turned, relief);
+        light = lamp_light_of(level, source) * leaning;
+        near = light_in_sight(source, leaning);
     }
     if traced > 0.0 {
         // Block light passes through slabs, fences and gates as if they were air. The map of reflected light knows better:
@@ -465,7 +472,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
     // before the nonlinear falloff causes a dark band at the transition.
     let broad = direct * 1.25;
     if fixed.w <= 0.0 { return broad; }
-    let visible = (light * (1.0 - shadow) + seen) * strength;
+    let visible = (lamps_near(light, shadow, near) + seen) * strength;
     let local = visible + lamp_returns(visible, mix(visible, seen * strength, traced), bounce * 1.5);
     if fixed.w >= 1.0 { return local; }
     // A linear fade to a bright unoccluded estimate washes out deep

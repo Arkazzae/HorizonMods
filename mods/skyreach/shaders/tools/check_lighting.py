@@ -25,10 +25,11 @@ def functions(module, names):
                      for name in names.split())
 
 
-def shader():
+def shader(pack):
     common = source("pack/common")
     light = source("pack/light")
     rays = source("rays/lamp_rays")
+    lamps = source(f"{pack}/lamp_rays")
     return with_constants("\n".join([
         common[:common.index("fn mod_is_live")],
         functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount fade_out"), functions(source("pack/helpers"), "film"),
@@ -42,7 +43,10 @@ def shader():
         light[light.index("fn local_probe"):light.index("fn lamp_value")],
         light[light.index("fn lamp_shape"):light.index("fn emitter_at")],
         light[light.index("fn local_emitters"):light.index("// 1 in the light, 0 in the shadow")],
-        functions(rays, "beam_weight missing_light lamp_returns"),
+        functions(rays, "beam_weight missing_light"),
+        functions(light, "radial_level"),
+        lamps[lamps.index("fn level_in_sight"):lamps.index("fn lamp_returns")],
+        functions(lamps, "lamp_returns"),
         FIXTURE,
     ]))
 
@@ -107,7 +111,7 @@ fn block_light_color(p: vec3f) -> vec4f { return field; }
 fn main(@builtin(global_invocation_id) id: vec3u) {
     let n = id.x;
     let t = f32(n) / 32.0;
-    let start = 12u * n;
+    let start = 13u * n;
     ray = -1.0;
     frame.luminance = vec3f(0.2126, 0.7152, 0.0722);
     frame.fog_render = vec2f(180.0, 256.0);
@@ -191,8 +195,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     stationary = vec4f(0.0);
     intercepted = 1.0;
     let sealed = source_of(receiver, normal, level, 0.0);
-    results[start + 9u] = vec4f(lamp_light_of(level, behind) * (1.0 - behind.shadow),
-        length(lamp_light_of(level, sealed)) * (1.0 - sealed.shadow));
+    results[start + 9u] = vec4f(lamps_seen(lamp_light_of(level, behind), behind, 1.0),
+        length(lamps_seen(lamp_light_of(level, sealed), sealed, 1.0)));
     far_lamps[3] = 0u;
     let cleared = tile_source(far, normal, level, 0.0);
     results[start + 7u] = vec4f(known.color.g - known.color.r, known.level, dark.share, cleared.share);
@@ -226,6 +230,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     results[start + 11u] = vec4f(across, into_beam, outside, unknown);
     around_corner = vec3f(0.0);
     ray = -1.0;
+
+    // One lantern eight blocks away, from straight ahead round to a diagonal. Block light counts the steps along the axes.
+    stationary = vec4f(1.0) * (49.0 / 225.0);
+    let turn = t * 0.7853982;
+    let steps = 8.0 * (cos(turn) + sin(turn));
+    let round = lamps_on(receiver, normal, normal, 1.0 - steps / 15.0, 0.0, 1.0, vec2f(0.0), probe, vec3f(0.0));
+    results[start + 12u] = vec4f(round, t + lamp_returns(vec3f(t), vec3f(t), vec3f(0.3)).x);
 
     let cave = lamp_pool(level);
     climate[C_SURFACE].z = t;
@@ -450,17 +461,23 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     assert all(0.5 < value < 1 for value in rain[:3] + night[:3])
 
 
-def main():
-    check_jungle()
-    check_overcast()
-    check_cloud_shade()
-    check_relief()
-    captures = compute_with_buffers({}, {0: (33, 12, 4, "f")}, shader(), n=33)[0].tolist()
-    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light, lamp_edge = zip(*captures)
+def check_traced(lamp_edge):
     across, into_beam, outside, unknown = zip(*lamp_edge)
     assert max(across) - min(across) < 0.02 * max(across), "block light draws the edge of a traced lamp"
     assert all(b >= a - 1e-5 for lane in (into_beam, outside) for a, b in zip(lane, lane[1:])), "a wall gets darker in more light"
     assert into_beam[-1] > 2 * into_beam[0] > 0 and len(set(unknown)) == 1
+
+
+def check_pack(pack):
+    captures = compute_with_buffers({}, {0: (33, 13, 4, "f")}, shader(pack), n=33)[0].tolist()
+    drops, walls, lichen, cave, leaves, day, beams, distant, approach, partition, edge_light, lamp_edge, circle = zip(*captures)
+    if pack == "pack":
+        around = [row[0] for row in circle]
+        assert max(around) - min(around) < 0.02 * max(around), "without rays a lantern lights a diamond instead of a circle"
+        totals = [row[3] for row in circle]
+        assert all(y > x for x, y in zip(totals, totals[1:])), "a wall gets darker in more light"
+    else:
+        check_traced(lamp_edge)
     for red, green, blue, covered in edge_light:
         assert green > max(red, blue, 0.001) and covered == 0
         assert abs(green - edge_light[0][1]) < 0.0001, "lichen exposed a block-light step"
@@ -500,6 +517,15 @@ def main():
     assert min(contrast) > 5 and max(night) == max(unlit) == 0
     for shaft, off_axis, opaque, sunset in beams:
         assert shaft > 0.001 and off_axis == opaque == sunset == 0, "sunbeam missed the cloud gap"
+
+
+def main():
+    check_jungle()
+    check_overcast()
+    check_cloud_shade()
+    check_relief()
+    for pack in ("rays", "pack"):
+        check_pack(pack)
     print("Skyreach lighting passed with lamps, obstacles, lichen, ice, ray budgets, daylight, sunbeams, jungle shade and distant terrain")
 
 

@@ -1432,7 +1432,9 @@ For a quick check with a WebGPU adapter, run
 lighting functions on artificial block and light samples, including up to
 16 overlapping sources, a wall, a pack silhouette, leaf litter and a
 lichen patch at different distances. It also checks the ray budget,
-Ice Caves falloff, biome greens and clear daylight.
+Ice Caves falloff, biome greens and clear daylight. The lamps run twice,
+with the code for ray tracing and with the code without it. Without rays
+a lantern must light a circle, although its block light forms a diamond.
 
 For comparison in the game, use the same camera pose, seed, time, weather
 and settings for each capture. Repeat with lamp shadows off, on and high.

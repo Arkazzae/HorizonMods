@@ -217,6 +217,15 @@ fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
     return fract(shift + vec3<f32>(rank) * 0.25 + turn);
 }
 
+// What pack/lamp_rays.wgsl reads from the map of lamps. Here rays find out what is in sight, and block light stands in far away.
+fn level_in_sight(at: vec4<f32>, level: f32, light: vec4<f32>, pull: vec4<f32>, tracked: f32) -> f32 { return 0.0; }
+fn torch_in_sight(source: Source, level: f32, left: f32, passing: f32, share: f32) -> vec2<f32> {
+    return vec2<f32>(share * smoothstep(0.0, max(1.0, level * 15.0), left), 0.0);
+}
+fn light_in_sight(source: Source, leaning: f32) -> vec3<f32> { return BLACK; }
+fn lamps_seen(light: vec3<f32>, source: Source, share: f32) -> vec3<f32> { return light * (1.0 - source.shadow * share); }
+fn lamps_near(light: vec3<f32>, shadow: f32, near: vec3<f32>) -> vec3<f32> { return light * (1.0 - shadow); }
+
 // What the walls of the room give back, beside the light that lamps send straight to a surface. They give back about a quarter
 // of it. Where more than that comes round from the rest of the room, a lamp in sight adds to it only slowly. So no wall gets
 // darker for standing in more light.
