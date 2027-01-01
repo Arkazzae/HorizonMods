@@ -121,6 +121,9 @@ impl Hooks for Hydroflow {
         if let HostSide::Server(host) = host
             && overworld(host, event.level)
         {
+            if let Some(seed) = event.level.seed(host) {
+                rivers::know(seed);
+            }
             blow(false, event.level.weather(host));
         }
     }

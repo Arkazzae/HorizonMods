@@ -260,16 +260,6 @@ fn moving_noise(pixel: vec2<f32>) -> f32 {
     return fract(screen_noise(pixel) + turn * 0.6180340);
 }
 
-// A gust roughens the surface without changing the course of long waves.
-fn sea_steepness(h: Heavens) -> f32 {
-    return 0.098 * (1.0 + (1.02 + 0.48 * h.gust) * h.storm + 0.35 * h.snow);
-}
-
-// How much long swell runs under the ripples: little on a fair day, all of it in a blizzard.
-fn sea_swell(h: Heavens) -> f32 {
-    return saturate(0.48 + 0.14 * h.snow + 0.52 * h.storm);
-}
-
 fn bell(x: f32, width: f32) -> f32 {
     let k = x / width;
     return exp(-k * k);

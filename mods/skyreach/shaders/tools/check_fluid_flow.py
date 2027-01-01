@@ -355,6 +355,8 @@ struct Frame {
 var<private> frame: Frame;
 var<private> surface_cells: array<u32, 1>;
 fn surface_index(cell: vec3<i32>) -> u32 { return 0u; }
+var<private> river: vec2<f32>;
+fn river_current(p: vec3<f32>) -> vec3<f32> { return vec3<f32>(river, 1.0); }
 @group(0) @binding(0) var<storage, read_write> samples: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read_write> currents: array<u32>;
 
@@ -447,6 +449,74 @@ def check_currents():
     error = max(abs(a - b) for a, b in zip(*rates))
     print(f"Maximum difference in currents at 30 and 120 fps {error:.5f}")
     assert error < 0.09, "excessive frame rate dependence"
+
+
+# A stream of Hydroflow two blocks per second fast, a stone in it and the map it comes from. The map lies west and north of
+# the origin, and a second stream ten blocks higher must not move this one.
+RIVER_TEST = """
+struct Frame {
+    camera_position: vec3<f32>, camera_motion: vec3<f32>, frame_index: u32, delta_time: f32, time: f32,
+}
+var<private> frame: Frame;
+var<private> surface_cells: array<u32, 1>;
+fn surface_index(cell: vec3<i32>) -> u32 { return 0u; }
+@group(0) @binding(0) var<storage, read_write> samples: array<vec4<f32>>;
+@group(0) @binding(1) var<storage, read_write> currents: array<u32>;
+@group(0) @binding(2) var<storage, read> river_flow: array<u32>;
+
+@compute @workgroup_size(16, 8)
+fn main(@builtin(local_invocation_id) id: vec3<u32>) {
+    let i = id.x + 16u * id.y;
+    let flat = ((1u << 10u | 9u << 5u | 9u) << 20u) | 8u;
+    // The grid begins at 32, so this is the block at 62.
+    let cell = vec3<i32>(i32(id.x) + 20, 30, i32(id.y) + 24);
+    frame.delta_time = 1.0 / 60.0;
+    frame.camera_position = vec3<f32>(-100.0, 62.5, -100.0);
+    let stone = vec2<u32>(7u, 3u);
+    for (var k = 0u; k < 300u; k++) {
+        frame.frame_index = k;
+        frame.time = f32(k) * frame.delta_time;
+        surface_cells[0] = flat;
+        if all(id.xy == stone) { surface_cells[0] = 0u; }
+        if all(id.xy == stone - vec2<u32>(1u, 0u)) { surface_cells[0] |= 1u << 4u; }
+        if all(id.xy == stone + vec2<u32>(1u, 0u)) { surface_cells[0] |= 2u << 4u; }
+        if all(id.xy == stone - vec2<u32>(0u, 1u)) { surface_cells[0] |= 4u << 4u; }
+        if all(id.xy == stone + vec2<u32>(0u, 1u)) { surface_cells[0] |= 8u << 4u; }
+        advance_water(cell);
+        storageBarrier();
+    }
+    samples[i] = current_at(cell * vec3<i32>(2, 1, 2), frame.frame_index & 1u);
+    let at = vec3<f32>(f32(id.x) - 130.0, 62.89, f32(id.y) - 130.0);
+    samples[i + 128u] = vec4<f32>(river_current(at), river_current(at + vec3<f32>(0.0, 10.0, 0.0)).y);
+}
+"""
+
+
+def check_rivers():
+    manifest = tomllib.loads((PACK / "horizon-shaders.toml").read_text())
+    sizes = {r["name"]: r.get("buffer") for r in manifest["resource"]}
+    side = 256
+    assert sizes["river_flow"] == 4 * (4 + side**2), "the map must fit its buffer"
+    grid = (PACK / "river_grid.wgsl").read_text()
+    pace = float(re.search(r"const RIVER_PACE = ([\d.]+)", grid)[1])
+    shader = "\n".join([(PACK / "current_grid.wgsl").read_text(), grid, (PACK / "currents.wgsl").read_text(), RIVER_TEST])
+    # Speed 2 to the east, 4 blocks to the bank, at level 62.
+    word = round(2.0 / 2.5 * 127) | 32 << 16
+    still = array("I", [0] * (4 + side**2))
+    stream = array("I", [2**32 - 228, 2**32 - 228, side, 0] + [word] * side**2)
+    runs = []
+    for field in (still, stream):
+        result = compute_with_buffers({2: field}, {0: (4 * 256 * 4, "f"), 1: sizes["currents"]}, shader, n=1)
+        runs.append([tuple(result[0][4 * i:4 * i + 4]) for i in range(256)])
+    assert not any(any(sample) for sample in runs[0]), "water moves without a stream"
+    water, seen = runs[1][:128], runs[1][128:]
+    speed = 2.0 * pace
+    assert all(abs(x - speed) < 0.03 and z == 0 and bank == 4 and high == 0 for x, z, bank, high in seen), seen[0]
+    at = lambda x, z: water[x + 16 * z]
+    assert abs(at(3, 5)[0] - speed) < 0.2 * speed, f"the stream runs at {at(3, 5)[0]:.2f} instead of {speed:.2f}"
+    assert at(8, 3)[0] < 0.75 * at(3, 5)[0], "no lee behind a stone"
+    assert at(6, 3)[3] > at(3, 5)[3] + 0.05, "no foam where the stream meets a stone"
+    print(f"A stream runs at {at(3, 5)[0]:.2f} blocks per second, {at(8, 3)[0]:.2f} behind a stone")
 
 
 def check_cascades():
@@ -649,6 +719,7 @@ def sample_fluids(shader, n):
 
 def main():
     check_currents()
+    check_rivers()
     check_cascades()
     check_far_lava()
     climate = (PACK / "climate.wgsl").read_text()

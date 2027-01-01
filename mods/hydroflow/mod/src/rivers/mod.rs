@@ -5,16 +5,18 @@
 //! CC BY 4.0). Inside a plate the streams grow inland from the water they end in, by priority flood (Barnes, Lehman and
 //! Mulla, 2014), and the land that drains through a place decides how wide the stream is there.
 mod carve;
+mod current;
 mod plan;
 mod plates;
 mod water;
 mod world;
 
 pub use carve::{Column, Shape};
+pub use current::{Map, WORDS};
 pub use plan::{Fall, Plan};
 pub use plates::{PLATE, plate_of};
 pub use water::{Cell, Water, cells};
-pub use world::{Patch, Survey, belongs, close, flow, open, shapes, swift};
+pub use world::{Patch, Survey, belongs, close, flow, know, open, shapes, swift};
 
 /// The land before any stream was cut into it.
 pub trait Land {

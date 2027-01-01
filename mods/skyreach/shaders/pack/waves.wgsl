@@ -68,31 +68,30 @@ fn sea_open(tint: vec3<f32>) -> f32 {
     return sea_bits(pow(tint, vec3<f32>(1.0 / 2.2)) * 255.0);
 }
 
-// At a corner the number is whole. Two blocks with different colours must read the same there, or the surface would tear.
-fn sea_open_corner(tint: vec3<f32>) -> f32 {
-    return sea_bits(round(pow(tint, vec3<f32>(1.0 / 2.2)) * 255.0));
-}
-
 fn sea_bits(c: vec3<f32>) -> f32 {
     return saturate(dot(c - 4.0 * floor((c + 0.5) * 0.25), vec3<f32>(16.0, 4.0, 1.0)) / 63.0);
 }
 
 fn swell(at: vec2<f32>, open: f32) -> Swell {
     var sum = Swell(vec2<f32>(0.0), 0.0, vec2<f32>(0.0), 0.0);
+    // How much of a calm day, of rain, of a storm and of a pond there is in each wave.
     let state = sea_state() * 2.0;
+    let wet = min(state, 1.0);
+    let wild = max(state - 1.0, 0.0);
+    let weather = vec4<f32>(open * (1.0 - wild) * vec2<f32>(1.0 - wet, wet), open * wild, 1.0 - open);
     for (var i = 0u; i < SWELL_COUNT; i += 1u) {
         let wave = LONG_WAVES[i];
-        let weather = mix(mix(wave.high.x, wave.high.y, min(state, 1.0)), wave.high.z, max(state - 1.0, 0.0));
-        let high = mix(wave.high.w, weather, open);
+        let high = dot(wave.high, weather);
         if high <= 0.0 { continue; }
         let way = wave.way.xy * (2.0 * PI / SEA_TILE);
         let phase = 2.0 * PI * fract(dot(wave.way.xy, at) / SEA_TILE - wave.way.z * frame.game_time) + wave.way.w;
         // Real waves have narrow crests and wide troughs, so each one is exp(sin), scaled to the slope of a plain sine.
         let bump = exp(sin(phase) - 1.0) * 2.155;
         let k = length(way);
-        sum.slope += way * (high * bump * cos(phase));
+        let run = way * (high * cos(phase));
+        sum.slope += run * bump;
         sum.height += high * (bump - 1.0037);
-        sum.drift -= way / k * (high * cos(phase));
+        sum.drift -= run / k;
         sum.breaking += high * k * (bump - 1.0037);
     }
     return sum;

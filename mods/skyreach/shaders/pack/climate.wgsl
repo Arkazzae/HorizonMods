@@ -123,6 +123,16 @@ fn open_ground() -> f32 {
     return count / 25.0;
 }
 
+// A gust roughens the surface without changing the course of long waves.
+fn sea_steepness(h: Heavens) -> f32 {
+    return 0.098 * (1.0 + (1.02 + 0.48 * h.gust) * h.storm + 0.35 * h.snow);
+}
+
+// How much long swell runs under the ripples: little on a fair day, all of it in a blizzard.
+fn sea_swell(h: Heavens) -> f32 {
+    return saturate(0.48 + 0.14 * h.snow + 0.52 * h.storm);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     atomicStore(&showers[0], 0u);

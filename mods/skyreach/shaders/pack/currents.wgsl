@@ -101,7 +101,13 @@ fn advance_water(cell: vec3<i32>) {
     currents[wet_index(cell, bank)] = flood_clock(word, cell + vec3<i32>(origin - old), 1u - bank, dt, ground);
     let x = vec3<i32>(1, 0, 0);
     let z = vec3<i32>(0, 0, 1);
-    let grade = water_grade(word);
+    var grade = water_grade(word);
+    var stream = vec2<f32>(0.0);
+    if wet {
+        // A stream pushes as hard as the bed holds it back at its own speed. Whatever stands in it then parts the water.
+        stream = river_current(origin + vec3<f32>(cell) + vec3<f32>(0.5, 0.89, 0.5)).xy;
+        grade += stream * (0.62 + 0.46 * length(stream)) / 10.5;
+    }
     let drop = (word >> 16u) & 15u;
     var power = smoothstep(0.0, 11.0, f32(drop));
     if wet && power > 0.0 {
@@ -116,7 +122,9 @@ fn advance_water(cell: vec3<i32>) {
         var state = vec4<f32>(0.0);
         if wet {
             let at = q + offset;
-            let c = current_at(at, 1u - bank);
+            var c = current_at(at, 1u - bank);
+            // Water that comes into the grid is already running.
+            if all(c == vec4<f32>(0.0)) { c = vec4<f32>(stream, 0.0, 0.0); }
             let edges = select(2u, 1u, (k & 1u) != 0u) | select(8u, 4u, k >= 2u);
             let wall = (word >> 4u) & edges;
             let jet = -water_faces((word >> 12u) & edges);

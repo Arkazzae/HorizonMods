@@ -28,6 +28,11 @@ const FILM: vec3<f32> = vec3<f32>(0.78, 0.87, 0.90);
 const THREADS: vec3<f32> = vec3<f32>(0.60, 0.68, 0.71);
 const PEAT: vec3<f32> = vec3<f32>(0.046, 0.054, 0.020);
 const PEAT_LOSS: vec3<f32> = vec3<f32>(0.40, 0.36, 0.78);
+// Turns a place to the wind and draws it out that way.
+const TORN = mat2x2<f32>(0.035 * WAVE_WIND, 0.24 * vec2<f32>(-WAVE_WIND.y, WAVE_WIND.x));
+const GREY = vec3<f32>(0.25, 0.60, 0.15);
+const STORM_FOAM = vec3<f32>(1.62, 1.68, 1.72);
+const LEVEL = vec3<f32>(0.5, 0.5, 0.0);
 const TURBID: vec3<f32> = vec3<f32>(0.021, 0.045, 0.019);
 
 fn noise_at(q: vec2<f32>) -> vec4<f32> {
@@ -213,22 +218,31 @@ fn peat_in(tint: vec3<f32>) -> f32 {
     return smoothstep(0.18, 0.24, tint.r / tint.g) * fade_out(0.85, 1.15, tint.b / tint.g);
 }
 
-// How open the sea is at a pixel. Distant water has nothing hidden in its colour, and there only its level tells the sea.
-fn sea_here(input: MaterialInput) -> f32 {
-    let at = input.position;
-    let sea_level = abs(world(at).y - SEA_LEVEL) < 0.25;
-    if !sea_known() { return select(0.0, 0.25 + 0.25 * sea_state(), sea_level); }
-    let side = max(abs(at.x), abs(at.z));
-    let edge = frame.render_distance;
-    return mix(sea_open(input.shaded_tint.rgb), select(0.0, 1.0, sea_level), smoothstep(0.86 * edge, 0.98 * edge, side));
+// Where a pixel of the sea lies without its waves, which is all the blocks around it know, and how open the sea is there.
+// Distant water has nothing hidden in its colour. There only its level tells the sea.
+fn sea_at(input: MaterialInput) -> vec4<f32> {
+    let here = input.position;
+    var p = world(here);
+    var open = 0.25 + 0.25 * sea_state();
+    var far = 1.0;
+    if sea_known() {
+        open = sea_open(input.shaded_tint.rgb);
+        let still = input.material != M_WATER_FLOW && abs(input.normal.y) > 0.35 && abs(p.y - SEA_LEVEL) < 8.0;
+        if still && open > 0.0 { p.y = SEA_LEVEL - 0.111; }
+        far = smoothstep(0.86, 0.98, max(abs(here.x), abs(here.z)) / frame.render_distance);
+    }
+    let level = select(0.0, 1.0, abs(p.y - SEA_LEVEL) < 0.25);
+    return vec4<f32>(p, select(level * open, mix(open, level, far), sea_known()));
 }
 
-// Where a pixel of the sea lies without its waves. The blocks around it only know that level.
-fn at_rest(input: MaterialInput) -> vec3<f32> {
-    let p = world(input.position);
-    let still = input.material != M_WATER_FLOW && abs(input.normal.y) > 0.35 && abs(p.y - SEA_LEVEL) < 8.0;
-    if !still || !sea_known() || sea_open(input.shaded_tint.rgb) <= 0.0 { return p; }
-    return vec3<f32>(p.x, SEA_LEVEL - 0.111, p.z);
+// Wrinkles and threads of foam on the streams of Hydroflow, see river_map.wgsl.
+fn streams_seen(p: vec3<f32>, distance: f32) -> vec3<f32> {
+    let at = (p.xz - river_corner(frame.camera_position)) / RIVER_TEXEL - 0.5;
+    let i = u32(at.y) * RIVER_TEXELS + u32(at.x);
+    let f = fract(at);
+    let map = mix(mix(unpack4x8unorm(river_map[i]), unpack4x8unorm(river_map[i + 1u]), f.x),
+                  mix(unpack4x8unorm(river_map[i + RIVER_TEXELS]), unpack4x8unorm(river_map[i + RIVER_TEXELS + 1u]), f.x), f.y);
+    return (map.xyz - LEVEL) * (step(abs(p.y - 62.89 - 255.0 * map.w), 1.7) * fade_out(54.0, 74.0, distance));
 }
 
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
@@ -305,7 +319,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let face = input.normal;
     let levels = input.light;
     let open_sky = levels.y;
-    let p = at_rest(input);
+    let spot = sea_at(input);
+    let p = spot.xyz;
     let place = p.xz;
     let height = p.y;
     let distance = length(here);
@@ -392,7 +407,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let along = ahead * pixel / max(abs(view.y), 0.025);
     let across = vec2<f32>(-ahead.y, ahead.x) * pixel;
     let wind = climate[C_WAVES];
-    var sea = Sea(wind.z * wave_height, wind.y, sea_here(input));
+    var sea = Sea(wind.z * wave_height, wind.y, spot.w);
+    // How wild the sea of Hydroflow is here, from 0 to 1.
+    let wild = select(0.0, sea_state() * sea.open, sea_known());
     let open = wind.x;
     var surface = face;
     var swell = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, 0.0, vec2<f32>(0.0), 0.0);
@@ -406,6 +423,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let turbulence = max(rushing, max(surge, max(run.foam, landing)));
     var parcel = STILL_PARCEL;
     var white = 0.0;
+    var threads = 0.0;
     var fold = 1.0;
     var compression = 0.0;
     var bend_ray = BLACK;
@@ -419,9 +437,12 @@ fn water(input: MaterialInput) -> vec4<f32> {
             swell.slope += rings.xy;
             splashes = rings.z;
         }
-        if turbulence > 0.001 || run.bank > 0.0 || wind.w > 0.0 {
+        let drawn = streams_seen(p, distance);
+        swell.slope += drawn.xy * wave_height;
+        threads = drawn.z;
+        if turbulence + threads > 0.001 || run.bank > 0.0 || wind.w > 0.0 {
             let drift = velocity + WAVE_WIND * (0.19 * (1.0 - rushing));
-            parcel = drift_water(place - swell.broad * 0.36, drift, length(along), select(0.0, max(run.foam, surge), water_foam));
+            parcel = drift_water(place - swell.broad * 0.36, drift, length(along), select(0.0, max(run.foam, max(surge, 0.7 * threads)), water_foam));
             // Small transverse ripples catch the sky on the forward face.
             let along_flow = velocity / max(length(velocity), 0.2);
             let push = along_flow * (run.front * 0.32 + 0.11 * run.bank);
@@ -512,7 +533,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let peat = peat_in(tint);
     let own = mix(mix(mix(LAKE, GARDEN_LAKE, garden), climate[C_WATER].rgb, sky_access), PEAT, peat);
     // A storm fills the water with bubbles and sand. Without them the eye would look through a wave at the sea behind it.
-    let murk = mix(0.075, 0.016, sky_access) + 0.10 * sea_state() * sea_state() * sea.open;
+    let murk = mix(0.075, 0.016, sky_access) + 0.10 * wild * wild;
     let water_loss = climate[C_WATER_LOSS];
     let loss = mix(water_loss.rgb, PEAT_LOSS, peat);
     // Turquoise water scatters the light of the lamps, so their shadows have no edges in it.
@@ -667,7 +688,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let coverage = max(cap, select(1.0, rapid, lying));
     var color = body;
     // One wave in front of another hides it. With both showing, the outline of the nearer one would lie on the water.
-    let cover = max(share, select(0.0, smoothstep(0.0, 0.25, sea_state()) * sea.open, sea_known()));
+    let cover = max(share, min(4.0 * wild, 1.0));
     let alpha = select(1.0, mix(0.80, 1.0, cover), water_quality == 0u);
     var deep = 3.0;
     // A full sheet resolves its own background below.
@@ -703,7 +724,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let against = pow(saturate(dot(gaze, normalize(vec3<f32>(from_light.x, 0.12, from_light.z)))), 3.0);
     // High seas approach the full light, they don't hit it: a flat top would show as a patch with an edge.
     // Waves of a storm are ten times as high as on a calm day, and only their upper part lets light through.
-    let tall = 1.0 + 9.0 * pow(sea_state(), 1.9) * sea.open;
+    let tall = 1.0 + 9.0 * wild * wild;
     let lifted = max(0.30 + ripple.height * 2.6 / tall + dot(leans, -ahead) * 1.6 / sqrt(tall), 0.0);
     let crest = select(lifted, 1.0 - 0.45 * exp((0.55 - lifted) / 0.45), lifted > 0.55);
     {
@@ -783,8 +804,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     if water_foam && water_quality > 0u {
         var pale = (lit + vec3<f32>(0.006)) * FOAM;
         // Thick foam of a rough sea scatters every colour alike and takes in light from the whole sky.
-        let rough = smoothstep(0.35, 0.9, sea_state()) * sea.open;
-        pale = mix(pale, vec3<f32>(dot(pale, vec3<f32>(0.25, 0.60, 0.15))) * vec3<f32>(1.62, 1.68, 1.72), rough);
+        pale = mix(pale, STORM_FOAM * dot(pale, GREY), smoothstep(0.35, 0.9, wild));
         var foam = 0.0;
         var flecks = parcel.w;
         if lying {
@@ -807,14 +827,15 @@ fn water(input: MaterialInput) -> vec4<f32> {
                 // a calm day, as observed from ships (Monahan and O'Muircheartaigh, 1980).
                 breakers = smoothstep(0.15, 0.32, ripple.breaking + 0.16 * (froth - 0.5));
                 // Where it topples the bubbles are so dense that no water shows, and the wind draws them out into streaks.
-                let torn = noise_at(vec2<f32>(dot(p.xz, WAVE_WIND) * 0.035, dot(p.xz, vec2<f32>(-WAVE_WIND.y, WAVE_WIND.x)) * 0.24)).r;
+                let torn = noise_at(p.xz * TORN).r;
                 spilling = smoothstep(0.22, 0.36, ripple.breaking + 0.20 * (froth - 0.5) + 0.10 * (torn - 0.5));
-                let streaks = smoothstep(0.56, 0.84, torn + 0.24 * (froth - 0.5)) * smoothstep(0.45, 1.0, sea_state()) * sea.open;
+                let streaks = smoothstep(0.56, 0.84, torn + 0.24 * (froth - 0.5)) * smoothstep(0.45, 1.0, wild);
                 breakers = max(breakers, 0.42 * streaks);
             }
             let shore = run.bank * smoothstep(0.055, 0.25, ripple.height + 0.08 * open + 0.14 * rushing);
             foam = max(foam, max(shore, breakers) * wet * (0.22 + 0.67 * flecks));
             foam = max(foam, spilling * (0.66 + 0.34 * flecks));
+            foam = max(foam, threads * smoothstep(0.1, 0.9, flecks + 0.3 * threads));
         }
         if curtain > 0.0 {
             let spray = smoothstep(0.29, 0.84, white);

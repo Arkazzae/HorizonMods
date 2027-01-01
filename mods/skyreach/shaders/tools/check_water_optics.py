@@ -88,7 +88,7 @@ def check_water_styles():
         *(line for line in common.splitlines() if line.startswith((
             "const PI:", "const SEA_LEVEL:", "const M_", "const PREVAILING", "const CROSSWIND",
             "override experimental_"))),
-        functions("common", "Heavens", "sea_steepness", "sea_swell", "block_stream",
+        functions("climate", "sea_steepness", "sea_swell"), functions("common", "Heavens", "block_stream",
                   "snow_bank", "snow_drop", "meadow_sprite"),
         """
         struct Frame { camera_position: vec3f, time: f32, game_time: f32, rain: f32, thunder: f32, dimension: i32, render_distance: f32, mods: array<vec4f, 8> }

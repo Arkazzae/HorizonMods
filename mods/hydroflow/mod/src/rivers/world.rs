@@ -4,7 +4,7 @@ use super::{Land, Plan, Shape, plate_of};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
 /// Plans that are kept. One covers about 770 by 770 blocks.
@@ -19,7 +19,21 @@ struct Rivers {
     seed: OnceLock<i64>,
     survey: Survey,
     plans: Mutex<HashMap<[i32; 2], (Arc<OnceLock<Option<Plan>>>, u64)>>,
+    /// A plan is being made for somebody who did not want to wait.
+    busy: AtomicBool,
 }
+
+/// Clears the flag also if the thread dies.
+struct Free<'a>(&'a AtomicBool);
+
+impl Drop for Free<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// The plan of a place is still being made.
+pub struct Later;
 
 /// The shapes of all columns of a chunk.
 pub struct Patch([Option<Shape>; 256]);
@@ -60,7 +74,7 @@ pub fn belongs(root: &Path) -> bool {
 
 pub fn open(survey: Survey) {
     let id = COUNT.fetch_add(1, Ordering::Relaxed);
-    let rivers = Rivers { id, seed: OnceLock::new(), survey, plans: Mutex::default() };
+    let rivers = Rivers { id, seed: OnceLock::new(), survey, plans: Mutex::default(), busy: AtomicBool::new(false) };
     *OPEN.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(rivers));
 }
 
@@ -100,7 +114,26 @@ impl Rivers {
         plan
     }
 
-    fn patch(&self, seed: i64, cx: i32, cz: i32) -> Option<Patch> {
+    /// The plan if it is there. If not, it is made in the background.
+    fn plan_at_once(self: &Arc<Self>, seed: i64, plate: [i32; 2]) -> Result<Arc<OnceLock<Option<Plan>>>, Later> {
+        let plan = self.plans.lock().unwrap_or_else(PoisonError::into_inner).get(&plate).map(|(plan, _)| plan.clone());
+        if let Some(plan) = plan.filter(|plan| plan.get().is_some()) {
+            return Ok(plan);
+        }
+        if !self.busy.swap(true, Ordering::Acquire) {
+            let rivers = self.clone();
+            let made = std::thread::Builder::new().name("hydroflow plan".into()).spawn(move || {
+                let _free = Free(&rivers.busy);
+                rivers.plan(seed, plate);
+            });
+            if made.is_err() {
+                self.busy.store(false, Ordering::Release);
+            }
+        }
+        Err(Later)
+    }
+
+    fn patch(self: &Arc<Self>, seed: i64, [cx, cz]: [i32; 2], wait: bool) -> Result<Option<Patch>, Later> {
         let mut plan = None;
         let mut patch = Patch([None; 256]);
         let mut any = false;
@@ -109,14 +142,31 @@ impl Rivers {
                 let (bx, bz) = (cx * 16 + x, cz * 16 + z);
                 let plate = plate_of(seed, bx, bz);
                 if plan.as_ref().is_none_or(|(at, _)| *at != plate) {
-                    plan = Some((plate, self.plan(seed, plate)));
+                    let found = if wait { self.plan(seed, plate) } else { self.plan_at_once(seed, plate)? };
+                    plan = Some((plate, found));
                 }
                 let shape = plan.as_ref().and_then(|(_, plan)| plan.get()?.as_ref()?.shape(bx, bz));
                 any |= shape.is_some();
                 patch.0[(z * 16 + x) as usize] = shape;
             }
         }
-        any.then_some(patch)
+        Ok(any.then_some(patch))
+    }
+}
+
+fn opened() -> Option<Arc<Rivers>> {
+    OPEN.read().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+/// A number that belongs to the world that is open, 0 without one that has streams.
+pub fn id() -> u64 {
+    opened().filter(|rivers| rivers.seed.get().is_some()).map_or(0, |rivers| rivers.id)
+}
+
+/// Tells the seed of the open world, for one that is loaded whole and never asks for new land.
+pub fn know(seed: i64) {
+    if let Some(rivers) = opened() {
+        rivers.seed.get_or_init(|| seed);
     }
 }
 
@@ -125,30 +175,42 @@ pub fn shapes(seed: i64, cx: i32, cz: i32) -> Option<Arc<Patch>> {
     if RAW.get() {
         return None;
     }
-    let rivers = OPEN.read().unwrap_or_else(PoisonError::into_inner).clone()?;
+    let rivers = opened()?;
     if *rivers.seed.get_or_init(|| seed) != seed {
         return None;
     }
+    lately(&rivers, seed, [cx, cz], true).unwrap_or(None)
+}
+
+/// As `shapes` in the open world, but never waits for a plan.
+pub fn ready(cx: i32, cz: i32) -> Result<Option<Arc<Patch>>, Later> {
+    let Some(rivers) = opened() else { return Ok(None) };
+    let Some(&seed) = rivers.seed.get() else { return Err(Later) };
+    lately(&rivers, seed, [cx, cz], false)
+}
+
+fn lately(rivers: &Arc<Rivers>, seed: i64, [cx, cz]: [i32; 2], wait: bool) -> Result<Option<Arc<Patch>>, Later> {
     LAST.with_borrow_mut(|last| {
         if let Some(found) = last.iter().position(|(id, at, _)| *id == rivers.id && *at == [cx, cz]) {
             last.swap(0, found);
-            return last[0].2.clone();
+            return Ok(last[0].2.clone());
         }
-        let patch = rivers.patch(seed, cx, cz).map(Arc::new);
+        let patch = rivers.patch(seed, [cx, cz], wait)?.map(Arc::new);
         last.insert(0, (rivers.id, [cx, cz], patch.clone()));
         last.truncate(12);
-        patch
+        Ok(patch)
     })
 }
 
 fn here(x: i32, z: i32) -> Option<(i64, Arc<Patch>)> {
-    let seed = *OPEN.read().unwrap_or_else(PoisonError::into_inner).as_ref()?.seed.get()?;
+    let seed = *opened()?.seed.get()?;
     Some((seed, shapes(seed, x >> 4, z >> 4)?))
 }
 
 /// The current of the stream at a place, with its direction and speed.
 pub fn flow(x: i32, y: i32, z: i32) -> Option<[f32; 2]> {
-    let (_, patch) = here(x, z)?;
+    // A tick must not wait for a plan. The boat drifts a moment later.
+    let patch = ready(x >> 4, z >> 4).ok()??;
     let shape = patch.at(x, z)?;
     let level = shape.water?;
     (shape.cut as i32 - 1..=level + 1).contains(&y).then_some(shape.flow)

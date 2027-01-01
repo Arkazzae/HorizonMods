@@ -24,6 +24,12 @@ name = "hydroflow_sea"
 source = "src/native/sea.rs"
 
 [[native.module]]
+id = "current"
+file = "crates/horizon-client/src/game/world/world_update.rs"
+name = "hydroflow_current"
+source = "src/native/current.rs"
+
+[[native.module]]
 id = "rivers"
 file = "crates/horizon-client/src/game/world/world_loading.rs"
 name = "hydroflow_rivers"

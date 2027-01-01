@@ -176,10 +176,10 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_visible.wgsl"
-files = ["helpers.wgsl", "local_lamps.wgsl", "bins.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl", "current_grid.wgsl", "currents.wgsl", "cascade_grid.wgsl", "cascade_flow.wgsl"]
+files = ["helpers.wgsl", "local_lamps.wgsl", "bins.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "particles.wgsl", "current_grid.wgsl", "river_grid.wgsl", "currents.wgsl", "cascade_grid.wgsl", "cascade_flow.wgsl"]
 dispatch = [88, 88, 88]
 workgroup = [8, 4, 4]
-reads = ["local_light_previous", "climate", "rain_height"]
+reads = ["local_light_previous", "climate", "rain_height", "river_flow"]
 writes = ["local_sources", "local_light", "lamp_field", "surface_cells", "particles", "currents"]
 
 # Static emitters for nearby and detailed far tiles. See lamps.rs.
@@ -197,12 +197,33 @@ buffer = 4194336
 element = "u32"
 keep = "world"
 
+# Currents of the streams of Hydroflow, written by that mod: a four-word header and 256² columns around the camera.
+[[resource]]
+name = "river_flow"
+buffer = 262160
+element = "u32"
+keep = "world"
+
+[[resource]]
+name = "river_map"
+buffer = 1048576
+element = "u32"
+keep = "world"
+
+[[before_world]]
+file = "river_map.wgsl"
+files = ["current_grid.wgsl", "river_grid.wgsl", "river_view.wgsl"]
+dispatch = [512, 512, 1]
+workgroup = [8, 8, 1]
+reads = ["river_flow", "currents"]
+writes = ["river_map"]
+
 [material]
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "indoors.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
-reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "rain_height", "currents", "local_sources"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "indoors.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "river_view.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
+reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "rain_height", "currents", "river_map", "local_sources"]
 
 [vertex]
 file = "vertex.wgsl"

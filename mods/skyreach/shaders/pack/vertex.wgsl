@@ -3,6 +3,11 @@
 
 override waving: bool = true;
 
+// At a corner the number is whole. Two blocks with different colours must read the same there, or the surface would tear.
+fn sea_open_corner(tint: vec3<f32>) -> f32 {
+    return sea_bits(round(pow(tint, vec3<f32>(1.0 / 2.2)) * 255.0));
+}
+
 // How far the swell lifts still water at a place. Only Hydroflow knows the shores, so without it the sea stays low.
 fn water_rise(at: vec2<f32>, sea_level: bool) -> f32 {
     let open = select(0.0, 0.25 + 0.25 * sea_state(), sea_level);
