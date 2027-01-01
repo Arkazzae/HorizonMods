@@ -2,8 +2,11 @@
 override cloud_quality: u32 = 2u;
 
 fn fogged(lit: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
-    return fogged_lamp(lit, vec3<f32>(0.0), position);
+    return fogged_lamp(lit, BLACK, position);
 }
+
+const TO_SCREEN: vec2<f32> = vec2<f32>(0.5, -0.5);
+const SCATTERED: vec3<f32> = vec3<f32>(0.50, 0.57, 0.62);
 
 // The same for a surface that shines with light of its own.
 fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32> {
@@ -57,7 +60,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     } else if cloud_quality > 0u && climate[C_TOP].w > 0.01 && amount > 0.35 && clip.w > 0.0 {
         // Use the same sky behind the silhouette as the sky pass. At short range
         // only clouds between the camera and the surface belong on the terrain.
-        let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+        let uv = clip.xy / clip.w * TO_SCREEN + 0.5;
         let sky = textureSampleLevel(cloud_view, noise_sampler, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0);
         let weight = smoothstep(0.35, 1.0, amount) * smoothstep(90.0, 280.0, distance);
         horizon = mix(horizon, horizon * sky.a + sky.rgb, weight);
@@ -65,7 +68,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     // The full horizon radiance belongs at the far clip. Short paths
     // scatter less sky light, especially looking down over the canopy.
     let clear = climate[C_HORIZON].w * (1.0 - smoothstep(0.05, 0.85, amount));
-    let scatter = mix(vec3<f32>(1.0), vec3<f32>(0.50, 0.57, 0.62), clear);
+    let scatter = mix(WHITE, SCATTERED, clear);
     color = mix(color, horizon * scatter, amount);
     if snow.depth > 0.0 {
         let falls_there = curtain(frame.camera_position, direction, snow);

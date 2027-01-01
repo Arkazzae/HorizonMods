@@ -1,6 +1,8 @@
 override snow_sparkle: bool = true;
 override snow_relief: f32 = 1.0;
 
+const NO_DRIFT: vec4<f32> = vec4<f32>(0.0, 1.0, 0.0, 0.5);
+
 // Glints of single crystals: every sixteenth of a block has its own tilt and flashes when it mirrors the light at you.
 fn glints(position: vec3<f32>, normal: vec3<f32>, light_from: vec3<f32>) -> f32 {
     let distance = length(position);
@@ -16,20 +18,25 @@ fn glints(position: vec3<f32>, normal: vec3<f32>, light_from: vec3<f32>) -> f32 
     return point * smoothstep(0.993, 0.9995, dot(mirror, halfway)) * (1.0 - smoothstep(14.0, 26.0, distance));
 }
 
+// Along and across the usual wind.
+const WIND_ALONG: vec2<f32> = vec2<f32>(0.943, 0.333);
+const WIND_ACROSS: vec2<f32> = vec2<f32>(-0.333, 0.943);
+const DRIFT_MIX: vec2<f32> = vec2<f32>(0.6, 0.4);
+const DRIFT_RISE: vec2<f32> = vec2<f32>(2.2, 4.0);
+
 // Wind lays snow in long low ridges. Tilts the top of the snow by them; `w` is how high
 // the place lies between 0 and 1.
 fn drifted(position: vec3<f32>) -> vec4<f32> {
     let near = 1.0 - smoothstep(16.0, 56.0, length(position));
-    if near <= 0.0 { return vec4<f32>(0.0, 1.0, 0.0, 0.5); }
+    if near <= 0.0 { return NO_DRIFT; }
     let p = world(position).xz;
-    // Along and across the usual wind.
-    let at = vec2<f32>(dot(p, vec2<f32>(0.943, 0.333)) / 46.0, dot(p, vec2<f32>(-0.333, 0.943)) / 17.0);
+    let at = vec2<f32>(dot(p, WIND_ALONG) / 46.0, dot(p, WIND_ACROSS) / 17.0);
     let e = 0.012;
     let here = textureSampleLevel(noise, noise_sampler, at, 0.0).rg;
     let along = textureSampleLevel(noise, noise_sampler, at + vec2<f32>(e, 0.0), 0.0).rg;
     let across = textureSampleLevel(noise, noise_sampler, at + vec2<f32>(0.0, e), 0.0).rg;
-    let mixed = vec2<f32>(0.6, 0.4);
-    let slope = vec2<f32>(dot(along - here, mixed), dot(across - here, mixed)) * near * vec2<f32>(2.2, 4.0);
+    let mixed = DRIFT_MIX;
+    let slope = vec2<f32>(dot(along - here, mixed), dot(across - here, mixed)) * near * DRIFT_RISE;
     let tilt = vec2<f32>(slope.x * 0.943 - slope.y * 0.333, slope.x * 0.333 + slope.y * 0.943);
     return vec4<f32>(normalize(vec3<f32>(-tilt.x, 1.0, -tilt.y)), mix(0.5, dot(here, mixed), near));
 }
@@ -50,24 +57,28 @@ fn snow_noise(uv: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(noise, noise_sampler, uv, 0.0);
 }
 
+const CLUMPS: vec2<f32> = vec2<f32>(0.62, 0.38);
+const LOFT_SIZE: vec2<f32> = vec2<f32>(12.5, 9.5);
+const LOFT_DX: vec2<f32> = vec2<f32>(0.006, 0.0);
+const LOFT_DY: vec2<f32> = vec2<f32>(0.0, 0.008);
+const POCKET_BLUE: vec3<f32> = vec3<f32>(0.31, 0.23, 0.13);
+
 // Round off the crests, leaving deeper, cooler pockets between clumps.
 fn snow_loft(uv: vec2<f32>) -> f32 {
     let n = snow_noise(uv).rg;
-    let hollow = 1.0 - dot(n, vec2<f32>(0.62, 0.38));
+    let hollow = 1.0 - dot(n, CLUMPS);
     return 1.0 - hollow * hollow;
 }
 
 fn snow_plane(plane: vec2<f32>, strength: f32, pixel: f32, facing: f32) -> SnowSurface {
-    let uv = plane / vec2<f32>(12.5, 9.5) + snow_noise(plane / 14.0).rg * 0.065;
-    let dx = vec2<f32>(0.006, 0.0);
-    let dy = vec2<f32>(0.0, 0.008);
-    let slope = vec2<f32>(snow_loft(uv + dx) - snow_loft(uv - dx), snow_loft(uv + dy) - snow_loft(uv - dy));
+    let uv = plane / LOFT_SIZE + snow_noise(plane / 14.0).rg * 0.065;
+    let slope = vec2<f32>(snow_loft(uv + LOFT_DX) - snow_loft(uv - LOFT_DX), snow_loft(uv + LOFT_DY) - snow_loft(uv - LOFT_DY));
     let tilt = vec3<f32>(slope, 0.0);
 
     let grain = snow_noise(plane * 0.42).a - 0.5;
     let pocket = 1.0 - smoothstep(0.08, 0.95, snow_loft(uv));
     let frost = grain * 0.13 * (1.0 - smoothstep(0.002, 0.012, pixel)) + 0.08 * (1.0 - facing);
-    let tint = vec3<f32>(1.0) + strength * (vec3<f32>(frost) - pocket * vec3<f32>(0.31, 0.23, 0.13));
+    let tint = WHITE + strength * (vec3<f32>(frost) - pocket * POCKET_BLUE);
     return SnowSurface(-tilt * strength * 0.65, tint);
 }
 

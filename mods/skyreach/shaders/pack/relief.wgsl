@@ -75,6 +75,8 @@ fn terrain_sun(position: vec3<f32>, sun: vec3<f32>, reach: f32) -> f32 {
     return 1.0 - 0.82 * shade;
 }
 
+const FOUR_SIDES = array<vec2<f32>, 4>(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(-1.0, 0.0), vec2<f32>(0.0, -1.0));
+
 // Local sky coverage from nearby slopes and crowns. A flat plateau
 // receives no extra shade. Keep the lamp contribution entirely separate.
 fn terrain_sky(position: vec3<f32>, normal: vec3<f32>) -> f32 {
@@ -85,7 +87,7 @@ fn terrain_sky(position: vec3<f32>, normal: vec3<f32>) -> f32 {
     if share <= 0.0 || far_relief[2] != 512u { return 1.0; }
     var shelter = 0.0;
     for (var i = 0; i < 4; i++) {
-        let d = array<vec2<f32>,4>(vec2<f32>(1,0),vec2<f32>(0,1),vec2<f32>(-1,0),vec2<f32>(0,-1))[i];
+        let d = FOUR_SIDES[i];
         let near = terrain_height(vec2<i32>(floor(p.xy + d*1.6)), p.z);
         let far = terrain_height(vec2<i32>(floor(p.xy + d*5.2)), p.z);
         let rise = max(near/3.2,far/10.4);

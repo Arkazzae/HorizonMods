@@ -3,6 +3,7 @@
 The second can't be the only one: its manifest alone would make the game keep a copy of the world on every graphics card
 that can trace rays, about 450 MB. It is the first with the files of `rays/` and the lines of `rays/changes.toml`.
 """
+import re
 import shutil
 from pathlib import Path
 
@@ -10,6 +11,17 @@ HERE = Path(__file__).resolve().parent.parent
 PACK = HERE / "pack"
 RAYS = HERE / "rays"
 MANIFEST = "horizon-shaders.toml"
+
+
+def with_constants(shader):
+    """Add the constants of the pack that an excerpt uses but doesn't hold."""
+    constant = re.compile(r"^const (\w+).*;$", re.M)
+    known = {found[1]: found[0] for folder in (PACK, RAYS) for file in folder.rglob("*.wgsl") for found in constant.finditer(file.read_text())}
+    have = {found[1] for found in re.finditer(r"^\s*(?:const|override|let|var<[^>]+>) (\w+)", shader, re.M)}
+    while missing := (known.keys() & set(re.findall(r"\w+", shader))) - have:
+        shader = "\n".join([*(known[name] for name in sorted(missing)), shader])
+        have |= missing
+    return shader
 
 
 def pack_files():

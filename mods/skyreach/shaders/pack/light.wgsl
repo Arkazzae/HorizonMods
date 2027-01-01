@@ -5,6 +5,9 @@ override shadows: bool = true;
 override shadow_softness: u32 = 1u;
 override lamp_relief: bool = true;
 
+// No light at all. WHITE is in stained.wgsl.
+const BLACK: vec3<f32> = vec3<f32>(0.0);
+
 // Weak flames lose their last few levels quickly. Let their light spread
 // across a diagonal before it fades, even where block light is quantized.
 fn radial_level(lamp: f32, distance: f32) -> f32 {
@@ -89,7 +92,7 @@ fn local_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
 }
 
 fn moving_lamps(probe: vec4<f32>) -> vec3<f32> {
-    if frame.dynamic_light_count == 0u || probe.w <= 0.0 { return vec3<f32>(0.0); }
+    if frame.dynamic_light_count == 0u || probe.w <= 0.0 { return BLACK; }
     let sample = local_sample(probe.xyz, f32(DYNAMIC_ROW));
     return FLAME * sample.rgb * (probe.w * lamp_strength(0.0));
 }
@@ -122,7 +125,7 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
     var sample = vec4<f32>(0.0);
     if probe.w > 0.0 { sample = local_sample(probe.xyz, f32(DYNAMIC_ROW)); }
     let blocked = any(sample.rgb < vec3<f32>(sample.a));
-    if !blocked && all(color == vec3<f32>(0.0)) { return vec4<f32>(color, level); }
+    if !blocked && all(color == BLACK) { return vec4<f32>(color, level); }
     var radial = 0.0;
     for (var i = 0u; i < frame.dynamic_light_count; i++) {
         let source = frame.dynamic_lights[i];
@@ -130,7 +133,7 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
     }
     let visual = visual_residual(color, radial);
     if !blocked { return vec4<f32>(visual, level); }
-    let through = mix(vec3<f32>(1.0), sample.rgb / sample.a, probe.w);
+    let through = mix(WHITE, sample.rgb / sample.a, probe.w);
     // Interpolated vertex levels can straddle the edge of a light pool.
     let overlap = 1.0 - smoothstep(0.0, 1.0, level * 15.0 - radial);
     var visible = 0.84 * sqrt(local_sample(probe.xyz, 0.0).a);
@@ -233,6 +236,9 @@ fn torch_center(bin: u32, slot: u32) -> vec3<f32> {
     return emitter_at(torch_texel(bin, slot)).xyz + (local_corner() - frame.camera_position);
 }
 
+const TILES: vec3<i32> = vec3<i32>(48, 32, 48);
+const TILE_BITS: vec3<u32> = vec3<u32>(0u, 9u, 18u);
+
 // The camera-relative position of a face is independent of which mesh
 // drew it. Look up the actual lights even when Horizon's near sections
 // stop short of the source. Never light an unlit wall from a cached lamp.
@@ -241,9 +247,9 @@ fn tile_source(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) ->
     let origin = vec3<f32>(bitcast<vec3<i32>>(vec3<u32>(far_lamps[0], far_lamps[1], far_lamps[2])));
     let probe = (frame.camera_position - origin) + position + normal * 0.5;
     let bin = vec3<i32>(floor(probe / 8.0));
-    if any(bin < vec3<i32>(0)) || any(bin >= vec3<i32>(48, 32, 48)) { return no_source(); }
+    if any(bin < vec3<i32>(0)) || any(bin >= TILES) { return no_source(); }
     let list = far_lamps[4u + u32(bin.x + 48 * (bin.y + 32 * bin.z))];
-    var rgb = vec3<f32>(0.0);
+    var rgb = BLACK;
     var total = 0.0;
     var slope = 0.0;
     var weak = 0.0;
@@ -251,7 +257,7 @@ fn tile_source(position: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32) ->
     for (var i = 0u; i < (list & 15u); i++) {
         let slot = (list >> 4u) + i * 2u;
         let item = far_lamps[slot];
-        let at = (vec3<u32>(item) >> vec3<u32>(0u, 9u, 18u)) & vec3<u32>(511u);
+        let at = (vec3<u32>(item) >> TILE_BITS) & vec3<u32>(511u);
         let way = vec3<f32>(at) + 0.5 - probe;
         let reach = f32(item >> 27u);
         let d = length(way);
@@ -353,7 +359,7 @@ fn lamp_strength(flicker: f32) -> f32 {
 }
 
 fn lamp_light(position: vec3<f32>, level: f32) -> vec3<f32> {
-    var fixed = vec3<f32>(0.0);
+    var fixed = BLACK;
     if level > 0.0 {
         let source = source_of(position, vec3<f32>(0.0), level, 0.0);
         let probe = lamp_probe(position, vec3<f32>(0.0));
@@ -372,8 +378,8 @@ const LAMP_REST: f32 = 0.34;
 
 fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level: f32, soft: f32, shade: f32, screen: vec2<f32>, probe: vec4<f32>, absorbed: vec3<f32>) -> vec3<f32> {
     var level = block_level;
-    var bounce = vec3<f32>(0.0);
-    var glass = vec3<f32>(1.0);
+    var bounce = BLACK;
+    var glass = WHITE;
     var flicker = 0.0;
     let fixed = lamp_probe(position, face);
     if lamp_relief && fixed.w > 0.0 {
@@ -385,7 +391,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
             let visible = sample.r / max(sample.g, 0.5);
             level = mix(block_level, max(block_level, visible), probe.w);
         }
-        if probe.w > 0.0 && any(absorbed > vec3<f32>(0.0)) {
+        if probe.w > 0.0 && any(absorbed > BLACK) {
             let energy = local_sample(probe.xyz, 0.0).rgb;
             glass -= probe.w * colored_lamps * saturate(absorbed / max(energy, vec3<f32>(0.002)));
         }
@@ -397,7 +403,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
     }
     if level <= 0.0 { return bounce * (fixed.w * 1.5); }
     let rays = traced_lamps(position, face, normal, level, soft, screen);
-    var light = vec3<f32>(0.0);
+    var light = BLACK;
     var shadow = 0.0;
     var traced = rays.share;
     var indirect = lamp_hue(rays.around, 1.0) * lamp_pool(mix(level, rays.radial, 0.92));
@@ -485,7 +491,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
 
     let blocks = shadow_blocks();
     var lit = 0.0;
-    var color = vec3<f32>(1.0);
+    var color = WHITE;
     if shadow_softness == 0u {
         let p = shadow_position(start);
         color = abs(through_glass(p, blocks).rgb);
@@ -542,7 +548,7 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     }
     // Light doesn't reach where the sky doesn't, even past the edge of the map.
     lit *= smoothstep(0.0, 0.25, sky_level);
-    return vec4<f32>(mix(color, vec3<f32>(1.0), edge), mix(gate, mix(lit, gate, edge) * beyond, agree));
+    return vec4<f32>(mix(color, WHITE, edge), mix(gate, mix(lit, gate, edge) * beyond, agree));
 }
 
 struct CloudLight {
@@ -565,7 +571,7 @@ fn cloud_light(position: vec3<f32>, level: f32) -> CloudLight {
     let far = max(abs(position.x), abs(position.z)) / FAR_SHADOW_SPAN;
     let nearby = 1.0 - smoothstep(0.39, 0.48, far);
     let under = 1.0 - smoothstep(0.0, max(2.0 * field.w, 1.0), over);
-    let tint = mix(vec3<f32>(1.0), field.rgb, strength * nearby * under);
+    let tint = mix(WHITE, field.rgb, strength * nearby * under);
     return CloudLight(sun, sky * tint);
 }
 
@@ -611,9 +617,9 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     let gain = mix(1.0, daylight_gain, daylight_at_face);
     var total = lamp_highlights(lamps * gain);
     var open_sky = 1.0;
-    var stacked = vec3<f32>(1.0);
-    var stain = vec3<f32>(0.0);
-    var bounce = vec3<f32>(0.0);
+    var stacked = WHITE;
+    var stain = BLACK;
+    var bounce = BLACK;
     if cell.w > 0.0 && levels.y > 0.0 {
         let above_cell = local_sample(cell.xyz, 1000.0);
         // Hold on to the roof for as long as the map allows. Past its edge a closed room counts as open to the sky.
@@ -626,7 +632,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
             let open = max(absorption.a, 0.001);
             let weight = cell.w * colored_lamps / open;
             stain = glass.rgb * weight;
-            if any(stain > vec3<f32>(0.0)) {
+            if any(stain > BLACK) {
                 // Blocked rays carry no colour, so the penumbra keeps the hue of the open part.
                 stacked = 1.0 - above_cell.rgb * (cell.w * colored_lamps / max(glass.a, 0.001));
                 // Keep a sunlit surface from receiving its own reflection.
@@ -664,11 +670,11 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
     // blocked faces. Fade it out when the last opening closes.
     total += climate[C_LIGHT].rgb * bounce * 0.5 * daylight * clouds.sun;
 
-    var direct = vec3<f32>(0.0);
+    var direct = BLACK;
     var reach = 0.0;
     let from_light = dot(normal, climate[C_LIGHT_FROM].xyz);
     let facing = saturate((from_light + soft) / (1.0 + soft));
-    if facing > 0.0 && any(climate[C_LIGHT].rgb > vec3<f32>(0.0)) {
+    if facing > 0.0 && any(climate[C_LIGHT].rgb > BLACK) {
         // Light goes through a block of leaves, so it is what stands in front of that block that shades it.
         let thin = soft > 0.6;
         let probe = position + frame.light_direction * select(sun_offset, 0.9, thin);

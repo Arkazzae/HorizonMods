@@ -35,12 +35,15 @@ struct Ice {
     slope: vec2<f32>,
 }
 
+const CRACK_ALONG: vec2<f32> = vec2<f32>(0.83, 0.56);
+const CRACK_ACROSS: vec2<f32> = vec2<f32>(-0.56, 0.83);
+
 // Cracks: the borders between the cells of random points (Worley, 1996), which is how a sheet under tension breaks. Not
 // every border has given way, and `wander` keeps them from being straight. `width` is in blocks.
 fn cracks(at: vec2<f32>, size: f32, width: f32, broken: f32) -> f32 {
     let wander = textureSampleLevel(noise, noise_sampler, at / (size * 7.0), 0.0).rg - 0.5;
     // Longer than wide, so that long lines run through the sheet and short ones join them.
-    let q = vec2<f32>(dot(at, vec2<f32>(0.83, 0.56)), dot(at, vec2<f32>(-0.56, 0.83)) * 1.7) / size + wander * 0.22;
+    let q = vec2<f32>(dot(at, CRACK_ALONG), dot(at, CRACK_ACROSS) * 1.7) / size + wander * 0.22;
     let home = floor(q);
     var first = vec2<f32>(9.0);
     var second = vec2<f32>(9.0);
@@ -64,6 +67,8 @@ fn cracks(at: vec2<f32>, size: f32, width: f32, broken: f32) -> f32 {
     return smoothstep(width, width * 0.2, border) * smoothstep(broken + 0.12, broken - 0.12, whole * 0.60 + grown * 0.50);
 }
 
+const FLOE_STRIPES: vec2<f32> = vec2<f32>(0.06, 0.15);
+
 // The side of a floe: what the sun leaves of its light after a way through ice. Deeper is darker, the edge on top is
 // frosted. The light of the sky adds the blue, so the ice itself leans towards green.
 fn floe_side(input: MaterialInput, sky: f32) -> vec3<f32> {
@@ -73,7 +78,7 @@ fn floe_side(input: MaterialInput, sky: f32) -> vec3<f32> {
     let frosted = mix(deep, FLOE_EDGE, smoothstep(0.22, 0.10, down) * 0.5);
     let p = world(input.position);
     let plane = select(p.xy, p.zy, abs(input.normal.x) > 0.5);
-    let veins = textureSampleLevel(noise, noise_sampler, plane * vec2<f32>(0.06, 0.15), 0.0).g;
+    let veins = textureSampleLevel(noise, noise_sampler, plane * FLOE_STRIPES, 0.0).g;
     return mix(CAVE_ICE * (0.72 + veins * 0.60), frosted, sky);
 }
 
@@ -119,6 +124,8 @@ fn submerged_ice(input: MaterialInput, view: vec3<f32>, distance: f32, sky: f32)
     return base * (1.0 - 0.48 * snow) * mix(0.72, 1.0, saturate(-view.y));
 }
 
+const NEXT_BUBBLES: vec2<f32> = vec2<f32>(0.33, 0.61);
+
 // Bubbles that froze on their way up: small pale discs, crowded in a few places. `shift` is how far the view moves aside
 // for every block it goes down.
 fn bubbles(at: vec2<f32>, shift: vec2<f32>) -> f32 {
@@ -129,7 +136,7 @@ fn bubbles(at: vec2<f32>, shift: vec2<f32>) -> f32 {
         let below = 0.10 + 0.22 * f32(i);
         // Stagger the layers even at normal incidence. Otherwise the three
         // centres crowd into the same spot in each cell and form visible rows.
-        let q = (at + shift * below) * (8.5 + 0.73 * f32(i)) + vec2<f32>(0.33, 0.61) * f32(i);
+        let q = (at + shift * below) * (8.5 + 0.73 * f32(i)) + NEXT_BUBBLES * f32(i);
         let chance = hash33(vec3<f32>(floor(q), f32(i) + 3.0));
         let radius = 0.045 + 0.21 * chance.z * chance.z;
         let far = length(fract(q) - 0.5 - (chance.xy - 0.5) * (0.98 - 2.0 * radius));
@@ -232,16 +239,19 @@ fn crystal_glint(albedo: vec3<f32>, emission: f32) -> vec3<f32> {
     return albedo * tip * emission * climate[C_LOW_SHAPE].z * 0.12;
 }
 
+const SEAM_BITS: vec3<u32> = vec3<u32>(1u, 2u, 4u);
+
 // Only fade at a seam to another kind of ice. Ignore the axis normal to
 // this face so that solid backing ice cannot wash out the whole face.
 fn seam_depth(mask: u32, at: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let axis = vec3<u32>(1u, 2u, 4u);
     let far = vec3<f32>(1.0);
-    let lo = select(far, at, (axis & vec3<u32>(mask)) != vec3<u32>(0u));
-    let hi = select(far, far - at, (axis & vec3<u32>(mask >> 3u)) != vec3<u32>(0u));
+    let lo = select(far, at, (SEAM_BITS & vec3<u32>(mask)) != vec3<u32>(0u));
+    let hi = select(far, far - at, (SEAM_BITS & vec3<u32>(mask >> 3u)) != vec3<u32>(0u));
     let gap = max(abs(normal), min(lo, hi));
     return smoothstep(0.0, 0.28, min(gap.x, min(gap.y, gap.z)));
 }
+
+const STRATA: vec2<f32> = vec2<f32>(0.12, 0.26);
 
 // World-space bands run across adjoining faces. Alpha carries the emissive fraction for the lamp.
 fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) -> vec4<f32> {
@@ -252,7 +262,7 @@ fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) 
     let near = 1.0 - smoothstep(18.0, 28.0, distance);
     let q = (floor(p * 16.0) + 0.5) / 16.0;
     let plane = vec2<f32>(q.x - q.z * 0.77, q.y + q.x * 0.36 + q.z * 0.42);
-    let strata = snow_noise(plane * vec2<f32>(0.12, 0.26)).rg;
+    let strata = snow_noise(plane * STRATA).rg;
     let detail = 1.0 - smoothstep(12.0, 34.0, distance);
     let band = smoothstep(0.35, 0.68, strata.g * 0.7 + strata.r * 0.3);
     if input.material == M_CALCITE {
@@ -321,6 +331,10 @@ fn echo_gap(word: u32, at: vec3<f32>, normal: vec3<f32>) -> f32 {
     return gap;
 }
 
+// How deep the three layers of veins lie, and how strong each of them is.
+const ECHO_DEPTHS = array<f32, 3>(0.06, 0.40, 1.0);
+const ECHO_SHARES = array<f32, 3>(0.85, 0.50, 0.26);
+
 fn echo_ice(input: MaterialInput, base: vec3<f32>, view: vec3<f32>, snow: f32, distance: f32) -> Echo {
     let p = world(input.position);
     let normal = input.normal;
@@ -338,12 +352,12 @@ fn echo_ice(input: MaterialInput, base: vec3<f32>, view: vec3<f32>, snow: f32, d
     var veins = 0.0;
     var milk = 0.0;
     for (var i = 0u; i < 3u; i += 1u) {
-        let down = array<f32, 3>(0.06, 0.40, 1.0)[i];
+        let down = ECHO_DEPTHS[i];
         let there = floor((q + inward * down) * 16.0) / 16.0;
         let plane = select(select(there.xy, there.zy, abs(normal.x) > 0.5), there.xz, abs(normal.y) > 0.5);
         // Longer along the grain of the ice than across it.
         let along = vec2<f32>(plane.x + plane.y, (plane.y - plane.x) * 2.1) + f32(i) * 7.3;
-        veins = max(veins, echo_veins(along / 19.0, 0.030 + 0.022 * f32(i)) * array<f32, 3>(0.85, 0.50, 0.26)[i]);
+        veins = max(veins, echo_veins(along / 19.0, 0.030 + 0.022 * f32(i)) * ECHO_SHARES[i]);
         milk += snow_noise(along / 47.0).g * 0.333;
     }
     // The sprite has the short scratches and the frozen ripples.

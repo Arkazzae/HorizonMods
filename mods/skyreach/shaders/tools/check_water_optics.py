@@ -10,6 +10,7 @@ from statistics import fmean, pstdev
 from wgpu.utils.compute import compute_with_buffers
 
 from check_fluid_flow import PACK, functions
+from variants import with_constants
 
 
 # A level camera 1.75 blocks above the surface. The opaque buffer contains
@@ -253,13 +254,12 @@ def main():
     check_distant_swell()
     check_stream_optics()
     water = (PACK / "water.wgsl").read_text()
-    shader = "\n".join([
-        *(line for line in water.splitlines() if line.startswith(("const WATER_INDEX", "const UP"))),
+    shader = with_constants("\n".join([
         next(line for line in water.splitlines() if line.startswith("struct Behind ")),
         functions("reflect", "screen_uv"), functions("water", "refracted_bed", "water_fresnel"),
         (PACK / "waves.wgsl").read_text().split("struct Swell")[0], (PACK / "wave_bands.wgsl").read_text(),
         functions("ripples", "band_slope", "caustics"), FIXTURE,
-    ])
+    ]))
     count = 64 * 64
     samples = compute_with_buffers({}, {0: (count, 7, 4, "f")}, shader, n=count)[0].tolist()
     assert all(isfinite(x) for row in samples for sample in row for x in sample)

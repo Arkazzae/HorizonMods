@@ -12,6 +12,9 @@ const RAYS_END: f32 = 52.0;
 const QUICK_FADE: f32 = 18.0;
 const QUICK_END: f32 = 30.0;
 
+const NEXT_LAMP: vec3<f32> = vec3<f32>(0.38, 0.72, 0.55);
+const NEXT_FRAME: vec3<f32> = vec3<f32>(47.0, 29.0, 17.0);
+
 // How far along the ray the block around `center` begins. A glowing block is a wall for rays too, so they stop there.
 fn block_begins(from_here: vec3<f32>, to: vec3<f32>, center: vec3<f32>) -> f32 {
     let safe = select(to, vec3<f32>(1e-6), abs(to) < vec3<f32>(1e-6));
@@ -76,7 +79,7 @@ fn missing_light(total: f32, sampled: f32, whole: f32, cutoff: f32, peak: f32, s
 fn quick_lamps(position: vec3<f32>, face: vec3<f32>, level: f32, known: f32, slots: u32,
     best: Candidate, around: vec4<f32>, whole: f32, strongest: f32) -> Traced {
     if strongest <= 0.0 { return no_rays(); }
-    var direct = vec3<f32>(0.0);
+    var direct = BLACK;
     var radial = level;
     var bounce = select(FLAME, around.rgb / max(around.a, 1e-4), around.a > 1e-4);
     // The single ray represents the group. Subtracting just the blocked
@@ -88,7 +91,7 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, level: f32, known: f32, slo
         radial = best.level;
     }
     radial = mix(level, radial, smoothstep(0.004, 0.012, best.weight));
-    let missed = f32(slots > 1u && all(direct == vec3<f32>(0.0)));
+    let missed = f32(slots > 1u && all(direct == BLACK));
     return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)), missed, radial);
 }
 
@@ -152,7 +155,7 @@ fn shafts_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32
         if near <= 0.0 || best[k].w <= 0.02 * total { continue; }
         let taps = select(1u, 2u, k == 0u);
         for (var j = 0u; j < taps; j += 1u) {
-            let at = fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55) + f32(j) * vec3<f32>(0.618, 1.0 / f32(taps), 0.414));
+            let at = fract(dice + f32(k) * NEXT_LAMP + f32(j) * vec3<f32>(0.618, 1.0 / f32(taps), 0.414));
             let angle = at.x * 2.0 * PI;
             let aside = sqrt(at.z) * SHAFT_WIDE;
             let goal = best[k].xyz + vec3<f32>(cos(angle) * aside, (at.y * 2.0 - 1.0) * tall[k], sin(angle) * aside);
@@ -193,7 +196,7 @@ fn pool_seen(position: vec3<f32>, water: vec3<f32>, level: f32, screen: vec2<f32
     if near <= 0.0 { return guess; }
     let dice = flame_sample(vec2<u32>(screen * frame.resolution));
     let angle = dice.x * 2.0 * PI;
-    let way = water + vec3<f32>(cos(angle), 0.0, sin(angle)) * (sqrt(dice.z) * 1.2) + vec3<f32>(0.0, 0.15, 0.0) - position;
+    let way = water + vec3<f32>(cos(angle), 0.0, sin(angle)) * (sqrt(dice.z) * 1.2) + POOL_RISE - position;
     let far = length(way);
     return mix(guess, select(1.0, 0.0, lamp_blocked(position, way / max(far, 1e-3), far)), near);
 }
@@ -210,7 +213,7 @@ fn flame_sample(pixel: vec2<u32>) -> vec3<f32> {
     let x = (pixel.x ^ frame.frame_index) & 1u;
     let y = (pixel.y ^ (frame.frame_index >> 1u)) & 1u;
     let rank = vec3<u32>(2u * x + y, 2u * y + x, 2u * (x ^ y) + x);
-    let turn = f32(frame.frame_index % 1024u) * vec3<f32>(47.0, 29.0, 17.0) / 1024.0;
+    let turn = f32(frame.frame_index % 1024u) * NEXT_FRAME / 1024.0;
     return fract(shift + vec3<f32>(rank) * 0.25 + turn);
 }
 
@@ -331,7 +334,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var whole = 0.0;
     var sampled = 0.0;
     var torch_light = 0.0;
-    var visible = vec3<f32>(0.0);
+    var visible = BLACK;
     var radial = 0.0;
     var peak = 0.0;
     var spare = budget - count;
@@ -354,7 +357,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         var origin = start;
         // The shadow of a leaf or a blade of grass would fall on itself, so the ray starts in front of it.
         if soft > 0.6 { origin += normalize(one.center - position) * min(0.9, distance(one.center, position) * 0.5); }
-        let offset = select(vec3<f32>(0.5), fract(dice + f32(k) * vec3<f32>(0.38, 0.72, 0.55)), temporal);
+        let offset = select(vec3<f32>(0.5), fract(dice + f32(k) * NEXT_LAMP), temporal);
         // Spend unused rays on the extent of a nearby flame. Sample
         // different heights so the base of a torch casts a penumbra.
         // A redstone flame still lights the floor past four blocks.
@@ -400,7 +403,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
         }
     }
     // Two lamps are nearly twice as bright as one, so each has its shadow, but ten don't burn a white floor out.
-    var direct = vec3<f32>(0.0);
+    var direct = BLACK;
     if whole > 0.0 {
         // Estimate the dimmer lights from the visible fraction of the strongest.
         // Cap their contribution so a cluster behind a wall cannot amplify one torch.

@@ -15,6 +15,8 @@ import wgpu
 from wgpu.utils import get_default_device
 from wgpu.utils.compute import compute_with_buffers
 
+from variants import with_constants
+
 PACK = Path(__file__).resolve().parents[1] / "pack"
 
 
@@ -621,9 +623,8 @@ def main():
     check_currents()
     check_cascades()
     climate = (PACK / "climate.wgsl").read_text()
-    water = (PACK / "water.wgsl").read_text()
     turns = (PACK / "fall_field.wgsl").read_text()
-    shader = "\n".join([
+    shader = with_constants("\n".join([
         FIXTURE, (PACK / "fall_grid.wgsl").read_text(),
         functions("common", "hash33"), functions("vertex", "fluid_corner"),
         functions("lamps_collect", "liquid_height", "stepped", "liquid_grade", "lava_surface",
@@ -631,15 +632,13 @@ def main():
         functions("surface_grid", "Rapid", "rapid_at"), functions("post/rapids", "jump_offset", "crest_offset"),
         functions("current_grid", "current_origin", "water_faces", "source_delta"),
         functions("water_flow", "Runoff", "bed_weights", "wet_depth", "bank_contact", "free_lip"),
-        next(line for line in water.splitlines() if line.startswith("const UP")),
         functions("water", "noise_at").replace("(noise,", "(basalt,"), functions("water_flow", "water_runoff"),
         re.sub(r"lamp_seen\[([^\]]+)\]", r"lamp_entry(\1)", turns),
         functions("post/lamp_spread", "column_offset", "row_cap", "shelf_foot", "stream_cap"),
         functions("material", "cascade").replace("surface_data(", "stair_sample("),
-        *(line for line in (PACK / "material.wgsl").read_text().splitlines() if line.startswith(("const EAST", "const SOUTH", "const LAVA_"))),
         functions("material", "fluid_slope", "lava_noise", "lava_ridge", "Lava", "lava_plate", "lava_skin"),
         TEST.replace("WET", re.search(r"let wet = [^;]+;", climate)[0]),
-    ])
+    ]))
     n = 4096
     values = list(sample_fluids(shader, n))
     assert all(map(isfinite, values)), "non-finite current or skin colour"

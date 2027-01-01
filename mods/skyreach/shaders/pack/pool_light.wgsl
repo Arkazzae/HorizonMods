@@ -1,18 +1,25 @@
 // Daylight that falls through fulgurite into water and wanders over the walls and the ceiling. lamps_collect.wgsl finds
 // the places where a shaft meets water, so this works with and without rays.
 
+const BEND_A: vec2<f32> = vec2<f32>(0.9, 1.1);
+const DRIFT_A: vec2<f32> = vec2<f32>(0.31, -0.27);
+const BEND_B: vec2<f32> = vec2<f32>(2.3, 1.9);
+const DRIFT_B: vec2<f32> = vec2<f32>(-0.43, 0.39);
+const WAVE_SHARES: vec3<f32> = vec3<f32>(1.0, 0.55, 0.25);
+const POOL_TINT: vec3<f32> = vec3<f32>(0.80, 1.0, 0.97);
+
 // The net of light that a rippled mirror throws, about 0.25 on average and 1 where threads cross. Two smooth fields
 // slide over each other, and there is a thread wherever one of them crosses zero. They are sines and not a map, for the
 // stage has no texture read to spare. A higher `fine` makes thinner threads.
 fn water_net(at: vec2<f32>, fine: f32) -> f32 {
     let t = frame.time;
     // Bent a little, or the threads would repeat.
-    let p = at + 0.45 * sin(at.yx * vec2<f32>(0.9, 1.1) + t * vec2<f32>(0.31, -0.27))
-        + 0.22 * sin(at.yx * vec2<f32>(2.3, 1.9) + t * vec2<f32>(-0.43, 0.39));
+    let p = at + 0.45 * sin(at.yx * BEND_A + t * DRIFT_A)
+        + 0.22 * sin(at.yx * BEND_B + t * DRIFT_B);
     let one = dot(sin(vec3<f32>(1.35 * p.x + 0.55 * p.y + t * 0.50, 1.9 * p.y - 0.8 * p.x - t * 0.62 + 1.3,
-        3.1 * p.x + 1.7 * p.y + t * 0.9)), vec3<f32>(1.0, 0.55, 0.25));
+        3.1 * p.x + 1.7 * p.y + t * 0.9)), WAVE_SHARES);
     let two = dot(sin(vec3<f32>(1.45 * p.y - 0.50 * p.x - t * 0.45 + 2.1, 2.0 * p.x + 0.9 * p.y + t * 0.57 + 4.0,
-        2.6 * p.y - 2.3 * p.x - t * 0.8)), vec3<f32>(1.0, 0.55, 0.25));
+        2.6 * p.y - 2.3 * p.x - t * 0.8)), WAVE_SHARES);
     let threads = 1.0 / (1.0 + fine * vec2<f32>(one * one, two * two));
     let breath = 0.75 + 0.25 * sin(at.x * 0.7 - at.y * 0.5 + t * 0.2);
     return max((0.42 * (threads.x + threads.y) + 0.75 * threads.x * threads.y) * breath - 0.04, 0.0);
@@ -73,7 +80,7 @@ fn pool_light(position: vec3<f32>, normal: vec3<f32>, level: f32, screen: vec2<f
         // One pool a pixel is asked whether it can be seen, the brighter ones more often. Frames add up to the rest.
         if fract(dice + f32(i) * 0.618) * total < weight { pick = water; }
     }
-    if total <= 0.0 { return vec3<f32>(0.0); }
+    if total <= 0.0 { return BLACK; }
     let day = shaft_daylight(flash);
-    return day.rgb * day.a * select(sun, 1.0, flash) * vec3<f32>(0.80, 1.0, 0.97) * (total * pool_seen(position + normal * 0.05, pick, level, screen));
+    return day.rgb * day.a * select(sun, 1.0, flash) * POOL_TINT * (total * pool_seen(position + normal * 0.05, pick, level, screen));
 }

@@ -24,12 +24,15 @@ const FULGURITE_FLAG: u32 = GLASS_FLAG + 10u;
 const SMALL_LIGHT_ROW: i32 = 600;
 const DYNAMIC_ROW: i32 = 1600;
 
+const SOURCE_BITS: vec3<u32> = vec3<u32>(0u, 7u, 14u);
+const POOL_MIDDLE: vec3<f32> = vec3<f32>(0.5, -0.1, 0.5);
+
 fn torch_texel(bin: u32, slot: u32) -> vec2<i32> {
     return vec2<i32>(i32(bin), DYNAMIC_ROW + 200 + i32(slot));
 }
 
 fn source_cell(item: u32) -> vec3<i32> {
-    return vec3<i32>((vec3<u32>(item) >> vec3<u32>(0u, 7u, 14u)) & vec3<u32>(127u)) - 16;
+    return vec3<i32>((vec3<u32>(item) >> SOURCE_BITS) & vec3<u32>(127u)) - 16;
 }
 
 // Two half pairs per vector. Keep the wide field out of the texture
@@ -50,7 +53,7 @@ fn local_corner() -> vec3<f32> {
 
 // Where the water of a pool shines, just below the cell of its shaft.
 fn pool_water(item: u32) -> vec3<f32> {
-    return vec3<f32>(source_cell(item)) + local_corner() - frame.camera_position + vec3<f32>(0.5, -0.1, 0.5);
+    return vec3<f32>(source_cell(item)) + local_corner() - frame.camera_position + POOL_MIDDLE;
 }
 
 // The map starts a little above the water, or the rim of the pool would be in the way.

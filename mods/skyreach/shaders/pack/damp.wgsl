@@ -14,13 +14,15 @@ fn rain_access(position: vec3<f32>, sky: f32, distance: f32) -> f32 {
     return sun;
 }
 
+const SEEP_LEAN: vec2<f32> = vec2<f32>(0.31, 0.17);
+
 fn wetness(position: vec3<f32>, sky: f32, normal_y: f32, distance: f32) -> f32 {
     let at = world(position);
     let most = climate[C_DAMP].z * smoothstep(56.0, 30.0, distance);
     // Rain cannot reach an underside, but river banks can still get wet.
     let exposed = rain_access(position, sky, distance) * step(-0.01, normal_y);
     if most <= 0.0 || (exposed <= 0.0 && climate[C_DAMP].y <= 0.0) { return 0.0; }
-    let flat_noise = textureSampleLevel(noise, noise_sampler, (at.xz + at.yy * vec2<f32>(0.31, 0.17)) / 19.0, 0.0);
+    let flat_noise = textureSampleLevel(noise, noise_sampler, (at.xz + at.yy * SEEP_LEAN) / 19.0, 0.0);
     let height = at.y - climate[C_DAMP].x;
     let bank = climate[C_DAMP].y * smoothstep(2.0, 0.2, height + 2.6 * (flat_noise.r - 0.35)) * step(-0.2, height);
     let seep = smoothstep(0.56, 0.80, flat_noise.r * 0.7 + flat_noise.g * 0.4);
@@ -60,6 +62,8 @@ fn rain_ripples(position: vec3<f32>, sky: f32, distance: f32) -> vec3<f32> {
     return sum * rain;
 }
 
+const SHIMMER_LEAN: vec2<f32> = vec2<f32>(0.16, 0.09);
+
 // The pattern of light above the water: what a mirror that ripples would throw at a wall, 0 between the lines.
 fn shimmer(at: vec3<f32>, normal: vec3<f32>, distance: f32) -> f32 {
     let height = at.y - climate[C_DAMP].x;
@@ -67,9 +71,9 @@ fn shimmer(at: vec3<f32>, normal: vec3<f32>, distance: f32) -> f32 {
         * exp(-max(height, 0.0) * 0.16) * smoothstep(44.0, 26.0, distance);
     if strength <= 0.01 { return 0.0; }
     // Up a wall the lines come from water further and further out.
-    let source = at.xz + normal.xz * height * 0.8 + vec2<f32>(0.16, 0.09) * height;
+    let source = at.xz + normal.xz * height * 0.8 + SHIMMER_LEAN * height;
     let lines = caustics(vec3<f32>(source.x, at.y, source.y), clamp(3.0 + height * 0.4, 3.0, 6.0),
-        vec3<f32>(0.0, 1.0, 0.0), Sea(0.10 * wave_height, 0.0));
+        UP, Sea(0.10 * wave_height, 0.0));
     let bright = max(lines - 0.62, 0.0);
     return strength * min(bright * bright * 3.2, 3.5);
 }

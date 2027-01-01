@@ -38,12 +38,12 @@ fn streaks(turn: f32) -> f32 {
 }
 
 fn ring(turn: f32, t: f32, reversed: bool) -> vec3<f32> {
-    if t <= 0.0 || t >= 1.0 { return vec3<f32>(0.0); }
+    if t <= 0.0 || t >= 1.0 { return BLACK; }
     return spectrum(select(t, 1.0 - t, reversed)) * soft_ends(t, 0.16) * streaks(turn);
 }
 
 fn spots(turn: f32, down: f32) -> vec3<f32> {
-    var sum = vec3<f32>(0.0);
+    var sum = BLACK;
     let here = floor((down - SPOTS_FROM) / SPOT_ROW);
     // A spot is longer than its row, so the neighbours can reach here too.
     for (var row = here - 1.0; row <= here + 1.0; row += 1.0) {
@@ -86,16 +86,16 @@ fn in_rainbow(position: vec3<f32>) -> f32 {
 
 fn rainbow_light(position: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     let prism = climate[C_PRISM];
-    if prism.w <= 0.0 { return vec3<f32>(0.0); }
+    if prism.w <= 0.0 { return BLACK; }
     let way = position - prism.xyz;
     let far = length(way);
     let to = way / max(far, 0.001);
     let power = prism.w * smoothstep(6.0, 10.0, far) * smoothstep(72.0, 56.0, far) * smoothstep(-0.05, 0.45, -dot(to, normal)) * 34.0 / (12.0 + far);
     let down = degrees(acos(clamp(-to.y, -1.0, 1.0)));
-    if power <= 0.0 || down < 37.0 || down > SPOTS_TO + SPOT_ROW { return vec3<f32>(0.0); }
+    if power <= 0.0 || down < 37.0 || down > SPOTS_TO + SPOT_ROW { return BLACK; }
     let turn = fract(atan2(to.z, to.x) / 6.2831853 + 1.0);
     let open = smoothstep(1.4, 0.5, far - prism_reach(turn, down));
-    if open <= 0.0 { return vec3<f32>(0.0); }
+    if open <= 0.0 { return BLACK; }
     let turned = fract(turn + frame.time * 0.0035);
     var color = ring(turned, (down - 37.0) / 14.0, true) + ring(turned, (down - 57.0) / 7.5, false) * 0.42;
     if down > SPOTS_FROM - SPOT_ROW { color += spots(turned, down) * 3.2; }

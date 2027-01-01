@@ -2,10 +2,12 @@
 
 override water_quality: u32 = 2u;
 
+const NIGHT_MIRROR: vec3<f32> = vec3<f32>(0.86, 1.0, 1.16);
+
 // Water and reflections share the opaque buffer. Keep its jitter even
 // during the fine search so a thin post stays in the same pixel.
 fn screen_uv(clip: vec4<f32>) -> vec2<f32> {
-    return (clip.xy / max(clip.w, 0.01) + frame.jitter) * vec2<f32>(0.5, -0.5) + 0.5;
+    return (clip.xy / max(clip.w, 0.01) + frame.jitter) * TO_SCREEN + 0.5;
 }
 
 // Compare clip w on both sides, including the camera translation from view bob.
@@ -42,7 +44,7 @@ fn mirrored_air(direction: vec3<f32>, levels: vec2<f32>, near: vec3<f32>) -> vec
 // tilt up and down, but sideways only as far as the ray is steep. `grain` is noise the temporal pass averages.
 fn mirrored_rough(way: vec3<f32>, tilt: f32, steep: f32, grain: f32, levels: vec2<f32>, near: vec3<f32>) -> vec3<f32> {
     let aside = normalize(vec3<f32>(-way.z, 0.0, way.x + 1e-5)) * tilt * 2.0 * max(steep, 0.12);
-    var sum = vec3<f32>(0.0);
+    var sum = BLACK;
     for (var i = 0u; i < 4u; i += 1u) {
         let u = (f32(i) + grain) * 0.25;
         let v = fract(u * 2.618034 + 0.37) * 2.0 - 1.0;
@@ -57,7 +59,7 @@ fn mirrored_rough(way: vec3<f32>, tilt: f32, steep: f32, grain: f32, levels: vec
     let peak = max(mean.r, max(mean.g, mean.b)) * climate[C_AMBIENT].w;
     let evening = saturate(luma(climate[C_GLOW].rgb) * 4.0);
     let warm = smoothstep(-0.30, 0.0, (mean.r - mean.b) / max(max(mean.r, mean.b), 1e-4)) * open_air(levels);
-    return mix(mean, luma(mean) * vec3<f32>(0.86, 1.0, 1.16), max(smoothstep(0.15, 0.55, peak), warm) * mix(0.85, 0.25, evening));
+    return mix(mean, luma(mean) * NIGHT_MIRROR, max(smoothstep(0.15, 0.55, peak), warm) * mix(0.85, 0.25, evening));
 }
 
 fn mirrored(position: vec3<f32>, direction: vec3<f32>, levels: vec2<f32>, near: vec3<f32>) -> vec3<f32> {
@@ -120,7 +122,7 @@ fn on_screen(position: vec3<f32>, direction: vec3<f32>, dither: f32) -> Seen {
         if behind <= 0.0 { in_view = t; }
         near = t;
     }
-    if hit < 0.0 { return Seen(vec3<f32>(0.0), 0.0); }
+    if hit < 0.0 { return Seen(BLACK, 0.0); }
     let margin = min(at, 1.0 - at);
     let color = textureLoad(opaque_color, vec2<i32>(at * frame.resolution), 0).rgb;
     return Seen(color, smoothstep(0.0, 0.10, min(margin.x * 1.6, margin.y)));

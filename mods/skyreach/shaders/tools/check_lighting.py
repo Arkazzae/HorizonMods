@@ -11,6 +11,8 @@ from pathlib import Path
 
 from wgpu.utils.compute import compute_with_buffers
 
+from variants import with_constants
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -27,7 +29,7 @@ def shader():
     common = source("pack/common")
     light = source("pack/light")
     rays = source("rays/lamp_rays")
-    return "\n".join([
+    return with_constants("\n".join([
         common[:common.index("fn mod_is_live")],
         functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount"), functions(source("pack/helpers"), "film"),
         source("pack/local_lamps"), source("pack/lamp_grid"), source("pack/palette"),
@@ -42,7 +44,7 @@ def shader():
         light[light.index("fn local_emitters"):light.index("// 1 in the light, 0 in the shadow")],
         functions(rays, "beam_weight missing_light"),
         FIXTURE,
-    ])
+    ]))
 
 
 # Only the engine inputs, scene geometry and texture lookups are simulated.

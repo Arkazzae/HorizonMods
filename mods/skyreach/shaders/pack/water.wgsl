@@ -110,10 +110,21 @@ fn sheet_background(p: vec3<f32>, view: vec3<f32>, depth: f32, fallback: vec3<f3
     return select(fallback, bed.color, bed.sky || dot(bed.position, -view) > depth);
 }
 
+// How the patterns of a falling sheet are stretched, across and along the fall.
+const VEIL_WARP: vec2<f32> = vec2<f32>(0.094, 0.036);
+const VEIL_FOLD: vec2<f32> = vec2<f32>(0.22, 0.046);
+const VEIL_CORD: vec2<f32> = vec2<f32>(0.68, 0.11);
+const VEIL_BEADS: vec2<f32> = vec2<f32>(1.32, 0.48);
+const VEIL_SHARES: vec4<f32> = vec4<f32>(0.44, 0.17, 0.25, 0.14);
+const SHEET_LONG: vec2<f32> = vec2<f32>(1.0, 0.189);
+const SHEET_SPILL: vec2<f32> = vec2<f32>(0.36, 0.22);
+const SHEET_FINE: vec2<f32> = vec2<f32>(1.12, 1.31);
+const SHEET_DRIFT: vec2<f32> = vec2<f32>(0.034, 0.081);
+
 // Air gets into the folds as the sheet accelerates. Bend the fine
 // filaments around the larger cords in travel-time coordinates.
 fn veil_warp(q: vec2<f32>) -> vec2<f32> {
-    return noise_at(q * vec2<f32>(0.094, 0.036)).rg - 0.5;
+    return noise_at(q * VEIL_WARP).rg - 0.5;
 }
 
 fn veil(side: f32, phase: f32, breakup: f32, detail: f32) -> f32 {
@@ -123,10 +134,10 @@ fn veil(side: f32, phase: f32, breakup: f32, detail: f32) -> f32 {
 
 fn veil_air(q: vec2<f32>, sweep: vec2<f32>, breakup: f32, detail: f32) -> f32 {
     let at = q + sweep * vec2<f32>(0.34 + 0.52 * breakup, 1.35);
-    let fold = noise_at(at * vec2<f32>(0.22, 0.046)).rb;
-    let cord = noise_at(at * vec2<f32>(0.68, 0.11)).rgb;
-    let beads = noise_at(at * vec2<f32>(1.32, 0.48)).gb - 0.5;
-    let airy = dot(vec4<f32>(fold, cord.gb), vec4<f32>(0.44, 0.17, 0.25, 0.14));
+    let fold = noise_at(at * VEIL_FOLD).rb;
+    let cord = noise_at(at * VEIL_CORD).rgb;
+    let beads = noise_at(at * VEIL_BEADS).gb - 0.5;
+    let airy = dot(vec4<f32>(fold, cord.gb), VEIL_SHARES);
     return saturate(airy + 0.16 * sweep.y + (0.08 + 0.21 * breakup) * (beads.x + 0.58 * beads.y) * detail);
 }
 
@@ -137,10 +148,10 @@ fn sheet_wave(q: vec2<f32>, breakup: f32, detail: f32) -> vec4<f32> {
     let spill = veil_warp(q);
     // A broad undulation sets the course. Much thinner, faster
     // ripples break its reflection into separate glints.
-    let uv = q * vec2<f32>(1.0, 0.189) + spill * vec2<f32>(0.36, 0.22);
+    let uv = q * SHEET_LONG + spill * SHEET_SPILL;
     let wide = textureSampleLevel(sheet, noise_sampler, uv * 0.19, 0.0) - 0.5;
-    let fine = textureSampleLevel(sheet, noise_sampler, uv * vec2<f32>(1.12, 1.31)
-        + wide.xy * 0.081 + vec2<f32>(0.034, 0.081) * frame.time, 0.0) - 0.5;
+    let fine = textureSampleLevel(sheet, noise_sampler, uv * SHEET_FINE
+        + wide.xy * 0.081 + SHEET_DRIFT * frame.time, 0.0) - 0.5;
     let wave = 0.67 * wide + (0.76 + 0.46 * spill.x) * detail * fine;
     let beads = veil_air(q, spill, breakup, detail) - 0.5;
     return vec4<f32>(wave.xy, 0.25 * wave.z + beads, wave.a);
@@ -155,6 +166,15 @@ fn floor_light(position: vec3<f32>, depth: f32, light: Lit, near: vec3<f32>, sea
     return mix(1.0, caustics(world(position), depth, from_light, sea), gathered);
 }
 
+const CROSS_A: vec2<f32> = vec2<f32>(0.87, -0.63);
+const CROSS_B: vec2<f32> = vec2<f32>(1.31, 1.57);
+const STILL_PARCEL: vec4<f32> = vec4<f32>(0.0, 0.0, 0.5, 0.5);
+const PLUNGE_SHELL: vec3<f32> = vec3<f32>(1.0, 1.45, 1.0);
+const PLUNGE_WHIRL: vec2<f32> = vec2<f32>(0.62, -0.75);
+const PLUNGE_DRIFT: vec2<f32> = vec2<f32>(0.16, 0.29);
+const PLUNGE_CURLS: vec2<f32> = vec2<f32>(0.44, 0.32);
+const PLUNGE_BEADS: vec2<f32> = vec2<f32>(0.34, 0.24);
+
 // Short waves lose energy faster than the long swell. The same crests bend
 // reflections and refraction and carry flecks of foam out of the plunge pool.
 fn impact_waves(w: Waves, outward: vec2<f32>, strength: f32, position: vec2<f32>) -> Waves {
@@ -162,9 +182,9 @@ fn impact_waves(w: Waves, outward: vec2<f32>, strength: f32, position: vec2<f32>
     let time = frame.time;
     let r = length(outward);
     let amplitude = strength * wave_height * (1.0 - smoothstep(2.7, 6.0, r)) / (1.0 + r * 0.39);
-    let drift = dot(position, vec2<f32>(0.87, -0.63));
+    let drift = dot(position, CROSS_A);
     let crosswave = 0.68 * sin(drift + time * 1.4)
-        + 0.46 * sin(dot(position, vec2<f32>(1.31, 1.57)) - 1.9 * time);
+        + 0.46 * sin(dot(position, CROSS_B) - 1.9 * time);
     let a = 3.4 * r - wave_speed(3.4) * time + crosswave;
     let b = 8.5 * r - wave_speed(8.5) * time + 0.7 * sin(drift * 2.4 - time);
     let radial = outward / max(r, 0.08);
@@ -366,11 +386,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let velocity = run.velocity + outward * (2.1 * surge * distant);
     let rushing = max(rapid, smoothstep(0.08, 1.65, length(velocity)));
     let turbulence = max(rushing, max(surge, max(run.foam, landing)));
-    var parcel = vec4<f32>(0.0, 0.0, 0.5, 0.5);
+    var parcel = STILL_PARCEL;
     var white = 0.0;
     var fold = 1.0;
     var compression = 0.0;
-    var bend_ray = vec3<f32>(0.0);
+    var bend_ray = BLACK;
     var ramp = p;
     if lying && !run.block_flow {
         sea.steep *= 1.0 - 0.54 * run.film;
@@ -506,7 +526,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         // Further off the churned water blurs its bed. Average the rock over
         // one whole step, which leaves no stripes of its treads and risers.
         let far = smoothstep(7.0, 22.0, distance);
-        var blur = vec3<f32>(0.0);
+        var blur = BLACK;
         if far > 0.0 {
             for (var i = 0.0; i < 4.0; i += 1.0) {
                 let step = vec3<f32>(downhill.x, -1.0, downhill.y) * ((i + grain) * 0.25 - 0.5);
@@ -541,7 +561,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let clear_sky = smoothstep(0.20, 0.88, open_sky);
     let mirror = mix(1.0 - 0.39 * turbulence, 0.94 - air * 0.41, curtain);
     let share = water_fresnel(dot(shown, view), WATER_INDEX) * mix(0.08, 1.0, mirror);
-    var reflected = vec3<f32>(0.0);
+    var reflected = BLACK;
     if mirror > 0.0 {
         let straight = reflect(gaze, shown);
         if water_quality > 1u {
@@ -596,7 +616,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
                     let least = max(path, select(0.0, 128.0, rays_mirror()));
                     let far = smoothstep(0.60, 0.35, clear) * smoothstep(24.0, 64.0, least);
                     let there = mix(least, max(least, 64.0 + 0.5 * land), far);
-                    let bare = max(drawn.rgb - frame.fog_color * (0.5 * vanilla_fog(way * there)), vec3<f32>(0.0));
+                    let bare = max(drawn.rgb - frame.fog_color * (0.5 * vanilla_fog(way * there)), BLACK);
                     let day = climate[C_AMBIENT].rgb + clouds.sky + 0.35 * climate[C_BOUNCE].rgb + climate[C_LIGHT].rgb * (0.17 * max(-dot(way, from_light), 0.0));
                     reflected = mix(reflected, bare * day * 2.4 / max(input.lightmap, vec3<f32>(0.02)), rest * (1.0 - fog_amount(there, haze)));
                 }
@@ -660,7 +680,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let lifted = max(0.30 + ripple.height * 2.6 + dot(leans, -ahead) * 1.6, 0.0);
     let crest = select(lifted, 1.0 - 0.45 * exp((0.55 - lifted) / 0.45), lifted > 0.55);
     {
-        let thin = own * mix(vec3<f32>(1.0), BACKLIT, open);
+        let thin = own * mix(WHITE, BACKLIT, open);
         let through = sun_light * (0.35 + 2.2 * against) + clouds.sky * open_sky * 0.8;
         let sunk = smoothstep(0.2, 2.0, deep);
         color += through * thin * crest * crest * 1.05 * sunk;
@@ -769,10 +789,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
             var pos = p;
             var shell = 0.0;
             if fall.isolated {
-                let stretch = vec3<f32>(1.0, 1.45, 1.0);
                 let center = vec3<f32>(fall.axis.x, fall.foot + 0.14, fall.axis.y);
-                let offset = (p - center) * stretch;
-                let ray = view * stretch;
+                let offset = (p - center) * PLUNGE_SHELL;
+                let ray = view * PLUNGE_SHELL;
                 let mid = -dot(ray, offset) / dot(ray, ray);
                 let near = offset + ray * mid;
                 let h = 0.90 - dot(near, near);
@@ -782,11 +801,11 @@ fn water(input: MaterialInput) -> vec4<f32> {
                 pos += view * mix(mid, t, 0.24);
             }
             let rise = pos.y - fall.foot;
-            let whirl = vec2<f32>(0.62, -0.75) * rise;
-            let at = pos.xz + whirl + vec2<f32>(0.16, 0.29) * time;
+            let whirl = PLUNGE_WHIRL * rise;
+            let at = pos.xz + whirl + PLUNGE_DRIFT * time;
             let curl = noise_at(at * 0.72).rg;
             let beads = noise_at((pos.xz - whirl) * 2.85 + curl * 0.64 - time * 0.72).rb;
-            let foamlet = dot(curl - 0.5, vec2<f32>(0.44, 0.32)) + dot(beads - 0.5, vec2<f32>(0.34, 0.24));
+            let foamlet = dot(curl - 0.5, PLUNGE_CURLS) + dot(beads - 0.5, PLUNGE_BEADS);
             let span = length(vec2<f32>(radius, foot * 0.73)) - 0.64 * foamlet;
             let core = smoothstep(0.12, 0.64, force) * max(shell, 1.0 - smoothstep(0.31, 0.96, span));
             foam = mix(foam, 0.58 + foamlet * 1.24, core);

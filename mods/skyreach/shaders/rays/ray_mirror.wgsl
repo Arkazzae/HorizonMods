@@ -20,7 +20,7 @@ fn mirrored_glow(hit: RayHit, id: u32, albedo: vec3<f32>) -> vec3<f32> {
 
 // `worth` is how much of it the eye will see: the light of every lamp is worked out only where that shows.
 fn ray_mirror(origin: vec3<f32>, direction: vec3<f32>, screen: vec2<f32>, worth: f32) -> Seen {
-    let nothing = Seen(vec3<f32>(0.0), 0.0);
+    let nothing = Seen(BLACK, 0.0);
     if !rays_mirror() { return nothing; }
     var first = trace_layers(origin, direction, 160.0, RAY_SOLID | RAY_TRANSLUCENT | RAY_ENTITY);
     if first.distance >= 0.0 && first.translucent && first.fluid == 0u && first.albedo.a < 0.6 {
@@ -34,7 +34,7 @@ fn ray_mirror(origin: vec3<f32>, direction: vec3<f32>, screen: vec2<f32>, worth:
 
     let id = looks_like(hit.material);
     let tint = hit.shaded_tint.rgb / select(vanilla_shade(hit.normal), max(hit.shade, 0.1), hit.entity);
-    var albedo = hit.albedo.rgb * min(tint, vec3<f32>(1.0));
+    var albedo = hit.albedo.rgb * min(tint, WHITE);
     if hit.material == M_ICICLE || hit.material == M_ICE_CRYSTAL {
         albedo = ice_point(hit.material, hit.position, hit.normal, hit.tangent,
                            luma(hit.albedo.rgb), ICE_DEPTH);
@@ -49,11 +49,11 @@ fn ray_mirror(origin: vec3<f32>, direction: vec3<f32>, screen: vec2<f32>, worth:
     lamps_exact();
     var color = albedo * light;
     if hit.fluid == 1u {
-        let air = mirrored_air(reflect(direction, hit.normal), hit.light, vec3<f32>(0.0));
+        let air = mirrored_air(reflect(direction, hit.normal), hit.light, BLACK);
         color = mix(climate[C_WATER].rgb * (0.30 + 1.5 * light), air, fresnel(saturate(dot(-direction, hit.normal)), 0.02));
     }
     let glow = mirrored_glow(hit, id, albedo);
-    if any(glow > vec3<f32>(0.0)) { color = (color + glow) * held_back(color + glow, albedo); }
+    if any(glow > BLACK) { color = (color + glow) * held_back(color + glow, albedo); }
     // The air between the mirror and the thing. The one between the eye and the mirror comes with the surface itself.
     color = mix(color, sky_gradient(direction), fog_amount(hit.distance, climate[C_FOG].w));
     // The scene of the rays ends somewhere, the sky takes over before that.
