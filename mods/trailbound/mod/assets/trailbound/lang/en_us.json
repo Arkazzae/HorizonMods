@@ -26,7 +26,7 @@
   "tip.trailbound.chalk": "Use to mark or cycle • Sneak + use to draw",
   "tip.trailbound.sleep": "Sneak and use with an empty hand to roll up",
   "tip.trailbound.stone": "Use with an empty hand to change distance",
-  "tip.trailbound.picture": "Use with an empty hand to choose a picture",
+  "tip.trailbound.picture": "Use with an empty hand to set picture and direction",
   "tip.trailbound.dye": "Use a dye on it to change the color",
   "gui.trailbound.done": "Done",
   "gui.trailbound.hint": "LMB to draw   •   RMB to erase",
@@ -163,5 +163,7 @@
   "gui.trailbound.picture.lake": "Lake",
   "gui.trailbound.picture.pines": "Pine Heath",
   "gui.trailbound.picture.glacier": "Glacier",
-  "gui.trailbound.picture.observatory": "Observatory"
+  "gui.trailbound.picture.observatory": "Observatory",
+  "gui.trailbound.points_left": "Points left",
+  "gui.trailbound.points_right": "Points right"
 }

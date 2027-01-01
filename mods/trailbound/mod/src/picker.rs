@@ -1,4 +1,4 @@
-//! The window that chooses what a signpost shows.
+//! The window that chooses what a signpost shows and where it points.
 use crate::{Deed, MOD_ID, Pos, boards::PICTURES, lock, queue};
 use mod_api::*;
 use std::sync::{Mutex, OnceLock};
@@ -12,6 +12,7 @@ struct Offer {
     y: i32,
     z: i32,
     shown: u8,
+    left: bool,
     drawn: bool,
 }
 #[derive(PayloadCodec)]
@@ -19,13 +20,16 @@ struct Choice {
     x: i32,
     y: i32,
     z: i32,
-    picture: u8,
+    // None only turns the sign.
+    picture: Option<u8>,
+    left: bool,
 }
 struct Picker {
     offer: Offer,
     // Where the last frame drew the window.
     layout: Layout,
     chosen: Option<u8>,
+    turned: bool,
 }
 static DOWN: OnceLock<ToClient<Offer>> = OnceLock::new();
 static UP: OnceLock<ToServer<Choice>> = OnceLock::new();
@@ -46,20 +50,34 @@ pub fn register(r: &mut dyn Registrar) {
         PayloadId("trailbound:picture".into()),
         |choice, cx| {
             let player = cx.player().map_err(|e| format!("{e:?}"))?;
-            let Choice { x, y, z, picture } = choice;
-            queue(player.uuid(), Deed::Picture([x, y, z], picture));
+            let Choice {
+                x,
+                y,
+                z,
+                picture,
+                left,
+            } = choice;
+            queue(player.uuid(), Deed::Picture([x, y, z], picture, left));
             Ok(())
         },
     ));
 }
 
-pub fn offer(h: &mut dyn ServerHost, p: PlayerRef, [x, y, z]: Pos, shown: u8, drawn: bool) {
+pub fn offer(
+    h: &mut dyn ServerHost,
+    p: PlayerRef,
+    [x, y, z]: Pos,
+    shown: u8,
+    left: bool,
+    drawn: bool,
+) {
     if let Some(down) = DOWN.get() {
         let offer = Offer {
             x,
             y,
             z,
             shown,
+            left,
             drawn,
         };
         let _ = down.send(h, p, &offer);
@@ -81,18 +99,33 @@ pub fn tick(h: &mut dyn ClientHost) {
             offer,
             layout: Layout::default(),
             chosen: None,
+            turned: false,
         });
     }
-    let done = lock(&PICKER).take_if(|picker| picker.chosen.is_some());
-    if let Some(Picker {
-        offer: Offer { x, y, z, .. },
-        chosen: Some(picture),
-        ..
-    }) = done
-    {
-        if let Some(up) = UP.get() {
-            let _ = up.send(h, &Choice { x, y, z, picture });
+    let (choice, done) = {
+        let mut state = lock(&PICKER);
+        let Some(picker) = state.as_mut() else {
+            return;
+        };
+        if picker.chosen.is_none() && !std::mem::take(&mut picker.turned) {
+            return;
         }
+        let Offer { x, y, z, left, .. } = picker.offer;
+        let picture = picker.chosen;
+        let choice = Choice {
+            x,
+            y,
+            z,
+            picture,
+            left,
+        };
+        (choice, picture.is_some())
+    };
+    if let Some(up) = UP.get() {
+        let _ = up.send(h, &choice);
+    }
+    if done {
+        closed();
         h.mod_screen_close(MOD_ID);
     }
 }
@@ -104,8 +137,18 @@ pub fn press(mouse: Point, button: i32) -> bool {
     };
     if button == 0 {
         picker.chosen = picker.layout.under(mouse);
+        for left in [true, false] {
+            if inside(picker.layout.arrow(left), mouse) && picker.offer.left != left {
+                picker.offer.left = left;
+                picker.turned = true;
+            }
+        }
     }
     true
+}
+
+fn inside([x, y, w, h]: Rect, [u, v]: Point) -> bool {
+    x <= u && u < x + w && y <= v && v < y + h
 }
 
 const COLUMNS: usize = 4;
@@ -138,13 +181,38 @@ impl Layout {
             TILE[1],
         ]
     }
-    fn under(&self, [u, v]: Point) -> Option<u8> {
+    /// The button that turns the sign to one side, on that side of the bottom row.
+    fn arrow(&self, left: bool) -> Rect {
+        let x = if left { 10. } else { WIDTH - 50. };
+        [self.x + x, self.y + HEIGHT - 27., 40., 18.]
+    }
+    fn under(&self, mouse: Point) -> Option<u8> {
         (0..PICTURES.len())
-            .find(|&index| {
-                let [x, y, w, h] = self.tile(index);
-                x <= u && u < x + w && y <= v && v < y + h
-            })
+            .find(|&index| inside(self.tile(index), mouse))
             .map(|index| index as u8)
+    }
+}
+
+const MARKED: u32 = 0xff75d8bb;
+
+fn arrow(d: &mut dyn DrawContext, [x, y, w, h]: Rect, left: bool) {
+    let (middle, top) = ((x + w / 2.).floor(), (y + h / 2.).floor());
+    for (shift, color) in [(1., 0xff3f3f3f), (0., 0xffffffff)] {
+        for step in 0..4 {
+            let step = step as f32;
+            let at = if left { step - 5. } else { 4. - step };
+            d.fill(
+                [
+                    middle + at + shift,
+                    top - step - 1. + shift,
+                    1.,
+                    step * 2. + 1.,
+                ],
+                color,
+            );
+        }
+        let shaft = if left { -1. } else { -5. };
+        d.fill([middle + shaft + shift, top - 2. + shift, 6., 3.], color);
     }
 }
 
@@ -180,7 +248,7 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
         let edge = if over == Some(index as u8) {
             0xffffffff
         } else if shown {
-            0xff75d8bb
+            MARKED
         } else {
             0xff373737
         };
@@ -198,14 +266,32 @@ pub fn draw(h: &dyn ClientHost, d: &mut dyn DrawContext, mouse: Point) -> bool {
             None,
         );
     }
-    let named = over.unwrap_or(offer.shown).min(PICTURES.len() as u8 - 1);
-    if over.is_some() {
+    let mut named = over
+        .or((!offer.drawn).then_some(offer.shown))
+        .and_then(|index| PICTURES.get(usize::from(index)))
+        .map(|picture| format!("picture.{picture}"));
+    let mut pointing = over.is_some();
+    for left in [true, false] {
+        let button = layout.arrow(left);
+        let [bx, by, bw, bh] = button;
+        let hover = inside(button, mouse);
+        if offer.left == left {
+            d.fill([bx - 2., by - 2., bw + 4., bh + 4.], MARKED);
+        }
+        let _ = d.widget_button(button, &Text::literal(""), true, hover);
+        arrow(d, button, left);
+        if hover {
+            pointing = true;
+            named = Some(if left { "points_left" } else { "points_right" }.to_owned());
+        }
+    }
+    if pointing {
         d.request_cursor(CursorShape::PointingHand);
     }
-    if over.is_some() || !offer.drawn {
-        let name = label(&format!("picture.{}", PICTURES[usize::from(named)]));
+    if let Some(key) = named {
+        let name = crate::panel::fit(d, &label(&key), WIDTH - 112.);
         let middle = x + (WIDTH - d.text_width(&name)) / 2.;
-        d.text(&name, [middle.floor(), y + HEIGHT - 17.], 0xff303030, false);
+        d.text(&name, [middle.floor(), y + HEIGHT - 22.], 0xff303030, false);
     }
     true
 }
@@ -221,11 +307,13 @@ mod tests {
             assert!(layout.x >= 0. && layout.y >= 0.);
             for index in 0..PICTURES.len() {
                 let [x, y, w, h] = layout.tile(index);
-                assert!(x + w < layout.x + WIDTH && y + h < layout.y + HEIGHT - 17.);
+                assert!(x + w < layout.x + WIDTH && y + h + 2. < layout.arrow(true)[1]);
                 assert_eq!(layout.under([x, y]), Some(index as u8));
                 assert_eq!(layout.under([x + w - 1., y + h - 1.]), Some(index as u8));
                 assert_eq!(layout.under([x + w + 2., y]), None);
             }
+            let ([a, _, w, _], [b, y, v, h]) = (layout.arrow(true), layout.arrow(false));
+            assert!(a + w < b && b + v < layout.x + WIDTH && y + h + 4. < layout.y + HEIGHT);
         }
     }
 }

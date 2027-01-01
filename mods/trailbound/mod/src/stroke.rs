@@ -1,4 +1,5 @@
 //! Shared stroke styles for the sign editor and world-space chalk.
+use crate::chalk::{POST, POST_LEFT};
 use mod_api::*;
 use std::sync::{LazyLock, OnceLock};
 
@@ -6,7 +7,11 @@ pub const WOOD: &str = "minecraft:block/stripped_spruce_log";
 
 // Turn the grain along the board. The post is 12 × 7.5 and the wall arrow is 12 × 10.
 pub fn board_uv(kind: u8) -> [[f32; 2]; 4] {
-    let edge = if kind == 3 { 10. / 16. } else { 13. / 16. };
+    let edge = if matches!(kind, POST | POST_LEFT) {
+        10. / 16.
+    } else {
+        13. / 16.
+    };
     [[0., 1.], [edge, 1.], [edge, 0.], [0., 0.]]
 }
 

@@ -93,7 +93,7 @@ enum Deed {
     CrystalChoice(panel::Decision),
     Mark(Hand, Pos, Pos),
     Save(chalk::Page),
-    Picture(Pos, u8),
+    Picture(Pos, Option<u8>, bool),
     Dye(Hand, Pos),
 }
 // Host inventory writes must run after the game's own item use finishes.
@@ -290,7 +290,7 @@ impl Hooks for Trailbound {
                 Deed::Crystal(hand, pos) => crystal::activate(h, l, p, hand, pos),
                 Deed::Mark(hand, pos, face) => chalk::mark(h, l, p, hand, pos, face),
                 Deed::Save(page) => chalk::save(h, l, p, page),
-                Deed::Picture(pos, picture) => boards::show(h, l, p, pos, picture),
+                Deed::Picture(pos, picture, left) => boards::show(h, l, p, pos, picture, left),
                 Deed::Dye(hand, pos) => boards::dye_marker(h, l, p, hand, pos),
             }
         }

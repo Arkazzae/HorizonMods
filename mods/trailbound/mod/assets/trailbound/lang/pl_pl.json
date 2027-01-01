@@ -26,7 +26,7 @@
   "tip.trailbound.chalk": "PPM zmienia znak • Shift + PPM rysuje",
   "tip.trailbound.sleep": "Shift + PPM pustą ręką zwija śpiwór",
   "tip.trailbound.stone": "PPM pustą ręką zmienia odległość",
-  "tip.trailbound.picture": "PPM pustą ręką wybiera obrazek",
+  "tip.trailbound.picture": "PPM pustą ręką wybiera obrazek i kierunek",
   "tip.trailbound.dye": "PPM barwnikiem zmienia kolor",
   "gui.trailbound.done": "Gotowe",
   "gui.trailbound.hint": "LPM rysuje   •   PPM wymazuje",
@@ -163,5 +163,7 @@
   "gui.trailbound.picture.lake": "Jezioro",
   "gui.trailbound.picture.pines": "Sosnowy Bór",
   "gui.trailbound.picture.glacier": "Lodowiec",
-  "gui.trailbound.picture.observatory": "Obserwatorium"
+  "gui.trailbound.picture.observatory": "Obserwatorium",
+  "gui.trailbound.points_left": "W lewo",
+  "gui.trailbound.points_right": "W prawo"
 }

@@ -25,6 +25,8 @@ DYES = ['white', 'light_gray', 'gray', 'black', 'brown', 'red', 'orange', 'yello
 # A block with a look for each value of a property: the first one is its own model.
 LOOKS = dict(trail_sign=('picture', 'picture', PICTURES), trail_marker=('color', 'band', DYES))
 FACING = ['south', 'west', 'north', 'east']
+# The side that a signpost points to, seen from its front.
+POINTS = ['right', 'left']
 
 
 def save(root, path, data):
@@ -61,6 +63,10 @@ def variants(name):
     if name == 'milestone':
         return {f'distance={i},facing={face}': rotation(name if i == 1 else f'{name}_distance_{i}', turns)
                 for i in range(1, 10) for turns, face in enumerate(FACING)}
+    if name == 'trail_sign':
+        return {f'facing={face},picture={picture},points={side}':
+                rotation(name + '_left' * (side == 'left') + f'_{picture}' * (picture != PICTURES[0]), turns)
+                for side in POINTS for picture in PICTURES for turns, face in enumerate(FACING)}
     if name in LOOKS:
         key, _, values = LOOKS[name]
         return {','.join(sorted([f'{key}={value}', f'facing={face}'])):
@@ -69,10 +75,37 @@ def variants(name):
     return {f'facing={face}': rotation(name, turns) for turns, face in enumerate(FACING)}
 
 
+def to_left():
+    # The board and its tip on the other side of the post. The picture stays as it is.
+    model = json.loads((ASSETS/'models/block/trail_sign.json').read_text())
+    for box in model['elements']:
+        a, b = box['from'], box['to']
+        a[0], b[0] = round(16 - b[0], 4), round(16 - a[0], 4)
+        faces = box['faces']
+        faces['east'], faces['west'] = faces['west'], faces['east']
+        for side, other in (('east', 'west'), ('west', 'east')):
+            if faces[side].get('cullface') == other:
+                faces[side]['cullface'] = side
+    save(ASSETS, 'models/block/trail_sign_left', model)
+
+
+def both_ways(table):
+    values = {}
+    for face, boxes in table['values'].items():
+        axis = 0 if face in ('south', 'north') else 2
+        values[face+',right'] = boxes
+        values[face+',left'] = left = [list(box) for box in boxes]
+        for box in left:
+            box[axis], box[axis+3] = round(1 - box[axis+3], 6), round(1 - box[axis], 6)
+    return {'properties': ['facing', 'points'], 'values': values, 'default': table['default']}
+
+
 def looks():
-    for name, (_, slot, values) in LOOKS.items():
+    to_left()
+    signs = {'trail_sign_left': LOOKS['trail_sign']}
+    for name, (_, slot, values) in (LOOKS | signs).items():
         for value in values[1:]:
-            textures = {slot: T+f'block/{name}_{value}'}
+            textures = {slot: T+f"block/{name.removesuffix('_left')}_{value}"}
             if name == 'trail_marker':
                 textures['particle'] = textures[slot]
             save(ASSETS, f'models/block/{name}_{value}', {'parent': T+'block/'+name, 'textures': textures})
@@ -108,6 +141,11 @@ def content():
                 key, _, values = LOOKS[name]
                 info['state_properties'] = {key: {'type': 'enum', 'values': values}}
                 info['default_state'] = {key: values[0]}
+            if name == 'trail_sign':
+                info['state_properties']['points'] = {'type': 'enum', 'values': POINTS}
+                info['default_state']['points'] = POINTS[0]
+                for table in ('shapes', 'collision_shapes'):
+                    info[table] = both_ways(info[table])
             save(ASSETS, 'blockstates/'+name, {'variants': variants(name)})
             pool = {'rolls': 1, 'entries': [{'type': MC+'item', 'name': T+name}]}
             if name in BEDS:
@@ -224,6 +262,7 @@ def verify(entries):
                     'return_title', 'return_hint', 'return_empty', 'return_save',
                     'sign_remove', 'sign_cancel', 'sign_dimension', 'sign_icon', 'sign_icon_default',
                     'rename_title', 'rename_hint', 'rename_save', 'picture_title', 'picture_hint', 'picture_drawn',
+                    'points_left', 'points_right',
                     *('picture.'+picture for picture in PICTURES)):
             assert 'gui.trailbound.'+key in lang
         for key in ('brush', 'thin', 'medium', 'thick', 'size', 'small', 'normal', 'large', 'opacity', 'stroke', 'soft', 'smooth', 'grain', 'grid', 'hints'):
@@ -256,18 +295,21 @@ def verify(entries):
             for face in box['faces'].values():
                 assert face['texture'][1:] in data['textures'], path
     # A sign and the entire painted surface must stay in the same block.
-    board = json.loads((ROOT/'design/blocks/trail_sign.json').read_text())
-    boxes = json.loads((ASSETS/'models/block/trail_sign.json').read_text())['elements']
-    assert boxes[1]['from'] == [0,5.25,10] and boxes[1]['to'] == [12,12.75,12]
-    for box in boxes:
-        assert all(0 <= a < b <= 16 for a,b in zip(box['from'], box['to']))
-    expected = [[n / 16 for n in e['from'] + e['to']] for e in boxes[1:]]
-    for facing in FACING:
-        assert board['shapes']['values'][facing][1:] == expected, facing
-        expected = [[1-f,b,a,1-c,e,d] for a,b,c,d,e,f in expected]
+    board = json.loads((DATA/'horizon/block/trail_sign.json').read_text())
+    for side, suffix, x in (('right', '', 0), ('left', '_left', 4)):
+        boxes = json.loads((ASSETS/f'models/block/trail_sign{suffix}.json').read_text())['elements']
+        assert boxes[1]['from'] == [x,5.25,10] and boxes[1]['to'] == [x+12,12.75,12], side
+        for box in boxes:
+            assert all(0 <= a < b <= 16 for a,b in zip(box['from'], box['to'])), side
+        expected = [[n / 16 for n in e['from'] + e['to']] for e in boxes[1:]]
+        for facing in FACING:
+            actual = board['shapes']['values'][f'{facing},{side}'][1:]
+            assert all(abs(a - b) < 1e-5 for p, q in zip(actual, expected, strict=True)
+                       for a, b in zip(p, q, strict=True)), (side, facing)
+            expected = [[1-f,b,a,1-c,e,d] for a,b,c,d,e,f in expected]
     for name, (key, slot, values) in LOOKS.items():
         states = variants(name)
-        assert len(states) == 4 * len(values)
+        assert len(states) == 4 * len(values) * (len(POINTS) if name == 'trail_sign' else 1)
         for variant in states.values():
             assert (ASSETS/'models'/(variant['model'][len(T):]+'.json')).is_file(), variant
         base = json.loads((ASSETS/f'models/block/{name}.json').read_text())

@@ -69,7 +69,7 @@ ceiling designs follow the direction you face when you draw them.
 
 | To make | Combine | Then |
 | --- | --- | --- |
-| Signpost | Spruce sign and stick | Right-click it with an empty hand and choose one of 11 pictures, such as a village, a mine or a harbour |
+| Signpost | Spruce sign and stick | Right-click it with an empty hand to choose one of 11 pictures, such as a village, a mine or a harbour, and whether it points left or right |
 | Left Arrow | Arrow, then a spruce sign to its right | Hang it on a wall |
 | Right Arrow | Spruce sign, then an arrow to its right | Hang it on a wall |
 | 4 Trail Markers | Spruce log and white wool | Right-click one with any of the 16 dyes to color its band |
@@ -78,7 +78,7 @@ ceiling designs follow the direction you face when you draw them.
 
 You can change a picture or a color as often as you like. A picture is free.
 A color uses up one dye in Survival. Choosing a picture clears a chalk
-drawing from the signpost. A broken signpost or marker drops blank.
+drawing from the signpost. A drawing turns along with its board. A broken signpost or marker drops blank.
 
 ### Drawing together
 

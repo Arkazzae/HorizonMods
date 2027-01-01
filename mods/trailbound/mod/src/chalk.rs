@@ -82,6 +82,9 @@ const FACES: [BlockFace; 6] = [
 ];
 const LIMIT: usize = 64;
 pub const FREE: u8 = 8;
+// The boards of signposts that point right and left. Full faces are 0 to 2, wall arrows 4 and 5.
+pub const POST: u8 = 3;
+pub const POST_LEFT: u8 = 6;
 
 #[derive(Clone, Debug, PartialEq, Eq, PayloadCodec)]
 pub struct Page {
@@ -95,7 +98,7 @@ pub struct Page {
 impl Page {
     pub fn size(&self) -> (usize, usize) {
         match self.kind {
-            3 => (48, 30),
+            POST | POST_LEFT => (48, 30),
             4 | 5 => (36, 30),
             _ => (32, 32),
         }
@@ -115,7 +118,7 @@ impl Page {
     }
     pub fn valid(&self) -> bool {
         let (w, h) = self.size();
-        self.kind <= 5
+        self.kind <= POST_LEFT
             && (1..=6).contains(&self.ink)
             && self.turn < 4
             && self.preset <= FREE
@@ -168,14 +171,14 @@ impl Page {
     }
     fn cycle(&mut self, ink: u8) {
         self.ink = ink;
-        self.stamp(
-            if self.preset == FREE {
-                0
-            } else {
-                (self.preset + 1) % FREE
-            },
-            0,
-        );
+        let symbol = if self.preset == FREE {
+            0
+        } else {
+            (self.preset + 1) % FREE
+        };
+        // The arrow comes first and agrees with the side that a signpost points to.
+        let back = symbol == 0 && self.kind == POST_LEFT;
+        self.stamp(symbol, if back { 2 } else { 0 });
     }
     pub fn runs(&self, style: Style, mut visit: impl FnMut(usize, usize, usize, u8, [usize; 4])) {
         let (w, h) = self.size();
@@ -265,7 +268,7 @@ fn decode(mut bytes: &[u8]) -> Option<Vec<Mark>> {
         }
         let [face, kind, ink, preset, turn, len]: [u8; 6] =
             bytes.split_off(..6)?.try_into().ok()?;
-        if face > 5 || kind > 5 {
+        if face > 5 || kind > POST_LEFT {
             return None;
         }
         let block = std::str::from_utf8(bytes.split_off(..len as usize)?)
@@ -466,8 +469,10 @@ fn target(
             5
         } else if block.ends_with("mine_sign") {
             4
+        } else if l.block_property(h, pos, "points")? == "left" {
+            POST_LEFT
         } else {
-            3
+            POST
         }
     } else {
         if l.block_face_sturdy(h, pos, FACES[face], SupportType::Full) != Some(true) {
@@ -511,6 +516,22 @@ pub fn wipe(h: &mut dyn ServerHost, pos: Pos) -> bool {
     let before = marks.len();
     marks.retain(|m| m.site.pos != pos);
     marks.len() != before && store(h, holder, marks)
+}
+/// Moves a drawing along when its signpost turns to the other side.
+pub fn turn(h: &mut dyn ServerHost, pos: Pos, left: bool) {
+    let holder = Holder::Chunk([pos[0] >> 4, pos[2] >> 4]);
+    let Ok(Some(mut marks)) = MARKS.get_existing(h, holder) else {
+        return;
+    };
+    let kind = if left { POST_LEFT } else { POST };
+    let mut moved = false;
+    for m in marks.iter_mut().filter(|m| m.site.pos == pos) {
+        moved |= m.site.kind != kind;
+        (m.site.kind, m.page.kind) = (kind, kind);
+    }
+    if moved {
+        store(h, holder, marks);
+    }
 }
 fn store(h: &mut dyn ServerHost, holder: Holder, marks: Vec<Mark>) -> bool {
     if marks.is_empty() {
@@ -724,6 +745,11 @@ fn supported(h: &dyn Host, level: LevelRef, site: &Surface) -> Option<bool> {
     }
     if site.kind >= 3 {
         let facing = level.block_property(h, site.pos, "facing")?;
+        if matches!(site.kind, POST | POST_LEFT)
+            && (level.block_property(h, site.pos, "points")? == "left") != (site.kind == POST_LEFT)
+        {
+            return Some(false);
+        }
         return Some(
             ["south", "west", "north", "east"]
                 .iter()
@@ -799,7 +825,8 @@ fn point(site: &Surface, u: f64, v: f64) -> [f64; 3] {
     let mut c = site.center();
     let n = NORMALS[site.face as usize].map(f64::from);
     let (depth, shift, height, width, tall) = match site.kind {
-        3 => (0.253, -0.125, 0.0625, 0.75, 0.46875),
+        POST => (0.253, -0.125, 0.0625, 0.75, 0.46875),
+        POST_LEFT => (0.253, 0.125, 0.0625, 0.75, 0.46875),
         4 | 5 => (
             -0.408,
             if site.kind == 4 { -0.0625 } else { 0.0625 },
@@ -1011,6 +1038,35 @@ mod tests {
         );
     }
     #[test]
+    fn a_drawing_turns_with_its_signpost_and_leaves_the_others_alone() {
+        let mut h = mod_api::testing::FakeHost::new();
+        let mut mark = sample(2);
+        mark.site.kind = POST;
+        mark.page = Page::blank(POST, 2);
+        mark.page.pixels[7] = 2;
+        let mut other = mark.clone();
+        other.site.pos[1] += 1;
+        let (pos, holder) = (mark.site.pos, mark.site.holder());
+        assert!(store(&mut h, holder, vec![mark.clone(), other.clone()]));
+        turn(&mut h, pos, true);
+        let all = MARKS
+            .get_existing(&mut h.attachments, holder)
+            .unwrap()
+            .unwrap();
+        assert_eq!((all[0].site.kind, all[0].page.kind), (POST_LEFT, POST_LEFT));
+        assert_eq!(all[0].page.pixels, mark.page.pixels);
+        assert!(all[0].page.valid());
+        assert_eq!(all[1], other);
+        turn(&mut h, pos, false);
+        assert_eq!(
+            MARKS
+                .get_existing(&mut h.attachments, holder)
+                .unwrap()
+                .unwrap(),
+            [mark, other]
+        );
+    }
+    #[test]
     fn separate_faces_and_negative_chunks() {
         let all: Vec<_> = (0..6).map(sample).collect();
         assert_eq!(all[0].site.holder(), Holder::Chunk([-1, -2]));
@@ -1157,14 +1213,17 @@ mod tests {
 
     #[test]
     fn cycles_rotates_and_rejects_bad_pixels() {
-        for kind in 0..=5 {
+        for kind in 0..=POST_LEFT {
             let mut p = Page::blank(kind, 1);
             for n in 0..=8 {
                 p.cycle(3);
                 assert_eq!(p.preset, n % 8);
                 assert!(p.valid() && p.pixels.contains(&3));
             }
+            let arrow = p.pixels.clone();
+            p.stamp(0, 0);
             let original = p.pixels.clone();
+            assert_eq!(arrow == original, kind != POST_LEFT);
             p.stamp(0, 1);
             assert_ne!(original, p.pixels);
             p.stamp(0, 4);

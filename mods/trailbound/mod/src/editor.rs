@@ -553,7 +553,7 @@ mod tests {
     #[test]
     fn controls_fit_every_surface_and_scale() {
         for screen in [[320., 240.], [458., 258.], [534., 300.], [1280., 720.]] {
-            for kind in 0..6 {
+            for kind in 0..=chalk::POST_LEFT {
                 for hints in [true, false] {
                     let mut previous = 0.;
                     for size in 0..3 {

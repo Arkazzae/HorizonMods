@@ -67,8 +67,9 @@ impl BlockPart for Signpost {
         }
         let shown = l.block_property(h, c.pos, "picture")?;
         let shown = PICTURES.iter().position(|name| *name == shown)?;
+        let left = l.block_property(h, c.pos, "points")? == "left";
         let drawn = chalk::drawn_on(h, c.pos);
-        picker::offer(h, p, c.pos, shown as u8, drawn);
+        picker::offer(h, p, c.pos, shown as u8, left, drawn);
         Some(InteractionResult::SuccessServer)
     }
 }
@@ -104,7 +105,7 @@ fn within_reach(h: &dyn ServerHost, p: PlayerRef, pos: Pos) -> Option<bool> {
     Some(near && p.may_build(h)? && p.may_interact(h, pos)?)
 }
 
-// Changes one property and keeps the direction the block faces.
+// Changes one property and keeps the others.
 fn repaint(
     h: &mut dyn ServerHost,
     l: LevelRef,
@@ -112,44 +113,54 @@ fn repaint(
     pos: Pos,
     block: &str,
     look: [&str; 2],
+    noise: &str,
 ) -> Option<()> {
     if !within_reach(h, p, pos)? || l.block(h, pos)?.id(h) != block {
         return None;
     }
     let [property, value] = look;
-    let facing = l.block_property(h, pos, "facing")?;
-    if l.block_property(h, pos, property)? == value {
+    let old = l.block_property(h, pos, property)?;
+    if old == value {
         return None;
     }
-    let state = h.block_state_id(&format!("{block}[facing={facing},{property}={value}]"))?;
+    let state = l.block_state(h, pos)?;
+    let state = h
+        .block_state_string(state)?
+        .replace(&format!("{property}={old}"), &format!("{property}={value}"));
+    let state = h.block_state_id(&state)?;
     l.set_block(h, pos, state, BlockUpdateFlags::CLIENTS).ok()?;
-    sound(
-        h,
-        l,
-        pos.map(|n| f64::from(n) + 0.5),
-        "minecraft:item.dye.use",
-    );
+    sound(h, l, pos.map(|n| f64::from(n) + 0.5), noise);
     Some(())
 }
 
-/// The server's side of a choice in the picker. A picture takes the place of a chalk drawing.
-pub fn show(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, pos: Pos, picture: u8) {
-    let Some(name) = PICTURES.get(usize::from(picture)) else {
-        return;
-    };
+const PAINT: &str = "minecraft:item.dye.use";
+const TURN: &str = "minecraft:entity.item_frame.rotate_item";
+
+/// The server's side of a choice in the picker: the side that the signpost points to and, if
+/// one was chosen, a picture. A drawing turns with the board, a picture takes its place.
+pub fn show(
+    h: &mut dyn ServerHost,
+    l: LevelRef,
+    p: PlayerRef,
+    pos: Pos,
+    picture: Option<u8>,
+    left: bool,
+) {
     if within_reach(h, p, pos) != Some(true)
         || l.block(h, pos).is_none_or(|block| block.id(h) != SIGNPOST)
     {
         return;
     }
+    let side = if left { "left" } else { "right" };
+    if repaint(h, l, p, pos, SIGNPOST, ["points", side], TURN).is_some() {
+        chalk::turn(h, pos, left);
+    }
+    let Some(name) = picture.and_then(|index| PICTURES.get(usize::from(index))) else {
+        return;
+    };
     let wiped = chalk::wipe(h, pos);
-    if repaint(h, l, p, pos, SIGNPOST, ["picture", name]).is_none() && wiped {
-        sound(
-            h,
-            l,
-            pos.map(|n| f64::from(n) + 0.5),
-            "minecraft:item.dye.use",
-        );
+    if repaint(h, l, p, pos, SIGNPOST, ["picture", name], PAINT).is_none() && wiped {
+        sound(h, l, pos.map(|n| f64::from(n) + 0.5), PAINT);
     }
 }
 
@@ -162,7 +173,7 @@ pub fn dye_marker(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, hand: Hand,
     let Some(color) = dye(&stack.item().id(h).to_string()) else {
         return;
     };
-    if repaint(h, l, p, pos, MARKER, ["color", color]).is_some()
+    if repaint(h, l, p, pos, MARKER, ["color", color], PAINT).is_some()
         && p.has_infinite_materials(h) == Some(false)
     {
         let _ = living.set_hand_item(h, hand, stack.shrink(1));
