@@ -1,5 +1,6 @@
 // The streams of Hydroflow. A block of water that fills its bed has no slope, so the mod draws a map of their currents:
 // one word per column around the camera with the flow, the distance to the bank in eighths and the level above 62.
+// Columns of the sea near a coast have the level 255, see surf.wgsl.
 // Without the mod its header stays empty.
 const RIVER_REACH: i32 = 256;
 // Blocks per second of an ordinary lowland stream.

@@ -30,7 +30,13 @@ fn compute(input: ComputeInput) {
     var drawn = vec4<f32>(0.5, 0.5, 0.0, 0.0);
     let p = river_corner(frame.camera_position) + (vec2<f32>(input.cell.xy) + 0.5) * RIVER_TEXEL;
     let here = river_word(vec2<i32>(floor(p)));
-    if here != 0u {
+    if (here >> 24u) == 255u {
+        // Without the waves of the sea nothing comes ashore either.
+        if sea_known() {
+            let wave = surf(p, length(vec3<f32>(p.x, 62.89, p.y) - frame.camera_position));
+            drawn = vec4<f32>(0.5 + clamp(wave.slope, vec2<f32>(-0.5), vec2<f32>(0.5)), wave.foam, 0.0);
+        }
+    } else if here != 0u {
         let level = 62.89 + f32(here >> 24u);
         let stream = river_current(vec3<f32>(p.x, level, p.y));
         var flow = vec4<f32>(stream.xy, 0.0, 0.0);

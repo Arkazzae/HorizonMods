@@ -243,7 +243,7 @@ fn streams_seen(p: vec3<f32>, distance: f32) -> vec3<f32> {
     let f = fract(at);
     let map = mix(mix(unpack4x8unorm(river_map[i]), unpack4x8unorm(river_map[i + 1u]), f.x),
                   mix(unpack4x8unorm(river_map[i + RIVER_TEXELS]), unpack4x8unorm(river_map[i + RIVER_TEXELS + 1u]), f.x), f.y);
-    return (map.xyz - LEVEL) * (step(abs(p.y - 62.89 - 255.0 * map.w), 1.7) * fade_out(54.0, 74.0, distance));
+    return (map.xyz - LEVEL) * (step(abs(p.y - 62.89 - 255.0 * map.w), 1.7) * fade_out(94.0, 122.0, distance));
 }
 
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
@@ -828,7 +828,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
                 // a calm day, as observed from ships (Monahan and O'Muircheartaigh, 1980).
                 breakers = smoothstep(0.15, 0.32, ripple.breaking + 0.16 * (froth - 0.5));
                 // Where it topples the bubbles are so dense that no water shows, and the wind draws them out into streaks.
-                let torn = noise_at(p.xz * TORN).r;
+                // They wander, or the small picture they come from would show as a grid from above.
+                let torn = noise_at(p.xz * TORN + noise_at(p.xz * 0.0053).rg).r;
                 spilling = smoothstep(0.22, 0.36, ripple.breaking + 0.20 * (froth - 0.5) + 0.10 * (torn - 0.5));
                 let streaks = smoothstep(0.56, 0.84, torn + 0.24 * (froth - 0.5)) * smoothstep(0.45, 1.0, wild);
                 breakers = max(breakers, 0.42 * streaks);

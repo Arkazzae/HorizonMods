@@ -67,7 +67,11 @@ pub fn update(game: &Game<'_>) {
         sent.changed |= sent.map.step([x, z], CHUNKS);
         let age = sent.at.map_or(Duration::MAX, |at| at.elapsed());
         if age > if sent.changed { PAUSE } else { AGAIN } {
-            upload(game, &sent.map.words());
+            let words = {
+                let side = hydroflow::sea::side(true);
+                sent.map.words(|at| side.charts.coast(at))
+            };
+            upload(game, &words);
             (sent.changed, sent.shown, sent.at) = (false, true, Some(Instant::now()));
         }
     });

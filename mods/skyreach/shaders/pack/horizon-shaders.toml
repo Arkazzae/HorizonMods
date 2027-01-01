@@ -214,14 +214,14 @@ option = "experimental_water"
 
 [[resource]]
 name = "river_map"
-buffer = 1048576
+buffer = 4194304
 element = "u32"
 keep = "world"
 
 [[before_world]]
 file = "river_map.wgsl"
-files = ["current_grid.wgsl", "river_grid.wgsl", "river_view.wgsl"]
-dispatch = [512, 512, 1]
+files = ["waves.wgsl", "current_grid.wgsl", "river_grid.wgsl", "river_view.wgsl", "surf.wgsl"]
+dispatch = [1024, 1024, 1]
 workgroup = [8, 8, 1]
 reads = ["river_flow", "currents"]
 writes = ["river_map"]

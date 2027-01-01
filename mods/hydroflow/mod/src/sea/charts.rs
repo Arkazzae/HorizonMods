@@ -1,5 +1,5 @@
 //! Keeps the charts of the chunks around and tells which of them have to be drawn again.
-use super::{Chart, Depths};
+use super::{Chart, Coast, Depths};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -64,6 +64,11 @@ impl Charts {
         self.charts.get(&at).map(|(chart, _)| &**chart)
     }
 
+    /// How waves reach the shore in a chunk that is drawn.
+    pub fn coast(&self, at: At) -> Option<&Coast> {
+        self.shown.get(&at)?.1.as_deref()
+    }
+
     /// Remembers what the mesh of a chunk shows.
     pub fn show(&mut self, at: At, chart: Arc<Chart>) {
         self.news.remove(&at);
@@ -78,10 +83,14 @@ impl Charts {
             .filter(|&at| {
                 self.news.remove(&at);
                 let chart = self.chart(at, now, read);
-                self.shown.get(&at).is_some_and(|shown| {
-                    let pairs = shown.0.as_flattened().iter().zip(chart.0.as_flattened());
-                    pairs.into_iter().any(|(a, b)| a.abs_diff(*b) > SEEN)
-                })
+                let Some(shown) = self.shown.get_mut(&at) else { return false };
+                let pairs = shown.0.as_flattened().iter().zip(chart.0.as_flattened());
+                let worn = pairs.into_iter().any(|(a, b)| a.abs_diff(*b) > SEEN);
+                // No mesh holds the coast, so a new one counts at once.
+                if !worn && shown.1 != chart.1 {
+                    *shown = Arc::new(Chart(shown.0, chart.1.clone()));
+                }
+                worn
             })
             .collect()
     }

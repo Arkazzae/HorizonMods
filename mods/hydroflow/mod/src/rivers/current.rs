@@ -89,19 +89,22 @@ impl Map {
         self.center.map(|c| c - CHUNKS / 2)
     }
 
-    pub fn words(&self) -> Vec<u32> {
+    /// The whole map. `coast` has the words of a chunk by the sea, which fill what no stream takes.
+    pub fn words<'a>(&self, coast: impl Fn([i32; 2]) -> Option<&'a [u32; 256]>) -> Vec<u32> {
         let mut words = vec![0; WORDS];
-        if self.world == 0 {
-            return words;
-        }
         let corner = self.corner();
         words[..3].copy_from_slice(&[(corner[0] * 16) as u32, (corner[1] * 16) as u32, SIDE as u32]);
-        for (&[x, z], tile) in &self.tiles {
-            let [x, z] = [x - corner[0], z - corner[1]];
-            let (Some(tile), true) = (tile, (0..CHUNKS).contains(&x) && (0..CHUNKS).contains(&z)) else { continue };
-            for (row, line) in tile.chunks_exact(16).enumerate() {
-                let start = HEAD + ((z * 16 + row as i32) * SIDE + x * 16) as usize;
-                words[start..start + 16].copy_from_slice(line);
+        for i in 0..CHUNKS * CHUNKS {
+            let [x, z] = [i % CHUNKS, i / CHUNKS];
+            let at = [corner[0] + x, corner[1] + z];
+            let (stream, coast) = (self.tiles.get(&at).and_then(Option::as_deref), coast(at));
+            if stream.is_none() && coast.is_none() {
+                continue;
+            }
+            for k in 0..256 {
+                let word = stream.map_or(0, |tile| tile[k]);
+                let start = HEAD + ((z * 16 + k as i32 / 16) * SIDE + x * 16) as usize;
+                words[start + k % 16] = if word == 0 { coast.map_or(0, |tile| tile[k]) } else { word };
             }
         }
         words
