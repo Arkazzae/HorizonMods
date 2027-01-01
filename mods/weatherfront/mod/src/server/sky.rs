@@ -232,9 +232,8 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, players: &[PlayerRef], g
             let _ = SKY.set(host, id, rounded(sky));
         }
         let warm = sky.at(flat, now, weather.0);
-        if phase % 4 == 0 {
-            rain_on(host, &mut s.given, player, warm, weather);
-        }
+        // Every tick, or the light would change in steps. It sends nothing while the rain stays the same.
+        rain_on(host, &mut s.given, player, warm, weather);
         if phase % 20 == 0 && warm.rain > 0.5 {
             storm(host, level, at, warm, &mut dice);
         }
