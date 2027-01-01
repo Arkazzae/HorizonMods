@@ -39,14 +39,19 @@ fn plane_of(direction: vec3<f32>, body: vec3<f32>) -> Plane {
     return Plane(vec2<f32>(dot(direction, right), dot(direction, up)) / max(facing, 1e-3), facing);
 }
 
-fn sun(direction: vec3<f32>) -> vec3<f32> {
+// A square of half this size. Its edge fades inwards over `blur`, so it shrinks to a dim spot. Outwards, the light would
+// line every wisp of cloud beside it.
+fn square(p: vec2<f32>, half: f32, blur: f32) -> f32 {
+    let inside = smoothstep(vec2<f32>(0.0), vec2<f32>(blur), half - abs(p));
+    return inside.x * inside.y;
+}
+
+fn sun(direction: vec3<f32>, blur: f32) -> vec3<f32> {
     let disc = climate[C_GLOW].w;
     let plane = plane_of(direction, climate[C_SUN].xyz);
     if disc <= 0.0 || plane.facing <= 0.0 { return vec3<f32>(0.0); }
     let p = plane.at;
-    let texel = abs(floor(p * 90.0) + 0.5) / 90.0;
-    let m = max(texel.x, texel.y);
-    let shine = step(m, 0.05) * 7.0 + step(m, 0.075) * 0.5 + 0.22 * exp(-length(p) * 7.0);
+    let shine = square(p, 5.0 / 90.0, blur) * 7.0 + square(p, 7.0 / 90.0, blur) * 0.5 + 0.22 * exp(-length(p) * 7.0);
     var color = climate[C_SUN_COLOR].rgb * shine;
 
     let dust = climate[C_SHAFTS].w;
@@ -63,15 +68,14 @@ fn sun(direction: vec3<f32>) -> vec3<f32> {
     return color * disc;
 }
 
-fn moon(direction: vec3<f32>) -> vec3<f32> {
+fn moon(direction: vec3<f32>, blur: f32) -> vec3<f32> {
     let disc = climate[C_BELT].w;
     let plane = plane_of(direction, climate[C_MOON].xyz);
     if disc <= 0.0 || plane.facing <= 0.0 { return vec3<f32>(0.0); }
     let p = plane.at;
-    let texel = floor(p * 110.0);
-    let m = max(abs(texel.x + 0.5), abs(texel.y + 0.5)) / 110.0;
-    let face = 0.75 + 0.35 * hash21(floor(texel / 2.0) + 57.0);
-    var color = step(m, 0.04) * vec3<f32>(0.95, 1.0, 1.12) * face * 1.3 + vec3<f32>(0.5, 0.62, 0.9) * 0.1 * exp(-length(p) * 9.0);
+    // The seas blur into each other before the edge does.
+    let face = mix(0.75 + 0.35 * hash21(floor(floor(p * 110.0) / 2.0) + 57.0), 0.925, saturate(blur * 40.0));
+    var color = square(p, 4.0 / 110.0, blur) * vec3<f32>(0.95, 1.0, 1.12) * face * 1.3 + vec3<f32>(0.5, 0.62, 0.9) * 0.1 * exp(-length(p) * 9.0);
     let dust = climate[C_SHAFTS].w;
     color += vec3<f32>(0.5, 0.6, 0.85) * 0.16 * dust * bell(acos(min(plane.facing, 1.0)) - 0.388, 0.02);
     return color * disc;
@@ -105,6 +109,19 @@ fn sky(input: SkyInput) -> vec4<f32> {
     // Clear-depth pixels in unloaded chunks must meet the same water as the far terrain.
     if frame.eye_in == 1u { return vec4<f32>(climate[C_FOG].rgb, 1.0); }
     let d = input.direction;
+    // What the clouds add, and the share of the light behind them that comes through.
+    var veil = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    if climate[C_TOP].w > 0.01 {
+        let high = cirrus(d);
+        veil = vec4<f32>(high.rgb, 1.0 - high.a);
+        // The clouds of this frame, drawn before the world at half its size.
+        let clip = frame.projection * frame.view * vec4<f32>(d, 0.0);
+        if cloud_quality > 0u && clip.w > 0.0 {
+            let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+            let low = sky_clouds(uv);
+            veil = vec4<f32>(veil.rgb * low.a + low.rgb, veil.a * low.a);
+        }
+    }
     var color = sky_gradient(d);
     if d.y > 0.0 && climate[C_SUN].w > 0.0 {
         color += stars(d) * climate[C_SUN].w;
@@ -115,19 +132,11 @@ fn sky(input: SkyInput) -> vec4<f32> {
     }
     if d.y > -0.03 {
         let above = smoothstep(-0.03, 0.02, d.y);
-        color += (sun(d) + moon(d)) * above;
+        // Cloud scatters the light of a body forwards. The more of it there is on the way, the softer the body gets.
+        let blur = max(-log(max(veil.a, 1e-4)) * 0.05, 1e-5);
+        color += (sun(d, blur) + moon(d, blur)) * above;
     }
-    if climate[C_TOP].w > 0.01 && frame.eye_in != 1u {
-        let high = cirrus(d);
-        color = color * (1.0 - high.a) + high.rgb;
-        // The clouds of this frame, drawn before the world at half its size.
-        let clip = frame.projection * frame.view * vec4<f32>(d, 0.0);
-        if cloud_quality > 0u && clip.w > 0.0 {
-            let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
-            let low = sky_clouds(uv);
-            color = color * low.a + low.rgb;
-        }
-    }
+    color = color * veil.a + veil.rgb;
     let engine = engine_fog_only();
     if engine > 0.0 {
         color = mix(color, frame.fog_color, engine);

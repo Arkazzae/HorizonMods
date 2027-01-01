@@ -648,6 +648,16 @@ Check **Clouds** off,
 then switch back to **Auto** in a thunderstorm. Check that the local
 sky light dims under the storm without suppressing lightning flashes.
 
+### Sun and moon behind clouds
+
+Freeze the simulation at time 380 and find a cloud in front of the sun.
+Rise from below the cloud until it hides the sun, then on through it.
+Take settled pictures every five blocks. In an open sky the square should
+have sharp edges and corners. The thicker the cloud in front of it, the softer
+and dimmer it should get, down to a bright spot and then nothing.
+Where a cloud covers half of it, only that half should be soft. Repeat
+with the moon at 13200. Clouds next to it should not get a bright rim.
+
 ### Sunbeams through clouds
 
 On seed 24, use spectator mode, clear weather, time 1480, cloud lighting
