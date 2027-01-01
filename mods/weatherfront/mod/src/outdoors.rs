@@ -148,6 +148,14 @@ impl Outdoors {
             let ticks = 12. + 10. * self.unit();
             let way = ticks * (0.75 + 0.5 * self.unit()) * (0.6 + 0.4 * f64::from(wind));
             let end = [start[0] + x * way, start[1] + self.within(0.7), start[2] + z * way];
+            // Nothing stops a grain on its way, so it only sets out where no wall, hill or roof stands in it.
+            let free = |share: f64| {
+                let at: [f64; 3] = std::array::from_fn(|i| start[i] + (end[i] - start[i]) * share);
+                top(host, [at[0].floor() as i32, at[2].floor() as i32]).is_some_and(|t| f64::from(t) <= at[1] + 0.8)
+            };
+            if ![0.25, 0.5, 0.75, 1.].into_iter().all(free) {
+                continue;
+            }
             let tint = self.tint(host);
             host.add_particle(&ParticleOptions::trail(keys.trail, end, tint, ticks as i32), start, [0.; 3]);
         }
