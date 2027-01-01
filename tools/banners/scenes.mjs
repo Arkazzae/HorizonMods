@@ -1056,6 +1056,65 @@ const scenes = {
     title(L, 'FURNITURE\n& DECOR');
   },
 
+  hydroflow(L) {
+    sky(L, ['#2c5c8e', '#5590bb', '#98c6d8', '#e6f1e4'], 40);
+    orb(L, 104, 20, 4, CREAM, '#fff0c0');
+    cloud(L, 86, 8, 26, '#dbe8f2', '#a5bfd8');
+    cloud(L, 124, 14, 20, '#dbe8f2', '#a5bfd8');
+    peak(L, 52, 42, 8, 4, '#7fa3c4', '#6488b0', 4);
+    peak(L, 20, 42, 6, 5, '#7fa3c4', '#6488b0', 3);
+    // A river leaves the valley over the edge.
+    L.rect(158, 19, 42, 37, tex.rock('#66708a', '#444c68'));
+    L.rect(154, 30, 4, 26, tex.rock('#566079', '#3a4260'));
+    snowTop(L, 156, 44, 17, 3);
+    snowTop(L, 153, 5, 28, 2);
+    spruce(L, 194, 18, [[11, 4], [9, 4], [5, 4]]);
+    spruce(L, 162, 18, [[9, 4], [7, 3], [3, 3]]);
+    L.rect(171, 16, 14, 40, (x, y, i) => {
+      const long = hash(x, (y + Math.floor(hash(x, 5) * 9)) >> 2, 9);
+      return i === 0 || i === 13 ? '#3f8fb8' : long > 0.68 ? CREAM : long > 0.34 ? '#a8e0ee' : '#5cb8d4';
+    });
+    L.rect(171, 15, 14, 2, '#a8e0ee').rect(173, 15, 5, 1, CREAM);
+    // Three waves, each with a narrow crest and a wide trough.
+    const wave = (x, base, high, long, from) => base - Math.round(high * Math.exp(2 * (Math.cos(((x - from) * 2 * Math.PI) / long) - 1)));
+    const sea = (base, high, long, from, [lit, body, deep]) => {
+      for (let x = 0; x < W; x++) {
+        const y = wave(x, base, high, long, from);
+        const rise = base - y;
+        const front = wave(x + 2, base, high, long, from) > y;
+        for (let j = y; j < H; j++) {
+          const d = j - y;
+          const c = d < 1 + (rise > high * 0.55 ? 1 : 0) ? CREAM : d < 3 && rise > 2 ? lit : step((d + (front ? 4 : 0)) / 8, x, j) > 0 ? deep : body;
+          L.set(x, j, c);
+        }
+      }
+    };
+    sea(42, 5, 62, 30, ['#86cfd8', '#3f8fb0', '#2f6f98']);
+    const ride = 118;
+    sea(47, 15, 104, ride, ['#7fe0d8', '#2fa0b4', '#1f6f98']);
+    // The crest breaks and runs down ahead of the boat.
+    for (const [x, y, w] of [[130, 37, 5], [133, 39, 6], [137, 41, 6], [126, 35, 4], [141, 43, 5]]) L.rect(x, y, w, 2, CREAM).rect(x + 1, y + 2, w - 2, 1, '#a8e0ee');
+    for (let k = 0; k < 26; k++) L.set(130 + Math.floor(hash(k, 61) * 22), 26 + Math.floor(hash(k, 62) * 14), k % 3 ? CREAM : '#a8e0ee');
+    // Where the fall meets the sea.
+    for (let k = 0; k < 15; k++) {
+      const x = 164 + Math.floor(hash(k, 63) * 26);
+      L.rect(x, 42 + Math.floor(hash(k, 64) * 4), 4, 3, k % 3 ? CREAM : '#cfeef4');
+    }
+    // He has never had this much fun. She has had enough, and the dog steers.
+    person(L, ALEX, 106, 31, { sit: true, scarf: true, eyes: 'wide', mouth: 'grit', hands: [[-5, 2], [4, 2]] });
+    person(L, STEVE, 121, 31, { sit: true, scarf: true, eyes: 'happy', mouth: 'o', hands: [[-8, -6], [6, -6]] });
+    husky(L, 130, 29, 'sit');
+    outlined(L, (T) =>
+      T.rect(98, 30, 42, 2, '#c08a55')
+        .rect(99, 32, 39, 2, '#a8703f')
+        .rect(102, 34, 33, 2, '#8a5533')
+        .rect(139, 28, 2, 3, '#c08a55')
+        .rect(97, 29, 2, 2, '#c08a55'),
+    );
+    L.rect(104, 35, 24, 1, CREAM).rect(100, 36, 14, 1, '#7fe0d8');
+    sea(56, 7, 74, 62, ['#a8f0e0', '#48bcc4', '#2f8fae']);
+    title(L, 'HYDROFLOW');
+  },
   lifeline(L) {
     const g = 46;
     sky(L, ['#5a78b4', '#86a0cc', '#b8c8e0', '#e4e4ec'], 45);
