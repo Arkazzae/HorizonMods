@@ -438,6 +438,12 @@ Move sideways over the water. Streaks should tilt with the movement
 while the ripples stay in place. Compare **Medium** at the same spot.
 It should keep the ripples and omit the extra beads.
 
+### Dawn opposite the sun
+
+On seed 24 at time 23300 in clear weather, look west from
+`-23.5 100 80.5 90 8`. The band of sky between the horizon and the pink
+belt above it is slate blue, not teal, and distant hills fade into it.
+
 ### In the shade of a cloud
 
 On seed 24 at time 6000 in clear weather, look from

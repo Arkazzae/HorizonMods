@@ -2,6 +2,8 @@
 
 override mist_quality: u32 = 1u;
 
+const EARTH_SHADOW: vec3<f32> = vec3<f32>(0.50, 0.52, 0.20);
+
 // The sky without stars, aurora and bodies. Fog fades distant things into the same gradient, so there is no seam.
 fn sky_gradient(direction: vec3<f32>) -> vec3<f32> {
     return calm_gradient(direction) + FLASH * climate[C_FLASH].w * flash_in_air(direction);
@@ -19,7 +21,8 @@ fn calm_gradient(direction: vec3<f32>) -> vec3<f32> {
     // From a mountain you look down into the haze as well. It is lit less and less there, or it would be a bright wall.
     let below = exp(min(direction.y, 0.0) * 5.0);
     color += climate[C_GLOW].rgb * below * (pow(toward_sun, 5.0) * exp(-y * 6.0) + 0.25 * toward_sun * exp(-y * 14.0));
-    color += climate[C_BELT].rgb * away * sqrt(away) * (bell(y - 0.17, 0.08) - 0.55 * bell(y, 0.07));
+    // Below the pink belt lies the shadow of the earth. It is slate blue, so it loses more red and green than blue.
+    color += climate[C_BELT].rgb * away * sqrt(away) * (bell(y - 0.17, 0.08) - EARTH_SHADOW * bell(y, 0.07));
 
     let wall = climate[C_WALL];
     if wall.z > 0.0 {
