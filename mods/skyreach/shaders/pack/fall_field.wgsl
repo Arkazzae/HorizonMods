@@ -1,3 +1,7 @@
+const ALONG_X: vec2<f32> = vec2<f32>(1.0, 0.0);
+const ALONG_Z: vec2<f32> = vec2<f32>(0.0, 1.0);
+const NO_JOIN: vec2<f32> = vec2<f32>(0.0);
+
 // Distance to the footprint of a water column. Along a straight curtain the
 // direction is perpendicular to it, and at its ends the waves fan out.
 struct Fall {
@@ -59,14 +63,14 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
     if distance >= 36.0 || n.y < -0.35 { return Turn(); }
     let wall = abs(n.y) < 0.35;
     let y = p.y;
-    let here = vec2<i32>(floor(p.xz - select(vec2<f32>(0.0), n.xz * 0.10, wall)));
+    let here = vec2<i32>(floor(p.xz - select(NO_JOIN, n.xz * 0.10, wall)));
     var result = Turn();
     var joint = vec3<f32>(0.0);
     var total = 0.0;
     // A horizontal fragment can be in the block immediately across the edge.
     for (var k = 0u; k < select(6u, 1u, wall); k++) {
         let along_z = select(k >= 3u, abs(n.z) > 0.5, wall);
-        let axis = select(vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), along_z);
+        let axis = select(ALONG_X, ALONG_Z, along_z);
         let step = select(i32(k % 3u) - 1, 0, wall);
         var cell = here + vec2<i32>(axis) * step;
         let grid = select(TURN_GRID, TURN_Z, along_z);
@@ -166,12 +170,12 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                 // 1 for each bit that is set.
                 let joined = sign(vec4<f32>(vec4<u32>(brink) & TURN_JOINS));
                 let join = joined.xy * (1.0 - 2.0 * joined.zw);
-                if all(join != vec2<f32>(0.0)) {
+                if all(join != NO_JOIN) {
                     // A quarter circle tangent to both walls. Trace inward
                     // from either face in the same local corner coordinates.
                     let radius = amount * (0.65 + ripple * select(0.21, 0.11, lava));
                     let q = -at * join + (radius - 0.5);
-                    if radius > 0.001 && all(q > vec2<f32>(0.0)) {
+                    if radius > 0.001 && all(q > NO_JOIN) {
                         let toward = -ray * join;
                         let b = dot(q, toward);
                         let d = b * b + radius * radius - dot(q, q);
@@ -186,7 +190,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                     let side = vec2<f32>(-ray.y, ray.x);
                     var lateral = dot(at, side);
                     let outer = -lateral * dot(join, side);
-                    let end = any(join != vec2<f32>(0.0));
+                    let end = any(join != NO_JOIN);
                     // A free jet narrows as it accelerates (area × speed
                     // is constant). Leave a ragged margin for entrained air.
                     let speed = sqrt(3.2 * 3.2 + 19.62 * result.plunge);

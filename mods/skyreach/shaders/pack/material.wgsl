@@ -7,8 +7,6 @@ fn world(position: vec3<f32>) -> vec3<f32> {
     return position + frame.camera_position;
 }
 
-const ALONG_X: vec2<f32> = vec2<f32>(1.0, 0.0);
-const ALONG_Z: vec2<f32> = vec2<f32>(0.0, 1.0);
 const DRY_MEADOW: vec3<f32> = vec3<f32>(0.28, -0.025, -0.19);
 const MIXED_EARTH: vec3<f32> = vec3<f32>(0.32, 0.27, 0.19);
 const HALF_CELL: vec3<f32> = vec3<f32>(0.5, 0.002, 0.5);
@@ -117,10 +115,10 @@ fn with_things(input: MaterialInput, polished: vec3<f32>, view: vec3<f32>, rough
 // The 72-cell map follows the camera in 8-block steps. Fade before the
 // nearest possible boundary and keep a level surface beyond it.
 fn fluid_slope(p: vec3<f32>, fluid: u32, distance: f32) -> vec2<f32> {
-    if distance >= 30.0 { return vec2<f32>(0.0); }
+    if distance >= 30.0 { return ORIGIN; }
     let origin = floor(p - HALF_CELL);
-    let f = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), p.xz - origin.xz - 0.5);
-    var grade = vec2<f32>(0.0);
+    let f = smoothstep(ORIGIN, vec2<f32>(1.0), p.xz - origin.xz - 0.5);
+    var grade = ORIGIN;
     for (var i = 0u; i < 4u; i++) {
         let next = vec2<u32>(i & 1u, i >> 1u);
         let sample = surface_data(origin + vec3<f32>(f32(next.x), 0.0, f32(next.y))) >> 20u;
@@ -166,6 +164,9 @@ struct Lava {
     normal: vec3<f32>,
 }
 
+const ORIGIN: vec2<f32> = vec2<f32>(0.0);
+const OUTSIDE: vec2<f32> = vec2<f32>(-1.0);
+const HALF_BLOCK: vec2<f32> = vec2<f32>(0.5);
 const EAST: vec3<f32> = vec3<f32>(1.0, 0.0, 0.0);
 const SOUTH: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
 
@@ -269,11 +270,11 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
 // A thin tongue on solid ground can recede along its exposed sides.
 // Use a rounded box so the two ends of a narrow flow also stay curved.
 fn lava_edge(q: vec2<f32>, shape: u32, radius: f32) -> f32 {
-    let plus = select(vec2<f32>(-1.0), q, (vec2<u32>(shape) & vec2<u32>(16u, 64u)) != vec2<u32>(0u));
-    let minus = select(vec2<f32>(-1.0), -q, (vec2<u32>(shape) & vec2<u32>(32u, 128u)) != vec2<u32>(0u));
+    let plus = select(OUTSIDE, q, (vec2<u32>(shape) & vec2<u32>(16u, 64u)) != vec2<u32>(0u));
+    let minus = select(OUTSIDE, -q, (vec2<u32>(shape) & vec2<u32>(32u, 128u)) != vec2<u32>(0u));
     let edge = max(plus, minus);
     let d = edge - (0.5 - radius);
-    return length(max(d, vec2<f32>(0.0))) + min(max(d.x, d.y), 0.0) - radius;
+    return length(max(d, ORIGIN)) + min(max(d.x, d.y), 0.0) - radius;
 }
 
 // Sample the whole staircase in one set of surface coordinates. The
@@ -359,8 +360,8 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
     let on_ground = (shape & 240u) != 0u && p.y < cell.y + 0.98;
     let source = vec2<f32>(f32((shape >> 8u) & 15u), f32((shape >> 12u) & 15u)) - 4.0;
     let joins = vec2<u32>(shape >> 16u);
-    let hi = select(vec2<f32>(0.0), vec2<f32>(0.5), (joins & vec2<u32>(1u, 4u)) != vec2<u32>(0u));
-    let lo = select(vec2<f32>(0.0), vec2<f32>(-0.5), (joins & vec2<u32>(2u, 8u)) != vec2<u32>(0u));
+    let hi = select(ORIGIN, HALF_BLOCK, (joins & vec2<u32>(1u, 4u)) != vec2<u32>(0u));
+    let lo = select(ORIGIN, -HALF_BLOCK, (joins & vec2<u32>(2u, 8u)) != vec2<u32>(0u));
     let delta = q - source;
     let radial = delta - clamp(delta, lo, hi);
     let radius = max(0.001, length(radial));
@@ -383,7 +384,7 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
             // Fade the inset where this cell meets the rest of the sheet.
             let free = vec2<bool>((shape & select(32u, 16u, q.x > 0.0)) != 0u,
                                   (shape & select(128u, 64u, q.y > 0.0)) != 0u);
-            let edge = select(abs(q), vec2<f32>(0.0), free);
+            let edge = select(abs(q), ORIGIN, free);
             rim += inset * fade_out(0.32, 0.50, max(edge.x, edge.y));
         }
         if rim > 0.0005 && near > 0.01 { discard; }
@@ -530,7 +531,7 @@ fn material(raw: MaterialInput) -> Surface {
     // Camera exposure changes as the player walks indoors. Snow belongs to the surface.
     let ice_sky = smoothstep(0.56, 0.95, input.light.y);
     let sheet = id == M_ICE && normal.y > 0.5;
-    var ice = Ice(albedo, alpha, 0.0, vec2<f32>(0.0));
+    var ice = Ice(albedo, alpha, 0.0, ORIGIN);
     if sheet {
         ice = ice_sheet(input, view, normal, ice_sky);
         albedo = ice.color;

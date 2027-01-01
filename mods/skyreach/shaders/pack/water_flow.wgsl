@@ -14,6 +14,15 @@ struct Runoff {
     cap: vec4<f32>,
 }
 
+// Constants, because each part of a vector written inside a function counts
+// towards the 24,000 expressions that a stage may hold.
+const WET_LIFT: vec3<f32> = vec3<f32>(0.0, 0.002, 0.0);
+const SPOUT_MIDDLE: vec3<f32> = vec3<f32>(0.5, 0.42, 0.5);
+const WASH_DRIFT: vec2<f32> = vec2<f32>(0.041, -0.027);
+const SWELL_WAY: vec2<f32> = vec2<f32>(1.38, 0.81);
+const RIM_FOLD: vec2<f32> = vec2<f32>(0.12, 0.07);
+const NEXT_PARCEL: vec2<f32> = vec2<f32>(3.7, 11.2);
+
 // Quadratic B-spline weights for the three block centres around this point.
 // At the next block the departing centre has zero weight and derivative.
 fn bed_weights(u: f32) -> vec3<f32> {
@@ -64,7 +73,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     if distance >= 30.0 { return flow; }
     let wall = abs(n.y) < 0.35;
     if wall && !experimental_water { return flow; }
-    let shift = select(vec3<f32>(0.0, 0.002, 0.0), n * 0.018, wall);
+    let shift = select(WET_LIFT, n * 0.018, wall);
     let first = floor(p - shift);
     var cell = first;
     var bed = surface_data(cell);
@@ -118,7 +127,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         // A free spout ends in a dome. Project the same half-cylinder
         // through the top and the walls so a grazing ray sees one rim.
         let open = water_faces(bed >> 12u);
-        let point = p - cell - vec3<f32>(0.5, 0.42, 0.5);
+        let point = p - cell - SPOUT_MIDDLE;
         let eye = normalize(frame.camera_position - p);
         let along = dot(eye.xz, point.xz) / max(0.00001, dot(eye.xz, eye.xz));
         let closest = point - vec3<f32>(0.0, min(0.0, point.y - along * eye.y), 0.0);
@@ -152,8 +161,8 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     }
     if amount > 8u {
         let depth = wet_depth(cell, uv);
-        let wash = noise_at(p.xz * 0.14 + vec2<f32>(0.041, -0.027) * frame.time).rg - 0.5;
-        let swell = sin(dot(p.xz, vec2<f32>(1.38, 0.81)) + 1.65 * frame.time + wash.x);
+        let wash = noise_at(p.xz * 0.14 + WASH_DRIFT * frame.time).rg - 0.5;
+        let swell = sin(dot(p.xz, SWELL_WAY) + 1.65 * frame.time + wash.x);
         let rim = depth + 0.29 * wash.x + 0.115 * wash.y + 0.085 * swell - 1.04;
         flow.edge = mix(1.0, smoothstep(0.0, 0.24, rim), near);
         flow.front = fade_out(0.02, 0.64, rim) * near;
@@ -168,7 +177,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
             let radius = max(0.21 + 0.81 * age, 2.86 * age - 0.87);
             let d = uv - 0.5 - vec2<f32>(source_delta(clock));
             let fold = noise_at(p.xz * 0.23 + frame.time * 0.055).rg - 0.5;
-            let rim = radius - length(d) + dot(fold, vec2<f32>(0.12, 0.07));
+            let rim = radius - length(d) + dot(fold, RIM_FOLD);
             let running = local * fade_out(2.07, 2.48, age);
             flow.edge = min(flow.edge, mix(1.0, smoothstep(0.0, 0.14, rim), running));
             flow.front = max(flow.front, running * fade_out(0.0, 0.46, rim));
@@ -235,6 +244,6 @@ fn drift_water(at: vec2<f32>, velocity: vec2<f32>, pixel: f32, bubbles: f32) -> 
     let detail = fade_out(0.014, 0.085, pixel);
     let foam = smoothstep(0.08, 0.58, bubbles) * fade_out(0.008, 0.035, pixel);
     let a = water_parcel(at - velocity * (age.x * 1.25), detail, foam);
-    let b = water_parcel(at - velocity * (age.y * 1.25) + vec2<f32>(3.7, 11.2), detail, foam);
+    let b = water_parcel(at - velocity * (age.y * 1.25) + NEXT_PARCEL, detail, foam);
     return mix(a, b, smoothstep(0.0, 0.5, abs(age.x)));
 }
