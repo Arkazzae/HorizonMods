@@ -31,7 +31,7 @@ def functions(file, *names):
 FIXTURE = """
 struct Frame {
     camera_position: vec3<f32>, time: f32, eye_in: u32, in_water: f32,
-    view: mat4x4<f32>, projection: mat4x4<f32>, frame_index: u32,
+    view: mat4x4<f32>, projection: mat4x4<f32>, frame_index: u32, resolution: vec2<f32>,
 }
 struct GridBlock { material: u32, fluid: u32, fluid_level: u32, filled: bool }
 var<private> frame: Frame;
@@ -182,6 +182,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let distance = 16.0 + f32(i % 151u) * 0.1;
     frame.time = f32(i % 257u) / (256.0 * 0.13);
+    frame.resolution = vec2<f32>(1280.0, 720.0);
+    frame.projection[1].y = 1.43;
     // View the connected half of the sheet at grazing angles. Both
     // sides have to stay sealed even at the narrowest part of the jet.
     let angle = f32(i % 97u + 1u) * 0.032;
@@ -590,6 +592,32 @@ def check_cascades():
     print(f"256 grazing rays with and without rock, farthest crossing {max(rays[::4]):.2f} blocks")
 
 
+def check_far_lava():
+    """Streams in a lava fall beyond the detailed range. They cross steps in the wall and end where they get too narrow."""
+    shader = with_constants("\n".join([functions("common", "hash33"),
+        functions("material", "lava_noise", "lava_ridge", "Lava", "lava_skin"), """
+        struct Frame { time: f32, resolution: vec2f, projection: mat4x4f }
+        var<private> frame: Frame;
+        fn lava_plate(q: vec2f) -> vec4f { return vec4f(0.5); }
+        @group(0) @binding(0) var<storage, read_write> red: array<vec4f>;
+        @compute @workgroup_size(1)
+        fn main(@builtin(global_invocation_id) id: vec3u) {
+            frame.resolution = vec2f(1280.0, 720.0);
+            frame.projection[1].y = 1.43;
+            let p = vec3f(f32(id.x % 32u) * 0.4, f32(id.x / 32u) * 1.1, 5.0);
+            let front = vec3f(0.0, 0.0, 1.0);
+            red[id.x] = vec4f(lava_skin(p, front, front, 90.0, 0.0, true).color.r,
+                lava_skin(p + vec3f(0.0, 0.0, 1.0), front, front, 90.0, 0.0, true).color.r,
+                lava_skin(p, front, front, 2500.0, 0.0, true).color.r, 0.0);
+        }"""]))
+    near, stepped, far, _ = zip(*compute_with_buffers({}, {0: (1024, 4, "f")}, shader, n=1024)[0].tolist())
+    assert max(near) > 2 * min(near), "a lava fall 90 blocks away is one flat colour"
+    assert max(abs(a - b) for a, b in zip(near, stepped)) < 0.001, "streams break at a step in the wall"
+    assert max(far) - min(far) < 0.001, "streams narrower than a pixel would flicker"
+    assert abs(sum(near) / len(near) - far[0]) < 0.06, "lava changes its brightness with distance"
+    print(f"Distant lava from {min(near):.2f} to {max(near):.2f}, {far[0]:.2f} beyond the reach of its streams")
+
+
 def sample_fluids(shader, n):
     # Exercise the actual repeating fracture map at the phase and cell seams.
     device = get_default_device()
@@ -622,6 +650,7 @@ def sample_fluids(shader, n):
 def main():
     check_currents()
     check_cascades()
+    check_far_lava()
     climate = (PACK / "climate.wgsl").read_text()
     turns = (PACK / "fall_field.wgsl").read_text()
     shader = with_constants("\n".join([

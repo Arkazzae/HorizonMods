@@ -1239,6 +1239,16 @@ horizon-ctl export start thread --size 1280x720 --fps 30 --frames 90
 python3 mods/skyreach/shaders/tools/check_jet.py /path/to/exports/thread
 ```
 
+### Lava from afar
+
+With **Experimental lava** on, look on seed 24 in the Nether from
+`64.5 63.1 130.5 285 0` and from `67.5 43.62 63.5 315 0`, FOV 70. Broad hot
+and cooling streams should stay visible on the far shore and in the tall
+falls, and fade into one orange only where they get narrower than a few
+pixels. They should run on across steps in a wall of lava, without
+vertical seams. Move towards a fall from 80 blocks: the fine pattern
+should grow out of the broad one between 68 and 25 blocks.
+
 ### Lava landing regression
 
 Also watch the smoke with the native mod installed. Follow a spark while

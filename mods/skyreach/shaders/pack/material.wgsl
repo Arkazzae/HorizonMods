@@ -166,7 +166,8 @@ const SOUTH: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
 
 // The colours of lava, from its molten core to the crust on it. They are constants because each part of a vector written
 // inside a function counts towards the 24,000 expressions that a stage may hold.
-const LAVA_FAR: vec3<f32> = vec3<f32>(0.53, 0.071, 0.006);
+const LAVA_FAR_DIM: vec3<f32> = vec3<f32>(0.25, 0.014, 0.001);
+const LAVA_FAR_HOT: vec3<f32> = vec3<f32>(0.81, 0.128, 0.011);
 const LAVA_DIM: vec3<f32> = vec3<f32>(0.56, 0.016, 0.001);
 const LAVA_CORE: vec3<f32> = vec3<f32>(1.65, 0.32, 0.008);
 const LAVA_SEAM: vec3<f32> = vec3<f32>(0.35, 0.29, 0.041);
@@ -186,11 +187,21 @@ fn lava_plate(q: vec2<f32>) -> vec4<f32> {
 }
 
 fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sky: f32, falling: bool) -> Lava {
+    let t = frame.time;
     let near = 1.0 - smoothstep(25.0, 68.0, distance);
-    let distant = LAVA_FAR;
+    var distant = BLACK;
+    if near < 1.0 {
+        // From afar only the broad streams of hot and cooling lava can be told apart. They fade into one colour where
+        // they get narrower than a few pixels. Count along the wall, or the streams would break at every step in it.
+        let down = 0.21 * (p.y + 0.48 * t);
+        let along = select(p.x, p.z, abs(normal.x) > abs(normal.z));
+        let q = select(p.xz * 0.37 + 0.02 * t, vec2<f32>(along + 0.19 * sin(3.1 * down + 0.8 * along), down) * 0.93, falling);
+        let bands = 0.64 * lava_noise(q) + 0.36 * lava_noise(q * 2.7);
+        let width = distance / (frame.resolution.y * frame.projection[1].y * max(0.08, abs(dot(view, normal))));
+        distant = mix(LAVA_FAR_DIM, LAVA_FAR_HOT, mix(smoothstep(0.26, 0.74, bands.x), 0.5, smoothstep(0.10, 0.55, width)));
+    }
     if near <= 0.0 { return Lava(distant, normal); }
 
-    let t = frame.time;
     let u = select(EAST, vec3<f32>(abs(normal.z), 0.0, abs(normal.x)), falling);
     let v = select(SOUTH, UP, falling);
     var at = select(p.xz, vec2<f32>(p.x + p.z, p.y), falling);
