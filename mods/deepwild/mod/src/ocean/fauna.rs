@@ -155,10 +155,18 @@ pub fn interact(h: &mut dyn ServerHost, event: &EntityInteractEvent<'_>) -> Opti
         _ => None,
     }
 }
-/// Belongs to `use_item_on_block`: lets a fish out of its bucket, into the place that was clicked.
-pub fn pour(h: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<InteractionResult> {
+fn in_bucket(h: &dyn Host, click: &BlockClick<'_>) -> Option<&'static str> {
     let id = click.stack?.item().id(h).to_string();
-    let kind = [shoal::BLIND, shoal::GLASS].into_iter().find(|kind| id.strip_suffix("_bucket") == Some(kind))?;
+    [shoal::BLIND, shoal::GLASS].into_iter().find(|kind| id.strip_suffix("_bucket") == Some(kind))
+}
+/// Belongs to `use_item_on_block`: lets a fish out of its bucket, into the place that was clicked. The player's own game has
+/// to know that the click is used up. It would use the empty bucket in the same click otherwise, and fill it with water.
+pub fn pour(side: HostSide<'_>, click: &BlockClick<'_>) -> Option<InteractionResult> {
+    let h = match side {
+        HostSide::Client(h) => return in_bucket(h, click).map(|_| InteractionResult::Success),
+        HostSide::Server(h) => h,
+    };
+    let kind = in_bucket(h, click)?;
     let who = h.player(click.player)?;
     let l = who.entity().level(h)?;
     let at: [i32; 3] = std::array::from_fn(|i| click.pos[i] + click.hit.face[i]);

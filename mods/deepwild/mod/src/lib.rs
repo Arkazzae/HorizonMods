@@ -416,7 +416,12 @@ impl Hooks for Deepwild {
             *e.cancellation_result = InteractionResult::SuccessServer;
             return Flow::Cancel;
         }
-        if let Some(result) = ocean::fauna::pour(h, e.click) {
+        Flow::Continue
+    }
+    fn use_item_on_block(&self, side: HostSide<'_>, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
+        if e.phase == UsePhase::ItemAfterBlock
+            && let Some(result) = ocean::fauna::pour(side, e.click)
+        {
             *e.cancellation_result = result;
             return Flow::Cancel;
         }
