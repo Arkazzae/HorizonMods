@@ -54,16 +54,18 @@ fn sun(direction: vec3<f32>, blur: f32) -> vec3<f32> {
     let shine = square(p, 5.0 / 90.0, blur) * 7.0 + square(p, 7.0 / 90.0, blur) * 0.5 + 0.22 * exp(-length(p) * 7.0);
     var color = climate[C_SUN_COLOR].rgb * shine;
 
-    let dust = climate[C_SHAFTS].w;
-    if dust > 0.0 {
+    let ice = climate[C_SHAFTS].w;
+    if ice > 0.0 {
         // Ice plates bend light by 22 degrees, red the least. Plates that fall flat gather it left and right of the sun
         // into sun dogs, and their faces mirror it into a pillar above and below.
         let angle = acos(min(plane.facing, 1.0));
-        let ring = vec3<f32>(bell(angle - 0.375, 0.016), bell(angle - 0.388, 0.018), bell(angle - 0.402, 0.022));
+        let ring = vec3<f32>(bell(angle - 0.381, 0.017), bell(angle - 0.388, 0.018), bell(angle - 0.395, 0.020));
         let dog = vec2<f32>((abs(p.x) - 0.404) * 34.0, p.y * 15.0);
-        let pillar = 0.5 * exp(-abs(p.x) * 46.0) * exp(-abs(p.y) * 4.5);
+        // Only a low sun does that.
+        let low = smoothstep(0.45, 0.10, climate[C_SUN].y);
+        let pillar = 0.4 * low * exp(-abs(p.x) * 46.0) * exp(-abs(p.y) * 4.5);
         let circle = 0.12 * exp(-abs(p.y) * 70.0) * exp(-abs(p.x) * 1.6);
-        color += climate[C_SUN_COLOR].rgb * dust * (ring * 0.3 + vec3<f32>(1.0, 0.8, 0.6) * exp(-dot(dog, dog)) * 1.3 + pillar + circle);
+        color += climate[C_SUN_COLOR].rgb * ice * (ring * mix(0.17, 0.27, low) + vec3<f32>(1.0, 0.8, 0.6) * exp(-dot(dog, dog)) * 1.3 + pillar + circle);
     }
     return color * disc;
 }
@@ -76,8 +78,7 @@ fn moon(direction: vec3<f32>, blur: f32) -> vec3<f32> {
     // The seas blur into each other before the edge does.
     let face = mix(0.75 + 0.35 * hash21(floor(floor(p * 110.0) / 2.0) + 57.0), 0.925, saturate(blur * 40.0));
     var color = square(p, 4.0 / 110.0, blur) * vec3<f32>(0.95, 1.0, 1.12) * face * 1.3 + vec3<f32>(0.5, 0.62, 0.9) * 0.1 * exp(-length(p) * 9.0);
-    let dust = climate[C_SHAFTS].w;
-    color += vec3<f32>(0.5, 0.6, 0.85) * 0.16 * dust * bell(acos(min(plane.facing, 1.0)) - 0.388, 0.02);
+    color += vec3<f32>(0.5, 0.6, 0.85) * 0.16 * climate[C_SHAFTS].w * bell(acos(min(plane.facing, 1.0)) - 0.388, 0.02);
     return color * disc;
 }
 

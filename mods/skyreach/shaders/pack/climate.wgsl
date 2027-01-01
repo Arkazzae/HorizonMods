@@ -80,6 +80,9 @@ fn cloud_history() {
 const SWAMP: u32 = 20u;
 const MANGROVES: u32 = 21u;
 
+// The share of days on which ice crystals float in the air of cold biomes.
+const FROSTY_DAYS: f32 = 0.6;
+
 override cloud_quality: u32 = 2u;
 override cloud_lighting: f32 = 1.0;
 
@@ -138,7 +141,11 @@ fn compute(input: ComputeInput) {
     atomicStore(&showers[0], 0u);
     nearest_nest();
     nearest_fulgurite();
-    let h = heavens();
+    var h = heavens();
+    // Flat crystals of ice, too small to see, put a halo around the sun and the moon (sky.wgsl). Clouds take it away.
+    let frosty = biome_atmosphere && frame.dimension == 0 && frame.precipitation == 2u
+        && hash21(vec2<f32>(f32(frame.day_count % 4096u), 11.0)) < FROSTY_DAYS;
+    h.dust = mix(climate[C_SHAFTS].z, select(0.0, (1.0 - h.clouds) * (1.0 - h.clouds), frosty), ease(6.0));
     var p = palette(h);
     climate[C_SHAFT_DAY] = shaft_sun(h);
 
@@ -343,9 +350,9 @@ fn compute(input: ComputeInput) {
     climate[C_GRID] = vec4<f32>(corner, beyond);
 
     climate[C_FOG] = fog;
-    // Clear air above the terrain and airborne snow or dust have
+    // Clear air above the terrain and airborne snow have
     // different scattering densities. Preserve the weather front.
-    let clear_day = sunlit * (1.0 - max(h.dust, max(h.snow, h.storm)));
+    let clear_day = sunlit * (1.0 - max(h.snow, h.storm));
     let clear_air = exterior * clear_day;
     let apart = 1.0 - place.air.w;
     climate[C_GRID_BEFORE] = vec4<f32>(before, select(0.0, clear_day * apart, land));
@@ -373,11 +380,11 @@ fn compute(input: ComputeInput) {
     climate[C_SUN_COLOR] = select(vec4<f32>(0.0), vec4<f32>(p.sun_color, h.daylight), sky);
     // Ground mist must not add warm air colour to a submerged view.
     climate[C_LOW] = vec4<f32>(low.rgb, low.w * (1.0 - wet) * (1.0 - indoors));
-    let glow_strength = mix(0.15 - 0.052 * sunlit - 0.028 * golden, 0.24, max(h.dust * 0.6, h.blizzard));
+    let glow_strength = mix(0.15 - 0.052 * sunlit - 0.028 * golden, 0.24, h.blizzard);
     climate[C_LOW_SHAPE] = vec4<f32>(ground, low_height, 0.50, mix(0.16, glow_strength, open));
     climate[C_WATER] = mix(vec4<f32>(0.03, 0.06, 0.068, 0.16), vec4<f32>(0.010, 0.056, 0.080, 0.10) * vec4<f32>(vec3<f32>(0.3 + 0.7 * h.daylight), 1.0), open);
     climate[C_WATER_TINT] = vec4<f32>(mix(vec3<f32>(0.62, 0.84, 0.88), vec3<f32>(0.58, 0.87, 0.90), open), peat);
-    climate[C_SHAFTS] = vec4<f32>(select(0.0, open * clear_day, land), 0.0, 0.0, h.dust * open);
+    climate[C_SHAFTS] = vec4<f32>(select(0.0, open * clear_day, land), 0.0, h.dust, h.dust * open);
     climate[C_CEILING] = vec4<f32>(vec3<f32>(0.0), wet);
     climate[C_WEATHER] = vec4<f32>(h.snow, h.blizzard, h.gust, 0.0);
     let wall_from = select(vec2<f32>(-1.0, 0.0), normalize(h.wall_from + vec2<f32>(1e-5, 0.0)), dot(h.wall_from, h.wall_from) > 0.1);
@@ -400,7 +407,7 @@ fn compute(input: ComputeInput) {
     // The mod is a few frames late in a new world. Don't let the sky of the calendar melt into the dry one before the eyes.
     let late = was.z < 3.0 && mapped != (climate[C_CLOUD_FROM].w > 0.5);
     climate[C_FAIR] = vec4<f32>(usual, max(rained, 0.0), min(was.z + max(frame.delta_time, 0.001), 60.0), select(0.0, 1.0, late));
-    let fair = select(usual * (1.0 - 0.5 * h.dust), DRY_COVER, mapped);
+    let fair = select(usual, DRY_COVER, mapped);
     let cover = mix(fair * cloud_amount, 1.36, smoothstep(0.0, 0.8, h.clouds));
     if mapped {
         let first = u32(frame.mods[0].x) - 1u;

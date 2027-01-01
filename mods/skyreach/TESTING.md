@@ -274,7 +274,12 @@ Give the terrain time to load first.
    the bed of the river from under water. They should match the picture
    with the option off. Show the HUD and hold an item in front of hot air.
    Neither may bend.
-6. Turn the option off and compare with a build without it from the same
+6. In the snowy plains at `-23.5 100 80.5 90 -8` go through several days in
+   clear weather at times 9500, 12300 and 17000 (look east for the moon).
+   On about six days in ten a thin ring with a faint red inner edge stands
+   around the sun or the moon. It fades within seconds when clouds
+   close in, and in a warm biome.
+7. Turn the option off and compare with a build without it from the same
    poses. Set **Cloud cover** to 0, turn off **Wind in plants and water**
    and freeze the ticks, or clouds and their shade differ every time. The
    two builds should differ no more than two pictures of the same one.
