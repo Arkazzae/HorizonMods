@@ -64,7 +64,7 @@ fn pool_light(position: vec3<f32>, normal: vec3<f32>, level: f32, screen: vec2<f
         let far = length(way);
         let turned = dot(normal, -way) / far;
         // The blocks around the camera are known 32 blocks far. Fade before a pool drops out.
-        let known = 1.0 - smoothstep(22.0, 31.0, max(abs(water.x), max(abs(water.y), abs(water.z))));
+        let known = fade_out(22.0, 31.0, max(abs(water.x), max(abs(water.y), abs(water.z))));
         // Still water would throw the light straight up. Ripples spread it over the walls.
         let up = way.y / far;
         var strength = known * saturate(0.15 + 0.85 * turned) * mix(0.25, 1.0, smoothstep(0.05, 0.75, up))

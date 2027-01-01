@@ -303,6 +303,12 @@ fn lamp_falloff(level: f32, dim_lamps: f32) -> f32 {
     return pow(mix(0.845, 0.93, dim_lamps), steps) * smoothstep(0.0, 2.5, 15.0 - steps);
 }
 
+// 1 up to `start`, then smoothly down to 0 at `end`. Written out, each of these would count as three of the 24,000 expressions
+// that the material may hold, and a call counts as one.
+fn fade_out(start: f32, end: f32, x: f32) -> f32 {
+    return 1.0 - smoothstep(start, end, x);
+}
+
 fn fog_amount(distance: f32, density: f32) -> f32 {
     return 1.0 - exp(-pow(max(distance * density * fog_scale, 0.0), 1.6));
 }

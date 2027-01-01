@@ -16,7 +16,7 @@ fn terrain_grid(position: vec3<f32>, head: u32, cells: f32) -> vec3<f32> {
 // Both grids fade out before they end.
 fn grid_weight(at: vec2<f32>) -> f32 {
     let away = abs(at - 256.0);
-    return 1.0 - smoothstep(188.0, 248.0, max(away.x, away.y));
+    return fade_out(188.0, 248.0, max(away.x, away.y));
 }
 
 // Keep clear daylight mist on the ground even in flight. A missing

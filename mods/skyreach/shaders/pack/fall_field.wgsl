@@ -154,7 +154,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                 let upper = select(top, floor(top) - f32(hi), hi > 0u);
                 let bottom = smoothstep(0.32 * slope, roll + 0.95 * slope, p.y - lower);
                 let free = min(bottom, smoothstep(0.0, select(1.3, 3.65, sheet), upper - p.y));
-                let amount = free * (1.0 - smoothstep(22.0, 35.0, distance));
+                let amount = free * fade_out(22.0, 35.0, distance);
                 let phase = select(falling_phase(p.y, result.plunge), p.y + frame.time * 0.48, lava);
                 let ripple = sin(phase * 2.4 + sin(phase * 1.3 + center.x + center.y));
                 let join = vec2<f32>(select(0.0, 1.0, (lip & TURN_JOIN_X) != 0u),
@@ -213,7 +213,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
                         width = core + 0.038 * ripple + 0.017 * sin(phase * 5.37) + 0.23 * spread;
                         let upper_joint = smoothstep(0.0, 1.3, upper - p.y);
                         rounding = min(upper_joint, 1.0 - exp(-h / (0.038 + 0.12 * slope * chord)))
-                            * (1.0 - smoothstep(22.0, 35.0, distance));
+                            * fade_out(22.0, 35.0, distance);
                         result.jet = rounding;
                     }
                     // Start at the true projected half-width. A fixed
@@ -238,11 +238,11 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
         var reach = select(select(1.86, 0.87 + 0.11 * surge, landing), 1.12, vertical);
         if !lava && vertical { reach = select(2.28 + 0.24 * surge, 1.35 + 0.42 * surge, landing); }
         let radius = max(0.25, reach * smoothstep(0.0, 1.4, height));
-        let arc = 1.0 - smoothstep(0.12, radius, r);
+        let arc = fade_out(0.12, radius, r);
         var blend = arc;
         if lava && !landing && !vertical {
             // Keep the flowing skin over the whole tread before cooling.
-            blend = 1.0 - smoothstep(1.18, 1.98, r);
+            blend = fade_out(1.18, 1.98, r);
             blend *= smoothstep(0.45, 1.4, height);
         }
         // A short riser can be in reach of both ends. Fade the two
@@ -287,7 +287,7 @@ fn liquid_turn(p: vec3<f32>, n: vec3<f32>, distance: f32, lava: bool) -> Turn {
         // bend toward a side of the screen must not split the tread.
         let clip = frame.projection * frame.view * vec4<f32>(joint - frame.camera_position, 1.0);
         let border = abs(clip.y) / max(clip.w, 1e-4);
-        result.share *= (1.0 - smoothstep(0.89, 0.985, border)) * (1.0 - smoothstep(22.0, 36.0, distance));
+        result.share *= fade_out(0.89, 0.985, border) * fade_out(22.0, 36.0, distance);
     }
     return result;
 }

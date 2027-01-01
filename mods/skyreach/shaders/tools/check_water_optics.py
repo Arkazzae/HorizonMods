@@ -147,7 +147,7 @@ def check_stream_optics():
     water = (PACK / "water.wgsl").read_text()
     shader = "\n".join([
         *(line for line in water.splitlines() if line.startswith(("const WATER_INDEX", "const UP"))),
-        functions("water", "StreamOptics", "water_fresnel", "stream_optics"),
+        functions("common", "fade_out"), functions("water", "StreamOptics", "water_fresnel", "stream_optics"),
         """
         struct Frame { eye_in: u32 }
         var<private> frame: Frame;
@@ -235,7 +235,7 @@ def check_peat():
     }
     linear = [((c / 255 + 0.055) / 1.055) ** 2.4 for h in tints.values() for c in bytes.fromhex(h)]
     rows = ", ".join(f"vec3f({linear[i]:.5f}, {linear[i + 1]:.5f}, {linear[i + 2]:.5f})" for i in range(0, len(linear), 3))
-    shader = functions("water", "peat_in") + f"""
+    shader = functions("common", "fade_out") + functions("water", "peat_in") + f"""
         @group(0) @binding(0) var<storage, read_write> peat: array<f32>;
         @compute @workgroup_size(1)
         fn main(@builtin(global_invocation_id) id: vec3u) {{
@@ -256,7 +256,7 @@ def main():
     water = (PACK / "water.wgsl").read_text()
     shader = with_constants("\n".join([
         next(line for line in water.splitlines() if line.startswith("struct Behind ")),
-        functions("reflect", "screen_uv"), functions("water", "refracted_bed", "water_fresnel"),
+        functions("common", "fade_out"), functions("reflect", "screen_uv"), functions("water", "refracted_bed", "water_fresnel"),
         (PACK / "waves.wgsl").read_text().split("struct Swell")[0], (PACK / "wave_bands.wgsl").read_text(),
         functions("ripples", "band_slope", "caustics"), FIXTURE,
     ]))

@@ -594,7 +594,7 @@ def check_cascades():
 
 def check_far_lava():
     """Streams in a lava fall beyond the detailed range. They cross steps in the wall and end where they get too narrow."""
-    shader = with_constants("\n".join([functions("common", "hash33"),
+    shader = with_constants("\n".join([functions("common", "hash33", "fade_out"),
         functions("material", "lava_noise", "lava_ridge", "Lava", "lava_skin"), """
         struct Frame { time: f32, resolution: vec2f, projection: mat4x4f }
         var<private> frame: Frame;
@@ -655,7 +655,7 @@ def main():
     turns = (PACK / "fall_field.wgsl").read_text()
     shader = with_constants("\n".join([
         FIXTURE, (PACK / "fall_grid.wgsl").read_text(),
-        functions("common", "hash33"), functions("vertex", "fluid_corner"),
+        functions("common", "hash33", "fade_out"), functions("vertex", "fluid_corner"),
         functions("lamps_collect", "liquid_height", "stepped", "liquid_grade", "lava_surface",
                   "stream_reach", "water_bed"),
         functions("surface_grid", "Rapid", "rapid_at"), functions("post/rapids", "jump_offset", "crest_offset"),

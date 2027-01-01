@@ -20,7 +20,7 @@ fn sand_moisture(p: vec3<f32>, bank: bool, width: f32) -> f32 {
         mask &= mask - 1u;
     }
     let rise = select(0.0, fract(p.y), bank);
-    return 1.0 - smoothstep(0.08, width, sqrt(nearest) + rise);
+    return fade_out(0.08, width, sqrt(nearest) + rise);
 }
 
 // XYZ perturb the normal, W modulates the original sand or red sand.
@@ -28,15 +28,15 @@ fn sand_moisture(p: vec3<f32>, bank: bool, width: f32) -> f32 {
 fn sand_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distance: f32, bank: bool) -> vec4<f32> {
     let p = world(input.position);
     let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y) * max(dot(view, normal), 0.08));
-    let near = 1.0 - smoothstep(23.0, 31.0, distance);
+    let near = fade_out(23.0, 31.0, distance);
     let wind = snow_noise(p.xz / 35.0);
     let rain = climate[C_DAMP].z * smoothstep(14.0 / 15.0, 1.0, input.light.y);
     let shore = sand_moisture(p, bank, 0.55 + 0.37 * wind.r) * near;
-    let wet = max(shore, rain * 0.70 * (1.0 - smoothstep(28.0, 40.0, distance)));
+    let wet = max(shore, rain * 0.70 * fade_out(28.0, 40.0, distance));
     if !LOOSE_SAND { return vec4<f32>(0.0, 0.0, 0.0, 1.0 - 0.45 * wet); }
     let dry = 1.0 - 0.83 * wet;
-    let fine = 1.0 - smoothstep(0.003, 0.014, pixel);
-    let ripple = (1.0 - smoothstep(0.035, 0.11, pixel)) * (1.0 - smoothstep(18.0, 40.0, distance));
+    let fine = fade_out(0.003, 0.014, pixel);
+    let ripple = fade_out(0.035, 0.11, pixel) * fade_out(18.0, 40.0, distance);
     let grain = (snow_noise(p.xz * 0.43).rgb - 0.5) * fine;
     let across = vec2<f32>(0.36, 0.933);
     let phase = dot(p.xz, across) * 25.0 + wind.g * 6.0 + sin(p.x * 2.7 + p.z);

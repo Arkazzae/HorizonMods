@@ -46,11 +46,11 @@ fn landscape(input: MaterialInput, id: u32, distance: f32, albedo: vec3<f32>) ->
     let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y));
     // The local grain fills in as a block starts to span several pixels.
     // It dies away before the coarser stands of trees and soil patches.
-    let fine = (detail.x + 0.55 * detail.y) * (1.0 - smoothstep(0.68, 2.1, pixel));
+    let fine = (detail.x + 0.55 * detail.y) * fade_out(0.68, 2.1, pixel);
     var grain = 0.0;
     if pixel < 0.46 {
         let small = snow_noise(patch_at / 54.0).rb - 0.5;
-        grain = (small.x + 0.45 * small.y) * (1.0 - smoothstep(0.12, 0.46, pixel));
+        grain = (small.x + 0.45 * small.y) * fade_out(0.12, 0.46, pixel);
     }
     let variation = 0.27 * region.x + 0.19 * region.y + 0.35 * fine + 0.22 * grain;
     var paint = vec3<f32>(1.0 + 0.55 * variation);
@@ -129,7 +129,7 @@ fn fluid_slope(p: vec3<f32>, fluid: u32, distance: f32) -> vec2<f32> {
         let delta = vec2<f32>(f32(sample & 31u), f32((sample >> 5u) & 31u)) - 9.0;
         grade += delta * (weight.x * weight.y);
     }
-    return grade * ((1.0 - smoothstep(23.0, 30.0, distance)) / 18.0);
+    return grade * (fade_out(23.0, 30.0, distance) / 18.0);
 }
 
 // Lava folds over itself much more slowly than water. Keep two independent fields for the
@@ -193,7 +193,7 @@ fn lava_plate(q: vec2<f32>) -> vec4<f32> {
 
 fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sky: f32, falling: bool) -> Lava {
     let t = frame.time;
-    let near = 1.0 - smoothstep(25.0, 68.0, distance);
+    let near = fade_out(25.0, 68.0, distance);
     var distant = BLACK;
     if near < 1.0 {
         // From afar only the broad streams of hot and cooling lava can be told apart. They fade into one colour where
@@ -241,7 +241,7 @@ fn lava_skin(p: vec3<f32>, normal: vec3<f32>, view: vec3<f32>, distance: f32, sk
     }
     let fine = lava_noise(at * 4.0 + skin * 1.25);
     let grit = lava_noise(at * 10.0 + fine * 1.28);
-    let detail = 1.0 - smoothstep(10.0, 42.0, distance);
+    let detail = fade_out(10.0, 42.0, distance);
     let rock = mix(0.5, plate.w, detail);
     let seam = mix(0.14, plate.z, 0.38 + 0.62 * detail) * select(1.0, 0.48, falling);
     let heat = 0.47 * skin.x + 0.22 * skin.y + 0.21 * fine.x + 0.10 * grit.y + 0.85 * height;
@@ -307,9 +307,9 @@ fn cascade(p: vec3<f32>, n: vec3<f32>, fluid: u32, distance: f32, view: vec3<f32
     // distance along a tread also applies to the face at its tip.
     let stride = vec3<f32>(down.x, -1.0, down.y);
     let along = dot(p.xz - cell.xz - 0.5, down);
-    var amount = 1.0 - smoothstep(23.0, 30.0, distance);
+    var amount = fade_out(23.0, 30.0, distance);
     if (surface_data(cell - stride) & mask) != tag { amount *= smoothstep(-0.5, 0.48, along); }
-    if (surface_data(cell + stride) & mask) != tag { amount *= 1.0 - smoothstep(-0.5, 0.50, along); }
+    if (surface_data(cell + stride) & mask) != tag { amount *= fade_out(-0.5, 0.50, along); }
     return vec3<f32>(amount, dot(hit.xz, axis.yx),
                      (hit.y - dot(hit.xz, down)) * 0.707107);
 }
@@ -354,7 +354,7 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
     let shape = contact.shape;
     let cell = contact.cell;
     let q = p.xz - cell.xz - 0.5;
-    let near = 1.0 - smoothstep(18.0, 29.0, distance);
+    let near = fade_out(18.0, 29.0, distance);
     var result = surface;
     let on_ground = (shape & 240u) != 0u && p.y < cell.y + 0.98;
     let source = vec2<f32>(f32((shape >> 8u) & 15u), f32((shape >> 12u) & 15u)) - 4.0;
@@ -384,7 +384,7 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
             let free = vec2<bool>((shape & select(32u, 16u, q.x > 0.0)) != 0u,
                                   (shape & select(128u, 64u, q.y > 0.0)) != 0u);
             let edge = select(abs(q), vec2<f32>(0.0), free);
-            rim += inset * (1.0 - smoothstep(0.32, 0.50, max(edge.x, edge.y)));
+            rim += inset * fade_out(0.32, 0.50, max(edge.x, edge.y));
         }
         if rim > 0.0005 && near > 0.01 { discard; }
         let crust = smoothstep(-0.15, 0.0, rim) * near;
@@ -392,16 +392,16 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
     }
     if shape < 256u { return result; }
     let lift = max(0.0, p.y - cell.y - 0.93);
-    let landing = near * (1.0 - smoothstep(0.15, 1.04, lift));
+    let landing = near * fade_out(0.15, 1.04, lift);
     // Keep the red underglow continuous over the last cell boundary.
     if all(joins == vec2<u32>(0u)) {
-        result.color += LAVA_LANDING * landing * (1.0 - smoothstep(2.40, 2.76, radius));
+        result.color += LAVA_LANDING * landing * fade_out(2.40, 2.76, radius);
     }
     let run = max(0.0, radius - 0.50);
     let t = frame.time;
     let eddy = lava_noise(p.xz * 0.91 - outflow * 0.25 + vec2<f32>(t * 0.057, -t * 0.067));
     let reach = 1.45 + eddy.x * 1.12;
-    let hot = (1.0 - smoothstep(0.68, reach, run)) * landing;
+    let hot = fade_out(0.68, reach, run) * landing;
     if hot <= 0.0 { return result; }
     // Carry the falling folds out over the pool. Compress them as they
     // cool so each successive ridge travels a little less far.
@@ -409,12 +409,12 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
     let foot = p.xz - outflow * run * (1.0 - 0.40 * smoothstep(0.0, 1.6, run));
     let phase = 7.8 * (travel - t * 0.48) + eddy.y * 3.4;
     let swell = sin(phase) * smoothstep(0.02, 0.58, run);
-    let incline = 1.0 - smoothstep(0.0, 0.70, run) + swell * 0.44 + 2.0 * lift;
+    let incline = fade_out(0.0, 0.70, run) + swell * 0.44 + 2.0 * lift;
     let bent = normalize(vec3<f32>(outflow.x * incline, 1.0, outflow.y * incline));
     let at = vec3<f32>(foot.x, p.y - travel + 0.095 * swell, foot.y);
     let ribbon = lava_skin(at, bent, view, distance, sky, true);
     let skin = ribbon.color * (1.0 + 0.24 * swell)
-        + LAVA_SPILL * (1.0 - smoothstep(0.64, 1.68, run));
+        + LAVA_SPILL * fade_out(0.64, 1.68, run);
     result.color = mix(result.color, skin, hot);
     result.normal = normalize(mix(result.normal, ribbon.normal, hot));
     return result;
@@ -513,7 +513,7 @@ fn material(raw: MaterialInput) -> Surface {
         // Foliage kept its strongest greens at midnight. Let the dye lose
         // colour in moonlight, but retain it where a lamp illuminates it.
         let day = climate[C_SUN_COLOR].w;
-        let moonlit = (1.0 - day) * climate[C_TOP].w * (1.0 - smoothstep(0.10, 0.70, input.light.x));
+        let moonlit = (1.0 - day) * climate[C_TOP].w * fade_out(0.10, 0.70, input.light.x);
         albedo = daylight_foliage(albedo, input.light.y * (day + 2.85 * moonlit) + 1.05 * climate[C_JUNGLE].z);
     }
 

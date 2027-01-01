@@ -62,7 +62,7 @@ fn no_source() -> Source { return Source(WHITE, 0.0, 0.0, 0.0, 0.0, 0.0); }
 fn reaches(level: f32, way: vec3<f32>, lamp: f32) -> f32 {
     let steps = dot(abs(way), vec3<f32>(1.0));
     let expected = max(0.0, lamp - max(steps - 0.5, 0.0) / 15.0);
-    return 1.0 - smoothstep(0.09, 0.22, abs(expected - level));
+    return fade_out(0.09, 0.22, abs(expected - level));
 }
 
 // The first plane stores visible light. The second stores the sum of its
@@ -91,7 +91,7 @@ fn local_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
     // The grid jumps eight blocks at a time. Fade inside the region
     // shared by both grids, leaving half a cell for interpolation.
     let extent = abs(offset);
-    let fade = 1.0 - smoothstep(10.5, 15.5, max(extent.x, max(extent.y, extent.z)));
+    let fade = fade_out(10.5, 15.5, max(extent.x, max(extent.y, extent.z)));
     return vec4<f32>(at, fade);
 }
 
@@ -139,7 +139,7 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
     if !blocked { return vec4<f32>(visual, level); }
     let through = mix(WHITE, sample.rgb / sample.a, probe.w);
     // Interpolated vertex levels can straddle the edge of a light pool.
-    let overlap = 1.0 - smoothstep(0.0, 1.0, level * 15.0 - radial);
+    let overlap = fade_out(0.0, 1.0, level * 15.0 - radial);
     var visible = 0.84 * sqrt(local_sample(probe.xyz, 0.0).a);
     // Redstone torches have separate visibility bits. Reconstruct their
     // block level along the grid axes for the distance check in source_of.
@@ -162,7 +162,7 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
 fn lamp_probe(position: vec3<f32>, normal: vec3<f32>) -> vec4<f32> {
     let offset = position + normal * 0.5;
     let extent = abs(offset);
-    let share = 1.0 - smoothstep(30.0, 39.5, max(extent.x, max(extent.y, extent.z)));
+    let share = fade_out(30.0, 39.5, max(extent.x, max(extent.y, extent.z)));
     return vec4<f32>(offset + (frame.camera_position - local_corner()) + 23.5, share);
 }
 
@@ -208,7 +208,7 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, base: Source) -> 
     let light = direct_sample(probe.xyz, LIGHT_ROW);
     let total = light.a + dir.w;
     // Leave stronger untracked light (e.g. lava) alone.
-    let explained = 1.0 - smoothstep(0.12, 0.35, base.level - sqrt(total));
+    let explained = fade_out(0.12, 0.35, base.level - sqrt(total));
     let tracked = smoothstep(0.0, 0.04, total) * explained;
     let take = probe.w * tracked;
     // A wall of emitters behind a partition must not dilute one visible
@@ -430,7 +430,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
     // What a hidden lamp sends round the corner fades out as another one comes into view. Dropping it at the first glimpse
     // of a weak lamp draws the edge of that lamp's light on a pale wall, darker inside than outside.
     let bright = max(rays.direct.r, max(rays.direct.g, rays.direct.b));
-    let faint = 1.0 - smoothstep(0.0, 0.15, bright);
+    let faint = fade_out(0.0, 0.15, bright);
     if traced < 1.0 || rays.missed > 0.0 || faint > 0.0 {
         // A face turned to the lamp gets more of its light than one it only brushes.
         let source = source_of(position, normal, level, soft);
@@ -440,7 +440,7 @@ fn lamps_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, block_level
         // The floor beside a torch still receives the diffuse bounce when
         // the block underneath it hides the flame.
         let local = lamp_hue(source.color, 1.0) * lamp_pool(source.level);
-        let fill = smoothstep(0.10, 0.34, source.level) * (1.0 - smoothstep(0.45, 0.75, source.level));
+        let fill = smoothstep(0.10, 0.34, source.level) * fade_out(0.45, 0.75, source.level);
         indirect = mix(indirect, local * (1.0 + 0.75 * fill), source.share * faint);
         shadow = source.shadow * (1.0 - traced);
         known = source.known * faint;
@@ -617,8 +617,8 @@ fn cloud_light(position: vec3<f32>, level: f32) -> CloudLight {
     // The map wraps around the camera. Fade its outer rim before reaching
     // the opposite side, and let peaks rise out of the low cloud layer.
     let far = max(abs(position.x), abs(position.z)) / FAR_SHADOW_SPAN;
-    let nearby = 1.0 - smoothstep(0.39, 0.48, far);
-    let under = 1.0 - smoothstep(0.0, max(2.0 * field.w, 1.0), over);
+    let nearby = fade_out(0.39, 0.48, far);
+    let under = fade_out(0.0, max(2.0 * field.w, 1.0), over);
     let tint = mix(WHITE, field.rgb, strength * nearby * under);
     return CloudLight(sun, sky * tint);
 }
@@ -653,7 +653,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
             // Thin litter lies just above the grass. Let both receive
             // the same shade, fading back to vertex AO on raised faces.
             let lift = abs(dot(cell.xyz - round(cell.xyz), face));
-            let contact = 1.0 - smoothstep(0.02, 0.15, lift);
+            let contact = fade_out(0.02, 0.15, lift);
             occlusion = mix(vertex_ao, mix(0.16, 1.0, absorption.a), cell.w * contact);
         }
     }

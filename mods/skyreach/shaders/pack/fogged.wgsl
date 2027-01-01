@@ -87,7 +87,7 @@ fn fogged_lamp(lit: vec3<f32>, own: vec3<f32>, position: vec3<f32>) -> vec3<f32>
     }
     // The full horizon radiance belongs at the far clip. Short paths
     // scatter less sky light, especially looking down over the canopy.
-    let clear = climate[C_HORIZON].w * (1.0 - smoothstep(0.05, 0.85, amount));
+    let clear = climate[C_HORIZON].w * fade_out(0.05, 0.85, amount);
     let scatter = mix(WHITE, SCATTERED, clear);
     color = mix(color, horizon * scatter, amount);
     if snow.depth > 0.0 {

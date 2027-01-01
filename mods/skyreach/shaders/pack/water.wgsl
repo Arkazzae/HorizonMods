@@ -179,7 +179,7 @@ fn impact_waves(w: Waves, outward: vec2<f32>, strength: f32, position: vec2<f32>
     var result = w;
     let time = frame.time;
     let r = length(outward);
-    let amplitude = strength * wave_height * (1.0 - smoothstep(2.7, 6.0, r)) / (1.0 + r * 0.39);
+    let amplitude = strength * wave_height * fade_out(2.7, 6.0, r) / (1.0 + r * 0.39);
     let drift = dot(position, CROSS_A);
     let crosswave = 0.68 * sin(drift + time * 1.4)
         + 0.46 * sin(dot(position, CROSS_B) - 1.9 * time);
@@ -204,13 +204,13 @@ fn lime_in(input: MaterialInput) -> f32 {
 // next to no red: hot springs have more red, warm oceans more blue.
 fn garden_in(input: MaterialInput) -> f32 {
     let tint = input.shaded_tint.rgb / max(input.shaded_tint.g, 1e-3);
-    return (1.0 - smoothstep(0.09, 0.15, tint.r)) * smoothstep(0.62, 0.80, tint.b) * (1.0 - smoothstep(1.02, 1.18, tint.b));
+    return fade_out(0.09, 0.15, tint.r) * smoothstep(0.62, 0.80, tint.b) * fade_out(1.02, 1.18, tint.b);
 }
 
 // How much peat the water carries. Only swamps tint water with so little blue: there it is brown-green and you see no
 // further than a few blocks into it.
 fn peat_in(tint: vec3<f32>) -> f32 {
-    return smoothstep(0.18, 0.24, tint.r / tint.g) * (1.0 - smoothstep(0.85, 1.15, tint.b / tint.g));
+    return smoothstep(0.18, 0.24, tint.r / tint.g) * fade_out(0.85, 1.15, tint.b / tint.g);
 }
 
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
@@ -268,7 +268,7 @@ fn stream_optics(depth: f32, facing: f32, streak: f32, top: bool) -> StreamOptic
     if water_foam && top {
         // Project the gap onto the face so the narrow contact
         // foam stays attached to the bed at oblique angles.
-        foam = streak * (1.0 - smoothstep(0.02, 0.10 + 0.24 * streak, depth * facing));
+        foam = streak * fade_out(0.02, 0.10 + 0.24 * streak, depth * facing);
     }
     return StreamOptics(sheen, foam, mix(mix(opacity, 1.0, sheen), 0.82, foam));
 }
@@ -326,9 +326,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
     }
     let fall = column;
     let turn = bent;
-    let tracked = 1.0 - smoothstep(28.0, 36.0, distance);
+    let tracked = fade_out(28.0, 36.0, distance);
     let plunge = turn.plunge;
-    let measured = 1.0 - smoothstep(48.0, 58.0, distance);
+    let measured = fade_out(48.0, 58.0, distance);
     let force = smoothstep(1.0, 12.0, fall.drop) * measured;
     let radius = length(fall.outward);
     // The scan of the riverbed ends 30 blocks away. Well before that the
@@ -362,7 +362,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // step down still belongs to the splash, so measure it faster there.
     let over = height - fall.foot;
     let foot = max(over, -2.5 * over);
-    let impact = force * (1.0 - smoothstep(0.44, 1.38, abs(over)));
+    let impact = force * fade_out(0.44, 1.38, abs(over));
     let landing = select(0.0, turn.share * smoothstep(0.8, 4.5, turn.height), turn.landing);
     let air = 0.023 + 0.45 * breakup;
     // ---- The surface ----
@@ -380,7 +380,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     // The visible fall field also works beyond the simulated patch.
     // Inside it, turn the outward surge along the actual banks.
     let distant = smoothstep(17.0, 23.0, distance);
-    let surge = impact * (1.0 - smoothstep(0.1, 4.8, radius));
+    let surge = impact * fade_out(0.1, 4.8, radius);
     let velocity = run.velocity + outward * (2.1 * surge * distant);
     let rushing = max(rapid, smoothstep(0.08, 1.65, length(velocity)));
     let turbulence = max(rushing, max(surge, max(run.foam, landing)));
@@ -439,7 +439,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let lane = select(flow.x + flow.z, transverse, stepped >= 1.0);
         let bend = sin(phase * 1.37 + sin(phase * 0.71 + lane));
         let side = lane + 0.052 * bend * max(breakup, rapid);
-        let detail = 1.0 - smoothstep(0.012, 0.11, pixel);
+        let detail = fade_out(0.012, 0.11, pixel);
         var wave = sheet_wave(vec2<f32>(side, phase), breakup, detail);
         // Beyond the scanned volume the lip height is unknown. Blend
         // samples, never the phases, so crossing it cannot reverse flow.
@@ -698,7 +698,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         // Short optical paths preserve the stone's colour. Light
         // scattered in the roll obscures the ledge just below the lip.
         let clear = exp(-path * (0.45 * loss + 0.096 + 0.39 * air));
-        let roll = smoothstep(1.7, 3.2, turn.height) * (1.0 - smoothstep(1.2, 5.7, plunge)) * tracked;
+        let roll = smoothstep(1.7, 3.2, turn.height) * fade_out(1.2, 5.7, plunge) * tracked;
         let volume = lit * SHEET * (0.65 - 0.2 * far + 0.81 * white);
         // A bundle of diverging rays spreads along the current.
         // On a slope it samples both sides of a submerged step.
@@ -756,7 +756,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         if lying {
             let froth = parcel.z;
             let wet = smoothstep(0.25, 0.79, froth);
-            let plume = surge * (1.0 - smoothstep(0.0, 1.8, radius));
+            let plume = surge * fade_out(0.0, 1.8, radius);
             let dam = run.bank * rushing * (0.45 + 0.42 * smoothstep(0.0, 0.13, run.lift));
             let load = saturate(max(run.foam * 1.53 + 0.48 * dam, max(plume, landing * 0.75)));
             let blown = smoothstep(0.56, 0.91, froth + 0.19 * parcel.x);
@@ -773,7 +773,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         if curtain > 0.0 {
             let spray = smoothstep(0.29, 0.84, white);
             let strands = air * smoothstep(0.48, 1.06, white + 0.40 * compression) * (0.31 + 0.36 * fold);
-            let boil = force * (1.0 - smoothstep(0.05, 0.44 + 2.45 * white * white, foot));
+            let boil = force * fade_out(0.05, 0.44 + 2.45 * white * white, foot);
             let roll = smoothstep(0.0, 0.62, foot);
             foam = mix(foam, max(strands, (1.0 - rapid) * max(landing, boil) * mix(0.92, 0.45 + 0.51 * spray, roll)), curtain);
             flecks = mix(flecks, white, curtain);
@@ -795,7 +795,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
                 let h = 0.90 - dot(near, near);
                 let t = mid + sqrt(max(h, 0.0) / dot(ray, ray));
                 shell = smoothstep(-0.15, 0.39, h) * smoothstep(-0.21, 0.06, t)
-                    * (1.0 - smoothstep(0.52, 1.32, radius));
+                    * fade_out(0.52, 1.32, radius);
                 pos += view * mix(mid, t, 0.24);
             }
             let rise = pos.y - fall.foot;
@@ -805,7 +805,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
             let beads = noise_at((pos.xz - whirl) * 2.85 + curl * 0.64 - time * 0.72).rb;
             let foamlet = dot(curl - 0.5, PLUNGE_CURLS) + dot(beads - 0.5, PLUNGE_BEADS);
             let span = length(vec2<f32>(radius, foot * 0.73)) - 0.64 * foamlet;
-            let core = smoothstep(0.12, 0.64, force) * max(shell, 1.0 - smoothstep(0.31, 0.96, span));
+            let core = smoothstep(0.12, 0.64, force) * max(shell, fade_out(0.31, 0.96, span));
             foam = mix(foam, 0.58 + foamlet * 1.24, core);
             flecks = mix(flecks, 0.31 + 1.25 * foamlet, core);
             color = mix(color, body + pale * 0.25, core);

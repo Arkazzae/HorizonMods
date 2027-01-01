@@ -51,7 +51,7 @@ fn bank_contact(uv: vec2<f32>, mask: u32) -> f32 {
     let walls = (vec4<u32>(mask) & vec4<u32>(1u, 4u, 2u, 8u)) != vec4<u32>(0u);
     let gap = select(vec4<f32>(1.0), vec4<f32>(1.0 - uv, uv), walls);
     let nearest = min(gap.xy, gap.zw);
-    return 1.0 - smoothstep(0.0, 0.42, min(nearest.x, nearest.y));
+    return fade_out(0.0, 0.42, min(nearest.x, nearest.y));
 }
 
 fn free_lip(bed: u32) -> bool {
@@ -73,7 +73,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         cell = floor(p + shift);
         bed = surface_data(cell);
     }
-    let local = (1.0 - smoothstep(18.0, 23.0, distance)) * select(0.0, 1.0, experimental_water && water_quality > 1u);
+    let local = fade_out(18.0, 23.0, distance) * select(0.0, 1.0, experimental_water && water_quality > 1u);
     let origin = current_origin(frame.camera_position);
     let bank = frame.frame_index & 1u;
     if local > 0.0 && empty && bed == 0u && (surface_data(first - UP) & 0xc0080000u) == 0x80000u {
@@ -99,7 +99,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         if (bed >> 30u) != 1u || (((bed >> 16u) & 15u) != 1u && !free_lip(bed)) { return flow; }
     }
     let uv = p.xz - cell.xz;
-    let near = 1.0 - smoothstep(22.0, 30.0, distance);
+    let near = fade_out(22.0, 30.0, distance);
     if !wall {
         flow.bank = bank_contact(uv, bed >> 4u) * near;
     }
@@ -111,7 +111,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     }
     if !wall { flow.slope = fluid_slope(p, 1u, distance); }
     // A trough in a full lake cell is still deep water.
-    if (bed & 15u) != 8u { flow.film = (1.0 - smoothstep(0.25, 0.86, p.y - cell.y)) * near; }
+    if (bed & 15u) != 8u { flow.film = fade_out(0.25, 0.86, p.y - cell.y) * near; }
     if free_lip(bed) {
         // A free spout ends in a dome. Project the same half-cylinder
         // through the top and the walls so a grazing ray sees one rim.
@@ -143,8 +143,8 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         let toe = (along - (p.y - cell.y)) * 0.5 + select(0.5, -0.5, step.upper);
         let join = select(toe, -1.0, step.through);
         if !step.sideways {
-            flow.chute = dir * (near * (1.0 - smoothstep(-0.26, 0.45, join)));
-            flow.jump = near * (1.0 - smoothstep(0.04, 0.54, abs(join)));
+            flow.chute = dir * (near * fade_out(-0.26, 0.45, join));
+            flow.jump = near * fade_out(0.04, 0.54, abs(join));
         }
         flow.plane = cell.y + 0.62 + dot(cell.xz + 0.5, dir);
     }
@@ -154,7 +154,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
         let swell = sin(dot(p.xz, vec2<f32>(1.38, 0.81)) + 1.65 * frame.time + wash.x);
         let rim = depth + 0.29 * wash.x + 0.115 * wash.y + 0.085 * swell - 1.04;
         flow.edge = mix(1.0, smoothstep(0.0, 0.24, rim), near);
-        flow.front = (1.0 - smoothstep(0.02, 0.64, rim)) * near;
+        flow.front = fade_out(0.02, 0.64, rim) * near;
         if wall && bank_contact(uv, bed >> 8u) > 0.99 { flow.edge = 1.0 - near; }
     }
     if local > 0.0 {
@@ -167,9 +167,9 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
             let d = uv - 0.5 - vec2<f32>(source_delta(clock));
             let fold = noise_at(p.xz * 0.23 + frame.time * 0.055).rg - 0.5;
             let rim = radius - length(d) + dot(fold, vec2<f32>(0.12, 0.07));
-            let running = local * (1.0 - smoothstep(2.07, 2.48, age));
+            let running = local * fade_out(2.07, 2.48, age);
             flow.edge = min(flow.edge, mix(1.0, smoothstep(0.0, 0.14, rim), running));
-            flow.front = max(flow.front, running * (1.0 - smoothstep(0.0, 0.46, rim)));
+            flow.front = max(flow.front, running * fade_out(0.0, 0.46, rim));
         }
     }
     if wall { return flow; }
@@ -206,7 +206,7 @@ fn bubble_film(q: vec2<f32>) -> f32 {
         second = min(second, max(first, r));
         first = min(first, r);
     }
-    return 1.0 - smoothstep(0.016, 0.16, second - first);
+    return fade_out(0.016, 0.16, second - first);
 }
 
 // A parcel carries a rolling fold, smaller knots of bubbles and a broken
@@ -230,8 +230,8 @@ fn water_parcel(q: vec2<f32>, detail: f32, foam: f32) -> vec4<f32> {
 fn drift_water(at: vec2<f32>, velocity: vec2<f32>, pixel: f32, bubbles: f32) -> vec4<f32> {
     let phase = fract(frame.time * 0.8);
     let age = vec2<f32>(phase, fract(phase + 0.5)) - 0.5;
-    let detail = 1.0 - smoothstep(0.014, 0.085, pixel);
-    let foam = smoothstep(0.08, 0.58, bubbles) * (1.0 - smoothstep(0.008, 0.035, pixel));
+    let detail = fade_out(0.014, 0.085, pixel);
+    let foam = smoothstep(0.08, 0.58, bubbles) * fade_out(0.008, 0.035, pixel);
     let a = water_parcel(at - velocity * (age.x * 1.25), detail, foam);
     let b = water_parcel(at - velocity * (age.y * 1.25) + vec2<f32>(3.7, 11.2), detail, foam);
     return mix(a, b, smoothstep(0.0, 0.5, abs(age.x)));

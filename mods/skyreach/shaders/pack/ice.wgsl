@@ -114,10 +114,10 @@ fn submerged_ice(input: MaterialInput, view: vec3<f32>, distance: f32, sky: f32)
     var base = mix(SUNK_CLEAR, SUNK_FROST, frost);
     if pixel < 0.20 {
         let width = 0.026 + pixel;
-        let fade = (0.026 / width) * (1.0 - smoothstep(0.06, 0.20, pixel));
+        let fade = (0.026 / width) * fade_out(0.06, 0.20, pixel);
         let line = cracks(p, 9.7, width, 0.62);
         let vein = cracks(p + 31.0, 3.4, width * 0.7, 0.46);
-        let air = bubbles(p, vec2<f32>(0.0)) * (1.0 - smoothstep(0.008, 0.032, pixel));
+        let air = bubbles(p, vec2<f32>(0.0)) * fade_out(0.008, 0.032, pixel);
         let white = max(max(line, vein * 0.52), air * 0.72) * fade;
         base = mix(base, SUNK_CRACK, white);
     }
@@ -259,11 +259,11 @@ fn mineral_ice(input: MaterialInput, base: vec3<f32>, snow: f32, distance: f32) 
     let cell = floor(p - input.normal * 0.01);
     let seams = surface_data(cell) >> 20u;
     let edge = seam_depth(seams, p - cell, input.normal);
-    let near = 1.0 - smoothstep(18.0, 28.0, distance);
+    let near = fade_out(18.0, 28.0, distance);
     let q = (floor(p * 16.0) + 0.5) / 16.0;
     let plane = vec2<f32>(q.x - q.z * 0.77, q.y + q.x * 0.36 + q.z * 0.42);
     let strata = snow_noise(plane * STRATA).rg;
-    let detail = 1.0 - smoothstep(12.0, 34.0, distance);
+    let detail = fade_out(12.0, 34.0, distance);
     let band = smoothstep(0.35, 0.68, strata.g * 0.7 + strata.r * 0.3);
     if input.material == M_CALCITE {
         // Only a calcite face that meets ice picks up a frosted margin.
@@ -339,8 +339,8 @@ fn echo_ice(input: MaterialInput, base: vec3<f32>, view: vec3<f32>, snow: f32, d
     let p = world(input.position);
     let normal = input.normal;
     let cell = floor(p - normal * 0.01);
-    let near = 1.0 - smoothstep(18.0, 28.0, distance);
-    let detail = 1.0 - smoothstep(14.0, 40.0, distance);
+    let near = fade_out(18.0, 28.0, distance);
+    let detail = fade_out(14.0, 40.0, distance);
     let q = (floor(p * 16.0) + 0.5) / 16.0;
     // It passes into the ordinary ice around it, further in some places than in others.
     let face = select(select(q.xy, q.zy, abs(normal.x) > 0.5), q.xz, abs(normal.y) > 0.5);

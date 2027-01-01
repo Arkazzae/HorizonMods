@@ -35,7 +35,7 @@ fn wetness(position: vec3<f32>, sky: f32, normal_y: f32, distance: f32) -> f32 {
 // the slope for reflections, Z the brief glint of the splash.
 fn rain_ripples(position: vec3<f32>, sky: f32, distance: f32) -> vec3<f32> {
     if precipitation_quality == 0u || climate[C_DAMP].z <= 0.0 || distance >= 15.0 { return BLACK; }
-    let rain = climate[C_DAMP].z * rain_access(position, sky, distance) * (1.0 - smoothstep(7.0, 15.0, distance));
+    let rain = climate[C_DAMP].z * rain_access(position, sky, distance) * fade_out(7.0, 15.0, distance);
     if rain <= 0.0 { return BLACK; }
     let p = vec2<f32>(frame.camera_block.xz & vec2<i32>(255)) + frame.camera_fraction.xz + position.xz;
     let pixel = distance * 2.0 / (frame.resolution.y * frame.projection[1].y);

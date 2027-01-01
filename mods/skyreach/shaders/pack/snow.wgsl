@@ -14,8 +14,8 @@ fn glints(position: vec3<f32>, normal: vec3<f32>, light_from: vec3<f32>) -> f32 
     // Up close a sixteenth of a block is a big square, and a crystal should stay a point.
     let inside = abs(fract((world(position) - normal * 0.01) * 16.0) - 0.5) * (1.0 - abs(normal));
     let radius = clamp(distance * 0.035, 0.10, 0.48);
-    let point = (1.0 - smoothstep(0.25 * radius, radius, length(inside))) * select(1.0, 0.25, reduced_flashing);
-    return point * smoothstep(0.993, 0.9995, dot(mirror, halfway)) * (1.0 - smoothstep(14.0, 26.0, distance));
+    let point = fade_out(0.25 * radius, radius, length(inside)) * select(1.0, 0.25, reduced_flashing);
+    return point * smoothstep(0.993, 0.9995, dot(mirror, halfway)) * fade_out(14.0, 26.0, distance);
 }
 
 // Along and across the usual wind.
@@ -27,7 +27,7 @@ const DRIFT_RISE: vec2<f32> = vec2<f32>(2.2, 4.0);
 // Wind lays snow in long low ridges. Tilts the top of the snow by them; `w` is how high
 // the place lies between 0 and 1.
 fn drifted(position: vec3<f32>) -> vec4<f32> {
-    let near = 1.0 - smoothstep(16.0, 56.0, length(position));
+    let near = fade_out(16.0, 56.0, length(position));
     if near <= 0.0 { return NO_DRIFT; }
     let p = world(position).xz;
     let at = vec2<f32>(dot(p, WIND_ALONG) / 46.0, dot(p, WIND_ACROSS) / 17.0);
@@ -76,8 +76,8 @@ fn snow_plane(plane: vec2<f32>, strength: f32, pixel: f32, facing: f32) -> SnowS
     let tilt = vec3<f32>(slope, 0.0);
 
     let grain = snow_noise(plane * 0.42).a - 0.5;
-    let pocket = 1.0 - smoothstep(0.08, 0.95, snow_loft(uv));
-    let frost = grain * 0.13 * (1.0 - smoothstep(0.002, 0.012, pixel)) + 0.08 * (1.0 - facing);
+    let pocket = fade_out(0.08, 0.95, snow_loft(uv));
+    let frost = grain * 0.13 * fade_out(0.002, 0.012, pixel) + 0.08 * (1.0 - facing);
     let tint = WHITE + strength * (vec3<f32>(frost) - pocket * POCKET_BLUE);
     return SnowSurface(-tilt * strength * 0.65, tint);
 }
@@ -85,7 +85,7 @@ fn snow_plane(plane: vec2<f32>, strength: f32, pixel: f32, facing: f32) -> SnowS
 fn snow_surface(input: MaterialInput, normal: vec3<f32>, view: vec3<f32>, distance: f32, cover: f32) -> SnowSurface {
     let facing = saturate(dot(normal, view));
     let pixel = 2.0 * distance / (frame.resolution.y * abs(frame.projection[1].y) * max(facing, 0.08));
-    let near = (1.0 - smoothstep(18.0, 46.0, distance)) * (1.0 - smoothstep(0.025, 0.13, pixel));
+    let near = fade_out(18.0, 46.0, distance) * fade_out(0.025, 0.13, pixel);
     if near <= 0.0 { return SnowSurface(BLACK, WHITE); }
 
     // Project in world space so the nap continues across neighbouring blocks and thin layers.

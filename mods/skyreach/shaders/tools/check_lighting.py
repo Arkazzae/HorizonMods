@@ -31,7 +31,7 @@ def shader():
     rays = source("rays/lamp_rays")
     return with_constants("\n".join([
         common[:common.index("fn mod_is_live")],
-        functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount"), functions(source("pack/helpers"), "film"),
+        functions(common, "luma saturated daylight_foliage lamp_falloff fog_amount fade_out"), functions(source("pack/helpers"), "film"),
         source("pack/local_lamps"), source("pack/lamp_grid"), source("pack/palette"),
         source("pack/climate_layout"), source("pack/sky_visibility"),
         source("pack/dome"), functions(source("pack/sky_dome"), "dome_direction"),
@@ -294,7 +294,7 @@ struct Frame { dimension: i32, camera_position: vec3f }
 var<private> frame: Frame;
 @group(0) @binding(0) var<storage, read> far_relief: array<u32>;
 @group(0) @binding(1) var<storage, read_write> samples: array<vec4f>;
-""" + source("pack/relief") + """
+""" + functions(source("pack/common"), "fade_out") + source("pack/relief") + """
 @compute @workgroup_size(1)
 fn main(@builtin(global_invocation_id) id: vec3u) {
     frame.camera_position = vec3f(-32.0*f32(id.x), 64.0+64.0*f32(id.x), -128);

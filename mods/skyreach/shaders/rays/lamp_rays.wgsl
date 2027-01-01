@@ -92,7 +92,7 @@ fn quick_lamps(position: vec3<f32>, face: vec3<f32>, level: f32, known: f32, slo
     }
     radial = mix(level, radial, smoothstep(0.004, 0.012, best.weight));
     let missed = f32(slots > 1u && all(direct == BLACK));
-    return Traced(direct, bounce, known * (1.0 - smoothstep(0.12, 0.35, level - strongest)), missed, radial);
+    return Traced(direct, bounce, known * fade_out(0.12, 0.35, level - strongest), missed, radial);
 }
 
 // ---- Daylight out of fulgurite ----
@@ -178,14 +178,14 @@ fn shafts_on(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32
 
 fn only_shafts(shafts: Shaft, level: f32) -> Traced {
     if shafts.strongest <= 0.0 { return no_rays(); }
-    return Traced(shafts.light, shafts.hue, 1.0 - smoothstep(0.30, 0.60, level - shafts.strongest), 0.0, min(level, 0.62));
+    return Traced(shafts.light, shafts.hue, fade_out(0.30, 0.60, level - shafts.strongest), 0.0, min(level, 0.62));
 }
 
 fn pool_dice(screen: vec2<f32>) -> f32 { return flame_sample(vec2<u32>(screen * frame.resolution)).y; }
 
 // How far rays decide about the light of a pool, and not the map of blocks around it.
 fn pool_traced(position: vec3<f32>) -> f32 {
-    return select(1.0 - smoothstep(RAYS_FADE, RAYS_END, length(position)), 0.0, lamp_shadows == 0u || frame.has_ray_tracing == 0u);
+    return select(fade_out(RAYS_FADE, RAYS_END, length(position)), 0.0, lamp_shadows == 0u || frame.has_ray_tracing == 0u);
 }
 
 // How much of the light that a pool throws back gets here (pool_light.wgsl). The bright patch of water is wide, so what
@@ -227,12 +227,12 @@ fn lamp_returns(visible: vec3<f32>, seen: vec3<f32>, bounce: vec3<f32>) -> vec3<
 fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: f32, soft: f32, screen: vec2<f32>) -> Traced {
     let away = length(position);
     if lamp_shadows == 0u || frame.has_ray_tracing == 0u || (quick && away >= QUICK_END) { return no_rays(); }
-    let worth = quick_worth * (1.0 - smoothstep(QUICK_FADE, QUICK_END, away));
+    let worth = quick_worth * fade_out(QUICK_FADE, QUICK_END, away);
     if quick && worth <= 0.0 { return no_rays(); }
     let list = ray_lights_near(position + face * 0.05);
     if list.y == 0u { return no_rays(); }
 
-    let fades = 1.0 - smoothstep(RAYS_FADE, RAYS_END, away);
+    let fades = fade_out(RAYS_FADE, RAYS_END, away);
     var shafts = Shaft(BLACK, WHITE, 0.0, 0u);
     if !quick && climate[C_FULGURITE].w > 0.5 { shafts = shafts_on(position, face, normal, level, soft, screen, list, fades); }
     let lamps = list.y - min(list.y, shafts.count);
@@ -425,7 +425,7 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     let by_shaft = shafts.strongest * shafts.strongest / (shafts.strongest * shafts.strongest + strongest * strongest);
     // At the end of the last lamp's reach the rays hand over to the plain light bit by bit.
     let known = max(strongest, shafts.strongest);
-    let explained = (1.0 - smoothstep(mix(0.12, 0.30, by_shaft), mix(0.35, 0.60, by_shaft), level - known)) * smoothstep(0.0, 0.2, known);
+    let explained = fade_out(mix(0.12, 0.30, by_shaft), mix(0.35, 0.60, by_shaft), level - known) * smoothstep(0.0, 0.2, known);
     radial = mix(level, sqrt(min(radial, 1.0)), smoothstep(0.001, 0.008, whole));
     radial = mix(radial, min(level, 0.62), by_shaft);
     let indirect = select(FLAME, glow.rgb / max(glow.w, 1e-4), glow.w > 1e-4);
