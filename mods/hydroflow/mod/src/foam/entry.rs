@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 const KEPT: usize = 4;
 /// A longer way in one tick is a teleport.
 const JUMP: f64 = 8.;
+/// Ticks that may be missing when the game stutters, and a body still counts as the same one on its way.
+const GAP: i64 = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Meets {
@@ -35,9 +37,11 @@ impl Bodies {
         let wet = surface.is_some_and(|surface| at[1] < surface);
         let body = self.0.entry(id).or_insert(Body { at, downs: [0.; KEPT], wet, seen: now });
         let moved: [f64; 3] = std::array::from_fn(|k| at[k] - body.at[k]);
-        let whole = moved.iter().all(|way| way.abs() < JUMP) && now - body.seen <= 2;
+        let ticks = (now - body.seen).max(1);
+        let whole = ticks <= GAP && moved.iter().all(|way| way.abs() < JUMP * ticks.min(3) as f64);
+        let moved = moved.map(|way| way / ticks as f64);
         body.downs.rotate_right(1);
-        body.downs[0] = if whole { -moved[1] } else { 0. };
+        body.downs[0] = -moved[1];
         let was = std::mem::replace(&mut body.wet, wet);
         (body.at, body.seen) = (at, now);
         if !whole {

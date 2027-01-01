@@ -61,6 +61,18 @@ fn a_body_enters_once() {
     assert_eq!(bodies.meet(1, 21, [90., 62., 0.], 1., Some(62.9)), None);
 }
 
+/// The game stutters most when something happens, which is when somebody falls into the water.
+#[test]
+fn a_stutter_hides_no_splash() {
+    let mut bodies = Bodies::default();
+    bodies.meet(1, 0, [0., 72., 0.], 1., Some(62.9));
+    bodies.meet(1, 1, [0., 71., 0.], 1., Some(62.9));
+    assert_eq!(bodies.meet(1, 11, [0., 61., 0.], 1., Some(62.9)), Some(Meets::Enters(1.)));
+    // After a longer time nobody knows how it got there.
+    bodies.meet(1, 12, [0., 70., 0.], 1., Some(62.9));
+    assert_eq!(bodies.meet(1, 90, [0., 62., 0.], 1., Some(62.9)), None);
+}
+
 #[test]
 fn a_swimmer_wades_and_a_diver_does_not() {
     let mut bodies = Bodies::default();
