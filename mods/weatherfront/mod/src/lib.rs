@@ -9,6 +9,7 @@ mod plain;
 mod server;
 pub mod server_activity;
 mod snow;
+mod storms;
 mod warm;
 mod weather;
 pub use fronts::{FIRST_ROW, ROWS, rows};

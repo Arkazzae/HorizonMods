@@ -25,6 +25,7 @@ __pycache__/
 
 # Optional server activities shared by participating mods.
 /mods/*/mod/src/server_activity.rs
+/mods/*/mod/src/storms.rs
 /mods/*/mod/src/landing.rs
 /mods/*/mod/src/back_slot.rs
 

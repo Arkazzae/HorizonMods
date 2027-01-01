@@ -1,12 +1,13 @@
 //! Sends fronts over warm lands and tells every player what is on its way to them.
 use crate::achievements::earn;
+use crate::storms::{CYCLONE, Cyclone, GIVEN};
 use crate::warm::{
     DAY, Moment, Sky, Warm, almanac, devils,
-    front::{Front, Kind},
+    front::{Front, Kind, RADIUS},
     land::{self, Lands},
 };
 use mod_api::{
-    AttachmentCodec, AttachmentError, BlockUpdateFlags, Command, Compound, Flow, Heightmap, LevelRef,
+    AttachmentCodec, AttachmentError, BlockUpdateFlags, Command, Compound, Flow, Heightmap, Holder, LevelRef,
     OwnerAttachmentType, PlayerRef, RegisterCommandsEvent, RunModCommandEvent, ServerHost, Tag, Text,
 };
 use std::collections::HashMap;
@@ -211,7 +212,13 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, players: &[PlayerRef], g
         s.served.clear();
     }
     // Another dimension takes the rain away from a player, so it has to be given again.
-    s.given.retain(|id, _| players.iter().any(|p| p.uuid() == *id));
+    s.given.retain(|id, _| {
+        let here = players.iter().any(|p| p.uuid() == *id);
+        if !here {
+            let _ = GIVEN.remove(host, Holder::Player(*id));
+        }
+        here
+    });
     let places: Vec<_> = players.iter().filter_map(|p| place(host, *p).map(|at| (*p, at))).collect();
     if game % 20 == 0 {
         s.fronts.retain(|f| places.iter().any(|(_, [x, _, z])| f.matters([*x, *z], now.game)));
@@ -231,6 +238,9 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, players: &[PlayerRef], g
         if phase % 20 == 0 && SKY.get_existing(host, id).ok().flatten() != Some(rounded(sky)) {
             let _ = SKY.set(host, id, rounded(sky));
         }
+        if phase % 20 == 0 {
+            tell_others(host, id, sky.front);
+        }
         let warm = sky.at(flat, now, weather.0);
         // Every tick, or the light would change in steps. It sends nothing while the rain stays the same.
         rain_on(host, &mut s.given, player, warm, weather);
@@ -241,6 +251,23 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, players: &[PlayerRef], g
             whirl(host, level, player, salt, at, now.game, warm, weather.0);
         }
     }
+}
+
+/// Lets other mods know of a cyclone. Hydroflow raises the sea under it.
+fn tell_others(host: &mut dyn ServerHost, id: u128, front: Option<Front>) {
+    let track = front.filter(|f| f.kind == Kind::Cyclone).map(|f| {
+        let next = f.middle(f.start as f64 + 1.);
+        let step = [next[0] - f.from[0], next[1] - f.from[1]];
+        Cyclone { from: f.from, step, start: f.start, radius: RADIUS.into() }.pack()
+    });
+    let told = CYCLONE.get_existing(host, id).ok().flatten();
+    if told == track {
+        return;
+    }
+    let _ = match track {
+        Some(track) => CYCLONE.set(host, id, track),
+        None => CYCLONE.remove(host, id).map(drop),
+    };
 }
 
 /// As it arrives on the other side, so that an unchanged sky is not sent again.
@@ -257,12 +284,14 @@ fn rain_on(host: &mut dyn ServerHost, given: &mut HashMap<u128, [f32; 2]>, playe
     if warm.rain <= 0.01 {
         if given.remove(&id).is_some() {
             player.reset_weather(host);
+            let _ = GIVEN.remove(host, Holder::Player(id));
         }
         return;
     }
     let want = [level.0.max(warm.rain), level.1.max(warm.storm * warm.rain)];
     let same = given.get(&id).is_some_and(|had| had.iter().zip(want).all(|(a, b)| (a - b).abs() < UNSEEN));
     if !same && player.set_weather(host, want[0], want[1]) {
+        let _ = GIVEN.set(host, Holder::Player(id), want);
         given.insert(id, want);
     }
 }
