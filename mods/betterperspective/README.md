@@ -126,13 +126,11 @@ Turning off food and drink animations leaves the 3D models in hand.
 
 ## Feeding and equipment
 
-Use food on a compatible animal in [Friends & Foes](../friendsandfoes)
-or [Snowbound](../snowbound) to hold it out. The food leaves the hand once
-the arm is stretched. The hand also reaches out to catch a jellyfish or
-glowing fish in a water bucket and to attach a glowing lure to a boat. A
-harness, saddle or muskox pack goes on with both hands. A whistle or echo
-horn lifts to the mouth. The hand lowers to place a sled, raptor egg or vine
-rope and to release a bucketed creature.
+Use food on a compatible animal in [Snowbound](../snowbound) to hold it out.
+The food leaves the hand once the arm is stretched. The hand also reaches out
+to catch a glowing fish in a water bucket and to attach a glowing lure to a
+boat. A harness or saddle goes on with both hands. A whistle lifts to the
+mouth. The hand lowers to place a sled and to release a bucketed creature.
 
 Enable Dynamics and turn on food and drink animations for these gestures.
 They follow the hand setting in first person and the body setting in third

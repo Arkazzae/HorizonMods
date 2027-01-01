@@ -214,10 +214,10 @@ Natural encounters require loaded Overworld Ice Caves, mob spawning
 enabled and a difficulty above Peaceful. The host can change how often
 Deepwild's mobs appear in [Essentials](../essentials#mob-spawning).
 The Icicle Lurker, the [Glow Bud](#glow-bud), the [Springback](#springback)
-and the [whale](#whale) once belonged to Friends & Foes, which is optional.
-Update both together if installed. Back up existing worlds before upgrading:
-entities and eggs with the old IDs, such as `friendsandfoes:whale`, have no
-ID remap.
+and the [whale](#whale) once belonged to [Friends &
+Foes](../../deprecated/friendsandfoes), which is deprecated. Back up existing
+worlds before you remove that mod: entities and eggs with the old IDs, such as
+`friendsandfoes:whale`, have no ID remap.
 
 ## Fern Gardens
 
@@ -445,9 +445,8 @@ you with its antennae.
 - **Hit it on the head** to make it let go and flee. Only the head can be hurt. A
   raised shield stops the strike.
 
-It has 20 hearts and leaves 1–3 Black Crystals and four shards. With [Friends &
-Foes](../friendsandfoes) it also leaves two Chitin Plates for centipede boots. It
-doesn't live in peaceful worlds.
+It has 20 hearts and leaves 1–3 Black Crystals and four shards. It doesn't live in
+peaceful worlds.
 
 ### Crystal Sloth
 

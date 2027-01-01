@@ -83,72 +83,65 @@ Kitchen stations, crops, a food journal, appetite and extra hearts for a varied 
 <code>tools/foodandfestivities pack</code>
 </td>
 <td width="50%" valign="top">
-<a href="mods/friendsandfoes"><img src="docs/banners/friendsandfoes.png" alt="Friends &amp; Foes"></a><br>
-16 creatures across three dimensions, breeding and animal equipment<br>
-<code>tools/friendsandfoes pack</code>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
 <a href="mods/furnitureanddecor"><img src="docs/banners/furnitureanddecor.png" alt="Furniture &amp; Decor"></a><br>
 118 pieces of furniture, kitchen fittings, paintings, clocks and ornaments with a carpentry table to craft them<br>
 <code>tools/furnitureanddecor pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/heknockstwice"><img src="docs/banners/heknockstwice.png" alt="He Knocks Twice"></a><br>
 Night encounters with the Postman and a seven-minute escape<br>
 <code>tools/heknockstwice pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/hydroflow"><img src="docs/banners/hydroflow.png" alt="Hydroflow"></a><br>
 Rivers that flow to the sea, storm waves that carry boats, surf, splashes and foaming waterfalls<br>
 <code>tools/hydroflow pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/lifeline"><img src="docs/banners/lifeline.png" alt="Lifeline"></a><br>
 Teammate rescue and gear recovery after death<br>
 <code>tools/lifeline pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/pulse"><img src="docs/banners/pulse.png" alt="Pulse"></a><br>
 Frame and tick timings, profiling, optimizations and chunk pregeneration<br>
 <code>tools/pulse pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/snowbound"><img src="docs/banners/snowbound.png" alt="Snowbound"></a><br>
 Sleds, husky teams and reindeer<br>
 <code>tools/snowbound pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/toysandgadgets"><img src="docs/banners/toysandgadgets.png" alt="Toys &amp; Gadgets"></a><br>
 Grappling hooks, a glider, skates, sonar and weapons<br>
 <code>tools/toysandgadgets pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/trailbound"><img src="docs/banners/trailbound.png" alt="Trailbound"></a><br>
 Shared chalk drawings, signposts, travel crystals and backpacks<br>
 <code>tools/trailbound pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/voxtrail"><img src="docs/banners/voxtrail.png" alt="Voxtrail"></a><br>
 Proximity voice chat and room acoustics<br>
 <code>tools/voxtrail pack</code>
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="mods/wardrobe"><img src="docs/banners/wardrobe.png" alt="Wardrobe"></a><br>
 Headwear, 19 outfits and a shared back slot over armor<br>
 <code>tools/wardrobe pack</code>
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="mods/weatherfront"><img src="docs/banners/weatherfront.png" alt="Weatherfront"></a><br>
 Physical snow, fog, blizzards, wetness and cold<br>
@@ -322,10 +315,6 @@ the album, foods in the journal and clothes you wear count from the next login.
 
 ![A reindeer facing four huskies harnessed to a sled on a snowy shore](docs/snowbound.webp)
 
-### [Friends & Foes](mods/friendsandfoes)
-
-![Two penguins facing each other beside a seal on the sea ice](docs/friendsandfoes.webp)
-
 ### [Angler](mods/angler)
 
 ![Fishing from a lantern-lit dock beside the Angler workbench at sunrise](docs/angler.webp)
@@ -359,6 +348,12 @@ the album, foods in the journal and clothes you wear count from the next login.
 ### [He Knocks Twice](mods/heknockstwice)
 
 ![The Postman tilts his head and smiles through a cabin window at midnight](docs/heknockstwice.webp)
+
+## Deprecated
+
+[Friends & Foes](deprecated/friendsandfoes) gets no more updates and has no
+build script. Its source stays in `deprecated/`. The Glow Bud, the Springback
+and the whale moved to [Deepwild](mods/deepwild).
 
 ## License
 

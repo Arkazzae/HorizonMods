@@ -153,8 +153,7 @@ counts towards **Fish Caught** in the game's statistics. Vanilla fish keep their
 | Blind Fish | In dark flooded caves outside oceans | Worm Tin |
 
 Dolphins and nautiluses eat every fish from Angler. Huskies from
-[Snowbound](../snowbound) and penguins and seals from
-[Friends & Foes](../friendsandfoes) eat the raw ones.
+[Snowbound](../snowbound) eat the raw ones.
 
 ### Underwater encounters
 
@@ -181,8 +180,6 @@ Dolphins and nautiluses eat every fish from Angler. Huskies from
 
 - [Deepwild](../deepwild) adds acid lakes with three species, a rod for them
   and cave plants that attract certain fish.
-- [Friends & Foes](../friendsandfoes) lets you feed penguins and
-  seals silver herring, vendace, blind fish and glowing fish.
 - [Food & Festivities](../foodandfestivities) lets you bake wolffish,
   serve Christmas carp on a platter and make chowder with burbot.
 - [Wardrobe](../wardrobe) adds a fishing outfit. Its belt hides the float

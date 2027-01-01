@@ -30,7 +30,7 @@ const fn both(id: &'static str, name: &'static str) -> Mod {
 }
 
 // The pop-up names companions in this order.
-const MODS: [Mod; 14] = [
+const MODS: [Mod; 13] = [
     client("betterperspective", "Better Perspective"),
     both("weatherfront", "Weatherfront"),
     both("angler", "Angler"),
@@ -38,7 +38,6 @@ const MODS: [Mod; 14] = [
     client("skyreach", "Skyreach"),
     both("hydroflow", "Hydroflow"),
     both("foodandfestivities", "Food & Festivities"),
-    both("friendsandfoes", "Friends & Foes"),
     both("deepwild", "Deepwild"),
     both("furnitureanddecor", "Furniture & Decor"),
     both("snowbound", "Snowbound"),
@@ -84,12 +83,6 @@ const LINKS: &[Link] = &[
     ),
     link(
         "angler",
-        "friendsandfoes",
-        "Adds penguins and seals that eat your raw catches.",
-        "Dodaje pingwiny i foki, które jedzą Twoje surowe ryby.",
-    ),
-    link(
-        "angler",
         "wardrobe",
         "Adds a fishing outfit. Its float leaves the belt while you hold a rod.",
         "Dodaje strój rybaka. Spławik znika z pasa, gdy trzymasz wędkę.",
@@ -108,12 +101,6 @@ const LINKS: &[Link] = &[
     ),
     link(
         "betterperspective",
-        "friendsandfoes",
-        "Adds animals you reach out to when you feed them.",
-        "Dodaje zwierzęta, do których wyciągasz dłoń przy karmieniu.",
-    ),
-    link(
-        "betterperspective",
         "snowbound",
         "Adds huskies and reindeer you reach out to when you feed or harness them.",
         "Dodaje husky i renifery, do których wyciągasz dłoń przy karmieniu i zaprzęganiu.",
@@ -123,12 +110,6 @@ const LINKS: &[Link] = &[
         "toysandgadgets",
         "Adds gadgets you hold in animated hands.",
         "Dodaje gadżety, które trzymasz w animowanych dłoniach.",
-    ),
-    link(
-        "furnitureanddecor",
-        "friendsandfoes",
-        "Some presents may surprise you.",
-        "Niektóre prezenty mogą Cię zaskoczyć.",
     ),
     link(
         "furnitureanddecor",
@@ -147,24 +128,6 @@ const LINKS: &[Link] = &[
         "angler",
         "Adds more fish for baked fish, fish platters and chowder.",
         "Dodaje więcej ryb do pieczenia, na półmisek i do zupy rybnej.",
-    ),
-    link(
-        "friendsandfoes",
-        "betterperspective",
-        "Animates your hands as you feed animals and use equipment.",
-        "Animuje dłonie, gdy karmisz zwierzęta i używasz wyposażenia.",
-    ),
-    link(
-        "friendsandfoes",
-        "angler",
-        "Adds more raw fish you can feed to penguins and seals.",
-        "Dodaje więcej surowych ryb, którymi nakarmisz pingwiny i foki.",
-    ),
-    link(
-        "friendsandfoes",
-        "furnitureanddecor",
-        "Adds presents. Some may surprise you.",
-        "Dodaje prezenty. Niektóre mogą Cię zaskoczyć.",
     ),
     link(
         "heknockstwice",
@@ -288,12 +251,6 @@ const LINKS: &[Link] = &[
     ),
     link(
         "deepwild",
-        "friendsandfoes",
-        "Adds echo bats that your Echo Blossoms lure.",
-        "Dodaje nietoperze, które zwabisz Echokwiatem.",
-    ),
-    link(
-        "deepwild",
         "skyreach",
         "Shades cave ice, crystals and turquoise water.",
         "Cieniuje jaskiniowy lód, kryształy i turkusową wodę.",
@@ -327,18 +284,6 @@ const LINKS: &[Link] = &[
         "weatherfront",
         "Lets hot meals and lit fireplaces warm you up.",
         "Sprawia, że ciepłe potrawy i rozpalone kominki Cię ogrzewają.",
-    ),
-    link(
-        "friendsandfoes",
-        "deepwild",
-        "Adds Echo Blossoms that lure echo bats.",
-        "Dodaje Echokwiaty, które wabią nietoperze.",
-    ),
-    link(
-        "friendsandfoes",
-        "foodandfestivities",
-        "Adds treats for penguins, seals and ptarmigans.",
-        "Dodaje przysmaki dla pingwinów, fok i pardw.",
     ),
     link(
         "betterperspective",

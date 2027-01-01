@@ -103,20 +103,6 @@ export const mods = [
     ],
   },
   {
-    id: 'friendsandfoes', name: 'Friends & Foes', zone: 'crown', list: [
-      a('feed', '', 'task', 'friendsandfoes:penguin_spawn_egg', ['Nowi sąsiedzi', 'New Neighbours'], ['Nakarm dowolne nowe zwierzę', 'Feed any of the new animals']),
-      a('captain', 'feed', 'task', 'minecraft:spruce_boat', ['Kapitan Pingwin', 'Captain Penguin'], ['Posadź pingwina na dziobie łodzi', 'Seat a penguin on the bow of your boat']),
-      a('narwhal', 'captain', 'task', 'friendsandfoes:narwhal_spawn_egg', ['Morski jednorożec', 'Unicorn of the Sea'], ['Przepłyń się na narwalu', 'Ride a narwhal']),
-      a('raptor', 'narwhal', 'goal', 'friendsandfoes:raptor_saddle', ['Sprytna bestia', 'Clever Girl'], ['Wychowaj raptora i przejedź się na nim', 'Raise a raptor and ride it']),
-      a('pairs', 'raptor', 'challenge', 'friendsandfoes:raptor_egg', ['Arka', 'The Ark'], ['Rozmnóż każdą z dziewięciu par zwierząt', 'Breed all nine kinds of animals'], {
-        each: ['penguin', 'seal', 'muskox', 'ptarmigan', 'candle_bee', 'capybara', 'fennec', 'thieving_monkey', 'feathered_raptor'].map((x) => `friendsandfoes:${x}_spawn_egg`),
-      }),
-      a('monkey', 'feed', 'task', 'minecraft:cocoa_beans', ['Oddawaj!', 'Give It Back'], ['Odkup od małpki skradziony przedmiot', 'Trade a monkey for the item it stole']),
-      a('sting', 'monkey', 'task', 'friendsandfoes:scorpion_sting', ['Żądło na pamiątkę', 'Taking the Sting Out'], ['Zablokuj skorpiona i odetnij mu żądło', 'Block a scorpion and shear off its stinger']),
-      a('climb', 'sting', 'goal', 'friendsandfoes:centipede_boots', ['Chodzenie po ścianach', 'Up the Wall'], ['Wejdź po ścianie w butach skolopendry', 'Climb a wall in centipede boots']),
-    ],
-  },
-  {
     id: 'snowbound', name: 'Snowbound', zone: 'crown', list: [
       a('sled', '', 'task', 'snowbound:sled', ['Z górki na pazurki', 'All Downhill from Here'], ['Zjedź na sankach 15 bloków w dół', 'Ride a sled 15 blocks downhill']),
       a('husky', 'sled', 'task', 'snowbound:dog_food', ['Dobry piesek', 'Good Dog'], ['Oswój husky', 'Tame a husky']),

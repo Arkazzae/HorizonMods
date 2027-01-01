@@ -19,6 +19,7 @@ git config --local core.hooksPath .githooks
 | `tools/<id>` | Build and test commands for one mod |
 | `tools/banners/` | Generator for the README banners in `docs/banners/` |
 | `docs/` | Screenshots, banners and supporting data for the guides |
+| `deprecated/` | Mods that are no longer built or updated. Leave them as they are. |
 | `dist/` | Local build output ignored by Git |
 
 When a mod gains something from another one, add the pair to `shared/companions.rs`

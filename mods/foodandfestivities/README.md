@@ -117,9 +117,7 @@ or one minute after baking. Lit brick fireplaces and hearths also warm it.
 
 For [Snowbound](../snowbound), combine a fish, wheat and mimosa seeds
 at the kitchen table for four husky rations. Each heals an injured pet
-by five hearts. For [Friends & Foes](../friendsandfoes), mix raw burbot
-and an ice fern for two seal or penguin treats. Ptarmigans also eat
-mimosa seeds.
+by five hearts.
 
 ## Cooking in the game
 
