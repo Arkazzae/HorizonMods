@@ -3,6 +3,7 @@ use crate::rivers::{Water, cells, dice, shapes, share};
 use mod_api::{BlockKey, BlockState, BlockUpdateFlags, FeatureContext, FeatureError, FeatureType, Registrar};
 
 pub struct Stream {
+    air: BlockKey,
     water: BlockKey,
     gravel: BlockKey,
     sand: BlockKey,
@@ -14,6 +15,7 @@ impl Stream {
     pub fn new(r: &mut dyn Registrar) -> Self {
         let mut key = |name: &str| r.block_key(&format!("minecraft:{name}"));
         Self {
+            air: key("air"),
             water: key("water"),
             gravel: key("gravel"),
             sand: key("sand"),
@@ -30,6 +32,10 @@ fn patches(seed: i64, x: i32, z: i32, size: i32) -> f32 {
     let at = |dx, dz| share(dice(seed, cx + dx, cz + dz, 31));
     let row = |dz| at(0, dz) * (1. - u) + at(1, dz) * u;
     row(0) * (1. - v) + row(1) * v
+}
+
+fn is_tree(context: &dyn FeatureContext, block: BlockState) -> bool {
+    context.metadata().name(block.block()).is_ok_and(|name| ["_leaves", "_log", "_wood"].iter().any(|end| name.ends_with(end)))
 }
 
 impl FeatureType for Stream {
@@ -49,15 +55,22 @@ impl FeatureType for Stream {
             for x in cx * 16..cx * 16 + 16 {
                 let Some(shape) = patch.at(x, z).copied() else { continue };
                 let bed = shape.cut as i32;
-                if shape.water.is_some() {
-                    for cell in cells(seed, x, z) {
-                        // Leaves and litter of a neighbouring chunk may be here already. The water takes their place.
+                if let Some(level) = shape.water {
+                    let cells = cells(seed, x, z);
+                    for cell in &cells {
                         let state = match cell.water {
                             Water::Still => still,
                             Water::Running(level) => levels[usize::from(level)],
                             Water::Falling => levels[8],
                         };
                         context.set_block([x, cell.y, z], state, flags);
+                    }
+                    // Plants that a neighbouring chunk has sown while the land still filled the stream.
+                    for at in [level + 1, level + 2].map(|y| [x, y, z]).into_iter().filter(|at| cells.iter().all(|cell| cell.y != at[1])) {
+                        let plant = context.block(at).is_some_and(|block| !context.is_air(block) && !is_tree(context, block));
+                        if plant {
+                            context.set_block(at, context.state(self.air), flags);
+                        }
                     }
                 } else if shape.shore > 2.5 {
                     continue;

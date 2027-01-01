@@ -42,7 +42,13 @@ impl Part {
     fn value(&self, patch: &Patch, scale: f32, [x, y, z]: [i32; 3]) -> f32 {
         let Some(shape) = patch.at(x, z) else { return self.nothing() };
         let y = y as f32;
-        let inside = if self.cut { shape.cut + 0.5 - y } else { (shape.dam + 0.5 - y).min(y - shape.sealed()) };
+        // The land fills a stream up to its surface until `streambed` turns that into water. So whatever goes by the height
+        // of the land meets the water and not its bed: a village lays a bridge, and distant land shows no ditch.
+        let (cut, dam) = match shape.water {
+            Some(level) => (level as f32, if shape.dam > f32::MIN { level as f32 } else { f32::MIN }),
+            None => (shape.cut, shape.dam),
+        };
+        let inside = if self.cut { cut + 0.5 - y } else { (dam + 0.5 - y).min(y - shape.sealed()) };
         (inside * scale).clamp(-FAR, FAR)
     }
 }
