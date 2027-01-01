@@ -8,7 +8,8 @@ import { clamp, fromRows, hash, ink, put, ramps } from '../../../../shared/mobs/
 const mod = new URL('../../mod/', import.meta.url);
 const assets = new URL('assets/deepwild/', mod);
 const data = new URL('data/deepwild/', mod);
-export const PLANTS = ['river_fern', 'glowcaps', 'lamp_plant', 'glowing_vines', 'willow_leaves', 'willow_fronds', 'blooming_azalea_leaves'];
+// The last five come from tree-fern.mjs.
+export const PLANTS = ['river_fern', 'glowcaps', 'lamp_plant', 'glowing_vines', 'willow_leaves', 'willow_fronds', 'blooming_azalea_leaves', 'tree_fern_log', 'tree_fern_leaves', 'tree_fern_fronds', 'fiddleheads', 'rock_fern'];
 // Files of an earlier version would stay in the package.
 for (const dir of ['blockstates/', 'items/', 'models/block/', 'models/item/', 'textures/block/', 'textures/item/']) {
   mkdirSync(new URL(dir, assets), { recursive: true });
@@ -20,7 +21,7 @@ const json = (base, path, value) => put(base, path + '.json', JSON.stringify(val
 
 /** The greens keep to the hue of moss and azaleas, in their shadows too. */
 const INK = ramps({
-  fern: '1f3526 294b2d 39632f 4e7c36 6b953d 8dae4b b1c867',
+  fern: '22371f 31501f 436825 5a802c 77973a 96ad4b b4c466',
   leaf: '243b26 33532b 477031 638a38 87a544 b1bf5c',
   stalk: '33502b 4b6d33 6f8f40 9db355',
   amber: '9c451c cb6a20 ec922e fbbb4a ffdd7e fff5c4',
@@ -30,12 +31,13 @@ const INK = ramps({
   willow: '263f2a 335830 456f34 5f8839 7ea142 a2b652 c8d27c',
   azalea: '2f3f1c 425624 566f2a 6b8a30 86a53c',
   bloom: '83327f b04aa5 d76fc4 f09adb ffd3f0',
+  bark: '2a1f19 3c2c21 52402d 6b5439 866c48 a08659',
 });
 
 /* ------------------------------------------------------------ textures */
 
 /** A square texture that takes pictures of any size. `draw` gives an ink or null for the pixel (u, v), v down. */
-class Sheet {
+export class Sheet {
   constructor(name, size = 16) {
     Object.assign(this, { name, size, px: Buffer.alloc(size * size * 4), used: new Uint8Array(size * size) });
   }
@@ -60,7 +62,7 @@ class Sheet {
   }
 }
 /** Lets a drawing set pixels in any order, `wrap` makes it repeat. */
-const canvas = (w, h, paint, wrap = false) => {
+export const canvas = (w, h, paint, wrap = false) => {
   const px = new Map();
   paint((x, y, ramp, step) => {
     if (wrap) [x, y] = [((x % w) + w) % w, ((y % h) + h) % h];
@@ -74,11 +76,11 @@ const canvas = (w, h, paint, wrap = false) => {
 const RAD = Math.PI / 180;
 const times = (a, b) => a.map((row) => [0, 1, 2].map((c) => row.reduce((sum, v, k) => sum + v * b[k][c], 0)));
 const turnX = (d, s = Math.sin(d * RAD), c = Math.cos(d * RAD)) => [[1, 0, 0], [0, c, -s], [0, s, c]];
-const turnY = (d, s = Math.sin(d * RAD), c = Math.cos(d * RAD)) => [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+export const turnY = (d, s = Math.sin(d * RAD), c = Math.cos(d * RAD)) => [[c, 0, s], [0, 1, 0], [-s, 0, c]];
 const STILL = turnX(0);
 /** Something that looks towards `yaw` and leans that way by `lean` degrees. */
-const leaning = (yaw, lean) => times(turnY(yaw), turnX(lean));
-const go = (at, m, p) => at.map((v, i) => v + m[i][0] * p[0] + m[i][1] * p[1] + m[i][2] * p[2]);
+export const leaning = (yaw, lean) => times(turnY(yaw), turnX(lean));
+export const go = (at, m, p) => at.map((v, i) => v + m[i][0] * p[0] + m[i][1] * p[1] + m[i][2] * p[2]);
 /** The angles of the model format for a matrix: x first, then y, then z. */
 const angles = (m) => ({
   x: Math.atan2(m[2][1], m[2][2]) / RAD,
@@ -88,7 +90,7 @@ const angles = (m) => ({
 const round = (v) => +v.toFixed(3) + 0;
 
 /** Cards and boxes placed by a point and a matrix. A plant can be taller than a block, `rows` cuts it into blocks. */
-class Shape {
+export class Shape {
   elements = [];
   add(at, m, from, to, faces, extra) {
     const [a, b] = [from, to].map((p) => p.map((v, i) => at[i] + v));
@@ -146,7 +148,7 @@ class Shape {
 }
 
 /** A leaf that bends: every step of `leans` is a stretch with its own angle, folded along the rib by `fold` degrees. */
-function bent(shape, at, yaw, leans, pic, { fold = 0, length = pic.h, skip = 0 } = {}) {
+export function bent(shape, at, yaw, leans, pic, { fold = 0, length = pic.h, skip = 0 } = {}) {
   const step = length / leans.length;
   leans.forEach((lean, i) => {
     const m = leaning(yaw, lean);
@@ -168,15 +170,16 @@ const KINDS = {
   flower: { template: 'minecraft:poppy', sounds: 'minecraft:azalea' },
   hanging: { template: 'minecraft:glass', sounds: 'minecraft:cave_vines' },
   leaves: { template: 'minecraft:oak_leaves', sounds: 'minecraft:azalea_leaves' },
+  log: { template: 'minecraft:oak_log' },
 };
 const TURNS = [0, 90, 180, 270];
-const every = (models) => models.flatMap((m) => TURNS.map((y) => ({ model: 'deepwild:block/' + m, ...(y && { y }) })));
+export const every = (models) => models.flatMap((m) => TURNS.map((y) => ({ model: 'deepwild:block/' + m, ...(y && { y }) })));
 
 /**
  * Leaves want shears or Silk Touch, and so does a plant that breaks into `pieces`. Everything else drops itself.
  * The parts of a tall plant drop one item together.
  */
-function loot(id, kind, states, pieces) {
+function loot(id, kind, states, pieces, most = 3) {
   const item = (name, more) => ({ type: 'minecraft:item', name, ...more });
   const count = (min, max) => [{ type: 'minecraft:set_count', count: { type: 'minecraft:uniform', min, max } }];
   const whole = item('deepwild:' + id);
@@ -190,7 +193,7 @@ function loot(id, kind, states, pieces) {
   }
   const cut = { type: 'minecraft:any_of', terms: ['minecraft:tool/can_shear', 'minecraft:tool/can_silk_touch'] };
   const rest = pieces
-    ? item('deepwild:' + pieces, { modifier: count(1, 3) })
+    ? item('deepwild:' + pieces, { modifier: count(1, most) })
     : item('minecraft:stick', { condition: { type: 'minecraft:random_chance', chance: 0.04 }, modifier: count(1, 2) });
   return {
     type: 'minecraft:block',
@@ -200,16 +203,16 @@ function loot(id, kind, states, pieces) {
 /**
  * Writes what a block needs. `states` lists its properties, `variants` names a model or a list of them for each state.
  * The item shows `icon`, the shape `item` or else the block's own model. `grows` names the states that grow on their own.
+ * `shapes` replaces `box` where the outline depends on a state. Without tools it breaks into one to `most` `pieces`.
  */
-function block(id, kind, { light = 0, box = [2, 0, 2, 14, 16, 14], states, variants, icon, item, pieces, grows }) {
+export function block(id, kind, { light = 0, box = [2, 0, 2, 14, 16, 14], shapes, states, variants, icon, item, pieces, most, grows }) {
   const { template, sounds } = KINDS[kind];
-  const leaves = kind === 'leaves';
+  const [leaves, log] = ['leaves', 'log'].map((k) => kind === k);
   json(data, 'horizon/block/' + id, {
     template,
-    properties: { ...(!leaves && { occludes: false }), hardness: leaves ? 0.2 : 0, sounds, light, random_ticks: grows },
-    ...(leaves
-      ? { default_state: { persistent: 'true' } }
-      : { shapes: { default: [box.map((v) => v / 16)] }, collision_shapes: { default: [] } }),
+    ...(!log && { properties: { ...(!leaves && { occludes: false }), hardness: leaves ? 0.2 : 0, sounds, light, random_ticks: grows } }),
+    ...(leaves && { default_state: { persistent: 'true' } }),
+    ...(!leaves && !log && { shapes: shapes ?? { default: [box.map((v) => v / 16)] }, collision_shapes: { default: [] } }),
     ...(states && {
       state_properties: Object.fromEntries(
         Object.entries(states).map(([k, values]) => [k, { type: 'enum', values }]),
@@ -229,54 +232,75 @@ function block(id, kind, { light = 0, box = [2, 0, 2, 14, 16, 14], states, varia
     });
   } else json(assets, 'models/item/' + id, item ? { parent: 'minecraft:block/block', ...item.model(0, id) } : { parent: 'deepwild:block/' + id });
   assert(PLANTS.includes(id) && names.every((all) => all['block.deepwild.' + id]), id + ' has no name');
-  json(data, 'loot_table/blocks/' + id, loot(id, kind, states, pieces));
+  json(data, 'loot_table/blocks/' + id, loot(id, kind, states, pieces, most));
 }
-const model = (name, shape, particle, row, rows) =>
+export const model = (name, shape, particle, row, rows) =>
   json(assets, 'models/block/' + name, shape.model(row ?? 0, particle, rows));
 
-const cube = (name) =>
+export const cube = (name) =>
   json(assets, 'models/block/' + name, {
     parent: 'minecraft:block/cube_all',
     render_type: 'minecraft:cutout',
     textures: { all: 'deepwild:block/' + name },
   });
 
-/* ---------------------------------------------------------- river fern */
-
-/** A frond from its foot up: a dark rib and slanting leaflets, the longest a third of the way up. */
-const frond = (w, h, bare) =>
-  canvas(w, h, (set) => {
-    const rib = (w - 1) / 2;
-    const dot = (x, up, step) => set(x, h - 1 - up, 'fern', step);
-    const reach = (up) => {
-      const f = (up - bare) / (h - bare);
-      return f < 0 ? 0 : rib * (f < 0.3 ? 0.5 + (0.5 * f) / 0.3 : ((1 - f) / 0.7) ** 0.75);
-    };
-    for (const side of [-1, 1])
-      for (let up = bare + (side > 0 ? 1 : 0); up < h - 2; up += 3) {
-        const long = Math.max(1, Math.round(reach(up)));
-        const tone = 2 + Math.round((1.6 * up) / h) + (side < 0 ? 1 : 0);
-        for (let i = 1; i <= long; i++) {
-          const y = up + Math.floor(i * 0.5);
-          if (i < long) dot(rib + side * i, y - 1, tone - 1);
-          dot(rib + side * i, y, tone + (i === long ? 2 : i > long / 2 ? 1 : 0));
-        }
-      }
-    for (let up = 0; up < h; up++) dot(rib, up, up < bare ? 1 : up > h - 4 ? 5 : up % 3 ? 2 : 3);
+/** A model of the game with our textures. */
+export const plain = (name, parent, textures) =>
+  json(assets, 'models/block/' + name, {
+    parent: 'minecraft:block/' + parent,
+    textures: Object.fromEntries(Object.entries(textures).map(([k, v]) => [k, 'deepwild:block/' + v])),
   });
 
+/** A picture from rows of digits, each a step of `ramp`. Other letters come from `more`. */
+export const drawn = (ramp, rows, more = {}) => {
+  const [w, h] = [rows[0].length, rows.length];
+  rows.forEach((row, i) => assert(row.length === w, `row ${i} has ${row.length} of ${w} pixels: ${row}`));
+  return Object.assign(fromRows(rows, { ...Object.fromEntries([...'0123456'].map((d) => [d, ink(ramp, +d)])), ...more }), { w, h });
+};
+
+/* ---------------------------------------------------------- river fern */
+
+/**
+ * A frond from its foot up. `left` and `right` are its leaflets from the bottom: where each starts, how long it is and how
+ * much it rises. They are two pixels thick, lit from above, and no two follow each other evenly.
+ */
+export const frond = (w, h, left, right, ramp = 'fern') =>
+  canvas(w, h, (set) => {
+    const rib = (w - 1) / 2;
+    const dot = (x, up, step) => set(x, h - 1 - up, ramp, step);
+    for (const [side, list] of [[-1, left], [1, right]])
+      for (const [up, long, rise] of list) {
+        const tone = (up > h * 0.62 ? 4 : up > h * 0.3 ? 3 : 2) + (side < 0 ? 1 : 0);
+        for (let i = 1; i <= long; i++) {
+          const y = up + Math.round((i * rise) / long);
+          if (i < long) dot(rib + side * i, y - 1, tone - 2);
+          dot(rib + side * i, y, tone - (i === 1 ? 1 : 0));
+        }
+      }
+    for (let up = 0; up < h; up++) dot(rib, up, up < h * 0.25 ? 1 : up > h - 3 ? 4 : up > h * 0.7 ? 3 : 2);
+  });
+const LONG_FROND = [
+  [[7, 3, 1], [10, 5, 1], [13, 5, 2], [16, 6, 2], [20, 6, 2], [23, 5, 2], [26, 6, 3], [30, 5, 2], [33, 4, 2], [36, 4, 2], [39, 2, 1], [42, 1, 1]],
+  [[8, 4, 1], [11, 4, 1], [14, 6, 2], [18, 6, 2], [21, 5, 2], [24, 6, 3], [27, 5, 2], [31, 5, 2], [34, 3, 1], [37, 3, 2], [40, 2, 1]],
+];
+const MIDDLE_FROND = [
+  [[5, 3, 1], [8, 4, 1], [11, 5, 2], [14, 5, 2], [18, 4, 2], [21, 5, 2], [24, 3, 1], [27, 3, 2], [30, 1, 1]],
+  [[6, 4, 1], [9, 4, 1], [12, 5, 2], [16, 5, 2], [19, 4, 1], [22, 4, 2], [25, 3, 2], [29, 2, 1]],
+];
+const LOW_FROND = [
+  [[3, 3, 1], [6, 4, 1], [9, 4, 2], [13, 3, 1], [16, 2, 1]],
+  [[4, 3, 1], [7, 4, 2], [11, 4, 2], [14, 2, 1], [17, 1, 1]],
+];
+
 /** A young frond that is still rolled up. */
-const FIDDLE = fromRows(
-  ['..bcd..', '.bd.ec.', '.c.ce.d', '.c.bc.d', '.cb..cd', '..bccd.', '.....b.', '.....c.', '....bc.', '....c..', '....c..', '...bc..', '...b...', '...b...'],
-  Object.fromEntries([...'abcdef'].map((k, i) => [k, ink('fern', i + 1)])),
-);
+const FIDDLE = drawn('fern', ['.3445..', '33..54.', '32.34.5', '32.33.5', '.22..44', '..2344.', '....43.', '....43.', '....32.', '...32..', '...32..', '...32..', '...21..', '...21..']);
 
 function riverFern() {
   const sheet = new Sheet('river_fern', 48);
   const [long, middle, low, young] = [
-    sheet.add(13, 46, frond(13, 46, 7)),
-    sheet.add(11, 34, frond(11, 34, 5)),
-    sheet.add(9, 20, frond(9, 20, 3)),
+    sheet.add(13, 46, frond(13, 46, ...LONG_FROND)),
+    sheet.add(11, 34, frond(11, 34, ...MIDDLE_FROND)),
+    sheet.add(9, 20, frond(9, 20, ...LOW_FROND)),
     sheet.add(7, 14, FIDDLE),
   ];
   sheet.save();
@@ -321,45 +345,45 @@ function riverFern() {
       const lay = (pic, w, h, x, y) => {
         for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) pic(u, v) && set(x + u, y + v, 'fern', pic(u, v).step);
       };
-      lay(frond(7, 11, 2), 7, 11, 0, 5);
-      lay(frond(7, 11, 2), 7, 11, 9, 5);
-      lay(frond(9, 16, 2), 9, 16, 4, 0);
+      const small = frond(7, 11, [[3, 3, 1], [7, 2, 1]], [[5, 3, 1], [9, 1, 1]]);
+      lay(small, 7, 11, 0, 5);
+      lay(small, 7, 11, 9, 5);
+      lay(frond(9, 16, [[3, 3, 1], [7, 4, 2], [11, 3, 1]], [[5, 4, 1], [9, 3, 2], [13, 2, 1]]), 9, 16, 4, 0);
     }),
   });
 }
 
 /* ------------------------------------------------------------ glowcaps */
 
-/** The caps match the ones that grow on a Moss Snail. */
-const capTop = (spots, seed) => (u, v, w, h) => {
-  const rim = Math.min(u, v, w - 1 - u, h - 1 - v);
-  const corner = rim === 0 && (u === 0 || u === w - 1) && (v === 0 || v === h - 1);
-  if (spots.some(([x, y, s = 1]) => u >= x && v >= y && u < x + s && v < y + s)) return ink('cap', 5);
-  return ink('cap', corner ? 1 : rim === 0 ? 2 : u + v < w - 2 && hash(u, v, seed) > 0.4 ? 4 : 3);
+/** The caps keep the colours of the ones on a Moss Snail. Each has a calm middle, a dark rim and two or three pale flecks. */
+const CAPS = {
+  8: {
+    up: ['12222221', '23345532', '23334432', '23333332', '25433332', '25433342', '23333322', '12222221'],
+    down: ['23333332', '34244243', '32444423', '34455443', '34455443', '32444423', '34244243', '23333332'],
+    side: ['22355322', '13344231'],
+    crown: ['344432', '455433', '455333', '433354', '333344', '233322'],
+    top: ['334433'],
+  },
+  6: {
+    up: ['122221', '234532', '233432', '243332', '254332', '122221'],
+    down: ['233332', '342243', '324423', '324423', '342243', '233332'],
+    side: ['235322', '134421'],
+    crown: ['3443', '4553', '3543', '2332'],
+    top: ['3443'],
+  },
+  4: { up: ['2332', '3554', '3443', '2332'], down: ['2332', '3443', '3443', '2332'], side: ['2432'] },
+  2: { up: ['45', '34'], down: ['33', '33'], side: ['23'] },
 };
-const capSide = (seed) => (u, v, w, h) =>
-  ink('cap', v === h - 1 && h > 1 ? 4 : hash(u >> 1, 0, seed) > 0.84 ? 5 : u === 0 || u === w - 1 ? 2 : 3);
-const gills = (u, v, w) => {
-  const [x, y] = [Math.abs(u - (w - 1) / 2), Math.abs(v - (w - 1) / 2)];
-  return ink('cap', x < 1 && y < 1 ? 5 : (x > y ? v : u) % 2 ? 5 : 3);
-};
+const STEMS = { 1: ['0', '2', '2', '2', '1', '1', '1'], 2: ['00', '21', '32', '32', '32', '21', '11'] };
 
 function glowcaps() {
   const sheet = new Sheet('glowcaps', 32);
-  const stem = Object.fromEntries(
-    [1, 2].map((w) => [w, sheet.add(w, 7, (u, v) => ink('stem', v === 0 ? 0 : 2 + (u ? -1 : 1) - (v > 5 ? 1 : 0)))]),
-  );
-  const cap = (w, brimSpots, crownSpots, seed) => ({
-    w,
-    brim: { up: sheet.add(w, w, capTop(brimSpots, seed)), down: sheet.add(w, w, gills), side: sheet.add(w, w > 4 ? 2 : 1, capSide(seed)) },
-    crown: crownSpots && { up: sheet.add(w - 2, w - 2, capTop(crownSpots, seed + 1)), side: sheet.add(w - 2, 1, capSide(seed + 1)) },
+  const lay = (ramp, rows) => sheet.add(rows[0].length, rows.length, drawn(ramp, rows));
+  const stem = Object.fromEntries(Object.entries(STEMS).map(([w, rows]) => [w, lay('stem', rows)]));
+  const [big, middle, small, button] = [8, 6, 4, 2].map((w) => {
+    const { up, down, side, crown, top } = CAPS[w];
+    return { w, brim: { up: lay('cap', up), down: lay('cap', down), side: lay('cap', side) }, crown: crown && { up: lay('cap', crown), side: lay('cap', top) } };
   });
-  const [big, middle, small, button] = [
-    cap(8, [[0, 3], [6, 0], [7, 6]], [[1, 1, 2], [4, 3], [2, 4]], 3),
-    cap(6, [[0, 1], [5, 4]], [[1, 1], [2, 2]], 8),
-    cap(4, [[1, 1], [2, 3]], null, 14),
-    cap(2, [[0, 0]], null, 20),
-  ];
   sheet.save();
   const grow = (shape, x, z, high, { w, brim, crown }, yaw, lean) => {
     const [at, m, s] = [[x, 0, z], leaning(yaw, lean), w > 5 ? 1 : 0.5];
@@ -394,30 +418,20 @@ function glowcaps() {
 
 /* ---------------------------------------------------------- lamp plant */
 
-/** A pointed leaf with a pale rib; its left half catches the light. */
-const blade = (w, h) =>
-  canvas(w, h, (set) => {
-    const rib = (w - 1) / 2;
-    for (let up = 0; up < h; up++) {
-      const f = up / (h - 1);
-      const wide = Math.round((rib + 0.4) * Math.sin(Math.PI * Math.min(1, 0.1 + f * 0.9) ** 0.85));
-      for (let i = -wide; i <= wide; i++) {
-        const vein = (up + Math.abs(i)) % 4 === 0;
-        set(rib + i, h - 1 - up, 'leaf', i === 0 ? 4 : (i < 0 ? 3 : 2) - (vein ? 1 : 0) + (Math.abs(i) === wide && i < 0 ? 1 : 0));
-      }
-    }
-  });
+/** A broad leaf, folded along a dark rib. Its left half catches the light. */
+const BLADE = ['...4...', '..442..', '..4423.', '.44323.', '.443233', '4443233', '4442332', '.443232', '.34232.', '..3222.', '...2...'];
 
 function lampPlant() {
   const sheet = new Sheet('lamp_plant', 32);
-  const leaf = sheet.add(7, 11, blade(7, 11));
-  const stalk = sheet.add(1, 10, (u, v) => ink('stalk', v % 4 === 0 ? 2 : 1));
-  const hood = { up: sheet.add(3, 3, (u, v) => ink('leaf', u === 1 && v === 1 ? 1 : 3)), side: sheet.add(3, 1, (u) => ink('leaf', u === 1 ? 4 : 3)) };
+  const lay = (ramp, rows) => sheet.add(rows[0].length, rows.length, drawn(ramp, rows));
+  const leaf = lay('leaf', BLADE);
+  const stalk = lay('stalk', [...'2211211221']);
+  const hood = { up: lay('leaf', ['343', '424', '333']), side: lay('leaf', ['343']) };
   // A round fruit from four boxes. What sticks out the most is the brightest.
-  const dome = sheet.add(3, 3, (u, v) => ink('amber', u === 1 && v === 1 ? 5 : u === 1 || v === 1 ? 4 : 3));
-  const side = sheet.add(3, 1, (u) => ink('amber', u === 1 ? 3 : 2));
-  const edge = sheet.add(4, 4, (u, v) => ink('amber', u % 3 && v % 3 ? 3 : u % 3 || v % 3 ? 2 : 1));
-  const pole = { down: sheet.add(3, 3, (u, v) => ink('amber', u === 1 && v === 1 ? 0 : 2)), side };
+  const dome = lay('amber', ['543', '443', '332']);
+  const side = lay('amber', ['332']);
+  const edge = lay('amber', ['3332', '4332', '3322', '2211']);
+  const pole = { down: lay('amber', ['221', '232', '122']), side };
   const bud = { up: sheet.add(2, 2, () => ink('leaf', 3)), down: sheet.add(2, 2, () => ink('amber', 1)), side: sheet.add(2, 3, (u, v) => (v === 2 ? ink('amber', 2) : ink('leaf', 4 - v - u))) };
   sheet.save();
 
@@ -471,24 +485,18 @@ function lampPlant() {
 
 /* ------------------------------------------------------- glowing vines */
 
+/** Broad leaves like those of cave vines, in two kinds and two ends. */
+const VINES = [
+  ['..44...s........', '.4433..s........', '.443322t........', '..3322.t..33....', '...22..s.3332...', '.......t33322...', '.......s.3221...', '.......s..2.....', '..33...s........', '.3332..ts.......', '.33222t.s..44...', '..2221.t..4433..', '...1...s.44332..', '.......t223322..', '.......s...22...', '.......s........'],
+  ['.......s..44....', '.......s.4433...', '.......t44332...', '.......t.3322...', '..33...s..22....', '.33322.s........', '.332222t........', '..2221.ts.......', '...1....s..33...', '........s.3332..', '.......t2233222.', '..44...s..3221..', '.4433..s...2....', '.443322t........', '..3322.s........', '...22..s........'],
+  ['.......s........', '..44...s........', '.4433..s..33....', '.443322t.3332...', '..3322.t33322...', '...2...s.221....', '.......s........', '......44........', '......3.........'],
+  ['.......s..44....', '.......s.4433...', '.......t44332...', '..33...s..22....', '.33322.s........', '..3222t.........', '...2...4........'],
+];
+
 function glowingVines() {
   const sheet = new Sheet('glowing_vines', 48);
   // The stem stays in the middle, so a vine goes on whichever way its next block is turned.
-  const heart = ['.bb.', 'bccb', 'bcdc', '.cc.', '..c.'];
-  const vine = (leaves, end) =>
-    canvas(16, 16, (set) => {
-      for (let v = 0; v < end; v++) set(v % 8 < 4 ? 7 : 8, v, 'stalk', v % 4 === 1 ? 2 : 1);
-      for (const [x, y] of leaves)
-        heart.forEach((row, v) =>
-          [...row].forEach((c, u) => c !== '.' && set(x < 8 ? x + 3 - u : x + u, y + v, 'leaf', ' bcd'.indexOf(c) + (x < 8 ? 1 : 0))),
-        );
-    });
-  const [one, other, last, tail] = [
-    vine([[3, 1], [9, 5], [2, 9]], 16),
-    vine([[9, 0], [3, 6], [9, 11]], 16),
-    vine([[3, 0], [9, 3]], 9),
-    vine([[9, 0], [4, 4]], 7),
-  ].map((draw) => sheet.add(16, 16, draw));
+  const [one, other, last, tail] = VINES.map((rows) => sheet.add(16, 16, drawn('leaf', [...rows, ...Array(16 - rows.length).fill('.'.repeat(16))], { s: ink('stalk', 0), t: ink('stalk', 1) })));
   const calyx = { up: sheet.add(2, 2, () => ink('leaf', 3)), side: sheet.add(2, 1, () => ink('leaf', 2)) };
   const cup = { up: sheet.add(2, 2, () => ink('bell', 1)), side: sheet.add(2, 2, (u, v) => ink('bell', 1 + v + (u ? 0 : 1))) };
   const rim = {
@@ -522,7 +530,7 @@ function glowingVines() {
     states: { part: ['tip', 'body'] },
     variants: { 'part=body': every(['glowing_vines_1', 'glowing_vines_2']), 'part=tip': every(['glowing_vines_tip']) },
     icon: canvas(16, 16, (set) => {
-      const pic = vine([[3, 0], [9, 3], [2, 6]], 13);
+      const pic = drawn('leaf', [...VINES[0].slice(0, 13), ...Array(3).fill('.'.repeat(16))], { s: ink('stalk', 0), t: ink('stalk', 1) });
       for (let v = 0; v < 16; v++) for (let u = 0; u < 16; u++) if (pic(u, v)) set(u, v, pic(u, v).ramp, pic(u, v).step);
       for (const [x, y] of [[9, 9], [3, 11], [12, 0]])
         ['.gg.', '.ab.', '.bc.', 'cddc'].forEach((row, v) =>
@@ -534,65 +542,55 @@ function glowingVines() {
 
 /* -------------------------------------------------------------- willow */
 
-/** One narrow leaf that hangs from (x, y) and drifts to its side. */
-const willowLeaf = (set, x, y, side, tone, long = 5) => {
-  for (let k = 0; k < long; k++) {
-    const out = k > long / 2 ? side : 0;
-    set(x + out, y + k, 'willow', tone + (k === long - 1 ? 1 : 0));
-    if (k > 0 && k <= long / 2) set(x + side, y + k, 'willow', tone - 1);
-  }
-};
-/** A thin twig in column `x` down to row `end`, with a leaf on one side and then on the other. It goes on below when `end` is `high`. */
+/** Where the leaves of a twig start, on which side and how long they are. Two kinds, so a curtain doesn't look knitted. */
+const SPRIGS = [
+  [[0, 1, 5], [2, -1, 4], [7, 1, 4], [8, -1, 6], [13, 1, 5], [16, -1, 5], [19, 1, 4]],
+  [[1, -1, 6], [5, 1, 5], [9, -1, 4], [11, 1, 5], [14, -1, 5], [18, 1, 5], [20, -1, 3]],
+];
+/** A thin twig in column `x` down to row `end`. It goes on below when `end` is `high`. */
 const twig = (set, x, end, { first = 0, side = 1, bend = 0, tone = 3, high = 16 } = {}) => {
-  const stops = end < high;
   const at = (v) => x + (v > 4 && v < 11 ? bend : 0);
-  for (let v = 0; v < end; v++) set(at(v), v, 'willow', 1);
-  for (let v = first, k = 0; v < end - 1; v += 4, k++) {
-    const s = k % 2 ? -side : side;
-    const late = stops && v / end > 0.6 ? 1 : 0;
-    willowLeaf(set, at(v) + s, v, s, tone + late + (k % 3 === 1 ? 1 : 0), Math.min(stops ? 4 : 5, high - v));
-  }
-  if (end < high - 1) willowLeaf(set, at(end), end - 1, side, tone + 1, 3);
-};
-
-/** Three to five leaves that fan out from one point, dark at the foot and bright at the tips. */
-const spray = (set, x, y, tone, wide) => {
-  for (const out of wide ? [2, -2, 1, -1, 0] : [1, -1, 0]) {
-    const long = 7 - Math.abs(out);
-    for (let k = 0; k < long; k++) {
-      const u = Math.round((out * 1.5 * k) / long);
-      const step = tone + (k < 2 ? -1 : k === long - 1 ? 1 : 0) - (out > 0 ? 1 : 0);
-      set(x + out + u, y + k + Math.abs(out), 'willow', step);
+  for (let v = 0; v < end; v++) set(at(v), v, 'willow', v % 7 === 3 ? 2 : 1);
+  for (const [v, way, long] of SPRIGS[(x + first) % 2]) {
+    if (v < first || v >= end - 1) continue;
+    const s = way * side;
+    const late = end < high && v / end > 0.5 ? 1 : 0;
+    for (let k = 0; k < long && v + k < high; k++) {
+      const out = k < 1 ? 1 : 2;
+      set(at(v) + s * out, v + k, 'willow', tone + late + (k === long - 1 ? 1 : 0) - (s > 0 ? 0 : 1));
+      if (k > 0 && k < long - 1) set(at(v) + s, v + k, 'willow', tone + late - 1 - (s > 0 ? 0 : 1));
     }
   }
+  if (end < high - 1) for (let k = 0; k < 3; k++) set(at(end), end + k - 1, 'willow', tone + k);
 };
-/** Sprays in rows from the bottom up, so the upper ones cover the feet of the lower ones. */
-const layers = (set, rows, seed) =>
-  rows.forEach((y, row) => {
-    for (let i = 0; i < 3; i++) {
-      const n = hash(i, row, seed);
-      const x = i * 5 + (row % 2) * 3 + Math.floor(n * 3);
-      spray(set, x, y + Math.floor(hash(row, i, seed) * 3), n > 0.7 ? 4 : n < 0.25 ? 2 : 3, hash(i, y, seed + 1) > 0.4);
-    }
-  });
 
+/** Long leaves that hang side by side: `[x, y, length, tone, width]`. Each is dark where it starts and bright at its tip. */
+const hang = (set, list) => {
+  for (const [x, y, long, tone, wide = 2] of list)
+    for (let k = 0; k < long; k++)
+      for (let i = 0; i < wide; i++) {
+        if (wide > 1 && (k === 0 ? i === 0 : k === long - 1 && i > 0)) continue;
+        const slip = k > long * 0.6 ? 1 : 0;
+        set(x + i + slip, y + k, 'willow', tone + (k < 2 ? -1 : k > long - 3 ? 1 : 0) - (i ? 1 : 0));
+      }
+};
 /** The crown behind the fringes. The tile repeats. */
 const foliage = canvas(
   16,
   16,
   (set) => {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (hash(x >> 1, y >> 1, 5) > 0.1) set(x, y, 'willow', hash(x >> 1, y >> 1, 6) > 0.5 ? 1 : 0);
-    layers(set, [12, 8, 4, 0], 11);
+    for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) set(x, y, 'willow', [1, 1, 2, 2, 1, 1, 1, 2, 2, 1, 1, 2, 2, 2, 1, 1][(x + (y > 8 ? 3 : 0)) % 16]);
+    hang(set, [[0, 8, 8, 3], [6, 10, 7, 3], [11, 9, 8, 2], [3, 5, 8, 3], [8, 3, 8, 4], [14, 4, 8, 3], [1, 0, 8, 4], [5, -2, 7, 2], [11, 0, 8, 3]]);
+    for (const [x, y] of [[4, 15], [10, 2], [13, 8], [2, 9]]) set(x, y);
   },
   true,
 );
 /** Hangs over a side of the crown. The leaves end unevenly and a few twigs reach below the block. */
-const fringe = (twigs, seed) =>
+const fringe = (twigs, shift) =>
   canvas(16, 24, (set) => {
-    const around = (x, y, ramp, step) => set((x + 16) % 16, y, ramp, step);
-    for (const [x, end, side] of twigs) twig(around, x, end, { first: 8 + (x % 3), side, high: 24 });
-    layers(around, [10, 7, 3, -1], seed);
-    for (let x = 0; x < 16; x++) if (hash(x, seed) > 0.3) set(x, 0, 'willow', 2);
+    const around = (x, y, ramp, step) => set((((x + shift) % 16) + 16) % 16, y, ramp, step);
+    for (const [x, end, side] of twigs) twig(around, x, end, { first: 9 + (x % 3), side, high: 24 });
+    hang(around, [[1, 8, 9, 3], [6, 9, 8, 2], [10, 8, 10, 3], [14, 7, 8, 3], [3, 3, 9, 4], [8, 2, 9, 3], [12, 3, 8, 4], [0, 0, 8, 3], [5, -1, 8, 4], [10, -2, 8, 3], [14, -1, 7, 2]]);
   });
 
 function willow() {
@@ -667,24 +665,30 @@ function willow() {
 
 function azalea() {
   const id = 'blooming_azalea_leaves';
-  const flower = ['.cd.', 'bdec', 'abdc', '.ab.'];
-  const small = ['.d.', 'bec', '.b.'];
-  // Flowers grow in clusters, and two pictures keep the clusters from making rows.
+  // Clumps of leaves as on an azalea of the game, with more flowers. A flower is a ring around a dark middle.
+  const SPRAYS = [['.33.', '3322', '2211'], ['33.', '3322', '.221', '..1.'], ['.332', '3222', '.211'], ['332', '221']];
+  const spread = [
+    [0, 0, 0], [5, 1, 1], [10, 15, 2], [13, 2, 3], [2, 4, 2], [8, 5, 0], [12, 6, 1], [15, 5, 3], [0, 8, 1], [5, 8, 3], [9, 9, 2], [14, 10, 0], [3, 12, 0], [7, 12, 1], [12, 13, 3], [0, 13, 3],
+  ];
+  const holes = [[4, 3], [9, 3], [1, 7], [7, 7], [8, 7], [15, 9], [4, 11], [12, 9], [11, 12], [2, 15], [6, 15], [12, 1]];
+  const ring = ['cdc', 'bxc', 'aab'];
+  const open = ['.cd.', 'cdxc', 'bccb', '.ab.'];
+  const bud = ['cd', 'ab'];
   const clusters = [
-    [[flower, 0, 0], [flower, 4, 1], [flower, 1, 4], [small, 5, 5], [flower, 10, 7], [flower, 13, 10], [flower, 9, 11], [small, 6, 9], [small, 10, 2], [small, 2, 11]],
-    [[flower, 6, 3], [flower, 9, 6], [flower, 5, 7], [small, 11, 3], [small, 2, 6], [flower, 14, 12], [flower, 1, 13], [small, 13, 8], [flower, 8, 13], [small, 2, 1]],
+    [[ring, 1, 1], [open, 4, 3], [bud, 1, 5], [open, 10, 7], [ring, 13, 10], [bud, 9, 11], [ring, 5, 11], [bud, 12, 2]],
+    [[open, 6, 1], [ring, 9, 4], [bud, 5, 6], [ring, 1, 9], [open, 12, 11], [ring, 10, 14], [bud, 15, 8]],
   ];
   const models = clusters.map((flowers, i) => {
     const name = id + (i ? '_2' : '');
     const sheet = new Sheet(name);
-    const paint = (set) => {
-      for (let y = 0; y < 16; y++)
-        for (let x = 0; x < 16; x++)
-          if (hash(x, y, 9 + i) > 0.08) set(x, y, 'azalea', Math.floor(hash(x >> 1, y >> 1, 4 + i) * 3.2) + (hash(x, y, 2) > 0.7 ? 1 : 0));
-      for (const [rows, x, y] of flowers)
-        rows.forEach((row, v) => [...row].forEach((c, u) => c !== '.' && set(x + u, y + v, 'bloom', 'abcde'.indexOf(c))));
-    };
-    sheet.add(16, 16, canvas(16, 16, paint, true));
+    sheet.add(16, 16, canvas(16, 16, (set) => {
+      // The second picture is the first one turned over and pushed along.
+      const at = ([x, y]) => (i ? [20 - x, y + 5] : [x, y]);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) set(x, y, 'azalea', [1, 1, 0, 1, 1, 1, 0, 1][(x + y * 3) % 8]);
+      for (const [x, y, kind] of spread) SPRAYS[kind].forEach((row, v) => [...row].forEach((c, u) => c !== '.' && set(...at([x + u, y + v]), 'azalea', +c + (v === 0 && u === 1 && kind !== 2 ? 1 : 0))));
+      for (const hole of holes) set(...at(hole));
+      for (const [rows, x, y] of flowers) rows.forEach((row, v) => [...row].forEach((c, u) => c !== '.' && (c === 'x' ? set(x + u, y + v, 'azalea', 0) : set(x + u, y + v, 'bloom', 'abcd'.indexOf(c)))));
+    }, true));
     sheet.save();
     cube(name);
     return name;

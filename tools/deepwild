@@ -13,7 +13,7 @@ esac
 for part in ice plants lurker; do
   node "mods/deepwild/design/deep-freeze/$part.mjs"
 done
-for part in trees plants harvest snail snatcher; do
+for part in trees plants tree-fern harvest snail snatcher; do
   node "mods/deepwild/design/fern-gardens/$part.mjs"
 done
 for mob in capling pillbug; do

@@ -1,10 +1,16 @@
-//! Plants made of more than one block: river ferns that stand and strands that hang.
+//! Plants that need more than soil: river ferns of several blocks, strands that hang, young fronds and ferns on rock.
 use crate::mobs;
 use mod_api::*;
 
 const FERN: &str = "deepwild:river_fern";
 const VINES: &str = "deepwild:glowing_vines";
 const FRONDS: &str = "deepwild:willow_fronds";
+pub const FIDDLEHEADS: &str = "deepwild:fiddleheads";
+pub const ROCK_FERN: &str = "deepwild:rock_fern";
+/// The leaves of a tree fern, and the ends of its fronds that hang from them.
+pub const CROWN: &str = "deepwild:tree_fern_leaves";
+pub const TREE_FRONDS: &str = "deepwild:tree_fern_fronds";
+pub const TURNS: [&str; 4] = ["0", "1", "2", "3"];
 const SHORT: [&str; 2] = ["short_bottom", "short_top"];
 const TALL: [&str; 3] = ["tall_bottom", "tall_middle", "tall_top"];
 /// Young shoots on a short and on a tall fern.
@@ -15,7 +21,11 @@ const REGROWS: i32 = 8;
 pub fn register(r: &mut dyn Registrar) {
     let fern = r.block_key(FERN);
     r.block_part(fern, Fern);
-    for name in [VINES, FRONDS] {
+    let young = r.block_key(FIDDLEHEADS);
+    r.block_part(young, Fiddleheads);
+    let rock = r.block_key(ROCK_FERN);
+    r.block_part(rock, RockFern);
+    for name in [VINES, FRONDS, TREE_FRONDS] {
         let key = r.block_key(name);
         r.block_part(key, Strand(name));
     }
@@ -61,12 +71,15 @@ fn stands(level: &dyn LevelHost, BlockPos { x, y, z }: BlockPos, own: &str) -> O
     let below = [x, y - 1, z];
     Some(match neighbours(own)[0] {
         Some(other) => part(level, below) == Some(other),
-        None => {
-            let soil = level.block_state(below)?.block();
-            level.block_in_tag(soil, "minecraft:supports_vegetation")?
-                || name(level, below)? == "minecraft:clay"
-        }
+        None => soil(level, below)? || name(level, below)? == "minecraft:clay",
     })
+}
+fn soil(level: &dyn LevelHost, pos: [i32; 3]) -> Option<bool> {
+    level.block_in_tag(level.block_state(pos)?.block(), "minecraft:supports_vegetation")
+}
+/// Every place has its own number, so a plant that is put back looks the same.
+fn mixed(x: i32, y: i32, z: i32) -> u32 {
+    (x.wrapping_mul(7919) ^ z.wrapping_mul(104729) ^ y.wrapping_mul(31)) as u32
 }
 
 #[mod_api::horizon_part]
@@ -104,8 +117,7 @@ impl BlockPart for Fern {
 
     fn set_placed_by(&self, h: &mut dyn ServerHost, e: &mut SetPlacedByEvent<'_>) {
         let [x, y, z] = e.pos;
-        // Every place has its own look, so a fern that is put back looks the same.
-        let mix = (x.wrapping_mul(7919) ^ z.wrapping_mul(104729) ^ y.wrapping_mul(31)) as u32;
+        let mix = mixed(x, y, z);
         let free = matches!(
             e.level
                 .block(h, [x, y + 2, z])
@@ -192,7 +204,66 @@ impl BlockPart for Fern {
     }
 }
 
-/// Hangs in strands. The lowest block is a tip.
+/// Young fronds that are still rolled up. They stand on soil or on top of a tree fern.
+struct Fiddleheads;
+
+impl Fiddleheads {
+    fn stands(level: &dyn LevelHost, BlockPos { x, y, z }: BlockPos) -> Option<bool> {
+        let below = [x, y - 1, z];
+        Some(soil(level, below)? || name(level, below)? == CROWN)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for Fiddleheads {
+    fn state_for_placement(&self, level: &dyn LevelHost, e: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+        let BlockPos { x, y, z } = e.context.pos;
+        Some(level.state_with_property(e.state, "turn", TURNS[mixed(x, y, z) as usize / 5 % 4]))
+    }
+    fn can_survive(&self, level: &dyn LevelHost, e: &mut CanSurviveEvent) -> Option<bool> {
+        Self::stands(level, e.pos)
+    }
+    fn update_shape(&self, level: &mut dyn LevelTicksHost, e: &mut UpdateShapeEvent) -> Option<BlockState> {
+        if Self::stands(level, e.pos)? { None } else { level.block_state_id("minecraft:air") }
+    }
+}
+
+/// Grows out of the side of a block and looks away from it.
+struct RockFern;
+
+impl RockFern {
+    fn holds(level: &dyn LevelHost, BlockPos { x, y, z }: BlockPos, state: BlockState) -> Option<bool> {
+        let (wall, side) = match level.state_property(state, "facing")? {
+            "north" => ([x, y, z + 1], BlockFace::North),
+            "south" => ([x, y, z - 1], BlockFace::South),
+            "west" => ([x + 1, y, z], BlockFace::West),
+            _ => ([x - 1, y, z], BlockFace::East),
+        };
+        level.face_sturdy(wall, side, SupportType::Full)
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for RockFern {
+    fn state_for_placement(&self, level: &dyn LevelHost, e: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+        let facing = match e.context.face {
+            Direction::North => "north",
+            Direction::South => "south",
+            Direction::West => "west",
+            Direction::East => "east",
+            _ => return Some(None),
+        };
+        Some(level.state_with_property(e.state, "facing", facing))
+    }
+    fn can_survive(&self, level: &dyn LevelHost, e: &mut CanSurviveEvent) -> Option<bool> {
+        Self::holds(level, e.pos, e.state)
+    }
+    fn update_shape(&self, level: &mut dyn LevelTicksHost, e: &mut UpdateShapeEvent) -> Option<BlockState> {
+        if Self::holds(level, e.pos, e.state)? { None } else { level.block_state_id("minecraft:air") }
+    }
+}
+
+/// Hangs in strands. The lowest block is a tip. The fronds of a tree fern look the same everywhere.
 struct Strand(&'static str);
 
 impl Strand {

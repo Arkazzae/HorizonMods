@@ -195,7 +195,9 @@ Back up existing worlds before upgrading, as old
 A river runs through moss-covered halls under a weeping willow. It starts
 at a waterfall and leaves under a low arch. Two brooks fall from the side
 caves and join it over small steps, and stepping stones cross it in both
-halls. Turquoise bells and mushrooms give most of the light. Gardens
+halls. Ferns crowd the banks, rock ferns grow where water falls, and tree
+ferns stand together in a grove of their own. Turquoise bells and
+mushrooms give most of the light. Gardens
 generate in new chunks inside Lush Caves, usually a few hundred blocks
 apart. Every garden has its own layout. With cheats enabled, use
 `/locate structure deepwild:fern_gardens`. The command gives no height.
@@ -207,6 +209,9 @@ Gardens lie anywhere between about Y −50 and 45.
 | Glowcaps | Light level 8. Break them for 1–3 caps, or use shears or Silk Touch to move the plant. |
 | Lamp Plant | Light level 10. |
 | Glowing Vines | Light level 8. They hang from ceilings and leaves. |
+| Fiddleheads | Young fronds that are still rolled up. Break them for 1–2 young shoots, or use shears or Silk Touch to move the plant. They stand on soil and on Tree Fern Leaves. |
+| Rock Fern | Grows on the side of any full block. |
+| Tree Fern | Its log makes four Jungle Planks. Collect the leaves with shears or Silk Touch. The fronds hang from any leaves. |
 | Willow Leaves, Willow Fronds and Blooming Azalea Leaves | Building blocks. Collect the leaves with shears or Silk Touch. |
 
 ### Vine Snatcher

@@ -7,7 +7,7 @@ mod trees;
 use crate::{
     Pos,
     cave::{self, Block, Cave, Kind},
-    place::{Drawn, Place, Site},
+    place::{Drawn, Place, Site, Version},
 };
 use layout::{Layout, Tile};
 use mod_api::*;
@@ -70,8 +70,13 @@ fn block(tile: Tile) -> State {
         Tile::Strand { tip: false } => ("deepwild:willow_fronds", &[("part", "body")]),
         Tile::Glowcaps => ("deepwild:glowcaps", &[]),
         Tile::Lamp => ("deepwild:lamp_plant", &[]),
-        // Its properties are added by `Layout::block`.
+        // `Layout::block` adds the properties of these three.
         Tile::RiverFern { .. } => ("deepwild:river_fern", &[]),
+        Tile::Fiddleheads { .. } => (plants::FIDDLEHEADS, &[]),
+        Tile::RockFern { .. } => (plants::ROCK_FERN, &[]),
+        Tile::FernLog => ("deepwild:tree_fern_log", &[]),
+        Tile::FernLeaves => (plants::CROWN, &[("persistent", "true")]),
+        Tile::FernTip => (plants::TREE_FRONDS, &[]),
         Tile::WillowLeaves => ("deepwild:willow_leaves", &[("persistent", "true")]),
         Tile::Leaves => ("minecraft:azalea_leaves", &[("persistent", "true")]),
         Tile::Flowering => (
@@ -95,11 +100,12 @@ impl Cave for Layout {
         top: layout::Y.end + COVER,
         any_height: false,
     };
+    const NEWEST: Version = Version::Zoned;
     fn draw(seed: u64) -> Self {
         Self::new(seed)
     }
-    fn original(seed: u64) -> Self {
-        Self::build(seed, crate::place::Version::Original)
+    fn versioned(seed: i64, version: Version) -> Self {
+        Self::build(seed as u64, version)
     }
     fn drawn() -> &'static Drawn<Self> {
         static DRAWN: Drawn<Layout> = Drawn::new();
@@ -124,13 +130,21 @@ impl Cave for Layout {
             _ => Kind::Other,
         }
     }
-    fn block(tile: Tile, deep: bool, _: Place) -> Block {
+    fn block(tile: Tile, deep: bool, place: Place) -> Block {
         let (name, properties) = block(tile);
         match tile {
             Tile::Stone if deep => ("minecraft:deepslate", Vec::new()),
-            Tile::RiverFern { part, turn } => {
-                let turn = ["0", "1", "2", "3"][usize::from(turn)];
-                (name, vec![("part", part), ("turn", turn)])
+            Tile::RiverFern { part, turn } => (name, vec![("part", part), ("turn", plants::TURNS[usize::from(turn)])]),
+            Tile::Fiddleheads { turn } => (name, vec![("turn", plants::TURNS[usize::from(turn)])]),
+            // It looks away from its wall, whichever way the garden is turned.
+            Tile::RockFern { wall } => {
+                let facing = match place.flat([[0, 1], [-1, 0], [0, -1], [1, 0]][usize::from(wall)]) {
+                    [1, _] => "east",
+                    [-1, _] => "west",
+                    [_, 1] => "south",
+                    _ => "north",
+                };
+                (name, vec![("facing", facing)])
             }
             _ => (name, properties.to_vec()),
         }
@@ -152,6 +166,36 @@ mod tests {
     #[test]
     fn a_garden_stays_near_its_start() {
         cave::stays_near_its_start::<Layout>();
+    }
+
+    #[test]
+    fn rock_ferns_keep_their_wall_behind_them() {
+        let ways = [("east", [1, 0]), ("west", [-1, 0]), ("south", [0, 1]), ("north", [0, -1])];
+        for turn in 0..8 {
+            let place = Place::around([100, -20, -300], MIDDLE, 5, turn);
+            for (wall, [x, z]) in [[0, -1], [1, 0], [0, 1], [-1, 0]].into_iter().enumerate() {
+                let (_, properties) = <Layout as Cave>::block(Tile::RockFern { wall: wall as u8 }, false, place);
+                let (_, [a, b]) = ways.iter().find(|(name, _)| properties == [("facing", *name)]).unwrap();
+                let ([from, _, to], [u, _, v]) = (place.world([4, 2, 9]), place.world([4 + x, 2, 9 + z]));
+                assert_eq!([u - from, v - to], [-a, -b], "wall {wall}, turn {turn}");
+            }
+        }
+    }
+
+    #[test]
+    fn old_gardens_keep_their_drawing() {
+        let sum = |version| {
+            let garden = Layout::versioned(20261228, version);
+            let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+            for at in layout::Y.flat_map(|y| layout::Z.flat_map(move |z| layout::X.map(move |x| [x, y, z]))) {
+                for byte in format!("{:?}", garden.tile(at)).bytes() {
+                    hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+                }
+            }
+            hash
+        };
+        // From the release before gardens had zones.
+        assert_eq!([Version::Original, Version::Current].map(sum), [0x2516_4807_4059_febb, 0x780f_b1b1_5de5_95b8]);
     }
 
     #[test]

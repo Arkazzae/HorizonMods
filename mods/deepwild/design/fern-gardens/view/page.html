@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fern Gardens: przed i po</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;background:#0c1311;overflow:hidden}
+body{display:flex;flex-direction:column;color:#e6ecd8;font:16px/1.45 system-ui,sans-serif}
+.view{position:relative;flex:1;min-height:0;overflow:hidden}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+canvas:focus-visible{outline:2px solid #d9c25a;outline-offset:-2px}
+.label,.side{position:absolute;pointer-events:none;white-space:nowrap;font-size:14px;background:#0c1311d9;padding:3px 8px}
+.label{left:0;top:0}
+.side{top:12px;font-weight:600}
+#was{left:12px}
+#now{left:12px}
+#now.second{left:calc(50% + 12px)}
+@media(max-aspect-ratio:1){#now.second{left:12px;top:calc(50% + 12px)}}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px}
+.legend .tree{box-sizing:border-box;border:2px solid;border-radius:50%}
+.wait{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:#0c1311}
+.panel{background:#16201b;border-top:2px solid #5d7f45;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.about{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:48px}
+.about p{margin:0;flex:1 1 420px;max-width:85ch}
+[hidden]{display:none!important}
+button{flex:none;font:600 14px/1 system-ui,sans-serif;color:#e6ecd8;background:#2b3a30;border:0;border-bottom:2px solid #0a100d;padding:0 14px;height:42px;cursor:pointer}
+button:hover{background:#3a4d40}
+button[aria-pressed=true]{background:#a9c46a;color:#18240f;border-color:#5f7a35}
+.sides button[aria-pressed=true],.series button[aria-pressed=true],.seeds button[aria-pressed=true]{background:#e2c264;color:#2b2008;border-color:#8f742c}
+button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+@media(min-width:800px){.seeds{display:none}}
+@media(max-width:799px){.about p{font-size:15px;flex-basis:100%}}
+</style>
+<div class="view"><canvas id="c" tabindex="0" role="img" aria-label="Ogród z paprociami narysowany przez generator, w obecnej i w nowej wersji. Przeciągnij, żeby się rozejrzeć, kółkiem lub strzałkami idź."></canvas><canvas id="m" role="img" aria-label="Mapy trzech ogrodów przed zmianą i po niej" hidden></canvas><span class="side" id="was">Przed</span><span class="side" id="now">Po</span><div class="wait">Sadzę ogród…</div></div>
+<div class="panel"><nav class="row views" aria-label="Widok"></nav><div class="row series" role="group" aria-label="Roślina" hidden></div><div class="about"><div class="row sides" role="group" aria-label="Wersja"></div><div class="row seeds" role="group" aria-label="Ogród" hidden></div><p></p><div class="legend" hidden></div></div></div>
+<noscript>Ten podgląd potrzebuje JavaScriptu.</noscript>
+<script>addEventListener('unhandledrejection', (e) => (document.querySelector('.wait').hidden = false, document.querySelector('.wait').textContent = 'Podgląd nie działa w tej przeglądarce: ' + e.reason.message));</script>
+<script>const DATA = /*DATA*/null;</script>
+<script>/*ENGINE*/</script>
+<script>/*MAIN*/</script>
+</html>

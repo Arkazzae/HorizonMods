@@ -42,6 +42,8 @@ pub trait Cave: Sized + Send + Sync + 'static {
     const INSIDE: i32 = i32::MAX;
     /// More blocks that spill over from the chunks around it, see `mend`.
     const SPILLED: &[&str] = &[];
+    /// How a new cave is drawn. Saved ones keep the version they were made with.
+    const NEWEST: Version = Version::Current;
     fn draw(seed: u64) -> Self;
     fn original(seed: u64) -> Self {
         Self::draw(seed)
@@ -49,7 +51,7 @@ pub trait Cave: Sized + Send + Sync + 'static {
     fn versioned(seed: i64, version: Version) -> Self {
         match version {
             Version::Original => Self::original(seed as u64),
-            Version::Current => Self::draw(seed as u64),
+            Version::Current | Version::Zoned => Self::draw(seed as u64),
         }
     }
     fn drawn() -> &'static Drawn<Self>;
@@ -128,8 +130,8 @@ impl<C: Cave> Caves<C> {
 impl<C: Cave> StructureType for Caves<C> {
     fn find_generation_point(&self, context: &mut dyn GenerationContext) -> Option<FoundStructure> {
         let place = C::place(context)?;
-        let cave = C::drawn().get(place.seed);
-        let cave = cave.get_or_init(|| C::draw(place.seed as u64));
+        let cave = C::drawn().for_version(place.seed, C::NEWEST);
+        let cave = cave.get_or_init(|| C::versioned(place.seed, C::NEWEST));
         // One piece for each chunk, so that their boxes follow the outline of the cave.
         let mut boxes = BTreeMap::<([i32; 2], bool), BoundingBox>::new();
         for ([x, z], [low, high]) in cave.outline() {
@@ -145,7 +147,7 @@ impl<C: Cave> StructureType for Caves<C> {
         }
         Some(FoundStructure {
             position: place.world(C::SITE.middle),
-            pieces: boxes.into_iter().map(|((_, outside), bounds)| self.piece(place, Version::Current, bounds, outside)).collect(),
+            pieces: boxes.into_iter().map(|((_, outside), bounds)| self.piece(place, C::NEWEST, bounds, outside)).collect(),
         })
     }
 

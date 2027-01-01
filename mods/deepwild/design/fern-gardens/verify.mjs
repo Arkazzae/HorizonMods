@@ -6,6 +6,7 @@ import { HARVEST } from './harvest.mjs';
 import { PLANTS } from './plants.mjs';
 import './snail.mjs';
 import './snatcher.mjs';
+import './tree-fern.mjs';
 import './trees.mjs';
 
 const mod = new URL('../../mod/', import.meta.url);
@@ -64,7 +65,8 @@ for (const [id, looks] of Object.entries(models)) {
 const used = new Set();
 for (const id of PLANTS) {
   mesh('item/' + id);
-  const states = json(data, 'horizon/block/' + id).state_properties ?? {};
+  const { template, state_properties } = json(data, 'horizon/block/' + id);
+  const states = state_properties ?? (template.endsWith('_log') ? { axis: { values: ['x', 'y', 'z'] } } : {});
   const all = Object.values(states).reduce((n, { values }) => n * values.length, 1);
   const { variants } = json(assets, 'blockstates/' + id);
   const covers = (key) => Object.keys(states).reduce((n, k) => (key.includes(k + '=') ? n : n * states[k].values.length), 1);

@@ -131,20 +131,26 @@ pub fn deep(pos: Pos) -> bool {
 pub enum Version {
     Original,
     Current,
+    /// A Fern Garden with zones of plants, tree ferns and trees in places of their own.
+    Zoned,
 }
 
 impl Version {
     pub fn read(tag: &Compound) -> Self {
         match tag.get(&"DeepwildLayout".into()) {
             Some(Tag::Byte(1)) => Self::Current,
+            Some(Tag::Byte(2)) => Self::Zoned,
             _ => Self::Original,
         }
     }
 
     pub fn save(self, tag: &mut Compound) {
-        if self == Self::Current {
-            tag.insert("DeepwildLayout".into(), Tag::Byte(1));
-        }
+        let mark = match self {
+            Self::Original => return,
+            Self::Current => 1,
+            Self::Zoned => 2,
+        };
+        tag.insert("DeepwildLayout".into(), Tag::Byte(mark));
     }
 }
 
@@ -208,6 +214,10 @@ mod tests {
         assert_eq!(Version::read(&tag), Version::Current);
         cache.get(42).set(2).unwrap();
         assert_eq!(cache.for_version(42, original).get(), Some(&1));
+        for version in [Version::Current, Version::Zoned] {
+            version.save(&mut tag);
+            assert_eq!(Version::read(&tag), version);
+        }
     }
 
     #[test]
