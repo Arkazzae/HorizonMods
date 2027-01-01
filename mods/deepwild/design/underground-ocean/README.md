@@ -36,3 +36,7 @@ Everything follows from the seed of the world and a place, so that each chunk ca
 | `carve.rs` | Makes all of it in the first step of a chunk. |
 | `grow.rs` | Lets plants, chimneys and dripstone in, in the last step of a chunk. |
 | `stream.rs`, `pull.rs` | The currents, and how they push on both sides of the game. |
+| `realm.rs`, `murk.rs` | The biomes, and how dark the water is. |
+| `plants.rs`, `breath.rs` | What the plants do, the pressure and the air. |
+| `lair.rs`, `whirl.rs` | Where the Leviathan sleeps, and the whirl it stirs up. |
+| `fauna/` | The animals. `places.rs` says who lives where, and `swim.rs` how they move. |

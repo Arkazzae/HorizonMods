@@ -11,6 +11,8 @@ as the Deep Dark, with lakes of acid and a mother asleep among her eggs. In
 colours out of everything near them. **Storm Caves** branch out under the
 desert, where glass made by lightning brings down the light of the day.
 In **Gravity Caves**, on the bedrock, things fall down, then nowhere, then up.
+The **Underground Ocean** fills whole mountains with black water down to the
+bedrock, and flooded caves with currents lead to it.
 Install Deepwild on the **host and all players**. It works on its own. Explore
 new terrain to see the changes.
 
@@ -670,6 +672,65 @@ you are close.
   for good and does nothing. Hit it once, and it breaks into 4–7 Fulgurite Shards.
 
 ![The same figure as a statue of pale glass, in the daylight of a sandy cave](../../docs/deepwild-sandman-statue.webp)
+
+## Underground Ocean
+
+A sea under the mountains, 500 blocks wide and deep down to the bedrock, where
+no light comes from above. Flooded caves branch out around it for another 200
+blocks. They begin at wells, which look like deep ponds and often lie in
+rivers, and a current leads from there to the sea. Each world has one sea in
+about every 1500 blocks, where the land is highest. It generates in new chunks.
+With cheats enabled, use `/locate biome deepwild:underground_ocean`.
+
+### The water
+
+| Where | What it is like |
+| --- | --- |
+| Above Y 20 | Forests of Star Kelp on the shelf. Their buds are the only light. |
+| Y 20 to -30 | Nothing but darkness. **Pressure**: air runs out twice as fast. |
+| Below Y -30 | Silt, Black Smokers and something asleep. Air runs out three times as fast. |
+
+Currents run through the caves and carry you about four blocks in a second.
+Bubbles show where. Ribbon Weed leans the way the water runs, and branches
+without a current are the way back. In the open sea currents come and go by
+themselves within a minute or two. Look for pockets of air under the roof.
+
+### Plants and stone
+
+| Thing | What it does |
+| --- | --- |
+| Star Bud | Eat it under water for a breath. Plant it on the ground of calm water, and it grows into Star Kelp. Buds that were picked come back. |
+| Air Bell | Hangs from the roof of calm caves and catches air. Touch it for a breath, up to three times until it fills again. |
+| Ribbon Weed | Needs shears. Shows the current. |
+| Tube Worms | Live around Black Smokers. Need shears. |
+| Black Smoker | Its bubbles give you air and lift you up. |
+| Prismarine in stone | Drops shards and sometimes crystals. |
+
+### Animals
+
+| Animal | What it does |
+| --- | --- |
+| Blind Fish | Schools that feel every move and part before you. |
+| Glass Fish | You can look through it. Schools drift with the current to the sea. |
+| Crevice Eel | Looks out of cracks in the walls and hides when you come. It only bites back. |
+| Giant Catfish | As long as a boat and gentle. Give it a small fish, hold on, and look where you want to go. |
+| Lanternfish | Hides below a bud of its own among the kelp. Count the stems. |
+
+Take Blind Fish and Glass Fish along in a bucket. Fish burn to food, and half
+of all Lanternfish leave their light.
+
+### Leviathan
+
+Fifty blocks long, it sleeps like a ridge of rock in the deepest trench of its
+sea. Nothing wakes it but the light of a Lanternfish that sinks down to it.
+Its plates turn your weapons away. It charges at lights and at you: be next to
+a column of rock when it does, and it hits the rock. Then it lies dazed for
+fourteen seconds with its gills open, and there you can hurt it. Swim to the
+side when it stirs up a whirl.
+
+It leaves 6 to 10 scales. Five of them and a light make the **Abyssal Helmet**,
+which keeps the pressure away. Each sea has one Leviathan, and it never comes
+back.
 
 ## Hot Springs
 
