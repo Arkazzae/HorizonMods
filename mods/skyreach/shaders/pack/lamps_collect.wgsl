@@ -195,6 +195,83 @@ fn ice_corners(cell: vec3<i32>) -> u32 {
     return found;
 }
 
+// Climb from the middle of a block of glass towards the light: the dye of this sheet and of all above it but the last. `w`
+// is 1 there and 0 with a single sheet. Behind a wall it is -1, and the colour is that of the sheets up to it.
+fn glass_above(cell: vec3<i32>, id: u32) -> vec4<f32> {
+    let way = frame.light_direction;
+    let stride = vec3<i32>(sign(way));
+    let step = 1.0 / max(abs(way), vec3<f32>(1e-4));
+    var next = step * 0.5;
+    var at = cell;
+    var color = vec3<f32>(1.0);
+    var last = stacked_dye(glass_tint(id));
+    var sheet = id;
+    var share = 0.0;
+    // Far enough for two windows at the ends of a hall.
+    for (var i = 0; i < 96; i++) {
+        let crossed = next <= vec3<f32>(min(next.x, min(next.y, next.z)));
+        at += select(vec3<i32>(0), stride, crossed);
+        next += select(vec3<f32>(0.0), step, crossed);
+        let block = block_at(at);
+        let dyed = stained(block.material);
+        if dyed && block.material != sheet && (sheet == 0u || open_axis(at) == 3u) {
+            color *= last;
+            last = stacked_dye(glass_tint(block.material));
+            share = 1.0;
+        }
+        sheet = select(0u, block.material, dyed);
+        // Slabs, fences and doors have a shape in their material and leave some of the light.
+        if block.filled && block.fluid == BLOCK_FLUID_NONE && block.material < 0x80u && !lets_light_through(block.material) {
+            return vec4<f32>(color * last, -1.0);
+        }
+    }
+    return vec4<f32>(color, share);
+}
+
+// The lowest sheet gets the largest number, and 0 stays free for clear air.
+fn pack_stack(depth: f32, color: vec3<f32>, lit: bool) -> u32 {
+    let steps = vec3<u32>(round(saturate(color) * DYE_STEPS)) << DYE_BITS;
+    return select(0u, 0x80000000u, lit) | (u32(clamp(256.0 - depth * 4.0, 1.0, 511.0)) << 22u) | steps.r | steps.g | steps.b;
+}
+
+// Draw a block of glass into the map of other_sheets().
+fn stack_glass(cell: vec3<i32>, corner: vec3<f32>, id: u32) {
+    let way = frame.light_direction;
+    let near = colored_lamps * (1.0 - smoothstep(STACK_REACH.x, STACK_REACH.y, length(corner + 0.5)));
+    if way.y <= 0.0 || near <= 0.0 { return; }
+    atomicStore(&local_sources[ANY_GLASS], 1u);
+    let above = glass_above(cell, id);
+    if above.w == 0.0 { return; }
+    // Sheets in the shade only matter next to a lit stack.
+    if above.w > 0.0 { atomicStore(&local_sources[ANY_STACK], 1u); }
+    let word = pack_stack(dot(corner + 0.5, way), mix(vec3<f32>(1.0), above.rgb, near), above.w > 0.0);
+    let right = light_side(way);
+    let up = cross(right, way);
+    var axis = open_axis(cell);
+    if axis == 3u {
+        let steep = abs(way);
+        axis = select(select(2u, 1u, steep.y >= max(steep.x, steep.z)), 0u, steep.x > max(steep.y, steep.z));
+    }
+    var across = vec3<i32>(0);
+    var along = vec3<i32>(0);
+    across[(axis + 1u) % 3u] = 1;
+    along[(axis + 2u) % 3u] = 1;
+    // The dye runs on for half a block behind a frame, or the soft edge of a patch of light would be pale.
+    let low = -2 * vec2<i32>(vec2<bool>(framed(cell - across), framed(cell - along)));
+    let high = 4 + 2 * vec2<i32>(vec2<bool>(framed(cell + across), framed(cell + along)));
+    for (var y = low.y; y < high.y; y++) {
+        for (var x = low.x; x < high.x; x++) {
+            let point = corner + 0.5 + vec3<f32>(across) * (f32(x) * 0.25 - 0.375) + vec3<f32>(along) * (f32(y) * 0.25 - 0.375);
+            atomicMax(&local_sources[stack_index(vec2<i32>(floor(stack_spot(point, right, up))))], word);
+        }
+    }
+}
+
+fn framed(at: vec3<i32>) -> bool {
+    let block = block_at(at);
+    return block.filled && !stained(block.material);
+}
+
 fn compute(input: ComputeInput) {
     if !input.in_bounds { return; }
     if input.cell.z == 0u && all(input.cell.xy < vec2<u32>(WEATHER_SIDE)) && precipitation_quality > 0u && climate[C_SQUALL].z > 0.0 {
@@ -207,6 +284,9 @@ fn compute(input: ComputeInput) {
     let id = block.material;
     if id == M_RED_TORCH || small_emitter(id) || id == M_ICE_LAMP || id == M_GLAND || (id >= M_LANTERN && id <= M_TORCH) {
         collect_lamp(id, pos);
+    }
+    if stained(id) && frame.has_skylight != 0u {
+        stack_glass(origin + pos, local_corner() - frame.camera_position + vec3<f32>(pos), id);
     }
     // Beams in the air ask what stands over them (post/mist.wgsl). Glass and lanterns count, foliage does not.
     let look = looks_like(id);

@@ -9,13 +9,7 @@ fn occupancy(block: GridBlock) -> u32 {
     if !block.filled || block.fluid != BLOCK_FLUID_NONE { return 0u; }
     // Neighbouring emitters form a single luminous panel. Otherwise
     // sampling through a clear window can draw their cell boundaries.
-    let id = block.material;
-    let clear = stained(id) || id == M_CLEAR_GLASS || id == M_ICE || id == M_ECHO_ICE || id == M_ICE_LAMP || id == M_LEAVES || id == M_PLANT ||
-        id == M_ICICLE || id == M_ICE_CRYSTAL || id == M_PRISM || id == M_DROP || id == M_PLANT_TOP || id == M_VINE_STILL ||
-        id == M_GRASS || id == M_GRASS_TOP || id == M_LANTERN || id == M_SOUL_LANTERN ||
-        id == M_SEA_LANTERN || id == M_TORCH || id == M_RED_TORCH || id == M_LAMP || id == M_GLAND || id == M_BROOD_BIT ||
-        id == M_SLIGHT || small_emitter(id) || id == M_GLOW_HANGING || id == M_SHAFT || id == M_SHAFT_FLASH;
-    return select(255u, 0u, clear);
+    return select(255u, 0u, lets_light_through(block.material));
 }
 
 // Block state projections along x, y and z. See shape.rs.
@@ -192,18 +186,14 @@ struct SkySample {
 struct SkyRay {
     beam: vec4<f32>,
     window: f32,
-    below: vec3<f32>, // dye of the sheets of glass that the shadow map misses
+    dye: vec3<f32>, // of all sheets of glass, only without shadow maps
 }
 
-// The shadow map holds the colour of the sheet nearest to the light. A ray
-// adds up the others on its way there, starting from the surface.
+// Without shadow maps the grid alone colours the sun. A ray adds up the
+// sheets on its way to the light, starting from the surface.
 struct Stack {
     all: vec3<f32>,
-    below: vec3<f32>,
-    // Both as they were before this sheet, and the share of the ray it covers.
-    lower: vec3<f32>,
-    lowest: vec3<f32>,
-    share: f32,
+    lower: vec3<f32>, // as it was before this sheet
     id: u32, // material of the sheet, 0 in clear air
 }
 
@@ -220,17 +210,6 @@ fn mix_sky_samples(a: SkySample, b: SkySample, t: f32) -> SkySample {
     return SkySample(mix(a.beam, b.beam, t), mix(a.window, b.window, t), mix(a.glass, b.glass, t));
 }
 
-// A ray along a window crosses several of its panes. Glass that is open
-// on two opposite sides belongs to such a sheet and not to a stack.
-fn single_sheet(at: vec3<i32>) -> bool {
-    for (var axis = 0u; axis < 3u; axis++) {
-        var step = vec3<i32>(0);
-        step[axis] = 1;
-        if !block_at(at + step).filled && !block_at(at - step).filled { return true; }
-    }
-    return false;
-}
-
 fn cross_glass(stack: Stack, layer: SkySample, at: vec3<i32>) -> Stack {
     var next = stack;
     next.id = 0u;
@@ -239,16 +218,10 @@ fn cross_glass(stack: Stack, layer: SkySample, at: vec3<i32>) -> Stack {
     let id = block_at(at).material;
     let middle = stained(id);
     next.id = select(max(stack.id, 1u), id, middle);
-    if stack.id == 0u || (middle && stack.id > 1u && id != stack.id && !single_sheet(at)) {
+    if stack.id == 0u || (middle && stack.id > 1u && id != stack.id && open_axis(at) == 3u) {
         next.lower = stack.all;
-        next.lowest = stack.below;
-        next.share = 0.0;
     }
-    next.share = max(next.share, layer.glass);
-    next.below = mix(next.lowest, next.lower, next.share);
-    // As pale as the light that comes through the nearest sheet (stained.wgsl), or the order of two panes would show.
-    let dye = layer.beam.rgb / max(layer.beam.a, 0.001);
-    next.all = next.lower * mix(vec3<f32>(max(dye.r, max(dye.g, dye.b))), dye, 0.70);
+    next.all = next.lower * stacked_dye(layer.beam.rgb / max(layer.beam.a, 0.001));
     return next;
 }
 
@@ -272,7 +245,7 @@ fn sky_filter(start: vec3<i32>, id: u32, mask: u32) -> SkyRay {
     var ray = vec4<f32>(1.0);
     var window = 1.0;
     let clear = vec3<f32>(1.0);
-    var stack = Stack(clear, clear, clear, clear, 0.0, 0u);
+    var stack = Stack(clear, clear, 0u);
     if stained(id) { ray = vec4<f32>(sqrt(glass_tint(id)), 1.0); }
     // A probe in the same cell as a panel can sit behind its outer face.
     if mask > 255u && (mask & 32u) != 0u && ((mask >> 8u) & 3u) == axis {
@@ -292,10 +265,10 @@ fn sky_filter(start: vec3<i32>, id: u32, mask: u32) -> SkyRay {
         let thickness = saturate(15.0 * major + 0.5 - i);
         ray *= mix(vec4<f32>(1.0), layer.beam, thickness);
         window *= mix(1.0, layer.window, thickness);
-        stack = cross_glass(stack, layer, start + vec3<i32>(round(delta)));
+        if !shadows { stack = cross_glass(stack, layer, start + vec3<i32>(round(delta))); }
         if ray.a < 0.001 { return SkyRay(vec4<f32>(0.0), 0.0, clear); }
     }
-    return SkyRay(ray, window, select(stack.all, stack.below, shadows));
+    return SkyRay(ray, window, stack.all);
 }
 
 // The block grid gives material IDs, without texture pixels. Approximate
@@ -695,8 +668,8 @@ fn compute(input: ComputeInput) {
         let clear_group = countOneBits(group) > 1u && group == open && torch_loss == 0.0;
         closest = vec4<f32>(f32(bin), f32(open), f32(clear_group), -f32(group));
     }
-    // Shadow maps already decide visibility and the colour of the nearest
-    // glass (stained.wgsl). The sun needs only the dye of the sheets below it.
+    // Shadow maps already decide visibility and the colour of the sun behind
+    // glass (stained.wgsl, glass_stack.wgsl). It only needs a dye without them.
     var sky = vec3<f32>(0.0);
     var stacked = vec3<f32>(0.0);
     var reflected = vec3<f32>(0.0);
@@ -709,7 +682,7 @@ fn compute(input: ComputeInput) {
             if frame.light_direction.y > 0.0 {
                 ray = sky_filter(start, first.material, mask);
                 sky = max(ray.beam.a - ray.beam.rgb, vec3<f32>(0.0));
-                stacked = (1.0 - ray.below) * ray.beam.a;
+                stacked = (1.0 - ray.dye) * ray.beam.a;
             }
             let daylight = glass_scatter(start, old, mask, first.material, sky, access, ray);
             scatter = vec4<f32>(daylight.loss, ray.beam.a);

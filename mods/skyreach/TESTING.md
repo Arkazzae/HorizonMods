@@ -2201,12 +2201,16 @@ grid instead. The grid treats a pane as a whole cell, uses the vanilla dye
 palette and checks up to 15 blocks towards the sun. With **Shadows** off it
 also colours the sunlight.
 
-The shadow map keeps only the sheet of glass nearest to the sun. For a
-second sheet the shader looks up the grid and multiplies both colours.
-This works up to 10 blocks from the camera and fades out by 15. Farther
-away a patch has the colour of the outer sheet alone. Two touching
-layers of the same dye count as one thick pane. A beam in the air shows
-the colour of the outer sheet at every distance.
+The shadow map keeps only the sheet of glass nearest to the sun. A second
+map, also seen from the sun, adds the dye of the sheets below it. Once a
+frame every block of glass around the camera sends a ray towards the sun,
+and the lowest sheet of each half block goes into the map. The patch on
+the floor and the beam in the air both read it. The colours of the
+lower sheets are complete for glass up to 44 blocks from the camera and
+fade out by 56, where the scan of blocks ends. Farther away the light has
+the colour of the outer sheet alone. Two touching layers of the same dye
+count as one thick pane. Between the lower two of three sheets the light
+also has the colour of the outer one alone.
 
 #### Checking the blend
 

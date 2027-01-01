@@ -20,9 +20,10 @@ tips have a glint of their own, including in ray-traced reflections.
 Stained glass colours the sunlight behind it. The patch on the floor has
 the shape of the window, and the walls around it pick up a little of the
 same colour. The tint is as pale as the game's own glass, so a room with
-coloured windows still looks lit by the sun. Light through two sheets of
-glass near you takes the colour of both. Dust in the air shows the beams
-in a church or a barn, also from the far end of the room.
+coloured windows still looks lit by the sun. Light through several
+sheets of glass takes the colour of all of them, up to about 50 blocks
+away. Dust in the air shows the beams in a church or a barn in the same
+colours, also from the far end of the room.
 
 With [Deepwild](../deepwild), echo ice has a material of its own. Veins lie
 at three depths below its surface, and the edges fade into the ice next to

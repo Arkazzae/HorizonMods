@@ -126,8 +126,9 @@ sun_path_rotation = 0.0
 [[resource]]
 name = "local_sources"
 # 11³ bins of 32 regular lights and eight redstone torches, then the glass flag, eight pools under a shaft of light,
-# the sinew of a brood nest and the flag of fulgurite. The roofs over 120² columns follow (cover.wgsl).
-buffer = 270604
+# the sinew of a brood nest and the flag of fulgurite. The roofs over 120² columns follow (cover.wgsl),
+# then a map of 256² texels for stained glass behind stained glass (glass_stack.wgsl).
+buffer = 532748
 element = "atomic<u32>"
 keep = "world"
 
@@ -156,7 +157,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_clear.wgsl"
-dispatch = [67651, 1, 1]
+dispatch = [133187, 1, 1]
 workgroup = [64, 1, 1]
 writes = ["local_sources"]
 
@@ -175,7 +176,7 @@ keep = "world"
 
 [[before_world]]
 file = "lamps_collect.wgsl"
-files = ["local_lamps.wgsl", "bins.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "roofs.wgsl", "cover.wgsl"]
+files = ["local_lamps.wgsl", "bins.wgsl", "lamp_grid.wgsl", "lamp_bins.wgsl", "climate_layout.wgsl", "precipitation.wgsl", "falling.wgsl", "roofs.wgsl", "cover.wgsl", "glass_stack.wgsl"]
 dispatch = [120, 120, 120]
 workgroup = [8, 4, 4]
 reads = ["climate"]
@@ -215,7 +216,7 @@ keep = "world"
 coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
+files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "rainbow.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
 reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "prism_map", "rain_height", "currents", "local_sources"]
 
 [vertex]
@@ -260,7 +261,7 @@ biomes = ["minecraft:mangrove_swamp"]
 
 [entity]
 file = "entity.wgsl"
-files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "cover.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
+files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "grade.wgsl", "snowfall.wgsl", "cover.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "lamp_rays.wgsl"]
 reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "showers", "local_sources"]
 
 [weather]
@@ -477,7 +478,7 @@ reads = ["bloom_8"]
 
 [[post]]
 file = "post/mist.wgsl"
-files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl", "relief.wgsl", "stained.wgsl", "cover.wgsl"]
+files = ["helpers.wgsl", "climate_layout.wgsl", "air.wgsl", "cloud_shade.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "post/lamp_beam.wgsl", "relief.wgsl", "stained.wgsl", "cover.wgsl", "glass_stack.wgsl"]
 name = "Mist"
 output = "mist"
 scale = 0.5

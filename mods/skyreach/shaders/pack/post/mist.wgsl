@@ -328,6 +328,7 @@ fn post(input: PostInput) -> vec4<f32> {
     let loss = climate[C_WATER_LOSS].rgb;
 
     let blocks = shadow_blocks();
+    let stacks = local_sources[ANY_STACK] != 0u;
     let dither = moving_noise(input.pixel);
     var thickness = 0.0;
     var light = vec3<f32>(0.0);
@@ -366,7 +367,12 @@ fn post(input: PostInput) -> vec4<f32> {
                         let room = clear_air * indoors_at(p);
                         if room > 0.0 { haze = mix(haze, ROOM_DUST * drifting(p, wind), room); }
                     }
-                    let color = abs(through_glass(s, blocks).rgb);
+                    let pane = through_glass(s, blocks);
+                    var color = abs(pane.rgb);
+                    if stacks && pane.w > 0.0 {
+                        let sunward = frame.light_direction;
+                        color *= other_sheets(direction * t, sunward, light_side(sunward), pane.w, dither);
+                    }
                     light += sun_light * color * lit * phase * length_here * haze * exp(-t * 0.012) * cloud_shade(direction * t);
                 }
             }

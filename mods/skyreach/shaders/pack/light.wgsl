@@ -470,6 +470,18 @@ fn sun_tap(disc: SunDisc, i: u32, count: u32, radius: f32) -> vec3<f32> {
     return shadow_position(disc.start + (disc.right * cos(angle) + disc.up * sin(angle)) * (sqrt((f32(i) + 0.5) / f32(count)) * radius));
 }
 
+// How many blocks behind the nearest solid thing a point of the shadow map lies.
+fn behind_solid(p: vec3<f32>, blocks: f32) -> f32 {
+    return (p.z - textureLoad(shadow_map, shadow_texel(p), 0)) * blocks;
+}
+
+// Whether the sun reaches a place, from a single look. Enough for the glow in a pane of glass.
+fn sun_reaches(position: vec3<f32>, sky_level: f32) -> f32 {
+    let p = shadow_position(position);
+    let known = climate[C_LIGHT].w * f32(shadows && all(abs(p - 0.5) < vec3<f32>(0.46)));
+    return mix(smoothstep(0.72, 1.0, sky_level), step(behind_solid(p, shadow_blocks()), 0.15), known);
+}
+
 // The first three numbers are the colour that stained glass gives the light, the last one is how much of it gets here.
 fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: vec2<f32>) -> vec4<f32> {
     let gate = smoothstep(0.72, 1.0, sky_level);
@@ -478,10 +490,10 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     let here = shadow_position(position);
     let extent = abs(here * 2.0 - 1.0);
     let edge = smoothstep(0.84, 0.985, max(extent.x, max(extent.y, extent.z)));
-    // A mountain too far away for the map shades the ground in front of the camera too.
-    let beyond = terrain_sun(position, frame.light_direction, frame.shadow_distance * (1.0 - edge));
-    if edge >= 1.0 { return vec4<f32>(WHITE, gate * mix(1.0, beyond, agree)); }
     let sunward = frame.light_direction;
+    // A mountain too far away for the map shades the ground in front of the camera too.
+    let beyond = terrain_sun(position, sunward, frame.shadow_distance * (1.0 - edge));
+    if edge >= 1.0 { return vec4<f32>(WHITE, gate * mix(1.0, beyond, agree)); }
     let facing = dot(normal, sunward);
     // Texels get larger away from the camera, most of all along the line from it.
     let k = frame.shadow_distortion;
@@ -492,61 +504,69 @@ fn sun_shadow(position: vec3<f32>, normal: vec3<f32>, sky_level: f32, screen: ve
     let start = position + normal * texel * (2.6 - 1.6 * saturate(facing)) + sunward * texel;
 
     let blocks = shadow_blocks();
-    var lit = 0.0;
-    var color = WHITE;
-    if shadow_softness == 0u {
-        let p = shadow_position(start);
-        color = abs(through_glass(p, blocks).rgb);
-        lit = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z);
-    } else {
-        // Noon and midnight can put the light exactly on the vertical axis.
-        let axis = select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(sunward.z) > 0.95);
-        let right = normalize(cross(sunward, axis));
-        let up = cross(right, sunward);
-        let slide = -normal / max(facing, 0.12) * step(0.02, facing);
-        let disc = SunDisc(start, right + sunward * dot(slide, right), up + sunward * dot(slide, up),
-            moving_noise(screen * frame.resolution) * 2.0 * PI);
+    let right = light_side(sunward);
+    let up = cross(right, sunward);
+    let slide = -normal / max(facing, 0.12) * step(0.02, facing);
+    let dice = moving_noise(screen * frame.resolution);
+    let disc = SunDisc(start, right + sunward * dot(slide, right), up + sunward * dot(slide, up), dice * 2.0 * PI);
+    // Hard shadows take a single sample at every stage.
+    let hard = shadow_softness == 0u;
+    let widest = select(WIDEST, 0.0, hard);
+    let least = texel * select(1.3, 0.0, hard);
 
-        // How far away is what stands in the light?
-        let looks = select(4u, 6u, shadow_softness > 1u);
-        var gap = 0.0;
-        var hits = 0.0;
-        var depth = 0.0;
-        var panes = 0.0;
+    // How far away is what stands in the light?
+    let looks = select(select(4u, 6u, shadow_softness > 1u), 1u, hard);
+    var gap = 0.0;
+    var hits = 0.0;
+    var depth = 0.0;
+    var found = 0.0;
+    var dyed = vec4<f32>(0.0);
+    for (var i = 0u; i < looks; i += 1u) {
+        let p = sun_tap(disc, i, looks, widest);
+        let there = behind_solid(p, blocks);
+        if there > 0.15 {
+            gap += there;
+            hits += 1.0;
+        }
+    }
+    // Most of a room lies in full shade, where the glass needs no search.
+    if hits < f32(looks) {
         for (var i = 0u; i < looks; i += 1u) {
-            let p = sun_tap(disc, i, looks, WIDEST);
-            let there = textureLoad(shadow_map, shadow_texel(p), 0);
-            if there < p.z - 0.15 / blocks {
-                gap += (p.z - there) * blocks;
-                hits += 1.0;
-            }
-            let pane = through_glass(p, blocks);
+            let pane = through_glass(sun_tap(disc, i, looks, widest), blocks);
             if pane.w > 0.0 {
                 depth += pane.w;
-                panes += 1.0;
+                found += 1.0;
             }
+            if pane.w >= 0.0 { dyed += vec4<f32>(pane.rgb, 1.0); }
         }
-        let least = texel * 1.3;
-        let radius = clamp(gap / max(hits, 1.0) * SUN_SPREAD, least, max(WIDEST, least));
-        let samples = select(6u, 12u, shadow_softness > 1u || panes > 0.0);
-        for (var i = 0u; i < samples; i += 1u) {
-            let p = sun_tap(disc, i, samples, radius);
-            lit += textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z);
-        }
-        lit /= f32(samples);
-        // At the corner of a window the search can miss the glass and find only the frame. Full shade needs no colour.
-        let found = panes + hits;
-        if found * lit > 0.0 {
-            // The frame decides how much light there is and only the panes what colour it has, or a pale rim would run
-            // along every bar.
-            let wide = clamp((depth + gap) / found * GLASS_SPREAD, least, max(WIDEST, least));
-            var sum = vec4<f32>(0.0);
+    }
+    let panes = found;
+    let most = max(widest, least);
+    let radius = clamp(gap / max(hits, 1.0) * SUN_SPREAD, least, most);
+    let samples = select(select(6u, 12u, shadow_softness > 1u || panes > 0.0), 1u, hard);
+    var lit = 0.0;
+    for (var i = 0u; i < samples; i += 1u) {
+        let p = sun_tap(disc, i, samples, radius);
+        lit += textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z);
+    }
+    lit /= f32(samples);
+    // At the corner of a window the search can miss the glass and find only the frame. Full shade needs no colour.
+    let all = panes + hits;
+    var color = WHITE;
+    if all * lit > 0.0 && (panes > 0.0 || local_sources[ANY_GLASS] != 0u) {
+        // The frame decides how much light there is and only the panes what colour it has, or a pale rim would run
+        // along every bar.
+        let wide = clamp((depth + gap) / all * GLASS_SPREAD, least, most);
+        // High windows blur as far as the search has looked, so it knows their colour.
+        if wide < widest * select(0.75, 2.0, panes == 0.0) {
+            dyed = vec4<f32>(0.0);
             for (var i = 0u; i < 8u; i += 1u) {
                 let pane = through_glass(sun_tap(disc, i, 8u, wide), blocks);
-                if pane.w >= 0.0 { sum += vec4<f32>(pane.rgb, 1.0); }
+                if pane.w >= 0.0 { dyed += vec4<f32>(pane.rgb, 1.0); }
             }
-            if sum.w > 0.0 { color = sum.rgb / sum.w; }
         }
+        if dyed.w > 0.0 { color = dyed.rgb / dyed.w; }
+        if panes > 0.0 && local_sources[ANY_STACK] != 0u { color *= other_sheets(start, sunward, right, depth / panes, dice); }
     }
     // Light doesn't reach where the sky doesn't, even past the edge of the map.
     lit *= smoothstep(0.0, 0.25, sky_level);
@@ -636,7 +656,7 @@ fn lit_relief(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, levels: v
             stain = glass.rgb * weight;
             if any(stain > BLACK) {
                 // Blocked rays carry no colour, so the penumbra keeps the hue of the open part.
-                stacked = 1.0 - above_cell.rgb * (cell.w * colored_lamps / max(glass.a, 0.001));
+                if !shadows { stacked = 1.0 - above_cell.rgb * (cell.w * colored_lamps / max(glass.a, 0.001)); }
                 // Keep a sunlit surface from receiving its own reflection.
                 let visible = saturate(glass.a / open);
                 let facing = saturate(dot(face, frame.light_direction));

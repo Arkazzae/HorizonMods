@@ -440,7 +440,7 @@ fn stained_glass(input: MaterialInput, view: vec3<f32>, normal: vec3<f32>, light
     let sunward = frame.light_direction;
     // Sunlight in the glass shows only to someone who looks towards the sun.
     var sun = pow(saturate(dot(-view, sunward)), 4.0) - 0.02;
-    if sun > 0.0 { sun *= sun_shadow(input.position + sunward * 1.3, sunward, input.light.y, input.screen).w * light.clouds.sun; }
+    if sun > 0.0 { sun *= sun_reaches(input.position + sunward * 1.3, input.light.y) * light.clouds.sun; }
     // More of the sky shows from below. The texture alone is far more colourful than light in glass.
     let within = light.clouds.sky * (input.light.y * input.light.y * (0.85 - 0.45 * view.y)) + light.total * 0.15
         + climate[C_LIGHT].rgb * max(sun, 0.0) * 0.12;

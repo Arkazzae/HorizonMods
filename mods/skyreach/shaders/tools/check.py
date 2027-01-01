@@ -363,6 +363,10 @@ def check_fall_grid():
     assert int(re.search(r"const COVER: u32 = (\d+)u", cover)[1]) == words, "the roofs lie right behind the flags"
     assert scan["dispatch"] == [side] * 3, "the lamp scan fills every column of the roofs"
     words += side**2
+    stack = (PACK / "glass_stack.wgsl").read_text()
+    side = int(re.search(r"const STACK_SIDE: i32 = (\d+)", stack)[1])
+    assert int(re.search(r"const STACK: u32 = (\d+)u", stack)[1]) == words, "the map of stained glass lies behind the roofs"
+    words += side**2
     assert sources["buffer"] == 4 * words and clear["dispatch"] == [words, 1, 1], "every collected word is cleared"
     flow = (PACK / "current_grid.wgsl").read_text()
     width = int(re.search(r"const FLOW_SIDE: i32 = (\d+)", flow)[1])

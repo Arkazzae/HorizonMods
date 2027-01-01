@@ -37,7 +37,7 @@ def shader():
         source("pack/dome"), functions(source("pack/sky_dome"), "dome_direction"),
         functions(source("pack/snowfall"), "forward"),
         functions(source("pack/cloud_view"), "sunbeams"),
-        source("pack/lamps_visible").split("fn sky_open")[0],
+        functions(source("pack/bins"), "lets_light_through"), source("pack/lamps_visible").split("fn sky_open")[0],
         light[light.index("const NEST_LIGHT"):light.index("fn light_pair")],
         light[light.index("fn local_probe"):light.index("fn lamp_value")],
         light[light.index("fn lamp_shape"):light.index("fn emitter_at")],
