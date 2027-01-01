@@ -210,7 +210,7 @@ pub(crate) fn specialize(
                 0xf02cfa2579d27071,
                 0x93c99dd0d6d15d23,
                 0x65485b47e16ceda9,
-                0xa1c6ce8c31101818,
+                0x5199cca95d7ebe7c,
             ] {
                 if edit(files, "weather_map.wgsl", rev, weather_map) == 1 {
                     count += 1;

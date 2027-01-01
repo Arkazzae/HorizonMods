@@ -31,7 +31,8 @@ fn compute(input: ComputeInput) {
     // The weather everywhere, when nobody tells more. A map takes three seconds to arrive, and all of it is lost when the
     // camera jumps. On a dry day it will say what is written here, so no cloud changes when it comes.
     let mapped = climate[C_CLOUD_FROM].w > 0.5;
-    let lately = smoothstep(0.0, 0.5, climate[C_FAIR].y);
+    // The clouds of a downpour stand in the map before its rain is here.
+    let lately = max(smoothstep(0.0, 0.5, climate[C_FAIR].y), climate[C_BLOWN].z);
     let dry = select(98.0, DRY_TOPS, mapped);
     var wanted = vec4<f32>(climate[C_CLOUDS].z, mix(mix(dry, 98.0, lately), 92.0, climate[C_WEATHER].x), 0.0, select(1.45, 1.43, mapped));
     let at = (vec2<f32>(texel) + 0.5) / MAP * f32(CELLS) - 0.5;

@@ -82,4 +82,4 @@ const C_HEAT: u32 = 1142u;      // heat wave, steam, morning fog in a jungle, ey
 const C_BLOW: u32 = 1143u;      // wind of the front (x, z), sand in the air here, how red it is
 const C_WHIRLS: u32 = 1144u;    // four dust devils: foot in the world, height
 const C_SAND: u32 = 1148u;      // colour of the sand in the air, how much of the sun the wall hides
-const C_BLOWN: u32 = 1149u;     // how far that wind has carried the sand (x, z)
+const C_BLOWN: u32 = 1149u;     // how far that wind has carried the sand (x, z), how far the clouds of a downpour or a cyclone have gathered

@@ -155,7 +155,10 @@ fn warm_lands(h: Heavens) -> f32 {
     climate[C_FRONT_EDGE] = vec4<f32>(edge.xy, select(0.0, risen, front.x == 1.0), edge.w);
     // Sand flies twice as fast as the front that raises it.
     let blown = climate[C_BLOWN].xy + blow.xy * 17.0 * frame.delta_time;
-    climate[C_BLOWN] = vec4<f32>(select(vec2<f32>(0.0), blown, front.x == 1.0), 0.0, 0.0);
+    // Clouds gather while the rain is still far away, and they stay until it has gone.
+    let comes = select(smoothstep(415.0, 270.0, edge.z), smoothstep(58.0, -60.0, edge.z), front.x == 3.0);
+    let gathers = select(0.0, comes * smoothstep(-front.w - 400.0, -front.w - 50.0, edge.z), front.x >= 2.0);
+    climate[C_BLOWN] = vec4<f32>(select(vec2<f32>(0.0), blown, front.x == 1.0), gathers, 0.0);
     var hidden = 0.0;
     if front.x == 1.0 {
         // The top of the wall against the height of the sun on that side.
