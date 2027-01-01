@@ -1558,7 +1558,8 @@ Return the player to X = 1.5 and seal the gap with white concrete.
 Use `setblock -4 171 4 BLOCK` for `torch`, `soul_lantern` and
 `redstone_torch`. For each block, take `BLOCK-off.png` with empty hands
 and `BLOCK-on.png` holding the torch. The lamp on the camera side of
-the wall should look the same in both shots. Repeat with RT on and off.
+the wall should look the same in both shots, in brightness and in hue.
+Repeat with RT on and off.
 
 ```sh
 python3 mods/skyreach/shaders/tools/check_moving_shadows.py /path/to/shots

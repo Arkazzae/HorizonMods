@@ -121,6 +121,14 @@ fn lamp_highlights(light: vec3<f32>) -> vec3<f32> {
     return light * ((0.72 + excess / (1.0 + excess / 0.68)) / peak);
 }
 
+// The level of the lamps in sight, from the squared shares of full light and the directions they come from. A single lamp
+// pulls 15 / reach of its share, so this tells a weak one. Lichen and small mushrooms are measured against a level of 12.6,
+// see lamps_visible.wgsl.
+fn tracked_level(light: vec4<f32>, pull: vec4<f32>) -> f32 {
+    let full = light.a / max(length(pull.xyz), max(light.a, 0.0001));
+    return sqrt(light.a) * mix(0.84, full, smoothstep(0.55, 0.64, full));
+}
+
 // Horizon has already mixed the unshadowed dynamic level into each
 // vertex (max with block light) and added its colour to the visual lights.
 // Filter both inputs before they can leak through a wall or enter the
@@ -142,7 +150,7 @@ fn filter_moving(position: vec3<f32>, face: vec3<f32>, level: f32, color: vec3<f
     let through = mix(WHITE, sample.rgb / sample.a, probe.w);
     // Interpolated vertex levels can straddle the edge of a light pool.
     let overlap = fade_out(0.0, 1.0, level * 15.0 - radial);
-    var visible = 0.84 * sqrt(local_sample(probe.xyz, 0.0).a);
+    var visible = tracked_level(local_sample(probe.xyz, 0.0), local_sample(probe.xyz, 200.0));
     // Redstone torches have separate visibility bits. Reconstruct their
     // block level along the grid axes for the distance check in source_of.
     if visible == 0.0 {

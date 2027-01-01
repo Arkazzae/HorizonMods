@@ -29,10 +29,7 @@ fn level_in_sight(at: vec4<f32>, level: f32, light: vec4<f32>, pull: vec4<f32>, 
     }
     // Without the list, allow as much as one lamp may add along a diagonal, where block light lags behind.
     let most = 1.05 * max(level, select(0.47 + 0.67 * level, pow(crowd, 1.0 / 6.0), crowd > 0.0));
-    // A single lamp pulls 15 / reach of its share, so this tells a weak one. Lichen and small mushrooms are measured against a
-    // level of 12.6, see lamps_visible.wgsl.
-    let full = light.a / max(length(pull.xyz), max(light.a, 0.0001));
-    let radial = sqrt(light.a) * mix(0.84, full, smoothstep(0.55, 0.64, full));
+    let radial = tracked_level(light, pull);
     return mix(level, radial * pow(1.0 + pow(radial / most, 16.0), -1.0 / 16.0), tracked);
 }
 
