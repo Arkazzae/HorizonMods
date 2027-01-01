@@ -320,6 +320,33 @@ drops above the foam. The outline returns to the original mesh between
 mesh. The visible spray and curls can extend past its edges.
 Minecraft controls which blocks fill and drain.
 
+### Settings and speed
+
+If the game runs slowly, start with these settings.
+
+| Setting | Page | What it does |
+|---|---|---|
+| **Water mirror** | Lighting and water | Reflects what is outside the screen too. The game draws the world twice for it, so it starts off. |
+| **Shadows**, **Shadow detail**, **Shadow distance** | Lighting and water | Shadows of the sun and the moon, their sharpness and their reach |
+| **Clouds**, **Aurora** | Sky | **Off**, **Low**, **Medium** or **High** |
+| **Mist** | Fog and mist | **Plain** drops the moving mist, the sunbeams and the glow around lamps. |
+| **Water quality** | Lighting and water | **Simple** and **Clear** leave out reflections of the world. |
+| **Soft shadows**, **Shade in corners** | Lighting and water | Softer edges of shadows, and soft shade where surfaces meet |
+| **Temporal smoothing** | Picture | Smooths edges, water and shadows over several frames. Turned off, **Smooth edges** takes over at a lower cost. |
+
+**Picture** also holds **Brightness**, **Colour**, **Bloom**, **Dark corners**
+and **Waves under water**. **Fog density** is under **Fog and mist**.
+**Less flashing** keeps lamps and plants from pulsing and softens lightning.
+
+Three sets of values are in [presets](shaders/presets). Medium matches the
+defaults. Low took a little over half the GPU time of High in two still views
+at 1280 × 720. To use one, close the game and copy the file over
+`shaderpacks/.horizon-options/skyreach.txt` in the game folder. This replaces
+your own Skyreach settings, so keep a copy of them.
+
+Ray tracing is a setting of the game, not of the pack. With it on, lamps
+cast real shadows. It needs a card that supports it and a restart of the game.
+
 ## Build on Linux
 
 Use the [pinned Horizon tools](../../README.md#build-from-source), Python 3.11+,
