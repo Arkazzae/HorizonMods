@@ -28,7 +28,6 @@ export const equipment={
   expedition_flask:['Expedition Flask','Termos wyprawowy'],
   insulated_flask:['Insulated Flask','Termos izolowany'],
   husky_ration:['Husky Trail Ration','Karma wyprawowa dla husky'],
-  fish_treat:['Fish Treat','Rybny przysmak'],
 };
 export function addPolarRecipes(add,loose){
   const dish=(id,station,items,count=1)=>add('kitchen',id,station,loose(items),meals[id]?.[1]??equipment[id][1],count,'shapeless');
@@ -43,7 +42,6 @@ export function addPolarRecipes(add,loose){
   dish('echo_candy','table',['sugar','deepwild:echo_pollen'],4);
   dish('insulated_flask','table',['expedition_flask','deepwild:fan_plate']);
   dish('husky_ration','table',[fish,'wheat','deepwild:mimosa_seeds'],4);
-  dish('fish_treat','table',['angler:burbot','deepwild:ice_fern'],2);
   dish('fern_rolls','table',['deepwild:fern_shoot','deepwild:fern_shoot',fish,'wheat','bowl']);
   dish('snatcher_juice','cooking',['deepwild:snatcher_fruit','sugar','water_bottle']);
   dish('stuffed_cap','baking',['deepwild:glowcap','deepwild:glowcap','deepwild:fern_shoot','egg','bowl']);

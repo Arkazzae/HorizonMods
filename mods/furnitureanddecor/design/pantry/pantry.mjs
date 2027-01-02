@@ -16,7 +16,7 @@ export const pantry=[
     caption:['Meat, fish, dairy and meals','Mięso, ryby, nabiał i dania'],items:[
       ...game('#meat','#fishes','#eggs','milk_bucket','potion','mushroom_stew','rabbit_stew','beetroot_soup','ice','packed_ice','snowball'),
       ...food('baked_fish','carp_feast','pierogi','polar_pierogi','fern_rolls','stuffed_cap','syrup_pancakes','ice_pancakes','borscht','burbot_soup','glacier_chowder','polar_sorbet','foragers_soup','ink_pasta','chanterelle_scramble','crispy_larvae','burrower_broth','brood_omelette',
-        'hot_cocoa','dried_fruit_compote','sulfur_tea','echo_blossom_tea','cactus_juice','snatcher_juice','fish_treat','husky_ration'),
+        'hot_cocoa','dried_fruit_compote','sulfur_tea','echo_blossom_tea','cactus_juice','snatcher_juice','husky_ration'),
       ...wild('roasted_chanterelle','roasted_oyster_mushroom','raw_larva','brood_eggs','burrower_claw')]},
   {id:'bread_box',en:'Bread Box',pl:'Chlebak',keeps:4,sounds:'spruce_planks',outline:[1,0,3,15,8,13],opens:true,
     caption:['Bread and cakes','Pieczywo i ciasta'],items:[
