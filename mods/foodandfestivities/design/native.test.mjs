@@ -68,15 +68,15 @@ test('the pot shows its dish and how much is left, and its item keeps both',()=>
   assert.equal(servings.values.length,room+1);
   assert.equal(Object.keys(variants).length,dish.values.length*servings.values.length*4);
   const top=({elements})=>elements.find(e=>e.faces.up?.texture==='#dish')?.to[1];
-  for(const id of Object.keys(dishes))for(const dir of ['north','south','east','west']){
+  for(const id of dishes)for(const dir of ['north','south','east','west']){
     const meshes=servings.values.map(s=>model(local(variants['dish='+id+',facing='+dir+',servings='+s].model)));
     assert.equal(top(meshes[0]),undefined);
     for(let n=1;n<=room;n++){
-      assert.equal(meshes[n].textures.dish,ns+':block/'+dishes[id]);
-      assert.ok(n===1||top(meshes[n])>=top(meshes[n-1]),id);
+      assert.equal(meshes[n].textures.dish,ns+':block/pot_'+id);
+      assert.equal(top(meshes[n]),1+Math.ceil(n/2),id);
     }
     // The soup stays below the rim.
-    assert.ok(top(meshes[1])<top(meshes[room])&&top(meshes[room])<4);
+    assert.ok(top(meshes[1])<top(meshes[room])&&top(meshes[room])<6);
   }
   const loot=JSON.stringify(json(data+'loot_table/blocks/copper_pot'));
   assert.ok(loot.includes('"properties":["dish","servings"]'));
@@ -185,7 +185,7 @@ test('each bowl stays with its dish until the last bite',()=>{
     if(style==='bowl'||style==='plate'){
       assert.ok(row?.includes('count:1,'),id);
       // The bowl of a soup comes when somebody takes a serving from the pot.
-      assert.equal(row.split('output:')[0].match(/"minecraft:bowl"/g)?.length??0,id in dishes?0:1,id);
+      assert.equal(row.split('output:')[0].match(/"minecraft:bowl"/g)?.length??0,dishes.includes(id)?0:1,id);
       assert.doesNotMatch(row.split('returns:')[1],/minecraft:bowl/,id);
       assert.deepEqual(remainder,{id:'minecraft:bowl'},id);
     }else{
@@ -279,7 +279,7 @@ test('there is one flask, and it takes every drink of the kitchen',()=>{
   // An empty one is no drink. The mod gives it the components of what is inside.
   assert.equal(flask.components,undefined);
   const {values}=json(data+'tags/item/flask_drinks');
-  for(const id of Object.keys(dishes))assert.ok(values.includes(ns+':'+id),id);
+  for(const id of dishes)assert.ok(values.includes(ns+':'+id),id);
   for(const id of ['milk_bucket','honey_bottle'])assert.ok(values.includes('minecraft:'+id),id);
   for(const id of ['pierogi','polar_sorbet'])assert.ok(!values.includes(ns+':'+id),id);
 });

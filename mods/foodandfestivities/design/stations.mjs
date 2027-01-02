@@ -136,14 +136,21 @@ tile('stove_coals_lit', '2a130c 7a2610 cf4f12 f2921c ffd95e 46200f', `
 5511221155
 5112332115
 `);
+// Six rows of the outside, the rim, and six rows of the inside, which gets darker towards the floor.
 tile('pot', '5e2a19 8a4226 ab5831 c66f3f dd8b55 f2ae76', `
 444454444444
 433333333332
+333333433332
 332333333232
-122222222221
+322222222221
+122221222211
 555554555555
 222222222222
+212222221222
+111112111111
 111111111111
+101111111011
+000000000000
 `);
 tile('pot_floor', '5e2a19 8a4226 ab5831 c66f3f', `
 1111111111
@@ -157,17 +164,126 @@ tile('pot_floor', '5e2a19 8a4226 ab5831 c66f3f', `
 1222222221
 1111111111
 `);
-tile('pot_borscht', '7d1224 99192e b3243a c93b4c', `
-1122222111
-1222322221
-2221122222
-2211112232
-1222122221
+// What is in the pot, ten by ten, in the colours of the dish's own icon and with the same things floating in it.
+tile('pot_borscht', '75142a 8c1a2c b02b3c c93b4c f3e3d6 d9b9ae 5f8a35', `
+0111111110
 1122222211
-2212232122
-2222111222
-1322221221
+1232245221
+1222454221
+1262444521
+1225442221
+1222222321
+1232622221
+1122222261
+0111111110
+`);
+tile('pot_burbot_soup', 'c08a38 dba046 f0c676 f8ecd0 d96a1c cfa98a 5f8a35', `
+0111111110
+1122232211
+1255322221
+1235522421
+1222622221
+1422223221
+1222255221
+1262235522
+1122422211
+0111111110
+`);
+tile('pot_glacier_chowder', 'bccac4 dbe3da f6f7ee 7cc3dc a8e3ee c98f6c 4f8a86', `
+0111111110
 1122222211
+1224322221
+1255222621
+1225522221
+1222223421
+1622243321
+1222222221
+1123225511
+0111111110
+`);
+tile('pot_foragers_soup', 'a67f3a d2a955 ead08a f0dfc0 a3532c d27c40 8b6f9c 5f8a35', `
+0111111110
+1124512211
+1244521331
+1224213371
+1721122121
+1266122451
+1166214521
+1211722221
+1133121171
+0111111110
+`);
+tile('pot_burrower_broth', '5f3d17 754a1c 8f5d22 b27e35 7ba13a 3a3040 9c8ca0', `
+0111111110
+1122223211
+1232222241
+1223265221
+1222655221
+1422226221
+1222322321
+1232222221
+1122422211
+0111111110
+`);
+tile('pot_hot_cocoa', '3a1d10 54301a 6b3a20 935a34 fff4e4 e6cdb6', `
+0111111110
+1122233211
+1234422221
+1235532221
+1222223321
+1222234421
+1332235521
+1244322221
+1155222211
+0111111110
+`);
+tile('pot_dried_fruit_compote', '5a1420 74192a 8f2434 bc4a4e c98336 5f2f4a', `
+0111111110
+1122232211
+1244222521
+1244322551
+1322222221
+1222532221
+1225522441
+1232222431
+1122322211
+0111111110
+`);
+tile('pot_echo_blossom_tea', '0a4a52 0f626a 127a7e 35bcae d8fff0 e8b84a', `
+0111111110
+1122332211
+1222223221
+1234322221
+1345432221
+1234322431
+1222224541
+1232222431
+1122332211
+0111111110
+`);
+tile('pot_snatcher_juice', 'a82a1e c83a24 e0562f f0743a ffc07a', `
+0111111110
+1122332211
+1233222221
+1222223321
+1224222231
+1332222221
+1222334221
+1222222321
+1123322211
+0111111110
+`);
+tile('pot_sulfur_tea', '8a6a12 a98418 c9a11e f2d24e fff3a0', `
+0111111110
+1122333211
+1223322221
+1233222231
+1222243321
+1222433221
+1322222221
+1332223321
+1122233211
+0111111110
 `);
 
 const AROUND = ['north', 'south', 'west', 'east'];
@@ -218,20 +334,20 @@ export const stove = (lit) => model(body, lit && { stove_coals: 'foodandfestivit
 const copper = (...uv) => ['pot', ...uv];
 /** How many servings fit in the pot. */
 export const room = 8;
-/** What stays in the pot after cooking, with the texture of its surface. */
-export const dishes = {
-  borscht: 'pot_borscht', hot_cocoa: 'cocoa', dried_fruit_compote: 'compote', sulfur_tea: 'sulfur', burbot_soup: 'broth',
-  glacier_chowder: 'broth', echo_blossom_tea: 'compote', snatcher_juice: 'compote', foragers_soup: 'broth', burrower_broth: 'broth',
-};
-/** Two servings raise the surface by half a pixel. */
-export const surface = (servings) => 1 + Math.ceil(servings / 2) / 2;
+/** What stays in the pot after cooking. The texture of its surface is `pot_` and the name. */
+export const dishes = [
+  'borscht', 'hot_cocoa', 'dried_fruit_compote', 'sulfur_tea', 'burbot_soup',
+  'glacier_chowder', 'echo_blossom_tea', 'snatcher_juice', 'foragers_soup', 'burrower_broth',
+];
+/** Two servings raise the surface by a pixel, and a full pot ends a pixel below its rim. */
+export const surface = (servings) => 1 + Math.ceil(servings / 2);
 // The pot stands on its own floor, on the plate of the stove as well as on a table.
 export const pot = (dish, servings) => model([
-  ...[[2, 'west', 'east'], [13, 'east', 'west']].map(([x, out, into]) => box([x, 0, 3], [x + 1, 4, 13], { [out]: copper(1, 0, 11, 4), [into]: copper(1, 5, 11, 7), up: copper(1, 4, 2, 5), down: copper(1, 6, 2, 7) })),
+  ...[[2, 'west', 'east'], [13, 'east', 'west']].map(([x, out, into]) => box([x, 0, 3], [x + 1, 6, 13], { [out]: copper(1, 0, 11, 6), [into]: copper(1, 7, 11, 13), up: copper(1, 6, 2, 7), down: copper(1, 11, 2, 12) })),
   ...[[2, 'north', 'south'], [13, 'south', 'north']].map(([z, out, into]) =>
-    box([2, 0, z], [14, 4, z + 1], { [out]: copper(0, 0, 12, 4), [into]: copper(0, 5, 12, 7), west: copper(0, 0, 1, 4), east: copper(11, 0, 12, 4), up: copper(0, 4, 12, 5), down: copper(0, 6, 12, 7) })),
+    box([2, 0, z], [14, 6, z + 1], { [out]: copper(0, 0, 12, 6), [into]: copper(0, 7, 12, 13), west: copper(0, 0, 1, 6), east: copper(11, 0, 12, 6), up: copper(0, 6, 12, 7), down: copper(0, 12, 12, 13) })),
   box([3, 0, 3], [13, 1, 13], same(['up', 'down'], ['pot_floor', 0, 0, 10, 10])),
   ...servings ? [box([3, 1, 3], [13, surface(servings), 13], { up: ['dish', 0, 0, 10, 10] })] : [],
-  ...[0, 14].map((x) => box([x, 3, 6], [x + 2, 4, 10], { ...same(AROUND, iron(4, 1, 0)), up: iron(2, 4), down: iron(2, 4) })),
-  box([10.5, 1, 7.5], [11.5, 10, 8.5], same(ALL, ['spoon', 2, 1, 3, 10]), { rotation: { origin: [11, 3, 8], axis: 'z', angle: -22.5 } }),
-], { spoon: 'minecraft:block/spruce_planks', ...servings && { dish: 'foodandfestivities:block/' + dishes[dish] } });
+  ...[0, 14].map((x) => box([x, 4, 6], [x + 2, 5, 10], { ...same(AROUND, iron(4, 1, 0)), up: iron(2, 4), down: iron(2, 4) })),
+  box([10.5, 1, 7.5], [11.5, 12, 8.5], same(ALL, ['spoon', 2, 1, 3, 12]), { rotation: { origin: [11, 3, 8], axis: 'z', angle: -22.5 } }),
+], { spoon: 'minecraft:block/spruce_planks', ...servings && { dish: 'foodandfestivities:block/pot_' + dish } });

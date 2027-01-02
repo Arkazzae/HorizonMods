@@ -1,4 +1,4 @@
-import {mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname} from 'node:path';
 import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
@@ -133,16 +133,15 @@ station('stove',{boxes:[cube],sounds:'stone',looks:[[['warm=cold'],'stove'],[['w
   state_light:{properties:['warm'],values:{cold:0,hot:9},default:0}});
 
 // The pot keeps its dish and the servings left in its state, and its item keeps them as well.
-for(const name of new Set(Object.values(dishes)))if(!stationTiles[name])write(a+'textures/block/'+name+'.png',readFileSync('../design/food/gear_'+name+'.png'));
-const servings=Array.from({length:room+1},(_,n)=>'s'+n),filled={dish:{type:'enum',values:['empty',...Object.keys(dishes)]},servings:{type:'enum',values:servings}};
-const potLook=(dish,n)=>dish==='empty'||!n?'copper_pot':['copper_pot',dishes[dish].replace('pot_',''),2*surface(n)-2].join('_');
+const servings=Array.from({length:room+1},(_,n)=>'s'+n),filled={dish:{type:'enum',values:['empty',...dishes]},servings:{type:'enum',values:servings}};
+const potLook=(dish,n)=>dish==='empty'||!n?'copper_pot':['copper_pot',dish,surface(n)-1].join('_');
 const potVariants={};
 for(const dish of filled.dish.values)servings.forEach((s,n)=>{
   const look=potLook(dish,n);
   blockModel(look,pot(dish,look==='copper_pot'?0:n));
   facing.forEach((dir,i)=>potVariants['dish='+dish+',facing='+dir+',servings='+s]={...model(look),...i?{y:i*90}:{}});
 });
-const potShape={default:[[.125,0,.125,.875,.25,.875]]};
+const potShape={default:[[.125,0,.125,.875,.375,.875]]};
 declare('copper_pot',{template:'minecraft:white_glazed_terracotta',components:{'minecraft:max_stack_size':1},properties:props('copper_block',.5),shapes:potShape,collision_shapes:potShape,
   state_properties:filled,default_state:{dish:'empty',servings:'s0'}},true);
 json(a+'blockstates/copper_pot',{variants:potVariants});
@@ -151,7 +150,7 @@ const potItem=look=>{
   return simple('item/'+look);
 };
 json(a+'items/copper_pot',{model:{type:'minecraft:select',property:'minecraft:block_state',block_state_property:'dish',
-  cases:Object.keys(dishes).map(dish=>({when:dish,model:potItem(potLook(dish,room))})),fallback:potItem('copper_pot')}});
+  cases:dishes.map(dish=>({when:dish,model:potItem(potLook(dish,room))})),fallback:potItem('copper_pot')}});
 json(d+'loot_table/blocks/copper_pot',{type:'minecraft:block',pools:[{rolls:1,condition:{type:'minecraft:survives_explosion'},
   entries:[{type:'minecraft:item',name:key('copper_pot'),modifier:[{type:'minecraft:copy_state',block:key('copper_pot'),properties:['dish','servings']}]}]}]});
 for(const [name,picture] of signs('cupboard','star','flame_off'))write(a+'textures/gui/sprites/sign/'+name+'.png',picture);
@@ -312,7 +311,7 @@ const recipes=stationRecipes.map(r=>{
     }
     return list(choices);
   });
-  return 'Recipe{station:'+quote(r.station)+',job:'+(r.job??0)+',slots:['+slots+'],output:'+quote(full(r.id))+',count:'+r.count+',returns:'+list(r.returns)+',pot:'+(r.id in dishes)+'}';
+  return 'Recipe{station:'+quote(r.station)+',job:'+(r.job??0)+',slots:['+slots+'],output:'+quote(full(r.id))+',count:'+r.count+',returns:'+list(r.returns)+',pot:'+dishes.includes(r.id)+'}';
 });
 write('src/generated.rs','use super::Recipe;\n'+
   'pub const STATIONS: &[&str] = &'+quote(kitchenStations)+';\n'+
@@ -323,9 +322,9 @@ write('src/generated.rs','use super::Recipe;\n'+
     .map(pair=>'('+pair.map(quote).join(', ')+')').join(', ')+'];\n'+
   'pub const RECIPES: &[Recipe] = &[\n'+recipes.join(',\n')+'\n];\n'+
   '/// What stays in the pot, and whether it needs a bowl.\n'+
-  'pub const DISHES: &[(&str, bool)] = &['+Object.keys(dishes).map(id=>'('+quote(id)+', '+([...foods,...polarFoods].find(food=>food.id===id).style==='bowl')+')').join(', ')+'];\n'+
+  'pub const DISHES: &[(&str, bool)] = &['+dishes.map(id=>'('+quote(id)+', '+([...foods,...polarFoods].find(food=>food.id===id).style==='bowl')+')').join(', ')+'];\n'+
   '/// What is hot when somebody pours it.\n'+
-  'pub const HOT: &[&str] = &'+quote([...Object.keys(dishes).filter(id=>id!=='snatcher_juice').map(key),...fromGame.slice(2)])+';\n'+
+  'pub const HOT: &[&str] = &'+quote([...dishes.filter(id=>id!=='snatcher_juice').map(key),...fromGame.slice(2)])+';\n'+
   'pub const PALM: &[(&str,i32,i32,i32)] = &['+palmLayout.map(([id,x,y,z])=>'('+quote(key(id))+','+[x,y,z].join(',')+')').join(',')+'];\n');
 for(const [tool,values] of Object.entries(mineable))json('data/minecraft/tags/block/mineable/'+tool,{replace:false,values});
 console.log(tab.length+' creative entries, '+(foods.length+polarFoods.length)+' foods, '+recipes.length+' station recipes');

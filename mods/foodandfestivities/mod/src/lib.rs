@@ -212,7 +212,7 @@ impl Hooks for FoodAndFestivities {
         let [x, y, z] = event.pos.map(f64::from);
         let at = [
             x + 0.35 + 0.3 * f64::from(event.random.next_float()),
-            y + if covered { 1.28 } else { 1.04 },
+            y + if covered { 1.4 } else { 1.04 },
             z + 0.5,
         ];
         host.add_particle(&ParticleOptions::simple(*smoke), at, [0.0, 0.034, 0.0]);

@@ -34,7 +34,7 @@ test('palm placement uses distinct cells and known blocks',()=>{
   assert.equal(cells.size,palmLayout.length);
 });
 test('kitchen blocks stand in a single cell without overlapping parts',()=>{
-  for(const [id,{elements},top] of [['table',table,16],['stove',stove(false),16],['pot',pot('borscht',room),4],['barrel_cactus',blocks.barrel_cactus,16]]){
+  for(const [id,{elements},top] of [['table',table,16],['stove',stove(false),16],['pot',pot('borscht',room),6],['barrel_cactus',blocks.barrel_cactus,16]]){
     // The spoon leans on the rim and may stick out of the pot.
     const solid=elements.filter(part=>!part.rotation);
     for(const [i,part] of solid.entries()){
@@ -50,7 +50,7 @@ const cutouts=new Set([...Object.values(cropStages).flat(2),'pineapple_pick']);
 test('every soup and hot drink of the stove stays in the pot',()=>{
   const cooked=stations.find(({id})=>id==='cooking').recipes.map(({id})=>id);
   // Syrup and sweets go straight to the bag.
-  assert.deepEqual(cooked.filter(id=>!dishes[id]),['syrup_bottle','gummies']);
+  assert.deepEqual(cooked.filter(id=>!dishes.includes(id)),['syrup_bottle','gummies']);
   const [cold,lit]=[false,true].map(stove);
   assert.deepEqual(cold.elements,lit.elements);
   assert.notEqual(cold.textures.stove_coals,lit.textures.stove_coals);
