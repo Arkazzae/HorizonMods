@@ -5,11 +5,13 @@
 
 # Placed geometry comes from mod/src/packs/shapes.rs.
 /mod/assets/trailbound/models/block/*_backpack.json
+/mod/assets/trailbound/models/block/*_pack.json
 /mod/assets/trailbound/models/block/miner_pack_frame.json
 /mod/assets/trailbound/models/block/sailcloth_sack.json
 
 # Held packs reuse the geometry and texture atlas of the worn packs.
 /mod/assets/trailbound/models/item/*_backpack_model.json
+/mod/assets/trailbound/models/item/*_pack_model.json
 /mod/assets/trailbound/models/item/miner_pack_frame_model.json
 /mod/assets/trailbound/models/item/sailcloth_sack_model.json
 /mod/assets/trailbound/textures/item/packs.png

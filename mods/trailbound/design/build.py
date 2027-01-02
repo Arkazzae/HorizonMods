@@ -24,6 +24,9 @@ DYES = ['white', 'light_gray', 'gray', 'black', 'brown', 'red', 'orange', 'yello
 # A block with a look for each value of a property: the first one is its own model.
 LOOKS = dict(trail_sign=('picture', 'picture', PICTURES), trail_marker=('color', 'band', DYES))
 FACING = ['south', 'west', 'north', 'east']
+# The models that this script and packs.py write, as in .gitignore.
+WRITTEN = ['block/trail_sign_*', 'block/trail_marker_*', 'block/*_backpack', 'block/*_pack',
+           'item/*_backpack_model', 'item/*_pack_model']
 # The side that a signpost points to, seen from its front.
 POINTS = ['right', 'left']
 
@@ -122,6 +125,9 @@ def content():
     for path in (DATA, ASSETS/'items', ASSETS/'blockstates'):
         if path.is_dir():
             rmtree(path)
+    for name in WRITTEN:
+        for path in (ASSETS/'models').glob(name+'.json'):
+            path.unlink()
     pack_texture()
     looks()
     entries = []
