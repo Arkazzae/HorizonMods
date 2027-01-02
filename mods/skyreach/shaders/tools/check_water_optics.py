@@ -88,8 +88,7 @@ def check_water_styles():
         *(line for line in common.splitlines() if line.startswith((
             "const PI:", "const SEA_LEVEL:", "const M_", "const PREVAILING", "const CROSSWIND",
             "override experimental_"))),
-        functions("climate", "sea_steepness", "sea_swell"), functions("common", "Heavens", "block_stream",
-                  "snow_bank", "snow_drop", "meadow_sprite"),
+        functions("climate", "sea_steepness", "sea_swell"), functions("common", "Heavens", "snow_bank", "snow_drop", "meadow_sprite"),
         """
         struct Frame { camera_position: vec3f, time: f32, game_time: f32, rain: f32, thunder: f32, dimension: i32, render_distance: f32, mods: array<vec4f, 8> }
         struct VertexInput {
@@ -130,13 +129,13 @@ def check_water_styles():
             let far = vertex(input).y;
             frame.mods[7].y = 0.0;
             input.position = vec3f(-0.25, -2.112, -6.5);
-            // A moving top can be as high as a still neighbour. Its
-            // side has a 0.001 inset that the native mesh must retain.
+            // A moving top as high as its still neighbour, and a side hanging from it. The mesh insets the side by 0.001.
+            let still = vertex(input);
             input.material = M_WATER_FLOW;
-            let top = distance(vertex(input), input.position);
+            let top = distance(vertex(input), still);
             input.face = 2u + id.x % 4u;
-            input.position = vec3f(-0.249, -2.001, -6.5);
-            let wall = distance(vertex(input), input.position);
+            input.position.x = -0.249;
+            let wall = distance(vertex(input), still);
             heights[id.x] = array<vec4f, 2>(vec4f(fair, storm, top, wall), vec4f(high, shore, far, 0));
         }
         """,
@@ -149,8 +148,8 @@ def check_water_styles():
     default = heights()
     rounded = heights(experimental_water=True)
     assert all(a[:2] == b[:2] for a, b in zip(default, rounded)), "rounded streams changed open water"
-    assert all(row[2] == row[3] == 0 for row in default), "native stream corner moved"
-    assert any(row[2] > 0.01 and row[3] > 0.0 for row in rounded)
+    for rows in (default, rounded):
+        assert all(row[2] == 0 and row[3] < 1e-5 for row in rows), "a stream came apart from the still water beside it"
     assert default == heights(experimental_lava=True)
     assert rounded == heights(experimental_water=True, experimental_lava=True)
     calm, storm = map(pstdev, list(zip(*default))[:2])
@@ -163,47 +162,76 @@ def check_water_styles():
           f"with Hydroflow {pstdev(high):.3f}")
 
 
-def check_stream_optics():
-    """Look along and across a shallow run, a falling wall and an open drop."""
-    water = (PACK / "water.wgsl").read_text()
+def check_stream_ends():
+    """Follow the side of a fall from the water above to the pool below it, and the same side next to dry ground."""
     shader = "\n".join([
-        *(line for line in water.splitlines() if line.startswith(("const WATER_INDEX", "const UP"))),
-        functions("common", "fade_out"), functions("water", "water_fresnel", "stream_optics"),
+        "const UP = vec3f(0, 1, 0);", functions("common", "fade_out"), functions("water", "stream_ends"),
         """
-        struct Frame { eye_in: u32 }
-        var<private> frame: Frame;
-        override water_quality: u32 = 2u;
-        override water_foam: bool = true;
+        var<private> wet: bool;
+        // A river at y = 4 ends at x = 0 above a pool at y = 0.
+        fn surface_data(cell: vec3f) -> u32 {
+            let river = cell.y == 4.0 && cell.x < 0.0;
+            let pool = cell.y == 0.0 && cell.x >= 0.0;
+            return select(0u, 1u << 30u, wet && (river || pool));
+        }
         @group(0) @binding(0) var<storage, read_write> samples: array<vec4f>;
         @compute @workgroup_size(1)
         fn main(@builtin(global_invocation_id) id: vec3u) {
-            let gap = f32(id.x) / 32.0;
-            let face = stream_optics(gap, 1.0, 0.8, true);
-            let low = stream_optics(gap * 4.0, 0.25, 0.8, true);
-            let wall = stream_optics(gap, 1.0, 0.8, false);
-            frame.eye_in = 1u;
-            let below = stream_optics(gap, 1.0, 0.8, true);
-            samples[2u * id.x] = vec4f(wall.y, face.y, low.y, 0.0);
-            samples[2u * id.x + 1u] = vec4f(face.x, low.x, below);
+            let p = vec3f(0.0, 1.0 + f32(id.x) * 3.888 / 255.0, 0.5);
+            let face = vec3f(1, 0, 0);
+            wet = true;
+            let near = stream_ends(p, face, 5.0);
+            let far = stream_ends(p, face, 30.0);
+            wet = false;
+            samples[id.x] = vec4f(near, max(far.x, far.y), length(stream_ends(p, face, 5.0)));
         }
         """,
     ])
-    for settings in ({}, {"water_foam": False}, {"water_quality": 0}, {"water_quality": 3}):
-        rows = compute_with_buffers({}, {0: (129, 2, 4, "f")}, shader, constants=settings, n=129)[0].tolist()
-        reflective = settings.get("water_quality", 2) > 0
-        foamy = reflective and settings.get("water_foam", True)
-        walls, highlights = zip(*rows)
-        sides, top, angled, _ = zip(*walls)
-        assert max(sides) == 0
-        assert top == angled and max(top[12:]) == 0, "foam drifted away from the contact line"
-        assert (top[0] > 0) == foamy
-        for high, low, submerged, bubbles in highlights:
-            assert submerged == bubbles == 0
-            if reflective:
-                assert 0 < high < low < 1
-            else:
-                assert high == low == 0
-    print("Stream opacity, grazing reflections and foam passed at 129 depths")
+    rows = compute_with_buffers({}, {0: (256, 4, "f")}, shader, n=256)[0].tolist()
+    lip, foot, far, dry = zip(*rows)
+    assert lip[-1] > 0.99 and foot[0] > 0.99, "the fall ends in a hard edge"
+    assert lip[0] == foot[-1] == 0 and not any(a * b for a, b in zip(lip, foot)), "the two ends of a fall overlap"
+    for end in (lip, foot):
+        assert max(abs(a - b) for a, b in zip(end, end[1:])) < 0.06, "a seam across the fall"
+    assert max(far) == max(dry) == 0, "a joint without water"
+    print("Both ends of a fall passed at 256 heights")
+
+
+def check_stream_marks():
+    """The water leaves its light and its kind for the pass that draws cascades. Nothing may be lost on the way."""
+    water, cascade = (PACK / "water.wgsl").read_text(), (PACK / "post/cascade.wgsl").read_text()
+    leave = water[water.index("            let kind = floor("):]
+    shader = "\n".join([
+        """
+        struct SurfaceData { present: bool, normal: vec3f, smoothness: f32, data: f32 }
+        struct Frame { eye_light_smooth: vec4f }
+        var<private> frame: Frame;
+        var<private> left: SurfaceData;
+        fn set_surface(normal: vec3f, smoothness: f32, data: f32) { left = SurfaceData(true, normal, smoothness, data); }
+        fn translucent_surface_at(texel: vec2i) -> SurfaceData { return left; }
+        """,
+        *(line for line in cascade.splitlines() if line.startswith("var<private> stream_")),
+        functions("post/cascade", "light_stream"),
+        """
+        @group(0) @binding(0) var<storage, read_write> samples: array<vec4f>;
+        @compute @workgroup_size(1)
+        fn main(@builtin(global_invocation_id) id: vec3u) {
+            let levels = vec2f(f32(id.x % 16u), f32((id.x / 16u) % 16u)) / 15.0;
+            let open_sky = levels.y;
+            let face = vec3f(0, 1, 0);
+            let lying = (id.x & 1u) == 0u;
+            let peat = select(0.0, 1.0, id.x / 256u == 1u);
+            let garden = select(0.0, 1.0, id.x / 256u == 2u);
+        """ + leave[:leave.index("\n        }")] + """
+            light_stream();
+            samples[id.x] = vec4f(stream_levels - levels, stream_kind, peat - garden);
+        }
+        """,
+    ])
+    for block, sky, kind, meant in compute_with_buffers({}, {0: (768, 4, "f")}, shader, n=768)[0].tolist():
+        assert abs(block) < 0.002 and abs(sky) < 0.002, "a stream loses the light at its water"
+        assert abs(kind - meant) < 0.08, "a stream has the colour of other water"
+    print("Light and kind of water reached the cascades for 768 surfaces")
 
 
 def check_distant_swell():
@@ -273,7 +301,8 @@ def main():
     check_water_styles()
     check_peat()
     check_distant_swell()
-    check_stream_optics()
+    check_stream_ends()
+    check_stream_marks()
     water = (PACK / "water.wgsl").read_text()
     shader = with_constants("\n".join([
         next(line for line in water.splitlines() if line.startswith("struct Behind ")),

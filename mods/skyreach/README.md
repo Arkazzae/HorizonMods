@@ -269,21 +269,23 @@ Sand and red sand darken near water and in exposed rain.
 - **Lighting and water → Water quality** controls lakes, seas and streams.
   **Clear** reveals the bed, **Reflecting** adds reflections of the world
   and **Realistic** resolves finer ripples. By default, streams and
-  waterfalls use the game's mesh and animated texture. Thin water shows
-  more of the bed. The tint deepens over the first few blocks, so a
-  waterfall stays translucent even with a distant cliff behind it.
-  The sky catches the bright streaks at grazing angles. Rock and sand
-  behind the stream stay in place as the water passes over them. From 7
-  to 22 blocks away the steps under a cascade blur along the current,
-  so from afar it reads as falling water and not as a staircase.
+  waterfalls keep the shape of the game's mesh. Running water has the
+  waves, reflections and depth of the still water next to it, and the
+  game's animated texture only adds the bright streaks of the current.
+  Where a river drops over an edge, its surface fades into the fall, and
+  a fall ends in torn foam on the pool. A waterfall stays translucent
+  even with a distant cliff behind it. Rock and sand behind it stay in
+  place as the water passes over them. From 7 to 22 blocks away the steps
+  under a cascade blur along the current, so from afar it reads as falling
+  water and not as a staircase.
 - **Waves** controls the swell on seas and inland pools. The crests bend
   reflections and the view of the bottom. Shallows keep the colour of the
   bank and deeper basins absorb more light. Sunlight gathers into moving
   lines on the bed. Set **Waves** to 0 in calm weather for a steady
   reflection and an undistorted view of the bottom.
 - **Foam** adds flecks along the shore, on breaking waves and where
-  streams run over shallow steps. With rounded streams enabled, it also
-  shows bubbles in the falling sheet and the pool below.
+  falling water lands. With rounded streams enabled, it also shows
+  bubbles in the falling sheet.
 
 ### Experimental water and lava
 

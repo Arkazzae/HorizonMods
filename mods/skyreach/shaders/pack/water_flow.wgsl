@@ -4,7 +4,6 @@ struct Runoff {
     foam: f32,
     lift: f32,
     bank: f32,
-    block_flow: bool,
     film: f32,
     edge: f32,
     front: f32,
@@ -72,7 +71,6 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     flow.edge = 1.0;
     if distance >= 30.0 { return flow; }
     let wall = abs(n.y) < 0.35;
-    if wall && !experimental_water { return flow; }
     let shift = select(WET_LIFT, n * 0.018, wall);
     let first = floor(p - shift);
     var cell = first;
@@ -113,14 +111,14 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
     let near = fade_out(22.0, 30.0, distance);
     if !wall {
         flow.bank = bank_contact(uv, bed >> 4u) * near;
+        flow.slope = fluid_slope(p, 1u, distance);
+        flow.velocity = 5.2 * flow.slope;
     }
     if !experimental_water {
-        // A shallow step can have the still sprite where opposing
-        // currents cancel. Never mistake a wave trough for such a step.
-        flow.block_flow = amount != 8u;
+        // The pool below a fall churns where the water lands.
+        flow.foam = 0.45 * bank_contact(uv, bed >> 12u) * near;
         return flow;
     }
-    if !wall { flow.slope = fluid_slope(p, 1u, distance); }
     // A trough in a full lake cell is still deep water.
     if amount != 8u { flow.film = fade_out(0.25, 0.86, rise) * near; }
     if free_lip(bed) {
@@ -183,9 +181,7 @@ fn water_runoff(p: vec3<f32>, n: vec3<f32>, distance: f32) -> Runoff {
             flow.front = max(flow.front, running * fade_out(0.0, 0.46, rim));
         }
     }
-    if wall { return flow; }
-    flow.velocity = 5.2 * flow.slope;
-    if local <= 0.0 { return flow; }
+    if wall || local <= 0.0 { return flow; }
     let at = (p.xz - origin.xz) * 2.0 - 0.5;
     let q = vec3<i32>(i32(floor(at.x)), i32(cell.y - origin.y), i32(floor(at.y)));
     let a = current_at(q, bank);

@@ -87,7 +87,9 @@ fn block_at(p: vec3<i32>) -> GridBlock {
         if p.y != 0 || p.z == 1 { return GridBlock(0u, 0u, 0u, p.y <= 0); }
         return GridBlock(0u, 1u, select(2u, 8u, scene == 18u), true);
     }
-    if scene == 9u {
+    if scene == 9u || scene == 19u {
+        // The second one has water where the fall lands.
+        if scene == 19u && all(p == vec3<i32>(0)) { return GridBlock(0u, 1u, 4u, true); }
         if p.x == -1 && p.z == 0 && p.y >= 0 && p.y <= 9 { return GridBlock(0u, 1u, 8u, true); }
         return GridBlock(0u, 0u, 0u, p.y < 0 || p.z == 1);
     }
@@ -322,24 +324,28 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         if water_bed(vec3<i32>(0), 8u) != 0xf008u { errors |= 131072u; }
         scene = 1u;
         if water_bed(vec3<i32>(0), 8u) != 0x48u { errors |= 262144u; }
-        // The block style keeps the same solid bank but never records
-        // a rounded lip, a tapering film or a simulated drop.
+        // The block style keeps the same banks and the sides where a fall lands,
+        // but never records a rounded lip, a tapering film or a simulated drop.
         experimental_water = false;
         if water_bed(vec3<i32>(0), 8u) != 0x48u { errors |= 262144u; }
         scene = 0u;
         if water_bed(vec3<i32>(0), 8u) != 8u { errors |= 131072u; }
         scene = 9u;
-        if water_bed(vec3<i32>(0), 4u) != 0x44u { errors |= 32768u; }
+        if water_bed(vec3<i32>(0), 4u) != 0x2044u { errors |= 32768u; }
         scene = 10u;
         if water_bed(vec3<i32>(0), 2u) != 0x42u { errors |= 65536u; }
         let full = (i & 2u) != 0u;
         if full { scene = 18u; }
         let sample = vec3<f32>(0.5, select(0.22, 0.81, full), 0.99);
         let flow = water_runoff(sample, vec3<f32>(0.0, 1.0, 0.0), 5.0);
-        if flow.block_flow == full || flow.bank < 0.98
+        if flow.bank < 0.98 || flow.foam != 0.0
             || flow.edge != 1.0 || flow.film != 0.0 || flow.lift != 0.0
-            || any(flow.slope != vec2<f32>(0.0))
-            || any(flow.velocity != vec2<f32>(0.0)) { errors |= 2147483648u; }
+            || any(flow.velocity != 5.2 * flow.slope) { errors |= 2147483648u; }
+        // The pool churns at the side where the nine-block fall lands, and only there.
+        scene = 19u;
+        let landing = water_runoff(vec3<f32>(0.02, 0.4, 0.4), vec3<f32>(0.0, 1.0, 0.0), 5.0);
+        let calm = water_runoff(vec3<f32>(0.98, 0.4, 0.4), vec3<f32>(0.0, 1.0, 0.0), 5.0);
+        if landing.foam < 0.4 || calm.foam != 0.0 { errors |= 2147483648u; }
     }
     results[i] = vec4<f32>(max(spatial, temporal), f32(errors));
 }

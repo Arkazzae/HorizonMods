@@ -85,8 +85,8 @@ pub(crate) fn specialize(
     };
     let (vertex, mist, light, composition) = match (id, revision(shared)) {
         // The sea of Hydroflow. Its waves know the weather on their own.
-        ("skyreach", 0xf24711d980d3d71b | 0x39af8d920b8f8bb3) => (
-            0x0c89d45bfc142543,
+        ("skyreach", 0xf24711d980d3d71b | 0x233d5491b9215317) => (
+            0x9639908e1c9fa1c6,
             SKYREACH_ROOM_MIST,
             None,
             0x3c09a4545caca6ec,

@@ -75,8 +75,9 @@ fn water_bed(cell: vec3<i32>, level: u32) -> u32 {
         let side = cell + select(axis, -axis, (i & 1u) != 0u);
         let b = block_at(side);
         if b.fluid == BLOCK_FLUID_WATER {
-            if !experimental_water || block_at(side + up).fluid != BLOCK_FLUID_WATER { continue; }
+            if block_at(side + up).fluid != BLOCK_FLUID_WATER { continue; }
             bed |= 4096u << i;
+            if !experimental_water { continue; }
             var h = 1u;
             while h < 15u && block_at(side + i32(h + 1u) * up).fluid == BLOCK_FLUID_WATER { h++; }
             drop = max(drop, h);
@@ -89,7 +90,7 @@ fn water_bed(cell: vec3<i32>, level: u32) -> u32 {
             if below.fluid == BLOCK_FLUID_WATER { spill |= 4096u << (i ^ 1u); }
         }
     }
-    // Both styles need the same solid-bank mask for waves at the shore.
+    // Both styles need the same banks for waves at the shore, and the same falls for the foam below them.
     if !experimental_water { return bed; }
     // A one-block run uses the upstream mask even on the first ledge,
     // where only the open downstream face identifies its direction.

@@ -95,7 +95,7 @@ i bez niego i nie zmieniają poziomów światła, których używa gra.
 
 Piasek i czerwony piasek ciemnieją przy wodzie i na deszczu pod gołym niebem.
 
-<!-- settings b1eca771 -->
+<!-- settings 4d8947a2 -->
 ## Ustawienia
 
 - **Dynamiczne światła** (Dynamic lights) w **Opcje → Ustawienia graficzne →
@@ -280,11 +280,12 @@ Piasek i czerwony piasek ciemnieją przy wodzie i na deszczu pod gołym niebem.
 - **Światło i woda → Jakość wody** (Water quality) dotyczy jezior, mórz
   i strumieni. **Przejrzysta** (Clear) odsłania dno, **Odbijająca**
   (Reflecting) dodaje odbicia świata, a **Realistyczna** (Realistic)
-  drobniejsze zmarszczki. Domyślnie strumienie i wodospady mają siatkę
-  i animowaną teksturę z gry. Przez cienką wodę lepiej widać dno. Kolor gęstnieje
-  na pierwszych kilku blokach, więc wodospad jest półprzezroczysty nawet na tle
-  odległego urwiska. Oglądane pod ostrym kątem jasne smugi łapią kolor nieba.
-  Skała i piasek za strumieniem stoją w miejscu, a woda po nich płynie. Od 7 do
+  drobniejsze zmarszczki. Domyślnie strumienie i wodospady mają kształt siatki
+  z gry. Płynąca woda ma takie same fale, odbicia i głębię jak stojąca woda obok,
+  a animowana tekstura z gry dodaje tylko jasne smugi nurtu. Na progu rzeki
+  powierzchnia przechodzi płynnie w wodospad, a wodospad kończy się na wodzie
+  postrzępioną pianą. Jest półprzezroczysty nawet na tle odległego urwiska.
+  Skała i piasek za nim stoją w miejscu, a woda po nich płynie. Od 7 do
   22 bloków od ciebie stopnie pod kaskadą rozmywają się z prądem, więc
   z daleka wygląda ona jak spadająca woda, a nie jak schody.
 - **Fale** (Waves) ustalają, jak mocno faluje morze i woda w głębi lądu.
@@ -293,8 +294,8 @@ Piasek i czerwony piasek ciemnieją przy wodzie i na deszczu pod gołym niebem.
   linie. Przy spokojnej pogodzie ustaw **Fale** na 0, a odbicie będzie
   nieruchome i zobaczysz dno bez zniekształceń.
 - **Piana** (Foam) dodaje białe płatki przy brzegu, na łamiących się falach
-  i tam, gdzie strumień spływa po płytkich stopniach. Przy zaokrąglonych
-  strumieniach widać też bąbelki w spadającej wodzie i w zbiorniku pod nią.
+  i tam, gdzie spada woda. Przy zaokrąglonych strumieniach widać też bąbelki
+  w spadającej wodzie.
 
 <!-- experimental-water-and-lava 2f7ead1b -->
 ### Eksperymentalna woda i lawa

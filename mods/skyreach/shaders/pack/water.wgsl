@@ -13,8 +13,6 @@ const UP: vec3<f32> = vec3<f32>(0.0, 1.0, 0.0);
 
 // What the water scatters back, what it does to the light that crosses it, and its foam.
 const LAKE: vec3<f32> = vec3<f32>(0.010, 0.040, 0.056);
-const GARDEN_LAKE: vec3<f32> = vec3<f32>(0.010, 0.115, 0.108);
-const GARDEN_GLOW: vec3<f32> = vec3<f32>(0.030, 0.40, 0.37);
 const LIME: vec3<f32> = vec3<f32>(0.075, 0.47, 0.45);
 const BACKLIT: vec3<f32> = vec3<f32>(1.5, 1.6, 1.30);
 const SHEET: vec3<f32> = vec3<f32>(0.044, 0.084, 0.104);
@@ -24,8 +22,6 @@ const MENISCUS: vec3<f32> = vec3<f32>(0.73, 0.83, 0.87);
 const WET: vec3<f32> = vec3<f32>(0.85, 0.90, 0.92);
 const FILM: vec3<f32> = vec3<f32>(0.78, 0.87, 0.90);
 const THREADS: vec3<f32> = vec3<f32>(0.60, 0.68, 0.71);
-const PEAT: vec3<f32> = vec3<f32>(0.046, 0.054, 0.020);
-const PEAT_LOSS: vec3<f32> = vec3<f32>(0.40, 0.36, 0.78);
 const GREY = vec3<f32>(0.25, 0.60, 0.15);
 const STORM_FOAM = vec3<f32>(1.27, 1.40, 1.47);
 const LEVEL = vec3<f32>(0.5, 0.5, 0.0);
@@ -282,17 +278,15 @@ fn water_film(input: MaterialInput) -> vec4<f32> {
     return vec4<f32>(fogged(mix(color, reflected, share), here), 1.0);
 }
 
-// How much a stream mirrors and how much foam it has where it touches the bed.
-fn stream_optics(depth: f32, facing: f32, streak: f32, top: bool) -> vec2<f32> {
-    if water_quality == 0u || frame.eye_in == 1u { return vec2<f32>(0.0); }
-    let sheen = water_fresnel(facing, WATER_INDEX) * select(0.24, 0.49, top);
-    var foam = 0.0;
-    if water_foam && top {
-        // Project the gap onto the face so the narrow contact
-        // foam stays attached to the bed at oblique angles.
-        foam = streak * fade_out(0.02, 0.10 + 0.24 * streak, depth * facing);
-    }
-    return vec2<f32>(sheen, foam);
+// Where a falling side of the game's mesh leaves the water above (x) and where it reaches the water below (y), both 1 at the
+// joint. The blocks are only known nearby.
+fn stream_ends(p: vec3<f32>, face: vec3<f32>, distance: f32) -> vec2<f32> {
+    let level = fract(p.y);
+    let side = face * 0.1;
+    var ends = vec2<f32>(0.0);
+    if (surface_data(floor(p - side)) >> 30u) == 1u { ends.x = smoothstep(0.36, 0.88, level); }
+    if (surface_data(floor(p + side) - UP) >> 30u) == 1u { ends.y = fade_out(0.0, 0.62, level); }
+    return ends * fade_out(22.0, 30.0, distance);
 }
 
 // The mesh descends in facets. Snap their slope to eight ways, so
@@ -327,11 +321,14 @@ fn water(input: MaterialInput) -> vec4<f32> {
         let above = floor(p + vec3<f32>(0.0, 0.75, 0.0));
         if (surface_data(above) >> 20u) == SURFACE_ICE { return vec4<f32>(0.0); }
     }
+    let garden = garden_in(input);
+    let tint = input.shaded_tint.rgb / vanilla_shade(face);
+    let peat = peat_in(tint);
+    // Plain streams keep the sides of the game's mesh. Their tops are the same surface as still water.
+    let sheer = !experimental_water && !lying;
     var course = Runoff();
     course.edge = 1.0;
-    if block_stream(input.material, input.face) {
-        course.block_flow = true;
-    } else if !under && water_quality > 0u {
+    if !sheer && !under && water_quality > 0u {
         course = water_runoff(p, face, distance);
         if course.edge <= 0.001 { return vec4<f32>(0.0); }
     }
@@ -339,9 +336,10 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var bent = Turn();
     if experimental_water && !under && water_quality > 1u {
         if distance < 62.0 {
-            // The light at the water goes along, or the streams of Compose would shine like the open day in a cave.
-            let tag = vec2<f32>(0.984, select(0.984, 0.484, lying)) + 0.016 * levels;
-            set_surface(face, tag.x, tag.y);
+            // The light at the water goes along, or the streams of Compose would shine like the open day in a cave. So does
+            // the kind of water, in steps from Fern Gardens to a swamp, which light_stream in post/cascade.wgsl takes apart.
+            let kind = floor(7.99 * (peat - garden) + 7.99);
+            set_surface(face, 0.984 + 0.001 * (kind + 0.005 + 0.98 * levels.x), select(0.984, 0.484, lying) + 0.016 * open_sky);
         }
         if distance < 58.0 {
             column = fall_at(p - face * select(0.10, 0.0, lying));
@@ -419,7 +417,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     var compression = 0.0;
     var bend_ray = BLACK;
     var ramp = p;
-    if lying && !run.block_flow {
+    if lying {
         sea.steep *= 1.0 - 0.54 * run.film;
         swell = waves(place, sea, along, across, water_quality > 1u);
         if impact > 0.0 { swell = impact_waves(swell, fall.outward, impact, place); }
@@ -495,6 +493,12 @@ fn water(input: MaterialInput) -> vec4<f32> {
         fold = clamp(1.0 + 0.84 * wave.z, 0.68, 1.32);
         swell.lost = mix(swell.lost, 0.003 + 0.017 * air + 0.016 * (1.0 - detail), curtain);
     }
+    var ends = vec2<f32>(0.0);
+    if sheer && !under {
+        ends = stream_ends(p, face, distance);
+        // The water bends over its edge, so the mirror on top fades into the curtain.
+        surface = normalize(face + UP * (1.6 * ends.x * ends.x));
+    }
     if run.cap.w > 0.0 {
         surface = normalize(mix(surface, run.cap.xyz, 0.85 * run.cap.w));
     }
@@ -519,9 +523,6 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let sun_light = climate[C_LIGHT].rgb * light.reach;
     // A lake inside a mountain gets its light from the opening or nearby lamps.
     let sky_access = smoothstep(0.0, 0.60, open_sky);
-    let garden = garden_in(input);
-    let tint = input.shaded_tint.rgb / vanilla_shade(face);
-    let peat = peat_in(tint);
     let own = mix(mix(mix(LAKE, GARDEN_LAKE, garden), climate[C_WATER].rgb, sky_access), PEAT, peat);
     // A storm fills the water with bubbles and sand. Without them the eye would look through a wave at the sea behind it.
     let murk = mix(0.075, 0.016, sky_access) + 0.10 * wild * wild;
@@ -536,41 +537,48 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let body = own * (0.30 * sky_access + 1.5 * glow) + glow * tint * TURBID;
     let grain = moving_noise(screen * frame.resolution);
     let bed = behind_at(screen);
-    if run.block_flow {
+    let churned = glow * STREAM_FOAM;
+    var streak = 0.0;
+    if !experimental_water && (sheer || input.material == M_WATER_FLOW) {
         // The sprite carries the current. Vary only the light on its
         // bright texels so adjacent blocks don't flash in lockstep.
         let downhill = mesh_current(input).xy;
-        let at = vec2<f32>(dot(place, vec2<f32>(downhill.y, -downhill.x)) * 0.41, (height - dot(place, downhill) + time * 2.4) * 0.055);
-        let streak = smoothstep(0.23, 0.58, input.albedo.r) * noise_at(at).g;
-        let depth = length(bed.position - here);
-        let optics = stream_optics(depth, facing, streak, lying);
-        // Further off the churned water blurs its bed. Average the rock over
-        // one whole step, which leaves no stripes of its treads and risers.
-        let far = smoothstep(7.0, 22.0, distance);
-        var seen = bed.color * (1.0 - 0.65 * far);
-        if far > 0.0 {
-            for (var i = 0.0; i < 4.0; i += 1.0) {
-                let step = vec3<f32>(downhill.x, -1.0, downhill.y) * ((i + grain) * 0.25 - 0.5);
-                seen += far * 0.1625 * sheet_background(here + step, view, distance, bed.color);
+        let strands = noise_at(vec2<f32>(dot(place, vec2<f32>(downhill.y, -downhill.x)) * 0.41, (height - dot(place, downhill) + time * 2.4) * 0.055));
+        streak = smoothstep(0.23, 0.58, input.albedo.r) * strands.g;
+        streak *= 0.27 * streak;
+        if sheer {
+            let hem = ends.x;
+            let toe = ends.y;
+            let depth = length(bed.position - here);
+            // Further off the churned water blurs its bed. Average the rock over
+            // one whole step, which leaves no stripes of its treads and risers.
+            let far = smoothstep(7.0, 22.0, distance);
+            let half = vec3<f32>(downhill.x, -1.0, downhill.y) * 0.5;
+            let upper = here + half * (grain - 1.0);
+            let seen = mix(bed.color, 0.5 * (sheet_background(upper, view, distance, bed.color)
+                + sheet_background(upper + half, view, distance, bed.color)), 0.65 * far);
+            // As clear as the still water it comes from and runs into, or a
+            // river would look patched together out of two kinds of water.
+            // A curtain is thin, however far behind it the cliff is.
+            let path = min(depth, 1.5 + 3.0 * hem);
+            var stream = seen * exp(-(1.8 * loss + murk) * path) + body * (1.0 - exp(-(loss * 0.45 + 0.085) * path))
+                + churned * ((0.13 * input.albedo.r + streak) * (1.0 - hem));
+            if !under {
+                let sky = mirrored_air(reflect(gaze, normal), levels, near);
+                stream = mix(stream, sky, water_fresnel(facing, WATER_INDEX) * (0.24 + 0.70 * hem));
             }
+            // The foam on the pool is torn upwards along the strands.
+            if water_foam { stream = mix(stream, churned, 0.55 * toe * smoothstep(0.55, 1.25, toe + 1.9 * (strands.r - 0.5))); }
+            // Blending adds the bed once more, so take that off first. Far off
+            // the stream also hides the other faces behind it. A curtain in the
+            // open keeps what it hangs in front of, such as a lake.
+            let alpha = mix(0.5 + 0.4 * hem, 1.0, far * smoothstep(4.0, 1.5, depth));
+            stream = max(bed.color + (stream - bed.color) / alpha, BLACK);
+            return vec4<f32>(fogged(stream, here), alpha);
         }
-        // As clear as the still water it comes from and runs into, or a
-        // river would look patched together out of two kinds of water.
-        // A curtain is thin, however far behind it the cliff is.
-        let path = min(depth, select(1.5, 6.0, lying));
-        var stream = seen * exp(-(1.8 * loss + murk) * path) + body * (1.0 - exp(-(loss * 0.45 + 0.085) * path))
-            + glow * STREAM_FOAM * (select(0.13, 0.035, lying) * input.albedo.r + 0.27 * streak * streak);
-        if optics.x > 0.0 {
-            let sky = mirrored_air(reflect(gaze, normal), levels, near);
-            stream = mix(stream, sky, optics.x * (0.76 + 0.24 * streak));
-        }
-        stream = mix(stream, glow * STREAM_FOAM, optics.y);
-        // Blending adds the bed once more, so take that off first. Far off
-        // the stream also hides the other faces behind it. A curtain in the
-        // open keeps what it hangs in front of, such as a lake.
-        let alpha = mix(select(0.5, 0.8, lying), 1.0, far * smoothstep(4.0, 1.5, depth));
-        stream = max(bed.color + (stream - bed.color) / alpha, BLACK);
-        return vec4<f32>(fogged(stream, here), alpha);
+        // On top it comes up as the water leaves its level and is gone where it reaches the next one.
+        let level = fract(height);
+        streak *= saturate(5.0 * level * (0.889 - level));
     }
 
     if under {
@@ -735,26 +743,27 @@ fn water(input: MaterialInput) -> vec4<f32> {
     if coverage > 0.0 && water_quality > 0u {
         let start = select(here, ramp - frame.camera_position, rapid > 0.0);
         let ray = refract(gaze, normal, 1.0 / WATER_INDEX);
-        let path = fold * (1.24 - 0.54 * breakup) / max(0.56, -dot(normal, ray));
+        // A film over flat ground is thin from the side as well.
+        let thick = 1.0 - 0.8 * run.film;
+        let path = thick * fold * (1.24 - 0.54 * breakup) / max(0.56, -dot(normal, ray));
         // Exit through the back of the folded sheet. The two
         // interfaces bend in opposite directions around a crest.
-        let exit = start + (ray - bend_ray * 0.60) * path * 1.63;
-        // Short optical paths preserve the stone's colour. Light
-        // scattered in the roll obscures the ledge just below the lip.
-        let clear = exp(-path * (0.45 * loss + 0.096 + 0.39 * air));
-        let roll = smoothstep(1.7, 3.2, turn.height) * fade_out(1.2, 5.7, plunge) * tracked;
-        let volume = lit * SHEET * (0.65 - 0.2 * far + 0.81 * white);
+        let exit = start + (ray - bend_ray * 0.25) * path * 1.63;
+        // The sheet takes as much out of the light as the still water it comes
+        // from and has its colour, or it would lie there like a grey cloth.
+        let clear = exp(-path * (2.1 * loss + 0.11));
+        let volume = mix(body, lit * SHEET, 0.7 * white) * (0.6 + 0.8 * white);
         // A bundle of diverging rays spreads along the current.
         // On a slope it samples both sides of a submerged step.
         // Further away average it over exactly one step, which leaves
         // no stripes of its treads and risers.
         let lane = vec3<f32>(run.chute.x, -1.0, run.chute.y);
-        let spread = lane * mix(0.12 + 0.24 * rapid, 0.25, far);
+        let spread = lane * 0.25;
         let middle = exit + lane * (0.5 * far * (grain - 0.5));
         let hidden = mix(volume, bed.color, far);
         let through = sheet_background(middle - spread, view, distance, hidden)
                     + sheet_background(middle + spread, view, distance, hidden);
-        let tint = mix(through * (0.5 * clear), volume, mix(0.25 + 0.26 * air + 0.40 * far, 0.87, max(cap, roll)));
+        let tint = mix(through * (0.5 * clear), volume, thick * (0.24 + 0.28 * far));
         // A compressed crest presents small facets to the sky. Let
         // their reflection break up as each ripple turns away.
         let crests = smoothstep(0.08, 0.46, compression);
@@ -763,9 +772,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
         // Even in a cloud shadow the upper hem of a thin sheet
         // receives diffuse skylight. Scale it by the opening above.
         let sky = climate[C_SKY_LIGHT].rgb * clear_sky;
-        let scatter = (0.086 * sky + lit * (0.007 + 0.053 * air)) * smoothstep(0.23, 0.93, white);
+        let scatter = (0.086 * sky + 0.02 * lit) * smoothstep(0.23, 0.93, white);
         let stream = tint + scatter;
-        color = mix(color, mix(stream, reflected + 0.31 * sky, sheen), coverage);
+        color = mix(color, mix(stream, reflected, sheen), coverage);
     }
     color = mix(color, reflected, share);
 
@@ -793,6 +802,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     if lying && run.film > 0.0 {
         color = mix(color, color * WET + reflected * (0.017 + 0.09 * run.front), run.film * (1.0 - rapid));
     }
+    color += churned * streak;
     // White water is produced by breakup, impingement and compression.
     // Resolve the small bubbles only on top of the moving aerated volume.
     if water_foam && water_quality > 0u {

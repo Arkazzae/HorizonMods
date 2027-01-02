@@ -62,20 +62,24 @@ fn stream_tangent(n: vec3<f32>, heading: vec2<f32>) -> vec3<f32> {
 // the mean around the pixel, or the steps of the mesh would show on the smooth stream. Asked for once, where it is needed.
 var<private> stream_spot: vec3<f32>; // pixel, radius in pixels
 var<private> stream_levels: vec2<f32> = vec2<f32>(-1.0);
+var<private> stream_kind: f32; // -1 in Fern Gardens, 1 in a swamp
 
 fn light_stream() {
     if stream_levels.x >= 0.0 { return; }
-    var sum = vec3<f32>(0.0);
+    var sum = vec4<f32>(0.0);
     for (var i = 0; i < 16; i++) {
         let share = (f32(i) + 0.5) / 16.0;
         let angle = 2.4 * f32(i);
         let face = translucent_surface_at(vec2<i32>(stream_spot.xy + vec2<f32>(cos(angle), sin(angle)) * sqrt(share) * stream_spot.z));
         if !face.present || face.smoothness <= 0.98 || face.data <= 0.48 { continue; }
         let sky = face.data + select(0.5, 0.0, face.data > 0.75);
-        sum += vec3<f32>(face.smoothness, sky, 1.0) * (1.0 - 0.8 * share);
+        let mark = (face.smoothness - 0.984) * 1000.0;
+        sum += vec4<f32>((fract(mark) - 0.005) / 0.98, (sky - 0.984) / 0.016, (floor(mark) - 7.0) / 7.5, 1.0) * (1.0 - 0.8 * share);
     }
+    sum /= max(sum.w, 0.01);
+    stream_kind = clamp(sum.z, -1.0, 1.0);
     // Without any water in view the light at the camera has to do.
-    stream_levels = select(frame.eye_light_smooth.xy, saturate((sum.xy / max(sum.z, 0.01) - 0.984) / 0.016), sum.z > 0.0);
+    stream_levels = select(frame.eye_light_smooth.xy, saturate(sum.xy), sum.w > 0.0);
 }
 
 // The climate knows the sky and the sun above the ground, not how much of them gets into a cave.
@@ -90,6 +94,14 @@ fn sun_on_stream() -> vec3<f32> {
     return climate[C_LIGHT].rgb * smoothstep(0.0, 0.6, stream_levels.y);
 }
 
+// What the water itself sends back, as in water.wgsl. A stream keeps the colour of the pool it leaves and of the one it joins.
+fn stream_body(light: vec3<f32>) -> vec3<f32> {
+    light_stream();
+    let garden = saturate(-stream_kind);
+    let own = mix(mix(climate[C_WATER].rgb, GARDEN_LAKE + 0.15 * GARDEN_GLOW, garden), PEAT, saturate(stream_kind));
+    return (1.5 * own + vec3<f32>(0.010, 0.022, 0.016)) * light;
+}
+
 // Read the actual bed through the folds. Sampling already shaded water
 // here would put the staircase and its old foam back on the new slope.
 fn stream_bed(p: vec3<f32>, eye: vec3<f32>, offset: vec3<f32>, film: vec3<f32>, transmission: f32) -> vec3<f32> {
@@ -101,10 +113,12 @@ fn stream_bed(p: vec3<f32>, eye: vec3<f32>, offset: vec3<f32>, film: vec3<f32>, 
     let depth = textureLoad(opaque_depth, pixel, 0);
     let bed = view_position(uv - frame.jitter * vec2<f32>(0.5, -0.5), max(depth, 1e-6));
     let path = dot(here - bed, eye);
-    if path <= 0.0 || path >= 2.4 { return film; }
-    let tint = exp(-vec3<f32>(0.50, 0.19, 0.10) * path);
-    let through = textureLoad(opaque_color, pixel, 0).rgb * tint;
-    let clear = smoothstep(0.0, 0.09, path) * (1.0 - smoothstep(0.21, 2.4, path));
+    if path <= 0.0 { return film; }
+    let loss = mix(climate[C_WATER_LOSS].rgb, PEAT_LOSS, saturate(stream_kind));
+    let through = textureLoad(opaque_color, pixel, 0).rgb * exp(-(1.8 * loss + 0.016) * path)
+        + film * (1.0 - exp(-(0.45 * loss + 0.085) * path));
+    // A curtain in front of a distant cliff is no window to it.
+    let clear = smoothstep(0.0, 0.09, path) * (1.0 - smoothstep(3.0, 9.0, path));
     return mix(film, through, transmission * clear);
 }
 
@@ -146,19 +160,19 @@ fn stream_colour(p: vec3<f32>, eye: vec3<f32>, s: Stream) -> vec3<f32> {
         folds += (mix(first, second, blend) - 0.5 + fine * 0.64) * w;
     }
     let side = cross(n, flow);
-    let normal = normalize(n + side * (2.1 * folds.x) + flow * (1.4 * folds.y));
-    let fresnel = 0.025 + 0.975 * pow(1.0 - saturate(dot(normal, eye)), 4.0);
+    let normal = normalize(n + side * (1.5 * folds.x) + flow * folds.y);
+    let fresnel = 0.025 + 0.50 * pow(1.0 - saturate(dot(normal, eye)), 4.0);
     let sky = sky_on_stream();
     let sun = sun_on_stream();
     let light = sky + 0.45 * sun;
     let highlight = pow(saturate(dot(reflect(-eye, normal), climate[C_LIGHT_FROM].xyz)), 92.0);
-    let film = vec3<f32>(0.084, 0.142, 0.152) * light;
-    let transmission = 0.17 + 0.29 * smoothstep(0.16, 0.97, n.y);
-    let water = stream_bed(p, eye, 0.22 * (n - normal) + flow * (0.17 * strands), film, transmission);
+    let film = stream_body(light);
+    let transmission = 0.45 + 0.43 * smoothstep(0.16, 0.97, n.y);
+    let water = stream_bed(p, eye, 0.11 * (n - normal) + flow * (0.05 * strands), film, transmission);
     let body = mix(water, sky * vec3<f32>(0.48, 0.61, 0.71), fresnel) + sun * highlight * 0.37;
-    let air = smoothstep(-0.068, 0.45, strands + 0.71 * folds.z + 0.28 * folds.a + 0.26 * foot);
-    let foam = select(0.0, air * (0.25 + 0.37 * foot + 0.24 * slope), water_foam);
-    return mix(body * (1.0 + folds.z * 0.90 + strands * 0.36), light * vec3<f32>(0.68, 0.76, 0.77), foam);
+    let air = smoothstep(0.06, 0.55, strands + 0.71 * folds.z + 0.28 * folds.a + 0.26 * foot);
+    let foam = select(0.0, air * (0.14 + 0.37 * foot + 0.35 * slope), water_foam);
+    return mix(body * (1.0 + folds.z * 0.45 + strands * 0.20), light * vec3<f32>(0.68, 0.76, 0.77), foam);
 }
 
 struct StreamHit {

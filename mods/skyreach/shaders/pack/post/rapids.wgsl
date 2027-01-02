@@ -94,7 +94,7 @@ fn cascade_edge(p: vec3<f32>, eye: vec3<f32>, cell: vec3<f32>, bed: u32, step: R
     let large = textureSampleLevel(noise, noise_sampler, uv * vec2<f32>(0.42, 0.17), 0.0).rg - 0.5;
     let folds = textureSampleLevel(sheet, noise_sampler, uv * vec2<f32>(0.28, 0.067) + 0.035 * large, 0.0) - 0.5;
     let sky = sky_on_stream() + sun_on_stream() * 0.46;
-    let film = vec3<f32>(0.079, 0.114, 0.134) * sky;
+    let film = stream_body(sky);
     // The refraction footprint moves inwards as the surface turns.
     let inset = 0.098 + 0.35 * hit.x + 0.071 * large.x;
     let inward = vec3<f32>(side.x, 0.0, side.y) * inset;
@@ -106,7 +106,7 @@ fn cascade_edge(p: vec3<f32>, eye: vec3<f32>, cell: vec3<f32>, bed: u32, step: R
     let breaking = select(0.0, smoothstep(-0.70, 0.04, reach), ends);
     let air = select(0.0, breaking * (0.18 + 0.34 * large.y), water_foam);
     let reflected = film * (0.92 + 0.81 * folds.z) + sky * vec3<f32>(0.092, 0.138, 0.155) * sheen * (0.55 + 0.86 * large.x);
-    let color = mix(mix(light, reflected, 0.27 + 0.36 * sheen), sky * vec3<f32>(0.57, 0.74, 0.81), air);
+    let color = mix(mix(light, reflected, 0.20 + 0.36 * sheen), sky * vec3<f32>(0.57, 0.74, 0.81), air);
     return vec4<f32>(color, weight * 0.94);
 }
 
@@ -140,7 +140,7 @@ fn shelf_splash(p: vec3<f32>, eye: vec3<f32>, cell: vec3<f32>, outlets: u32) -> 
     let foam = dot(curl, vec2<f32>(0.74, 0.41)) + dot(beads, vec2<f32>(0.48, 0.31));
     let coverage = 1.0 - smoothstep(0.28, 0.86, d - 0.32 * foam);
     let sunlight = sky_on_stream() + sun_on_stream() * 0.34;
-    let film = vec3<f32>(0.079, 0.119, 0.138);
+    let film = stream_body(vec3<f32>(1.0));
     let air = select(0.0, smoothstep(-0.26, 0.41, foam), water_foam);
     return vec4<f32>(mix(film, vec3<f32>(0.74, 0.86, 0.91), air) * sunlight, coverage * 0.89);
 }
@@ -192,7 +192,7 @@ fn broken_crest(p: vec3<f32>, eye: vec3<f32>, offset: vec3<f32>, down: vec2<f32>
     let pockets = smoothstep(0.06, 0.52, froth + 0.27 * detail.g);
     let lace = smoothstep(0.14, 0.48, detail.b + 0.53 * froth);
     let air = select(0.0, 0.045 + 0.46 * pockets + 0.32 * lace, water_foam);
-    let film = vec3<f32>(0.065, 0.105, 0.119) * (1.05 + 0.85 * swell.y + 0.52 * curl.x);
+    let film = stream_body(vec3<f32>(1.0)) * (1.05 + 0.85 * swell.y + 0.52 * curl.x);
     let bubbles = vec3<f32>(0.65, 0.80, 0.84) * (0.92 + 0.34 * detail.g + 0.62 * swell.z);
     // Tilt the surface from the slope to the pool. The roller covers
     // the geometry joint even between foam pockets.
@@ -275,15 +275,15 @@ fn ramp_lip(p: vec3<f32>, eye: vec3<f32>, cell: vec3<f32>, out: vec2<f32>, edges
     let slope = out * (tangent + 1.65 * wave.y + 0.20 * grain.y) + out.yx * (1.88 * wave.x + 0.25 * grain.x);
     let side = vec3<f32>(out.y, 0.0, out.x) * sign_out;
     let n = normalize(vec3<f32>(slope.x, 1.0, slope.y) + side * (0.32 * bank + 1.55 * roll));
-    let sheen = pow(1.0 - saturate(dot(eye, n)), 3.0);
+    let sheen = pow(1.0 - saturate(dot(eye, n)), 4.0);
     let sky = sky_on_stream() + sun_on_stream() * 0.47;
-    let body = sky * vec3<f32>(0.088, 0.132, 0.165) * (1.0 + 1.21 * wave.z + 0.35 * grain.y);
+    let body = stream_body(sky) * (1.0 + 1.21 * wave.z + 0.35 * grain.y);
     let travel = 0.48 + s + 0.15 * grain.y + roll * 0.37;
     let drop = 0.30 - travel - (height + offset * eye.y);
     let source = surface - side * (0.33 * bank) + vec3<f32>(out.x * (travel - s), drop, out.y * (travel - s));
     let refracted = chute_colour(source, body);
     let sun = pow(saturate(dot(reflect(-eye, n), climate[C_LIGHT_FROM].xyz)), 241.0);
-    let light = mix(refracted, body, 0.36 + 0.28 * roll) + sky * vec3<f32>(0.19, 0.26, 0.32) * sheen * (1.0 - 0.55 * bank)
+    let light = mix(refracted, body, 0.22 + 0.20 * roll) + sky * vec3<f32>(0.15, 0.21, 0.24) * sheen * (1.0 - 0.55 * bank)
         + sun_on_stream() * sun * (0.068 + 0.12 * sheen) * (1.0 - 0.88 * roll);
     let distance = mix(before - height, s * 1.5, 0.32);
     let bend = smoothstep(-0.88, -0.17, distance) * (1.0 - smoothstep(0.66, 1.19, distance));
@@ -304,15 +304,15 @@ fn lip_surface(p: vec3<f32>, eye: vec3<f32>, out: vec2<f32>, before: f32, height
     let angle = 1.57 * smoothstep(-0.80, 0.82, over + ridge.y * 0.72);
     let axis = out * sin(angle) + out.yx * ridge.x;
     let n = normalize(vec3<f32>(axis.x, cos(angle), axis.y));
-    let sheen = pow(1.0 - saturate(dot(eye, n)), 3.0);
+    let sheen = pow(1.0 - saturate(dot(eye, n)), 4.0);
     let sky = sky_on_stream() + sun_on_stream() * 0.47;
-    let body = vec3<f32>(0.062, 0.097, 0.118) * (1.25 + 0.77 * ridge.y + 0.36 * sin(angle));
+    let body = stream_body(vec3<f32>(1.0)) * (1.25 + 0.77 * ridge.y + 0.36 * sin(angle));
     let reflection = reflect(-eye, n);
     let sun = pow(saturate(dot(reflection, climate[C_LIGHT_FROM].xyz)), 125.0);
-    let surface = sky * (body + vec3<f32>(0.47, 0.59, 0.65) * sheen)
+    let surface = sky * (body + vec3<f32>(0.36, 0.47, 0.52) * sheen)
         + sun_on_stream() * sun * (0.52 + 0.81 * sheen);
     let share = 1.0 - smoothstep(0.13, 0.83, d + 0.11 * ridge.y);
-    return mix(color, surface, 0.61 * share);
+    return mix(color, surface, 0.45 * share);
 }
 
 // A sloping mesh corner exposes the sky behind the inlet when

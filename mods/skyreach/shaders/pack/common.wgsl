@@ -71,11 +71,6 @@ const M_GRASS: u32 = 84u;
 const M_GRASS_TOP: u32 = 85u;
 const M_WATER_FLOW: u32 = 86u;
 
-// Use the same sprite and face in both stages, even outside the block grid.
-fn block_stream(material: u32, face: u32) -> bool {
-    return !experimental_water && (material == M_WATER_FLOW || face >= 2u);
-}
-
 // The native client sends the surface detail radius separately from fog.
 // The sign is reserved for a lightning stroke. Keep the whole model and
 // its vertex shading when the server's full chunk radius is unknown.
@@ -162,6 +157,12 @@ fn looks_like(material: u32) -> u32 {
 
 // Light of flames, of lamps whose colour isn't known, and of distant ones.
 const WARM: vec3<f32> = vec3<f32>(1.0, 0.72, 0.42);
+
+// The water of Fern Gardens and of swamps has colours of its own. Streams carry them into the passes after the water.
+const GARDEN_LAKE: vec3<f32> = vec3<f32>(0.010, 0.115, 0.108);
+const GARDEN_GLOW: vec3<f32> = vec3<f32>(0.030, 0.40, 0.37);
+const PEAT: vec3<f32> = vec3<f32>(0.046, 0.054, 0.020);
+const PEAT_LOSS: vec3<f32> = vec3<f32>(0.40, 0.36, 0.78);
 
 override exposure_scale: f32 = 1.0;
 override saturation_scale: f32 = 1.0;
