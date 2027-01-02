@@ -288,13 +288,15 @@ export const fish = [
 
 export const guides = Object.fromEntries(order.map((mod) => [mod, guide(mod, process.env.WIKI_QUIET ? undefined : (line) => console.warn('!', line))]));
 const quoted = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
+const named = new Set([...things.values()].map((t) => t.name?.en?.toLowerCase()));
 const passages = (text, home) => {
+  const other = (words) => words.toLowerCase() !== text.toLowerCase() && named.has(words.toLowerCase());
   const word = new RegExp(`(?<![\\w-])${quoted(text)}(?:s|es)?(?![\\w-])`, 'i');
   return order
     .flatMap((mod) => guides[mod].en.flatMap((s, n) => {
       const own = word.test(s.title);
       if (!own && !word.test(s.text)) return [];
-      const piece = find(s.text, word);
+      const piece = find(s.text, word, other);
       // A section of its own says the most, the opening of a guide the least.
       return own || piece ? [{ mod, n, id: s.id, own, at: piece?.at, rank: (own ? 5 : piece.rank) + (mod === home ? 3 : 0) - (s.id === 'intro' ? 2.5 : 0) }] : [];
     }))

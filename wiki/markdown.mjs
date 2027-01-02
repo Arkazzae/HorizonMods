@@ -91,14 +91,18 @@ export function lead(text, n = 0) {
   return at === undefined ? null : [at, 0];
 }
 
-/** The smallest piece that talks about a name: `[block, row or item]`, or null. A table row that starts with it wins. */
-export function find(text, word) {
+/**
+ * The smallest piece that talks about a name: `[block, row or item]`, or null. A table row that starts with it wins.
+ * `other` tells whether a row is about something else, as the one of Tomato Soup is for a tomato.
+ */
+export function find(text, word, other = () => false) {
   let best = null;
   blocks(text).forEach((b, n) => {
     if (/^(?:```|!\[)/.test(b)) return;
     rowsOf(b).forEach((row, i) => {
-      const at = plain(b[0] === '|' ? cells(row)[0] : row).search(word);
-      if (at < 0) return;
+      const words = plain(b[0] === '|' ? cells(row)[0] : row);
+      const at = words.search(word);
+      if (at < 0 || (b[0] === '|' && other(words))) return;
       const rank = b[0] === '|' ? (at === 0 ? 4 : 1) : at === 0 ? 3 : 2;
       if (!best || rank > best.rank) best = { at: [n, i], rank };
     });
