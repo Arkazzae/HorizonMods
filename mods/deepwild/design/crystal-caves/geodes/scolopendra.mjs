@@ -122,6 +122,11 @@ function ring(last) {
   rig.bone('body', null, [0, 0, 0])
     .box([-5, 3, -4.5], [5, 6, 4.5], { up: null, down: BELLY, rest: soft(4) })
     .box([-7, 5.5, -5.5], [7, 7.5, 4.5], { up: PLATE, down: soft(5), rest: rim });
+  // What shows in the joint before it when the body bends: soft skin, and under the plates a smaller one. It turns half as
+  // far as the joint, around the middle of the plates.
+  rig.bone('skin', 'body', [0, 5.25, 4.5])
+    .box([-4.5, 3.3, 1.5], [4.5, 6, 7.5], { down: soft(6), rest: soft(9) })
+    .box([-6.2, 5.7, 1.5], [6.2, 7.2, 7.5], { down: soft(5), rest: (u, v, w, h) => ink('shell', hash(u, v, 5) > 0.75 ? 1 : 0) });
   if (!last) {
     tuft(rig, 'gem_0', 'body', [0, 7, 0], 'cluster', [0, 10, 0]);
     tuft(rig, 'gem_1', 'body', [-3.5, 7, 1], 'bud', [0, 30, 14]);

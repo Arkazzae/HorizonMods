@@ -2,6 +2,7 @@
 //! itself is only its head, which is all that can be hit. Everything that one sees of it hangs on a second entity.
 mod body;
 mod draw;
+mod fall;
 mod hunt;
 mod trail;
 pub mod view;

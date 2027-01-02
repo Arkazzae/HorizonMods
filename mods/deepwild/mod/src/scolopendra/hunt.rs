@@ -132,17 +132,17 @@ impl Prey {
     fn spot(&self, d: f64, h: f64) -> V {
         add(add(self.eye, self.way, d), UP, h)
     }
-    /// From the roof down to the face, upside down, or from the ground up to it. `travel` is how the head arrives.
-    fn approach(&self, from: Key, travel: V) -> Vec<Key> {
+    /// From the roof down to the face, upside down, or from the ground up to it. `travel` is how the head arrives, and
+    /// `room` how far it can go on that way before it meets rock.
+    fn approach(&self, from: Key, travel: V, room: f64) -> Vec<Key> {
         let Self { eye, way, .. } = *self;
         let gap = sub(from.at, eye);
         let (away, high) = (gap[0].hypot(gap[2]), gap[1]);
         // The back turns away from the face on the way, however the head got here.
         let start = if travel[0].hypot(travel[2]) < 0.3 { way } else { flat(travel.map(|v| -v)) };
-        let side = |t: f64| turned(start, way, t);
         if from.back[1] > 0. {
             return vec![
-                key(self.spot((away + 1.9) / 2., (high + 0.45).min(-0.95)), side(0.5)),
+                key(self.spot((away + 1.9) / 2., (high + 0.45).min(-0.95)), turned(start, way, 0.5)),
                 key(self.spot(1.8, -0.68), way),
                 key(self.spot(1.68, -0.42), unit(add(UP, way, 0.7))),
                 key(self.spot(1.4, -0.33), UP),
@@ -152,15 +152,22 @@ impl Prey {
         if high < 1.25 {
             return vec![face];
         }
-        let mut keys = vec![key(self.spot(mix([away; 3], [1.74; 3], 0.4)[0], (high - 0.55).max(0.9)), side(0.35))];
-        if high > 2. {
-            keys.push(key(self.spot(1.76, (high + 0.5) / 2.), side(0.75)));
+        // It leaves the roof in a bow that goes on the way it came, and turns to the face while it hangs.
+        let on = start.map(|v| -v);
+        let tight = ((high - 0.8) / 1.6).clamp(0.3, 1.);
+        let bow = |far: f64, down: f64, back: V| key(add(add(from.at, on, (far * tight).min(room)), UP, -down * tight), back);
+        let mut keys = vec![bow(0.5, 0.22, unit(add(UNDER, start, 0.5))), bow(0.85, 0.75, unit(add(start, UNDER, 0.35)))];
+        let (top, low) = (high - 1.35, 1.25);
+        let steps = ((top - low) / 0.6).floor().max(0.) as i32;
+        let hangs = add(from.at, on, room.min(0.95));
+        for n in 0..=steps {
+            let t = if steps > 0 { f64::from(n) / f64::from(steps) } else { 1. };
+            if top > low {
+                let [x, _, z] = mix(hangs, self.spot(1.9, 0.), t);
+                keys.push(key([x, self.eye[1] + top + (low - top) * t, z], turned(start, way, t)));
+            }
         }
-        keys.extend([
-            key(self.spot(1.9, 0.74), way),
-            key(self.spot(1.72, 0.37), unit(add(UNDER, way, 0.5))),
-            face,
-        ]);
+        keys.extend([key(self.spot(1.9, 0.74), way), key(self.spot(1.72, 0.37), unit(add(UNDER, way, 0.5))), face]);
         keys
     }
     /// Twice around it and up in front of its face. Closer where the rock leaves less room, and straight to the face
@@ -266,7 +273,8 @@ impl Hunter {
         let near = keys.iter().take_while(|k| long(sub(k.at, head)) < 0.7).count().min(keys.len().saturating_sub(1));
         trail.cut(s);
         trail.extend(&keys[near..]);
-        trail.forget(s - BODY - 1.);
+        // Around corners the body needs more of it than it is long.
+        trail.forget(s - BODY - 5.);
         self.body.run = Run { from: s, to: trail.end().max(s), pace, since: now };
     }
 
@@ -363,7 +371,7 @@ impl Hunter {
                         self.stalk(h, l, now, found);
                     }
                 } else if done {
-                    self.lower(h, e, now, found);
+                    self.lower(h, l, e, now, found);
                 }
             }
             Act::Lower | Act::Feel if found.is_none() => self.retreat(now, false),
@@ -456,6 +464,37 @@ impl Hunter {
         }
     }
 
+    /// The best way that keeps clear of its own body: a block away from it if there is room, or else right beside it, or
+    /// else over it.
+    fn way<F: FnMut(Pos) -> Cell>(
+        &self,
+        rock: &mut Rock<F>,
+        from: Seat,
+        now: i64,
+        mut score: impl FnMut(&mut Rock<F>, Seat, usize) -> Option<f64>,
+    ) -> Option<Vec<Seat>> {
+        let s = self.head(now);
+        let body: Vec<Seat> = (4..(BODY * 2.) as i32).map(|n| Seat::under(self.body.trail.at(s - f64::from(n) / 2.))).collect();
+        for wide in [true, false] {
+            rock.taken = body.iter().flat_map(|seat| seat.beside(wide)).filter(|seat| *seat != from).collect();
+            if let Some(way) = rock.way(from, FAR, &mut score) {
+                return Some(way);
+            }
+        }
+        rock.taken.clear();
+        rock.way(from, FAR, score)
+    }
+    /// The line along a way. Where it leads off to the side or back, the head goes on a little first and turns in a bow.
+    fn bow(&self, rock: &mut Rock<impl FnMut(Pos) -> Cell>, way: &[Seat], now: i64) -> Vec<Key> {
+        let mut keys = line(way);
+        let head = self.body.trail.stand(self.head(now));
+        let turns = keys.iter().find(|k| long(sub(k.at, head.at)) > 0.7).is_some_and(|k| dot(unit(sub(k.at, head.at)), head.way) < 0.4);
+        let on = key(add(head.at, head.way, 0.75), head.back);
+        if turns && rock.holds(Seat::under(on)) {
+            keys.insert(0, on);
+        }
+        keys
+    }
     /// Where the head is, as a place to go on from.
     fn footing(&self, rock: &mut Rock<impl FnMut(Pos) -> Cell>, now: i64) -> Option<Seat> {
         let head = self.body.trail.at(self.head(now));
@@ -471,7 +510,7 @@ impl Hunter {
             let look = flat(p.entity.view_vector(h)?);
             let mut rock = rock(h, l);
             let from = self.footing(&mut rock, now)?;
-            let way = rock.way(from, FAR, |rock, seat, steps| {
+            let way = self.way(&mut rock, from, now, |rock, seat, steps| {
                 let gap = sub(seat.at(), eye);
                 let away = gap[0].hypot(gap[2]);
                 let roof = seat.back == DOWN && (0.3..8.).contains(&gap[1]) && (1.25..2.7).contains(&away);
@@ -486,11 +525,11 @@ impl Hunter {
             })?;
             let perch = *way.last()?;
             self.prey = Some(Prey { id: p.entity.id(), eye, feet: p.pos, last: p.pos, way: flat(sub(perch.at(), eye)) });
-            Some((way, distance(eye, self.middle(now))))
+            Some((self.bow(&mut rock, &way, now), distance(eye, self.middle(now))))
         })();
         match way {
             Some((way, far)) => {
-                self.go(&line(&way), if far > 7. { FOLLOWS } else { SNEAKS }, now);
+                self.go(&way, if far > 7. { FOLLOWS } else { SNEAKS }, now);
                 if self.act != Act::Stalk {
                     self.begin(Act::Stalk, now);
                 }
@@ -508,14 +547,19 @@ impl Hunter {
         }
     }
 
-    fn lower(&mut self, h: &mut dyn ServerHost, e: EntityRef, now: i64, found: Option<&Player>) {
+    fn lower(&mut self, h: &mut dyn ServerHost, l: LevelRef, e: EntityRef, now: i64, found: Option<&Player>) {
         let (Some(prey), Some(p)) = (&mut self.prey, found) else { return };
         let Some(eye) = p.entity.eye_position(h) else { return };
         let s = self.body.run.at(now as f64);
         let from = self.body.trail.at(s);
         let travel = self.body.trail.stand(s - 0.2).way;
         (prey.eye, prey.feet, prey.way) = (eye, p.pos, flat(sub(from.at, eye)));
-        let keys = prey.approach(from, travel);
+        let room = {
+            let mut rock = rock(h, l);
+            let from = add(from.at, from.back, 0.5);
+            (1..=9).map(|n| f64::from(n) * 0.2).take_while(|far| rock.clear(from, add(from, flat(travel), *far))).last().unwrap_or(0.)
+        };
+        let keys = prey.approach(from, travel, (room - 0.4).max(0.));
         self.corner = s;
         self.go(&keys, LOWERS, now);
         self.begin(Act::Lower, now);
@@ -612,14 +656,16 @@ impl Hunter {
             let head = self.middle(now);
             let from = self.footing(&mut rock, now).or_else(|| rock.nearest(add(head, UP, -1.2), UP, 3))?;
             let eye = self.prey.map_or(head, |prey| prey.eye);
-            rock.way(from, FAR, |_, seat, steps| {
+            self.way(&mut rock, from, now, |_, seat, steps| {
                 let far = distance(seat.at(), eye);
                 let roof = if seat.back == DOWN { 4. } else { 0. };
                 Some(roof - (far - 17.).abs() * 0.5 - steps as f64 * 0.02 + dice(now, seat.cell) * 2.)
             })
+            .filter(|way| way.len() > 1)
+            .map(|way| self.bow(&mut rock, &way, now))
         })();
         // Nothing to hold on to below: up where it came from.
-        let Some(way) = way.filter(|way| way.len() > 1) else {
+        let Some(way) = way else {
             let s = self.head(now);
             if s > self.corner + 0.1 && self.corner > self.body.trail.start() {
                 self.back(s - self.corner, pace, now);
@@ -629,7 +675,7 @@ impl Hunter {
             }
             return Some(());
         };
-        self.go(&line(&way), pace, now);
+        self.go(&way, pace, now);
         self.stops = 0;
         self.begin(Act::Leave, now);
         Some(())
@@ -645,16 +691,17 @@ impl Hunter {
         let mut rock = rock(h, l);
         let way = self.footing(&mut rock, now).and_then(|from| {
             let home = self.home;
-            rock.way(from, FAR, |_, seat, _| {
+            self.way(&mut rock, from, now, |_, seat, _| {
                 let at = seat.at();
                 let free = players.iter().all(|p| distance(p.pos, at) > 9.);
                 (seat.back == DOWN && free && distance(at, head) > 5.)
                     .then(|| dice(now, seat.cell) * 6. - (distance(at, home) - 14.).max(0.))
             })
         });
+        let way = way.map(|way| self.bow(&mut rock, &way, now));
         match way {
             Some(way) => {
-                self.go(&line(&way), LEAVES, now);
+                self.go(&way, LEAVES, now);
                 self.begin(Act::Stroll, now);
             }
             None => self.rest(now),

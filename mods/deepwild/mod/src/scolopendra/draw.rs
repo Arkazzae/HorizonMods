@@ -2,7 +2,8 @@
 //! has to know how far its ring has gone.
 use super::{
     body::{self, BITES, Body, LOOKS, Mood},
-    trail::{RINGS, Stand, Trail, V, add, long, smooth, sub},
+    fall::Fall,
+    trail::{MIDDLE, RING, RINGS, Stand, V, add, dot, long, mix, smooth, square, sub},
 };
 use crate::mob_models::{Pose, Puppet};
 use crate::{Pos, crystal};
@@ -16,8 +17,8 @@ use std::{
 const HURT: u32 = 0xff7a7a;
 /// Farther away than this its light and its sounds don't change.
 const CLOSE: f64 = 64.;
-/// Blocks a second, squared.
-const FALLS: f64 = 22.;
+/// How fast it gives way when its trail changes under it, per second.
+const GIVES: f64 = 7.;
 
 /// How it holds itself. Every number goes smoothly to where it should be.
 #[derive(Clone, Copy, Default)]
@@ -32,6 +33,8 @@ struct Bearing {
     /// How much it feels around.
     feel: f64,
     pace: f64,
+    /// How wide its steps are. In a strike nobody could follow them.
+    stride: f64,
     tilt: V,
 }
 
@@ -42,10 +45,12 @@ pub(super) struct Seen {
     /// Where the head was and when, in ticks.
     head: f64,
     drawn: f64,
+    /// How far each part still is from where its new trail wants it: its place, its way and its back.
+    slip: Vec<[V; 3]>,
     /// Sky and block light of the head, the rings and the tail.
     light: Vec<[f32; 2]>,
-    /// How deep each of them can fall.
-    depth: Vec<f64>,
+    /// How it comes down when it is dead.
+    fall: Option<Fall>,
     hurt: bool,
     /// Until the next claw is heard.
     pub claw: f64,
@@ -68,7 +73,7 @@ fn dice(a: usize, b: i32) -> f64 {
 impl Bearing {
     fn new(mood: Mood) -> Self {
         let rests = f64::from(mood == Mood::Rest);
-        Self { fold: rests, feel: 1. - rests, curl: f64::from(mood.holds()), ..Self::default() }
+        Self { fold: rests, feel: 1. - rests, curl: f64::from(mood.holds()), stride: 1., ..Self::default() }
     }
     /// One step of `dt` seconds. `t` are the seconds since the mood began.
     fn step(&mut self, body: &Body, t: f64, dt: f64, speed: f64) {
@@ -109,6 +114,7 @@ impl Bearing {
             go(&mut self.tilt[i], tilt.0[i], tilt.1);
         }
         go(&mut self.pace, (speed / 1.2).min(1.), 8.);
+        go(&mut self.stride, if speed > 6. { 0.25 } else { 1. }, 8.);
     }
 }
 
@@ -139,8 +145,8 @@ fn legs(s: f64, ring: usize, b: &Bearing, time: f64) -> Turns {
         let phase = s / 1.28 * TAU + ring as f64 * 0.66 + half;
         let own = half as i32;
         let twitch = ((time * (2.1 + dice(ring, own + 4)) + dice(ring, own) * 40.).sin() - 0.93).max(0.) * 120. * out;
-        let swing = phase.sin() * 23. * reach * out;
-        let lift = phase.cos().max(0.) * 17. * b.pace * out + twitch;
+        let swing = phase.sin() * 23. * reach * out * b.stride;
+        let lift = phase.cos().max(0.) * 17. * b.pace * out * b.stride + twitch;
         let hip = if last { [0., side * 52. * out, side * -8.] } else { [0.; 3] };
         turns.push((format!("{name}_1"), [0., side * (84. * b.fold - swing) + hip[1], side * (lift - 30. * b.fold - 34. * curl) + hip[2]]));
         turns.push((format!("{name}_2"), [0., 0., side * (70. * b.fold - 22. * curl - lift * 0.5)]));
@@ -190,6 +196,12 @@ fn angles([x, y, z]: Axes) -> [f32; 3] {
     [y[2].atan2(z[2]), (-x[2]).clamp(-1., 1.).asin(), x[1].atan2(x[0])].map(|v| v as f32)
 }
 
+/// Half of the turn from a part to the one before it, as the part sees it.
+fn half(part: &Stand, before: &Stand) -> [f32; 3] {
+    let mean = square(part.at, mix(part.back, before.back, 0.5), mix(part.way, before.way, 0.5));
+    angles([mean.left, mean.back, mean.way].map(|v| [part.left, part.back, part.way].map(|axis| dot(v, axis))))
+}
+
 struct Parts([Puppet; 3]);
 impl Parts {
     fn new() -> Self {
@@ -204,6 +216,8 @@ impl Parts {
 struct Piece {
     stand: Stand,
     tilt: V,
+    /// The soft skin in the joint before a ring, which turns half as far as the joint.
+    hinge: [f32; 3],
     turns: Turns,
     sizes: Vec<(&'static str, f64)>,
 }
@@ -213,19 +227,33 @@ impl Seen {
         let bearing = Bearing::new(body.mood);
         let head = body.run.at(now);
         let at = body.trail.at(head).at;
-        Self { body, bearing, head, drawn: now, light: Vec::new(), depth: Vec::new(), hurt: false, claw: 1., place: [at; 2], near: f64::MAX }
+        Self { body, bearing, head, drawn: now, slip: Vec::new(), light: Vec::new(), fall: None, hurt: false, claw: 1., place: [at; 2], near: f64::MAX }
     }
     /// The places of the head, the rings and the tail at a time in ticks.
     fn stands(&self, now: f64, s: f64) -> Vec<Stand> {
-        let trail = &self.body.trail;
-        let mut stands: Vec<_> = [s].into_iter().chain(Trail::rings(s)).map(|s| trail.stand(s)).collect();
-        if self.body.mood == Mood::Die {
-            for (i, (stand, depth)) in stands.iter_mut().zip(&self.depth).enumerate() {
-                let t = ((now - self.body.since as f64) / 20. - 0.35 - i as f64 * 0.018).max(0.);
-                stand.at[1] -= (t * t * FALLS / 2.).min(*depth);
-            }
+        if let Some(fall) = &self.fall {
+            return fall.stands(now);
+        }
+        let mut stands = self.body.trail.chain(s);
+        for (stand, [at, way, back]) in stands.iter_mut().zip(&self.slip) {
+            *stand = square(add(stand.at, *at, 1.), add(stand.back, *back, 1.), add(stand.way, *way, 1.));
         }
         stands
+    }
+    /// Takes over what the server tells. Nothing jumps to where the new trail wants it.
+    fn hear(&mut self, body: Body) {
+        let s = |body: &Body| body.run.at(self.drawn);
+        let old = self.stands(self.drawn, s(&self.body));
+        self.body = body;
+        if self.fall.is_some() {
+            return;
+        }
+        self.slip.clear();
+        let new = self.stands(self.drawn, s(&self.body));
+        // After a pause without drawing it is simply there.
+        if old.iter().zip(&new).all(|(a, b)| long(sub(a.at, b.at)) < RING * 3.) {
+            self.slip = old.iter().zip(&new).map(|(a, b)| [sub(a.at, b.at), sub(a.way, b.way), sub(a.back, b.back)]).collect();
+        }
     }
 
     fn pieces(&mut self, now: f64) -> Vec<Piece> {
@@ -236,18 +264,22 @@ impl Seen {
         if dt > 0. {
             self.bearing.step(body, t, dt, (s - self.head).abs() / dt);
             (self.head, self.drawn) = (s, now);
+            let left = (-dt * GIVES).exp();
+            for v in self.slip.iter_mut().flatten().flatten() {
+                *v *= left;
+            }
         }
         let (b, time) = (self.bearing, now / 20.);
         // At rest the mouth and the claws are drawn in, and only the black plate shows.
         let out = smooth((0.96 - b.fold) * 1.6);
-        let stands = self.stands(now, s);
-        let whole = stands.into_iter().enumerate();
+        let before = self.stands(now, s);
+        let whole = before.clone().into_iter().enumerate();
         whole
             .map(|(i, stand)| {
                 let Some(ring) = i.checked_sub(1) else {
                     let mut sizes: Vec<_> = ["maw", "lip_l", "lip_r", "hook_l", "hook_r", "palp_l", "palp_r"].map(|name| (name, out)).into();
                     sizes.extend([("gema", 0.8), ("gemb", 0.8)]);
-                    return Piece { stand, tilt: b.tilt, turns: face(&b, time), sizes };
+                    return Piece { stand, tilt: b.tilt, hinge: [0.; 3], turns: face(&b, time), sizes };
                 };
                 let mut sizes = Vec::new();
                 if ring < RINGS {
@@ -263,7 +295,7 @@ impl Seen {
                     sizes.extend(names.into_iter().zip(grown).flat_map(|(two, size)| two.map(|name| (name, size))));
                 }
                 let step = self.body.run.at(now);
-                Piece { stand, tilt: [0.; 3], turns: legs(step, ring, &b, time), sizes }
+                Piece { stand, tilt: [0.; 3], hinge: half(&stand, &before[ring]), turns: legs(step, ring, &b, time), sizes }
             })
             .collect()
     }
@@ -311,8 +343,14 @@ fn show(entity: &EntityRenderState, draw: &mut dyn BlockEntityDrawContext) -> Re
         let model = puppet.model;
         let mut poses: Vec<_> = (0..model.bones.len()).map(|bone| Pose::rest(model, bone)).collect();
         let Stand { at, left, back, way } = piece.stand;
+        let sides = combine([left, back, way], turn(piece.tilt));
+        // The head turns in its neck and not on the ground.
+        let at = add(add(at, back, MIDDLE), sides[1], -MIDDLE);
         poses[0].at = sub(at, place).map(|v| (v * 16.) as f32);
-        poses[0].turn = angles(combine([left, back, way], turn(piece.tilt)));
+        poses[0].turn = angles(sides);
+        if let Some(skin) = model.bone("skin") {
+            poses[skin].turn = piece.hinge;
+        }
         for (name, by) in &piece.turns {
             if let Some(bone) = model.bone(name) {
                 for k in 0..3 {
@@ -375,8 +413,9 @@ pub fn client_tick(host: &dyn ClientHost) {
     seen.retain(|id, _| bodies.iter().any(|(other, _)| other == id));
     for (id, body) in bodies {
         let one = seen.entry(id).or_insert_with(|| Seen::new(body.clone(), now));
-        let falls = body.mood == Mood::Die && one.body.mood != Mood::Die;
-        one.body = body;
+        if one.body != body {
+            one.hear(body);
+        }
         one.hurt = host.entity(one.body.mob).and_then(|mob| mob.hurt_time(host)).is_some_and(|ticks| ticks > 0);
         let stands = one.stands(now, one.body.run.at(now));
         one.place = [stands[0].at, one.place[0]];
@@ -384,10 +423,8 @@ pub fn client_tick(host: &dyn ClientHost) {
         if one.near > CLOSE {
             continue;
         }
-        if falls {
-            let deep = |from: V| (0..120).map(|i| f64::from(i) * 0.2).find(|d| solid(host, l, add(from, [0., -1., 0.], *d))).unwrap_or(0.);
-            // On its back it lies as high as its back is.
-            one.depth = stands.iter().map(|stand| (deep(add(stand.at, stand.back, 0.2)) - 0.45 * (-stand.back[1]).max(0.)).max(0.)).collect();
+        if one.body.mood == Mood::Die {
+            one.fall.get_or_insert_with(|| Fall::new(&stands, now)).tick(now, |at| solid(host, l, at));
         }
         let fresh: Vec<_> = stands.iter().map(|stand| light(host, l, add(stand.at, stand.back, 0.45))).collect();
         if one.light.len() == fresh.len() {
@@ -402,7 +439,7 @@ pub fn client_tick(host: &dyn ClientHost) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{body::Run, trail::key};
+    use super::super::{body::Run, trail::{Trail, key}};
     use super::*;
 
     fn seen(mood: Mood) -> Seen {
@@ -447,6 +484,32 @@ mod tests {
             one.pieces(f64::from(tick));
         }
         assert!(one.bearing.fold < 0.02, "{}", one.bearing.fold);
+    }
+
+    #[test]
+    fn nothing_jumps_when_its_trail_changes() {
+        let mut one = seen(Mood::Walk);
+        one.pieces(20.);
+        let before = one.stands(20., one.head);
+        let mut body = one.body.clone();
+        body.trail.cut(one.head);
+        body.trail.extend(&[key([22., 70., 1.5], [0., -1., 0.]), key([20., 70., 4.], [0., -1., 0.])]);
+        body.run = Run { from: one.head, to: body.trail.end(), pace: 0.1, since: 20 };
+        one.hear(body);
+        for (a, b) in before.iter().zip(one.stands(20., one.head)) {
+            assert!(long(sub(a.at, b.at)) < 0.05 && dot(a.way, b.way) > 0.99, "{a:?} {b:?}");
+        }
+        for tick in 21..60 {
+            one.pieces(f64::from(tick));
+        }
+        assert!(one.slip.iter().flatten().all(|v| long(*v) < 1e-3));
+    }
+
+    #[test]
+    fn the_skin_of_a_joint_turns_half_as_far() {
+        let stand = |deg: f64| square([0.; 3], [0., 1., 0.], [deg.to_radians().sin(), 0., deg.to_radians().cos()]);
+        let [x, y, z] = half(&stand(10.), &stand(50.)).map(f32::to_degrees);
+        assert!(x.abs() < 0.1 && (y - 20.).abs() < 0.1 && z.abs() < 0.1, "{x} {y} {z}");
     }
 
     #[test]

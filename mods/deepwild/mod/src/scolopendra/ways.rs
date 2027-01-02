@@ -2,7 +2,7 @@
 //! and the side of it that is solid. Nothing here knows about the game.
 use super::trail::{Key, V, add, dot, key, long, mix, unit};
 use crate::Pos;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// The directions in which a back can point.
 pub const SIX: [Pos; 6] = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
@@ -30,6 +30,17 @@ impl Seat {
     pub fn at(self) -> V {
         add(float(self.cell).map(|v| v + 0.5), self.normal(), -0.5)
     }
+    /// The seat under a place on a trail.
+    pub fn under(Key { at, back }: Key) -> Self {
+        let side = |n: &usize| dot(back, float(SIX[*n]));
+        let best = (0..6).max_by(|a, b| side(a).total_cmp(&side(b))).unwrap_or(0);
+        Self { cell: add(at, float(SIX[best]), 0.3).map(|v| v.floor() as i32), back: best as u8 }
+    }
+    /// Itself, and the seats around it on the same plane if `wide`.
+    pub fn beside(self, wide: bool) -> impl Iterator<Item = Self> {
+        let more = (0..6).filter(move |way| wide && way / 2 != self.back / 2);
+        std::iter::once(self).chain(more.map(move |way| Self { cell: step(self.cell, SIX[usize::from(way)], 1), ..self }))
+    }
     fn rock(self) -> Pos {
         step(self.cell, SIX[usize::from(self.back)], -1)
     }
@@ -39,6 +50,8 @@ impl Seat {
 pub struct Rock<F> {
     ask: F,
     known: HashMap<Pos, Cell>,
+    /// Where its own body lies. It doesn't walk over itself.
+    pub taken: HashSet<Seat>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Cell {
@@ -50,10 +63,10 @@ pub enum Cell {
 
 impl<F: FnMut(Pos) -> Cell> Rock<F> {
     pub fn new(ask: F) -> Self {
-        Self { ask, known: HashMap::new() }
+        Self { ask, known: HashMap::new(), taken: HashSet::new() }
     }
     pub fn cell(&mut self, pos: Pos) -> Cell {
-        let Self { ask, known } = self;
+        let Self { ask, known, .. } = self;
         *known.entry(pos).or_insert_with(|| ask(pos))
     }
     fn free(&mut self, pos: Pos) -> bool {
@@ -80,7 +93,9 @@ impl<F: FnMut(Pos) -> Cell> Rock<F> {
                     }
                 }
             };
-            all.push(next);
+            if !self.taken.contains(&next) {
+                all.push(next);
+            }
         }
         all
     }
@@ -166,7 +181,7 @@ pub fn line(way: &[Seat]) -> Vec<Key> {
             } else {
                 add(add(float(seat.cell).map(|v| v + 0.5), seat.normal(), -0.5), next.normal(), -0.5)
             };
-            keys.push(key(add(corner, back, if edge { 0.12 } else { 0.42 }), back));
+            keys.push(key(add(corner, back, if edge { 0.3 } else { 0.7 }), back));
         }
     }
     keys
@@ -210,6 +225,16 @@ mod tests {
             assert!(!(4.1..5.9).contains(&y) || !(9.1..11.9).contains(&z), "{x} {y} {z}");
             s += 0.1;
         }
+    }
+
+    #[test]
+    fn it_turns_around_beside_itself() {
+        let mut rock = room();
+        let seat = |x, z| Seat { cell: [x, 9, z], back: DOWN };
+        rock.taken = (1..10).map(|x| Seat::under(key(seat(x, 5).at(), [0., -1., 0.]))).collect();
+        assert!(rock.taken.contains(&seat(4, 5)));
+        let way = rock.way(seat(10, 5), 5000, |_, to, steps| (to == seat(3, 6)).then_some(-(steps as f64))).unwrap();
+        assert!(way.iter().all(|seat| !rock.taken.contains(seat)), "{way:?}");
     }
 
     #[test]

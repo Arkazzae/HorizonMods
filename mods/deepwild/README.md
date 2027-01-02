@@ -425,7 +425,7 @@ some bone meal.
 
 ### Crystal Scolopendra
 
-![A long dark scolopendra hangs from the roof of a grey geode full of black crystals and feels around with its antennae](../../docs/deepwild-scolopendra.webp)
+![A long dark scolopendra with crystals on its back hangs from the roof of a grey geode, its head and long antennae right in front of a player](../../docs/deepwild-scolopendra.webp)
 
 *Staged in the black geode of a natural cave with Skyreach.*
 

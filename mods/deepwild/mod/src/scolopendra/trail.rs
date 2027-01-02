@@ -42,10 +42,14 @@ pub fn key(at: V, back: V) -> Key {
 /// How far the points of a trail are apart.
 pub const STEP: f64 = 0.25;
 pub const RINGS: usize = 20;
-/// How far behind the neck the first ring is, and one ring behind the other.
-pub const NECK: f64 = 5. / 16.;
+/// From one joint of the body to the next. The first one is where the head begins.
 pub const RING: f64 = 9. / 16.;
-pub const BODY: f64 = NECK + RING * (RINGS + 1) as f64;
+pub const BODY: f64 = RING * (RINGS + 1) as f64;
+/// How high the joints are above the belly: in the middle of the plates, so that a bend opens as little as possible.
+pub const MIDDLE: f64 = 5.25 / 16.;
+/// How far the spine cuts its corners, and in how many steps to each side it looks at the trail for that.
+const EASE: f64 = 1.;
+const LOOKS: i32 = 6;
 
 /// Points at equal distances. Their numbers stay the same when the first ones are forgotten.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -149,18 +153,67 @@ impl Trail {
     }
     pub fn stand(&self, s: f64) -> Stand {
         let Key { at, back } = self.at(s);
-        let way = unit(sub(self.at(s + 0.24).at, self.at(s - 0.24).at));
-        let mut flat = add(back, way, -dot(back, way));
-        if long(flat) < 0.05 {
-            flat = cross(way, [0.31, 0., 0.95]);
+        square(at, back, sub(self.at(s + 0.24).at, self.at(s - 0.24).at))
+    }
+    /// The line that the joints are on, and the side of the back there. It goes around corners in a bow, and the back
+    /// turns over as slowly.
+    fn spine(&self, s: f64) -> Key {
+        let (mut at, mut back, mut all) = ([0.; 3], [0.; 3], 0.);
+        for n in -LOOKS..=LOOKS {
+            let t = f64::from(n) / f64::from(LOOKS + 1);
+            let share = 1. - t * t;
+            let here = self.at(s + t * EASE);
+            at = add(at, add(here.at, here.back, MIDDLE), share);
+            back = add(back, here.back, share);
+            all += share;
         }
-        let back = unit(flat);
-        Stand { at, left: cross(back, way), back, way }
+        key(at.map(|v| v / all), back.map(|v| v / all))
     }
-    /// Where the rings are when the head is at a place, the tail last.
-    pub fn rings(s: f64) -> impl Iterator<Item = f64> {
-        (0..=RINGS).map(move |i| s - NECK - RING * i as f64 - if i == RINGS { 0.06 } else { 0. })
+    /// The head, the rings and the tail when the head is at a place. Each hangs on the one before it like the links of a
+    /// chain: wherever the trail bends, the end of one is the beginning of the next.
+    pub fn chain(&self, s: f64) -> Vec<Stand> {
+        let mut joint = self.spine(s);
+        let mut stands = Vec::with_capacity(RINGS + 2);
+        // The neck bends more than the body: the head looks almost where the trail leads.
+        let ahead = self.stand(s);
+        let bow = unit(sub(self.spine(s + 0.2).at, joint.at));
+        let first = square(joint.at, add(unit(joint.back), ahead.back, 2.), add(bow, ahead.way, 2.));
+        stands.push(Stand { at: add(joint.at, first.back, -MIDDLE), ..first });
+        let mut from = s;
+        for _ in 0..=RINGS {
+            // The first place behind the joint that is as far from it as a ring is long.
+            let (mut near, mut gap) = (from, 0.);
+            let mut next = joint;
+            while gap < RING {
+                let far = near - STEP / 2.;
+                let there = self.spine(far);
+                let wide = long(sub(there.at, joint.at));
+                if wide >= RING || from - far > RING * 4. {
+                    let t = ((RING - gap) / (wide - gap).max(1e-6)).clamp(0., 1.);
+                    near += (far - near) * t;
+                    next = self.spine(near);
+                    break;
+                }
+                (near, gap, next) = (far, wide, there);
+            }
+            let middle = mix(joint.at, next.at, 0.5);
+            let stand = square(middle, add(joint.back, next.back, 1.), sub(joint.at, next.at));
+            stands.push(Stand { at: add(middle, stand.back, -MIDDLE), ..stand });
+            (from, joint) = (near, next);
+        }
+        stands
     }
+}
+
+/// A stand with its back as close to the given side as its way allows.
+pub fn square(at: V, back: V, way: V) -> Stand {
+    let way = unit(way);
+    let mut flat = add(back, way, -dot(back, way));
+    if long(flat) < 0.05 {
+        flat = cross(way, [0.31, 0., 0.95]);
+    }
+    let back = unit(flat);
+    Stand { at, left: cross(back, way), back, way }
 }
 
 #[cfg(test)]
@@ -209,6 +262,30 @@ mod tests {
             assert!([left, back, way].iter().all(|v| (long(*v) - 1.).abs() < 1e-6));
             s += 0.1;
         }
-        assert!((BODY - 12.1).abs() < 0.1);
+        assert!((BODY - 11.8).abs() < 0.1);
+    }
+
+    /// The end of each part is where the next one begins, and no joint breaks, in every corner that a way can have.
+    #[test]
+    fn it_hangs_together_in_every_corner() {
+        let wall = |y: f64| key([20., 64. + y, 0.], [-1., 0., 0.]);
+        let mut trail = straight();
+        trail.extend(&[key([19.6, 64.5, 0.], [-0.7, 0.7, 0.]), wall(2.), wall(4.), wall(6.), wall(8.)]);
+        // Around an edge, onto what is above, and back down in the air.
+        trail.extend(&[key([20.2, 72.3, 0.], [-0.7, 0.7, 0.]), key([22., 72.5, 0.], UP), key([26., 72.5, 0.], UP)]);
+        trail.extend(&[key([27., 73., 1.], UP), key([26., 74., 2.], UP), key([20., 74., 2.], UP)]);
+        let mut s = BODY;
+        while s < trail.end() {
+            let chain = trail.chain(s);
+            assert_eq!(chain.len(), RINGS + 2);
+            for (i, two) in chain.windows(2).enumerate() {
+                let joint = |stand: Stand, by: f64| add(add(stand.at, stand.back, MIDDLE), stand.way, by);
+                let hind = if i == 0 { 0. } else { -RING / 2. };
+                let gap = long(sub(joint(two[0], hind), joint(two[1], RING / 2.)));
+                assert!(gap < 0.03, "{s} {i}: {gap}");
+                assert!(dot(two[0].way, two[1].way) > 0.2, "{s} {i}: {two:?}");
+            }
+            s += 0.1;
+        }
     }
 }

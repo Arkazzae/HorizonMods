@@ -392,10 +392,10 @@ W beczkach leżą też wiszące sadzonki kryształowych drzew. Posadź taką pod
 sufitem. Jeśli ma miejsce, wyrośnie w dół na kryształowe drzewo o długości 8–17
 bloków, a z odrobiną mączki kostnej zrobi to od razu.
 
-<!-- crystal-scolopendra ef20379d -->
+<!-- crystal-scolopendra fd862223 -->
 ### Kryształowa skolopendra
 
-![Długa ciemna skolopendra zwisa ze stropu szarej geody pełnej czarnych kryształów i maca wokół siebie czułkami](../../docs/deepwild-scolopendra.webp)
+![Długa ciemna skolopendra z kryształami na grzbiecie zwisa ze stropu szarej geody, a jej głowa z długimi czułkami jest tuż przed graczem](../../docs/deepwild-scolopendra.webp)
 
 *Ujęcie pozowane w czarnej geodzie naturalnej jaskini, ze Skyreach.*
 
