@@ -33,7 +33,7 @@ export const pantry=[
   {id:'herb_rack',en:'Herb Rack',pl:'Wieszak na zioła',keeps:3,sounds:'spruce_planks',outline:[0,2,0,16,16,6],wall:true,
     caption:['Herbs, flowers, mushrooms','Zioła, kwiaty i grzyby'],items:[
       ...game('#small_flowers','#mushrooms','crimson_fungus','warped_fungus','fern','kelp','dried_kelp'),
-      ...food('mint'),...wild('ice_fern','fern_shoot','frost_flower','winter_petal','fan_plate','fan_rim','glowcap','chanterelle','oyster_mushroom','lions_mane','inkcap','coral_fungus')]},
+      ...food('mint'),...wild('ice_fern','fern_shoot','frost_flower','winter_petal','fan_rim','glowcap','chanterelle','oyster_mushroom','lions_mane','inkcap','coral_fungus')]},
   {id:'vegetable_crate',en:'Vegetable Crate',pl:'Skrzynka na warzywa',keeps:6,sounds:'spruce_planks',outline:[0,0,3,16,9,13],
     caption:['Vegetables and fruit','Warzywa i owoce'],items:[
       ...game('carrot','potato','baked_potato','poisonous_potato','golden_carrot','beetroot','pumpkin','melon','melon_slice','apple','sweet_berries','glow_berries','chorus_fruit'),

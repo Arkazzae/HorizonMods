@@ -55,7 +55,7 @@ zostają w obu przypadkach.
 
 Pieczona ryba zawsze przyjmuje surowego dorsza lub łososia. Z modem [Angler](../angler) w to samo miejsce pasują też zębacz, srebrny śledź, sielawa, miętus, karp wigilijny, pstrąg tęczowy, lodowy szczupak, lipień polarny i lukrowany karaś. Przepis zużywa jedną rybę, najpierw te z samej gry. Najedź na składnik, żeby zobaczyć, co możesz dać.
 
-<!-- two-meals-with-fish a10bee59 -->
+<!-- two-meals-with-fish 9f2e9619 -->
 ### Dwa dania z ryb
 
 * **Ryba z warzywami**: upiecz rybę, pieczonego ziemniaka i marchewkę, dodaj miskę. Z modem Angler nadają się też karp wigilijny, pstrąg tęczowy i lukrowany karaś.
@@ -65,8 +65,6 @@ Oba przepisy przyjmują surowego dorsza lub łososia. Po gotowaniu wiadro do cie
 
 Przepisy z miską zużywają jedną na porcję. Do zup potrzebujesz jej dopiero wtedy,
 gdy nabierasz porcję [z garnka](#the-copper-pot). Odzyskasz ją, gdy skończysz jeść.
-Masz w starym świecie drewniane talerze? Połóż talerz sam w polu wytwarzania,
-a zrobisz z niego miskę.
 
 <!-- polar-kitchen 7e433425 -->
 ## Kuchnia polarna

@@ -118,7 +118,7 @@ każdego bloku sprawdza wszystkie sześć sąsiednich. Z otwartą przestrzenią 
 się stykać tylko wejście. Szczeliny korzystają z istniejącego ziarna
 rozmieszczenia. Nad głębszą częścią może wisieć lekko świecący Kriokokon.
 
-<!-- cave-flora d2f78c62 -->
+<!-- cave-flora 9fc027cf -->
 ### Rośliny jaskiniowe
 
 Szukaj ich w nowo wygenerowanych chunkach. Otwartą roślinę zbierzesz pustą
@@ -130,7 +130,7 @@ Wszystkie pięć roślin działa też z samym Deepwild.
 | --- | --- |
 | Echokwiat | Stuknij w lód echa obok niego w Mroźnym ogrodzie. Długi pogłos otwiera kwiat i wysyła złote drobinki w stronę pustej przestrzeni. Zbierz pręcik i pyłek. Trzymaj kwiat blisko nietoperza, żeby go zwabić. |
 | Kriokokon | Zniszcz kokon wiszący w wąskiej szczelinie, a wypadną trzy zarodniki. Złote drobinki pokazują najdłuższe proste przejście w pobliżu, do dziesięciu bloków. |
-| Lodowy wachlarz | Wejdź na niską półkę w Lodowej rozpadlinie, a rozłoży się górna. Póki jest otwarta, zerwij brzeg wachlarza. Ze zniszczonego wachlarza wypada płytka, która izoluje. |
+| Lodowy wachlarz | Wejdź na niską półkę w Lodowej rozpadlinie, a rozłoży się górna. Póki jest otwarta, zerwij brzeg wachlarza. Zniszcz wachlarz, żeby go zabrać ze sobą. |
 | Szronowa mimoza | Podejdź do niej w Mroźnym ogrodzie. Liście się złożą i odsłonią nasiona do zebrania. Jeśli się skradasz, pozostaną rozłożone. |
 | Serce zimy | W niecce Serca lodowca dotknij pąka, żeby zamrozić pobliskie źródła wody pod nim. Dotknij go jeszcze raz, żeby dostać płatek. Zniszcz pąk, żeby go przenieść. |
 

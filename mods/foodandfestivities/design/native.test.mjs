@@ -21,7 +21,7 @@ test('both journal translations cover controls, preferences, categories and hint
     'spring','summer','autumn','winter','earned','empty','waiting','recent','untasted',
     'tasted','next','complete','collection','palm','jungle','sunflower','fishing','oak',
     'village','recipes'].map(id=>'journal.'+ns+'.'+id);
-  keys.push('item.'+ns+'.food_journal','journal.'+ns+'.recycle');
+  keys.push('item.'+ns+'.food_journal');
   for(const setting of ['stars','toast','tooltips'])keys.push('setting.'+ns+'.'+setting);
   for(const locale of ['en_us','pl_pl']){
     const lang=json(assets+'lang/'+locale);
@@ -38,18 +38,6 @@ test('the journal is a craftable, reusable book with no separate key binding',()
   assert.deepEqual(recipe.ingredients.sort(),['minecraft:apple','minecraft:book']);
   assert.ok(json(data+'horizon/creative_tab/kitchen').items.includes(ns+':food_journal'));
   for(const locale of ['en_us','pl_pl'])assert.equal(json(assets+'lang/'+locale)['key.'+ns+'.journal'],undefined);
-});
-
-test('legacy plates survive loading and convert one way into single bowls',()=>{
-  const plate=ns+':wooden_plate';
-  assert.ok(json(data+'horizon/item/wooden_plate'));
-  assert.ok(json(assets+'items/wooden_plate'));
-  assert.ok(!json(data+'horizon/creative_tab/kitchen').items.includes(plate));
-  for(const file of readdirSync(data+'recipe'))assert.notEqual(json(data+'recipe/'+file.slice(0,-5)).result.id,plate);
-  const conversion=json(data+'recipe/bowl_from_plate');
-  assert.equal(conversion.type,'minecraft:crafting_shapeless');
-  assert.deepEqual(conversion.ingredients,[plate]);
-  assert.deepEqual(conversion.result,{id:'minecraft:bowl',count:1});
 });
 
 test('the stove shows its fire in every direction, and only a warm one shines',()=>{
@@ -177,7 +165,6 @@ test('the stove accepts Angler catches after the two standalone options',()=>{
 
 test('each bowl stays with its dish until the last bite',()=>{
   const recipes=readFileSync(root+'src/generated.rs','utf8');
-  assert.doesNotMatch(recipes,/wooden_plate/);
   const rows=recipes.split('\n');
   for(const {id,style} of [...catalog.filter(food=>!food.vanilla),...polarFoods]){
     const row=rows.find(s=>s.includes('output:"'+ns+':'+id+'"'));

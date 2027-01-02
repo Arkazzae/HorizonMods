@@ -175,7 +175,7 @@ kitchen recipes. All five plants also work with Deepwild alone.
 | --- | --- |
 | Echo Blossom | Tap the adjacent Echo Ice in a Frost Garden. A hollow reply opens the flower and sends gold particles towards the pocket. Collect a stamen and pollen. Hold the flower near an echo bat to lure it. |
 | Cryococoon | Break the hanging pod in a cleft for three spores. Gold particles trace the longest straight air passage nearby, up to ten blocks. |
-| Ice Fan | Step onto the low ledge in an Ice Rift to unfold the upper shelf. Pick the rim while open. Breaking the fan yields an insulating plate. |
+| Ice Fan | Step onto the low ledge in an Ice Rift to unfold the upper shelf. Pick the rim while open. Break the fan to take it with you. |
 | Frost Mimosa | Walk up to it in the Frost Garden. The leaves fold and leave the seeds open to pick. They stay spread if you sneak. |
 | Winter Heart | In the Glacier Heart basin, touch the bud to freeze nearby water sources below it. Touch it again for a petal. Break the bud to move it. |
 

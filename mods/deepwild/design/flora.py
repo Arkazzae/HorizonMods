@@ -1,7 +1,7 @@
 """States, shapes and loot of the plants that deep-freeze/plants.mjs draws."""
 PLANTS = ['echo_blossom', 'cryococoon', 'ice_fan', 'frost_mimosa', 'winter_heart']
 HARVEST = ['cryo_spores', 'echo_stamen', 'echo_pollen', 'mimosa_seeds',
-           'fan_rim', 'fan_plate', 'winter_petal', 'cryo_larva']
+           'fan_rim', 'winter_petal', 'cryo_larva']
 WALL = ['echo_blossom', 'ice_fan']
 DIRECTIONS = ['south', 'west', 'north', 'east']
 # In pixels. A plant on a wall is described as it hangs on the north wall and grows south.
@@ -67,7 +67,7 @@ def build(save, data, art, drop):
                     variants[state] = [look(shape, y=90*n) for n, shape in enumerate(shapes_)]
         save(art, 'blockstates/'+name, dict(variants=variants))
         save(art, 'items/'+name, dict(model=dict(type='minecraft:model',model='deepwild:block/'+name+('_open' if name == 'echo_blossom' else '_closed'))))
-        result = {'cryococoon':'cryo_spores','ice_fan':'fan_plate'}.get(name,name)
+        result = {'cryococoon':'cryo_spores'}.get(name,name)
         loot = drop('deepwild:'+result, 3 if name=='cryococoon' else 1)
         save(data,'loot_table/blocks/'+name,dict(type='minecraft:block',pools=[
             dict(rolls=1,condition=dict(type='minecraft:survives_explosion'),entries=[loot])]))

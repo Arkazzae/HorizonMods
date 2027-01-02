@@ -33,11 +33,11 @@ const gear=[...kitchenStations,'copper_pot','food_journal'];
 const crops=['pineapple','sunflower_seeds'];
 const full=id=>id.includes(':')?id:registered.has(id)?key(id):'minecraft:'+id;
 const label={
-  table:'Kitchen Table',stove:'Kitchen Stove',copper_pot:'Copper Pot',wooden_plate:'Wooden Plate',food_journal:'Food Journal',
+  table:'Kitchen Table',stove:'Kitchen Stove',copper_pot:'Copper Pot',food_journal:'Food Journal',
   mint:'Mint',giant_sunflower:'Giant Sunflower',barrel_cactus:'Barrel Cactus',palm_sapling:'Date Palm Sapling',
   trunk:'Date Palm Log',leaves:'Date Palm Leaves',cluster:'Date Cluster',sunflower_head:'Sunflower Head',
 };
-const polish={wooden_plate:'Drewniany talerz',palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika'};
+const polish={palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika'};
 /** `hidden` things are only for worlds from older versions. */
 function declare(id,definition,block=false,hidden=false){
   if(registered.has(id))throw Error('Duplicate registration '+key(id));
@@ -175,10 +175,8 @@ for(const {id,en,pl,states,start} of stored){
 }
 declare('food_journal',{template:'minecraft:book',max_stack_size:1});
 display('food_journal');
-// Keep old stacks in inventories and chests readable until crafted into bowls.
-declare('wooden_plate',{template:'minecraft:feather'},false,true);
 declare('mint',{template:'minecraft:feather'});
-for(const id of ['wooden_plate','mint'])display(id);
+display('mint');
 const noCollision={default:[]};
 for(const food of foods){
   const {id}=food;
@@ -249,7 +247,6 @@ for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['need','Missing items',
   ['baking','Baking','Pieczenie'],['frying','Frying','Smażenie'],['cooking','Cooking','Gotowanie'],['moved','Furniture & Decor now has this block. Everything inside is safe.','Ten blok jest teraz w modzie Meble i dekoracje. Zawartość jest bezpieczna.'],
   ['angler','%s more fish with Angler','Dodatkowe ryby z modem Angler: %s']])
   text('container.'+ns+'.'+id,en,pl);
-text('journal.'+ns+'.recycle','Craft this plate into a bowl.','Przerób talerz na miskę w polu wytwarzania.');
 for(const [id,en,pl] of [
   ['tooltips','Food information in tooltips','Wartości odżywcze w opisach'],
   ['stars','Stars on untried recipes','Gwiazdki przy nowych daniach'],
@@ -275,7 +272,6 @@ for(const [id,en,pl] of [
 for(const [locale,entries] of Object.entries(lang))json(a+'lang/'+locale,entries);
 
 function recipe(id,data){json(d+'recipe/'+id,data);}
-recipe('bowl_from_plate',{type:'minecraft:crafting_shapeless',category:'misc',ingredients:[key('wooden_plate')],result:{id:'minecraft:bowl',count:1}});
 for(const r of book.filter(r=>r.group==='gear'&&gear.includes(r.id)&&r.method==='shaped')){
   const pattern=[],keys={};
   for(let i=0;i<9;i+=3)pattern.push(r.slots.slice(i,i+3).map(ingredient=>{

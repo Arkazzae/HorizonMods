@@ -250,10 +250,6 @@ fn appetite(h: &dyn ClientHost, percent: u8) -> String {
 
 pub fn tooltip(h: &dyn ClientHost, e: &mut ItemTooltipEvent<'_>) {
     let id = crate::kitchen::drunk_as(h, e.stack);
-    if id == "foodandfestivities:wooden_plate" {
-        e.lines.push((Text::literal(tr(h, "recycle")), GOLD));
-        return;
-    }
     if !h.setting_bool("tooltips").unwrap_or(true) {
         return;
     }

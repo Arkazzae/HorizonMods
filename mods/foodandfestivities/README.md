@@ -64,8 +64,7 @@ Both recipes accept raw cod or salmon. Cooking returns the bucket.
 
 Recipes with a bowl use one per portion. Soups need it only when you take
 a serving [from the pot](#the-copper-pot). You get the bowl back when you
-finish eating. To reuse wooden plates from older saves, place a plate
-by itself in the crafting grid to make one bowl.
+finish eating.
 
 ## Polar kitchen
 
