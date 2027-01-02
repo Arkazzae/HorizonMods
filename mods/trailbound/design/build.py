@@ -9,15 +9,14 @@ ASSETS = ROOT / 'mod/assets/trailbound'
 DATA = ROOT / 'mod/data/trailbound'
 T = 'trailbound:'
 MC = 'minecraft:'
-PACKS = dict(caver_backpack='lantern', sailcloth_sack='white_wool',
-             miner_pack_frame='iron_pickaxe', rescue_backpack='golden_apple',
-             stove_backpack='furnace', diver_pack='nautilus_shell',
-             traveler_backpack='diamond')
-BEDS = dict(travel_sleeping_bag='blue_wool', fur_sleeping_bag='leather', crew_quilt='yellow_wool')
+PACKS = dict(sailcloth_sack='white_wool', caver_backpack='diamond',
+             miner_pack_frame='iron_pickaxe', stove_backpack='furnace')
+BEDS = dict(travel_sleeping_bag='blue_wool', crew_quilt='yellow_wool')
 # One signpost shows any of these, in the order of the picker (PICTURES in boards.rs).
 PICTURES = ['blank', 'village', 'house', 'mine', 'cave', 'well', 'harbour', 'wreck', 'lake',
             'pines', 'glacier', 'observatory']
-CHALK = ['white', 'red', 'yellow', 'green', 'blue', 'glow']
+# One stick of chalk takes any of these, glow chalk is the only other one (PLAIN in chalk.rs).
+CHALK = ['white', 'red', 'yellow', 'green', 'blue']
 CHALK_USES = 32
 # One trail marker takes any dye (DYES in boards.rs).
 DYES = ['white', 'light_gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green',
@@ -100,6 +99,13 @@ def both_ways(table):
     return {'properties': ['facing', 'points'], 'values': values, 'default': table['default']}
 
 
+def chalk(suffix):
+    # A stick without a color yet is white.
+    return {'type': MC+'select', 'property': MC+'custom_model_data',
+            'cases': [{'when': color, 'model': model(f'item/{color}_chalk{suffix}')} for color in CHALK[1:]],
+            'fallback': model(f'item/{CHALK[0]}_chalk{suffix}')}
+
+
 def looks():
     to_left()
     signs = {'trail_sign_left': LOOKS['trail_sign']}
@@ -157,10 +163,10 @@ def content():
             # The block entity releases the original stack, including its contents.
             save(DATA, 'loot_table/blocks/'+name, {'type': MC+'block', 'pools': [] if name in PACKS else [pool]})
         else:
-            info = {'template': MC+'feather', 'max_stack_size': 1 if name.endswith(('_chalk', '_crystal')) else 16}
+            info = {'template': MC+'feather', 'max_stack_size': 1}
         if name == 'return_crystal':
             info['components'] = {MC+'enchantable': {'value': 15}}
-        if name.endswith('_chalk'):
+        if name.endswith('chalk'):
             info['components'] = {MC+'max_damage': CHALK_USES, MC+'damage': 0}
         if tip:
             info.setdefault('components', {})[MC+'lore'] = [
@@ -177,11 +183,12 @@ def content():
         if block and name not in BEDS and name not in PACKS:
             item = model('block/'+name)
         else:
-            item = model('item/'+name)
+            item = chalk('') if name == 'chalk' else model('item/'+name)
             if not name.endswith('_crystal'):
                 item = {'type': MC+'select', 'property': MC+'display_context',
                         'cases': [{'when':'gui','model':item}],
-                        'fallback': model('item/'+name+('_rolled' if name in BEDS else '_model'))}
+                        'fallback': chalk('_model') if name == 'chalk' else
+                        model('item/'+name+('_rolled' if name in BEDS else '_model'))}
         save(ASSETS, 'items/'+name, {'model': item})
 
     for name, material in PACKS.items():
@@ -189,16 +196,14 @@ def content():
     for name, material in BEDS.items():
         add(name, 'white_wool white_wool string string '+material +
             (' white_wool white_wool yellow_wool yellow_wool' if name=='crew_quilt' else ''), name, tip='sleep')
-    for color in CHALK:
-        extra = '' if color == 'white' else ' glow_ink_sac' if color == 'glow' else ' '+color+'_dye'
-        add(color+'_chalk', 'calcite paper'+extra, tip='chalk')
+    add('chalk', 'calcite paper', tip='colors')
+    add('glow_chalk', 'calcite paper glow_ink_sac', tip='chalk')
     add('trail_sign', 'spruce_sign stick', 'trail_sign', tip='picture')
     # The arrow lies on the side it points to. The game also takes a row in reverse,
     # so arrow_recipe in boards.rs picks between the two.
     add('mine_sign_left', 'arrow spruce_sign', 'mine_sign_left', row=True)
     add('mine_sign', 'spruce_sign arrow', 'mine_sign', row=True)
     add('trail_marker', 'spruce_log white_wool', 'trail_marker', 4, tip='dye')
-    add('trail_pole', 'stick stick stick yellow_dye', 'trail_pole', 4)
     add('milestone', 'stone stone black_dye', 'milestone', tip='stone')
     add('return_crystal', 'amethyst_shard amethyst_shard ender_pearl gold_ingot', tip='crystal')
     add('meeting_crystal', 'amethyst_shard amethyst_shard ender_pearl ender_pearl prismarine_crystals',
@@ -227,11 +232,11 @@ def unique(pairs):
 
 
 def verify(entries):
-    assert len(entries) == 24
+    assert len(entries) == 15
     assert len(list((DATA/'recipe').glob('*.json'))) == len(entries)
     assert all('lantern' not in key for key in entries)
-    for color in CHALK:
-        stick = json.loads((DATA / f'horizon/item/{color}_chalk.json').read_text())
+    for name in ('chalk', 'glow_chalk'):
+        stick = json.loads((DATA / f'horizon/item/{name}.json').read_text())
         assert stick['max_stack_size'] == 1
         assert stick['components'][MC+'damage'] == 0
         assert stick['components'][MC+'max_damage'] == CHALK_USES > 0
@@ -241,7 +246,7 @@ def verify(entries):
     assert any(v.get('id') == T+'bond' for v in table['values'])
     mineable = {tool: json.loads((DATA.parent/f'minecraft/tags/block/mineable/{tool}.json').read_text())['values']
                 for tool in ('axe', 'pickaxe')}
-    assert mineable['pickaxe'] == [T+'milestone'] and len(mineable['axe']) == 5
+    assert mineable['pickaxe'] == [T+'milestone'] and len(mineable['axe']) == 4
     for path in (DATA/'horizon/block').glob('*.json'):
         # Without a matching tool such a block would drop nothing at all.
         if json.loads(path.read_text())['properties'].get('requires_tool'):
@@ -253,7 +258,7 @@ def verify(entries):
         assert bond['description']['translate'] in lang
         assert '%s' in lang['message.trailbound.meeting_wait']
         assert '%s' not in lang['message.trailbound.meeting_pending']
-        for tip in ('chalk','sleep','stone','picture','dye','pack','crystal','meeting','meeting_panel','return_list'):
+        for tip in ('chalk','colors','sleep','stone','picture','dye','pack','crystal','meeting','meeting_panel','return_list'):
             assert 'tip.trailbound.'+tip in lang
         for key in ('done', 'hint', 'visits', 'visits_hint', 'visits_empty', 'visits_wait',
                     'visit_request', 'visit_allowed', 'visit_accept', 'visit_deny', 'visit_revoke',

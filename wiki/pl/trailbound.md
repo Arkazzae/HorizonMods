@@ -1,5 +1,5 @@
-<!-- intro 0d88f4fc -->
-Zostaw wskazówki na rozdrożu, rysuj po suficie jaskini i rozbij obóz z tymczasowym punktem odrodzenia. Trailbound dodaje 39 przedmiotów do wytworzenia w Horizon 26.4.1. Zainstaluj go u hosta i u każdego gracza.
+<!-- intro aed7dacc -->
+Zostaw wskazówki na rozdrożu, rysuj po suficie jaskini i rozbij obóz z tymczasowym punktem odrodzenia. Trailbound dodaje 15 przedmiotów do wytworzenia w Horizon 26.4.1. Zainstaluj go u hosta i u każdego gracza.
 
 Zdobądź skórę, a w księdze receptur stołu rzemieślniczego pojawią się plecaki. Biała wełna odblokowuje śpiwory i kołdry. Wyłącz filtr, który pokazuje tylko to, co da się już wytworzyć, a zobaczysz, czego jeszcze potrzebuje każda receptura.
 
@@ -7,25 +7,25 @@ Zdobądź skórę, a w księdze receptur stołu rzemieślniczego pojawią się p
 
 *Zrzut ekranu z modem [Skyreach](../skyreach), w górskim obozie.*
 
-<!-- mark-a-trail e467cb2a -->
+<!-- mark-a-trail ca8638ad -->
 ## Oznacz szlak
 
-Białą kredę zrobisz z kalcytu i papieru. Dołóż czerwony, żółty, zielony lub niebieski barwnik, żeby dostać kolorową, albo torbiel ze świecącym atramentem, żeby dostać świecącą. Wyceluj w dowolną pełną ścianę bloku, także w ziemię i sufit, albo w jeden z 13 drogowskazów Trailbound.
+Kredę zrobisz z kalcytu i papieru. Jeden kawałek rysuje na biało, czerwono, żółto, zielono i niebiesko. Dołóż torbiel ze świecącym atramentem, żeby dostać świecącą kredę. Wyceluj w dowolną pełną ścianę bloku, także w ziemię i sufit, w drogowskaz z Trailbound albo w strzałkę na ścianie.
 
 | Sterowanie | Działanie |
 | --- | --- |
 | Prawy przycisk z kredą w ręce | Stawia strzałkę, a potem przełącza na tej powierzchni osiem symboli |
-| Kucnięcie i prawy przycisk z kredą w ręce | Otwiera obecny rysunek z kredą, którą trzymasz |
-| Kliknięcie kredy nad rysunkiem | Wybiera inny kolor z ekwipunku lub drugiej ręki |
+| Kucnięcie i prawy przycisk z kredą w ręce | Otwiera obecny rysunek |
+| Kliknięcie koloru nad rysunkiem | Od tej chwili rysujesz tym kolorem |
 | Przeciąganie lewym / prawym przyciskiem | Rysuje / wymazuje |
 | Ctrl + Z / Ctrl + Shift + Z | Cofa / ponawia kreskę (na macOS działa też Command) |
 | Backspace lub Delete | Czyści rysunek |
 | Gotowe lub Enter | Zapisuje rysunek, a jeśli jest pusty, przywraca pierwotną powierzchnię |
 | Escape | Odrzuca zmiany |
 
-Zaczynasz kredą, którą trzymasz w ręce. Jeśli masz przy sobie kilka kolorów, kliknij ikonę lub nazwę kredy i wybierz inną. Przed zapisaniem możesz rysować kilkoma kolorami. Każdy kolor jest na liście raz, nawet jeśli masz kilka kawałków. Zwykłe kliknięcie prawym przyciskiem w świecie zastępuje rysunek gotowym symbolem.
+Nowa kreda jest biała. Po zapisaniu kawałek zachowuje ostatnio wybrany kolor: zmienia się jego ikona, a zwykłe kliknięcie prawym przyciskiem też rysuje tym kolorem. Żeby zmienić sam kolor, wybierz go i kliknij Gotowe bez rysowania. W jednym rysunku możesz mieszać wszystkie kolory, a jeśli masz przy sobie oba rodzaje kredy, dodasz też świecące kreski. Zwykłe kliknięcie prawym przyciskiem w świecie zastępuje rysunek gotowym symbolem.
 
-W trybie przetrwania kawałek kredy wystarcza na 32 użycia. Gotowy symbol kosztuje jedno użycie. Zapisanie rysunku kosztuje po jednym użyciu każdego dodanego koloru, bez względu na liczbę kresek. Wymazywanie, anulowanie i zapisanie rysunku bez zmian nic nie kosztują.
+W trybie przetrwania kawałek kredy wystarcza na 32 użycia. Gotowy symbol kosztuje jedno użycie. Zapisanie rysunku kosztuje jedno użycie kredy, bez względu na liczbę kresek i kolorów, oraz jedno użycie świecącej, jeśli też nią rysujesz. Wymazywanie, anulowanie i zapisanie rysunku bez zmian nic nie kosztują.
 
 Drogowskazy mają w edytorze tę samą teksturę ociosanego świerku co w świecie. Inne bloki mają w podglądzie kamień, a po zapisaniu pod kredą zostaje ich własna tekstura.
 
@@ -33,22 +33,33 @@ Przy zewnętrznych brzegach rysunku kreda się rozmywa. Stykające się kolory �
 
 Otwórz **Opcje → Mody → Trailbound → Konfiguracja** i w pozycji **Ślad kredy** wybierz **Miękkie brzegi** (domyślnie), **Gładki** lub **Ziarnisty**. Wybór od razu widać w edytorze. **Krycie kredy** ustawisz od 50% do 100% (domyślnie 85%). Możesz też zmienić grubość kreski (1–3 piksele) i rozmiar podglądu, włączyć siatkę albo ukryć podpowiedzi myszy. Te ustawienia zmieniają tylko to, jak ty widzisz nowe i istniejące rysunki. Inni gracze wybierają własne.
 
-![Sześć kolorów kredy z ekwipunku nad rysunkiem gór, sosen i strumienia na drogowskazie](../../docs/trailbound-chalk.webp)
+![Pięć kolorów kredy i świecąca kreda nad rysunkiem gór, sosen i strumienia na drogowskazie](../../docs/trailbound-chalk.webp)
 
-Każda ściana bloku ma osobny rysunek. Bloki mają siatkę 32 × 32, drewniane drogowskazy 48 × 30, a strzałki na ścianę 36 × 30. Przy zapisie host sprawdza powierzchnię, zasięg, poprzedni rysunek i kredę, którą trzymasz. Musisz mieć przy sobie tylko te kolory, które dodajesz. W jednym chunku zmieszczą się najwyżej 64 rysunki. Gdy usuniesz blok, znikną też rysunki na nim. Rysunki na podłodze i suficie ustawiają się w stronę, w którą patrzysz podczas rysowania.
+Każda ściana bloku ma osobny rysunek. Bloki mają siatkę 32 × 32, drewniane drogowskazy 48 × 30, a strzałki na ścianę 36 × 30. Przy zapisie host sprawdza powierzchnię, zasięg, poprzedni rysunek i kredę, którą trzymasz. Musisz mieć przy sobie tylko ten rodzaj kredy, którym rysujesz. W jednym chunku zmieszczą się najwyżej 64 rysunki. Gdy usuniesz blok, znikną też rysunki na nim. Rysunki na podłodze i suficie ustawiają się w stronę, w którą patrzysz podczas rysowania.
 
 ![Czerwone ostrzeżenie na ścianie kopalni i strzałki z kredy na podłodze i suficie, prowadzące do torów](../../docs/trailbound-mine.webp)
 
-Połącz świerkową tabliczkę, patyk i pszenicę, żeby zrobić drogowskaz do wioski. Zamiast pszenicy daj sztabkę żelaza, a dostaniesz drogowskaz do kopalni. Ze świerkowego pnia, białej wełny i czerwonego, niebieskiego, zielonego, żółtego lub czarnego barwnika zrobisz cztery pale szlakowe. Użyj pustej ręki na kamieniu milowym, żeby zmienić jego numer od jednego do dziewięciu. Nad tyczką szlakową i busolą okrętową zostaw jeden wolny blok.
+<!-- signposts-arrows-and-markers 49d51437 -->
+### Drogowskazy, strzałki i pale
 
-<!-- drawing-together e79ac608 -->
+| Co robisz | Z czego | Co dalej |
+| --- | --- | --- |
+| Drogowskaz | Świerkowa tabliczka i patyk | Kliknij go prawym przyciskiem z pustą ręką i wybierz jeden z 11 obrazków, na przykład wioskę, kopalnię lub port, oraz kierunek: w lewo albo w prawo |
+| Strzałka w lewo | Strzała, a po jej prawej świerkowa tabliczka | Powieś na ścianie |
+| Strzałka w prawo | Świerkowa tabliczka, a po jej prawej strzała | Powieś na ścianie |
+| 4 pale szlakowe | Świerkowy pień i biała wełna | Kliknij pal prawym przyciskiem z jednym z 16 barwników w ręce, żeby zmienić kolor opaski |
+| Kamień milowy | 2 kamienie i czarny barwnik | Kliknij go prawym przyciskiem z pustą ręką, żeby zmienić numer od jednego do dziewięciu |
+
+Obrazek i kolor zmienisz, ile razy chcesz. Obrazek nic nie kosztuje, a zmiana koloru zużywa w trybie przetrwania jeden barwnik. Wybranie obrazka usuwa z drogowskazu rysunek kredą. Gdy obracasz drogowskaz, rysunek obraca się razem z tablicą. Zniszczony drogowskaz albo pal wypada czysty.
+
+<!-- drawing-together 70d51d18 -->
 ### Wspólne rysowanie
 
 Inni gracze widzą rysunek, gdy tylko go zapiszesz. Mogą dorysować coś od siebie innym kolorem. Jeśli ktoś zapisze przed tobą, otwórz rysunek ponownie, żeby pracować na najnowszej wersji. Rysunki zostają w świecie także po wyjściu graczy i restarcie hosta.
 
-![Wracający gracz widzi znajomego z plecakiem ratownika obok sosen, gór i strzałki narysowanych przy wejściu do kopalni](../../docs/trailbound-multiplayer.webp)
+![Gracz z plecakiem grotołaza patrzy na strzałki i krzyżyk narysowane kredą przy wejściu do kopalni](../../docs/trailbound-multiplayer.webp)
 
-<!-- return-crystal 7c689483 -->
+<!-- return-crystal 268a4ee6 -->
 ## Kryształ Powrotu
 
 Kryształ Powrotu zrobisz z dwóch odłamków ametystu, jednej enderperły i sztabki złota. Kliknij prawym przyciskiem drogowskaz Trailbound lub kopalnianą strzałkę, żeby zapisać to miejsce i ustawić je jako obecny cel. Każdy kryształ ma własną listę. Ponowne kliknięcie tego samego drogowskazu tylko go wybiera, bez dodawania drugi raz.
@@ -110,12 +121,19 @@ Kliknij **Wybierz** przy nazwie gracza, żeby ustawić cel trzymanego kryształu
 
 **Tab** przełącza karty, a kółko myszy i przyciski strzałek zmieniają strony. Każdy kryształ pamięta własny cel. Zgody dotyczą wszystkich twoich kryształów i przetrwają wyjście z gry oraz ponowne uruchomienie świata. Jeśli oddasz komuś swój kryształ, zadziała tylko wtedy, gdy ta osoba ma zgodę.
 
-<!-- backpacks 39829fbc -->
+<!-- backpacks 07cd2297 -->
 ## Plecaki
 
-![Siedem plecaków ustawionych na drewnianej platformie pod strzałkami z kredy](../../docs/trailbound-packs.webp)
+![Worek żaglowy, plecak grotołaza, nosidło górnika i piecyk na plecy na drewnianej platformie](../../docs/trailbound-packs.webp)
 
-Plecaki mieszczą 9, 18 lub 27 stacków. Nosidło górnika przyjmuje kamień i minerały, a piecyk na plecy jedzenie i paliwo. Plecaka nie włożysz do innego plecaka. W każdej ręce widać go w całości w 3D.
+| Plecak | Stacki | Co przyjmuje | Główny składnik |
+| --- | --- | --- | --- |
+| Worek żaglowy | 9 | Wszystko | Biała wełna |
+| Plecak grotołaza | 27 | Wszystko | Diament |
+| Nosidło górnika | 27 | Kamień, rudy i minerały | Żelazny kilof |
+| Piecyk na plecy | 9 | Jedzenie i paliwo | Piec |
+
+Każda receptura wymaga też 3 skór, 2 nici i skrzyni. Plecaka nie włożysz do innego plecaka. W każdej ręce widać go w całości w 3D.
 
 | Sterowanie | Działanie |
 | --- | --- |
@@ -136,9 +154,9 @@ Gdy leżysz i czekasz na ratunek z modem [Lifeline](../lifeline), skrót plecaka
 
 ![Pole plecaka nad polem drugiej ręki w ekwipunku trybu przetrwania](../../docs/trailbound-inventory.webp)
 
-<!-- camp 8e5b6c64 -->
+<!-- camp b99937d4 -->
 ## Obóz
 
-![Dwa śpiwory rozłożone przy ognisku, obok tyczka szlakowa, skrzynia i stół rzemieślniczy](../../docs/trailbound-camp.webp)
+![Śpiwór i kołdra obozowa rozłożone przy ognisku](../../docs/trailbound-camp.webp)
 
-Oba śpiwory rozkładasz jak łóżko. Kołdra obozowa zajmuje cztery na dwa bloki i mieści czterech graczy. Kucnij i użyj pustej ręki, żeby zwinąć posłanie. Gdy śpiwór zniknie, wraca twój poprzedni punkt odrodzenia.
+Śpiwór rozkładasz jak łóżko. Kołdra obozowa zajmuje cztery na dwa bloki i mieści czterech graczy. Kucnij i użyj pustej ręki, żeby zwinąć posłanie. Gdy śpiwór zniknie, wraca twój poprzedni punkt odrodzenia.

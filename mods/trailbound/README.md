@@ -1,7 +1,7 @@
 # ![Trailbound](../../docs/banners/trailbound.png)
 
 Leave directions at a fork, draw on the ceiling of a cave and set up camp
-with a temporary respawn point. Trailbound adds 24 craftable items for
+with a temporary respawn point. Trailbound adds 15 craftable items for
 Horizon 26.4.1. Install it on the host and every client.
 
 Collect leather to discover packs in the crafting table's recipe book.
@@ -14,29 +14,32 @@ filter to see what else each recipe needs.
 
 ## Mark a trail
 
-Craft white chalk with calcite and paper. Include red, yellow, green or blue
-dye for colored chalk, or a glow ink sac for glow chalk. Aim at any solid
-face, including the ground and ceiling, a Trailbound signpost or a wall arrow.
+Craft chalk with calcite and paper. One stick draws in white, red, yellow,
+green and blue. Add a glow ink sac to the recipe for glow chalk. Aim at any
+solid face, including the ground and ceiling, a Trailbound signpost or a wall
+arrow.
 
 | Control | Action |
 | --- | --- |
 | Right-click with chalk | Place an arrow, then cycle through eight symbols on that surface |
-| Sneak and right-click with chalk | Open the current drawing with the chalk in your hand |
-| Click the chalk above the drawing | Pick another color from your inventory or off hand |
+| Sneak and right-click with chalk | Open the current drawing |
+| Click a color above the drawing | Draw in that color from now on |
 | Left drag / right drag | Draw / erase |
 | Ctrl + Z / Ctrl + Shift + Z | Undo / redo a stroke (Command also works on macOS) |
 | Backspace or Delete | Clear the drawing |
 | Done or Enter | Save the drawing, or restore the original surface if the drawing is empty |
 | Escape | Discard changes |
 
-You start with the chalk in your hand. If you carry several colors, click
-the chalk icon or name, then pick a stick. You can draw with several colors
-before saving. Each color appears once, even if you have several sticks.
-A regular right-click in the world replaces the drawing with a preset.
+New chalk is white. The color you picked last stays on the stick when you
+save, so its icon changes and a regular right-click uses that color too. To
+change only the color, pick one and click Done without drawing. You can mix
+all the colors in one drawing. Carry both kinds of chalk to add glowing
+strokes to it. A regular right-click in the world replaces the drawing with
+a preset.
 
 Each stick lasts 32 uses in Survival. A preset costs one use. Saving a
-drawing costs one use of each color you added, however many strokes you
-drew. Erasing, cancelling and saving an unchanged drawing cost nothing.
+drawing costs one use of chalk, however many strokes and colors you drew,
+and one use of glow chalk if you drew with it too. Erasing, cancelling and saving an unchanged drawing cost nothing.
 
 The editor previews signs on the same stripped spruce texture you see
 in the world. Other blocks use stone in the preview and keep their own
@@ -54,12 +57,12 @@ previews your choice. Adjust **Chalk opacity** from 50% to 100%
 These settings affect your view of new and existing drawings. Other players
 can choose their own settings.
 
-![Six carried chalk colors above a drawing of mountains, pines and a stream on a sign](../../docs/trailbound-chalk.webp)
+![The five colors of chalk and glow chalk above a drawing of mountains, pines and a stream on a sign](../../docs/trailbound-chalk.webp)
 
 Each face holds a separate drawing. Blocks use a 32 × 32 grid, wooden
 signposts use 48 × 30 and wall arrows use 36 × 30. The host checks the
 surface, reach, previous drawing and the chalk you hold when you save.
-You only need to carry the colors you add. Each chunk holds
+You only need to carry the kind of chalk you add. Each chunk holds
 up to 64 marks. Removing the supporting block clears its marks. Floor and
 ceiling designs follow the direction you face when you draw them.
 
@@ -74,11 +77,11 @@ ceiling designs follow the direction you face when you draw them.
 | Right Arrow | Spruce sign, then an arrow to its right | Hang it on a wall |
 | 4 Trail Markers | Spruce log and white wool | Right-click one with any of the 16 dyes to color its band |
 | Milestone | 2 stone and black dye | Right-click it with an empty hand to change its number from one to nine |
-| 4 Trail Poles | 3 sticks and yellow dye | Leave one block of space above each |
 
 You can change a picture or a color as often as you like. A picture is free.
 A color uses up one dye in Survival. Choosing a picture clears a chalk
-drawing from the signpost. A drawing turns along with its board. A broken signpost or marker drops blank.
+drawing from the signpost. A drawing turns along with its board. A broken
+signpost or marker drops blank.
 
 ### Drawing together
 
@@ -87,7 +90,7 @@ strokes with a different color. If someone else saves first, reopen the
 drawing to work on their latest version. Marks stay in the world after
 players leave and the host restarts.
 
-![A returning player sees a friend wearing a rescue backpack beside the pine trees, mountains and hand-drawn arrow at a mine entrance](../../docs/trailbound-multiplayer.webp)
+![A player with a caver's backpack looks at chalk arrows and a cross beside a mine entrance](../../docs/trailbound-multiplayer.webp)
 
 ## Return Crystal
 
@@ -190,11 +193,17 @@ Giving someone your crystal only lets them travel if they have permission.
 
 ## Backpacks
 
-![The seven backpacks placed on a wooden platform beneath chalk arrows](../../docs/trailbound-packs.webp)
+![The sailcloth sack, caver's backpack, miner's frame and stove pack on a wooden platform](../../docs/trailbound-packs.webp)
 
-Packs hold 9, 18 or 27 stacks. The miner's frame takes stone and
-minerals. The stove pack takes food and fuel. Packs cannot go inside
-each other. In either hand you see the full 3D pack.
+| Pack | Stacks | Takes | Key ingredient |
+| --- | --- | --- | --- |
+| Sailcloth Sack | 9 | Anything | White wool |
+| Caver's Backpack | 27 | Anything | Diamond |
+| Miner's Pack Frame | 27 | Stone, ores and minerals | Iron pickaxe |
+| Stove Backpack | 9 | Food and fuel | Furnace |
+
+Each recipe also needs 3 leather, 2 string and a chest. Packs cannot go
+inside each other. In either hand you see the full 3D pack.
 
 | Control | Action |
 | --- | --- |
@@ -226,9 +235,9 @@ your other gear, inside the body if Lifeline collects your drops. With
 
 ## Camp
 
-![Two sleeping bags set out by a campfire with a trail pole, chest and crafting table](../../docs/trailbound-camp.webp)
+![A sleeping bag and a camp quilt rolled out by a campfire](../../docs/trailbound-camp.webp)
 
-Place either sleeping bag like a bed. The quilt takes a four-by-two
+Place the sleeping bag like a bed. The quilt takes a four-by-two
 space for four players. Sneak and use an empty hand to roll it up.
 Your earlier spawn point is restored when the sleeping bag is gone.
 

@@ -27,22 +27,11 @@ pub enum Pack {
     Sack,
     Caver,
     Miner,
-    Rescue,
     Stove,
-    Diver,
-    Traveler,
 }
 
 impl Pack {
-    pub const ALL: [Self; 7] = [
-        Self::Sack,
-        Self::Caver,
-        Self::Miner,
-        Self::Rescue,
-        Self::Stove,
-        Self::Diver,
-        Self::Traveler,
-    ];
+    pub const ALL: [Self; 4] = [Self::Sack, Self::Caver, Self::Miner, Self::Stove];
 
     /// The item's id without the namespace.
     pub const fn id(self) -> &'static str {
@@ -50,10 +39,7 @@ impl Pack {
             Self::Sack => "sailcloth_sack",
             Self::Caver => "caver_backpack",
             Self::Miner => "miner_pack_frame",
-            Self::Rescue => "rescue_backpack",
             Self::Stove => "stove_backpack",
-            Self::Diver => "diver_pack",
-            Self::Traveler => "traveler_backpack",
         }
     }
 
@@ -63,9 +49,8 @@ impl Pack {
 
     pub const fn slots(self) -> u32 {
         match self {
-            Self::Sack | Self::Rescue | Self::Stove => 9,
-            Self::Caver | Self::Diver => 18,
-            Self::Miner | Self::Traveler => 27,
+            Self::Sack | Self::Stove => 9,
+            Self::Caver | Self::Miner => 27,
         }
     }
 
@@ -547,7 +532,7 @@ static LOOK: AttachmentType<u8> = AttachmentType {
     codec: Some(AttachmentCodec {
         encode: |n| Ok(Compound::from([("style".into(), Tag::Int(*n as i32))])),
         decode: |data| match data.get(&"style".into()) {
-            Some(Tag::Int(n)) if (0..=7).contains(n) => Ok(*n as u8),
+            Some(Tag::Int(n)) => u8::try_from(*n).map_err(|_| AttachmentError::Decode),
             _ => Err(AttachmentError::Decode),
         },
     }),
@@ -649,7 +634,7 @@ mod tests {
     #[test]
     fn back_slot_keeps_accessories_out_of_pack_menus_and_swaps_without_spare_space() {
         let mut host = FakeHost::new();
-        let pack = Identifier::parse("trailbound:traveler_backpack").unwrap();
+        let pack = Identifier::parse("trailbound:caver_backpack").unwrap();
         let ring = Identifier::parse("wardrobe:life_ring").unwrap();
         host.registries.resolve_items([pack.clone(), ring.clone()]).unwrap();
         let pack = ItemStack::of(host.item_key(&pack).unwrap());
@@ -715,7 +700,7 @@ mod tests {
             h.join(7, 37);
             let player = h.player(7).unwrap();
             let stack = |id| ItemStack::of(h.item_key(&Identifier::parse(id).unwrap()).unwrap());
-            let mut pack = stack("trailbound:traveler_backpack");
+            let mut pack = stack("trailbound:caver_backpack");
             let wing = stack(GLIDER);
             let valuables = Tag::Compound(Compound::from([
                 ("slot".into(), Tag::Int(26)),

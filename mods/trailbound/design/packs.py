@@ -16,7 +16,7 @@ def pack_texture():
     source = ASSETS/'textures/entity/packs.png'
     with source.open('rb') as png:
         png.seek(16)
-        assert struct.unpack('>II', png.read(8)) == (320, 304)
+        assert struct.unpack('>II', png.read(8)) == (320, 176)
     copyfile(source, ASSETS/'textures/item/packs.png')
 
 
@@ -25,11 +25,11 @@ def held(boxes, point):
         # packs/model.rs maps the same texel axes to opposite sides. JSON
         # faces reverse U on east and north, and V on the underside.
         tile, x, y, w, h = window
-        assert 0 <= tile < 20*19 and 0 <= x < x+w <= 16 and 0 <= y < y+h <= 16
+        assert 0 <= tile < 20*11 and 0 <= x < x+w <= 16 and 0 <= y < y+h <= 16
         u = 16 * (tile % 20) + x
         v = 16 * (tile // 20) + y
         u0, u1 = (u+0.02)/20, (u+w-0.02)/20
-        v0, v1 = (v+0.02)/19, (v+h-0.02)/19
+        v0, v1 = (v+0.02)/11, (v+h-0.02)/11
         if flip_u:
             u0, u1 = u1, u0
         if flip_v:

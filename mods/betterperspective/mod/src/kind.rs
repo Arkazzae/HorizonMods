@@ -61,10 +61,9 @@ fn named(id: &str) -> Kind {
         | "experience_bottle" | "splash_potion" | "lingering_potion" | "wind_charge" => {
             return Thrown;
         }
-        "sailcloth_sack" | "miner_pack_frame" | "diver_pack" | "caver_backpack"
-        | "rescue_backpack" | "stove_backpack" | "traveler_backpack"
+        "sailcloth_sack" | "miner_pack_frame" | "caver_backpack" | "stove_backpack"
             if id.starts_with("trailbound:") => return Backpack,
-        "travel_sleeping_bag" | "fur_sleeping_bag" | "crew_quilt"
+        "travel_sleeping_bag" | "crew_quilt"
             if id.starts_with("trailbound:") => return Bedroll,
         "brown_mushroom" | "red_mushroom" | "crimson_fungus" | "warped_fungus"
             if id.starts_with("minecraft:") => return Mushroom,
@@ -673,6 +672,7 @@ pub(crate) mod tests {
             ("angler:fishing_rod", Rod),
             ("angler:cork_rod", Rod),
             ("minecraft:blaze_rod", Thing),
+            ("trailbound:chalk", Chalk),
             ("trailbound:glow_chalk", Chalk),
             ("minecraft:ice", Thing),
         ] {
@@ -748,13 +748,10 @@ pub(crate) mod tests {
     }
     #[test]
     fn trailbound_bags_hang_from_the_top_in_either_hand() {
-        for name in [
-            "sailcloth_sack", "miner_pack_frame", "diver_pack", "caver_backpack",
-            "rescue_backpack", "stove_backpack", "traveler_backpack",
-        ] {
+        for name in ["sailcloth_sack", "miner_pack_frame", "caver_backpack", "stove_backpack"] {
             assert_eq!(named(&format!("trailbound:{name}")), Backpack);
         }
-        assert_eq!(named("other:diver_pack"), Thing);
+        assert_eq!(named("other:sailcloth_sack"), Thing);
         let mut bag = shape([14., 16., 6.], 1.);
         bag.sides[0].offset = [0.125, 0.25, -0.5];
         bag.sides[0].turn = [0., -25., 0.];

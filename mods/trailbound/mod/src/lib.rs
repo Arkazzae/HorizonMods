@@ -46,43 +46,6 @@ fn sound(host: &mut dyn ServerHost, l: LevelRef, at: [f64; 3], id: &str) {
     l.play_sound(host, id, at, SoundSource::Players, 0.8, 1.);
 }
 
-// This model extends into the next block. Check both placement orders,
-// including the secondary blocks of beds, doors and tall plants.
-fn needs_headroom(id: &str) -> bool {
-    id == "trailbound:trail_pole"
-}
-fn obstructed(host: &dyn ServerHost, event: &EntityPlaceEvent) -> bool {
-    let Some(level) = event.placer.and_then(|e| e.level(host)) else {
-        return false;
-    };
-    let blocked = |p: BlockPos, state: BlockState| {
-        let below = [p.x, p.y - 1, p.z];
-        if level
-            .block(host, below)
-            .is_some_and(|b| needs_headroom(&b.id(host).to_string()))
-        {
-            return true;
-        }
-        let Some(id) = host.block_state_string(state) else {
-            return false;
-        };
-        if !needs_headroom(id.split('[').next().unwrap_or_default()) {
-            return false;
-        }
-        let above = [p.x, p.y + 1, p.z];
-        level.block(host, above).is_none_or(|b| {
-            !matches!(
-                b.id(host).to_string().as_str(),
-                "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air" | "minecraft:light"
-            )
-        })
-    };
-    match &event.placement {
-        Placement::Multi(blocks) => blocks.iter().any(|b| blocked(b.pos, b.state)),
-        _ => blocked(event.pos, event.state),
-    }
-}
-
 enum Deed {
     Equip(Hand),
     HeldPack(Hand),
@@ -234,7 +197,7 @@ impl Hooks for Trailbound {
             .click
             .stack
             .and_then(|s| ours(host, s))
-            .is_some_and(|id| chalk::color(&id).is_some())
+            .is_some_and(|id| chalk::Stick::from_id(&id).is_some())
         {
             *event.use_block = TriState::False;
             return Flow::Continue;
@@ -324,9 +287,6 @@ impl Hooks for Trailbound {
         Flow::Continue
     }
     fn entity_place(&self, host: &mut dyn ServerHost, e: &mut EntityPlaceEvent) -> Flow {
-        if obstructed(host, e) {
-            return Flow::Cancel;
-        }
         beds::placed(host, e)
     }
     fn player_set_spawn(&self, host: &mut dyn ServerHost, e: &mut PlayerSetSpawnEvent<'_>) -> Flow {

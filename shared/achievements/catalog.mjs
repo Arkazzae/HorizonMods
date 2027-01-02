@@ -86,12 +86,12 @@ export const mods = [
   },
   {
     id: 'trailbound', name: 'Trailbound', zone: 'trunk', list: [
-      a('chalk', '', 'task', 'trailbound:white_chalk', ['Tu byłem', 'Was Here'], ['Narysuj coś kredą', 'Draw something with chalk']),
-      a('pack', 'chalk', 'task', 'trailbound:traveler_backpack', ['Cały dom na plecach', 'Everything I Own'], ['Załóż plecak', 'Put on a backpack']),
-      a('sleep', 'pack', 'task', 'trailbound:fur_sleeping_bag', ['Pod gwiazdami', 'Under the Stars'], ['Prześpij noc w śpiworze', 'Sleep through the night in a sleeping bag']),
+      a('chalk', '', 'task', 'trailbound:chalk', ['Tu byłem', 'Was Here'], ['Narysuj coś kredą', 'Draw something with chalk']),
+      a('pack', 'chalk', 'task', 'trailbound:caver_backpack', ['Cały dom na plecach', 'Everything I Own'], ['Załóż plecak', 'Put on a backpack']),
+      a('sleep', 'pack', 'task', 'trailbound:travel_sleeping_bag', ['Pod gwiazdami', 'Under the Stars'], ['Prześpij noc w śpiworze', 'Sleep through the night in a sleeping bag']),
       a('return', 'sleep', 'goal', 'trailbound:return_crystal', ['Tam i z powrotem', 'There and Back Again'], ['Wróć do drogowskazu Kryształem Powrotu', 'Return to a signpost with a Return Crystal']),
       a('ten', 'return', 'challenge', 'trailbound:trail_sign', ['Wszystkie drogi', 'All Roads'], ['Zapisz 10 drogowskazów w jednym krysztale', 'Save 10 signposts in one crystal'], { n: 10 }),
-      a('together', 'chalk', 'task', 'trailbound:red_chalk', ['Praca zbiorowa', 'Group Project'], ['Dorysuj coś do cudzego rysunku', 'Add to someone else’s drawing']),
+      a('together', 'chalk', 'task', 'trailbound:glow_chalk', ['Praca zbiorowa', 'Group Project'], ['Dorysuj coś do cudzego rysunku', 'Add to someone else’s drawing']),
       a('visit', 'together', 'task', 'trailbound:meeting_crystal', ['Wpadnę na chwilę', 'Dropping By'], ['Odwiedź kogoś dzięki Kryształowi Spotkania', 'Visit someone with a Meeting Crystal']),
     ],
   },

@@ -375,7 +375,7 @@ mod tests {
     fn catalog_survives_style_sync() {
         assert!(by_number(0).is_none());
         assert!(find("minecraft:diamond_boots").is_none());
-        assert!(find("trailbound:rescue_backpack").is_none());
+        assert!(find("trailbound:caver_backpack").is_none());
         for g in GARMENTS.iter() {
             assert_eq!(by_number(number(g.id).unwrap()).unwrap().id, g.id);
         }

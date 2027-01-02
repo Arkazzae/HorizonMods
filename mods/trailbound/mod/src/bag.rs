@@ -1,18 +1,16 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bag {
     Travel,
-    Fur,
     /// Four places side by side.
     Quilt,
 }
 
 impl Bag {
-    pub const ALL: [Self; 3] = [Self::Travel, Self::Fur, Self::Quilt];
+    pub const ALL: [Self; 2] = [Self::Travel, Self::Quilt];
 
     pub const fn id(self) -> &'static str {
         match self {
             Self::Travel => "travel_sleeping_bag",
-            Self::Fur => "fur_sleeping_bag",
             Self::Quilt => "crew_quilt",
         }
     }

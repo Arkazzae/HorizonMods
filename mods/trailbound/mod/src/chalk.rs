@@ -13,15 +13,31 @@ use std::sync::{
 pub const COLORS: [u32; 7] = [
     0, 0xfff1e9d8, 0xffde6855, 0xfff0c25e, 0xff91b765, 0xff719fca, 0xff8ce5d2,
 ];
-pub const INKS: [&str; 6] = [
-    "white_chalk",
-    "red_chalk",
-    "yellow_chalk",
-    "green_chalk",
-    "blue_chalk",
-    "glow_chalk",
-];
 const GLOW: u8 = 6;
+// The colors of ordinary chalk, inks 1 to 5. The item model shows the one a stick is set to.
+const PLAIN: [&str; 5] = ["white", "red", "yellow", "green", "blue"];
+const LOOK: &str = "minecraft:custom_model_data";
+/// Ordinary chalk takes every color but glow, which has a stick of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stick {
+    Plain,
+    Glow,
+}
+impl Stick {
+    const ALL: [Self; 2] = [Self::Plain, Self::Glow];
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Plain => "chalk",
+            Self::Glow => "glow_chalk",
+        }
+    }
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|stick| stick.id() == id)
+    }
+    pub const fn of(ink: u8) -> Self {
+        if ink == GLOW { Self::Glow } else { Self::Plain }
+    }
+}
 pub const DEFAULT_OPACITY: f64 = 85.;
 pub fn opacity(h: &dyn ClientHost) -> u8 {
     (h.setting_f64("opacity").unwrap_or(DEFAULT_OPACITY) * 255. / 100.).round() as u8
@@ -45,23 +61,58 @@ pub fn pigment(ink: u8, alpha: u8, light: u8) -> u32 {
     }
 }
 
-pub fn color(name: &str) -> Option<u8> {
-    INKS.iter().position(|v| *v == name).map(|i| i as u8 + 1)
+fn stick(h: &dyn Host, stack: &ItemStack) -> Option<Stick> {
+    Stick::from_id(&ours(h, stack)?)
+}
+/// What a stick of chalk draws with. A new one is white.
+fn ink(h: &dyn Host, stack: &ItemStack) -> Option<u8> {
+    let set = || {
+        let Tag::Compound(look) = stack.components()?.as_nbt().get(&LOOK.into())? else {
+            return None;
+        };
+        let Tag::List(names) = look.get(&"strings".into())? else {
+            return None;
+        };
+        let Tag::String(name) = names.first()? else {
+            return None;
+        };
+        let name = name.to_string_lossy();
+        PLAIN.iter().position(|v| *v == name)
+    };
+    Some(match stick(h, stack)? {
+        Stick::Glow => GLOW,
+        Stick::Plain => set().unwrap_or(0) as u8 + 1,
+    })
+}
+/// Sets an ordinary stick to this color.
+fn dip(stack: &mut ItemStack, ink: u8) -> Option<()> {
+    let name = Tag::String((*PLAIN.get(ink as usize - 1)?).into());
+    let look = Compound::from([("strings".into(), Tag::List(vec![name]))]);
+    stack
+        .apply_components(&Compound::from([(LOOK.into(), Tag::Compound(look))]))
+        .ok()
+}
+/// A stick of this color, as the drawing window shows it.
+pub fn colored(h: &dyn Host, ink: u8) -> Option<ItemStack> {
+    let id = Identifier::parse(&format!("{MOD_ID}:{}", Stick::of(ink).id())).ok()?;
+    let mut stack = ItemStack::of(h.item_key(&id)?);
+    let _ = dip(&mut stack, ink);
+    Some(stack)
 }
 
-// Keep the opening chalk first. Include the hotbar, main inventory and off hand,
-// but never infer ownership from existing pixels or the contents of a bag.
+// Every color of the chalk at hand, always in the same order. Include the hotbar, main
+// inventory and off hand, but never infer ownership from existing pixels or the contents of a bag.
 pub fn carried_inks(h: &dyn Host, p: PlayerRef, held: u8) -> Vec<u8> {
-    let mut inks = vec![held];
     let offhand = LivingRef::new(p.entity()).hand_item(h, Hand::Off);
-    for stack in p.inventory(h).into_iter().flatten().chain(offhand) {
-        if let Some(ink) = ours(h, &stack).and_then(|id| color(&id))
-            && !inks.contains(&ink)
-        {
-            inks.push(ink);
-        }
-    }
-    inks
+    let mut sticks = vec![Stick::of(held)];
+    let all = p.inventory(h).into_iter().flatten().chain(offhand);
+    sticks.extend(all.filter_map(|stack| stick(h, &stack)));
+    inks(&sticks)
+}
+fn inks(sticks: &[Stick]) -> Vec<u8> {
+    (1..=GLOW)
+        .filter(|ink| sticks.contains(&Stick::of(*ink)))
+        .collect()
 }
 
 const NORMALS: [Pos; 6] = [
@@ -400,8 +451,8 @@ static SERIAL: AtomicI32 = AtomicI32::new(1);
 static DOWN: OnceLock<ToClient<Page>> = OnceLock::new();
 static UP: OnceLock<ToServer<Page>> = OnceLock::new();
 pub fn register(r: &mut dyn Registrar) {
-    for ink in INKS {
-        let key = r.item_key(&format!("trailbound:{ink}"));
+    for stick in Stick::ALL {
+        let key = r.item_key(&format!("{MOD_ID}:{}", stick.id()));
         r.item_part(key, Chalk)
     }
     let mut payloads = r.payload_handlers();
@@ -450,7 +501,7 @@ fn target(
     normal: Pos,
 ) -> Option<(Surface, u8)> {
     let stack = LivingRef::new(p.entity()).hand_item(h, hand)?;
-    let ink = color(&ours(h, &stack)?)?;
+    let ink = ink(h, &stack)?;
     let center = pos.map(|x| x as f64 + 0.5);
     if distance(p.entity().eye_position(h)?, center) > 6.0
         || !p.may_build(h)?
@@ -557,7 +608,7 @@ fn commit(
     let old = old.map(|m| m.page);
     // Both stamps and editor pages are in world coordinates here. Preserve
     // the old preset and rotation if no pixel actually changed.
-    let Some(inks) = edit_inks(&page, old.as_ref()) else {
+    let Some(wanted) = edit_sticks(&page, old.as_ref()) else {
         return;
     };
     let at = site.center();
@@ -575,13 +626,13 @@ fn commit(
     // Inventory writes are transactional. Save the chunk last so a refused
     // save rolls wear back and a refused slot write leaves the page alone.
     let saved = h.transaction(|h, _| {
-        if !inks.is_empty() {
+        if !wanted.is_empty() {
             let held = match hand {
                 Hand::Main => p.selected_slot(h).ok_or(())? as u32,
                 Hand::Off => 40,
             };
             let slots = p.inventory_slots(h).ok_or(())?;
-            let sticks = select_sticks(&inks, held, &slots, |s| color(&ours(h, s)?)).ok_or(())?;
+            let sticks = select_sticks(&wanted, held, &slots, |s| stick(h, s)).ok_or(())?;
             if !p.has_infinite_materials(h).ok_or(())? {
                 for (slot, stick) in sticks {
                     let remaining = stick.hurt_and_break(h, l, 1, Some(p)).map_err(|_| ())?;
@@ -654,7 +705,6 @@ pub fn save(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, mut page: Page) {
     let s = session.site;
     let same = page.valid()
         && page.kind == s.kind
-        && page.ink == session.ink
         && l == session.level
         && target(h, l, p, session.hand, s.pos, NORMALS[s.face as usize])
             .is_some_and(|(now, ink)| now == s && ink == session.ink)
@@ -666,35 +716,55 @@ pub fn save(h: &mut dyn ServerHost, l: LevelRef, p: PlayerRef, mut page: Page) {
     page.rotate_pixels(session.surface_turn);
     page.preset = FREE;
     page.turn = 0;
+    keep_color(h, p, session.hand, page.ink);
     commit(h, l, p, session.hand, s, page);
 }
 
-// None means unchanged. Erasing pixels alone changes the drawing for free.
-fn edit_inks(page: &Page, old: Option<&Page>) -> Option<Vec<u8>> {
-    let mut inks = Vec::new();
+/// The color picked last in the window stays on the stick, also for quick marks.
+fn keep_color(h: &mut dyn ServerHost, p: PlayerRef, hand: Hand, picked: u8) {
+    let living = LivingRef::new(p.entity());
+    let Some(mut stack) = living.hand_item(h, hand) else {
+        return;
+    };
+    if recolor(h, &mut stack, picked) {
+        let _ = living.set_hand_item(h, hand, Some(stack));
+    }
+}
+fn recolor(h: &dyn Host, stack: &mut ItemStack, picked: u8) -> bool {
+    // A color drawn with the other stick says nothing about this one.
+    stick(h, stack) == Some(Stick::of(picked))
+        && ink(h, stack) != Some(picked)
+        && dip(stack, picked).is_some()
+}
+
+// Which chalk the new strokes wear down, whatever the number of colors. None means unchanged.
+// Erasing pixels alone changes the drawing for free.
+fn edit_sticks(page: &Page, old: Option<&Page>) -> Option<Vec<Stick>> {
+    let mut sticks = Vec::new();
     let mut changed = false;
     for (i, &color) in page.pixels.iter().enumerate() {
         if color != old.map_or(0, |p| p.pixels[i]) {
-            if color != 0 && !inks.contains(&color) {
-                inks.push(color);
+            if color != 0 && !sticks.contains(&Stick::of(color)) {
+                sticks.push(Stick::of(color));
             }
             changed = true;
         }
     }
-    changed.then_some(inks)
+    changed.then_some(sticks)
 }
 
 fn select_sticks<'a, T>(
-    inks: &[u8],
+    wanted: &[Stick],
     held: u32,
     slots: &'a [(u32, T)],
-    ink: impl Fn(&T) -> Option<u8>,
+    stick: impl Fn(&T) -> Option<Stick>,
 ) -> Option<Vec<(u32, &'a T)>> {
-    inks.iter()
+    wanted
+        .iter()
         .map(|&wanted| {
             slots
                 .iter()
-                .filter(|(slot, s)| (*slot < 36 || *slot == 40) && ink(s) == Some(wanted))
+                .filter(|(slot, s)| (*slot < 36 || *slot == 40) && stick(s) == Some(wanted))
                 .min_by_key(|(slot, _)| *slot != held)
                 .map(|(slot, s)| (*slot, s))
         })
@@ -1164,40 +1234,74 @@ mod tests {
         assert_eq!(surface_turn(0, 0.), 0);
     }
     #[test]
-    fn edit_keeps_old_colours_and_only_adds_carried_chalk() {
+    fn a_drawing_wears_each_kind_of_chalk_once_however_many_colors_it_has() {
+        use Stick::{Glow, Plain};
         let mut old = Page::blank(1, 1);
         old.stamp(2, 0);
         let mut page = old.clone();
         page.ink = 4;
         page.rotate_pixels(3);
         page.rotate_pixels(1);
-        assert_eq!(edit_inks(&page, Some(&old)), None);
+        assert_eq!(edit_sticks(&page, Some(&old)), None);
         page.pixels[0] = 4;
-        assert_eq!(edit_inks(&page, Some(&old)), Some(vec![4]));
-        page.pixels[1] = 6;
-        page.pixels[2] = 4;
-        let inks = edit_inks(&page, Some(&old)).unwrap();
-        assert_eq!(inks, [4, 6]);
-        let slots = [(0, 4), (3, 4), (38, 6), (40, 6)];
+        page.pixels[1] = 2;
+        assert_eq!(edit_sticks(&page, Some(&old)), Some(vec![Plain]));
+        page.pixels[2] = GLOW;
+        let wanted = edit_sticks(&page, Some(&old)).unwrap();
+        assert_eq!(wanted, [Plain, Glow]);
+        // Armor slot 38 doesn't count, and the stick in the hand goes first.
+        let slots = [(0, Plain), (3, Plain), (38, Glow), (40, Glow)];
         assert_eq!(
-            select_sticks(&inks, 3, &slots, |&c| Some(c)).unwrap(),
-            [(3, &4), (40, &6)]
+            select_sticks(&wanted, 3, &slots, |&s| Some(s)).unwrap(),
+            [(3, &Plain), (40, &Glow)]
         );
-        assert!(select_sticks(&inks, 3, &slots[..3], |&c| Some(c)).is_none());
+        assert!(select_sticks(&wanted, 3, &slots[..3], |&s| Some(s)).is_none());
         page.pixels.fill(0);
-        assert_eq!(edit_inks(&page, Some(&old)), Some(vec![]));
-        assert_eq!(edit_inks(&page, None), None);
+        assert_eq!(edit_sticks(&page, Some(&old)), Some(vec![]));
+        assert_eq!(edit_sticks(&page, None), None);
     }
     #[test]
-    fn each_preset_uses_one_stick_of_the_new_color() {
+    fn each_preset_uses_one_stick() {
         for ink in 1..=GLOW {
             let mut page = Page::blank(0, ink);
             for _ in 0..FREE {
                 let old = page.clone();
                 page.cycle(ink);
-                assert_eq!(edit_inks(&page, Some(&old)), Some(vec![ink]));
+                assert_eq!(edit_sticks(&page, Some(&old)), Some(vec![Stick::of(ink)]));
             }
         }
+    }
+    #[test]
+    fn chalk_keeps_the_picked_color_and_its_wear() {
+        use mod_api::prelude::ItemsHost;
+        let mut h = mod_api::testing::FakeHost::new();
+        let [plain, glow, other] = [
+            "trailbound:chalk",
+            "trailbound:glow_chalk",
+            "minecraft:chalk",
+        ]
+        .map(|id| Identifier::parse(id).unwrap());
+        h.registries
+            .resolve_items([plain.clone(), glow.clone(), other.clone()])
+            .unwrap();
+        let [mut plain, mut glow, other] =
+            [plain, glow, other].map(|id| ItemStack::of(h.item_key(&id).unwrap()));
+        assert_eq!(ink(&h, &plain), Some(1));
+        assert_eq!(ink(&h, &glow), Some(GLOW));
+        assert_eq!(ink(&h, &other), None);
+        plain.set_damage(7);
+        assert!(!recolor(&h, &mut plain, 1), "a new stick is white already");
+        for picked in [2, 3, 4, 5, 1] {
+            assert!(recolor(&h, &mut plain, picked));
+            assert_eq!(ink(&h, &plain), Some(picked));
+            assert_eq!(ink(&h, &colored(&h, picked).unwrap()), Some(picked));
+        }
+        assert!(!recolor(&h, &mut plain, GLOW) && !recolor(&h, &mut glow, 2));
+        assert_eq!((ink(&h, &plain), ink(&h, &glow)), (Some(1), Some(GLOW)));
+        assert_eq!(plain.damage(), 7);
+        assert_eq!(inks(&[Stick::Plain]), [1, 2, 3, 4, 5]);
+        assert_eq!(inks(&[Stick::Glow]), [6]);
+        assert_eq!(inks(&[Stick::Glow, Stick::Plain]), [1, 2, 3, 4, 5, 6]);
     }
     #[test]
     fn joining_in_needs_new_strokes_next_to_old_ones() {

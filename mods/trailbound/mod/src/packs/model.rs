@@ -8,15 +8,12 @@ fn pieces(pack: Pack) -> &'static [Piece] {
         Pack::Sack => shapes::SACK,
         Pack::Caver => shapes::CAVER,
         Pack::Miner => shapes::MINER,
-        Pack::Rescue => shapes::RESCUE,
         Pack::Stove => shapes::STOVE,
-        Pack::Diver => shapes::DIVER,
-        Pack::Traveler => shapes::TRAVELER,
     }
 }
 
 pub(super) fn model(pack: Pack, armored: bool, crouching: bool) -> &'static ModelPart {
-    static ALL: LazyLock<[[ModelPart; 4]; 7]> = LazyLock::new(|| {
+    static ALL: LazyLock<[[ModelPart; 4]; Pack::ALL.len()]> = LazyLock::new(|| {
         Pack::ALL.map(|pack| std::array::from_fn(|i| bake(fitted(pack, i & 1 != 0), i & 2 != 0)))
     });
     &ALL[pack as usize][usize::from(armored) + 2 * usize::from(crouching)]
@@ -51,13 +48,8 @@ fn fitted(pack: Pack, armored: bool) -> Vec<Piece> {
                 hi[2] = shell - 6. + 0.55;
             }
         } else {
-            // The traveler's roll and pockets share the main bag's anchor.
-            // Its unscaled body extends a full pixel above the shoulders.
-            let scale = if pack == Pack::Traveler { 0.88 } else { 1. };
             for v in [&mut lo, &mut hi] {
-                v[0] *= scale;
-                v[1] = 1. + (v[1] - 1.) * scale;
-                v[2] = (v[2] + 4.) * scale + shell - 6.;
+                v[2] += shell - 2.;
             }
             // Only the collar and gear above it need head clearance.
             if lo[1] >= 12. && hi[1] > 13. {
@@ -99,7 +91,7 @@ fn standing(pack: Pack) -> Vec<Piece> {
 }
 
 pub(super) fn placed(pack: Pack) -> &'static ModelPart {
-    static ALL: LazyLock<[ModelPart; 7]> =
+    static ALL: LazyLock<[ModelPart; Pack::ALL.len()]> =
         LazyLock::new(|| Pack::ALL.map(|pack| bake(standing(pack), false)));
     &ALL[pack as usize]
 }
@@ -161,7 +153,7 @@ fn bake(boxes: Vec<Piece>, crouching: bool) -> ModelPart {
                 ModelVertex::new(
                     p,
                     coord(ox, w, right) / 320.,
-                    coord(oy, h, high ^ (v == 1)) / 304.,
+                    coord(oy, h, high ^ (v == 1)) / 176.,
                 )
             });
             polys.push(ModelPolygon::new(vertices, norm));

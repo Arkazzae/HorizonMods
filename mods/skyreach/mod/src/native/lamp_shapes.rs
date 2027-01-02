@@ -28,7 +28,7 @@ fn lamp_shapes(
             // models have no faces to project, but the outline turns with them.
             if let Some(id) = state.name.strip_prefix("trailbound:")
                 && (id.ends_with("_backpack")
-                    || matches!(id, "sailcloth_sack" | "miner_pack_frame" | "diver_pack"))
+                    || matches!(id, "sailcloth_sack" | "miner_pack_frame"))
             {
                 *word = skyreach::Silhouette::outline(&state.outline).word(*word, None);
                 continue;

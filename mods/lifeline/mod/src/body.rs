@@ -492,7 +492,7 @@ fn destroying_a_body_leaves_no_second_pack_for_an_open_menu() {
     use mod_api::{prelude::ItemsHost, testing::FakeHost};
 
     let mut host = FakeHost::new();
-    let id = Identifier::parse("trailbound:rescue_backpack").unwrap();
+    let id = Identifier::parse("trailbound:caver_backpack").unwrap();
     host.registries.resolve_items([id.clone()]).unwrap();
     let mut pack = ItemStack::of(host.item_key(&id).unwrap());
     pack.set_components(Compound::from([(
