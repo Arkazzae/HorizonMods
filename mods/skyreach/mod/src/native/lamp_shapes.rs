@@ -33,12 +33,18 @@ fn lamp_shapes(
                 *word = skyreach::Silhouette::outline(&state.outline).word(*word, None);
                 continue;
             }
+            // Stone walls are narrower than half a block, but they have no
+            // gaps. Keep them closed, or lamps shine through at an angle.
+            if state.name.ends_with("_wall") {
+                continue;
+            }
             let panel = state.name.ends_with("_trapdoor") || state.name.ends_with("_door");
             if !panel
                 && !state.name.ends_with("_bars")
                 && !state.name.ends_with("_fence")
                 && !state.name.ends_with("_fence_gate")
             {
+                *word = skyreach::partial_word(*word, &state.outline);
                 continue;
             }
             // Gates can have the same picking outline in both states.

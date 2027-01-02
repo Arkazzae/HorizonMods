@@ -60,6 +60,10 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
     var block = first;
     var tint = vec3<f32>(1.0);
     let extent = max(abs(way.x), max(abs(way.y), abs(way.z)));
+    // Only the open part of the first cell receives light. The half under
+    // a slab, a bed or snow must not count as shadow for the rest.
+    let own = occupancy(first);
+    let filled = select(0u, own, own < 255u);
     // A 15-block ray from a cell centre can cross 27 faces before its final cell.
     for (var i = 0; i < 28; i++) {
         let exit = min(1.0, min(next.x, min(next.y, next.z)));
@@ -94,7 +98,7 @@ fn transmission(start: vec3<i32>, way: vec3<f32>, first: GridBlock) -> vec4<f32>
             if blocked == 255u { return vec4<f32>(0.0); }
         }
         if exit >= 1.0 {
-            return vec4<f32>(tint, through * (1.0 - f32(countOneBits(blocked)) / 8.0));
+            return vec4<f32>(tint, through * f32(countOneBits(255u & ~(blocked | filled))) / f32(8u - countOneBits(filled)));
         }
         let crossed = next <= vec3<f32>(exit);
         at += select(vec3<i32>(0), stride, crossed);

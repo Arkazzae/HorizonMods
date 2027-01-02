@@ -19,6 +19,50 @@ pub fn shape_word(word: u32, boxes: &[[f64; 6]]) -> u32 {
     }
 }
 
+// Materials that only say how much light a block throws back: none, snow,
+// moss, the coloured walls, wood and calcite. The pack looks for the others.
+const PLAIN: [u32; 9] = [0, 1, 20, 28, 29, 30, 31, 32, 52];
+// M_SLIGHT in the pack: something lies here, but light gets past it.
+const SLIGHT: u32 = 81;
+// BLOCK_FILLED in the block grid.
+const FILLED: u32 = 1 << 22;
+
+// How much of each half-block the outline fills, from 0 to 1.
+fn fill(boxes: &[[f64; 6]]) -> [f64; 8] {
+    std::array::from_fn(|bit| {
+        boxes
+            .iter()
+            .map(|b| {
+                (0..3)
+                    .map(|axis| {
+                        let low = if bit & (1 << axis) == 0 { 0. } else { 0.5 };
+                        2. * (b[axis + 3].min(low + 0.5) - b[axis].max(low)).max(0.)
+                    })
+                    .product::<f64>()
+            })
+            .sum()
+    })
+}
+
+// Everything else that does not fill its cell. Without a shape the pack
+// takes snow, carpets, ladders, signs and pots for full blocks, and keeps the
+// sky and the lamps from the wall behind them. A bed or deep snow covers the
+// lower half like a slab. What covers no half-block lets light past.
+pub fn partial_word(word: u32, boxes: &[[f64; 6]]) -> u32 {
+    if boxes.is_empty() || word & FILLED == 0 || !PLAIN.contains(&(word & 0xffff)) {
+        return word;
+    }
+    let mut mask = 0;
+    for (bit, part) in fill(boxes).into_iter().enumerate() {
+        mask |= u32::from(part > 0.5) << bit;
+    }
+    match mask {
+        0 => (word & !0xffff) | SLIGHT,
+        255 => word,
+        _ => word | (mask << 8),
+    }
+}
+
 // Rails are narrower than the slab grid. Project the baked quads onto
 // three 16x16 planes once per block state. A bit can be covered by both
 // faces of a rail or by several overlapping parts of the gate.
@@ -129,6 +173,45 @@ mod tests {
         assert_eq!(shape_word(OAK, &[TOP]), OAK | 0xcc00);
         assert_eq!(shape_word(OAK, &[TOP, BOTTOM]), OAK);
         assert_eq!(shape_word(OAK, &[]), OAK);
+    }
+
+    #[test]
+    fn thin_layers_let_light_through() {
+        let layers = |n: u32| [[0., 0., 0., 1., f64::from(n) / 8., 1.]];
+        let snow = 1 | FILLED;
+        assert_eq!(partial_word(snow, &layers(1)), SLIGHT | FILLED);
+        assert_eq!(partial_word(snow, &layers(2)), SLIGHT | FILLED);
+        assert_eq!(partial_word(snow, &layers(4)), snow | 0x3300);
+        assert_eq!(partial_word(snow, &layers(6)), snow | 0x3300);
+        assert_eq!(partial_word(snow, &layers(8)), snow);
+        // A plate under a foot, and a rail in water.
+        let plate = [[0.0625, 0., 0.0625, 0.9375, 0.03125, 0.9375]];
+        assert_eq!(partial_word(FILLED, &plate), SLIGHT | FILLED);
+        let wet = FILLED | (1 << 20) | (8 << 16);
+        assert_eq!(partial_word(wet, &layers(1)), wet | SLIGHT);
+    }
+
+    #[test]
+    fn furniture_covers_only_what_it_fills() {
+        let ladder = [[0., 0., 0.8125, 1., 1., 1.]];
+        assert_eq!(partial_word(FILLED, &ladder), SLIGHT | FILLED);
+        let pot = [[0.3125, 0., 0.3125, 0.6875, 0.375, 0.6875]];
+        assert_eq!(partial_word(FILLED, &pot), SLIGHT | FILLED);
+        // A bed is a board on legs.
+        let bed = [
+            [0., 0.1875, 0., 1., 0.5625, 1.],
+            [0., 0., 0., 0.1875, 0.1875, 0.1875],
+            [0.8125, 0., 0., 1., 0.1875, 0.1875],
+        ];
+        assert_eq!(partial_word(FILLED, &bed), FILLED | 0x3300);
+        let chest = [[0.0625, 0., 0.0625, 0.9375, 0.875, 0.9375]];
+        assert_eq!(partial_word(FILLED, &chest), FILLED);
+        // Full blocks, blocks without an outline, and cells that are open.
+        assert_eq!(partial_word(FILLED, &[[0., 0., 0., 1., 1., 1.]]), FILLED);
+        assert_eq!(partial_word(FILLED, &[]), FILLED);
+        assert_eq!(partial_word(0, &pot), 0);
+        // Glow lichen on the floor is still a lamp.
+        assert_eq!(partial_word(17 | FILLED, &pot), 17 | FILLED);
     }
 
     #[test]

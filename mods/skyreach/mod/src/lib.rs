@@ -12,7 +12,7 @@ mod snow;
 pub mod strike;
 pub mod surface;
 
-pub use shape::{Silhouette, shape_word};
+pub use shape::{Silhouette, partial_word, shape_word};
 pub use snow::{take_bank_rebuild, take_bank_updates};
 
 use mod_api::{

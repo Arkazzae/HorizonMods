@@ -2955,6 +2955,18 @@ the place where its mirror begins. No edge should show there. At 1920 × 1080,
 with far terrain at 96 chunks, a flight along the skeleton should hold 60 FPS on
 an RTX 4070 SUPER.
 
+### Furniture, carpets and thin snow
+
+Build a closed room of smooth quartz with a lantern under the ceiling. Lay a
+carpet along the walls. Put a chest, a bed, a ladder, a flower pot, a lectern and
+a wall sign against them, and look with and without ray tracing. The walls should
+stay evenly lit right down to the carpet. No dark smear should follow the edge
+of the furniture. Outside, place one to eight layers of snow along a white wall
+at noon. The wall should stay bright above each of them, and no line should run
+through the middle of a block of ice or snow that stands behind a thin layer.
+At night, a lantern behind a row of cobblestone walls should still cast a full
+shadow.
+
 ## Cold nights, foliage and local precipitation
 
 With seed 24, a clear sky, time 17900 and the HUD hidden, look straight
