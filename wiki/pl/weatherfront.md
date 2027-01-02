@@ -58,7 +58,7 @@ Ochłodzi cię mleko, butelka wody i plasterek arbuza. Z modem
 [Food & Festivities](../foodandfestivities) pomogą też sok z Pnączaka, kompot
 z suszu, landrynka miętowa, lodowe naleśniki i termos, który już wystygł.
 
-<!-- weather-of-warm-lands c21fdb13 -->
+<!-- weather-of-warm-lands 9d992c5b -->
 ## Pogoda ciepłych krain
 
 Tę pogodę planuje host, według kalendarza świata. Dlatego wszyscy gracze w jednym
@@ -82,7 +82,8 @@ miejscu widzą to samo.
 - **Poranna mgła.** Leży między pniami jeszcze dwie godziny po wschodzie słońca,
   a korony drzew wystają ponad nią.
 - **Cyklon.** Rzadki i długi. Wiatr krąży wokół spokojnego oka, nad którym
-  otwiera się niebo. Potem nadchodzi druga strona.
+  otwiera się niebo. Potem nadchodzi druga strona. Z [Hydroflow](../hydroflow)
+  i Skyreachem morze podnosi się przed deszczem i zostaje wzburzone w oku.
 
 Na sawannie pogoda jest taka jak na pustyni, tylko słabsza.
 
