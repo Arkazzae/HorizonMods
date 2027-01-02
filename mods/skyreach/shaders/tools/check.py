@@ -6,7 +6,7 @@ from pathlib import Path
 from fnmatch import fnmatchcase
 
 sys.dont_write_bytecode = True
-from variants import rays_files, write_rays_pack
+from variants import rays_files, write_lava_pack, write_rays_pack
 
 HERE = Path(__file__).resolve().parent.parent
 PACK = HERE / "pack"
@@ -476,6 +476,8 @@ def main():
             folder = Path(tmp) / name.replace(" ", "-")
             shutil.copytree(PACK, folder)
             (folder / "horizon-shaders.toml").write_text(with_defaults((PACK / "horizon-shaders.toml").read_text(), values))
+            if values.get("experimental_lava") == "1":
+                write_lava_pack(folder)
             jobs.append((name, folder))
         # The version with ray tracing, as it comes, with none of its effects and with their best.
         for value in ("On", "Off", "High"):
@@ -487,6 +489,8 @@ def main():
             if value == "High":
                 settings.update(experimental_water="1", experimental_lava="1")
             manifest.write_text(with_defaults(manifest.read_text(), settings))
+            if value == "High":
+                write_lava_pack(folder)
             jobs.append((f"ray tracing {value.lower()}", folder))
         jobs += list(with_pulse(tmp, [job for job in jobs if job[0] in ("defaults", "everything on") or job[0].startswith("ray tracing")]))
         # Three at a time: each takes seconds of one core.

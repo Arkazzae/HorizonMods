@@ -336,7 +336,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     if under && lying && here.y > 0.0 {
         // Tops sit 1/9 below the lid and can dip another 0.55 at sea.
         let above = floor(p + vec3<f32>(0.0, 0.75, 0.0));
-        if (surface_data(above) >> 20u) == SURFACE_ICE { discard; }
+        if (surface_data(above) >> 20u) == SURFACE_ICE { return vec4<f32>(0.0); }
     }
     var course = Runoff();
     course.edge = 1.0;
@@ -344,7 +344,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
         course.block_flow = true;
     } else if !under && water_quality > 0u {
         course = water_runoff(p, face, distance);
-        if course.edge <= 0.001 { discard; }
+        if course.edge <= 0.001 { return vec4<f32>(0.0); }
     }
     var column = Fall();
     var bent = Turn();
@@ -358,7 +358,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
             column = fall_at(p - face * select(0.10, 0.0, lying));
         }
         bent = liquid_turn(p, face, distance, false);
-        if bent.cut { discard; }
+        if bent.cut { return vec4<f32>(0.0); }
     }
     let fall = column;
     let turn = bent;

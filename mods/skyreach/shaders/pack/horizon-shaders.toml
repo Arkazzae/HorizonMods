@@ -236,10 +236,13 @@ reads = ["river_flow", "currents"]
 writes = ["river_map"]
 
 [material]
-coverage = "pack"
+# The game first draws solid terrain as depth alone, then shades only what stays visible. That halves the cost of a wide
+# view. It can't do so when the pack cuts holes itself, see `trim.wgsl`.
+coverage = "engine"
+translucent_coverage = "pack"
 translucent_surface = true
 file = "material.wgsl"
-files = ["climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "indoors.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "river_view.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
+files = ["trim.wgsl", "climate_layout.wgsl", "air.wgsl", "snowfall.wgsl", "cover.wgsl", "indoors.wgsl", "fogged.wgsl", "cloud_shade.wgsl", "dome.wgsl", "waves.wgsl", "wave_bands.wgsl", "ripples.wgsl", "lamp_grid.wgsl", "local_lamps.wgsl", "relief.wgsl", "stained.wgsl", "glass_stack.wgsl", "light.wgsl", "shaft.wgsl", "fungi.wgsl", "lamp_rays.wgsl", "reflect.wgsl", "rays_mirror.wgsl", "ray_mirror.wgsl", "fall_grid.wgsl", "fall_field.wgsl", "current_grid.wgsl", "river_view.wgsl", "surface_grid.wgsl", "water_flow.wgsl", "water.wgsl", "snow.wgsl", "ice.wgsl", "precipitation.wgsl", "damp.wgsl", "sand.wgsl", "brood.wgsl", "fulgurite.wgsl", "pool_light.wgsl"]
 reads = ["far_lamps", "far_relief", "climate", "weather_map", "cloud_view", "cloud_shadow", "cloud_skylight", "local_light", "lamp_field", "lamp_tint_previous", "sky_dome", "wave_map_previous", "lamp_seen", "surface_cells", "showers", "rain_height", "currents", "river_map", "local_sources"]
 
 [vertex]

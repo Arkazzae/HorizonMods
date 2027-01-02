@@ -25,12 +25,26 @@ pub fn ray_chunks(rays: bool, chosen: Option<&OsStr>) -> Option<&'static str> {
     (rays && chosen.is_none()).then_some("4")
 }
 
+/// Whether the player turned experimental lava on. It cuts round streams out of solid terrain, and only a pack that the
+/// game draws without looking for hidden terrain first may do that (`lava_files` in `shaders/tools/variants.py`).
+pub fn wants_lava(instance: &Path) -> bool {
+    fs::read_to_string(instance.join("shaderpacks/.horizon-options/skyreach.txt")).is_ok_and(
+        |options| {
+            options
+                .lines()
+                .any(|line| line.trim() == "experimental_lava=1")
+        },
+    )
+}
+
 /// Unpacks the pack from the mod's resources to `shaderpacks/native-<mod id>`, the folder that the game ties to the
-/// mod's On/Off switch. `read` gets a path below `assets/skyreach/`: the pack is in `shaderpack/`, and the files
-/// that are different with ray tracing (`rays`) in `shaderpack_rays/`. Says whether anything changed.
+/// mod's On/Off switch. `read` gets a path below `assets/skyreach/`: the pack is in `shaderpack/`, the files that are
+/// different with ray tracing (`rays`) in `shaderpack_rays/`, and those for experimental lava (`lava`) in
+/// `shaderpack_lava/` or `shaderpack_rays_lava/`. Says whether anything changed.
 pub fn install_pack(
     instance: &Path,
     rays: bool,
+    lava: bool,
     read: impl Fn(&str) -> Option<Vec<u8>>,
 ) -> io::Result<bool> {
     let missing =
@@ -40,19 +54,24 @@ pub fn install_pack(
         String::from_utf8(list).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
     };
     let list = list_of("shaderpack/files.txt")?;
-    let other = if rays {
-        list_of("shaderpack_rays/files.txt")?
-    } else {
-        String::new()
-    };
+    // The first folder that has a file wins.
+    let mut others = Vec::new();
+    for (wanted, from) in [
+        (lava && rays, "shaderpack_rays_lava"),
+        (lava && !rays, "shaderpack_lava"),
+        (rays, "shaderpack_rays"),
+    ] {
+        if wanted {
+            others.push((from, list_of(&format!("{from}/files.txt"))?));
+        }
+    }
     let folder = instance.join("shaderpacks/native-skyreach");
     let mut changed = false;
     for name in list.lines() {
-        let from = if other.lines().any(|o| o == name) {
-            "shaderpack_rays"
-        } else {
-            "shaderpack"
-        };
+        let from = others
+            .iter()
+            .find(|(_, files)| files.lines().any(|file| file == name))
+            .map_or("shaderpack", |(from, _)| from);
         let new = read(&format!("{from}/{name}")).ok_or_else(|| missing(name))?;
         let path = folder.join(name);
         if fs::read(&path).is_ok_and(|old| old == new) {
@@ -89,23 +108,30 @@ mod tests {
         fs::create_dir_all(pack.join("post")).unwrap();
         fs::write(pack.join("post/old.wgsl"), "old").unwrap();
         let read = |name: &str| match name {
-            "shaderpack/files.txt" => Some(b"sky.wgsl\npost/lens.wgsl\n".to_vec()),
+            "shaderpack/files.txt" => Some(b"sky.wgsl\ntrim.wgsl\npost/lens.wgsl\n".to_vec()),
             "shaderpack_rays/files.txt" => Some(b"post/lens.wgsl\n".to_vec()),
+            "shaderpack_lava/files.txt" | "shaderpack_rays_lava/files.txt" => {
+                Some(b"trim.wgsl\n".to_vec())
+            }
             "shaderpack/sky.wgsl"
+            | "shaderpack/trim.wgsl"
             | "shaderpack/post/lens.wgsl"
-            | "shaderpack_rays/post/lens.wgsl" => Some(name.into()),
+            | "shaderpack_rays/post/lens.wgsl"
+            | "shaderpack_lava/trim.wgsl"
+            | "shaderpack_rays_lava/trim.wgsl" => Some(name.into()),
             _ => None,
         };
         let lens = || fs::read_to_string(pack.join("post/lens.wgsl")).unwrap();
-        assert!(install_pack(&instance, false, read).unwrap());
+        let trim = || fs::read_to_string(pack.join("trim.wgsl")).unwrap();
+        assert!(install_pack(&instance, false, false, read).unwrap());
         assert_eq!(lens(), "shaderpack/post/lens.wgsl");
         assert!(!pack.join("post/old.wgsl").exists());
         assert!(
-            !install_pack(&instance, false, read).unwrap(),
+            !install_pack(&instance, false, false, read).unwrap(),
             "nothing to do the second time"
         );
         assert!(
-            install_pack(&instance, true, read).unwrap(),
+            install_pack(&instance, true, false, read).unwrap(),
             "ray tracing brings its own files"
         );
         assert_eq!(lens(), "shaderpack_rays/post/lens.wgsl");
@@ -114,11 +140,40 @@ mod tests {
             b"shaderpack/sky.wgsl"
         );
         assert!(
-            install_pack(&instance, false, read).unwrap(),
+            install_pack(&instance, false, false, read).unwrap(),
             "and they go away with it"
         );
         assert_eq!(lens(), "shaderpack/post/lens.wgsl");
-        assert!(install_pack(&instance, false, |_| None).is_err());
+        for (rays, from) in [(false, "shaderpack_lava"), (true, "shaderpack_rays_lava")] {
+            assert!(install_pack(&instance, rays, true, read).unwrap());
+            assert_eq!(trim(), format!("{from}/trim.wgsl"));
+            let lenses = if rays {
+                "shaderpack_rays"
+            } else {
+                "shaderpack"
+            };
+            assert_eq!(lens(), format!("{lenses}/post/lens.wgsl"));
+        }
+        assert!(install_pack(&instance, false, false, read).unwrap());
+        assert_eq!(trim(), "shaderpack/trim.wgsl");
+        assert!(install_pack(&instance, false, false, |_| None).is_err());
+        fs::remove_dir_all(instance).unwrap();
+    }
+
+    #[test]
+    fn lava_is_cut_for_those_who_turn_it_on() {
+        let instance = std::env::temp_dir().join(format!("skyreach-lava-{}", std::process::id()));
+        let options = instance.join("shaderpacks/.horizon-options");
+        fs::create_dir_all(&options).unwrap();
+        assert!(!wants_lava(&instance), "no options yet");
+        for (chosen, wanted) in [
+            ("waves=1.0\nexperimental_lava=1\n", true),
+            ("experimental_lava=0\n", false),
+            ("experimental_water=1\n", false),
+        ] {
+            fs::write(options.join("skyreach.txt"), chosen).unwrap();
+            assert_eq!(wants_lava(&instance), wanted, "{chosen}");
+        }
         fs::remove_dir_all(instance).unwrap();
     }
 

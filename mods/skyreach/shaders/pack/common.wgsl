@@ -138,7 +138,7 @@ fn snow_drop(green: f32) -> f32 {
     return clamp(250.0 - round(pow(green, 1.0 / 2.2) * 255.0), 0.0, 8.0) / 16.0;
 }
 
-// The same sprites need a rooted height fade and a softer mip cutoff.
+// These sprites stand on the ground and need a height fade from the root.
 fn meadow_sprite(material: u32) -> bool {
     return material == M_GRASS || material == M_GRASS_TOP;
 }

@@ -1,6 +1,7 @@
 """The pack comes in two versions: the plain one, `pack/`, and one with ray tracing, for players who set "Ray Tracing: On".
+Both have a second form for experimental lava, see `lava_files`.
 
-The second can't be the only one: its manifest alone would make the game keep a copy of the world on every graphics card
+The one with ray tracing can't be the only one: its manifest alone would make the game keep a copy of the world on every graphics card
 that can trace rays, about 450 MB. It is the first with the files of `rays/` and the lines of `rays/changes.toml`.
 """
 import re
@@ -50,8 +51,26 @@ def rays_files():
     return {MANIFEST: text, **files}
 
 
+
+def lava_files(manifest):
+    """What differs from `manifest` and its pack once experimental lava may cut holes in solid terrain. The game then
+    can't find out what is hidden before it shades it, so only those who turn the option on pay for that."""
+    files = {MANIFEST: manifest, "trim.wgsl": (PACK / "trim.wgsl").read_text()}
+    for name, old, new in ((MANIFEST, '\ncoverage = "engine"\n', '\ncoverage = "pack"\n'),
+                           ("trim.wgsl", "fn trim(cut: bool) {}", "fn trim(cut: bool) { if cut { discard; } }")):
+        assert files[name].count(old) == 1, f"{name}: {old!r} must be there once"
+        files[name] = files[name].replace(old, new)
+    return files
+
+
+def write_lava_pack(folder):
+    """Turns the pack in `folder` into the form for experimental lava."""
+    for name, text in lava_files((Path(folder) / MANIFEST).read_text()).items():
+        (Path(folder) / name).write_text(text)
+
+
 def write_rays_pack(folder):
-    """All of the second version, for the game or the checker."""
+    """All of the version with ray tracing, for the game or the checker."""
     folder = Path(folder)
     for name in pack_files():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)

@@ -20,6 +20,7 @@ use mod_api::{
     Identifier, LevelRef, LightLayer, PackType, Registrar, RegistrationContext, SettingSpec,
     ShaderParamsEvent,
 };
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
 #[derive(Default)]
@@ -59,6 +60,34 @@ fn settings() -> Vec<SettingSpec> {
 /// Whether the player asked for ray tracing, in the settings or from outside.
 fn wants_rays(game: &std::path::Path) -> bool {
     pack::wants_rays(game, std::env::var_os("HORIZON_RAY_TRACING").as_deref())
+}
+
+/// Whether the installed pack is the one for experimental lava.
+static CUTS_LAVA: AtomicBool = AtomicBool::new(false);
+
+fn install_pack(host: &dyn ClientHost, game: &std::path::Path, lava: bool) {
+    let read = |name: &str| {
+        let id = Identifier::parse(&format!("skyreach:{name}")).ok()?;
+        host.resource(PackType::ClientResources, &id)
+    };
+    if let Err(e) = pack::install_pack(game, wants_rays(game), lava, read) {
+        eprintln!("skyreach: cannot install shaders: {e}");
+    }
+}
+
+/// The game saves the options of a pack as soon as they change, and reloads a pack whose files change. Called every tick.
+fn follow_lava_option(host: &dyn ClientHost) {
+    static TICKS: AtomicU32 = AtomicU32::new(0);
+    if TICKS.fetch_add(1, Relaxed) % 20 != 0 {
+        return;
+    }
+    let Ok(game) = std::env::current_dir() else {
+        return;
+    };
+    let lava = pack::wants_lava(&game);
+    if CUTS_LAVA.swap(lava, Relaxed) != lava {
+        install_pack(host, &game, lava);
+    }
 }
 
 /// Horizon has no setting for the reach of rays, only a variable that it reads as it opens the graphics card.
@@ -125,14 +154,10 @@ impl Hooks for Skyreach {
     fn client_setup(&self, host: &mut dyn ClientHost, _: &mut ClientSetupEvent) {
         snow::setup(host);
         companions::setup(host, "skyreach");
-        let read = |name: &str| {
-            let id = Identifier::parse(&format!("skyreach:{name}")).ok()?;
-            host.resource(PackType::ClientResources, &id)
-        };
-        if let Err(e) = std::env::current_dir()
-            .and_then(|game| pack::install_pack(&game, wants_rays(&game), read))
-        {
-            eprintln!("skyreach: cannot install shaders: {e}");
+        if let Ok(game) = std::env::current_dir() {
+            let lava = pack::wants_lava(&game);
+            CUTS_LAVA.store(lava, Relaxed);
+            install_pack(host, &game, lava);
         }
     }
 
@@ -149,6 +174,7 @@ impl Hooks for Skyreach {
         client_config::init(host, "skyreach", settings);
         snow::set_smooth(host.setting_bool("smooth_snow").unwrap_or(false));
         companions::tick(host, "skyreach");
+        follow_lava_option(host);
         let session = host.client_session();
         if let Some(level) = session.client_level()
             && let Some(id) = level.dimension().id(host)

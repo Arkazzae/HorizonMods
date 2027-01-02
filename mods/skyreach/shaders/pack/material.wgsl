@@ -387,7 +387,7 @@ fn lava_pool(p: vec3<f32>, contact: LavaContact, view: vec3<f32>, distance: f32,
             let edge = select(abs(q), ORIGIN, free);
             rim += inset * fade_out(0.32, 0.50, max(edge.x, edge.y));
         }
-        if rim > 0.0005 && near > 0.01 { discard; }
+        trim(rim > 0.0005 && near > 0.01);
         let crust = smoothstep(-0.15, 0.0, rim) * near;
         result.color *= mix(WHITE, LAVA_RIM, crust);
     }
@@ -484,13 +484,9 @@ fn material(raw: MaterialInput) -> Surface {
         normal = bank_normal(raw);
         texel = block_texture(fract(world(raw.position).xz));
     }
-    // Keep the normal texture cutouts when the pack shapes a falling jet.
     let under_ice = medium == 1u && raw.material == M_ICE && normal.y < -0.5;
-    // Keep fine blades covered when mip filtering starts to average
-    // them with the transparent texels around them.
-    let blade = meadow_sprite(raw.material);
-    let cutoff = select(0.5, 0.5 - 0.12 * smoothstep(18.0, 48.0, length(raw.position)), blade);
-    if !under_ice && texel.a < select(cutoff, 0.01, raw.translucent) { discard; }
+    // The game cuts the holes of solid blocks itself. Leaves have none when the player turns their gaps off.
+    if raw.translucent && !under_ice && texel.a < 0.01 { return Surface(vec4<f32>(0.0)); }
     let filtered = filter_moving(raw.position, normal, raw.light.x, raw.colored_light);
     var lit = raw;
     lit.light.x = filtered.a;
@@ -771,7 +767,7 @@ fn material(raw: MaterialInput) -> Surface {
         if experimental_lava && input.fluid == 2u {
             let sky = skylight * climate[C_TOP].w;
             let turn = liquid_turn(place, input.normal, distance, true);
-            if turn.cut { discard; }
+            trim(turn.cut);
             let radial = vec3<f32>(turn.radial.x, 0.0, turn.radial.y);
             let rounded = normalize(mix(normal, radial, turn.roundness));
             let wall = abs(normal.y) < 0.35;

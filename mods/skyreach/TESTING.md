@@ -8,7 +8,7 @@ Run shell commands from the repository root unless a scene says otherwise.
 - [Clouds](#clouds-through-openings), [water optics](#water-optics), [waterfalls](#spray-regression) and [lava](#lava-flow-regression)
 - [Hand lighting and camera motion](#hand-lighting-and-camera-motion), [lamps](#lamp-regression), [the edge of the lamp map](#the-edge-of-the-lamp-map), [redstone torches](#redstone-torches-behind-a-fence) and [light leaks](#light-around-a-corner)
 - [Stained glass](#stained-glass), [beams in a hall](#beams-in-a-long-hall), [coloured crystals](#light-through-crystals), [fulgurite](#reflected-light-from-fulgurite), [mirrors](#beams-from-mirrors), [skylight](#daylight-in-a-tunnel), [pits](#the-sky-over-a-pit) and [fog](#fog-in-custom-dimensions)
-- [Ray tracing above distant terrain](#ray-tracing-above-distant-terrain)
+- [Ray tracing above distant terrain](#ray-tracing-above-distant-terrain), [hidden terrain](#terrain-hidden-behind-terrain) and [lamp rays on leaves](#lamp-rays-in-a-thicket)
 - [Rain in a tunnel and snow at a platform edge](#weather-on-sheltered-stone-and-snow-banks)
 
 ## Test scene
@@ -2898,6 +2898,26 @@ which shows that the mod leaves the player's own number alone. At night, lamps
 
 Then fly the same way with **Adaptive distant terrain** on, and with it off at
 256 chunks and **Far Detail** on **Reduced**. No frame should take over 20 ms.
+
+### Terrain hidden behind terrain
+
+The game draws solid terrain as depth first and then shades only what stays
+visible, as long as the pack cuts no holes of its own. Experimental lava does.
+The mod installs another form of the pack for it.
+
+Fly above a forest or a mountain range at 1920 × 1080 with `horizon-ctl
+gpu-passes on`, hover and run `horizon-ctl bench 4`. **World, pack terrain**
+should take about a third of what it takes with **Experimental lava** on. The
+game measures both ways for a moment after a start and every few minutes, so
+repeat a reading that is far off. Its log says which way it took.
+
+Turn **Experimental lava** on and off without leaving the world. Within a second
+`coverage` under `[material]` in
+`shaderpacks/native-skyreach/horizon-shaders.toml` should change to `"pack"` and
+back to `"engine"`. A single falling stream should be round with the option on.
+
+Turn **Cutout Leaves** off in the video settings and look at a jungle tree
+against the sky. Its crown should be solid, with no sky in it and no black spots.
 
 ### Lamp rays in a thicket
 
