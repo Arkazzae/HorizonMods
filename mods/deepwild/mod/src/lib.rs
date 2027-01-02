@@ -31,6 +31,7 @@ mod scolopendra;
 mod sloth;
 mod snail;
 mod snatcher;
+mod sips;
 mod springs;
 mod storm;
 mod wardrobe;

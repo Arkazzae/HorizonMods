@@ -1,4 +1,4 @@
-// The two stations of the kitchen: a spruce table, and a brick stove with a plate and a pot.
+// The two stations of the kitchen, a spruce table and a brick stove with a plate, and the copper pot that stands on it.
 import { sheet } from '../../../shared/ui/draw.mjs';
 const { icons: tiles, icon: tile } = sheet();
 export { tiles };
@@ -61,8 +61,7 @@ bbbbbbb
 eeeeeeeeeeeeeeef
 `);
 
-// The stove is the bread oven as it was: brick walls, an open oven over a grate and an iron plate on top. The copper pot
-// of the old cooker stands on the plate.
+// The stove is the bread oven as it was: brick walls, an open oven over a grate and an iron plate on top.
 tile('stove_brick', '4a251c 6d3526 83442f 97543b aa6547', `
 4433333044433330
 3332222033322220
@@ -146,6 +145,18 @@ tile('pot', '5e2a19 8a4226 ab5831 c66f3f dd8b55 f2ae76', `
 222222222222
 111111111111
 `);
+tile('pot_floor', '5e2a19 8a4226 ab5831 c66f3f', `
+1111111111
+1222222221
+1223322221
+1222222221
+1222222321
+1222222221
+1232222221
+1222223321
+1222222221
+1111111111
+`);
 tile('pot_borscht', '7d1224 99192e b3243a c93b4c', `
 1122222111
 1222322221
@@ -202,20 +213,25 @@ const body = [
   box([12, 11, 14], [13, 12, 16], { south: brick(1, 0, 2, 1), west: brick(1, 0, 3, 1), down: brick(1, 0, 2, 2) }),
   slab(14, ['stove_plate', 0, 0, 16, 16]),
 ];
+export const stove = (lit) => model(body, lit && { stove_coals: 'foodandfestivities:block/stove_coals_lit' });
+
 const copper = (...uv) => ['pot', ...uv];
-const pot = [
-  ...[[2, 'west', 'east'], [13, 'east', 'west']].map(([x, out, into]) => box([x, 16, 3], [x + 1, 20, 13], { [out]: copper(1, 0, 11, 4), [into]: copper(1, 5, 11, 7), up: copper(1, 4, 2, 5) })),
-  ...[[2, 'north', 'south'], [13, 'south', 'north']].map(([z, out, into]) =>
-    box([2, 16, z], [14, 20, z + 1], { [out]: copper(0, 0, 12, 4), [into]: copper(0, 5, 12, 7), west: copper(0, 0, 1, 4), east: copper(11, 0, 12, 4), up: copper(0, 4, 12, 5) })),
-  box([3, 18, 3], [13, 19, 13], { up: ['dish', 0, 0, 10, 10] }),
-  ...[0, 14].map((x) => box([x, 19, 6], [x + 2, 20, 10], { ...same(AROUND, iron(4, 1, 0)), up: iron(2, 4), down: iron(2, 4) })),
-  box([10.5, 17, 7.5], [11.5, 26, 8.5], same(ALL, ['spoon', 2, 1, 3, 10]), { rotation: { origin: [11, 19, 8], axis: 'z', angle: -22.5 } }),
-];
-/** What is in the pot after each dish, as a texture. */
+/** How many servings fit in the pot. */
+export const room = 8;
+/** What stays in the pot after cooking, with the texture of its surface. */
 export const dishes = {
-  borscht: 'pot_borscht', hot_cocoa: 'cocoa', dried_fruit_compote: 'compote', syrup_bottle: 'syrup', gummies: 'jam', sulfur_tea: 'sulfur', burbot_soup: 'broth',
-  glacier_chowder: 'broth', echo_blossom_tea: 'compote', candied_fan: 'syrup', snatcher_juice: 'compote', foragers_soup: 'broth', ink_pasta: 'broth', burrower_broth: 'broth',
+  borscht: 'pot_borscht', hot_cocoa: 'cocoa', dried_fruit_compote: 'compote', sulfur_tea: 'sulfur', burbot_soup: 'broth',
+  glacier_chowder: 'broth', echo_blossom_tea: 'compote', snatcher_juice: 'compote', foragers_soup: 'broth', burrower_broth: 'broth',
 };
-export const stove = (dish, lit) => model([...body, ...pot], {
-  spoon: 'minecraft:block/spruce_planks', dish: 'foodandfestivities:block/' + dishes[dish], ...(lit && { stove_coals: 'foodandfestivities:block/stove_coals_lit' }),
-});
+/** Two servings raise the surface by half a pixel. */
+export const surface = (servings) => 1 + Math.ceil(servings / 2) / 2;
+// The pot stands on its own floor, on the plate of the stove as well as on a table.
+export const pot = (dish, servings) => model([
+  ...[[2, 'west', 'east'], [13, 'east', 'west']].map(([x, out, into]) => box([x, 0, 3], [x + 1, 4, 13], { [out]: copper(1, 0, 11, 4), [into]: copper(1, 5, 11, 7), up: copper(1, 4, 2, 5), down: copper(1, 6, 2, 7) })),
+  ...[[2, 'north', 'south'], [13, 'south', 'north']].map(([z, out, into]) =>
+    box([2, 0, z], [14, 4, z + 1], { [out]: copper(0, 0, 12, 4), [into]: copper(0, 5, 12, 7), west: copper(0, 0, 1, 4), east: copper(11, 0, 12, 4), up: copper(0, 4, 12, 5), down: copper(0, 6, 12, 7) })),
+  box([3, 0, 3], [13, 1, 13], same(['up', 'down'], ['pot_floor', 0, 0, 10, 10])),
+  ...servings ? [box([3, 1, 3], [13, surface(servings), 13], { up: ['dish', 0, 0, 10, 10] })] : [],
+  ...[0, 14].map((x) => box([x, 3, 6], [x + 2, 4, 10], { ...same(AROUND, iron(4, 1, 0)), up: iron(2, 4), down: iron(2, 4) })),
+  box([10.5, 1, 7.5], [11.5, 10, 8.5], same(ALL, ['spoon', 2, 1, 3, 10]), { rotation: { origin: [11, 3, 8], axis: 'z', angle: -22.5 } }),
+], { spoon: 'minecraft:block/spruce_planks', ...servings && { dish: 'foodandfestivities:block/' + dishes[dish] } });

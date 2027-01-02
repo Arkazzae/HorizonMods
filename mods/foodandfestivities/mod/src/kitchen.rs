@@ -4,6 +4,7 @@ use super::{
     achievements::earn,
     bag::{self, Bag},
     generated::{JOBS, MOVED, RECIPES, STATIONS},
+    pot::{self, Inside, POT},
 };
 use mod_api::*;
 use std::collections::HashMap;
@@ -17,7 +18,7 @@ pub fn uses_heat(station: &str) -> bool {
 }
 
 impl Bench {
-    fn open(
+    pub fn open(
         &self,
         host: &mut dyn ServerHost,
         who: u128,
@@ -46,6 +47,9 @@ impl BlockPart for Bench {
         host: &mut dyn ServerHost,
         event: &mut UseWithoutItemEvent<'_>,
     ) -> Option<InteractionResult> {
+        if puts_pot(host, event.click) {
+            return None;
+        }
         self.open(host, event.click.player, event.click.pos)
     }
     fn use_item_on(
@@ -53,13 +57,17 @@ impl BlockPart for Bench {
         host: &mut dyn ServerHost,
         event: &mut UseItemOnEvent<'_>,
     ) -> Option<InteractionResult> {
-        if self.0 == "stove"
-            && let Some(result) = super::flask::fill(host, event)
-        {
-            return Some(result);
+        if puts_pot(host, event.click) {
+            return None;
         }
         self.open(host, event.click.player, event.click.pos)
     }
+}
+
+/// Whether a click puts a pot on top of a station. It opens the menu otherwise.
+fn puts_pot(host: &dyn Host, click: &BlockClick<'_>) -> bool {
+    let pot = click.stack.is_some_and(|s| s.item().id(host).to_string() == POT);
+    pot && click.hit.face == [0, 1, 0]
 }
 
 pub fn heat(state: &str) -> u8 {
@@ -119,6 +127,10 @@ pub fn known_as(host: &dyn Host, stack: &ItemStack) -> String {
         _ => name,
     }
 }
+/// The dish that somebody eats, also when it comes from a flask.
+pub fn drunk_as(host: &dyn Host, stack: &ItemStack) -> String {
+    super::sips::sip(host, stack).map_or_else(|| stack.item().id(host).to_string(), |drink| drink.id)
+}
 /// The stations act on the server alone. End the click here on the client, so nobody eats or
 /// plants what they hold or empties a bucket over one.
 pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
@@ -131,7 +143,7 @@ pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Fl
         let here = id.strip_prefix(ID)?.strip_prefix(':')?;
         Some(old || STATIONS.contains(&here))
     };
-    if event.phase != UsePhase::Block || hit() != Some(true) {
+    if event.phase != UsePhase::Block || puts_pot(host, click) || hit() != Some(true) {
         return Flow::Continue;
     }
     *event.cancellation_result = InteractionResult::Consume;
@@ -205,10 +217,14 @@ pub struct Plan {
     /// What comes from the furniture, one by one.
     fetched: Vec<&'static str>,
     after: Option<Bag>,
+    /// The pot with one more serving, or what is wrong with it.
+    pot: Result<Option<Inside>, &'static str>,
 }
 impl Plan {
     pub fn status(&self) -> &'static str {
-        if !self.enough {
+        if let Err(wrong) = self.pot {
+            wrong
+        } else if !self.enough {
             "need"
         } else if !self.has_fuel {
             "cold"
@@ -219,7 +235,19 @@ impl Plan {
         }
     }
 }
-pub fn plan(host: &dyn Host, bag: Bag, larder: Larder, r: &Recipe, remaining: u8) -> Plan {
+pub fn plan(
+    host: &dyn Host,
+    bag: Bag,
+    larder: Larder,
+    r: &Recipe,
+    remaining: u8,
+    above: Option<&Inside>,
+) -> Plan {
+    let pot = match above {
+        _ if !r.pot => Ok(None),
+        None => Err("no_pot"),
+        Some(inside) => inside.cook(r).map(Some),
+    };
     let mut enough = true;
     let mut stock = Stock::new(host, bag, larder);
     let grid = r.slots.map(|choices| {
@@ -233,7 +261,8 @@ pub fn plan(host: &dyn Host, bag: Bag, larder: Larder, r: &Recipe, remaining: u8
     let mut slots = stock.bag;
     let after = (enough
         && has_fuel
-        && insert(host, &mut slots, r.output, r.count).is_some()
+        && pot.is_ok()
+        && (r.pot || insert(host, &mut slots, r.output, r.count).is_some())
         && r.returns
             .iter()
             .all(|id| insert(host, &mut slots, id, 1).is_some()))
@@ -244,6 +273,7 @@ pub fn plan(host: &dyn Host, bag: Bag, larder: Larder, r: &Recipe, remaining: u8
         has_fuel,
         fetched: stock.fetched,
         after,
+        pot,
     }
 }
 /// How many of each ingredient there are at hand, in the bag and nearby.
@@ -272,15 +302,10 @@ pub fn covers(all: &Larder, r: &Recipe, remaining: u8) -> bool {
 fn burns(r: &Recipe) -> i64 {
     if JOBS[r.job].0 == "baking" { 1200 } else { 600 }
 }
-fn station_state(current: &str, r: &Recipe) -> Option<String> {
+fn station_state(current: &str) -> String {
     let h = heat(current);
-    let mut next = current.replace(&format!("heat=h{h}"), &format!("heat=h{}", (h + 7) % 8));
-    if JOBS[r.job].0 == "cooking" {
-        let dish = next.split_once("dish=")?.1.split([',', ']']).next()?;
-        let id = r.output.split_once(':')?.1;
-        next = next.replace(&format!("dish={dish}"), &format!("dish={id}"));
-    }
-    Some(next.replace("warm=cold", "warm=hot"))
+    let next = current.replace(&format!("heat=h{h}"), &format!("heat=h{}", (h + 7) % 8));
+    next.replace("warm=cold", "warm=hot")
 }
 pub fn craft(
     host: &mut dyn ServerHost,
@@ -299,13 +324,14 @@ pub fn craft(
     let before = bag::read(host, player)?;
     // Somebody else may have changed the furniture, so look again.
     let around = larder::look(host, level, pos);
-    let plan = plan(host, before.clone(), around.clone(), r, heat(&current));
+    let pot = pot::look(host, level, pot::above(pos));
+    let plan = plan(host, before.clone(), around.clone(), r, heat(&current), pot.as_ref());
     let Some(after) = plan.after else {
         larder::send(host, player, around);
         return Some(());
     };
     let next = if uses_heat(station) {
-        Some(host.block_state_id(&station_state(&current, r)?)?)
+        Some(host.block_state_id(&station_state(&current))?)
     } else {
         None
     };
@@ -318,6 +344,9 @@ pub fn craft(
             if level.set_block(host, pos, next, BlockUpdateFlags::CLIENTS) != Ok(true) {
                 return Err(());
             }
+        }
+        if let Ok(Some(inside)) = &plan.pot {
+            pot::set(host, level, pot::above(pos), inside).ok_or(())?;
         }
         Ok(())
     })
@@ -348,14 +377,10 @@ mod tests {
     use super::*;
     #[test]
     fn meals_spend_one_fuel_every_eight_servings() {
-        let recipe = RECIPES
-            .iter()
-            .find(|r| r.output.ends_with(":hot_cocoa"))
-            .unwrap();
-        let mut state = "foodandfestivities:stove[dish=borscht,facing=north,heat=h0]".to_string();
+        let mut state = "foodandfestivities:stove[facing=north,heat=h0,warm=cold]".to_string();
         for left in (0..8).rev() {
-            state = station_state(&state, recipe).unwrap();
-            assert!(state.contains("dish=hot_cocoa,facing=north"));
+            state = station_state(&state);
+            assert!(state.contains("facing=north") && state.contains("warm=hot"));
             assert_eq!(heat(&state), left);
         }
     }
@@ -368,7 +393,6 @@ mod tests {
         let mut all = Larder::from([
             ("minecraft:beetroot".into(), 2),
             ("minecraft:carrot".into(), 1),
-            ("minecraft:bowl".into(), 1),
         ]);
         assert!(!covers(&all, recipe, 1));
         all.insert("minecraft:beetroot".into(), 3);

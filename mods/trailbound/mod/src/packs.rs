@@ -301,10 +301,7 @@ fn goods(host: &dyn Host, stack: &ItemStack) -> Goods {
     let id = ours(host, stack).unwrap_or_default();
     Goods {
         food: edible(host, stack)
-            || matches!(
-                stack.item().id(host).to_string().as_str(),
-                "foodandfestivities:expedition_flask" | "foodandfestivities:insulated_flask"
-            ),
+            || stack.item().id(host).to_string() == "foodandfestivities:expedition_flask",
         fuel: host.item_burn_time(stack.item()).is_some(),
         mined: mineral(&stack.item().id(host).to_string()),
         holder: Pack::from_id(&id).is_some()

@@ -48,7 +48,9 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) {
     if e.entity.is_some() {
         return;
     }
-    let (key, ticks) = match e.stack.item().id(h).to_string().as_str() {
+    // A drink from a flask does the same as one from a mug.
+    let meal = crate::sips::sip(h, e.stack).map_or_else(|| e.stack.item().id(h).to_string(), |drink| drink.id);
+    let (key, ticks) = match meal.as_str() {
         "foodandfestivities:echo_blossom_tea" => (LISTEN, 2400),
         "foodandfestivities:ice_pancakes" => (GRIP, 1800),
         "foodandfestivities:candied_fan" => (FAN, 900),

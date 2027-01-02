@@ -1,7 +1,8 @@
 use super::{PlayerRef, REPORT, ServerHost};
 use crate::achievements::earn;
+use crate::sips::sip;
 use crate::weather::Climate;
-use mod_api::{LivingEntityUseItemFinishEvent, Tag};
+use mod_api::LivingEntityUseItemFinishEvent;
 
 const REGULAR: &str = "weatherfront:pierogi";
 const POLAR: &str = "weatherfront:polar_pierogi";
@@ -35,7 +36,7 @@ fn warmth(id: &str, hot: bool) -> Option<f32> {
 fn coolness(id: &str) -> Option<f32> {
     match id {
         "foodandfestivities:snatcher_juice" | "foodandfestivities:dried_fruit_compote" | "minecraft:milk_bucket" => Some(1.),
-        "minecraft:potion" => Some(0.6),
+        "minecraft:potion" | "minecraft:water_bottle" => Some(0.6),
         "foodandfestivities:mint_candy_drop" | "foodandfestivities:ice_pancakes" => Some(0.4),
         "minecraft:melon_slice" => Some(0.25),
         _ => None,
@@ -46,9 +47,17 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) ->
     if e.entity.is_some() {
         return None;
     }
-    let id = e.stack.item().id(h).to_string();
     let p = h.players().acting_player()?;
-    if let Some(share) = coolness(&id)
+    // A flask counts as the drink that comes out of it. One that was hot cools down with time.
+    let flask = sip(h, e.stack);
+    let now = p.entity().level(h)?.game_time(h)?;
+    let hot = flask.as_ref().is_none_or(|d| d.hot_until.is_none_or(|until| now < until));
+    let id = match &flask {
+        Some(drink) => drink.id.clone(),
+        None => e.stack.item().id(h).to_string(),
+    };
+    let share = coolness(&id).unwrap_or(0.).max(if hot { 0. } else { 0.6 });
+    if share > 0.
         && let Some(mut report) = REPORT.get_existing(h, p.uuid()).ok()?
         && report.body.heat > 0.
     {
@@ -66,32 +75,12 @@ pub fn finish(h: &mut dyn ServerHost, e: &LivingEntityUseItemFinishEvent<'_>) ->
         p.set_item_cooldown(h, start, ticks);
         return Some(());
     }
-    let flask = meal.strip_prefix("flask_");
-    let (dish, hot) = if let Some(dish) = flask {
-        let Tag::Compound(data) = e
-            .stack
-            .components()?
-            .as_nbt()
-            .get(&"minecraft:custom_data".into())?
-        else {
-            return None;
-        };
-        let Tag::Long(until) = data.get(&"hot_until".into())? else {
-            return None;
-        };
-        (dish, p.entity().level(h)?.game_time(h)? < *until)
-    } else {
-        (meal, true)
-    };
-    let delta = warmth(dish, hot)?;
+    let delta = warmth(meal, hot)?;
     if flask.is_some() && hot && delta > 0. && freezes(h, p) {
         earn(h, p, "weatherfront:soup");
     }
     let mut report = REPORT.get_existing(h, p.uuid()).ok()?.unwrap_or_default();
     report.body.warmth = (report.body.warmth + delta).clamp(0., 1.);
-    if flask.is_some() && !hot {
-        report.body.refresh(0.6);
-    }
     REPORT.set(h, p.uuid(), report).ok()
 }
 

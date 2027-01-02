@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
-cp shared/{achievements,client_config,companions,server_activity,storms}.rs mods/weatherfront/mod/src/
+cp shared/{achievements,client_config,companions,server_activity,sips,storms}.rs mods/weatherfront/mod/src/
 node shared/achievements/write.mjs weatherfront
 python3 mods/weatherfront/design/outfits.py
 src=$repo/mods/weatherfront/mod

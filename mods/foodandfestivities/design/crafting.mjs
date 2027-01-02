@@ -10,7 +10,7 @@ export const jobs=['baking','frying','cooking'];
 export const names={
   ...Object.fromEntries(catalog.map(i=>[i.id,i.name])),
   giant_sunflower:'Olbrzymi słonecznik',barrel_cactus:'Kaktus beczkowaty',mint:'Mięta',
-  crafting_table:'Stół rzemieślniczy',book:'Książka',food_journal:'Dziennik smakosza',table:'Stół kuchenny',stove:'Piec kuchenny',
+  crafting_table:'Stół rzemieślniczy',book:'Książka',food_journal:'Dziennik smakosza',table:'Stół kuchenny',stove:'Piec kuchenny',copper_pot:'Miedziany garnek',
   furnace:'Piec',spruce_planks:'Świerkowe deski',spruce_slab:'Świerkowa półpłytka',bricks:'Cegły',
   wheat:'Pszenica',egg:'Jajko',sugar:'Cukier',bowl:'Miska',cocoa_beans:'Ziarna kakaowe',
   water_bottle:'Butelka wody',poppy:'Mak',fire_resistance:'Mikstura odporności na ogień',
@@ -62,7 +62,8 @@ function pattern(id,rows,keys,source,count=1,group='gear'){
 const wood={p:'spruce_planks',s:'spruce_slab',t:'crafting_table'};
 const metal={f:'furnace',i:'iron_ingot',b:'bricks',c:'copper_ingot'};
 pattern('table',['sss','ptp','p p'],wood,'Połóż półpłytki nad stołem rzemieślniczym i dobuduj drewniane nogi.');
-pattern('stove',['c c','bfb','bib'],metal,'Obuduj piec cegłami, podłóż sztabkę żelaza i postaw na nim miedziany garnek.');
+pattern('stove',['   ','bfb','bib'],metal,'Obuduj piec cegłami i podłóż sztabkę żelaza.');
+pattern('copper_pot',['   ','c c','ccc'],metal,'Wykuj garnek z pięciu sztabek miedzi i postaw go na piecu.');
 add('gear','food_journal','crafting_table',loose(['book','apple']),'Połącz książkę z jabłkiem.',1,'shapeless');
 pattern('bowl',['   ','p p',' p '],wood,'Ułóż trzy deski w kształcie litery V.',4);
 pattern('bucket',['   ','i i',' i '],metal,'Napełnij wiadro mlekiem, używając go na krowie.');

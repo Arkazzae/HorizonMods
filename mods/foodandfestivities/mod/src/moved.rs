@@ -111,9 +111,7 @@ fn find(host: &dyn Host, level: LevelRef, chunk: [i32; 2]) -> Vec<Pos> {
 fn successor(state: &str) -> Option<String> {
     let (id, properties) = state.split_once('[').unwrap_or((state, "]"));
     let (_, new) = MOVED.iter().find(|(old, _)| *old == id)?;
-    let pot = if stores(id) { "" } else { ",dish=borscht" };
-    let properties = properties.strip_suffix(']')?;
-    Some(format!("{new}[{properties}{pot}]"))
+    Some(format!("{new}[{properties}"))
 }
 
 /// Puts the new block in the place of an old one, along with everything inside.
@@ -212,13 +210,13 @@ mod tests {
         let new = |state: &str| successor(state).unwrap_or_default();
         assert_eq!(
             new("foodandfestivities:oven[facing=east,heat=h3,warm=hot]"),
-            "foodandfestivities:stove[facing=east,heat=h3,warm=hot,dish=borscht]"
+            "foodandfestivities:stove[facing=east,heat=h3,warm=hot]"
         );
         assert_eq!(
             new("foodandfestivities:ice_box[alternate=false,facing=west,half=upper]"),
             "furnitureanddecor:ice_box[alternate=false,facing=west,half=upper]"
         );
-        assert_eq!(successor("foodandfestivities:stove[dish=jam]"), None);
+        assert_eq!(successor("foodandfestivities:stove[heat=h1]"), None);
         assert_eq!(successor("minecraft:barrel"), None);
     }
 

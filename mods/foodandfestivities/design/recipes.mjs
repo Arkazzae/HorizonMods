@@ -54,8 +54,8 @@ export const stations=[
     recipe('baked_fish',{fish:1},'Piecz rybę na blasze, aż skórka się zrumieni.'),
   ]},
   {id:'cooking',name:'Piec kuchenny',size:'1 × 1',action:'Ugotuj',recipes:[
-    recipe('burbot_soup',{fish:1,carrot:1,milk:1,bowl:1},'Zagotuj rybę z marchewką i mlekiem. Z Anglerem możesz użyć miętusa albo zębacza.'),
-    recipe('borscht',{beet:3,carrot:1,bowl:1},'Ugotuj wywar z warzyw i nabierz porcję do miski.'),
+    recipe('burbot_soup',{fish:1,carrot:1,milk:1},'Zagotuj rybę z marchewką i mlekiem, a porcję nabierz z garnka do miski. Z Anglerem możesz użyć miętusa albo zębacza.'),
+    recipe('borscht',{beet:3,carrot:1},'Ugotuj wywar z warzyw i nabierz porcję z garnka do miski.'),
     recipe('hot_cocoa',{cocoa:1,milk:1,sugar:1},'Podgrzej mleko, wmieszaj kakao i dosłódź.'),
     recipe('dried_fruit_compote',{apple:1,fruit:1,water:1},'Gotuj owoce w wodzie. Słodkie jagody zastępują daktyle.'),
     recipe('syrup_bottle',{sugar:2,water:1},'Odparuj część wody i przelej gęsty syrop do tej samej butelki.'),

@@ -557,7 +557,7 @@ mod tests {
         assert_eq!(models.len(), 4);
         let tea = get("foodandfestivities:echo_blossom_tea");
         assert!(tea.sample(0.8).offset[1] < tea.sample(0.2).offset[1]);
-        let flask = get("foodandfestivities:flask_glacier_chowder");
+        let flask = get("foodandfestivities:expedition_flask");
         assert_ne!(flask.sample(0.).cork, flask.sample(0.7).cork);
     }
     #[test]

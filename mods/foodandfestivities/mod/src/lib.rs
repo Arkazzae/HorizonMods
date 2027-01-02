@@ -15,6 +15,8 @@ mod larder;
 mod meals;
 mod menu;
 mod moved;
+mod pot;
+mod sips;
 mod workbench;
 
 const ID: &str = "foodandfestivities";
@@ -28,6 +30,8 @@ struct Recipe {
     output: &'static str,
     count: u32,
     returns: &'static [&'static str],
+    /// It stays in the pot on the stove, until somebody takes a serving.
+    pot: bool,
 }
 
 #[derive(Default)]
@@ -42,10 +46,12 @@ impl Hooks for FoodAndFestivities {
     }
     fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         companions::register(r, cx, ID);
+        flask::register(r);
         garden::register(r);
         journal::register(r);
         larder::register(r);
         moved::register(r);
+        pot::register(r);
         let mut heated = Vec::new();
         for &station in generated::STATIONS {
             let id = format!("{ID}:{station}");
@@ -69,7 +75,10 @@ impl Hooks for FoodAndFestivities {
     }
     fn use_item_on_block(&self, side: HostSide<'_>, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
         match side {
-            HostSide::Client(h) => kitchen::predict(h, e),
+            HostSide::Client(h) => match pot::predict(h, e) {
+                Flow::Continue => kitchen::predict(h, e),
+                done => done,
+            },
             HostSide::Server(_) => Flow::Continue,
         }
     }
@@ -198,10 +207,12 @@ impl Hooks for FoodAndFestivities {
         {
             return;
         }
+        let level = host.local_player().and_then(|p| p.entity().level(host));
+        let covered = level.is_some_and(|level| pot::look(host, level, pot::above(event.pos)).is_some());
         let [x, y, z] = event.pos.map(f64::from);
         let at = [
             x + 0.35 + 0.3 * f64::from(event.random.next_float()),
-            y + 1.04,
+            y + if covered { 1.28 } else { 1.04 },
             z + 0.5,
         ];
         host.add_particle(&ParticleOptions::simple(*smoke), at, [0.0, 0.034, 0.0]);

@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {book,jobs,kitchenStations} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
 import {foods as polarFoods} from './polar.mjs';
-import {dishes} from './stations.mjs';
+import {dishes,room} from './stations.mjs';
 import {moved,stored} from './moved.mjs';
 import {heldDishes} from './held.mjs';
 
@@ -52,17 +52,35 @@ test('legacy plates survive loading and convert one way into single bowls',()=>{
   assert.deepEqual(conversion.result,{id:'minecraft:bowl',count:1});
 });
 
-test('the stove shows its dish and its fire in every direction, and only a warm one shines',()=>{
+test('the stove shows its fire in every direction, and only a warm one shines',()=>{
   const {variants}=json(assets+'blockstates/stove');
-  const made='job:'+jobs.indexOf('cooking')+',',rows=readFileSync(root+'src/generated.rs','utf8').split('\n');
-  const cooked=rows.filter(row=>row.includes('station:"stove",'+made)).map(row=>row.match(/output:"[a-z]+:([a-z_]+)"/)[1]);
-  assert.deepEqual(cooked.sort(),Object.keys(dishes).sort());
-  for(const dish of cooked)for(const warm of ['cold','hot'])for(const dir of ['north','south','east','west']){
-    const mesh=model(local(variants['facing='+dir+',dish='+dish+',warm='+warm].model));
-    assert.equal(mesh.textures.dish,ns+':block/'+dishes[dish]);
+  for(const warm of ['cold','hot'])for(const dir of ['north','south','east','west']){
+    const mesh=model(local(variants['facing='+dir+',warm='+warm].model));
     assert.equal(mesh.textures.stove_coals.endsWith('_lit'),warm==='hot');
   }
   assert.deepEqual(json(data+'horizon/block/stove').state_light.values,{cold:0,hot:9});
+});
+
+test('the pot shows its dish and how much is left, and its item keeps both',()=>{
+  const {variants}=json(assets+'blockstates/copper_pot');
+  const {state_properties:{dish,servings},default_state}=json(data+'horizon/block/copper_pot');
+  assert.deepEqual(default_state,{dish:'empty',servings:'s0'});
+  assert.equal(servings.values.length,room+1);
+  assert.equal(Object.keys(variants).length,dish.values.length*servings.values.length*4);
+  const top=({elements})=>elements.find(e=>e.faces.up?.texture==='#dish')?.to[1];
+  for(const id of Object.keys(dishes))for(const dir of ['north','south','east','west']){
+    const meshes=servings.values.map(s=>model(local(variants['dish='+id+',facing='+dir+',servings='+s].model)));
+    assert.equal(top(meshes[0]),undefined);
+    for(let n=1;n<=room;n++){
+      assert.equal(meshes[n].textures.dish,ns+':block/'+dishes[id]);
+      assert.ok(n===1||top(meshes[n])>=top(meshes[n-1]),id);
+    }
+    // The soup stays below the rim.
+    assert.ok(top(meshes[1])<top(meshes[room])&&top(meshes[room])<4);
+  }
+  const loot=JSON.stringify(json(data+'loot_table/blocks/copper_pot'));
+  assert.ok(loot.includes('"properties":["dish","servings"]'));
+  assert.equal(json(data+'recipe/copper_pot').result.id,ns+':copper_pot');
 });
 
 test('blocks of older versions stay known but nobody makes them',()=>{
@@ -122,7 +140,7 @@ test('wooden, stone and leafy blocks break faster with the right tool',()=>{
   const tag=tool=>json(root+'data/minecraft/tags/block/mineable/'+tool).values.map(local).sort();
   const wooden=stored.map(({id})=>id);
   assert.deepEqual(tag('axe'),['table','trunk',...wooden].sort());
-  assert.deepEqual(tag('pickaxe'),['hotplate','oven','stove']);
+  assert.deepEqual(tag('pickaxe'),['copper_pot','hotplate','oven','stove']);
   assert.deepEqual(tag('hoe'),['leaves']);
 });
 
@@ -140,7 +158,7 @@ test('survival crafting and station menus cover the kitchen book',()=>{
     const owner=id==='bread'?'minecraft':ns;
     assert.ok(rust.includes('output:"'+owner+':'+id+'",count:'+count+','),id);
   }
-  for(const id of ['table','stove','food_journal','sunflower_seeds','cactus_juice']){
+  for(const id of ['table','stove','copper_pot','food_journal','sunflower_seeds','cactus_juice']){
     assert.equal(json(data+'recipe/'+id).result.id,ns+':'+id);
   }
   for(const id of ['pineapple','sunflower_seeds']){
@@ -166,7 +184,8 @@ test('each bowl stays with its dish until the last bite',()=>{
     const remainder=json(data+'horizon/'+(['sunflower_seeds','pineapple'].includes(id)?'block/':'item/')+id).components['minecraft:use_remainder'];
     if(style==='bowl'||style==='plate'){
       assert.ok(row?.includes('count:1,'),id);
-      assert.equal(row.split('output:')[0].match(/"minecraft:bowl"/g)?.length,1,id);
+      // The bowl of a soup comes when somebody takes a serving from the pot.
+      assert.equal(row.split('output:')[0].match(/"minecraft:bowl"/g)?.length??0,id in dishes?0:1,id);
       assert.doesNotMatch(row.split('returns:')[1],/minecraft:bowl/,id);
       assert.deepEqual(remainder,{id:'minecraft:bowl'},id);
     }else{
@@ -252,15 +271,15 @@ test('the models of the resource pack rest on the tables and shelves of Furnitur
   assert.ok(flat);
 });
 
-test('filled flasks hold one stack and never duplicate dishes or bowls on a sip',()=>{
-  const bottles=readdirSync(data+'horizon/item').filter(s=>s.startsWith('flask_'));
-  assert.equal(bottles.length,6);
-  for(const name of bottles){
-    const id=name.slice(0,-5);
-    const item=json(data+'horizon/item/'+id);
-    assert.equal(item.max_stack_size,1);
-    assert.equal(item.components['minecraft:consumable'].animation,'drink');
-    assert.equal(item.components['minecraft:use_remainder'],undefined);
-    assert.equal(model(local(json(assets+'items/'+id).model.model)).textures.layer0,ns+':item/icon/expedition_flask');
-  }
+test('there is one flask, and it takes every drink of the kitchen',()=>{
+  const flasks=readdirSync(data+'horizon/item').filter(s=>s.includes('flask'));
+  assert.deepEqual(flasks,['expedition_flask.json']);
+  const flask=json(data+'horizon/item/expedition_flask');
+  assert.equal(flask.max_stack_size,1);
+  // An empty one is no drink. The mod gives it the components of what is inside.
+  assert.equal(flask.components,undefined);
+  const {values}=json(data+'tags/item/flask_drinks');
+  for(const id of Object.keys(dishes))assert.ok(values.includes(ns+':'+id),id);
+  for(const id of ['milk_bucket','honey_bottle'])assert.ok(values.includes('minecraft:'+id),id);
+  for(const id of ['pierogi','polar_sorbet'])assert.ok(!values.includes(ns+':'+id),id);
 });

@@ -38,6 +38,9 @@ __pycache__/
 # Wardrobe layers checked by Angler, Deepwild and Wardrobe's tests.
 /mods/*/mod/src/wardrobe.rs
 
+# The flask of Food & Festivities, for the mods that react to a sip.
+/mods/*/mod/src/sips.rs
+
 # Each mod with a companion embeds a copy of shared/companions.rs.
 /mods/*/mod/src/companions.rs
 

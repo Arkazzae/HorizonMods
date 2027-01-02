@@ -8,6 +8,7 @@ mod outdoors;
 mod plain;
 mod server;
 pub mod server_activity;
+mod sips;
 mod snow;
 mod storms;
 mod warm;

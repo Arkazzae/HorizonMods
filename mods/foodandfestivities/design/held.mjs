@@ -7,7 +7,7 @@ import {shapes} from './food/shapes.mjs';
 import {swatch} from './food/swatches.mjs';
 import {glassPane,vanillaModels} from './food/export-vanilla.mjs';
 import {polarAssets} from './polar-models.mjs';
-import {equipment,fillings,foods as polarFoods} from './polar.mjs';
+import {foods as polarFoods} from './polar.mjs';
 
 const ns='foodandfestivities',assets='assets/'+ns+'/';
 /** Mugs, bottles and flasks are small next to a plate. */
@@ -87,6 +87,6 @@ export function heldDishes({put,json}){
     stands[id]=show(id,JSON.parse(bytes),polarFoods.find(food=>food.id===id)??{id});
   }
   for(const {id} of polarFoods)use(id,stands[id]);
-  for(const id of [...Object.keys(equipment).filter(id=>id.endsWith('_flask')),...fillings.map(id=>'flask_'+id)])use(id,stands.expedition_flask,'expedition_flask');
+  use('expedition_flask',stands.expedition_flask);
   return standing;
 }

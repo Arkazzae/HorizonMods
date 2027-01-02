@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 repo=$PWD
 cp shared/mobs/{mob_models,nbt}.rs mods/deepwild/mod/src/
 cp shared/mobs/{mesh,pose,mod}.rs mods/deepwild/mod/src/models/
-cp shared/{achievements,block_timers,companions,mob_rates,server_activity,wardrobe}.rs mods/deepwild/mod/src/
+cp shared/{achievements,block_timers,companions,mob_rates,server_activity,sips,wardrobe}.rs mods/deepwild/mod/src/
 node shared/achievements/write.mjs deepwild
 case ${1:-pack} in
   pack|test) ;;

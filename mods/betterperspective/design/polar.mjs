@@ -1,12 +1,10 @@
 import {polarItems} from '../../foodandfestivities/design/food/polar.mjs';
 import {polarAssets} from '../../foodandfestivities/design/polar-models.mjs';
-import {foods,fillings} from '../../foodandfestivities/design/polar.mjs';
+import {foods} from '../../foodandfestivities/design/polar.mjs';
 import {pickup} from '../../foodandfestivities/design/meals.mjs';
 import {ease} from './motion.mjs';
 
-export const expedition=[...foods,...fillings.map(id=>({
-  id:'flask_'+id,style:'bottle',kind:'drink',seconds:1.6,
-}))];
+export const expedition=[...foods,{id:'expedition_flask',style:'bottle',kind:'drink',seconds:1.6}];
 
 // Slice the finished elements, preserving the atlas UVs on each cut.
 export function polarSampler(save,texture){

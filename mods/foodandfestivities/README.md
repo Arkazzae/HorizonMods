@@ -1,7 +1,7 @@
 # ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
-The native Horizon mod adds 44 foods and drinks, a kitchen table and a
-stove, a food journal, crops and a date palm.
+The native Horizon mod adds 44 foods and drinks, a kitchen table, a stove
+with a copper pot, a flask, a food journal, crops and a date palm.
 Install it on the host and each player's client. Open **Food & Festivities**
 in the creative inventory or craft the equipment in survival. Worlds made with the old
 `christmasfestivities` mod ID do not migrate. Keep them on their original build.
@@ -58,11 +58,12 @@ Baked fish always takes raw cod or salmon. With [Angler](../angler) the same slo
 ### Two meals with fish
 
 * Bake **Fish Platter** with a fish, a baked potato, a carrot and a bowl. Angler also supplies Christmas carp, rainbow trout and iced crucian.
-* Cook **Fish Chowder** with a fish, a carrot, a milk bucket and a bowl. Angler also supplies burbot, wolffish and silver herring.
+* Cook **Fish Chowder** with a fish, a carrot and a milk bucket. Angler also supplies burbot, wolffish and silver herring.
 
 Both recipes accept raw cod or salmon. Cooking returns the bucket.
 
-Recipes with a bowl use one per portion. You get the bowl back when you
+Recipes with a bowl use one per portion. Soups need it only when you take
+a serving [from the pot](#the-copper-pot). You get the bowl back when you
 finish eating. To reuse wooden plates from older saves, place a plate
 by itself in the crafting grid to make one bowl.
 
@@ -74,7 +75,7 @@ Angler fish in the chowder, pierogi and husky ration.
 
 | Dish | Station | Ingredients | Effect |
 | --- | --- | --- | --- |
-| Glacier Chowder | Stove, Cooking | Burbot, milk, carrot, spores, bowl | +35 warmth |
+| Glacier Chowder | Stove, Cooking | Burbot, milk, carrot, spores | +35 warmth |
 | Polar Pierogi | Table | 2 wheat, egg, ice pike, ice fern, bowl | 25% slower cooling for 5 min |
 | Echo Blossom Tea | Stove, Cooking | Stamen, honey bottle, water bottle | Echo Ice reaches 12 blocks for 2 min |
 | Frost Bun | Stove, Baking | 2 wheat, sugar, mimosa seeds, sweet berries | Regeneration I for 8 s |
@@ -85,12 +86,12 @@ Angler fish in the chowder, pierogi and husky ration.
 | Fern Rolls | Table | 2 fern shoots, raw cod or salmon, wheat, bowl | Quiet steps for 2 min |
 | Snatcher Juice | Stove, Cooking | Snatcher fruit, sugar, water bottle | Vine Snatchers ignore you for 2 min |
 | Stuffed Glowcap | Stove, Baking | 2 glowcaps, fern shoot, egg, bowl | Nearby mobs glow through walls for 10 s |
-| Forager's Soup | Stove, Cooking | Chanterelle, oyster mushroom, lion's mane, carrot, bowl | Mold spores do nothing to you for 3 min |
+| Forager's Soup | Stove, Cooking | Chanterelle, oyster mushroom, lion's mane, carrot | Mold spores do nothing to you for 3 min |
 | Black Pasta | Stove, Cooking | 2 inkcaps, 2 wheat, oyster mushroom, bowl | Ink in the face of whoever hits you, for 2 min |
 | Eggs with Chanterelles | Stove, Frying | 2 eggs, 2 chanterelles, bowl | Very filling |
 | Crispy Larvae | Stove, Frying | 2 raw larvae, wheat, bowl | You take on half as much scent for 2 min |
 | 4 Sour Jellies | Table | Acid bucket, 2 sugar | Acid doesn't hurt you for 30 s |
-| Burrower Broth | Stove, Cooking | Burrower claw, carrot, water bottle, bowl | Haste I for 60 s |
+| Burrower Broth | Stove, Cooking | Burrower claw, carrot, water bottle | Haste I for 60 s |
 | Brood Egg Omelette | Stove, Frying | Brood eggs, milk, bowl | The most filling dish of all |
 | 2 Geode Cookies | Stove, Baking | Wheat, honey bottle, sugar, a violet, a rose and a honey shard | Ores within 12 blocks shine through walls for 10 s |
 
@@ -100,17 +101,10 @@ mushrooms of its [Mushroom Halls](../deepwild#mushroom-halls), and the four
 after them come from its [Brood Warrens](../deepwild#brood-warrens). Geode
 Cookies need shards from its [Crystal Caves](../deepwild#crystal-caves).
 
-Craft an Expedition Flask with an iron ingot above two copper ingots
-and leather beside the upper copper ingot. Combine the empty flask and
-an ice fan plate at the kitchen table for insulation. Hold the flask in
-your main hand and four identical servings in the other, then use the
-stove. Soups return their bowls when poured. Drink four times to empty
-the flask. [Trailbound](../trailbound) accepts it in a cooking pack.
-
-[Weatherfront](../weatherfront) adds warmth for Glacier Chowder, cocoa
-(+25), borscht (+20), Fish Chowder (+30), fruit compote (+10) and Sulfur
-Tea (+40). All six go in the flask. Forager's Soup (+25) doesn't. After five minutes, or ten with
-insulation, each sip delivers half the warmth. Mint candy costs 5 warmth.
+[Weatherfront](../weatherfront) adds warmth for Glacier Chowder, Forager's
+Soup (+25), cocoa (+25), borscht (+20), Fish Chowder (+30), fruit compote (+10)
+and Sulfur Tea (+40). From [the flask](#the-flask) each sip warms as much. Once the
+flask has gone lukewarm, it is half of that. Mint candy costs 5 warmth.
 Plain pierogi slow cooling by 15% for three minutes. The most recent
 pierogi meal sets the bonus. Cooking warms the area for 30 seconds,
 or one minute after baking. Lit brick fireplaces and hearths also warm it.
@@ -130,13 +124,49 @@ returns any empty containers. Leave room for the result in your bag.
 - The kitchen table handles dumplings, spreads, sweets and other cold dishes.
 - The stove has a tab for each way of cooking. **Baking** makes loaves, rolls,
   buns, gingerbread and fish. **Frying** makes pancakes and eggs. **Cooking**
-  makes soups and hot drinks in the copper pot.
+  makes soups and hot drinks in the [copper pot](#the-copper-pot), and syrup and sweets.
 - The stove makes eight batches per coal or charcoal. The remaining heat
-  belongs to that block. The pot shows the last recipe cooked in it and
-  starts with red borscht.
+  belongs to that block.
 
-Ovens, griddles and pots from earlier versions turn into the new stove when
+Ovens and griddles from earlier versions turn into the new stove when
 their part of the world loads. They keep their heat.
+
+### The copper pot
+
+Craft a **Copper Pot** from five copper ingots, in the shape of a bucket with a
+full bottom row, and put it on top of the stove. Soups and hot drinks stay in it,
+one serving for each batch. It holds eight servings of one dish, as many as one
+piece of coal cooks. You see how much is left.
+
+- Use a bowl on the pot to fill it. With an empty hand you take a serving too.
+  The bowl for a soup then comes from your bag, and a drink has its own mug.
+- Sneak and use the pot with an empty hand to pick it up, or break it. It keeps
+  what is inside. Put it on a table, and everybody helps themselves as with a cake.
+- Use a [flask](#the-flask) on the pot to fill the flask.
+
+### The flask
+
+Craft an **Expedition Flask** with an iron ingot above two copper ingots and
+leather beside the upper copper ingot. You use it again and again. It has four
+pockets with four sips each, and every pocket takes another drink.
+
+| Pour in | How |
+| --- | --- |
+| Soup or a hot drink | Use the flask on a copper pot, on the stove or anywhere else |
+| Milk | Use it on a cow, a mooshroom or a goat |
+| Water | Use it on a water source or on the sink of [Furniture & Decor](../furnitureanddecor) |
+| Any other drink | Hold it in your other hand and use the flask. Milk buckets, water and honey bottles, juice, tea and stews from the game fit. You get the containers back. |
+
+Use the flask to drink. Sneak and use it to change the drink. The tooltip lists
+the pockets, and the bar shows how full the flask is. Each sip feeds you and works
+like the whole dish, also in the food journal. Hot drinks stay hot for one day of
+the game, which is 20 minutes. Fresh soup warms up what is left of the old one.
+
+[Weatherfront](../weatherfront) makes use of it. Hot soup warms you in the cold,
+and milk, water, juice or a soup that has cooled down help in the heat.
+[Trailbound](../trailbound) accepts the flask in a cooking pack.
+
+Datapacks can add drinks with the `foodandfestivities:flask_drinks` item tag.
 
 ### Cooking from the cupboards
 

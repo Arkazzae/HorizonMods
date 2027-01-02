@@ -5,6 +5,7 @@ use super::{
     generated::{JOBS, RECIPES},
     kitchen::*,
     larder,
+    pot::{self, Inside},
     workbench::*,
 };
 use mod_api::*;
@@ -54,12 +55,21 @@ fn text(host: &dyn ClientHost, id: &str) -> String {
     host.translate(&format!("container.{ID}.{id}"))
         .unwrap_or_else(|| id.to_string())
 }
-/// How many servings the coals of the open station still last.
-fn embers(host: &dyn ClientHost) -> Option<u8> {
+/// Where the open station stands.
+fn place(host: &dyn ClientHost) -> Option<(LevelRef, [i32; 3])> {
     let data = host.screen_extra_data()?;
     let pos = data.as_chunks::<4>().0.first_chunk::<3>()?;
-    let pos = pos.map(i32::from_le_bytes);
     let level = host.local_player()?.entity().level(host)?;
+    Some((level, pos.map(i32::from_le_bytes)))
+}
+/// The pot on the open station.
+fn pot(host: &dyn ClientHost) -> Option<Inside> {
+    let (level, pos) = place(host)?;
+    pot::look(host, level, pot::above(pos))
+}
+/// How many servings the coals of the open station still last.
+fn embers(host: &dyn ClientHost) -> Option<u8> {
+    let (level, pos) = place(host)?;
     let state = host.block_state_string(level.block_state(host, pos)?)?;
     Some(heat(&state))
 }
@@ -110,7 +120,7 @@ impl MenuPart for Panel {
         }
 
         let recipe = &RECIPES[pick];
-        let preview = plan(host, bag, around, recipe, embers);
+        let preview = plan(host, bag, around, recipe, embers, pot(host).as_ref());
         for (i, ids) in recipe.slots.iter().enumerate() {
             let got = preview.grid[i].as_ref();
             let shown = got.map(|got| got.stack.clone());
@@ -197,6 +207,9 @@ impl MenuPart for Panel {
         let recipe = &RECIPES[pick];
         if within(output(left), e.at) {
             e.lines.extend(name(recipe.output));
+            if let Some(inside) = pot(host).filter(|_| recipe.pot) {
+                e.lines.push(text(host, "pot").replacen("%s", &inside.left.to_string(), 1));
+            }
         }
         let around = larder::seen();
         let near = |ids: &[&str]| {

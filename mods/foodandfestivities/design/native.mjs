@@ -3,11 +3,11 @@ import {fileURLToPath} from 'node:url';
 import {dirname} from 'node:path';
 import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 import {signs} from '../../../shared/ui/signs.mjs';
-import {meals,foods as polarFoods,fillings,equipment,addPolarRecipes} from './polar.mjs';
+import {meals,foods as polarFoods,equipment,addPolarRecipes} from './polar.mjs';
 import {catalog} from './catalog.mjs';
 import {book,names,kitchenStations,heatedStations,jobs,add,loose} from './crafting.mjs';
 import {blocks,tiles,palmLayout} from './blocks.mjs';
-import {dishes,stove,table,tiles as stationTiles} from './stations.mjs';
+import {dishes,pot,room,stove,surface,table,tiles as stationTiles} from './stations.mjs';
 import {cropStages} from './crops.mjs';
 import {icons} from './icons.mjs';
 import {moved,stored} from './moved.mjs';
@@ -29,11 +29,11 @@ const registered=new Set();
 // A template's tags do not carry over, so each block names the tool that breaks it.
 const mineable={axe:[],pickaxe:[],hoe:[key('leaves')]};
 const foods=catalog.filter(i=>!i.vanilla);
-const gear=[...kitchenStations,'food_journal'];
+const gear=[...kitchenStations,'copper_pot','food_journal'];
 const crops=['pineapple','sunflower_seeds'];
 const full=id=>id.includes(':')?id:registered.has(id)?key(id):'minecraft:'+id;
 const label={
-  table:'Kitchen Table',stove:'Kitchen Stove',wooden_plate:'Wooden Plate',food_journal:'Food Journal',
+  table:'Kitchen Table',stove:'Kitchen Stove',copper_pot:'Copper Pot',wooden_plate:'Wooden Plate',food_journal:'Food Journal',
   mint:'Mint',giant_sunflower:'Giant Sunflower',barrel_cactus:'Barrel Cactus',palm_sapling:'Date Palm Sapling',
   trunk:'Date Palm Log',leaves:'Date Palm Leaves',cluster:'Date Cluster',sunflower_head:'Sunflower Head',
 };
@@ -49,7 +49,7 @@ function declare(id,definition,block=false,hidden=false){
   if(block)text('item.'+ns+'.'+id,en,pl);
   if(!hidden)tab.push(key(id));
   json(d+'horizon/'+type+'/'+id,definition);
-  const tool=block&&{spruce_planks:'axe',oak_log:'axe',stone:'pickaxe'}[definition.properties.sounds.slice(10)];
+  const tool=block&&{spruce_planks:'axe',oak_log:'axe',stone:'pickaxe',copper_block:'pickaxe'}[definition.properties.sounds.slice(10)];
   if(tool)mineable[tool].push(key(id));
 }
 
@@ -126,17 +126,34 @@ function station(id,{boxes,sounds,gui,looks,...more}){
 }
 blockModel('table',table);
 station('table',{boxes:[cube],sounds:'spruce_planks',looks:[[[],'table']],gui:{rotation:[30,45,0],scale:[.625,.625,.625]}});
-// The pot shows the last dish, and the coals glow for as long as the stove is warm.
-const stoves=new Map();
-for(const dish of Object.keys(dishes))for(const warm of ['cold','hot']){
-  const look=['stove',...dish==='borscht'?[]:[dishes[dish]],...warm==='hot'?['lit']:[]].join('_');
-  stoves.set(['dish='+dish,'warm='+warm],look);
-  blockModel(look,stove(dish,warm==='hot'));
-}
-for(const name of new Set(Object.values(dishes)))if(!stationTiles[name])write(a+'textures/block/'+name+'.png',readFileSync('../design/food/gear_'+name+'.png'));
-station('stove',{boxes:[cube,[.125,1,.125,.875,1.25,.875]],sounds:'stone',looks:[...stoves],gui:{rotation:[30,45,0],translation:[0,-1.5,0],scale:[.54,.54,.54]},
-  state_properties:{...fire,dish:{type:'enum',values:Object.keys(dishes)}},default_state:{heat:'h0',warm:'cold',dish:'borscht'},
+// The coals glow for as long as the stove is warm.
+for(const lit of [false,true])blockModel(lit?'stove_lit':'stove',stove(lit));
+station('stove',{boxes:[cube],sounds:'stone',looks:[[['warm=cold'],'stove'],[['warm=hot'],'stove_lit']],gui:{rotation:[30,45,0],scale:[.625,.625,.625]},
+  state_properties:fire,default_state:{heat:'h0',warm:'cold'},
   state_light:{properties:['warm'],values:{cold:0,hot:9},default:0}});
+
+// The pot keeps its dish and the servings left in its state, and its item keeps them as well.
+for(const name of new Set(Object.values(dishes)))if(!stationTiles[name])write(a+'textures/block/'+name+'.png',readFileSync('../design/food/gear_'+name+'.png'));
+const servings=Array.from({length:room+1},(_,n)=>'s'+n),filled={dish:{type:'enum',values:['empty',...Object.keys(dishes)]},servings:{type:'enum',values:servings}};
+const potLook=(dish,n)=>dish==='empty'||!n?'copper_pot':['copper_pot',dishes[dish].replace('pot_',''),2*surface(n)-2].join('_');
+const potVariants={};
+for(const dish of filled.dish.values)servings.forEach((s,n)=>{
+  const look=potLook(dish,n);
+  blockModel(look,pot(dish,look==='copper_pot'?0:n));
+  facing.forEach((dir,i)=>potVariants['dish='+dish+',facing='+dir+',servings='+s]={...model(look),...i?{y:i*90}:{}});
+});
+const potShape={default:[[.125,0,.125,.875,.25,.875]]};
+declare('copper_pot',{template:'minecraft:white_glazed_terracotta',components:{'minecraft:max_stack_size':1},properties:props('copper_block',.5),shapes:potShape,collision_shapes:potShape,
+  state_properties:filled,default_state:{dish:'empty',servings:'s0'}},true);
+json(a+'blockstates/copper_pot',{variants:potVariants});
+const potItem=look=>{
+  json(a+'models/item/'+look,{parent:key('block/'+look),display:{gui:{rotation:[30,45,0],translation:[0,4,0],scale:[.8,.8,.8]}}});
+  return simple('item/'+look);
+};
+json(a+'items/copper_pot',{model:{type:'minecraft:select',property:'minecraft:block_state',block_state_property:'dish',
+  cases:Object.keys(dishes).map(dish=>({when:dish,model:potItem(potLook(dish,room))})),fallback:potItem('copper_pot')}});
+json(d+'loot_table/blocks/copper_pot',{type:'minecraft:block',pools:[{rolls:1,condition:{type:'minecraft:survives_explosion'},
+  entries:[{type:'minecraft:item',name:key('copper_pot'),modifier:[{type:'minecraft:copy_state',block:key('copper_pot'),properties:['dish','servings']}]}]}]});
 for(const [name,picture] of signs('cupboard','star','flame_off'))write(a+'textures/gui/sprites/sign/'+name+'.png',picture);
 
 // Worlds from before know more stations, and the storage that is now in Furniture & Decor.
@@ -207,23 +224,26 @@ for(const food of polarFoods){
   display(food.id);
 }
 for(const id of Object.keys(equipment)){
-  const flask=id.endsWith('_flask');
-  declare(id,{template:'minecraft:feather',...(flask?{max_stack_size:1}:{})});
-  display(id,flask?'expedition_flask':id);
+  declare(id,{template:'minecraft:feather',...id==='expedition_flask'?{max_stack_size:1}:{}});
+  display(id);
 }
-for(const id of fillings){
-  const flask='flask_'+id;
-  const drink=edible({id,kind:'drink',seconds:1.6});
-  json(d+'horizon/item/'+flask,{template:'minecraft:feather',...drink,max_stack_size:1});
-  text('item.'+ns+'.'+flask,'Flask • '+nutrition[id][0],'Termos • '+(meals[id]?.[1]??names[id]));
-  display(flask,'expedition_flask');
-}
-text('message.'+ns+'.fill','Hold four matching portions in your off hand and use the flask on the pot.','Trzymaj cztery takie same porcje w drugiej ręce i użyj termosu na garnku.');
-text('message.'+ns+'.hot','Hot • %s/4','Gorące • %s/4');
-text('message.'+ns+'.cool','Lukewarm • %s/4','Letnie • %s/4');
+// What goes in the flask. Its own code adds water, which is a potion for the game.
+const drinks=[...foods,...polarFoods].filter(({kind})=>kind==='drink').map(({id})=>key(id));
+const fromGame=['milk_bucket','honey_bottle','mushroom_stew','beetroot_soup','rabbit_stew'].map(id=>'minecraft:'+id);
+json(d+'tags/item/flask_drinks',{replace:false,values:[...drinks,...fromGame]});
+for(const [id,en,pl] of [
+  ['sip','%s • %s/4','%s • %s/4'],['hot','%s • %s/4 • hot','%s • %s/4 • gorące'],['cool','%s • %s/4 • lukewarm','%s • %s/4 • letnie'],
+  ['poured','Poured in: %s','Nalano: %s'],['full','There is no room for this in the flask.','W termosie nie ma na to miejsca.'],
+  ['empty','The pot is empty.','Garnek jest pusty.'],['bowl','You need a bowl.','Potrzebujesz miski.'],
+  ['flask','Fill it at a pot, a cow or water, or with a drink in your other hand.','Napełnij go z garnka, od krowy, wodą albo napojem z drugiej ręki.'],
+  ['next','Sneak and use to change the drink','Skradaj się i użyj, żeby zmienić napój'],
+  ['pot','%s • servings: %s/'+room,'%s • porcje: %s/'+room],
+])text('message.'+ns+'.'+id,en,pl);
+for(const [id,en,pl] of [['milk_bucket','Milk','Mleko'],['water_bottle','Water','Woda'],['honey_bottle','Honey','Miód']])text('drink.'+ns+'.'+id,en,pl);
 text('itemGroup.'+ns+'.kitchen','Food & Festivities','Jedzenie i święta');
 json(d+'horizon/creative_tab/kitchen',{title:'itemGroup.'+ns+'.kitchen',icon:key('gingerbread_cookie'),items:tab});
-for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['need','Missing items','Brakuje rzeczy'],['cold','No fuel','Brak paliwa'],['full','Inventory full','Brak miejsca'],
+for(const [id,en,pl] of [['cook','Prepare','Przygotuj'],['need','Missing items','Brakuje rzeczy'],['cold','No fuel','Brak paliwa'],['full','Inventory full','Brak miejsca'],['no_pot','No pot on top','Postaw garnek'],['other','Another dish inside','Inne danie w garnku'],['brim','The pot is full','Garnek jest pełny'],
+  ['pot','In the pot: %s of '+room,'W garnku: %s z '+room],
   ['fuel','Fuel','Paliwo'],['heat','Heat for %s of 8 servings','Żaru starczy na %s z 8 porcji'],['near','In cupboards nearby: %s','W szafkach w pobliżu: %s'],
   ['baking','Baking','Pieczenie'],['frying','Frying','Smażenie'],['cooking','Cooking','Gotowanie'],['moved','Furniture & Decor now has this block. Everything inside is safe.','Ten blok jest teraz w modzie Meble i dekoracje. Zawartość jest bezpieczna.'],
   ['angler','%s more fish with Angler','Dodatkowe ryby z modem Angler: %s']])
@@ -292,7 +312,7 @@ const recipes=stationRecipes.map(r=>{
     }
     return list(choices);
   });
-  return 'Recipe{station:'+quote(r.station)+',job:'+(r.job??0)+',slots:['+slots+'],output:'+quote(full(r.id))+',count:'+r.count+',returns:'+list(r.returns)+'}';
+  return 'Recipe{station:'+quote(r.station)+',job:'+(r.job??0)+',slots:['+slots+'],output:'+quote(full(r.id))+',count:'+r.count+',returns:'+list(r.returns)+',pot:'+(r.id in dishes)+'}';
 });
 write('src/generated.rs','use super::Recipe;\n'+
   'pub const STATIONS: &[&str] = &'+quote(kitchenStations)+';\n'+
@@ -302,6 +322,10 @@ write('src/generated.rs','use super::Recipe;\n'+
   'pub const MOVED: &[(&str, &str)] = &['+[...Object.entries(moved).map(([id,into])=>[key(id),key(into)]),...stored.map(({id})=>[key(id),'furnitureanddecor:'+id])]
     .map(pair=>'('+pair.map(quote).join(', ')+')').join(', ')+'];\n'+
   'pub const RECIPES: &[Recipe] = &[\n'+recipes.join(',\n')+'\n];\n'+
+  '/// What stays in the pot, and whether it needs a bowl.\n'+
+  'pub const DISHES: &[(&str, bool)] = &['+Object.keys(dishes).map(id=>'('+quote(id)+', '+([...foods,...polarFoods].find(food=>food.id===id).style==='bowl')+')').join(', ')+'];\n'+
+  '/// What is hot when somebody pours it.\n'+
+  'pub const HOT: &[&str] = &'+quote([...Object.keys(dishes).filter(id=>id!=='snatcher_juice').map(key),...fromGame.slice(2)])+';\n'+
   'pub const PALM: &[(&str,i32,i32,i32)] = &['+palmLayout.map(([id,x,y,z])=>'('+quote(key(id))+','+[x,y,z].join(',')+')').join(',')+'];\n');
 for(const [tool,values] of Object.entries(mineable))json('data/minecraft/tags/block/mineable/'+tool,{replace:false,values});
 console.log(tab.length+' creative entries, '+(foods.length+polarFoods.length)+' foods, '+recipes.length+' station recipes');

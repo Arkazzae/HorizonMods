@@ -1,6 +1,6 @@
-<!-- intro 21a377f3 -->
-Natywny mod do Horizon z 44 potrawami i napojami, stołem i piecem kuchennym, dziennikiem smakosza,
-uprawami i palmą daktylową. Zainstaluj go na hoście i u każdego gracza. Otwórz zakładkę
+<!-- intro c384c92b -->
+Natywny mod do Horizon z 44 potrawami i napojami, stołem kuchennym, piecem
+z miedzianym garnkiem, termosem, dziennikiem smakosza, uprawami i palmą daktylową. Zainstaluj go na hoście i u każdego gracza. Otwórz zakładkę
 **Jedzenie i święta** w ekwipunku trybu kreatywnego albo wytwórz wyposażenie w trybie przetrwania.
 
 ![Garnek barszczu bulgocze na piecu obok stołu kuchennego, pod oknem o zmierzchu](../../docs/foodandfestivities.webp)
@@ -55,19 +55,20 @@ zostają w obu przypadkach.
 
 Pieczona ryba zawsze przyjmuje surowego dorsza lub łososia. Z modem [Angler](../angler) w to samo miejsce pasują też zębacz, srebrny śledź, sielawa, miętus, karp wigilijny, pstrąg tęczowy, lodowy szczupak, lipień polarny i lukrowany karaś. Przepis zużywa jedną rybę, najpierw te z samej gry. Najedź na składnik, żeby zobaczyć, co możesz dać.
 
-<!-- two-meals-with-fish cc84d928 -->
+<!-- two-meals-with-fish a10bee59 -->
 ### Dwa dania z ryb
 
 * **Ryba z warzywami**: upiecz rybę, pieczonego ziemniaka i marchewkę, dodaj miskę. Z modem Angler nadają się też karp wigilijny, pstrąg tęczowy i lukrowany karaś.
-* **Zupa rybna**: ugotuj rybę, marchewkę i wiadro mleka, dodaj miskę. Z modem Angler nadają się też miętus, zębacz i srebrny śledź.
+* **Zupa rybna**: ugotuj rybę, marchewkę i wiadro mleka. Z modem Angler nadają się też miętus, zębacz i srebrny śledź.
 
 Oba przepisy przyjmują surowego dorsza lub łososia. Po gotowaniu wiadro do ciebie wraca.
 
-Przepisy z miską zużywają jedną na porcję. Odzyskasz ją, gdy skończysz jeść.
+Przepisy z miską zużywają jedną na porcję. Do zup potrzebujesz jej dopiero wtedy,
+gdy nabierasz porcję [z garnka](#the-copper-pot). Odzyskasz ją, gdy skończysz jeść.
 Masz w starym świecie drewniane talerze? Połóż talerz sam w polu wytwarzania,
 a zrobisz z niego miskę.
 
-<!-- polar-kitchen 43133988 -->
+<!-- polar-kitchen 7e433425 -->
 ## Kuchnia polarna
 
 Stół i piec pokazują te przepisy, gdy są dostępne składniki z [Deepwild](../deepwild).
@@ -76,7 +77,7 @@ odpowiednią rybę z modu Angler.
 
 | Danie | Stacja | Składniki | Działanie |
 | --- | --- | --- | --- |
-| Zupa lodowcowa | Piec, gotowanie | Miętus, mleko, marchewka, zarodniki Kriokokonu, miska | +35 ciepła |
+| Zupa lodowcowa | Piec, gotowanie | Miętus, mleko, marchewka, zarodniki Kriokokonu | +35 ciepła |
 | Pierogi polarnika | Stół | 2 pszenice, jajko, lodowy szczupak, lodowa paproć, miska | Wychładzasz się o 25% wolniej przez 5 min |
 | Napar echokwiatu | Piec, gotowanie | Pręcik Echokwiatu, butelka miodu, butelka wody | Lód echa sięga na 12 bloków przez 2 min |
 | Szronowa drożdżówka | Piec, pieczenie | 2 pszenice, cukier, nasiona szronowej mimozy, słodkie jagody | Regeneracja I przez 8 s |
@@ -87,12 +88,12 @@ odpowiednią rybę z modu Angler.
 | Roladki z paproci | Stół | 2 pędy paproci, surowy dorsz lub łosoś, pszenica, miska | Ciche kroki przez 2 min |
 | Sok z Pnączaka | Piec, gotowanie | Owoc Pnączaka, cukier, butelka wody | Pnączaki nie zwracają na ciebie uwagi przez 2 min |
 | Nadziewany kapelusz | Piec, pieczenie | 2 świecące kapelusze, pęd paproci, jajko, miska | Przez 10 s widzisz przez ściany poświatę pobliskich mobów |
-| Zupa grzybiarza | Piec, gotowanie | Kurka, boczniak, soplówka, marchewka, miska | Zarodniki pleśni nie działają na ciebie przez 3 min |
+| Zupa grzybiarza | Piec, gotowanie | Kurka, boczniak, soplówka, marchewka | Zarodniki pleśni nie działają na ciebie przez 3 min |
 | Czarny makaron | Piec, gotowanie | 2 czernidłaki, 2 pszenice, boczniak, miska | Przez 2 min każdy, kto cię uderzy, dostaje atramentem w twarz |
 | Jajecznica z kurkami | Piec, smażenie | 2 jajka, 2 kurki, miska | Bardzo syci |
 | Chrupiące larwy | Piec, smażenie | 2 surowe larwy, pszenica, miska | Przez 2 min Trop narasta o połowę wolniej |
 | 4 kwaśne żelki | Stół | Wiadro kwasu, 2 cukry | Kwas cię nie rani przez 30 s |
-| Rosół z Ryjca | Piec, gotowanie | Szpon ryjca, marchewka, butelka wody, miska | Pośpiech I przez 60 s |
+| Rosół z Ryjca | Piec, gotowanie | Szpon ryjca, marchewka, butelka wody | Pośpiech I przez 60 s |
 | Omlet z jaja robala | Piec, smażenie | Jaja robali, mleko, miska | Syci najbardziej ze wszystkich dań |
 | 2 ciastka-geody | Piec, pieczenie | Pszenica, butelka miodu, cukier oraz odłamki fioletowego, różanego i miodowego kryształu | Przez 10 s złoża w promieniu 12 bloków prześwitują przez ściany |
 
@@ -102,26 +103,19 @@ robi się z grzybów z [Grzybowych Hal](../deepwild#mushroom-halls), a cztery na
 ze składników z [Wylęgarni](../deepwild#brood-warrens). Na ciastka-geody trzeba
 odłamków z [Kryształowych Jaskiń](../deepwild#crystal-caves).
 
-Termos wyprawowy wytworzysz tak: sztabka żelaza nad dwiema sztabkami miedzi, a obok
-górnej sztabki miedzi skóra. Połącz pusty termos z płytką lodowego wachlarza na stole
-kuchennym, żeby go ocieplić. Weź termos do głównej ręki, cztery takie same porcje
-do drugiej i użyj pieca. Po przelaniu zupy miski do ciebie wracają. Termos starcza na
-cztery łyki. W [Trailbound](../trailbound) zmieści się w Piecyku na plecy.
-
-Z modem [Weatherfront](../weatherfront) rozgrzewają zupa lodowcowa, kakao (+25),
-barszcz (+20), zupa rybna (+30), kompot z suszu (+10) i siarkowy napar (+40). Całą
-szóstkę wlejesz do termosu. Zupa grzybiarza (+25) się do niego nie nadaje. Po pięciu
-minutach, a w ocieplonym termosie po dziesięciu, każdy łyk daje już tylko połowę
-ciepła. Landrynka miętowa odbiera 5 ciepła. Zwykłe pierogi spowalniają wychładzanie
-o 15% na trzy minuty. Liczą się te pierogi, które zjesz jako ostatnie. Gotowanie
-ogrzewa okolicę przez 30 sekund, a pieczenie przez minutę. Ogrzewa ją też rozpalony
-ceglany kominek, z kominem albo bez.
+Z modem [Weatherfront](../weatherfront) rozgrzewają zupa lodowcowa, zupa grzybiarza
+(+25), kakao (+25), barszcz (+20), zupa rybna (+30), kompot z suszu (+10) i siarkowy
+napar (+40). Łyk [z termosu](#the-flask) grzeje tak samo jak cała porcja, a gdy termos
+przestygnie, o połowę słabiej. Landrynka miętowa odbiera 5 ciepła. Zwykłe pierogi
+spowalniają wychładzanie o 15% na trzy minuty. Liczą się te pierogi, które zjesz jako
+ostatnie. Gotowanie ogrzewa okolicę przez 30 sekund, a pieczenie przez minutę. Ogrzewa
+ją też rozpalony ceglany kominek, z kominem albo bez.
 
 Dla modu [Snowbound](../snowbound) połącz na stole kuchennym rybę, pszenicę i nasiona
 szronowej mimozy. Dostaniesz cztery porcje karmy wyprawowej dla husky. Każda leczy
 rannemu zwierzakowi pięć serc.
 
-<!-- cooking-in-the-game 99bb9c0e -->
+<!-- cooking-in-the-game a0f641bb -->
 ## Gotowanie w grze
 
 Kliknij stół lub piec, żeby otworzyć przepisy, i wybierz danie na górze. Siatka pokazuje,
@@ -132,13 +126,51 @@ i oddaje puste naczynia. Zostaw w ekwipunku miejsce na gotowe danie.
 - Na stole kuchennym powstają pierogi, smarowidła, słodycze i inne dania na zimno.
 - Piec ma osobną zakładkę na każdy sposób gotowania. **Pieczenie** to chleby, makowce,
   bułki, pierniki i ryby. **Smażenie** to naleśniki i jajka. **Gotowanie** to zupy
-  i gorące napoje w miedzianym garnku.
+  i gorące napoje w [miedzianym garnku](#the-copper-pot), a do tego syrop i słodycze.
 - Jeden węgiel, zwykły lub drzewny, wystarcza piecowi na osiem partii. Reszta żaru
-  zostaje w tym bloku. W garnku widać ostatnie ugotowane danie, a na początku
-  czerwony barszcz.
+  zostaje w tym bloku.
 
-Piekarniki, płyty i garnki z wcześniejszych wersji zamienią się w nowy piec, gdy wczyta
+Piekarniki i płyty z wcześniejszych wersji zamienią się w nowy piec, gdy wczyta
 się ich część świata. Zachowają żar.
+
+<!-- the-copper-pot cbd585c1 -->
+### Miedziany garnek
+
+Zrób **Miedziany garnek** z pięciu sztabek miedzi, ułożonych jak wiadro z pełnym dolnym
+rzędem, i postaw go na piecu. Zupy i gorące napoje zostają w garnku, z każdej partii
+jedna porcja. Mieści się w nim osiem porcji jednego dania, czyli tyle, ile ugotujesz na
+jednym węglu. Widać, ile jeszcze zostało.
+
+- Kliknij garnek miską, żeby nabrać porcję. Pustą ręką też ją nabierzesz. Miska na zupę
+  pójdzie wtedy z ekwipunku, a napoje mają własny kubek.
+- Skradaj się i kliknij garnek pustą ręką, żeby go podnieść, albo go zniszcz. Zawartość
+  zostaje w środku. Postaw go na stole, a każdy się poczęstuje jak ciastem.
+- Kliknij garnek [termosem](#the-flask), żeby napełnić termos.
+
+<!-- the-flask cc444d2c -->
+### Termos
+
+**Termos wyprawowy** wytworzysz tak: sztabka żelaza nad dwiema sztabkami miedzi, a obok
+górnej sztabki miedzi skóra. Jest wielokrotnego użytku. Ma cztery przegródki po cztery
+łyki, a w każdej może być inny napój.
+
+| Co nalać | Jak |
+| --- | --- |
+| Zupę lub gorący napój | Kliknij termosem miedziany garnek, na piecu albo gdziekolwiek indziej |
+| Mleko | Kliknij krowę, mooshrooma albo kozę |
+| Wodę | Kliknij źródło wody albo zlew z [Furniture & Decor](../furnitureanddecor) |
+| Każdy inny napój | Trzymaj go w drugiej ręce i użyj termosu. Nadają się wiadro mleka, butelki wody i miodu, sok, napar oraz gulasze i zupy z samej gry. Naczynia do ciebie wracają. |
+
+Użyj termosu, żeby się napić. Skradaj się i użyj go, żeby zmienić napój. Opis termosu
+wymienia przegródki, a pasek pokazuje, ile jest w środku. Każdy łyk syci i działa jak
+całe danie, także w dzienniku smakosza. Gorące napoje trzymają ciepło przez dobę w grze,
+czyli 20 minut. Świeża zupa podgrzewa resztę starej.
+
+Przydaje się to z modem [Weatherfront](../weatherfront). Gorąca zupa rozgrzewa na mrozie,
+a mleko, woda, sok albo wystygła zupa pomagają w upale. W [Trailbound](../trailbound)
+termos zmieści się w Piecyku na plecy.
+
+Datapack doda kolejne napoje tagiem przedmiotów `foodandfestivities:flask_drinks`.
 
 <!-- cooking-from-the-cupboards a557039d -->
 ### Gotowanie prosto z szafek

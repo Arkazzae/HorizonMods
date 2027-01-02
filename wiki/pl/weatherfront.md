@@ -39,7 +39,7 @@ i w trybie widza. Zagrożenia z podstawowej gry, takie jak sypki śnieg, działa
 jak zwykle. Poza Overworldem wychłodzenie się zatrzymuje. Po ponownym wejściu do
 gry zostaje takie samo, a po śmierci się zeruje.
 
-<!-- keeping-cool 30078e4b -->
+<!-- keeping-cool 489e1925 -->
 ## Jak się nie przegrzać
 
 Na pustyni, w badlandach, na sawannie, w dżungli, w namorzynach i na ciepłych
@@ -56,7 +56,8 @@ nie daje. Ciepłe ubrania z modu [Wardrobe](../wardrobe) pogarszają sprawę.
 
 Ochłodzi cię mleko, butelka wody i plasterek arbuza. Z modem
 [Food & Festivities](../foodandfestivities) pomogą też sok z Pnączaka, kompot
-z suszu, landrynka miętowa, lodowe naleśniki i termos, który już wystygł.
+z suszu, landrynka miętowa, lodowe naleśniki i zupa, która wystygła
+w [termosie](../foodandfestivities#the-flask). Mleko i woda z termosu też chłodzą.
 
 <!-- weather-of-warm-lands 9d992c5b -->
 ## Pogoda ciepłych krain

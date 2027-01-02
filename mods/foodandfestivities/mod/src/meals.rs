@@ -305,7 +305,7 @@ impl Server {
         };
         let uuid = p.uuid();
         let snapshot = self.before.lock().unwrap().remove(&uuid);
-        let id = stack.item().id(h).to_string();
+        let id = crate::kitchen::drunk_as(h, stack);
         let Some(meal) = food(h, stack, &id) else {
             return;
         };
