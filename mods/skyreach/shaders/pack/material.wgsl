@@ -499,11 +499,19 @@ fn material(raw: MaterialInput) -> Surface {
     if raw.material == M_VEIN { lit.light.x = min(lit.light.x, 0.12); }
     // A value costs the shader compiler less than a variable that every line below reads again.
     let input = lit;
-    if input.material >= M_BROOD && input.material <= M_CHITIN { of_the_nest = 1.0; }
-    if input.material == M_ACID { return Surface(acid(input)); }
+    // The checker counts every read of a field against the limit of a stage, so the fields used most are read once.
+    let kind = input.material;
+    let position = input.position;
+    let place = world(position);
+    let skylight = input.light.y;
+    let lamplight = input.light.x;
+    let emission = input.emission;
+    let see_through = input.translucent;
+    if kind >= M_BROOD && kind <= M_CHITIN { of_the_nest = 1.0; }
+    if kind == M_ACID { return Surface(acid(input)); }
     if input.fluid == 1u { return Surface(water(input)); }
-    if input.material == M_FILM { return Surface(water_film(input)); }
-    if input.material >= M_BEAM && input.material <= M_SHAFT_FLASH { return Surface(light_shaft(input)); }
+    if kind == M_FILM { return Surface(water_film(input)); }
+    if kind >= M_BEAM && kind <= M_SHAFT_FLASH { return Surface(light_shaft(input)); }
 
     // Keep biome dye separate from corner shade. Dividing by the
     // strongest dyed channel made every sunlit leaf equally bright.
@@ -512,30 +520,30 @@ fn material(raw: MaterialInput) -> Surface {
     // Full sections and the first surface tiles share corner AO. Hand
     // it over to the depth-based shade where column summaries begin.
     let terrain = id == M_SNOW || id == M_LEAVES || sand || (input.tags & 48u) != 0u;
-    let open = smoothstep(0.35, 0.9, input.light.y);
-    let transition = select(0.0, detail_blend(input.position) * open, terrain && nooks);
+    let open = smoothstep(0.35, 0.9, skylight);
+    let transition = select(0.0, detail_blend(position) * open, terrain && nooks);
     let occlusion = select(mix(input.ao, 1.0, transition), 1.0, bank);
     var albedo = texel.rgb * tint;
     if id == M_LEAVES || id == M_PLANT || (id == 0u && tint.g > max(tint.r, tint.b)) {
         // Foliage kept its strongest greens at midnight. Let the dye lose
         // colour in moonlight, but retain it where a lamp illuminates it.
         let day = climate[C_SUN_COLOR].w;
-        let moonlit = (1.0 - day) * climate[C_TOP].w * fade_out(0.10, 0.70, input.light.x);
-        albedo = daylight_foliage(albedo, input.light.y * (day + 2.85 * moonlit) + 1.05 * climate[C_JUNGLE].z);
+        let moonlit = (1.0 - day) * climate[C_TOP].w * fade_out(0.10, 0.70, lamplight);
+        albedo = daylight_foliage(albedo, skylight * (day + 2.85 * moonlit) + 1.05 * climate[C_JUNGLE].z);
     }
 
-    let distance = length(input.position);
+    let distance = length(position);
     albedo = landscape(input, id, distance, albedo);
-    let view = -input.position / max(distance, 1e-3);
+    let view = -position / max(distance, 1e-3);
     var alpha = texel.a;
     // Camera exposure changes as the player walks indoors. Snow belongs to the surface.
-    let ice_sky = smoothstep(0.56, 0.95, input.light.y);
+    let ice_sky = smoothstep(0.56, 0.95, skylight);
     let sheet = id == M_ICE && normal.y > 0.5;
     var ice = Ice(albedo, alpha, 0.0, ORIGIN);
     if sheet {
         ice = ice_sheet(input, view, normal, ice_sky);
         albedo = ice.color;
-        alpha = select(1.0, mix(0.84, 1.0, ice.alpha), input.translucent);
+        alpha = select(1.0, mix(0.84, 1.0, ice.alpha), see_through);
     }
 
     // Snowy grass shares its sprite with dirt. On ice, follow the drift mask down to the cracks.
@@ -556,15 +564,14 @@ fn material(raw: MaterialInput) -> Surface {
         albedo *= grains.w;
     }
     if id == M_SNOW && (normal.y > 0.99 || bank) {
-        let drift = drifted(input.position);
+        let drift = drifted(position);
         leaning = drift.xyz;
         ridge = drift.w;
         if bank {
             leaning = normalize(normal + drift.xyz - UP);
-            if input.translucent {
-                let p = world(input.position);
-                let fringe = snow_noise(p.xz * 0.64).g;
-                let depth = fract(p.y + snow_drop(input.shaded_tint.g) + 0.001);
+            if see_through {
+                let fringe = snow_noise(place.xz * 0.64).g;
+                let depth = fract(place.y + snow_drop(input.shaded_tint.g) + 0.001);
                 alpha = smoothstep(0.0, 0.05 + 0.09 * fringe, depth);
             }
         }
@@ -578,9 +585,9 @@ fn material(raw: MaterialInput) -> Surface {
         leaning = normalize(leaning + powder.tilt);
         albedo *= powder.tint;
     }
-    let block_face = (id == 0u || (sand && !bank)) && !input.translucent
+    let block_face = (id == 0u || (sand && !bank)) && !see_through
         && any(abs(normal) > vec3<f32>(0.999));
-    let light = lit_relief(input.position, normal, leaning, levels, occlusion, soft, input.screen, 0.0, block_face);
+    let light = lit_relief(position, normal, leaning, levels, occlusion, soft, input.screen, 0.0, block_face);
     var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
     if (input.tags & 64u) != 0u {
         // Sand and sandstone are as pale as snow in their textures. In full sunlight all their grains would end up at the
@@ -601,24 +608,24 @@ fn material(raw: MaterialInput) -> Surface {
         }
         // The underside already accounts for transmitted light. Blending
         // the other face over it would draw a second moving sky.
-        alpha = select(1.0, 0.92, input.translucent && !under_ice);
+        alpha = select(1.0, 0.92, see_through && !under_ice);
         // Most of the low sun goes into the ice and comes out blue somewhere else, so no side of a floe is a white stripe.
         total = max(total - light.direct * FLOE_TAKES, light.total * 0.1);
     }
 
     var core = 0.0;
     var wave = BLACK;
-    if input.material == M_ICICLE || input.material == M_ICE_CRYSTAL {
-        albedo = ice_point(input.material, input.position, normal, input.tangent,
+    if kind == M_ICICLE || kind == M_ICE_CRYSTAL {
+        albedo = ice_point(kind, position, normal, input.tangent,
                            luma(input.albedo.rgb), floe_side(input, ice_sky));
     }
-    if input.material == M_ECHO_ICE {
+    if kind == M_ECHO_ICE {
         let echo = echo_ice(input, albedo, view, ice.snow, distance);
         albedo = echo.color;
         wave = echo.glow;
     }
-    if input.material == M_ICE_LAMP ||
-       (input.material == M_CALCITE && distance < 28.0 && levels.y < 0.5) {
+    if kind == M_ICE_LAMP ||
+       (kind == M_CALCITE && distance < 28.0 && levels.y < 0.5) {
         let mineral = mineral_ice(input, albedo, ice.snow, distance);
         albedo = mineral.rgb;
         core = mineral.a;
@@ -628,72 +635,71 @@ fn material(raw: MaterialInput) -> Surface {
         // Backlit leaves transmit a little warm daylight.
         let against = saturate(dot(-view, shining_from));
         total += sun_color * light.reach * LEAF_THROUGH * (0.12 + 0.75 * against * against * against);
-        total += (light.clouds.sky * input.light.y + ambient) * 0.36 * occlusion;
+        total += (light.clouds.sky * skylight + ambient) * 0.36 * occlusion;
     }
     if id == M_SNOW {
         // Light spreads inside snow, so its shadows are never black, only blue.
-        total += light.clouds.sky * SNOW_WITHIN * input.light.y;
+        total += light.clouds.sky * SNOW_WITHIN * skylight;
     }
     if medium == 1u && normal.y > -0.5 && climate[C_WAVES].z > 0.0 {
-        let depth = 15.0 * (1.0 - input.light.y) + 1.0;
-        let pattern = caustics(world(input.position), depth, shining_from, Sea(climate[C_WAVES].z * wave_height, climate[C_WAVES].y, 0.0));
+        let depth = 15.0 * (1.0 - skylight) + 1.0;
+        let pattern = caustics(place, depth, shining_from, Sea(climate[C_WAVES].z * wave_height, climate[C_WAVES].y, 0.0));
         let contrast = (pattern - 1.0) / (1.0 + 0.55 * abs(pattern - 1.0));
-        let rays = light.direct + light.clouds.sky * input.light.y * 0.45 * light.clouds.sun;
+        let rays = light.direct + light.clouds.sky * skylight * 0.45 * light.clouds.sun;
         total += rays * contrast * saturate(normal.y * 0.6 + 0.4);
         // Red light is absorbed on the way down, before it hits the lake bed.
         let tint = exp(-climate[C_WATER_LOSS].rgb * min(depth, 12.0) * 0.52);
         let diffuse = max(total - light.lamps - input.colored_light * 1.2, BLACK);
-        total -= (1.0 - tint) * diffuse * smoothstep(0.0, 0.65, input.light.y);
+        total -= (1.0 - tint) * diffuse * smoothstep(0.0, 0.65, skylight);
         total = max(total, BLACK);
     }
     var beat = 0.0;
-    if input.material >= M_BROOD && input.material <= M_BROOD_BIT && distance < 90.0 { beat = heartbeat(world(input.position)); }
+    if kind >= M_BROOD && kind <= M_BROOD_BIT && distance < 90.0 { beat = heartbeat(place); }
     var wet = 0.0;
     var slanted = normal;
-    if water_quality > 0u && climate[C_DAMP].y + climate[C_DAMP].z > 0.01 && id == 0u && !input.translucent && input.emission <= 0.0 && medium == 0u {
-        let at = world(input.position);
-        wet = wetness(input.position, levels.y, normal.y, distance);
-        total += (total * 1.1 + ambient * 0.5) * climate[C_WATER_TINT].rgb * shimmer(at, normal, distance);
+    if water_quality > 0u && climate[C_DAMP].y + climate[C_DAMP].z > 0.01 && id == 0u && !see_through && emission <= 0.0 && medium == 0u {
+        wet = wetness(position, levels.y, normal.y, distance);
+        total += (total * 1.1 + ambient * 0.5) * climate[C_WATER_TINT].rgb * shimmer(place, normal, distance);
         // Water fills the pores: less light comes back, and its colour is deeper.
         albedo = mix(albedo, pow(albedo, vec3<f32>(1.30)) * 0.80, wet);
     }
-    if input.material == M_BROOD || input.material == M_BROOD_SINEW || input.material == M_BROOD_VEIN {
+    if kind == M_BROOD || kind == M_BROOD_SINEW || kind == M_BROOD_VEIN {
         // Living flesh is always wet, and what the beat lifts catches more light.
         wet = max(wet, 0.42);
         total *= 1.0 + beat * (0.22 + 0.48 * smoothstep(0.04, 0.16, luma(texel.rgb)));
     }
     if water_quality > 0u && medium == 0u && input.fluid == 0u && climate[C_FULGURITE].w > 0.5 {
-        total += pool_light(input.position, normal, input.light.x, input.screen) * occlusion;
+        total += pool_light(position, normal, lamplight, input.screen) * occlusion;
     }
-    if input.material == M_ICE_CRYSTAL { total = crystal_light(total); }
+    if kind == M_ICE_CRYSTAL { total = crystal_light(total); }
     // The lamps are the crystals themselves. Most of that light passes through them instead of lighting their faces.
-    if gem(input.material) || input.material == M_DROP { total *= 0.55; }
+    if gem(kind) || kind == M_DROP { total *= 0.55; }
     var color = albedo * total;
     if wet > 0.01 {
         // Every texel of a rock leans its own way. Water that stands in a hollow is nearly flat.
-        let grain = hash33(floor((world(input.position) - normal * 0.01) * 16.0)) - 0.5;
+        let grain = hash33(floor((place - normal * 0.01) * 16.0)) - 0.5;
         let still = smoothstep(0.7, 1.0, wet) * step(0.9, normal.y);
         var rings = BLACK;
-        if still > 0.0 { rings = rain_ripples(input.position, levels.y, distance) * still; }
+        if still > 0.0 { rings = rain_ripples(position, levels.y, distance) * still; }
         let polished = normalize(normal + grain * mix(0.34, 0.05, still) * smoothstep(40.0, 6.0, distance)
             - vec3<f32>(rings.x, 0.0, rings.y));
         color += rings.z * light.clouds.sky * 0.5;
         slanted = polished;
         let facing = saturate(dot(view, polished));
         let share = fresnel(facing, 0.04) * wet;
-        let air = mirrored_air(reflect(-view, polished), input.light, lamp_light(input.position, input.light.x));
+        let air = mirrored_air(reflect(-view, polished), input.light, lamp_light(position, lamplight));
         // Seen from above a wet rock mirrors next to nothing, and the lamps it does mirror are in `lamp_glare`.
         color = mix(color, with_things(input, polished, view, 0.10 * (1.0 - wet), share, smoothstep(0.045, 0.10, share), air), share * select(0.8, 1.0, rays_mirror()));
-        color += lamp_glare(input.position, polished, view, input.light.x, mix(0.30, 0.13, still)) * wet;
+        color += lamp_glare(position, polished, view, lamplight, mix(0.30, 0.13, still)) * wet;
     }
 
     if cover > 0.0 && snow_sparkle {
         let crystal_face = select(normal, UP, bank);
-        let bright = (sun_color * smoothstep(0.3, 0.9, input.light.y) * 0.10 * light.clouds.sun + light.direct * 0.8) * cover;
-        color += cover * glints(input.position, crystal_face, shining_from) * (bright * 2.4 + light.clouds.sky * input.light.y * 0.7);
+        let bright = (sun_color * smoothstep(0.3, 0.9, skylight) * 0.10 * light.clouds.sun + light.direct * 0.8) * cover;
+        color += cover * glints(position, crystal_face, shining_from) * (bright * 2.4 + light.clouds.sky * skylight * 0.7);
         if levels.x > 0.3 {
             // Lamps close by make the snow glitter too, from above.
-            color += glints(input.position, crystal_face, normalize(LAMP_ABOVE)) * lamp_light(input.position, levels.x) * 0.5 * cover;
+            color += glints(position, crystal_face, normalize(LAMP_ABOVE)) * lamp_light(position, levels.x) * 0.5 * cover;
         }
     }
 
@@ -702,7 +708,7 @@ fn material(raw: MaterialInput) -> Surface {
         let polished = normalize(normal - lean);
         let facing = saturate(dot(view, polished));
         let share = fresnel(facing, 0.05) * select(0.75, 0.5, id == M_CRYSTAL) * (1.0 - ice.snow);
-        let near = lamp_light(input.position, input.light.x);
+        let near = lamp_light(position, lamplight);
         let away = reflect(-view, polished);
         var reflected: vec3<f32>;
         if sheet && ice_sky > 0.01 {
@@ -710,11 +716,11 @@ fn material(raw: MaterialInput) -> Surface {
             reflected = mirrored_rough(away, 0.055, facing, moving_noise(input.screen * frame.resolution), input.light, near)
                 + sun_color * light.reach * min(glitter(polished, view, shining_from, 0.0056), 24.0) / max(share, 0.02) * climate[C_GLOW].w * (1.0 - ice.snow) * ice_sky;
         } else {
-            reflected = mirrored(input.position, away, input.light, near);
+            reflected = mirrored(position, away, input.light, near);
         }
         var known = Seen(BLACK, 0.0);
-        if water_quality > 1u && input.translucent && normal.y > 0.5 && share > 0.01 {
-            known = on_screen(input.position, away, moving_noise(input.screen * frame.resolution));
+        if water_quality > 1u && see_through && normal.y > 0.5 && share > 0.01 {
+            known = on_screen(position, away, moving_noise(input.screen * frame.resolution));
         }
         if known.share < 0.98 { reflected = with_things(input, polished, view, select(0.03, 0.08, sheet), share, smoothstep(0.015, 0.03, share), reflected); }
         reflected = mix(reflected, known.color, known.share);
@@ -722,7 +728,7 @@ fn material(raw: MaterialInput) -> Surface {
         if id == M_ICE && !sheet {
             // Pale cracks a little below the surface: they move against the face as you walk past.
             let inward = refract(-view, normal, 0.76);
-            let p = world(input.position) + inward * (0.35 / max(-dot(inward, normal), 0.2));
+            let p = place + inward * (0.35 / max(-dot(inward, normal), 0.2));
             let plane = select(select(p.xy, p.zy, abs(normal.x) > 0.5), p.xz, abs(normal.y) > 0.5);
             let crack = textureSampleLevel(noise, noise_sampler, floor(plane * 16.0) / 16.0 / 11.0, 0.0).b;
             color += total * FLOE_CRACK * smoothstep(0.86, 1.0, crack) * 0.5;
@@ -732,54 +738,52 @@ fn material(raw: MaterialInput) -> Surface {
 
     // ---- Things that shine by themselves ----
     var glow = BLACK;
+    let edge = pow(1.0 - saturate(dot(view, normal)), 2.0);
     let strength = 6.0 * climate[C_LOW_SHAPE].z;
-    if input.material == M_ICE_LAMP {
+    if kind == M_ICE_LAMP {
         let facets = smoothstep(0.40, 1.0, luma(input.albedo.rgb));
         let vein = mix(core, max(core, facets), climate[C_SURFACE].z);
-        glow = albedo * vein * strength * input.emission * 0.42;
-    } else if input.material == M_ICE_CRYSTAL {
-        glow = crystal_glint(albedo, input.emission);
-    } else if gem(input.material) {
+        glow = albedo * vein * strength * emission * 0.42;
+    } else if kind == M_ICE_CRYSTAL {
+        glow = crystal_glint(albedo, emission);
+    } else if gem(kind) {
         // Whole walls and crowns are made of these crystals. A weak light of their own keeps the facets and what is behind.
-        let edge = pow(1.0 - saturate(dot(view, normal)), 2.0);
-        glow = albedo * (0.35 + 0.65 * glow_mask(input, 0.45)) * (0.7 + 0.6 * edge) * strength * input.emission * 0.10;
+        glow = albedo * (0.35 + 0.65 * glow_mask(input, 0.45)) * (0.7 + 0.6 * edge) * strength * emission * 0.10;
     } else if id == M_CRYSTAL {
         let mask = 0.22 + 0.78 * glow_mask(input, 0.35);
         // Deep facets look darker and richer than edges.
-        let rim = pow(1.0 - saturate(dot(view, normal)), 2.0);
-        var own = albedo * (0.75 + 0.9 * rim);
+        var own = albedo * (0.75 + 0.9 * edge);
         // Thousands of drops hang in the Crystal Caves, so each of them shines less than amethyst.
-        glow = own * mask * strength * input.emission * select(0.50, 0.13, input.material == M_DROP);
+        glow = own * mask * strength * emission * select(0.50, 0.13, kind == M_DROP);
     } else if id == M_GLOW_PLANT {
         var pulse = 1.0;
-        if input.material != M_GLOW_STILL && !reduced_flashing {
-            pulse = 0.85 + 0.15 * sin(frame.time * 0.9 + dot(floor(world(input.position)), PULSE_STEPS));
+        if kind != M_GLOW_STILL && !reduced_flashing {
+            pulse = 0.85 + 0.15 * sin(frame.time * 0.9 + dot(floor(place), PULSE_STEPS));
         }
-        glow = albedo * glow_mask(input, 0.34) * strength * input.emission * 0.50 * pulse;
+        glow = albedo * glow_mask(input, 0.34) * strength * emission * 0.50 * pulse;
     } else if id == M_MOLTEN || input.fluid == 2u {
         // The molten sprite group also contains fire, campfires and solid magma.
         if experimental_lava && input.fluid == 2u {
-            let pos = world(input.position);
-            let sky = input.light.y * climate[C_TOP].w;
-            let turn = liquid_turn(pos, input.normal, distance, true);
+            let sky = skylight * climate[C_TOP].w;
+            let turn = liquid_turn(place, input.normal, distance, true);
             if turn.cut { discard; }
             let radial = vec3<f32>(turn.radial.x, 0.0, turn.radial.y);
             let rounded = normalize(mix(normal, radial, turn.roundness));
             let wall = abs(normal.y) < 0.35;
             var contact = LavaContact();
             if distance < 29.0 && normal.y > -0.35 {
-                contact = lava_contact(pos, normal);
+                contact = lava_contact(place, normal);
             }
             var grade = rounded;
             if !wall {
-                let slope = fluid_slope(pos, input.fluid, distance);
+                let slope = fluid_slope(place, input.fluid, distance);
                 grade = normalize(vec3<f32>(slope.x, 1.0, slope.y)) * sign(normal.y);
             }
-            let drop = cascade(pos, input.normal, input.fluid, distance, view);
+            let drop = cascade(place, input.normal, input.fluid, distance, view);
             let steps = drop.x;
             let over = vec3<f32>(drop.yz, 0.0);
             let front = SOUTH;
-            let lava = lava_skin(select(pos, over, steps == 1.0), select(grade, front, steps == 1.0),
+            let lava = lava_skin(select(place, over, steps == 1.0), select(grade, front, steps == 1.0),
                 view, distance, sky, wall || steps == 1.0);
             slanted = lava.normal;
             albedo = lava.color;
@@ -793,40 +797,40 @@ fn material(raw: MaterialInput) -> Surface {
                 albedo = mix(albedo, strand.color, turn.share * (1.0 - steps));
             }
             if contact.shape >= 16u && steps < 1.0 {
-                let pool = lava_pool(pos, contact, view, distance, sky, Lava(albedo, slanted));
+                let pool = lava_pool(place, contact, view, distance, sky, Lava(albedo, slanted));
                 slanted = pool.normal;
                 albedo = mix(pool.color, albedo, steps);
             }
         }
         color = BLACK;
         glow = albedo * strength * 1.1;
-    } else if input.material == M_BROOD_VEIN || input.material == M_BROOD_BIT || input.material == M_GLAND {
+    } else if kind == M_BROOD_VEIN || kind == M_BROOD_BIT || kind == M_GLAND {
         // Only the acid in it shines, brighter as the beat goes by.
-        glow = albedo * acid_in(albedo) * strength * input.emission * (0.55 + 3.0 * beat);
+        glow = albedo * acid_in(albedo) * strength * emission * (0.55 + 3.0 * beat);
     } else if id == M_ICE {
         // The ice around the light of a lamp only lets a little of it through.
-        glow = albedo * strength * input.emission * 0.05 + wave * strength * 0.10;
-    } else if input.material == M_GILLS {
+        glow = albedo * strength * emission * 0.05 + wave * strength * 0.10;
+    } else if kind == M_GILLS {
         // Only a few blocks below a giant glowcap are lamps, but all of its gills shine alike.
         glow = albedo * glow_mask(input, 0.42) * strength * 0.12;
-    } else if input.material == M_VEIN {
+    } else if kind == M_VEIN {
         glow = vein_glass(texel.rgb) * strength;
-    } else if is_shaft(input.material) {
-        if input.emission > 0.0 { glow = lit_glass(texel.rgb, input.material == M_FULGURITE_FLASH) * strength; }
-    } else if input.emission > 0.0 {
+    } else if is_shaft(kind) {
+        if emission > 0.0 { glow = lit_glass(texel.rgb, kind == M_FULGURITE_FLASH) * strength; }
+    } else if emission > 0.0 {
         // Lamps of the game and of ours: the brightest texels are the flame.
         let floor_level = select(0.42, 0.28, id == M_LAMP);
-        glow = albedo * glow_mask(input, floor_level) * strength * input.emission;
+        glow = albedo * glow_mask(input, floor_level) * strength * emission;
         // The frost plants of Deepwild have pale petals. Only the parts that their models light up shine, and those bring
         // light of the sky into the darkest cave.
-        if input.material == M_VINE_STILL { glow *= smoothstep(0.2, 0.9, input.light.y); }
-    } else if input.material == M_RIPE_MOLD {
+        if kind == M_VINE_STILL { glow *= smoothstep(0.2, 0.9, skylight); }
+    } else if kind == M_RIPE_MOLD {
         glow = mold_glow(input, albedo) * strength * 0.06;
     }
 
     // A block that gives a lot of light would burn out to flat white and lose its pattern. Its brightness is held below
     // that in proportion to its own colour; the bloom still draws the halo around it.
-    if input.emission > 0.0 || any(glow > BLACK) {
+    if emission > 0.0 || any(glow > BLACK) {
         let held = held_back(color + glow, albedo);
         color *= held;
         glow *= held;
@@ -836,7 +840,7 @@ fn material(raw: MaterialInput) -> Surface {
     // compose.wgsl.
     // A zero emission nibble leaves the high bits free for block light.
     var shining = round(saturate(levels.x) * 255.0) * 16.0;
-    if input.emission > 0.0 && !is_shaft(input.material) && max(glow.r, max(glow.g, glow.b)) >= 0.02 {
+    if emission > 0.0 && !is_shaft(kind) && max(glow.r, max(glow.g, glow.b)) >= 0.02 {
         shining = lamp_data(input, albedo);
     }
     var smooth_as = wet;
@@ -849,18 +853,18 @@ fn material(raw: MaterialInput) -> Surface {
         set_surface(slanted, smooth_as, shining);
     }
 
-    let pane = input.translucent && stained(input.material);
-    if pane && !gem(input.material) {
+    let pane = see_through && stained(kind);
+    if pane && !gem(kind) {
         let glass = stained_glass(input, view, normal, light, color, alpha);
         color = glass.rgb;
         alpha = glass.a;
     }
-    var surface = fogged_lamp(color, glow, input.position);
+    var surface = fogged_lamp(color, glow, position);
     if pane {
         // Alpha blending alone adds the dye colour over bright scenery.
         // Filter part of the background and leave room for other translucent layers.
         // The haze in front of a pane has no dye in it, or far windows would hang in the air after their walls have faded.
-        let transmitted = behind_at(input.screen).color * mix(glass_tint(input.material), WHITE, hidden_by_air);
+        let transmitted = behind_at(input.screen).color * mix(glass_tint(kind), WHITE, hidden_by_air);
         let share = (1.0 - alpha) * 0.72;
         surface = (surface * alpha + transmitted * share) / (alpha + share);
         alpha += share;

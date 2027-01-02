@@ -412,6 +412,19 @@ def check_bloom():
             assert "input.in_bounds" in (PACK / stage["file"]).read_text(), target
 
 
+def with_pulse(tmp, jobs):
+    """The same packs as Pulse hands them to the game. It adds a few lines, and a stage may hold 24,000 expressions after that."""
+    tool = Path(tmp) / "specialize"
+    source = HERE.parent.parent / "pulse/tests/specialize.rs"
+    subprocess.run(["rustc", "-O", "--edition", "2024", source, "-o", tool], check=True)
+    for name, pack in jobs:
+        folder = Path(tmp) / f"pulse-{name.replace(' ', '-')}"
+        shutil.copytree(pack, folder)
+        changed = subprocess.run([tool, folder], check=True, capture_output=True, text=True).stdout.strip()
+        assert changed == "7", f"Pulse changed {changed} files of {name} and not 7"
+        yield f"{name} with Pulse", folder
+
+
 def main():
     check_materials()
     check_fluid_options()
@@ -462,6 +475,7 @@ def main():
                 settings.update(experimental_water="1", experimental_lava="1")
             manifest.write_text(with_defaults(manifest.read_text(), settings))
             jobs.append((f"ray tracing {value.lower()}", folder))
+        jobs += list(with_pulse(tmp, [job for job in jobs if job[0] in ("defaults", "everything on") or job[0].startswith("ray tracing")]))
         # Three at a time: each takes seconds of one core.
         with ThreadPoolExecutor(3) as pool:
             results = list(pool.map(lambda job: subprocess.run([checker, "check", job[1]], capture_output=True, text=True), jobs))
