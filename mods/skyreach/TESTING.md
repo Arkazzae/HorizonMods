@@ -2899,6 +2899,15 @@ which shows that the mod leaves the player's own number alone. At night, lamps
 Then fly the same way with **Adaptive distant terrain** on, and with it off at
 256 chunks and **Far Detail** on **Reduced**. No frame should take over 20 ms.
 
+### Lamp rays in a thicket
+
+Leaves get a third of the lamp rays of other blocks. On seed 20261228 with
+Deepwild, ray tracing on and **Lamp shadows** on **High**, look from
+`-207.5 -26.6 -229.9 -46 -4` at FOV 62 in the Fern Gardens. Freeze the ticks
+and take two screenshots five seconds apart. The ferns should look the same in
+both, without grain. Shadows of lamps on the moss below them should stay sharp.
+At 1280 × 720 a walk through the garden should hold 60 FPS on an RTX 4070 SUPER.
+
 ## Cold nights, foliage and local precipitation
 
 With seed 24, a clear sky, time 17900 and the HUD hidden, look straight

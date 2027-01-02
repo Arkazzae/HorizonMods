@@ -247,8 +247,11 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     let lamps = list.y - min(list.y, shafts.count);
     if lamps == 0u || fades <= 0.0 { return only_shafts(shafts, level); }
     // Trace small groups in full, including a 3 by 3 panel. Larger groups
-    // use a bounded set of the brightest lights.
-    let budget = select(9u, 12u, lamp_shadows > 1u);
+    // use a bounded set of the brightest lights. Leaves get a third of the
+    // rays: in a thicket most of them end up behind other leaves, every ray
+    // has to look through the holes of all leaves on its way, and nobody can
+    // tell the shadow of the fourth lamp on a fern.
+    let budget = select(9u, 12u, lamp_shadows > 1u) / select(1u, 3u, soft > 0.6);
     var count = 0u;
     var best: array<Candidate, 12>;
     var total_weight = 0.0;
@@ -353,7 +356,8 @@ fn traced_lamps(position: vec3<f32>, face: vec3<f32>, normal: vec3<f32>, level: 
     var visible = BLACK;
     var radial = 0.0;
     var peak = 0.0;
-    var spare = budget - count;
+    // Several redstone torches next to a plant may take more than its budget.
+    var spare = budget - min(count, budget);
     // The cloud pass tracks frames since a camera cut. Spend one spare
     // ray in partial shadows for two frames, while history fills in.
     // Leave room for all four taps on close lights. The local light
