@@ -168,7 +168,7 @@ def check_stream_optics():
     water = (PACK / "water.wgsl").read_text()
     shader = "\n".join([
         *(line for line in water.splitlines() if line.startswith(("const WATER_INDEX", "const UP"))),
-        functions("common", "fade_out"), functions("water", "StreamOptics", "water_fresnel", "stream_optics"),
+        functions("common", "fade_out"), functions("water", "water_fresnel", "stream_optics"),
         """
         struct Frame { eye_in: u32 }
         var<private> frame: Frame;
@@ -183,8 +183,8 @@ def check_stream_optics():
             let wall = stream_optics(gap, 1.0, 0.8, false);
             frame.eye_in = 1u;
             let below = stream_optics(gap, 1.0, 0.8, true);
-            samples[2u * id.x] = vec4f(wall.opacity, wall.foam, face.foam, low.foam);
-            samples[2u * id.x + 1u] = vec4f(face.sheen, low.sheen, below.sheen, below.foam);
+            samples[2u * id.x] = vec4f(wall.y, face.y, low.y, 0.0);
+            samples[2u * id.x + 1u] = vec4f(face.x, low.x, below);
         }
         """,
     ])
@@ -193,9 +193,8 @@ def check_stream_optics():
         reflective = settings.get("water_quality", 2) > 0
         foamy = reflective and settings.get("water_foam", True)
         walls, highlights = zip(*rows)
-        opacity, sides, top, angled = zip(*walls)
-        assert 0 < opacity[0] < opacity[32] < opacity[80] == opacity[-1] < 1
-        assert list(opacity) == sorted(opacity) and max(sides) == 0
+        sides, top, angled, _ = zip(*walls)
+        assert max(sides) == 0
         assert top == angled and max(top[12:]) == 0, "foam drifted away from the contact line"
         assert (top[0] > 0) == foamy
         for high, low, submerged, bubbles in highlights:

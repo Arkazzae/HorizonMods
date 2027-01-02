@@ -65,11 +65,12 @@ fn compute(input: ComputeInput) {
         let sum = mix(early, late, smoothstep(0.0, 0.5, abs(phase - 0.5)));
         let busy = smoothstep(0.1, 2.6, speed);
         let wrinkle = vec2<f32>(-ahead.y, ahead.x) * sum.x + ahead * (0.35 * sum.y);
-        // Slow water carries a few bubbles, fast water whole braids of them. They keep off the bank and gather where the
-        // stream breaks on a stone.
-        let least = mix(0.05, -0.08, busy) - 0.12 * flow.w;
-        let lace = 1.0 - smoothstep(0.0, 0.075, abs(sum.z));
-        let threads = lace * smoothstep(least, least + 0.15, sum.x) * smoothstep(0.1, 1.1, stream.z) * smoothstep(0.05, 0.5, speed);
+        // Slow water carries a few loose bubbles, fast water thin braids of them, which wander in and out of sight. They
+        // keep off the bank and gather where the stream breaks on a stone.
+        let least = mix(0.10, 0.0, busy) - 0.12 * flow.w;
+        let lace = 1.0 - smoothstep(0.0, mix(0.035, 0.065, busy), abs(sum.z));
+        let threads = mix(0.60, 0.95, max(busy, flow.w)) * lace * smoothstep(least, least + 0.15, sum.x)
+            * smoothstep(0.1, 1.1, stream.z) * smoothstep(0.05, 0.5, speed) * smoothstep(0.0, 0.2, sum.y);
         drawn = vec4<f32>(0.5 + wrinkle * (0.9 + 0.9 * busy), threads, max(f32(here >> 24u), 1.0) / 255.0);
     }
     river_map[input.cell.y * RIVER_TEXELS + input.cell.x] = pack4x8unorm(drawn);

@@ -18,8 +18,6 @@ const GARDEN_GLOW: vec3<f32> = vec3<f32>(0.030, 0.40, 0.37);
 const LIME: vec3<f32> = vec3<f32>(0.075, 0.47, 0.45);
 const BACKLIT: vec3<f32> = vec3<f32>(1.5, 1.6, 1.30);
 const SHEET: vec3<f32> = vec3<f32>(0.044, 0.084, 0.104);
-const STREAM_DYE: vec3<f32> = vec3<f32>(0.29, 0.54, 0.68);
-const STREAM_GLINT: vec3<f32> = vec3<f32>(0.12, 0.17, 0.19);
 const STREAM_FOAM: vec3<f32> = vec3<f32>(0.62, 0.81, 0.86);
 const FOAM: vec3<f32> = vec3<f32>(0.76, 0.89, 0.94);
 const MENISCUS: vec3<f32> = vec3<f32>(0.73, 0.83, 0.87);
@@ -284,18 +282,9 @@ fn water_film(input: MaterialInput) -> vec4<f32> {
     return vec4<f32>(fogged(mix(color, reflected, share), here), 1.0);
 }
 
-struct StreamOptics {
-    sheen: f32,
-    foam: f32,
-    opacity: f32,
-}
-
-// Limit the path on a free fall so a distant cliff cannot turn a thin
-// curtain opaque. The bed stays at its original screen coordinates.
-fn stream_optics(depth: f32, facing: f32, streak: f32, top: bool) -> StreamOptics {
-    let thick = 1.0 - exp(-min(depth, 2.4) * 0.84);
-    let opacity = 0.28 + 0.32 * thick + 0.16 * streak;
-    if water_quality == 0u || frame.eye_in == 1u { return StreamOptics(0.0, 0.0, opacity); }
+// How much a stream mirrors and how much foam it has where it touches the bed.
+fn stream_optics(depth: f32, facing: f32, streak: f32, top: bool) -> vec2<f32> {
+    if water_quality == 0u || frame.eye_in == 1u { return vec2<f32>(0.0); }
     let sheen = water_fresnel(facing, WATER_INDEX) * select(0.24, 0.49, top);
     var foam = 0.0;
     if water_foam && top {
@@ -303,7 +292,7 @@ fn stream_optics(depth: f32, facing: f32, streak: f32, top: bool) -> StreamOptic
         // foam stays attached to the bed at oblique angles.
         foam = streak * fade_out(0.02, 0.10 + 0.24 * streak, depth * facing);
     }
-    return StreamOptics(sheen, foam, mix(mix(opacity, 1.0, sheen), 0.82, foam));
+    return vec2<f32>(sheen, foam);
 }
 
 // The mesh descends in facets. Snap their slope to eight ways, so
@@ -550,39 +539,38 @@ fn water(input: MaterialInput) -> vec4<f32> {
     if run.block_flow {
         // The sprite carries the current. Vary only the light on its
         // bright texels so adjacent blocks don't flash in lockstep.
-        let sprite = input.albedo.rgb;
         let downhill = mesh_current(input).xy;
         let at = vec2<f32>(dot(place, vec2<f32>(downhill.y, -downhill.x)) * 0.41, (height - dot(place, downhill) + time * 2.4) * 0.055);
-        let glint = noise_at(at).g;
-        let streak = smoothstep(0.23, 0.58, sprite.r) * glint;
+        let streak = smoothstep(0.23, 0.58, input.albedo.r) * noise_at(at).g;
         let depth = length(bed.position - here);
         let optics = stream_optics(depth, facing, streak, lying);
-        let dye = sqrt(tint) * STREAM_DYE;
-        let threads = sprite * dye + STREAM_GLINT * streak * streak;
-        var stream = body * 0.40 + glow * threads * mix(1.65, 1.0, sky_access);
-        if optics.sheen > 0.0 {
-            let sky = mirrored_air(reflect(gaze, normal), levels, near);
-            stream = mix(stream, sky, optics.sheen * (0.76 + 0.24 * streak));
-        }
-        stream = mix(stream, glow * STREAM_FOAM, optics.foam);
         // Further off the churned water blurs its bed. Average the rock over
         // one whole step, which leaves no stripes of its treads and risers.
         let far = smoothstep(7.0, 22.0, distance);
-        var blur = BLACK;
+        var seen = bed.color * (1.0 - 0.65 * far);
         if far > 0.0 {
             for (var i = 0.0; i < 4.0; i += 1.0) {
                 let step = vec3<f32>(downhill.x, -1.0, downhill.y) * ((i + grain) * 0.25 - 0.5);
-                blur += 0.25 * sheet_background(here + step, view, distance, bed.color);
+                seen += far * 0.1625 * sheet_background(here + step, view, distance, bed.color);
             }
         }
-        // The stream then hides the other faces behind it and takes over
-        // what they would have added. The cords vary around that, so that a
-        // slope is as bright as nearby. A curtain in the open keeps what it
-        // hangs in front of, such as a lake.
-        stream *= 1.0 + far * (select(0.9, 0.4, lying) * glint - 0.46);
-        let hidden = far * (1.0 - optics.opacity) * smoothstep(4.0, 1.5, depth);
-        let alpha = optics.opacity + hidden;
-        return vec4<f32>(mix(fogged(stream, here), blur, 0.65 * hidden / alpha), alpha);
+        // As clear as the still water it comes from and runs into, or a
+        // river would look patched together out of two kinds of water.
+        // A curtain is thin, however far behind it the cliff is.
+        let path = min(depth, select(1.5, 6.0, lying));
+        var stream = seen * exp(-(1.8 * loss + murk) * path) + body * (1.0 - exp(-(loss * 0.45 + 0.085) * path))
+            + glow * STREAM_FOAM * (select(0.13, 0.035, lying) * input.albedo.r + 0.27 * streak * streak);
+        if optics.x > 0.0 {
+            let sky = mirrored_air(reflect(gaze, normal), levels, near);
+            stream = mix(stream, sky, optics.x * (0.76 + 0.24 * streak));
+        }
+        stream = mix(stream, glow * STREAM_FOAM, optics.y);
+        // Blending adds the bed once more, so take that off first. Far off
+        // the stream also hides the other faces behind it. A curtain in the
+        // open keeps what it hangs in front of, such as a lake.
+        let alpha = mix(select(0.5, 0.8, lying), 1.0, far * smoothstep(4.0, 1.5, depth));
+        stream = max(bed.color + (stream - bed.color) / alpha, BLACK);
+        return vec4<f32>(fogged(stream, here), alpha);
     }
 
     if under {
@@ -837,7 +825,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
             }
             let shore = run.bank * smoothstep(0.055, 0.25, ripple.height + 0.08 * open + 0.14 * rushing);
             foam = max(foam, max(shore, breakers) * wet * (0.22 + 0.67 * flecks));
-            foam = max(foam, threads * smoothstep(0.0, 1.0, flecks + 0.45 * threads));
+            // Thin foam is a few loose bubbles, not a white haze.
+            foam = max(foam, saturate(2.5 * (flecks + threads) - 2.5));
         }
         if curtain > 0.0 {
             let spray = smoothstep(0.29, 0.84, white);
