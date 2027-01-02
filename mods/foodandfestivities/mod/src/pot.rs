@@ -123,6 +123,12 @@ pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Fl
     Flow::Cancel
 }
 
+/// The dish and how many servings of it are left.
+fn portions(dish: &str, left: impl ToString) -> Text {
+    let name = Text::translate(format!("item.{ID}.{dish}"), vec![]);
+    Text::translate(format!("message.{ID}.pot"), vec![name, Text::literal(left.to_string())])
+}
+
 /// Takes a bowl out of the bag, if the dish needs one.
 fn bowl(host: &mut dyn ServerHost, player: PlayerRef) -> Option<bool> {
     let before = bag::read(host, player)?;
@@ -196,7 +202,9 @@ fn act(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> Option<InteractionR
                 }
                 holder.set_hand_item(host, Hand::Main, Some(made)).ok()?;
             }
-            set(host, level, click.pos, &inside.less(1))?;
+            let rest = inside.less(1);
+            set(host, level, click.pos, &rest)?;
+            let _ = player.action_bar(host, portions(inside.dish?, rest.left));
             "minecraft:item.bottle.fill"
         }
     };
@@ -238,9 +246,7 @@ impl ItemPart for Pot {
                 _ => None,
             };
             let inside = Inside::read(&read("dish")?, &read("servings")?);
-            let name = Text::translate(format!("item.{ID}.{}", inside.dish?), vec![]);
-            let left = Text::literal(inside.left.to_string());
-            Some(Text::translate(format!("message.{ID}.pot"), vec![name, left]))
+            Some(portions(inside.dish?, inside.left))
         };
         if let Some(words) = words() {
             event.lines.push((words, 0xffffa46b));
