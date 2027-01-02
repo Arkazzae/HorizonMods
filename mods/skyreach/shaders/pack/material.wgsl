@@ -590,14 +590,16 @@ fn material(raw: MaterialInput) -> Surface {
         && any(abs(normal) > vec3<f32>(0.999));
     let light = lit_relief(position, normal, leaning, levels, occlusion, soft, input.screen, 0.0, block_face);
     var total = light.total * (0.78 + 0.44 * ridge) + input.colored_light * 1.2;
+    let day = climate[C_SUN_COLOR].w;
     if (input.tags & 64u) != 0u {
         // Sand and sandstone are as pale as snow in their textures. In full sunlight all their grains would end up at the
         // top of the film curve, so less of the sun comes back. In return the sand around throws warm light on the sides.
-        let day = climate[C_SUN_COLOR].w;
         let side = (0.5 - 0.5 * normal.y) * levels.y * occlusion * light.clouds.sun;
         let kept = SAND_KEEPS / (1.0 + 0.75 * luma(light.direct));
         total += day * (climate[C_BOUNCE].rgb * SAND_THROWS * side - light.direct * (1.0 - kept));
-        // A single lantern would do the same to a whole cave of sandstone.
+    }
+    if (input.tags & 192u) != 0u {
+        // A single lantern would do the same to a whole cave of sandstone, and to bones, calcite or quartz.
         total -= lamp_highlights(light.lamps) * (SAND_LAMPS * (1.0 - 0.6 * day * levels.y));
     }
     if id == M_ICE && !sheet {

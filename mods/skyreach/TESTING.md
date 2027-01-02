@@ -1699,7 +1699,10 @@ setblock 6 -25 9 minecraft:lantern
 
 Both walls should be clearly paler than the stone between them, with every
 layer of the texture to be seen right behind the lanterns. Replace a part of
-a wall with `quartz_block`, which stays nearly white. Carry a lantern into a
+a wall with `bone_block`, `calcite`, `quartz_bricks`, `end_stone_bricks` and
+`white_wool`. They stay the brightest blocks of the room, but the joints of
+the bricks and the threads of the wool have to be seen behind the lantern too.
+In daylight none of them looks any different. Carry a lantern into a
 sandstone cave at night: the walls must not run together into one yellow
 area.
 

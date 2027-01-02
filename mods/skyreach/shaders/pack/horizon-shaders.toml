@@ -1146,6 +1146,12 @@ sprites = ["block/sand", "block/sandstone*", "block/cut_sandstone", "block/chise
     "deepwild:block/vein_crack_sand_*", "deepwild:block/vein_mouth_sand", "deepwild:block/travertine", "deepwild:block/travertine_side",
     "deepwild:block/sinter"]
 
+# Even brighter. They keep all of their sunlight, but a lamp close to them would wash them out.
+[[tags]]
+id = "white"
+sprites = ["block/bone_block_*", "block/calcite", "block/quartz_*", "block/chiseled_quartz_block*", "block/white_concrete*", "block/white_wool",
+    "block/end_stone*", "block/iron_block", "block/birch_log", "block/pale_oak_planks"]
+
 [[materials]]
 id = 55
 sprites = ["block/sand", "block/red_sand"]

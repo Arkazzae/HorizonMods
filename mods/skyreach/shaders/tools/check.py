@@ -131,7 +131,7 @@ def check_materials():
         assert material("tall_grass_top") == 85
         assert material("large_fern_top") == material("tall_seagrass_top") == 18
         assert [tag["id"] for tag in manifest["tags"]] == [
-            "warm_flame", "soul_flame", "red_flame", "powder", "meadow", "earth", "pale",
+            "warm_flame", "soul_flame", "red_flame", "powder", "meadow", "earth", "pale", "white",
         ]
         # Red sand is no brighter than earth and keeps all of its sunlight.
         pale = manifest["tags"][6]["sprites"]
@@ -142,6 +142,14 @@ def check_materials():
             ("deepwild:block/vein_crack_sand_1", True), ("deepwild:block/vein_crack_slate_1", False), ("deepwild:block/travertine_spill", False),
         ):
             assert any(fnmatchcase(tile, pattern) for pattern in pale) == listed, tile
+        # White blocks keep their sunlight, so none of them may be pale as well. Glowing blocks and ores are left alone.
+        white = manifest["tags"][7]["sprites"]
+        for tile, listed in (
+            ("block/bone_block_side", True), ("block/calcite", True), ("block/quartz_bricks", True), ("block/quartz_block_side", True),
+            ("block/end_stone_bricks", True), ("block/white_wool", True), ("block/nether_quartz_ore", False), ("block/sea_lantern", False), ("block/snow", False),
+        ):
+            assert any(fnmatchcase(tile, pattern) for pattern in white) == listed, tile
+            assert not any(fnmatchcase(tile, pattern) for pattern in pale) or not listed, tile
         # A small mushroom or a layer of litter must leave the cell
         # above the floor open to light. Giant mushroom blocks stay solid.
         assert material("leaf_litter") == 81
