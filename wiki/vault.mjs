@@ -1,13 +1,11 @@
 // Files of the game and of all mods behind one path, `assets/<namespace>/…` or `data/<namespace>/…`.
 // The game's own files are read from the copy installed on this computer and never stored in the repository.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { inflateRawSync, inflateSync } from 'node:zlib';
+import { game, polish, version } from './minecraft.mjs';
 import { order } from './mods.mjs';
 
 const root = new URL('../', import.meta.url);
-const version = '26.4.1';
-const game = process.env.MINECRAFT_DIR ?? `${homedir()}/.local/share/horizon-launcher/minecraft`;
 
 /** The central directory of a ZIP file, by name. */
 function openZip(path) {
@@ -85,7 +83,7 @@ export function tag(id, registry = 'item') {
 const index = JSON.parse(readFileSync(`${game}/assets/indexes/${readdirSync(`${game}/assets/indexes`).sort().at(-1)}`)).objects;
 const asset = (path) => { const { hash } = index[path]; return readFileSync(`${game}/assets/objects/${hash.slice(0, 2)}/${hash}`); };
 export const languages = ['pl', 'en'];
-const words = { en: { ...json('assets/minecraft/lang/en_us.json') }, pl: JSON.parse(asset('minecraft/lang/pl_pl.json')) };
+const words = { en: { ...json('assets/minecraft/lang/en_us.json') }, pl: JSON.parse(asset(polish)) };
 for (const key of owners.keys())
   if (key.startsWith('assets/') && key !== 'assets/minecraft')
     for (const [lang, file] of [['en', 'en_us'], ['pl', 'pl_pl']]) Object.assign(words[lang], json(`${key}/lang/${file}.json`));

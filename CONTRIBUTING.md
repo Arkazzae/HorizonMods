@@ -37,6 +37,9 @@ guides are in `wiki/pl/`. After a change to a README, `tools/wiki stale` lists
 the sections that need a new translation. Vanilla items are drawn from a local
 copy of the game, so keep the built pages out of Git.
 
+After a push to `main`, GitHub builds the wiki by itself and publishes it at
+<https://arkazzae.github.io/HorizonModsDevelopment/>.
+
 ## Before opening a PR
 
 - Edit the generator or its inputs. Check the mod's `.gitignore` for files

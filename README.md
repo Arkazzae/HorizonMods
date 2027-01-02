@@ -1,10 +1,10 @@
 # HorizonMods
 
-Twenty-two native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
+Twenty-one native Minecraft mods for [Horizon Launcher](https://github.com/horizon-rust/horizon).
 The first release, **0.1.0**, is in development. Build individual mods from
 source for **Minecraft 26.4.1** on Horizon **`nightly-2026-12-28-a397cae`**.
 
-[Screenshots](#screenshots) · [Build from source](#build-from-source) · [Install](#install) · [Settings](#settings) · [Achievements](#achievements) · [Contribute](CONTRIBUTING.md)
+[Wiki for players](https://arkazzae.github.io/HorizonModsDevelopment/) · [Screenshots](#screenshots) · [Build from source](#build-from-source) · [Install](#install) · [Settings](#settings) · [Achievements](#achievements) · [Contribute](CONTRIBUTING.md)
 
 ## Client only
 
