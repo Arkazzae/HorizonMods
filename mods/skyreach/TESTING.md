@@ -2980,6 +2980,11 @@ lantern, a torch and an enchanting table. Look at each room from the far wall.
 The colours should run into one another. No straight line should cross the
 walls, the floor and the ceiling where a block coordinate is a multiple of 8.
 
+Look at a single glow lichen on a cave wall with ray tracing off. The light
+should fade evenly from the lichen outward, without a dark frame around its
+block. The same goes for glowcaps and chanterelles, and for the wall between
+two of them.
+
 ## Cold nights, foliage and local precipitation
 
 With seed 24, a clear sky, time 17900 and the HUD hidden, look straight

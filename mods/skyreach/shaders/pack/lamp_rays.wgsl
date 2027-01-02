@@ -29,7 +29,9 @@ fn level_in_sight(at: vec4<f32>, level: f32, light: vec4<f32>, pull: vec4<f32>, 
     }
     // Without the list, allow as much as one lamp may add along a diagonal, where block light lags behind.
     let most = 1.05 * max(level, select(0.47 + 0.67 * level, pow(crowd, 1.0 / 6.0), crowd > 0.0));
-    let radial = tracked_level(light, pull);
+    // The directions cancel out inside a lamp's own block and halfway between two lamps. There tracked_level takes lichen for
+    // a stronger lamp that gives less, which would draw a dark frame around it. Block light knows better.
+    let radial = max(tracked_level(light, pull), min(0.84 * sqrt(light.a), level));
     return mix(level, radial * pow(1.0 + pow(radial / most, 16.0), -1.0 / 16.0), tracked);
 }
 
