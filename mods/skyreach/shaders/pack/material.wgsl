@@ -723,7 +723,9 @@ fn material(raw: MaterialInput) -> Surface {
         if water_quality > 1u && see_through && normal.y > 0.5 && share > 0.01 {
             known = on_screen(position, away, moving_noise(input.screen * frame.resolution));
         }
-        if known.share < 0.98 { reflected = with_things(input, polished, view, select(0.03, 0.08, sheet), share, smoothstep(0.015, 0.03, share), reflected); }
+        // Ice seen from the front shows next to nothing of the room, and a wall shows it later than a floor.
+        let along = select(smoothstep(0.16, 0.30, share), smoothstep(0.06, 0.12, share), normal.y > 0.5);
+        if known.share < 0.98 { reflected = with_things(input, polished, view, select(0.03, 0.08, sheet), share, along, reflected); }
         reflected = mix(reflected, known.color, known.share);
         color = mix(color, reflected, share);
         if id == M_ICE && !sheet {

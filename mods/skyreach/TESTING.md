@@ -2944,6 +2944,17 @@ and take two screenshots five seconds apart. The ferns should look the same in
 both, without grain. Shadows of lamps on the moss below them should stay sharp.
 At 1280 × 720 a walk through the garden should hold 60 FPS on an RTX 4070 SUPER.
 
+### Mirrors in ice
+
+With ray tracing on, ice only traces what it mirrors where that can be seen: on
+a floor at a low angle, and on a wall when you look almost along it. On seed
+318692349366415 with Deepwild, ray tracing on and the High preset, go to
+`2075.5 -32 610.6 0 4` in the Glacier Crevasse. The ribs of the
+skeleton should show in the ice floor. Walk along a wall of ice and watch for
+the place where its mirror begins. No edge should show there. At 1920 × 1080,
+with far terrain at 96 chunks, a flight along the skeleton should hold 60 FPS on
+an RTX 4070 SUPER.
+
 ## Cold nights, foliage and local precipitation
 
 With seed 24, a clear sky, time 17900 and the HUD hidden, look straight
