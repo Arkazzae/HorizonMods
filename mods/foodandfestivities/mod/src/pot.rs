@@ -4,6 +4,7 @@ use super::{
     ID, Recipe, bag, flask,
     generated::DISHES,
     kitchen::{Bench, stack},
+    menu,
 };
 use mod_api::*;
 
@@ -116,8 +117,13 @@ fn aim(host: &dyn Host, click: &BlockClick<'_>) -> Option<(Aim, Inside)> {
 
 /// The pot answers on the server alone. End the click here on the client.
 pub fn predict(host: &dyn ClientHost, event: &mut UseItemOnBlockEvent<'_>) -> Flow {
-    if event.phase != UsePhase::Block || aim(host, event.click).is_none() {
+    if event.phase != UsePhase::Block {
         return Flow::Continue;
+    }
+    match aim(host, event.click) {
+        Some((Aim::Stove, _)) => menu::show_soups(),
+        Some(_) => {}
+        None => return Flow::Continue,
     }
     *event.cancellation_result = InteractionResult::Consume;
     Flow::Cancel

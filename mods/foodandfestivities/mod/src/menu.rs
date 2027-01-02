@@ -19,6 +19,13 @@ static PICK: AtomicUsize = AtomicUsize::new(0);
 const CUPBOARD: &str = "foodandfestivities:sign/cupboard";
 const FULL_HEAT: u8 = 8;
 
+/// The stove opens at its soups when somebody clicks the pot on it.
+pub fn show_soups() {
+    if let Some(job) = JOBS.iter().position(|(name, _)| *name == "cooking") {
+        JOB.store(job, Ordering::Relaxed);
+    }
+}
+
 impl Panel {
     /// The table has no tabs.
     fn left(&self) -> f32 {
