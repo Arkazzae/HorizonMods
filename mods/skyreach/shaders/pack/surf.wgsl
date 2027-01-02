@@ -72,13 +72,5 @@ fn surf(p: vec2<f32>, away: f32) -> Surf {
     let lasts = mix(mix(1.0, 3.0, state), 3.4 + 2.0 * state, 1.0 - smoothstep(0.2, 0.9, time));
     let left = exp(-after / lasts) * smoothstep(0.0, 0.16, before);
     let drift = toward * (0.35 * (after - 2.0));
-    let small = textureSampleLevel(noise, noise_sampler, (p + drift) / 27.0, 0.0).rgb;
-    let fine = textureSampleLevel(noise, noise_sampler, (p + drift) / 11.0 + 0.31, 0.0).rgb;
-    let net = 1.0 - min(5.0 * abs(small.b - 0.5 + 0.35 * (fine.g - 0.5)), 1.0);
-    let cover = saturate(0.55 * net + 0.45 * smoothstep(0.3, 0.7, small.r) + 0.4 * (fine.r - 0.5));
-    let need = 1.0 - 1.25 * left * broken;
-    // Far away a pixel holds many flecks.
-    let soft = 0.003 * max(away - 30.0, 0.0);
-    let foam = smoothstep(need - soft, need + 0.22 + soft, cover) * smoothstep(0.02, 0.15, broken * left);
-    return Surf(slope, foam);
+    return Surf(slope, froth(p + drift, left * broken, 0.004 * max(away - 30.0, 0.0)));
 }

@@ -43,9 +43,9 @@ fn waves(at: vec2<f32>, sea: Sea, along: vec2<f32>, across: vec2<f32>, best: boo
     let short_side = length(across);
     if sea.swell > 0.0 || sea.open > 0.0 {
         let long = swell(at, sea.open);
-        // From high up or far away its crests would line up in rows to the horizon, and two sets of them cross like a
-        // lattice. There it only roughens the surface. What counts is how much sea the picture shows, not its resolution.
-        let near = smoothstep(320.0, 60.0, short_side * frame.resolution.y);
+        // From very high up its crests would line up in rows to the horizon. There it only roughens the surface. What counts
+        // is how much sea the picture shows, not its resolution.
+        let near = smoothstep(900.0, 250.0, short_side * frame.resolution.y);
         sum.slope = long.slope * near;
         sum.broad = sum.slope;
         sum.height = long.height * near;

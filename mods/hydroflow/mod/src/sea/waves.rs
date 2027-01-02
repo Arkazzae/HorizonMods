@@ -7,21 +7,34 @@ const DAY: f64 = 24000.;
 
 /// Waves along x and z in a tile, waves in a day, where each begins, and how high it is on a calm day, in rain, in a
 /// storm and on a pond. Lengths run from 84 blocks down to 7, at the speed real waves have in deep water. The heights
-/// follow the spectrum of a growing sea (JONSWAP; Hasselmann and others, 1973).
-const WAVES: [(i32, i32, i32, f32, [f32; 4]); 12] = [
-    (17, 18, 165, 0.000, [0.000, 0.010, 0.472, 0.000]),
-    (26, 16, 183, 2.400, [0.000, 0.037, 0.716, 0.000]),
-    (37, -1, 202, 4.800, [0.000, 0.080, 0.621, 0.000]),
-    (21, 40, 223, 0.917, [0.001, 0.125, 0.480, 0.000]),
-    (56, -4, 248, 3.317, [0.005, 0.194, 0.419, 0.000]),
-    (61, 33, 276, 5.717, [0.016, 0.229, 0.362, 0.000]),
-    (49, 72, 309, 1.834, [0.030, 0.166, 0.302, 0.000]),
-    (104, -33, 346, 4.234, [0.048, 0.140, 0.247, 0.004]),
-    (63, 123, 390, 0.351, [0.070, 0.120, 0.199, 0.012]),
-    (169, 53, 441, 2.751, [0.053, 0.099, 0.158, 0.014]),
-    (225, 16, 498, 5.151, [0.043, 0.080, 0.125, 0.012]),
-    (102, 266, 559, 1.268, [0.037, 0.064, 0.099, 0.010]),
+/// follow the spectrum of a growing sea (JONSWAP; Hasselmann and others, 1973). No crest reaches from shore to shore: waves
+/// come in groups a few crests wide and long, which run half as fast. The last numbers place these like the waves: along x
+/// and z, in a day, and where they begin.
+const WAVES: [([i32; 3], f32, [f32; 4], [i32; 3], f32); 12] = [
+    ([24, 7, 166], 0.000, [0.000, 0.010, 0.472, 0.000], [2, 5, 11], 1.1),
+    ([22, 21, 183], 2.400, [0.000, 0.037, 0.716, 0.000], [8, -1, 15], 3.9),
+    ([37, 2, 202], 4.800, [0.000, 0.080, 0.621, 0.000], [5, 8, 15], 0.4),
+    ([27, 36, 222], 0.917, [0.001, 0.125, 0.480, 0.000], [11, -3, 10], 5.2),
+    ([49, 28, 249], 3.317, [0.005, 0.194, 0.419, 0.000], [3, 17, 24], 2.6),
+    ([47, 51, 276], 5.717, [0.016, 0.229, 0.362, 0.000], [15, -7, 10], 4.4),
+    ([65, 58, 309], 1.834, [0.030, 0.166, 0.302, 0.000], [-4, 17, 15], 1.9),
+    ([87, 65, 345], 4.234, [0.048, 0.140, 0.247, 0.004], [25, -11, 21], 0.0),
+    ([126, 57, 390], 0.351, [0.070, 0.120, 0.199, 0.012], [6, 30, 25], 3.3),
+    ([176, -21, 441], 2.751, [0.053, 0.099, 0.158, 0.014], [19, -33, 28], 5.8),
+    ([218, 58, 498], 5.151, [0.043, 0.080, 0.125, 0.012], [25, 63, 45], 2.2),
+    ([283, 36, 560], 1.268, [0.037, 0.064, 0.099, 0.010], [27, -62, 19], 4.9),
 ];
+
+/// How much higher a wave is in the middle of a group, what keeps the sea as rough as without groups, and how far its crest
+/// runs ahead there.
+const GROUPED: f32 = 0.85;
+const EVENED: f32 = 0.857;
+const CURVED: f32 = 0.9;
+
+/// Twelve waves alone repeat, and from a hill the sea looks like a grate. So all of it is bent a little, as by currents:
+/// four wide swings along x and z in a tile, where they begin and how many blocks they move a place. Two go along x, two
+/// along z.
+const BENDS: [(i32, i32, f32, f32); 4] = [(3, 5, 0.3, 11.18), (-7, 6, 1.9, 7.07), (5, -4, 4.0, 10.18), (6, 9, 2.7, 6.03)];
 
 /// How rough the sea is: 0 on a calm day, 0.5 after long rain, 1 in a full storm.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -66,22 +79,41 @@ pub struct Swell {
 pub fn swell(x: f64, z: f64, ticks: f64, state: State, open: f32) -> Swell {
     use std::f64::consts::TAU;
     let mut sum = Swell::default();
-    for (m, n, day, start, [calm, rain, storm, pond]) in WAVES {
+    let (mut bent, mut turn) = ([x, z], [[0f32; 2]; 2]);
+    for (i, (m, n, start, far)) in BENDS.into_iter().enumerate() {
+        let swing = (((f64::from(m) * x + f64::from(n) * z) / TILE).rem_euclid(1.) * TAU) as f32 + start;
+        bent[i / 2] += f64::from(far * swing.sin());
+        for (turn, way) in turn[i / 2].iter_mut().zip([m, n]) {
+            *turn += far * swing.cos() * way as f32 * (TAU / TILE) as f32;
+        }
+    }
+    let [x, z] = bent;
+    let phase = |[m, n, day]: [i32; 3], start: f32| {
+        let turns = (f64::from(m) * x + f64::from(n) * z) / TILE - f64::from(day) * ticks / DAY;
+        (turns.rem_euclid(1.) * TAU) as f32 + start
+    };
+    for (way, start, [calm, rain, storm, pond], crowd, begin) in WAVES {
         let weather = if state.0 < 0.5 { calm + (rain - calm) * state.0 * 2. } else { rain + (storm - rain) * (state.0 * 2. - 1.) };
-        let high = pond + (weather - pond) * open;
-        if high <= 0. {
+        let most = (pond + (weather - pond) * open) * EVENED;
+        if most <= 0. {
             continue;
         }
-        let turns = (f64::from(m) * x + f64::from(n) * z) / TILE - f64::from(day) * ticks / DAY;
-        let phase = (turns.rem_euclid(1.) * TAU) as f32 + start;
+        let group = phase(crowd, begin);
+        let phase = phase(way, start) + CURVED * group.cos();
+        let high = most * (1. + GROUPED * group.sin());
         // Real waves have narrow crests and wide troughs, so each one is exp(sin), scaled to the slope of a plain sine.
         let bump = (phase.sin() - 1.).exp() * 2.155;
         let along = high * bump * phase.cos();
+        let swelling = most * GROUPED * group.cos() * (bump - 1.0037) - CURVED * group.sin() * along;
         sum.height += high * (bump - 1.0037);
-        sum.slope[0] += along * m as f32 * (TAU / TILE) as f32;
-        sum.slope[1] += along * n as f32 * (TAU / TILE) as f32;
-        sum.rise -= along * day as f32 * (TAU / DAY) as f32;
+        for (sum, axis) in sum.slope.iter_mut().zip(0..) {
+            *sum += (along * way[axis] as f32 + swelling * crowd[axis] as f32) * (TAU / TILE) as f32;
+        }
+        sum.rise -= (along * way[2] as f32 + swelling * crowd[2] as f32) * (TAU / DAY) as f32;
     }
+    // The bend turns the slopes as well.
+    let [a, b] = sum.slope;
+    sum.slope = [a + turn[0][0] * a + turn[1][0] * b, b + turn[0][1] * a + turn[1][1] * b];
     sum
 }
 
@@ -181,8 +213,23 @@ mod tests {
             .collect();
         let own: Vec<Vec<f32>> = WAVES
             .iter()
-            .map(|&(m, n, day, start, high)| [m as f32, n as f32, day as f32, start].into_iter().chain(high).collect())
+            .map(|&(way, start, high, crowd, begin)| {
+                let all = |way: [i32; 3], start| way.map(|n| n as f32).into_iter().chain([start]);
+                all(way, start).chain(high).chain(all(crowd, begin)).collect()
+            })
             .collect();
         assert_eq!(rows, own);
+        for (name, value) in [("GROUPED", GROUPED), ("EVENED", EVENED), ("CURVED", CURVED)] {
+            assert!(pack.contains(&format!("const {name}: f32 = {value};")), "{name}");
+        }
+        let bends = |name: &str, of: fn((i32, i32, f32, f32)) -> f32| {
+            let row = pack.lines().find_map(|line| line.strip_prefix(&format!("const BEND_{name} = vec4<f32>("))).unwrap();
+            let theirs: Vec<f32> = row.trim_end_matches(");").split(", ").map(|n| n.parse().unwrap()).collect();
+            assert_eq!(theirs, BENDS.map(of), "{name}");
+        };
+        bends("X", |b| b.0 as f32);
+        bends("Z", |b| b.1 as f32);
+        bends("START", |b| b.2);
+        bends("FAR", |b| b.3);
     }
 }

@@ -229,7 +229,7 @@ keep = "world"
 
 [[before_world]]
 file = "river_map.wgsl"
-files = ["waves.wgsl", "current_grid.wgsl", "river_grid.wgsl", "river_view.wgsl", "surf.wgsl"]
+files = ["waves.wgsl", "current_grid.wgsl", "river_grid.wgsl", "river_view.wgsl", "froth.wgsl", "surf.wgsl"]
 dispatch = [1024, 1024, 1]
 workgroup = [8, 8, 1]
 reads = ["river_flow", "currents"]

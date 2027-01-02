@@ -1,8 +1,9 @@
 // What shows a current on clear water: long wrinkles and threads of foam that it draws out and carries along. The map
-// holds the slope of the wrinkles around a half, the threads and the level of the water they lie on. Close to the camera
-// they follow the simulated flow around whatever stands in the stream.
+// holds the slope of the wrinkles around a half, the threads and the level of the water they lie on, which is 0 on the
+// high sea. Close to the camera they follow the simulated flow around whatever stands in the stream.
 
 override water_quality: u32 = 2u;
+override water_foam: bool = true;
 
 fn flow_between(p: vec2<f32>, level: f32, origin: vec3<f32>) -> vec4<f32> {
     let at = (p - origin.xz) * 2.0 - 0.5;
@@ -30,13 +31,23 @@ fn compute(input: ComputeInput) {
     var drawn = vec4<f32>(0.5, 0.5, 0.0, 0.0);
     let p = river_corner(frame.camera_position) + (vec2<f32>(input.cell.xy) + 0.5) * RIVER_TEXEL;
     let here = river_word(vec2<i32>(floor(p)));
-    if (here >> 24u) == 255u {
+    if here == 0u || (here >> 24u) == 255u {
         // Without the waves of the sea nothing comes ashore either.
         if sea_known() {
-            let wave = surf(p, length(vec3<f32>(p.x, 62.89, p.y) - frame.camera_position));
-            drawn = vec4<f32>(0.5 + clamp(wave.slope, vec2<f32>(-0.5), vec2<f32>(0.5)), wave.foam, 0.0);
+            let away = length(vec3<f32>(p.x, 62.89, p.y) - frame.camera_position);
+            var foam = 0.0;
+            if water_foam && sea_state() > 0.3 && away < 122.0 {
+                let past = crests_past(p);
+                foam = froth(p + past.xy, past.z, 0.004 * max(away - 30.0, 0.0));
+            }
+            if here != 0u {
+                let wave = surf(p, away);
+                drawn = vec4<f32>(0.5 + clamp(wave.slope, vec2<f32>(-0.5), vec2<f32>(0.5)), 0.0, 1.0 / 255.0);
+                foam = max(foam * surf_column(vec2<i32>(floor(p))).z, wave.foam);
+            }
+            drawn.z = foam;
         }
-    } else if here != 0u {
+    } else {
         let level = 62.89 + f32(here >> 24u);
         let stream = river_current(vec3<f32>(p.x, level, p.y));
         var flow = vec4<f32>(stream.xy, 0.0, 0.0);
@@ -59,7 +70,7 @@ fn compute(input: ComputeInput) {
         let least = mix(0.05, -0.08, busy) - 0.12 * flow.w;
         let lace = 1.0 - smoothstep(0.0, 0.075, abs(sum.z));
         let threads = lace * smoothstep(least, least + 0.15, sum.x) * smoothstep(0.1, 1.1, stream.z) * smoothstep(0.05, 0.5, speed);
-        drawn = vec4<f32>(0.5 + wrinkle * (0.9 + 0.9 * busy), threads, f32(here >> 24u) / 255.0);
+        drawn = vec4<f32>(0.5 + wrinkle * (0.9 + 0.9 * busy), threads, max(f32(here >> 24u), 1.0) / 255.0);
     }
     river_map[input.cell.y * RIVER_TEXELS + input.cell.x] = pack4x8unorm(drawn);
 }

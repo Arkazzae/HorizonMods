@@ -21,12 +21,13 @@ w wodzie. Zatamuj rzekę, a wodospady poniżej wyschną.
 Światy, które powstały bez Hydroflow, zachowują swój teren. Jeśli nowy świat ma
 być bez rzek, wyłącz **Rzeki w nowych światach**, zanim go utworzysz.
 
-<!-- the-sea b6a4d70d -->
+<!-- the-sea c2e8a10b -->
 ## Morze
 
 Fale idą za pogodą. W spokojny dzień ledwie kołyszą łodzią. Deszcz podnosi je
-w mniej więcej minutę, a burza piętrzy rzędy fal wysokich na kilka bloków,
-których grzbiety łamią się w białą pianę. Po sztormie morze uspokaja się dłużej,
+w mniej więcej minutę, a w burzy rosną na kilka bloków. Idą grupami: kilka
+dużych, a potem chwila spokoju. Gdzie grzbiet się załamie, zostaje po nim biała
+piana, która rwie się w sieć i znika. Po sztormie morze uspokaja się dłużej,
 niż się rozkręcało.
 
 Z [Weatherfrontem](../weatherfront) ulewa podnosi morze tylko wokół graczy,

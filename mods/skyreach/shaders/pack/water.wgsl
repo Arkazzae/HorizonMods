@@ -28,10 +28,8 @@ const FILM: vec3<f32> = vec3<f32>(0.78, 0.87, 0.90);
 const THREADS: vec3<f32> = vec3<f32>(0.60, 0.68, 0.71);
 const PEAT: vec3<f32> = vec3<f32>(0.046, 0.054, 0.020);
 const PEAT_LOSS: vec3<f32> = vec3<f32>(0.40, 0.36, 0.78);
-// Turns a place to the wind and draws it out that way.
-const TORN = mat2x2<f32>(0.035 * WAVE_WIND, 0.24 * vec2<f32>(-WAVE_WIND.y, WAVE_WIND.x));
 const GREY = vec3<f32>(0.25, 0.60, 0.15);
-const STORM_FOAM = vec3<f32>(1.62, 1.68, 1.72);
+const STORM_FOAM = vec3<f32>(1.27, 1.40, 1.47);
 const LEVEL = vec3<f32>(0.5, 0.5, 0.0);
 const TURBID: vec3<f32> = vec3<f32>(0.021, 0.045, 0.019);
 
@@ -230,20 +228,22 @@ fn sea_at(input: MaterialInput) -> vec4<f32> {
         let still = input.material != M_WATER_FLOW && abs(input.normal.y) > 0.35 && abs(p.y - SEA_LEVEL) < 8.0;
         // The smallest mark is 1/63. Anything below that is the rounding of a colour without one, as on a stream.
         if still && open > 0.004 { p.y = SEA_LEVEL - 0.111; }
-        far = smoothstep(0.86, 0.98, max(abs(here.x), abs(here.z)) / frame.render_distance);
+        far = smoothstep(0.86, 0.98, sea_rim(here));
     }
     let level = select(0.0, 1.0, abs(p.y - SEA_LEVEL) < 0.25);
     return vec4<f32>(p, select(level * open, mix(open, level, far), sea_known()));
 }
 
-// Wrinkles and threads of foam on the streams of Hydroflow, see river_map.wgsl.
-fn streams_seen(p: vec3<f32>, distance: f32) -> vec3<f32> {
+// Wrinkles and threads of foam on the streams and the sea of Hydroflow, see river_map.wgsl. Ponds as high as the sea have
+// none.
+fn streams_seen(p: vec3<f32>, distance: f32, open: f32) -> vec3<f32> {
     let at = (p.xz - river_corner(frame.camera_position)) / RIVER_TEXEL - 0.5;
     let i = u32(at.y) * RIVER_TEXELS + u32(at.x);
     let f = fract(at);
     let map = mix(mix(unpack4x8unorm(river_map[i]), unpack4x8unorm(river_map[i + 1u]), f.x),
                   mix(unpack4x8unorm(river_map[i + RIVER_TEXELS]), unpack4x8unorm(river_map[i + RIVER_TEXELS + 1u]), f.x), f.y);
-    return (map.xyz - LEVEL) * (step(abs(p.y - 62.89 - 255.0 * map.w), 1.7) * fade_out(94.0, 122.0, distance));
+    return (map.xyz - LEVEL) * (step(abs(p.y - 62.89 - 255.0 * map.w), 1.7) * fade_out(94.0, 122.0, distance)
+        * saturate(600.0 * map.w + 8.0 * open));
 }
 
 // Water a finger deep that runs over stone: the stone shows through, a little darker, under bright threads.
@@ -410,7 +410,8 @@ fn water(input: MaterialInput) -> vec4<f32> {
     let wind = climate[C_WAVES];
     var sea = Sea(wind.z * wave_height, wind.y, spot.w);
     // How wild the sea of Hydroflow is here, from 0 to 1.
-    let wild = select(0.0, sea_state() * sea.open, sea_known());
+    let rough = select(0.0, sea_state(), sea_known());
+    let wild = rough * sea.open;
     let open = wind.x;
     var surface = face;
     var swell = Waves(vec2<f32>(0.0), vec2<f32>(0.0), 0.0, 0.0, 0.0, vec2<f32>(0.0), 0.0);
@@ -438,7 +439,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
             swell.slope += rings.xy;
             splashes = rings.z;
         }
-        let drawn = streams_seen(p, distance);
+        let drawn = streams_seen(p, distance, sea.open);
         swell.slope += drawn.xy * wave_height;
         threads = drawn.z;
         if turbulence + threads > 0.001 || run.bank > 0.0 || wind.w > 0.0 || wild > 0.2 {
@@ -699,7 +700,9 @@ fn water(input: MaterialInput) -> vec4<f32> {
         var broad = mix(leans, ripple.broad, 0.48) - run.slope;
         if water_quality < 3u { broad = mix(leans, ripple.broad, 0.90) * 1.35 - run.slope * 0.68; }
         let floor_seen = refracted_bed(input, view, broad, bed);
-        let path = select(min(length(floor_seen.position - here), 90.0), 90.0, floor_seen.sky);
+        // At a low angle the light bends down steeply and comes from deeper water than the straight line through it, or far
+        // seagrass would seem to stand on the surface.
+        let path = min(select(length(floor_seen.position - here) / clamp(8.0 * abs(dot(face, view)), 0.1, 1.0), 90.0, floor_seen.sky), 90.0);
         deep = select(max(here.y - floor_seen.position.y, 0.0), 90.0, floor_seen.sky);
         var picture = floor_seen.color;
         if !floor_seen.sky { picture *= floor_light(floor_seen.position, deep, light, near, sea); }
@@ -807,7 +810,7 @@ fn water(input: MaterialInput) -> vec4<f32> {
     if water_foam && water_quality > 0u {
         var pale = (lit + vec3<f32>(0.006)) * FOAM;
         // Thick foam of a rough sea scatters every colour alike and takes in light from the whole sky.
-        pale = mix(pale, STORM_FOAM * dot(pale, GREY), smoothstep(0.35, 0.9, wild));
+        pale = mix(pale, STORM_FOAM * dot(pale, GREY), smoothstep(0.35, 0.9, max(wild, min(rough, 2.0 * threads))));
         var foam = 0.0;
         var flecks = parcel.w;
         if lying {
@@ -824,23 +827,17 @@ fn water(input: MaterialInput) -> vec4<f32> {
             // flecks against solid banks and on the crests in a storm.
             let breaker = smoothstep(0.54, 1.0, crest + 0.41 * (froth - 0.5));
             var breakers = wind.w * saturate(wave_height) * breaker;
-            var spilling = 0.0;
             if sea_known() {
                 // A wave breaks where its crest bends too sharply. That is a tenth of the sea in a storm and none of it on
                 // a calm day, as observed from ships (Monahan and O'Muircheartaigh, 1980).
                 let uneven = froth - 0.5;
                 breakers = smoothstep(0.15, 0.32, ripple.breaking + 0.16 * uneven);
-                // Where it topples the bubbles are so dense that no water shows, and the wind draws them out into streaks.
-                // They wander, or the small picture they come from would show as a grid from above.
-                let torn = noise_at(p.xz * TORN + noise_at(p.xz * 0.0053).rg).r;
-                spilling = smoothstep(0.22, 0.36, ripple.breaking + 0.20 * uneven + 0.10 * (torn - 0.5));
-                let streaks = smoothstep(0.56, 0.84, torn + 0.24 * uneven) * smoothstep(0.45, 1.0, wild);
-                breakers = max(breakers, 0.42 * streaks);
+                // Where it topples the bubbles are dense. Around the camera river_map.wgsl has them already.
+                threads = max(threads, smoothstep(0.28, 0.50, ripple.breaking) * smoothstep(94.0, 122.0, distance));
             }
             let shore = run.bank * smoothstep(0.055, 0.25, ripple.height + 0.08 * open + 0.14 * rushing);
             foam = max(foam, max(shore, breakers) * wet * (0.22 + 0.67 * flecks));
-            foam = max(foam, spilling * (0.66 + 0.34 * flecks));
-            foam = max(foam, threads * smoothstep(0.1, 0.9, flecks + 0.3 * threads));
+            foam = max(foam, threads * smoothstep(0.0, 1.0, flecks + 0.45 * threads));
         }
         if curtain > 0.0 {
             let spray = smoothstep(0.29, 0.84, white);

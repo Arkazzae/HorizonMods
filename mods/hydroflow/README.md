@@ -26,9 +26,10 @@ Worlds that began without Hydroflow keep their land. Turn rivers off with
 ## The sea
 
 Waves follow the weather. On a calm day they barely rock a boat. Rain
-raises them within a minute or so, and a thunderstorm builds rows of waves
-several blocks high whose crests break into white foam. After a storm the
-sea takes longer to settle than it took to rise.
+raises them within a minute or so, and in a thunderstorm they grow several
+blocks high. They come in groups, a few large ones and then a quieter spell.
+Where a crest breaks it leaves white foam behind, which tears into a net and
+fades. After a storm the sea takes longer to settle than it took to rise.
 
 With [Weatherfront](../weatherfront) a downpour raises only the sea around
 the players it falls on. A cyclone sends its swell ahead: the waves grow

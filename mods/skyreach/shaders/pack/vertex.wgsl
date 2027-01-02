@@ -93,9 +93,7 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         let sea_level = abs(p.y - SEA_LEVEL) < 0.25;
         if sea_known() && sea_level && free > 0.0 {
             // The full waves of Hydroflow. They settle before the distant land begins, which has no corners to move.
-            let edge = frame.render_distance;
-            let side = max(abs(position.x), abs(position.z));
-            let kept = 1.0 - smoothstep(0.62 * edge, 0.94 * edge, side);
+            let kept = 1.0 - smoothstep(0.62, 0.94, sea_rim(position));
             return position + vec3<f32>(0.0, swell(p.xz, sea_open_corner(input.shaded_tint.rgb)).height * free * kept, 0.0);
         }
         if free == 0.0 || away > 120.0 || wave_height == 0.0 { return position; }
