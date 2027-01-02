@@ -23,6 +23,8 @@ fn warmth(id: &str, hot: bool) -> Option<f32> {
         "borscht" => 20.,
         "foragers_soup" => 25.,
         "burbot_soup" => 30.,
+        "tomato_soup" => 20.,
+        "bigos" => 30.,
         "dried_fruit_compote" => 10.,
         "sulfur_tea" => 40.,
         "glacier_chowder" => 35.,
@@ -35,7 +37,11 @@ fn warmth(id: &str, hot: bool) -> Option<f32> {
 /// What cools an overheated player, as a part of a whole cold drink.
 fn coolness(id: &str) -> Option<f32> {
     match id {
-        "foodandfestivities:snatcher_juice" | "foodandfestivities:dried_fruit_compote" | "minecraft:milk_bucket" => Some(1.),
+        "foodandfestivities:snatcher_juice"
+        | "foodandfestivities:dried_fruit_compote"
+        | "foodandfestivities:strawberry_shake"
+        | "foodandfestivities:lemonade"
+        | "minecraft:milk_bucket" => Some(1.),
         "minecraft:potion" | "minecraft:water_bottle" => Some(0.6),
         "foodandfestivities:mint_candy_drop" | "foodandfestivities:ice_pancakes" => Some(0.4),
         "minecraft:melon_slice" => Some(0.25),
@@ -100,4 +106,9 @@ fn cooling_halves_heat_only() {
     assert_eq!(warmth("glacier_chowder", false), Some(0.175));
     assert_eq!(warmth("mint_candy_drop", true), Some(-0.05));
     assert_eq!(warmth("ice_pancakes", true), None);
+    // Cold drinks cool and don't warm.
+    for drink in ["strawberry_shake", "lemonade"] {
+        assert_eq!(warmth(drink, true), None);
+        assert_eq!(coolness(&format!("foodandfestivities:{drink}")), Some(1.));
+    }
 }

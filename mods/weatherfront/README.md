@@ -52,8 +52,8 @@ dry. Damp air keeps them wet longer and makes sweat useless. Warm clothes from
 [Wardrobe](../wardrobe) make the heat worse.
 
 Milk, a water bottle and a slice of melon cool you. From
-[Food & Festivities](../foodandfestivities) so do snatcher juice, dried fruit
-compote, mint candy, ice pancakes and soup that has gone cold in a
+[Food & Festivities](../foodandfestivities) so do lemonade, strawberry shake,
+snatcher juice, dried fruit compote, mint candy, ice pancakes and soup that has gone cold in a
 [flask](../foodandfestivities#the-flask). Milk and water from the flask cool you too.
 
 ## Weather of warm lands
