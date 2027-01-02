@@ -231,11 +231,13 @@ const drinks=[...foods,...polarFoods].filter(({kind})=>kind==='drink').map(({id}
 const fromGame=['milk_bucket','honey_bottle','mushroom_stew','beetroot_soup','rabbit_stew'].map(id=>'minecraft:'+id);
 json(d+'tags/item/flask_drinks',{replace:false,values:[...drinks,...fromGame]});
 for(const [id,en,pl] of [
-  ['sip','%s • %s/4','%s • %s/4'],['hot','%s • %s/4 • hot','%s • %s/4 • gorące'],['cool','%s • %s/4 • lukewarm','%s • %s/4 • letnie'],
-  ['poured','Poured in: %s','Nalano: %s'],['full','There is no room for this in the flask.','W termosie nie ma na to miejsca.'],
+  // A full pot fills one flask.
+  ['sip','%s • %s/'+room,'%s • %s/'+room],['hot','%s • %s/'+room+' • hot','%s • %s/'+room+' • gorące'],['cool','%s • %s/'+room+' • lukewarm','%s • %s/'+room+' • letnie'],
+  ['poured','Poured in: %s','Nalano: %s'],['out','Poured out: %s','Wylano: %s'],['full','The flask is full.','Termos jest pełny.'],
+  ['mixed','There is another drink in the flask.','W termosie jest już inny napój.'],
   ['empty','The pot is empty.','Garnek jest pusty.'],['bowl','You need a bowl.','Potrzebujesz miski.'],
   ['flask','Fill it at a pot, a cow or water, or with a drink in your other hand.','Napełnij go z garnka, od krowy, wodą albo napojem z drugiej ręki.'],
-  ['next','Sneak and use to change the drink','Skradaj się i użyj, żeby zmienić napój'],
+  ['pour_out','Sneak and use to pour it out','Skradaj się i użyj, żeby wylać'],
   ['pot','%s • servings: %s/'+room,'%s • porcje: %s/'+room],
 ])text('message.'+ns+'.'+id,en,pl);
 for(const [id,en,pl] of [['milk_bucket','Milk','Mleko'],['water_bottle','Water','Woda'],['honey_bottle','Honey','Miód']])text('drink.'+ns+'.'+id,en,pl);

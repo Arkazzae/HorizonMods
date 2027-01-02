@@ -1,11 +1,12 @@
-//! The flask has four pockets, each for another drink. The stack takes on the food and the
-//! effects of the drink that is next, so the game itself drinks it.
+//! The flask holds one kind of drink, as many sips as a pot has servings. The stack takes on the
+//! food and the effects of the drink, so the game itself drinks it.
 use super::{
     ID,
     achievements::earn,
     generated::HOT,
     kitchen::{known_as, stack},
-    sips::{Drink, pack, pockets, sip},
+    pot::{POT, ROOM},
+    sips::{Drink, pack, sip},
 };
 use mod_api::*;
 
@@ -15,8 +16,8 @@ const MILK: &str = "minecraft:milk_bucket";
 const DRINKS: &str = "foodandfestivities:flask_drinks";
 const SINK: &str = "furnitureanddecor:kitchen_sink";
 const MILKED: [&str; 3] = ["minecraft:cow", "minecraft:mooshroom", "minecraft:goat"];
-const POCKETS: usize = 4;
-pub const SIPS: i32 = 4;
+/// A full pot fills one flask.
+const SIPS: i32 = ROOM;
 /// A hot drink stays hot for one day of the game.
 const HOT_FOR: i64 = 24000;
 /// How far somebody reaches for water.
@@ -30,47 +31,39 @@ pub fn register(r: &mut dyn Registrar) {
     r.item_part(item, Flask);
 }
 
-/// How much more of a drink fits in.
-fn room(drinks: &[Drink], id: &str) -> i32 {
-    match drinks.iter().find(|d| d.id == id) {
-        Some(drink) => (SIPS - drink.left).max(0),
-        None if drinks.len() < POCKETS => SIPS,
-        None => 0,
+/// How much more of a drink fits in. Drinks don't mix.
+fn room(inside: Option<&Drink>, id: &str) -> i32 {
+    match inside {
+        Some(drink) if drink.id == id => (SIPS - drink.left).max(0),
+        Some(_) => 0,
+        None => SIPS,
     }
 }
 
-/// Pours in as many sips as fit. What was in the pocket takes on the heat of the new ones.
-fn add(drinks: &mut Vec<Drink>, id: &str, sips: i32, now: i64) -> i32 {
-    let sips = sips.min(room(drinks, id));
-    if sips <= 0 {
-        return 0;
-    }
-    let heat = HOT.contains(&id).then_some(HOT_FOR);
-    if let Some(drink) = drinks.iter_mut().find(|d| d.id == id) {
-        let old = drink.hot_until.map_or(0, |until| (until - now).max(0));
-        drink.hot_until = heat.map(|new| {
-            now + (old * i64::from(drink.left) + new * i64::from(sips)) / i64::from(drink.left + sips)
-        });
-        drink.left += sips;
-    } else {
-        let hot_until = heat.map(|new| now + new);
-        drinks.push(Drink { id: id.into(), left: sips, hot_until });
-    }
-    sips
+/// The flask after as many sips as fit. The old ones take on the heat of the new ones.
+fn add(inside: Option<&Drink>, id: &str, sips: i32, now: i64) -> Option<(Drink, i32)> {
+    let sips = sips.min(room(inside, id));
+    (sips > 0).then_some(())?;
+    let old = inside.map_or(0, |d| d.left);
+    let hot_until = HOT.contains(&id).then(|| {
+        let heat = inside.and_then(|d| d.hot_until).map_or(0, |until| (until - now).max(0));
+        now + (heat * i64::from(old) + HOT_FOR * i64::from(sips)) / i64::from(old + sips)
+    });
+    Some((Drink { id: id.into(), left: old + sips, hot_until }, sips))
 }
 
-/// The flask with these pockets, ready to drink the chosen one. Its name and the like stay.
-fn with(host: &dyn Host, flask: &ItemStack, drinks: &[Drink], chosen: usize) -> Option<ItemStack> {
+/// The flask with this drink, or an empty one. Its name and the like stay.
+fn with(host: &dyn Host, flask: &ItemStack, drink: Option<&Drink>) -> Option<ItemStack> {
     let id = |name: &str| ComponentId::new(name);
     let custom = id("minecraft:custom_data")?;
     let mut flask = ItemResource::of(flask);
     for name in ["minecraft:consumable", "minecraft:food"] {
         flask = flask.without_component(host, &id(name)?);
     }
-    let Some(drink) = drinks.get(chosen) else {
+    let Some(drink) = drink else {
         return flask.without_component(host, &custom).to_stack(1);
     };
-    flask = flask.with_component(host, &custom, pack(drinks, chosen)).ok()?;
+    flask = flask.with_component(host, &custom, pack(drink)).ok()?;
     let inside = ItemResource::of(&stack(host, &drink.id)?);
     let consumable = id("minecraft:consumable")?;
     if let Some(Tag::Compound(mut how)) = inside.value(host, &consumable) {
@@ -116,16 +109,14 @@ pub fn pour(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, id: &str, 
     let holder = LivingRef::new(player.entity());
     let now = player.entity().level(host)?.game_time(host)?;
     let flask = holder.hand_item(host, hand)?;
-    let (mut drinks, chosen) = pockets(host, &flask)?;
-    let went = add(&mut drinks, id, sips, now);
-    if went == 0 {
-        say(host, player, "full");
+    let inside = sip(host, &flask);
+    let Some((drink, went)) = add(inside.as_ref(), id, sips, now) else {
+        say(host, player, if inside?.id == id { "full" } else { "mixed" });
         return Some(0);
-    }
-    let filled = with(host, &flask, &drinks, chosen)?;
+    };
+    let filled = with(host, &flask, Some(&drink))?;
     holder.set_hand_item(host, hand, Some(filled)).ok()?;
-    let drink = drinks.iter().find(|d| d.id == id)?;
-    let (words, hot) = line(drink, now);
+    let (words, hot) = line(&drink, now);
     let _ = player.action_bar(host, Text::translate(format!("message.{ID}.poured"), vec![words]));
     if hot {
         earn(host, player, "foodandfestivities:flask");
@@ -136,10 +127,11 @@ pub fn pour(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, id: &str, 
 /// What a click with the flask does before anybody drinks. Both sides ask it.
 #[derive(Debug, PartialEq)]
 enum Aim {
-    Next,
     /// The drink in the other hand, and how many sips one of it has.
     Hand(String, i32),
     Water,
+    /// Sneaking pours the drink out, so that another one can go in.
+    Out,
 }
 
 /// The name of something that goes into a flask.
@@ -165,20 +157,21 @@ fn at_water(host: &dyn Host, player: PlayerRef) -> Option<bool> {
 }
 
 fn aim(host: &dyn Host, player: PlayerRef, flask: &ItemStack, hand: Hand) -> Option<Aim> {
-    let (drinks, _) = pockets(host, flask)?;
-    if drinks.len() > 1 && player.is_secondary_use_active(host)? {
-        return Some(Aim::Next);
-    }
+    let inside = sip(host, flask);
+    let room = |id: &str| room(inside.as_ref(), id);
     if hand == Hand::Main
         && let Some(other) = LivingRef::new(player.entity()).hand_item(host, Hand::Off)
         && let Some(id) = drinkable(host, &other)
-        && room(&drinks, &id) > 0
+        && room(&id) > 0
     {
-        // A whole bucket fills a pocket.
+        // A bucket fills the whole flask.
         let sips = if id == MILK { SIPS } else { 1 };
         return Some(Aim::Hand(id, sips));
     }
-    (room(&drinks, WATER) > 0 && at_water(host, player)?).then_some(Aim::Water)
+    if room(WATER) > 0 && at_water(host, player)? {
+        return Some(Aim::Water);
+    }
+    (inside.is_some() && player.is_secondary_use_active(host)?).then_some(Aim::Out)
 }
 
 fn sound(host: &mut dyn ServerHost, player: PlayerRef, sound: &str) -> Option<()> {
@@ -191,14 +184,14 @@ fn sound(host: &mut dyn ServerHost, player: PlayerRef, sound: &str) -> Option<()
 fn act(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, aim: Aim) -> Option<()> {
     let holder = LivingRef::new(player.entity());
     match aim {
-        Aim::Next => {
+        Aim::Out => {
             let flask = holder.hand_item(host, hand)?;
-            let (drinks, chosen) = pockets(host, &flask)?;
-            let next = (chosen + 1) % drinks.len().max(1);
-            let now = player.entity().level(host)?.game_time(host)?;
-            let turned = with(host, &flask, &drinks, next)?;
-            holder.set_hand_item(host, hand, Some(turned)).ok()?;
-            let _ = player.action_bar(host, line(drinks.get(next)?, now).0);
+            let drink = sip(host, &flask)?;
+            let empty = with(host, &flask, None)?;
+            holder.set_hand_item(host, hand, Some(empty)).ok()?;
+            let words = vec![name(&drink.id)];
+            let _ = player.action_bar(host, Text::translate(format!("message.{ID}.out"), words));
+            sound(host, player, "minecraft:item.bucket.empty")?;
         }
         Aim::Water => {
             pour(host, player, hand, WATER, SIPS)?;
@@ -206,8 +199,9 @@ fn act(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, aim: Aim) -> Op
         }
         Aim::Hand(id, each) => {
             let other = holder.hand_item(host, Hand::Off)?;
-            let (drinks, _) = pockets(host, &holder.hand_item(host, hand)?)?;
-            let used = (other.count() as i32).min((room(&drinks, &id) + each - 1) / each).max(1) as u32;
+            let inside = sip(host, &holder.hand_item(host, hand)?);
+            let fit = (room(inside.as_ref(), &id) + each - 1) / each;
+            let used = (other.count() as i32).min(fit).max(1) as u32;
             let vessel = vessel(host, &other, used);
             pour(host, player, hand, &id, used as i32 * each)?;
             if !player.is_creative(host)? {
@@ -262,17 +256,21 @@ impl ItemPart for Flask {
     }
 
     fn use_on(&self, side: HostSide<'_>, event: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
-        let sink = |host: &dyn Host| {
+        let at = |host: &dyn Host, id: &str| {
             let level = host.player(event.player)?.entity().level(host)?;
-            (level.block(host, event.pos)? == host.block_key(SINK)?).then_some(())
+            (level.block(host, event.pos)? == host.block_key(id)?).then_some(())
         };
         match side {
             HostSide::Client(host) => {
-                sink(host)?;
+                at(host, POT).or_else(|| at(host, SINK))?;
                 Some(InteractionResult::Consume)
             }
             HostSide::Server(host) => {
-                sink(host)?;
+                // Nobody who sneaks at a pot wants to pour the soup out.
+                if at(host, POT).is_some() {
+                    return Some(InteractionResult::Consume);
+                }
+                at(host, SINK)?;
                 let player = host.player(event.player)?;
                 if pour(host, player, event.hand, WATER, SIPS)? > 0 {
                     sound(host, player, "minecraft:item.bottle.fill")?;
@@ -313,53 +311,35 @@ impl ItemPart for Flask {
     }
 
     fn tooltip(&self, host: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
-        let Some((drinks, chosen)) = pockets(host, event.stack) else {
-            return;
-        };
-        let now = host.local_player().and_then(|p| p.entity().level(host)?.game_time(host));
-        let now = now.unwrap_or(0);
-        for (i, drink) in drinks.iter().enumerate() {
-            let (words, hot) = line(drink, now);
-            let color = if hot { WARM } else if i == chosen { WHITE } else { GREY };
-            let mark = if i == chosen && drinks.len() > 1 { "> " } else { "" };
-            event.lines.push((Text::translate("%s%s", vec![Text::literal(mark), words]), color));
+        let mut hint = "flask";
+        if let Some(drink) = sip(host, event.stack) {
+            let now = host.local_player().and_then(|p| p.entity().level(host)?.game_time(host));
+            let (words, hot) = line(&drink, now.unwrap_or(0));
+            event.lines.push((words, if hot { WARM } else { WHITE }));
+            hint = "pour_out";
         }
-        let hint = match drinks.len() {
-            0 => "flask",
-            1 => return,
-            _ => "next",
-        };
         event.lines.push((Text::translate(format!("message.{ID}.{hint}"), vec![]), GREY));
     }
 
     fn item_bar(&self, host: &dyn ClientHost, event: &mut ItemBarEvent<'_>) {
-        let Some((drinks, _)) = pockets(host, event.stack).filter(|(d, _)| !d.is_empty()) else {
-            return;
-        };
-        let sips: i32 = drinks.iter().map(|d| d.left).sum();
-        let full = SIPS * POCKETS as i32;
-        *event.bar = Some(((sips * 13 / full).clamp(1, 13), 0x6fb7d8));
+        if let Some(drink) = sip(host, event.stack) {
+            *event.bar = Some(((drink.left * 13 / SIPS).clamp(1, 13), 0x6fb7d8));
+        }
     }
 }
 
 /// After a sip. In creative mode the flask stays as it was.
 pub fn finish(h: &mut dyn ServerHost, e: &mut LivingEntityUseItemFinishEvent<'_>) -> Option<()> {
-    let drink = sip(h, e.stack)?;
+    let mut drink = sip(h, e.stack)?;
     let player = h.players().acting_player()?;
     let now = player.entity().level(h)?.game_time(h)?;
-    let (mut drinks, mut chosen) = pockets(h, e.stack)?;
     if player.is_creative(h)? {
         *e.result = Some(e.stack.clone());
     } else {
-        drinks[chosen].left -= 1;
-        if drinks[chosen].left <= 0 {
-            drinks.remove(chosen);
-            chosen = chosen.min(drinks.len().saturating_sub(1));
-        }
-        *e.result = with(h, e.stack, &drinks, chosen);
+        drink.left -= 1;
+        *e.result = with(h, e.stack, Some(&drink).filter(|d| d.left > 0));
     }
-    let left = Drink { left: (drink.left - 1).max(0), ..drink };
-    let _ = player.action_bar(h, line(&left, now).0);
+    let _ = player.action_bar(h, line(&drink, now).0);
     Some(())
 }
 
@@ -370,28 +350,24 @@ mod tests {
     const SOUP: &str = "foodandfestivities:borscht";
 
     #[test]
-    fn every_pocket_takes_four_sips_of_one_drink() {
-        let mut drinks = vec![];
-        assert_eq!(add(&mut drinks, SOUP, 8, 0), 4);
-        assert_eq!(add(&mut drinks, SOUP, 1, 0), 0);
-        for id in [MILK, WATER, "foodandfestivities:hot_cocoa"] {
-            assert_eq!(add(&mut drinks, id, 2, 0), 2);
+    fn a_flask_takes_eight_sips_of_one_drink() {
+        let (soup, went) = add(None, SOUP, 5, 0).unwrap();
+        assert_eq!((soup.left, went), (5, 5));
+        for other in [MILK, WATER, "foodandfestivities:hot_cocoa"] {
+            assert_eq!(add(Some(&soup), other, 1, 0), None);
         }
-        // All pockets are taken, but the open ones still have room.
-        assert_eq!(add(&mut drinks, "minecraft:honey_bottle", 1, 0), 0);
-        assert_eq!(add(&mut drinks, WATER, 4, 0), 2);
-        assert_eq!(drinks.len(), POCKETS);
+        let (full, went) = add(Some(&soup), SOUP, 8, 0).unwrap();
+        assert_eq!((full.left, went), (8, 3));
+        assert_eq!(add(Some(&full), SOUP, 1, 0), None);
     }
 
     #[test]
     fn fresh_soup_warms_up_the_old_one() {
-        let mut drinks = vec![];
-        add(&mut drinks, SOUP, 2, 0);
-        assert_eq!(drinks[0].hot_until, Some(HOT_FOR));
+        let (soup, _) = add(None, SOUP, 2, 0).unwrap();
+        assert_eq!(soup.hot_until, Some(HOT_FOR));
         // Two cold sips and two hot ones are hot for half as long.
-        add(&mut drinks, SOUP, 2, HOT_FOR * 2);
-        assert_eq!(drinks[0].hot_until, Some(HOT_FOR * 2 + HOT_FOR / 2));
-        add(&mut drinks, MILK, 4, 0);
-        assert_eq!(drinks[1].hot_until, None);
+        let (soup, _) = add(Some(&soup), SOUP, 2, HOT_FOR * 2).unwrap();
+        assert_eq!(soup.hot_until, Some(HOT_FOR * 2 + HOT_FOR / 2));
+        assert_eq!(add(None, MILK, 8, 0).unwrap().0.hot_until, None);
     }
 }

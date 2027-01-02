@@ -147,12 +147,12 @@ jednym węglu. Widać, ile jeszcze zostało.
   zostaje w środku. Postaw go na stole, a każdy się poczęstuje jak ciastem.
 - Kliknij garnek [termosem](#the-flask), żeby napełnić termos.
 
-<!-- the-flask cc444d2c -->
+<!-- the-flask f344adda -->
 ### Termos
 
 **Termos wyprawowy** wytworzysz tak: sztabka żelaza nad dwiema sztabkami miedzi, a obok
-górnej sztabki miedzi skóra. Jest wielokrotnego użytku. Ma cztery przegródki po cztery
-łyki, a w każdej może być inny napój.
+górnej sztabki miedzi skóra. Jest wielokrotnego użytku. Mieści jeden rodzaj napoju naraz,
+osiem łyków, więc pełny garnek napełnia jeden termos.
 
 | Co nalać | Jak |
 | --- | --- |
@@ -161,10 +161,11 @@ górnej sztabki miedzi skóra. Jest wielokrotnego użytku. Ma cztery przegródki
 | Wodę | Kliknij źródło wody albo zlew z [Furniture & Decor](../furnitureanddecor) |
 | Każdy inny napój | Trzymaj go w drugiej ręce i użyj termosu. Nadają się wiadro mleka, butelki wody i miodu, sok, napar oraz gulasze i zupy z samej gry. Naczynia do ciebie wracają. |
 
-Użyj termosu, żeby się napić. Skradaj się i użyj go, żeby zmienić napój. Opis termosu
-wymienia przegródki, a pasek pokazuje, ile jest w środku. Każdy łyk syci i działa jak
-całe danie, także w dzienniku smakosza. Gorące napoje trzymają ciepło przez dobę w grze,
-czyli 20 minut. Świeża zupa podgrzewa resztę starej.
+Użyj termosu, żeby się napić. Każdy łyk syci i działa jak całe danie, także w dzienniku
+smakosza. Opis termosu podaje nazwę napoju, a pasek pokazuje, ile jeszcze zostało. Napojów
+nie zmieszasz. Żeby zmienić napój, wypij go do końca albo skradaj się i użyj termosu, a go
+wylejesz. Gorące napoje trzymają ciepło przez dobę w grze, czyli 20 minut. Świeża zupa
+podgrzewa resztę starej.
 
 Przydaje się to z modem [Weatherfront](../weatherfront). Gorąca zupa rozgrzewa na mrozie,
 a mleko, woda, sok albo wystygła zupa pomagają w upale. W [Trailbound](../trailbound)

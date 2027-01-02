@@ -147,8 +147,8 @@ piece of coal cooks. You see how much is left.
 ### The flask
 
 Craft an **Expedition Flask** with an iron ingot above two copper ingots and
-leather beside the upper copper ingot. You use it again and again. It has four
-pockets with four sips each, and every pocket takes another drink.
+leather beside the upper copper ingot. You use it again and again. It holds one
+kind of drink at a time, eight sips of it, so a full pot fills one flask.
 
 | Pour in | How |
 | --- | --- |
@@ -157,10 +157,11 @@ pockets with four sips each, and every pocket takes another drink.
 | Water | Use it on a water source or on the sink of [Furniture & Decor](../furnitureanddecor) |
 | Any other drink | Hold it in your other hand and use the flask. Milk buckets, water and honey bottles, juice, tea and stews from the game fit. You get the containers back. |
 
-Use the flask to drink. Sneak and use it to change the drink. The tooltip lists
-the pockets, and the bar shows how full the flask is. Each sip feeds you and works
-like the whole dish, also in the food journal. Hot drinks stay hot for one day of
-the game, which is 20 minutes. Fresh soup warms up what is left of the old one.
+Use the flask to drink. Each sip feeds you and works like the whole dish, also in
+the food journal. The tooltip names the drink, and the bar shows how much is left.
+Drinks don't mix: to change the drink, finish it, or sneak and use the flask to
+pour it out. Hot drinks stay hot for one day of the game, which is 20 minutes.
+Fresh soup warms up what is left of the old one.
 
 [Weatherfront](../weatherfront) makes use of it. Hot soup warms you in the cold,
 and milk, water, juice or a soup that has cooled down help in the heat.
