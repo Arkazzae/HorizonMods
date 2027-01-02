@@ -360,19 +360,31 @@ and **Waves under water**. **Fog density** is under **Fog and mist**.
 **Less flashing** keeps lamps and plants from pulsing and softens lightning.
 
 Three sets of values are in [presets](shaders/presets). Medium matches the
-defaults. Low took a little over half the GPU time of High in two still views
-at 1280 × 720. To use one, close the game and copy the file over
+defaults. To use one, close the game and copy the file over
 `shaderpacks/.horizon-options/skyreach.txt` in the game folder. This replaces
 your own Skyreach settings, so keep a copy of them.
 
+We measured all three on an RTX 4070 SUPER at 1920 × 1080, capped at 60 FPS.
+Our test flights cross mountains, a lake and a castle, and pass through a fern
+garden and an ice cave.
+
+| | Graphics time per frame | Frame rate |
+|---|---|---|
+| Ray tracing off, far terrain at 256 chunks | Low 6 ms, Medium 6 to 8 ms, High 6 to 9 ms | 60 FPS all the way |
+| Ray tracing on, far terrain at 96 chunks | Low 6 to 9 ms, Medium 8 to 15 ms, High 9 to 15 ms | 60 FPS, a few late frames while climbing high above the mountains |
+
+A frame has to be ready within 16.7 ms to hold 60 FPS.
+
 Ray tracing is a setting of the game, not of the pack. With it on, lamps
 cast real shadows. It needs a card that supports it and a restart of the game.
-With **Adaptive distant terrain** on, as it is by default, all three presets
-held 60 FPS in our test flights. Far terrain beyond its 96 chunks slows ray
-tracing down: at 128 some frames came late while climbing high, and at 256 the
-frame rate dropped. If you want to see that far, set **Far Detail** to
-**Reduced** in the game's video settings. Distant blocks get coarser, and all
-three presets held 60 FPS at 256 chunks.
+The first start after an update of Skyreach then takes up to two minutes longer,
+because the game has to prepare the shaders again. Later starts are quick.
+
+With **Adaptive distant terrain** on, as it is by default, far terrain reaches
+96 chunks. Anything beyond that slows ray tracing down: at 128 some frames came
+late while climbing high, and at 256 the frame rate dropped. If you want to see
+that far, set **Far Detail** to **Reduced** in the game's video settings.
+Distant blocks get coarser, and all three presets held 60 FPS at 256 chunks.
 
 With ray tracing on, Skyreach keeps 4 chunks around you for rays instead of
 the game's 8, because 8 slow the game down a lot. Lamps look the same, but

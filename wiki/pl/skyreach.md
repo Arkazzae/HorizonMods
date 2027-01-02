@@ -354,7 +354,7 @@ oryginalnej siatki. Cienie i kolizje nadal trzymają się siatki bloków, więc
 widoczne rozbryzgi i zawinięcia mogą wystawać poza jej krawędzie. To Minecraft
 decyduje, które bloki się napełniają, a które opróżniają.
 
-<!-- settings-and-speed 7cdc38ea -->
+<!-- settings-and-speed e4337aa8 -->
 ### Ustawienia a płynność
 
 Jeśli gra działa wolno, zacznij od tych ustawień.
@@ -376,21 +376,32 @@ wodą** (Waves under water). **Gęstość mgły** (Fog density) znajdziesz na st
 pulsują, a pioruny są łagodniejsze.
 
 W folderze [presets](shaders/presets) są trzy gotowe zestawy. Średni ma
-wartości domyślne. Niski w dwóch nieruchomych ujęciach w 1280 × 720 zajmował
-karcie graficznej trochę ponad połowę czasu Wysokiego. Żeby użyć zestawu, zamknij
-grę i skopiuj plik w miejsce `shaderpacks/.horizon-options/skyreach.txt`
-w folderze gry. Zastąpi on twoje ustawienia Skyreach, więc najpierw zrób ich
-kopię.
+wartości domyślne. Żeby użyć zestawu, zamknij grę i skopiuj plik w miejsce
+`shaderpacks/.horizon-options/skyreach.txt` w folderze gry. Zastąpi on twoje
+ustawienia Skyreach, więc najpierw zrób ich kopię.
+
+Wszystkie trzy zmierzyliśmy na karcie RTX 4070 SUPER w 1920 × 1080, z limitem
+60 FPS. Loty próbne prowadzą nad górami, jeziorem i zamkiem oraz przez ogród
+paproci i lodową jaskinię.
+
+| | Czas karty graficznej na klatkę | Płynność |
+|---|---|---|
+| Bez ray tracingu, daleki teren do 256 chunków | Niski 6 ms, Średni od 6 do 8 ms, Wysoki od 6 do 9 ms | 60 FPS przez całą drogę |
+| Z ray tracingiem, daleki teren do 96 chunków | Niski od 6 do 9 ms, Średni od 8 do 15 ms, Wysoki od 9 do 15 ms | 60 FPS, kilka spóźnionych klatek podczas wysokiego wznoszenia nad górami |
+
+Żeby gra trzymała 60 FPS, klatka musi być gotowa w 16,7 ms.
 
 Ray tracing to ustawienie gry, a nie paczki. Gdy jest włączony, lampy rzucają
 prawdziwe cienie. Wymaga karty, która go obsługuje, i ponownego uruchomienia
-gry. Z włączonym **Zasięgiem terenu zależnym od pogody**, czyli tak jak
-domyślnie, wszystkie trzy zestawy trzymały w naszych lotach próbnych 60 FPS.
-Teren dalszy niż te 96 chunków spowalnia ray tracing. Przy 128 niektóre klatki
-spóźniały się podczas wysokiego wznoszenia, a przy 256 spadała liczba klatek.
-Jeśli chcesz widzieć tak daleko, ustaw w ustawieniach graficznych gry **Dalekie
-Szczegóły** na **Ograniczone** (Reduced). Odległe bloki będą grubsze, ale
-wszystkie trzy zestawy trzymały wtedy 60 FPS przy 256 chunkach.
+gry. Pierwsze uruchomienie po aktualizacji Skyreach trwa wtedy nawet dwie minuty
+dłużej, bo gra musi od nowa przygotować shadery. Następne są szybkie.
+
+Z włączonym **Zasięgiem terenu zależnym od pogody**, czyli tak jak domyślnie,
+daleki teren sięga 96 chunków. Wszystko dalej spowalnia ray tracing. Przy 128
+niektóre klatki spóźniały się podczas wysokiego wznoszenia, a przy 256 spadała
+liczba klatek. Jeśli chcesz widzieć tak daleko, ustaw w ustawieniach graficznych
+gry **Dalekie Szczegóły** na **Ograniczone** (Reduced). Odległe bloki będą
+grubsze, ale wszystkie trzy zestawy trzymały wtedy 60 FPS przy 256 chunkach.
 
 Z ray tracingiem Skyreach trzyma dla promieni 4 chunki wokół ciebie zamiast 8,
 jak robi to gra, bo 8 mocno ją spowalnia. Lampy wyglądają tak samo, ale rzeczy
