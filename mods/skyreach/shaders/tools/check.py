@@ -135,8 +135,13 @@ def check_materials():
         ]
         # Red sand is no brighter than earth and keeps all of its sunlight.
         pale = manifest["tags"][6]["sprites"]
-        for tile, listed in (("sand", True), ("sandstone_top", True), ("sandstone", True), ("red_sand", False), ("red_sandstone", False)):
-            assert any(fnmatchcase("block/" + tile, pattern) for pattern in pale) == listed, tile
+        for tile, listed in (
+            ("block/sand", True), ("block/sandstone_top", True), ("block/sandstone", True), ("block/red_sand", False), ("block/red_sandstone", False),
+            # The walls of Deepwild's hot springs, and the glass in sandstone. Water spilling over the terraces is no rock.
+            ("deepwild:block/travertine", True), ("deepwild:block/travertine_side", True), ("deepwild:block/sinter", True),
+            ("deepwild:block/vein_crack_sand_1", True), ("deepwild:block/vein_crack_slate_1", False), ("deepwild:block/travertine_spill", False),
+        ):
+            assert any(fnmatchcase(tile, pattern) for pattern in pale) == listed, tile
         # A small mushroom or a layer of litter must leave the cell
         # above the floor open to light. Giant mushroom blocks stay solid.
         assert material("leaf_litter") == 81

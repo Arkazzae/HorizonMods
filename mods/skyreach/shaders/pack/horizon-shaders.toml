@@ -1142,7 +1142,9 @@ sprites = ["block/dirt", "block/coarse_dirt", "block/grass_block_side", "block/p
 # As bright as snow in the texture, though real sand is far darker.
 [[tags]]
 id = "pale"
-sprites = ["block/sand", "block/sandstone*", "block/cut_sandstone", "block/chiseled_sandstone"]
+sprites = ["block/sand", "block/sandstone*", "block/cut_sandstone", "block/chiseled_sandstone",
+    "deepwild:block/vein_crack_sand_*", "deepwild:block/vein_mouth_sand", "deepwild:block/travertine", "deepwild:block/travertine_side",
+    "deepwild:block/sinter"]
 
 [[materials]]
 id = 55

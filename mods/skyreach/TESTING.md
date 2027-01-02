@@ -1681,6 +1681,28 @@ enclosed room. Compare the same camera at times 3000, 6000, 9000 and
 the same side of your hand at every hour. Repeat under a clear sky to
 check the shadow edge at noon.
 
+### A lantern on pale rock
+
+Sand, sandstone and the travertine of Deepwild's hot springs are as pale as
+snow in their textures, so a lantern used to light a cave of them up like a
+screen. Build this room anywhere below ground and look at its far wall with
+Hide GUI on, 15 blocks away:
+
+```text
+fill -14 -27 -14 14 -14 14 minecraft:stone
+fill -12 -25 -12 12 -16 12 minecraft:air
+fill -12 -25 13 -5 -16 13 minecraft:sandstone
+fill 5 -25 13 12 -16 13 deepwild:travertine
+setblock -6 -25 9 minecraft:lantern
+setblock 6 -25 9 minecraft:lantern
+```
+
+Both walls should be clearly paler than the stone between them, with every
+layer of the texture to be seen right behind the lanterns. Replace a part of
+a wall with `quartz_block`, which stays nearly white. Carry a lantern into a
+sandstone cave at night: the walls must not run together into one yellow
+area.
+
 ### Lamps behind a pool wall
 
 On the same disposable seed with time fixed at 18000 and the HUD hidden,

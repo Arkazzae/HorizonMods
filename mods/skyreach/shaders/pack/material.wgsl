@@ -462,6 +462,7 @@ const FLOE_CRACK: vec3<f32> = vec3<f32>(0.20, 0.32, 0.42);
 const LEAF_THROUGH: vec3<f32> = vec3<f32>(0.85, 0.78, 0.48);
 const SAND_KEEPS: vec3<f32> = vec3<f32>(1.0, 0.92, 0.78);
 const SAND_THROWS: vec3<f32> = vec3<f32>(0.60, 0.37, 0.15);
+const SAND_LAMPS: f32 = 0.5;
 const SOUL_FLAME: vec3<f32> = vec3<f32>(0.11, 0.73, 1.0);
 const RED_FLAME: vec3<f32> = vec3<f32>(1.0, 0.04, 0.02);
 
@@ -596,6 +597,8 @@ fn material(raw: MaterialInput) -> Surface {
         let side = (0.5 - 0.5 * normal.y) * levels.y * occlusion * light.clouds.sun;
         let kept = SAND_KEEPS / (1.0 + 0.75 * luma(light.direct));
         total += day * (climate[C_BOUNCE].rgb * SAND_THROWS * side - light.direct * (1.0 - kept));
+        // A single lantern would do the same to a whole cave of sandstone.
+        total -= lamp_highlights(light.lamps) * (SAND_LAMPS * (1.0 - 0.6 * day * levels.y));
     }
     if id == M_ICE && !sheet {
         if under_ice {
