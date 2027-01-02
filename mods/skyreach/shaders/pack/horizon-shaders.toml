@@ -194,7 +194,7 @@ writes = ["local_sources", "local_light", "lamp_field", "surface_cells", "partic
 # Static emitters for nearby and detailed far tiles. See lamps.rs.
 [[resource]]
 name = "far_lamps"
-buffer = 5013520
+buffer = 9142288
 element = "u32"
 keep = "world"
 

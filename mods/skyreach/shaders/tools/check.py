@@ -258,7 +258,7 @@ def check_cloud_lighting():
         resources = {r["name"]: r for r in manifest["resource"]}
         assert resources["far_relief"]["buffer"] == 4 * 2 * (4 + 2 * 512 * 512)
         assert resources["far_relief"]["keep"] == "world"
-        assert resources["far_lamps"]["buffer"] == 4 * (4 + 48 * 32 * 48 * (1 + 8 * 2))
+        assert resources["far_lamps"]["buffer"] == 4 * (4 + 48 * 32 * 48 * (1 + 15 * 2))
         assert resources["far_lamps"]["keep"] == "world"
         for field in fields:
             assert resources[field]["size"] == [cells, cells]

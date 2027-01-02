@@ -2971,6 +2971,15 @@ Put an enchanting table between the lectern and a stonecutter in the same room.
 Its violet light should mix evenly with that of the lantern. No yellow patches
 should show on the wall around its neighbours.
 
+### Many lamps of different colours
+
+Build three closed rooms of smooth stone side by side, each 11 blocks wide. In
+one, scatter glow lichen over the back wall. In the next, hang a lantern, a soul
+lantern and a redstone torch six blocks apart. In the third, place a sea
+lantern, a torch and an enchanting table. Look at each room from the far wall.
+The colours should run into one another. No straight line should cross the
+walls, the floor and the ceiling where a block coordinate is a multiple of 8.
+
 ## Cold nights, foliage and local precipitation
 
 With seed 24, a clear sky, time 17900 and the HUD hidden, look straight

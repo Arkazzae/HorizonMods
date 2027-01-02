@@ -3,7 +3,8 @@
 // Each eight-block bin lists only lights whose sphere can touch its cells.
 const BINS: [i32; 3] = [48, 32, 48];
 const COUNT: usize = 48 * 32 * 48;
-const LIMIT: usize = 8;
+// The header of a bin counts to fifteen.
+const LIMIT: usize = 15;
 pub const WORDS: usize = 4 + COUNT * (1 + LIMIT * 2);
 
 // Skip whole sections outside the packed field before cloning their
@@ -41,18 +42,24 @@ impl Lamps {
         for z in span(2) {
             for y in span(1) {
                 for x in span(0) {
-                    // Twice the offset to the bin centre. Rank by proximity
-                    // with a stable spatial tie break, independent of flight.
+                    // Twice the offset to the bin centre. Rank by the most
+                    // light a lamp can give this bin, so that dropping the
+                    // last one shows least at the edge. The distance to the
+                    // centre breaks ties. Both are independent of flight.
                     let d = [x, y, z].map(|v| v * 16 + 7);
                     let delta: [i32; 3] = std::array::from_fn(|i| (d[i] - p[i] * 2).abs());
                     let nearest = delta.map(|v| (v - 7).max(0));
-                    let square = |a: [i32; 3]| a.into_iter().map(|v| v * v).sum::<i32>();
-                    if square(nearest) >= 4 * reach * reach {
+                    let length = |a: [i32; 3]| {
+                        (a.into_iter().map(|v| v * v).sum::<i32>() as f32).sqrt() / 2.0
+                    };
+                    let (near, middle) = (length(nearest), length(delta));
+                    let level = reach as f32 - near;
+                    if level <= 0.0 {
                         continue;
                     }
-                    let priority = 255 - (square(delta) / 16).min(255);
+                    let priority = ((level + 0.25 * (near - middle) + 1.6) * 15.0) as u8;
                     let bin = &mut self.bins[(x + 48 * (y + 32 * z)) as usize];
-                    let key = item | (priority as u64) << 56;
+                    let key = item | u64::from(priority) << 56;
                     if key <= bin[LIMIT - 1] {
                         continue;
                     }
@@ -140,8 +147,8 @@ mod tests {
     fn duplicate_sections_and_lava_overflow_have_stable_membership() {
         let build = |reverse: bool| {
             let mut field = Lamps::new([0; 3]);
-            for i in 0..16 {
-                let x = if reverse { 15 - i } else { i };
+            for i in 0..24 {
+                let x = if reverse { 23 - i } else { i };
                 for _ in 0..2 {
                     field.add([x, 3, 3], [1.0, 0.45, 0.13], 15);
                 }
@@ -155,7 +162,22 @@ mod tests {
             .map(|v| v.0[0])
             .collect::<Vec<_>>();
         positions.sort();
-        assert_eq!(positions, (0..8).collect::<Vec<_>>());
+        assert_eq!(positions, (0..15).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_crowd_of_weak_lights_leaves_room_for_a_lantern() {
+        // Lichen on the far side of a wall, a lantern in the next bin.
+        let mut field = Lamps::new([0; 3]);
+        for i in 0..20 {
+            field.add([i % 5, i / 5, 3], LICHEN, 7);
+        }
+        field.add([13, 3, 3], [1.0, 0.7, 0.4], 15);
+        let data = field.pack();
+        for x in [7, 8] {
+            let list = read(&data, [x, 3, 3]);
+            assert!(list.iter().any(|v| v.1 == 15), "no lantern at {x}");
+        }
     }
 
     #[test]
