@@ -78,11 +78,13 @@ impl Job {
     fn start(h: &mut dyn ServerHost, e: &PlayerDestroyedBlockEvent) -> Option<(u128, Self)> {
         let meta = h.block_states();
         let name = meta.name(e.state.block()).ok()?;
+        let mut origin = e.pos;
         let (kind, tag, suffix) = if let Some(species) = tree::wood(name)
             && e.state.property(&meta, "axis") == Ok(Some("y"))
         {
             (Kind::Tree(species.to_owned()), "minecraft:axes", "_axe")
-        } else if crops::mature(h, e.state) {
+        } else if let Some(foot) = crops::foot(h, e.state, e.pos) {
+            origin = foot;
             (Kind::Crops, "minecraft:hoes", "_hoe")
         } else {
             (
@@ -111,7 +113,7 @@ impl Job {
                 kind,
                 cut: Cut {
                     level: p.entity().level(h)?,
-                    origin: e.pos,
+                    origin,
                     original: e.state,
                     eye: p.entity().eye_position(h)?.into(),
                     slot: p.selected_slot(h)?,

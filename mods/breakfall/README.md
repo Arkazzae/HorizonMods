@@ -46,7 +46,7 @@ Drops appear at the original blocks. The moving tree and ore fragments are tempo
 
 ### CropCapitator
 
-A hoe harvests mature wheat, carrots, potatoes, beetroot and nether wart in a 5×5 square centred on the first plant at the same height. It also takes the pineapples, sunflowers, corn, cabbage and rice of [Food & Festivities](../foodandfestivities), but not its tomatoes and strawberries, which bear again when you pick them. Younger plants stay in place. Replant by hand.
+A hoe harvests mature wheat, carrots, potatoes, beetroot and nether wart in a 5×5 square centred on the first plant at the same height. It also takes the pineapples, sunflowers, corn, cabbage and rice of [Food & Festivities](../foodandfestivities), but not its tomatoes and strawberries, which bear again when you pick them. On tall plants either half will do. Younger plants stay in place. Replant by hand.
 
 ## Host controls
 

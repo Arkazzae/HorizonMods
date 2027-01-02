@@ -14,6 +14,17 @@ fn ripe(name: &str, age: Option<&str>) -> bool {
     }
 }
 
+/// The upper half of a tall crop of Food & Festivities. It opens when the crop is ripe.
+fn ear(name: &str, bloom: Option<&str>) -> bool {
+    bloom == Some("open")
+        && matches!(
+            name,
+            "foodandfestivities:corn_top"
+                | "foodandfestivities:rice_top"
+                | "foodandfestivities:sunflower_head"
+        )
+}
+
 fn field([x, y, z]: Pos) -> impl Iterator<Item = Pos> {
     (-2..=2).flat_map(move |dx| {
         (-2..=2).filter_map(move |dz| (dx != 0 || dz != 0).then_some([x + dx, y, z + dz]))
@@ -26,6 +37,17 @@ pub(super) fn mature(h: &dyn Host, state: BlockState) -> bool {
         meta.name(state.block()).unwrap_or(""),
         state.property(&meta, "age").ok().flatten(),
     )
+}
+
+/// Where the foot of a ripe crop stood that somebody broke by either half.
+pub(super) fn foot(h: &dyn Host, state: BlockState, [x, y, z]: Pos) -> Option<Pos> {
+    let meta = h.block_states();
+    let bloom = state.property(&meta, "bloom").ok().flatten();
+    if ear(meta.name(state.block()).unwrap_or(""), bloom) {
+        Some([x, y - 1, z])
+    } else {
+        mature(h, state).then_some([x, y, z])
+    }
 }
 
 pub(super) fn harvest(h: &mut dyn ServerHost, player: PlayerRef, job: &Cut) {
@@ -72,5 +94,16 @@ mod tests {
         for bears_again in ["tomato", "strawberry"] {
             assert!(!ripe(&format!("foodandfestivities:{bears_again}"), Some("3")));
         }
+    }
+
+    #[test]
+    fn the_upper_half_of_a_ripe_crop_starts_the_harvest_too() {
+        for top in ["corn_top", "rice_top", "sunflower_head"] {
+            let id = format!("foodandfestivities:{top}");
+            assert!(ear(&id, Some("open")));
+            assert!(!ear(&id, Some("bud")));
+            assert!(!ear(&id, None));
+        }
+        assert!(!ear("foodandfestivities:tomato_top", Some("open")));
     }
 }
