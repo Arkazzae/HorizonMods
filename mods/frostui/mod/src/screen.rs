@@ -98,6 +98,18 @@ impl Page {
         })
     }
 
+    /// Tells the game where its controller focus may go. Without a target it would keep the one
+    /// of the screen before and frame an empty place here. It draws nothing around a tab, only
+    /// puts the pointer on it, and the menu lights the button below the pointer.
+    fn targets(self, cfg: &Layout, focus: Option<usize>, draw: &mut dyn DrawContext) {
+        let size = draw.size();
+        for (i, item) in self.widgets(cfg).iter().enumerate() {
+            if focus.is_none_or(|f| f == i) && self.button(item, cfg).is_some() {
+                draw.focus_target(item.rect(size), FocusKind::Tab { selected: false });
+            }
+        }
+    }
+
     fn step(self, cfg: &Layout, selected: Option<usize>, forward: bool) -> Option<usize> {
         let widgets = self.widgets(cfg);
         let len = widgets.len();
@@ -121,6 +133,8 @@ struct Menu {
     mouse: Option<[f32; 2]>,
     hover: Option<usize>,
     focus: Option<usize>,
+    /// The button a key or a controller opened another screen with, focused again on return.
+    left: Option<usize>,
     pending: Option<Action>,
     roll: RandomState,
 }
@@ -196,9 +210,17 @@ impl Menu {
         true
     }
 
-    fn pointer(&mut self, mouse: [f32; 2], hovered: Option<usize>) -> bool {
-        let moved = self.mouse != Some(mouse);
-        let sound = moved && self.mouse.is_some() && hovered.is_some() && hovered != self.hover;
+    fn close(&mut self) {
+        *self = Self {
+            focus: self.left,
+            ..Self::default()
+        };
+    }
+
+    /// `inside` means over the focused button, where a controller puts the pointer by itself.
+    fn pointer(&mut self, mouse: [f32; 2], hovered: Option<usize>, inside: bool) -> bool {
+        let moved = self.mouse.is_some_and(|m| m != mouse) && !inside;
+        let sound = moved && hovered.is_some() && hovered != self.hover;
         if moved {
             self.focus = None;
         }
@@ -217,7 +239,7 @@ pub fn setup(host: &dyn ClientHost) {
 
 pub fn closing(id: &str) {
     if let Some(page) = Page::from(id) {
-        *screens().menu(page) = Menu::default();
+        screens().menu(page).close();
     }
 }
 
@@ -283,7 +305,11 @@ pub fn draw(host: &dyn ClientHost, event: &mut ScreenRenderPreEvent<'_>) -> Flow
         };
         let hovered = page.hit(&cfg, screen);
         let menu = state.menu(page);
-        let sound = menu.pointer(screen.mouse, hovered);
+        let size = event.draw.size();
+        let inside = (menu.focus.and_then(|i| page.widgets(&cfg).get(i)))
+            .is_some_and(|w| contains(w.rect(size), screen.mouse));
+        let sound = menu.pointer(screen.mouse, hovered, inside);
+        page.targets(&cfg, menu.focus, event.draw);
         (
             page,
             hovered,
@@ -645,18 +671,25 @@ fn navigate(
     let menu = state.menu(page);
     let forward = match input {
         ScreenAction::Activate | ScreenAction::Back => {
+            let selected = menu.focus.or_else(|| page.hit(&cfg, screen));
             let action = if input == ScreenAction::Back {
                 if page != Page::Submenu {
                     return Flow::Continue;
                 }
                 page.action("back", &cfg)
             } else {
-                menu.focus
-                    .or_else(|| page.hit(&cfg, screen))
+                selected
                     .and_then(|i| page.widgets(&cfg).get(i))
                     .and_then(|w| page.button(w, &cfg))
             };
             let play = !repeat && menu.activate(action);
+            // The next pause starts anew, and a submenu always returns to its first page.
+            if play
+                && page != Page::Submenu
+                && !matches!(menu.pending, Some(Action::Resume | Action::Disconnect))
+            {
+                menu.left = selected;
+            }
             drop(state);
             if play {
                 crate::media::sound(host, false);
@@ -667,10 +700,12 @@ fn navigate(
         ScreenAction::Navigate(direction) => {
             matches!(direction, ScreenDirection::Down | ScreenDirection::Right)
         }
+        // The buttons are tabs to the game, and the bumpers would click the next one.
+        ScreenAction::Page { .. } => return Flow::Cancel,
         _ => return Flow::Continue,
     };
     menu.mouse = Some(screen.mouse);
-    menu.focus = page.step(&cfg, menu.focus, forward);
+    menu.focus = page.step(&cfg, menu.focus.or(menu.hover), forward);
     Flow::Cancel
 }
 
@@ -762,8 +797,61 @@ mod tests {
         assert_eq!(Page::Pause.action("keys", &cfg), None);
     }
 
+    #[test]
+    fn a_controller_keeps_its_button_until_the_mouse_leaves_it() {
+        let mut menu = Menu {
+            focus: Some(2),
+            hover: Some(0),
+            mouse: Some([0., 0.]),
+            ..Menu::default()
+        };
+        // The game moves the pointer onto the button, silently.
+        assert!(!menu.pointer([9., 9.], Some(2), true));
+        assert_eq!(menu.focus, Some(2));
+        assert!(menu.pointer([1., 0.], Some(0), false));
+        assert_eq!(menu.focus, None);
+    }
+
+    #[test]
+    fn a_controller_returns_to_the_button_it_left() {
+        let mut menu = Menu {
+            left: Some(3),
+            mouse: Some([5., 5.]),
+            ..Menu::default()
+        };
+        menu.close();
+        // The pointer is still where the other screen had it.
+        assert!(!menu.pointer([7., 7.], Some(1), false));
+        assert_eq!(menu.focus, Some(3));
+        // A screen left with the mouse keeps nothing.
+        menu.close();
+        assert_eq!(menu.focus, None);
+    }
+
+    #[test]
+    fn the_game_finds_every_button_or_the_focused_one() {
+        let cfg = fixture();
+        for page in [Page::Title, Page::Pause] {
+            let mut atlas = Atlas::default();
+            page.targets(&cfg, None, &mut atlas);
+            let buttons = (page.widgets(&cfg).iter())
+                .filter(|w| page.button(w, &cfg).is_some())
+                .count();
+            assert!(buttons > 2);
+            assert_eq!(atlas.targets.len(), buttons);
+            let focus = page.step(&cfg, None, false).unwrap();
+            atlas.targets.clear();
+            page.targets(&cfg, Some(focus), &mut atlas);
+            assert_eq!(
+                atlas.targets,
+                [page.widgets(&cfg)[focus].rect([480., 270.])]
+            );
+        }
+    }
+
     #[derive(Default)]
     struct Atlas {
+        targets: Vec<[f32; 4]>,
         sprite: String,
         label: String,
         loaded: bool,
@@ -772,6 +860,10 @@ mod tests {
     impl DrawContext for Atlas {
         fn size(&self) -> [f32; 2] {
             [480., 270.]
+        }
+        fn focus_target(&mut self, rect: [f32; 4], _: FocusKind) -> bool {
+            self.targets.push(rect);
+            true
         }
         fn fill(&mut self, _: [f32; 4], _: u32) {}
         fn gui_nine_slice(&mut self, _: &str, _: [f32; 4], _: u32) {}
@@ -886,10 +978,10 @@ mod tests {
     #[test]
     fn pointer_and_activation_are_edge_triggered() {
         let mut menu = Menu::default();
-        assert!(!menu.pointer([0., 0.], None));
-        assert!(menu.pointer([1., 0.], Some(0)));
-        assert!(!menu.pointer([2., 0.], Some(0)));
-        assert!(menu.pointer([3., 0.], Some(1)));
+        assert!(!menu.pointer([0., 0.], None, false));
+        assert!(menu.pointer([1., 0.], Some(0), false));
+        assert!(!menu.pointer([2., 0.], Some(0), false));
+        assert!(menu.pointer([3., 0.], Some(1), false));
         assert!(menu.activate(Some(Action::Resume)));
         assert!(!menu.activate(Some(Action::Disconnect)));
         assert_eq!(menu.pending, Some(Action::Resume));
