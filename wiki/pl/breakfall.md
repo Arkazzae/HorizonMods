@@ -42,10 +42,10 @@ Breakfall sprawdza ziemię, pasujące naturalne liście i połączony pień, tak
 
 Łup pojawia się tam, gdzie stały bloki. Poruszające się drzewo i odłamki rudy to tylko chwilowy efekt. Zderzają się z terenem, nie niszczą budowli i nie dają dodatkowego łupu. Odłamki rudy nikogo nie ranią. W jednym wymiarze może być naraz do 512 bloków drzew i 64 odłamków rudy, w tym do 16 całych brył.
 
-<!-- cropcapitator 50e907fb -->
+<!-- cropcapitator 41dfd3af -->
 ### CropCapitator
 
-Motyka zbiera dojrzałą pszenicę, marchewki, ziemniaki, buraki i netherowe brodawki w kwadracie 5×5 wokół pierwszej rośliny, na tej samej wysokości. Młodsze rośliny zostają na miejscu. Zasadzić nowe musisz ręcznie.
+Motyka zbiera dojrzałą pszenicę, marchewki, ziemniaki, buraki i netherowe brodawki w kwadracie 5×5 wokół pierwszej rośliny, na tej samej wysokości. Zbiera też ananasy i słoneczniki z modu [Food & Festivities](../foodandfestivities). Młodsze rośliny zostają na miejscu. Zasadzić nowe musisz ręcznie.
 
 <!-- host-controls 82763a33 -->
 ## Ustawienia hosta
