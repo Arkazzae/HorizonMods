@@ -136,7 +136,7 @@ def check_materials():
         # Red sand is no brighter than earth and keeps all of its sunlight.
         pale = manifest["tags"][6]["sprites"]
         for tile, listed in (
-            ("block/sand", True), ("block/sandstone_top", True), ("block/sandstone", True), ("block/red_sand", False), ("block/red_sandstone", False),
+            ("block/sand", True), ("block/suspicious_sand_0", True), ("block/clay", True), ("block/sandstone_top", True), ("block/sandstone", True), ("block/red_sand", False), ("block/red_sandstone", False),
             # The walls of Deepwild's hot springs, and the glass in sandstone. Water spilling over the terraces is no rock.
             ("deepwild:block/travertine", True), ("deepwild:block/travertine_side", True), ("deepwild:block/sinter", True),
             ("deepwild:block/vein_crack_sand_1", True), ("deepwild:block/vein_crack_slate_1", False), ("deepwild:block/travertine_spill", False),

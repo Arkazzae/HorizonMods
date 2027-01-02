@@ -284,6 +284,14 @@ Give the terrain time to load first.
    and freeze the ticks, or clouds and their shade differ every time. The
    two builds should differ no more than two pictures of the same one.
 
+### Clay and suspicious sand beside sand
+
+Lay stripes of sand, suspicious sand, clay and gravel next to each other, one
+half dry and the other under two blocks of water. Look down at them in clear
+weather at time 4500. Suspicious sand should have the same brightness as sand.
+Clay should be darker than sand, also under water. It used to shine on the
+bed of rivers.
+
 ### Sand at the waterline
 
 Use a disposable creative Overworld with the native mod. Hide the HUD,

@@ -1140,12 +1140,13 @@ sprites = ["block/grass_block_top", "block/grass_block_side_overlay", "block/mos
 
 [[tags]]
 id = "earth"
-sprites = ["block/dirt", "block/coarse_dirt", "block/grass_block_side", "block/podzol_*", "block/gravel", "block/stone", "block/andesite", "block/tuff"]
+sprites = ["block/dirt", "block/coarse_dirt", "block/grass_block_side", "block/podzol_*", "block/gravel", "block/suspicious_gravel_*", "block/stone", "block/andesite", "block/tuff"]
 
-# As bright as snow in the texture, though real sand is far darker.
+# As bright as snow in the texture, though real sand is far darker. Clay lies between sand on the bed of rivers and is the
+# darker of the two. Suspicious sand must not give away what it hides.
 [[tags]]
 id = "pale"
-sprites = ["block/sand", "block/sandstone*", "block/cut_sandstone", "block/chiseled_sandstone",
+sprites = ["block/sand", "block/suspicious_sand_*", "block/clay", "block/sandstone*", "block/cut_sandstone", "block/chiseled_sandstone",
     "deepwild:block/vein_crack_sand_*", "deepwild:block/vein_mouth_sand", "deepwild:block/travertine", "deepwild:block/travertine_side",
     "deepwild:block/sinter"]
 
@@ -1157,7 +1158,7 @@ sprites = ["block/bone_block_*", "block/calcite", "block/quartz_*", "block/chise
 
 [[materials]]
 id = 55
-sprites = ["block/sand", "block/red_sand"]
+sprites = ["block/sand", "block/suspicious_sand_*", "block/red_sand"]
 
 [[materials]]
 id = 50
