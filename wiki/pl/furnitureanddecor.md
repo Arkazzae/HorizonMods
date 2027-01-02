@@ -87,7 +87,7 @@ Kliknij zlew pustą ręką, a kran go napełni. Kliknij jeszcze raz, żeby spuś
 Możesz go też napełnić z wiadra lub butelki wody, a potem nabrać z niego do jednego
 i drugiego.
 
-<!-- stocking-the-pantry 685fc4a6 -->
+<!-- stocking-the-pantry 5074c6a5 -->
 ### Zapasy w spiżarni
 
 Sześć mebli mieści do 1024 sztuk każdego rodzaju jedzenia:
@@ -96,7 +96,7 @@ Sześć mebli mieści do 1024 sztuk każdego rodzaju jedzenia:
 | --- | --- | --- |
 | Lodówka | 8 | Mięso, ryby, jajka, mleko, gotowe dania i napoje |
 | Chlebak | 4 | Pieczywo i ciasta |
-| Słoje | 3 | Pszenica, miód, syrop i słodycze |
+| Słoje | 3 | Pszenica, ryż, popcorn, miód, syrop i słodycze |
 | Półka z przyprawami | 8 | Cukier, ziarna kakaowe, nasiona i przyprawy |
 | Wieszak na zioła | 3 | Mięta, małe kwiaty, grzyby, paprocie i wodorosty |
 | Skrzynka na warzywa | 6 | Warzywa i owoce |

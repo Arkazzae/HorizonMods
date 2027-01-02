@@ -118,6 +118,8 @@ const fill=(kind,tones)=>({kind,tones:shades(tones)});
 export const fills={
   'minecraft:wheat':fill('grain','8b6b24 b08c33 d5b94b ecdb7c'),
   'minecraft:honey_bottle':fill('liquid','c26a08 e08a14 f5a623 ffd35c'),
+  'foodandfestivities:rice':fill('grain','bfb08a d9ceae efe7cf ffffff'),
+  'foodandfestivities:popcorn':fill('fruit','c9962e f0cf6c fff0bc ffffff'),
   'foodandfestivities:syrup_bottle':fill('liquid','6a2b0c 8f3f12 b8591c e08a3c'),
   'foodandfestivities:dates':fill('fruit','3b1a0c 5d2c14 82421f ad6535'),
   'foodandfestivities:gummies':fill('sweets','a31f3a d23b57 f0647c ffa6b4'),

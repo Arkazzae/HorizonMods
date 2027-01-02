@@ -91,7 +91,7 @@ Six pieces keep up to 1,024 of each kind of food:
 | --- | --- | --- |
 | Ice box | 8 | Meat, fish, eggs, milk, cooked meals and drinks |
 | Bread box | 4 | Bread and cakes |
-| Storage jars | 3 | Wheat, honey, syrup and sweets |
+| Storage jars | 3 | Wheat, rice, popcorn, honey, syrup and sweets |
 | Spice rack | 8 | Sugar, cocoa beans, seeds and spices |
 | Herb rack | 3 | Mint, small flowers, mushrooms, ferns and kelp |
 | Vegetable crate | 6 | Vegetables and fruit |
