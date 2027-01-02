@@ -72,6 +72,7 @@ export const topics = [
   ['foodandfestivities', /Flask$/, 'the-flask'],
   ['foodandfestivities', /Pot$/, 'the-copper-pot'],
   ['foodandfestivities', /Date|Sunflower|Cactus$/, 'growing-ingredients'],
+  ['foodandfestivities', /^Lemon Leaves$/, 'growing-ingredients', 'Leaves of a lemon tree'],
   ['foodandfestivities', /Stove/, 'cooking-in-the-game'],
   ['foodandfestivities', /Bun|Roll|Gingerbread|Pancakes|Cookie/, 'cooking-in-the-game', 'Baking makes'],
   ['furnitureanddecor', /Painting/, 'hanging-paintings-and-clocks'],

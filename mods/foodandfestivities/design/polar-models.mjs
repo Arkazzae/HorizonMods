@@ -2,13 +2,18 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
-import {vanillaModels} from './food/export-vanilla.mjs';
+import {glassPane, vanillaModels} from './food/export-vanilla.mjs';
 import {swatch} from './food/swatches.mjs';
 import {polarItems, polarTiles} from './food/polar.mjs';
 import './food/ferns.mjs';
 import './food/mushrooms.mjs';
 import './food/brood.mjs';
 import './food/crystals.mjs';
+import './food/fields.mjs';
+
+// These fill the bowl, so each has a picture of its whole surface.
+const surfaces = new Set(['chowder', 'forager', 'pizza_top']);
+const soups = ['glacier_chowder', 'foragers_soup', 'burrower_broth', 'tomato_soup', 'bigos', 'strawberry_rice', 'popcorn'];
 
 // Standalone art export. These designs do not register items or recipes.
 const layered = new Set([
@@ -32,10 +37,14 @@ function coordinates([x, , z, X, Y, Z, m], side, defaultUV) {
     h = defaultUV[3] - defaultUV[1];
   let u = Math.min(16 - w, Math.floor(end ? z : x)),
     v = defaultUV[1];
-  if ((m === 'chowder' || m === 'forager') && top) {
+  if (surfaces.has(m) && top) {
     // Align the three pieces of broth so the ingredients cross their seams.
     u = x;
     v = z;
+  } else if (m.startsWith('soup_')) {
+    // The picture of the pot begins where the broth does.
+    u = top ? x - 3 : 1;
+    v = top ? z - 3 : 1;
   } else if (m === 'cup') v = top ? 0 : 1;
   else if (m === 'copper' || m === 'tin_band') v = top ? 2 : 1;
   else if (m === 'plate' && top) v = z;
@@ -44,6 +53,7 @@ function coordinates([x, , z, X, Y, Z, m], side, defaultUV) {
 }
 
 function texture(material) {
+  if (material === 'pane') return glassPane();
   const pixels = polarTiles[material] ?? swatch(material);
   if (pixels) return texturePng([pixels]);
   return readFileSync(new URL('./food/gear_' + material + '.png', import.meta.url));
@@ -61,7 +71,7 @@ export function polarAssets() {
       firstperson_righthand: {rotation: [12, 20, -8], translation: [1, 3, 1], scale: [0.64, 0.64, 0.64]},
       thirdperson_righthand: {rotation: [30, 5, 0], translation: [0, 3, 1], scale: [0.55, 0.55, 0.55]},
     };
-    if (['glacier_chowder', 'foragers_soup', 'burrower_broth'].includes(id)) {
+    if (soups.includes(id)) {
       model.display.firstperson_righthand = bowl;
       model.display.firstperson_lefthand = bowl;
     }

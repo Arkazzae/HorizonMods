@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync} from 'node:fs';
+import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {book,jobs,kitchenStations} from './crafting.mjs';
 import {catalog} from './catalog.mjs';
-import {foods as polarFoods} from './polar.mjs';
+import {foods as polarFoods,pizza} from './polar.mjs';
+import {grownTree,stages} from './fields.mjs';
 import {dishes,room} from './stations.mjs';
 import {moved,stored} from './moved.mjs';
 import {heldDishes} from './held.mjs';
@@ -15,12 +16,14 @@ const data=root+'data/'+ns+'/',assets=root+'assets/'+ns+'/';
 const json=path=>JSON.parse(readFileSync(path+'.json','utf8'));
 const model=id=>json(assets+'models/'+id);
 const local=id=>id.slice(ns.length+1);
+/** What somebody plants is a block, and the rest are items. */
+const definition=id=>json(data+'horizon/'+(existsSync(data+'horizon/block/'+id+'.json')?'block/':'item/')+id);
 
 test('both journal translations cover controls, preferences, categories and hints',()=>{
   const keys=['title','hunger','saturation','appetite','all','new','kitchen','drinks','fish',
     'spring','summer','autumn','winter','earned','empty','waiting','recent','untasted',
     'tasted','next','complete','collection','palm','jungle','sunflower','fishing','oak',
-    'village','recipes'].map(id=>'journal.'+ns+'.'+id);
+    'village','recipes','savanna','plains','taiga','forest','acacia'].map(id=>'journal.'+ns+'.'+id);
   keys.push('item.'+ns+'.food_journal');
   for(const setting of ['stars','toast','tooltips'])keys.push('setting.'+ns+'.'+setting);
   for(const locale of ['en_us','pl_pl']){
@@ -98,11 +101,10 @@ test('native foods have translated names, edible components and icons of their o
     for(const lang of langs)assert.ok(lang['item.'+ns+'.'+id],id);
     assert.ok(json(assets+'items/'+id).model);
   }
-  const foods=catalog.filter(i=>!i.vanilla);
+  const foods=[...catalog.filter(i=>!i.vanilla),...polarFoods];
   assert.ok(foods.length);
   for(const {id,kind} of foods){
-    const crop=['pineapple','sunflower_seeds'].includes(id);
-    const def=json(data+'horizon/'+(crop?'block/':'item/')+id);
+    const def=definition(id);
     const consume=def.components['minecraft:consumable'];
     assert.equal(consume.animation??'eat',kind==='drink'?'drink':'eat');
     assert.ok(tab.includes(ns+':'+id));
@@ -129,7 +131,7 @@ test('wooden, stone and leafy blocks break faster with the right tool',()=>{
   const wooden=stored.map(({id})=>id);
   assert.deepEqual(tag('axe'),['table','trunk',...wooden].sort());
   assert.deepEqual(tag('pickaxe'),['copper_pot','hotplate','oven','stove']);
-  assert.deepEqual(tag('hoe'),['leaves']);
+  assert.deepEqual(tag('hoe'),['leaves','lemon_leaves']);
 });
 
 test('survival crafting and station menus cover the kitchen book',()=>{
@@ -168,7 +170,7 @@ test('each bowl stays with its dish until the last bite',()=>{
   const rows=recipes.split('\n');
   for(const {id,style} of [...catalog.filter(food=>!food.vanilla),...polarFoods]){
     const row=rows.find(s=>s.includes('output:"'+ns+':'+id+'"'));
-    const remainder=json(data+'horizon/'+(['sunflower_seeds','pineapple'].includes(id)?'block/':'item/')+id).components['minecraft:use_remainder'];
+    const remainder=definition(id).components['minecraft:use_remainder'];
     if(style==='bowl'||style==='plate'){
       assert.ok(row?.includes('count:1,'),id);
       // The bowl of a soup comes when somebody takes a serving from the pot.
@@ -268,5 +270,76 @@ test('there is one flask, and it takes every drink of the kitchen',()=>{
   const {values}=json(data+'tags/item/flask_drinks');
   for(const id of dishes)assert.ok(values.includes(ns+':'+id),id);
   for(const id of ['milk_bucket','honey_bottle'])assert.ok(values.includes('minecraft:'+id),id);
-  for(const id of ['pierogi','polar_sorbet'])assert.ok(!values.includes(ns+':'+id),id);
+  for(const id of ['strawberry_shake','lemonade'])assert.ok(values.includes(ns+':'+id),id);
+  for(const id of ['pierogi','polar_sorbet','tomato'])assert.ok(!values.includes(ns+':'+id),id);
+});
+
+test('each crop shows its age, and a harvest gives more than it took',()=>{
+  const maintained=json(root+'data/minecraft/tags/block/maintains_farmland').values.map(local);
+  for(const [id,ages] of Object.entries(stages)){
+    const {variants}=json(assets+'blockstates/'+id);
+    const looks=ages.map((_,age)=>local(variants['age='+age].model));
+    assert.deepEqual(looks.map(look=>look.slice('block/'.length)),ages.map(([low])=>low),id);
+    const [ripe,young]=json(data+'loot_table/blocks/'+id).pools[0].entries[0].children;
+    assert.equal(ripe.condition.state.age,'3',id);
+    assert.ok(ripe.modifier[0].count.min>1&&ripe.modifier[0].count.max>=ripe.modifier[0].count.min,id);
+    assert.deepEqual(young,{type:'minecraft:item',name:ns+':'+id});
+    // Rice stands in water, so it needs no farmland.
+    assert.equal(maintained.includes(id),id!=='rice',id);
+    if(ages[3].length<2)continue;
+    const top=json(data+'horizon/block/'+id+'_top');
+    assert.deepEqual([top.item,top.pick_item],[false,ns+':'+id]);
+    assert.equal(json(data+'loot_table/blocks/'+id+'_top').pools.length,0);
+    const upper=json(assets+'blockstates/'+id+'_top').variants;
+    assert.notEqual(upper['bloom=bud'].model,upper['bloom=open'].model);
+  }
+});
+
+test('the lemon tree has whole branches, and its leaves drop lemons when they are ripe',()=>{
+  const cells=new Set(grownTree.map(([,...at])=>at.join()));
+  assert.equal(cells.size,grownTree.length);
+  for(const [id,x,y,z] of grownTree){
+    const distance=Number(id.match(/distance=(\d)/)?.[1]??0);
+    if(!distance)continue;
+    // As the game counts: one more than the nearest neighbour, and wood is zero.
+    const near=grownTree.filter(([,a,b,c])=>Math.abs(a-x)+Math.abs(b-y)+Math.abs(c-z)===1)
+      .map(([other])=>Number(other.match(/distance=(\d)/)?.[1]??0));
+    assert.equal(distance,Math.min(...near)+1,[x,y,z].join());
+  }
+  const [cut,ripe]=json(data+'loot_table/blocks/lemon_leaves').pools[0].entries[0].children;
+  assert.equal(cut.name,ns+':lemon_leaves');
+  assert.equal(ripe.condition.state.fruit,'ripe');
+  for(const kind of ['block','item'])assert.deepEqual(json(root+'data/minecraft/tags/'+kind+'/leaves').values,[ns+':lemon_leaves']);
+});
+
+test('blocks sound like blocks that the game has',()=>{
+  // The game refuses to start when it does not know the block.
+  const known=['azalea_leaves','cactus_flower','copper_block','oak_log','short_grass','spruce_planks','stone','sweet_berry_bush','wheat','white_wool'];
+  for(const file of readdirSync(data+'horizon/block')){
+    const {properties}=JSON.parse(readFileSync(data+'horizon/block/'+file));
+    if(properties?.sounds)assert.ok(known.includes(properties.sounds.replace('minecraft:','')),file+': '+properties.sounds);
+  }
+});
+test('a pizza is a block with four pieces that nobody eats from the hand',()=>{
+  const {components,default_state,state_properties}=json(data+'horizon/block/pizza');
+  assert.equal(components['minecraft:consumable'],undefined);
+  assert.equal(components['minecraft:food'].nutrition,pizza.nutrition);
+  assert.equal(state_properties.pieces.values.length,pizza.pieces);
+  assert.equal(default_state.pieces,''+pizza.pieces);
+  const {variants}=json(assets+'blockstates/pizza');
+  const sizes=state_properties.pieces.values.map(n=>model(local(variants['pieces='+n].model)).elements.length);
+  assert.deepEqual(sizes,sizes.toSorted((a,b)=>a-b));
+  assert.equal(new Set(sizes).size,pizza.pieces);
+  // Only a whole one comes back.
+  assert.equal(json(data+'loot_table/blocks/pizza').pools[0].condition.state.pieces,''+pizza.pieces);
+});
+
+test('drinks in bottles keep their bottle, and the shake and the lemonade are cold',()=>{
+  const rows=readFileSync(root+'src/generated.rs','utf8').split('\n');
+  for(const [id,returns] of [['strawberry_shake',['bucket']],['lemonade',[]]]){
+    const row=rows.find(s=>s.includes('output:"'+ns+':'+id+'"'));
+    assert.ok(row.includes('returns:&'+JSON.stringify(returns.map(r=>'minecraft:'+r))),id);
+    assert.deepEqual(definition(id).components['minecraft:use_remainder'],{id:'minecraft:glass_bottle'});
+    assert.ok(!rows.find(s=>s.includes('pub const HOT')).includes(id));
+  }
 });

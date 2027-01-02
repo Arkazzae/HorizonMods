@@ -81,6 +81,8 @@ fn seasonal(id: &str, season: &str) -> bool {
             id,
             "foodandfestivities:pierogi"
                 | "foodandfestivities:mint_candy_drop"
+                | "foodandfestivities:strawberry"
+                | "foodandfestivities:strawberry_rice"
                 | "minecraft:carrot"
                 | "minecraft:rabbit_stew"
                 | "minecraft:honey_bottle"
@@ -91,6 +93,9 @@ fn seasonal(id: &str, season: &str) -> bool {
                 | "foodandfestivities:honeyberry_bun"
                 | "foodandfestivities:honeyberry"
                 | "foodandfestivities:cactus_juice"
+                | "foodandfestivities:strawberry_shake"
+                | "foodandfestivities:lemonade"
+                | "foodandfestivities:tomato"
                 | "minecraft:melon_slice"
                 | "minecraft:sweet_berries"
         ),
@@ -99,6 +104,9 @@ fn seasonal(id: &str, season: &str) -> bool {
             "foodandfestivities:syrup_pancakes"
                 | "foodandfestivities:sunflower_seeds"
                 | "foodandfestivities:baked_fish"
+                | "foodandfestivities:corn"
+                | "foodandfestivities:roasted_corn"
+                | "foodandfestivities:cabbage"
                 | "minecraft:pumpkin_pie"
                 | "minecraft:apple"
                 | "minecraft:mushroom_stew"
@@ -111,6 +119,8 @@ fn seasonal(id: &str, season: &str) -> bool {
                 | "foodandfestivities:borscht"
                 | "foodandfestivities:dried_fruit_compote"
                 | "foodandfestivities:carp_feast"
+                | "foodandfestivities:bigos"
+                | "foodandfestivities:cabbage_rolls"
         ),
         _ => false,
     }
@@ -139,6 +149,11 @@ fn hint(h: &dyn ClientHost, id: &str) -> String {
             "foodandfestivities:dates" => "palm",
             "foodandfestivities:pineapple" => "jungle",
             "foodandfestivities:sunflower_seeds" => "sunflower",
+            "foodandfestivities:tomato" => "savanna",
+            "foodandfestivities:corn" => "plains",
+            "foodandfestivities:cabbage" => "taiga",
+            "foodandfestivities:strawberry" => "forest",
+            "foodandfestivities:lemon" => "acacia",
             id if fish(id) => "fishing",
             "minecraft:apple" => "oak",
             "minecraft:carrot" | "minecraft:potato" | "minecraft:beetroot" => "village",

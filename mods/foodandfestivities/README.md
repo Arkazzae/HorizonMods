@@ -1,7 +1,7 @@
 # ![Food & Festivities](../../docs/banners/foodandfestivities.png)
 
-The native Horizon mod adds 44 foods and drinks, a kitchen table, a stove
-with a copper pot, a flask, a food journal, crops and a date palm.
+The native Horizon mod adds 58 foods and drinks, a kitchen table, a stove
+with a copper pot, a flask, a food journal, eight crops, a lemon tree and a date palm.
 Install it on the host and each player's client. Open **Food & Festivities**
 in the creative inventory or craft the equipment in survival. Worlds made with the old
 `christmasfestivities` mod ID do not migrate. Keep them on their original build.
@@ -65,6 +65,27 @@ Both recipes accept raw cod or salmon. Cooking returns the bucket.
 Recipes with a bowl use one per portion. Soups need it only when you take
 a serving [from the pot](#the-copper-pot). You get the bowl back when you
 finish eating.
+
+## Dishes from the garden
+
+Everything here comes from the [crops of this mod](#growing-ingredients) and from
+the game itself.
+
+| Dish | Station | Ingredients | Good to know |
+| --- | --- | --- | --- |
+| Tomato Soup | Stove, Cooking | 3 tomatoes, wheat, carrot | +20 warmth |
+| Bigos | Stove, Cooking | 2 cabbages, cooked porkchop, mushroom | Very filling, +30 warmth |
+| Cabbage Rolls | Stove, Baking | Cabbage, rice, cooked porkchop, tomato, bowl | Very filling |
+| Strawberry Rice | Table | Rice, 2 strawberries, milk, bowl | |
+| Pizza | Stove, Baking | 3 wheat, 2 tomatoes, milk | Four pieces for everybody at the table |
+| Roasted Corn | Stove, Baking | Corn | |
+| Popcorn | Stove, Frying | Corn, bowl | Eaten twice as fast |
+| Strawberry Shake | Table | 2 strawberries, milk, sugar, glass bottle | Cools you in the heat |
+| Lemonade | Table | 2 lemons, sugar, water bottle | Cools you in the heat |
+
+Tomato soup and bigos stay [in the pot](#the-copper-pot). Put a pizza down and use it
+to eat a piece, as you would with a cake. Break a whole one to take it back. The
+warmth and the cooling need [Weatherfront](../weatherfront).
 
 ## Polar kitchen
 
@@ -190,11 +211,23 @@ needs a block entity and the standard `ITEMS` capability.
 
 ### Growing ingredients
 
-Plant pineapples and sunflower seeds on farmland. Use bone meal or
-wait for growth. They ripen as fast as wheat, so wet farmland and rows of
-different crops help. Leave a second block free above sunflowers. Craft the
-harvested flower into four seeds. Plant a date palm sapling on sand
-with room for an eight-block tree. Break a cluster for dates.
+A harvest is its own seed: plant what you have picked. Use bone meal or wait for
+growth. Crops ripen as fast as wheat, so wet farmland and rows of different crops help.
+
+| Plant | Where | Harvest |
+| --- | --- | --- |
+| Tomato | Farmland, two blocks high | Use the ripe bush to pick 1–3 tomatoes. It bears again. |
+| Strawberry | Farmland | Use the ripe plant to pick 2 or 3 strawberries. It bears again. |
+| Corn | Farmland, two blocks high | Break it for 2–4 cobs |
+| Cabbage | Farmland | Break it for 2 or 3 heads |
+| Pineapple | Farmland | Break it for 2 pineapples |
+| Sunflower | Farmland, two blocks high | Break it for the flower and craft that into four seeds |
+| Rice | Dirt or mud under one block of still water, with air above | Break it for 3–5 handfuls |
+| Lemon | Grass or dirt, with room for a tree five blocks high and five wide | Use leaves with ripe lemons to pick 1 or 2. They blossom again. |
+| Date palm | Sand, with room for a tree eight blocks high | Break a cluster for dates |
+
+Leaves of a lemon tree fall when its trunk is gone. Shears take them whole.
+Bone meal works on all of these, except for lemons that are still in blossom.
 
 ![Sunflowers in bloom above rows of ripe pineapples in the morning sun](../../docs/foodandfestivities-garden.webp)
 
@@ -205,6 +238,14 @@ with room for an eight-block tree. Break a cluster for dates.
 | Fern | Mint | 1 in 4 |
 | Cactus | Barrel cactus | 1 in 4 |
 | Dead bush | Date palm sapling | 1 in 12 |
+| Acacia leaves | Lemon | 1 in 30 |
+| Grass or fern in a savanna | Tomato | 1 in 20 |
+| Grass on plains or a meadow | Corn | 1 in 20 |
+| Grass or fern in a taiga | Cabbage | 1 in 20 |
+| Grass or fern in a forest | Strawberry | 1 in 20 |
+| Grass in a swamp | Rice | 1 in 20 |
+
+Shears take grass and acacia leaves without the extra drop.
 
 Everlasting candy is available in creative. Recipes finish immediately.
 Dishes look flat, like the game's own food. Enable the
@@ -217,7 +258,9 @@ set it down there. An empty hand takes it back.
 
 ## Adding food
 
-Use the `foodandfestivities:` namespace for new ingredients and meals. Add foods to
+Use the `foodandfestivities:` namespace for new ingredients and meals. The crops of the
+field have their pictures and models in [one file](design/fields.mjs), and newer dishes
+are listed with their recipes in [another](design/polar.mjs). Add other foods to
 [the catalog](design/catalog.mjs), their icons to [the icons](design/icons.mjs),
 their English names and nutrition to [the native generator](design/native.mjs) and
 preparation steps to [the recipe list](design/recipes.mjs). A recipe of the stove

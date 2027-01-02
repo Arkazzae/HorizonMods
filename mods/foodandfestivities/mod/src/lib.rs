@@ -15,6 +15,7 @@ mod larder;
 mod meals;
 mod menu;
 mod moved;
+mod pizza;
 mod pot;
 mod sips;
 mod workbench;
@@ -51,6 +52,7 @@ impl Hooks for FoodAndFestivities {
         journal::register(r);
         larder::register(r);
         moved::register(r);
+        pizza::register(r);
         pot::register(r);
         let mut heated = Vec::new();
         for &station in generated::STATIONS {
@@ -75,10 +77,11 @@ impl Hooks for FoodAndFestivities {
     }
     fn use_item_on_block(&self, side: HostSide<'_>, e: &mut UseItemOnBlockEvent<'_>) -> Flow {
         match side {
-            HostSide::Client(h) => match pot::predict(h, e) {
-                Flow::Continue => kitchen::predict(h, e),
-                done => done,
-            },
+            HostSide::Client(h) => [pot::predict, garden::predict, pizza::predict, kitchen::predict]
+                .iter()
+                .map(|predict| predict(h, e))
+                .find(|flow| *flow != Flow::Continue)
+                .unwrap_or(Flow::Continue),
             HostSide::Server(_) => Flow::Continue,
         }
     }
@@ -194,6 +197,9 @@ impl Hooks for FoodAndFestivities {
     fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
         garden::drops(level, event);
         Flow::Continue
+    }
+    fn loot_drops(&self, host: &mut dyn ServerHost, event: &mut LootDropsEvent<'_>) {
+        garden::forage(host, event);
     }
     fn block_animate_tick(&self, host: &mut dyn ClientHost, event: &mut BlockAnimateTickEvent<'_>) {
         let Some((smoke, heated)) = SMOKE.get() else {

@@ -12,25 +12,30 @@ export function polarSampler(save,texture){
   for(const [path,data] of files){
     if(path.startsWith('textures/item/polar/'))texture('polar_'+path.split('/').pop(),data);
   }
-  let flask;
   return function sample({id,style,part}){
-    if(style==='bottle'&&flask)return flask;
-    const source=style==='bottle'?'expedition_flask':id;
-    const mesh=JSON.parse(files.get('models/item/'+source+'_held.json'));
+    const mesh=JSON.parse(files.get('models/item/'+id+'_held.json'));
     const textures=Object.fromEntries(Object.entries(mesh.textures).map(([k,v])=>
       [k,v.replace('foodandfestivities:item/polar/','betterperspective:block/meal/polar_')]));
-    const make=(key,elements)=>save('polar_'+source+'_'+key,{textures,elements});
+    const make=(key,elements)=>save('polar_'+id+'_'+key,{textures,elements});
     let start=0;
-    const groups=polarItems[source].parts.map(boxes=>{
+    const groups=polarItems[id].parts.map(boxes=>{
       const from=start;
       start+=boxes.length;
       return mesh.elements.slice(from,start);
     });
     const [base,food]=groups;
-    if(style==='bottle'){
+    if(id==='expedition_flask'){
       const body=make('body',base),lid=make('lid',food);
-      flask=(p,m)=>[body,null,[0,0,0],[1,1,1],lid,m.cork];
-      return flask;
+      return (p,m)=>[body,null,[0,0,0],[1,1,1],lid,m.cork];
+    }
+    if(style==='bottle'){
+      const [,,cork,panes]=groups;
+      const glass=make('glass',[...base,...panes]),liquid=make('liquid',food),lid=make('cork',cork);
+      return (p,m)=>{
+        // The drink sinks to the bottom, which is one pixel thick.
+        const h=1-.98*ease(p.charge,.12,1);
+        return [glass,liquid,[0,1-h,0],[1,h,1],lid,m.cork];
+      };
     }
     if(style==='mug'||style==='bowl'){
       const pot=make('pot',base),top=make('top',food);
@@ -54,8 +59,11 @@ export function polarSampler(save,texture){
       };
     }
     if(style==='snack'){
-      const stages=[0,1,2].map(n=>make(n,food.filter(e=>e.from[2]<16-4*n)
-        .map(e=>({...e,to:[e.to[0],e.to[1],Math.min(e.to[2],16-4*n)]}))));
+      // Each bite takes a slice off the front. A small thing is cut closer.
+      const [back,front]=[Math.min(...food.map(e=>e.from[2])),Math.max(...food.map(e=>e.to[2]))];
+      const cut=n=>front>12?16-4*n:front-(front-back)*.3*n;
+      const stages=[0,1,2].map(n=>make(n,food.filter(e=>e.from[2]<cut(n))
+        .map(e=>({...e,to:[e.to[0],e.to[1],Math.min(e.to[2],cut(n))]}))));
       return (p,m)=>[stages[m.bitten]];
     }
     const candy=make('drop',food);

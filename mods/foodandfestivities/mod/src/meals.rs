@@ -145,11 +145,15 @@ fn number(tag: Option<&Tag>) -> Option<f32> {
     (n.is_finite() && n >= 0.0).then_some(n)
 }
 
+const PIZZA: &str = "foodandfestivities:pizza";
+
 fn classify(id: &str, food: Option<Tag>, consumable: Option<Tag>) -> Option<Food> {
     // Potion variants, milk and reusable creative-only candy cannot farm discoveries.
     if id == "foodandfestivities:everlasting_candy" {
         return None;
     }
+    // Nobody eats a whole pizza from the hand.
+    let consumable = consumable.or((id == PIZZA).then(|| Tag::Compound(Compound::new())));
     let Tag::Compound(use_data) = consumable? else {
         return None;
     };
@@ -222,6 +226,30 @@ fn apply_rewards(h: &mut dyn ServerHost, p: PlayerRef, profile: &Profile) {
     } else {
         living.remove_attribute_modifier(h, MAX_HEALTH, &id);
     }
+}
+
+/// Writes a meal down. Returns how much of its saturation counts, in percent.
+fn note(h: &mut dyn ServerHost, p: PlayerRef, id: &str, rules: Option<Rules>) -> Option<u8> {
+    let uuid = p.uuid();
+    let mut profile = JOURNAL.get_existing(h, uuid).ok()?.unwrap_or_default();
+    profile.rules = rules.unwrap_or(profile.rules);
+    let percent = profile.percent(id);
+    let hearts = profile.diet.hearts();
+    profile.record(id);
+    JOURNAL.set(h, uuid, profile.clone()).ok()?;
+    if profile.diet.hearts() != hearts {
+        apply_rewards(h, p, &profile);
+    }
+    tasted(h, p, id, profile.diet.tasted.len());
+    Some(percent)
+}
+
+/// Feeds a player who eats from a block. The journal keeps the rules of the server since the player joined.
+pub fn bite(h: &mut dyn ServerHost, p: PlayerRef, id: &str, hunger: i32, saturation: f32) {
+    let percent = note(h, p, id, None).unwrap_or(100);
+    // The game doubles the hunger and multiplies it by this.
+    let modifier = saturation * f32::from(percent) / 100. / (2 * hunger) as f32;
+    p.feed(h, hunger, modifier);
 }
 
 /// `id` is food number `count` in the journal.
@@ -309,17 +337,10 @@ impl Server {
         let Some(meal) = food(h, stack, &id) else {
             return;
         };
-        let Ok(previous) = JOURNAL.get_existing(h, uuid) else {
+        let rules = *self.rules.lock().unwrap();
+        let Some(percent) = note(h, p, &id, Some(rules)) else {
             return;
         };
-        let mut profile = previous.unwrap_or_default();
-        profile.rules = *self.rules.lock().unwrap();
-        let percent = profile.percent(&id);
-        let hearts = profile.diet.hearts();
-        profile.record(&id);
-        if JOURNAL.set(h, uuid, profile.clone()).is_err() {
-            return;
-        }
         if percent != 100
             && meal.saturation > 0.
             && let Some((key, before)) = snapshot
@@ -332,10 +353,6 @@ impl Server {
                 saturation_after(before, after.saturation, after.level, percent),
             );
         }
-        if profile.diet.hearts() != hearts {
-            apply_rewards(h, p, &profile);
-        }
-        tasted(h, p, &id, profile.diet.tasted.len());
     }
 }
 
@@ -410,6 +427,10 @@ mod tests {
             Tag::String("drink".into()),
         )])));
         assert!(classify("minecraft:potion", None, use_data.clone()).is_none());
+        // A pizza is food, though only the one on the table.
+        let piece = Some(Tag::Compound(Compound::from([("nutrition".into(), Tag::Int(5))])));
+        assert_eq!(classify(PIZZA, piece.clone(), None).map(|meal| (meal.hunger, meal.drink)), Some((5, false)));
+        assert!(classify("minecraft:stone", piece, None).is_none());
         assert!(
             classify("foodandfestivities:sulfur_tea", None, use_data.clone())
                 .unwrap()

@@ -1,4 +1,5 @@
 import {cropStages} from './crops.mjs';
+import {models as fields,stages} from './fields.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,vanillaStart} from './catalog.mjs';
@@ -57,7 +58,7 @@ test('every soup and hot drink of the stove stays in the pot',()=>{
 });
 
 test('crop stages use distinct two-sided cutouts with transparent textures',()=>{
-  for(const ages of Object.values(cropStages)){
+  for(const ages of Object.values({...cropStages,...stages})){
     assert.equal(ages.length,4);
     assert.equal(new Set(ages.map(age=>age.join())).size,4);
   }
@@ -83,7 +84,9 @@ test('block faces map to intact 16px tiles at one texel per unit',()=>{
   for(const [id,{textures,elements}] of Object.entries(blocks)){
     for(const {from,to,faces} of elements){
       const [x,y,z]=to.map((v,i)=>v-from[i]);
-      assert.ok([x,y,z].every((v,i)=>Number.isInteger(v)&&(v>0||i===2&&v===0&&cutouts.has(id))));
+      // The new crops have sheets along both axes, and boxes of leaves between them.
+      const thin=i=>fields[id]?i!==1:i===2&&cutouts.has(id);
+      assert.ok([x,y,z].every((v,i)=>Number.isInteger(v)&&(v>0||v===0&&thin(i))),id);
       for(const [dir,face] of Object.entries(faces)){
         const key=face.texture.slice(1);
         assert.ok(tiles[key]&&textures[key]);

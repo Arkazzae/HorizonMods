@@ -27,13 +27,15 @@ const alias={
 };
 export const book=[];
 const item=id=>catalog.find(i=>i.id===id);
+/** Drinks that stay in the bottle of their water. */
+const bottled=['syrup_bottle','lemonade'];
 /** `place` is a station or one of the jobs of the stove. */
 export function add(group,id,place,slots,source,count=1,method='shaped'){
   const job=jobs.indexOf(place),station=job<0?place:'stove';
   const returns=[];
   for(const slot of slots){
     if(slot==='milk_bucket'||slot==='deepwild:acid_bucket')returns.push('bucket');
-    if(slot==='syrup_bottle'||slot==='honey_bottle'||slot==='fire_resistance'||(slot==='water_bottle'&&id!=='syrup_bottle'))returns.push('glass_bottle');
+    if(slot==='syrup_bottle'||slot==='honey_bottle'||slot==='fire_resistance'||(slot==='water_bottle'&&!bottled.includes(id)))returns.push('glass_bottle');
   }
   book.push({group,id,station,...job<0?{}:{job},slots,source,count,method,returns});
 }

@@ -3,12 +3,13 @@ import {fileURLToPath} from 'node:url';
 import {dirname} from 'node:path';
 import {texturePng} from '../../furnitureanddecor/design/lib/png.mjs';
 import {signs} from '../../../shared/ui/signs.mjs';
-import {meals,foods as polarFoods,equipment,addPolarRecipes} from './polar.mjs';
+import {meals,foods as polarFoods,equipment,pizza,addPolarRecipes} from './polar.mjs';
 import {catalog} from './catalog.mjs';
 import {book,names,kitchenStations,heatedStations,jobs,add,loose} from './crafting.mjs';
 import {blocks,tiles,palmLayout} from './blocks.mjs';
 import {dishes,pot,room,stove,surface,table,tiles as stationTiles} from './stations.mjs';
 import {cropStages} from './crops.mjs';
+import {grownTree,stages} from './fields.mjs';
 import {icons} from './icons.mjs';
 import {moved,stored} from './moved.mjs';
 
@@ -27,7 +28,7 @@ function text(id,en,pl){lang.en_us[id]=en;lang.pl_pl[id]=pl;}
 const tab=[];
 const registered=new Set();
 // A template's tags do not carry over, so each block names the tool that breaks it.
-const mineable={axe:[],pickaxe:[],hoe:[key('leaves')]};
+const mineable={axe:[],pickaxe:[],hoe:[key('leaves'),key('lemon_leaves')]};
 const foods=catalog.filter(i=>!i.vanilla);
 const gear=[...kitchenStations,'copper_pot','food_journal'];
 const crops=['pineapple','sunflower_seeds'];
@@ -36,9 +37,11 @@ const label={
   table:'Kitchen Table',stove:'Kitchen Stove',copper_pot:'Copper Pot',food_journal:'Food Journal',
   mint:'Mint',giant_sunflower:'Giant Sunflower',barrel_cactus:'Barrel Cactus',palm_sapling:'Date Palm Sapling',
   trunk:'Date Palm Log',leaves:'Date Palm Leaves',cluster:'Date Cluster',sunflower_head:'Sunflower Head',
+  rice:'Rice',lemon_leaves:'Lemon Leaves',pizza:pizza.names[0],
 };
-const polish={palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika'};
-/** `hidden` things are only for worlds from older versions. */
+const polish={palm_sapling:'Sadzonka palmy daktylowej',trunk:'Pień palmy daktylowej',leaves:'Liście palmy daktylowej',cluster:'Kiść daktyli',sunflower_head:'Kwiat słonecznika',
+  rice:'Ryż',lemon_leaves:'Liście cytryny',pizza:pizza.names[1]};
+/** `hidden` things are not in the creative menu: parts of plants, and what only worlds from older versions have. */
 function declare(id,definition,block=false,hidden=false){
   if(registered.has(id))throw Error('Duplicate registration '+key(id));
   registered.add(id);
@@ -204,6 +207,58 @@ declare('sunflower_head',{template:'minecraft:moss_carpet',properties:props('whe
 json(a+'blockstates/sunflower_head',{variants:{'bloom=bud':model('sunflower_bud'),'bloom=open':model('giant_sunflower')}});
 json(a+'items/sunflower_head',{model:simple('block/giant_sunflower')});
 json(d+'loot_table/blocks/sunflower_head',{type:'minecraft:block',pools:[]});
+// The crops of the field. Those that `bear` again are picked, the others are broken and planted anew. A harvest is its own
+// seed. Rice stands in water, and its water plant of the game has no age, so it gets one.
+const rows=ages=>({properties:['age'],values:Object.fromEntries(ages.map((high,age)=>[age,[[.125,0,.125,.875,high,.875]]]))});
+const harvest=(id,min,max)=>({type:'minecraft:item',name:key(id),modifier:[{type:'minecraft:set_count',count:{type:'minecraft:uniform',min,max}}]});
+const ages=['0','1','2','3'];
+for(const [id,{high,ripe:[min,max],sounds='wheat',wet}] of Object.entries({
+  tomato:{high:[.3,.6,1,1],ripe:[2,3]},corn:{high:[.4,.75,1,1],ripe:[2,4]},cabbage:{high:[.25,.4,.5,.55],ripe:[2,3]},
+  strawberry:{high:[.25,.4,.45,.45],ripe:[2,3],sounds:'sweet_berry_bush'},rice:{high:[.5,1,1,1],ripe:[3,5],wet:true},
+})){
+  const food=polarFoods.find(food=>food.id===id);
+  declare(id,{template:wet?'minecraft:dead_tube_coral_fan':'minecraft:nether_wart',
+    properties:{...props(sounds,0),...wet?{random_ticks:{property:'age',values:ages.slice(0,3)}}:{}},
+    ...wet?{state_properties:{age:{type:'enum',values:ages}},default_state:{age:'0'}}:{},
+    shapes:rows(high),collision_shapes:noCollision,...food?edible(food):{}},true);
+  display(id);
+  json(a+'blockstates/'+id,{variants:Object.fromEntries(stages[id].map(([low],age)=>['age='+age,model(low)]))});
+  json(d+'loot_table/blocks/'+id,{type:'minecraft:block',pools:[{rolls:1,entries:[{type:'minecraft:alternatives',children:[
+    {...harvest(id,min,max),condition:{type:'minecraft:match_block',blocks:key(id),state:{age:'3'}}},{type:'minecraft:item',name:key(id)}]}]}]});
+  if(stages[id][3].length<2)continue;
+  const top=id+'_top';
+  label[top]=label[id]??meals[id][0];polish[top]=polish[id]??meals[id][1];
+  declare(top,{template:'minecraft:moss_carpet',item:false,pick_item:key(id),properties:props(sounds,0),
+    state_properties:{bloom:{type:'enum',values:['bud','open']}},default_state:{bloom:'bud'},
+    shapes:{default:[[.125,0,.125,.875,.9,.875]]},collision_shapes:noCollision},true,true);
+  json(a+'blockstates/'+top,{variants:{'bloom=bud':model(stages[id][2][1]),'bloom=open':model(stages[id][3][1])}});
+  json(d+'loot_table/blocks/'+top,{type:'minecraft:block',pools:[]});
+}
+// A lemon is planted like a sapling and becomes a whole tree. Some of its leaves bear again and again.
+declare('lemon',{template:'minecraft:nether_wart',properties:props('short_grass',0),shapes:{default:[[.125,0,.125,.875,.75,.875]]},
+  collision_shapes:noCollision,...edible(polarFoods.find(({id})=>id==='lemon'))},true);
+display('lemon');
+json(a+'blockstates/lemon',{variants:{'':model('lemon_sapling')}});
+drops('lemon');
+declare('lemon_leaves',{template:'minecraft:oak_leaves',properties:{...props('azalea_leaves',.2),random_ticks:true},
+  state_properties:{fruit:{type:'enum',values:['none','blossom','ripe']}},default_state:{fruit:'none'}},true);
+json(a+'blockstates/lemon_leaves',{variants:{'fruit=none':model('lemon_leaves'),'fruit=blossom':model('lemon_leaves_blossom'),'fruit=ripe':model('lemon_leaves_fruit')}});
+json(a+'items/lemon_leaves',{model:simple('block/lemon_leaves')});
+const cut={type:'minecraft:any_of',terms:['minecraft:tool/can_shear','minecraft:tool/can_silk_touch']},chance=chance=>({type:'minecraft:random_chance',chance});
+json(d+'loot_table/blocks/lemon_leaves',{type:'minecraft:block',pools:[
+  {rolls:1,entries:[{type:'minecraft:alternatives',children:[{type:'minecraft:item',name:key('lemon_leaves'),condition:cut},
+    {...harvest('lemon',1,2),condition:{type:'minecraft:match_block',blocks:key('lemon_leaves'),state:{fruit:'ripe'}}},
+    {type:'minecraft:item',name:key('lemon'),condition:chance(.05)}]}]},
+  {rolls:1,condition:{type:'minecraft:inverted',term:cut},entries:[{...harvest('lemon',1,2),name:'minecraft:stick',condition:chance(.02)}]}]});
+// A pizza with a piece missing stays on the table, like a cake.
+const pieces=Array.from({length:pizza.pieces},(_,n)=>''+(n+1));
+declare('pizza',{template:'minecraft:moss_carpet',properties:props('white_wool',.5),
+  components:{'minecraft:max_stack_size':16,'minecraft:food':{nutrition:pizza.nutrition,saturation:pizza.saturation}},
+  state_properties:{pieces:{type:'enum',values:pieces}},default_state:{pieces:pieces.at(-1)},
+  shapes:{default:[[.0625,0,.0625,.9375,.125,.9375]]},collision_shapes:{default:[[.0625,0,.0625,.9375,.125,.9375]]}},true);
+display('pizza');
+json(a+'blockstates/pizza',{variants:Object.fromEntries(pieces.map(n=>['pieces='+n,model('pizza_'+n)]))});
+json(d+'loot_table/blocks/pizza',{type:'minecraft:block',pools:[{rolls:1,condition:{type:'minecraft:match_block',blocks:key('pizza'),state:{pieces:pieces.at(-1)}},entries:[{type:'minecraft:item',name:key('pizza')}]}]});
 declare('giant_sunflower',{template:'minecraft:feather'});
 display('giant_sunflower');
 declare('barrel_cactus',{template:'minecraft:moss_carpet',properties:props('cactus_flower',.4),
@@ -216,7 +271,7 @@ for(const [id,sound,shape] of [['trunk','oak_log'],['leaves','short_grass'],['cl
   if(id==='cluster')drops(id,'dates',{type:'minecraft:uniform',min:2,max:4});
   else drops(id,id==='leaves'?'palm_sapling':id);
 }
-for(const food of polarFoods){
+for(const food of polarFoods.filter(({id})=>!registered.has(id))){
   declare(food.id,{template:'minecraft:feather',...edible(food)});
   display(food.id);
 }
@@ -225,7 +280,8 @@ for(const id of Object.keys(equipment)){
   display(id);
 }
 // What goes in the flask. Its own code adds water, which is a potion for the game.
-const drinks=[...foods,...polarFoods].filter(({kind})=>kind==='drink').map(({id})=>key(id));
+// A thick dish of the pot goes in too.
+const drinks=[...foods,...polarFoods].filter(({id,kind})=>kind==='drink'||dishes.includes(id)).map(({id})=>key(id));
 const fromGame=['milk_bucket','honey_bottle','mushroom_stew','beetroot_soup','rabbit_stew'].map(id=>'minecraft:'+id);
 json(d+'tags/item/flask_drinks',{replace:false,values:[...drinks,...fromGame]});
 for(const [id,en,pl] of [
@@ -237,6 +293,7 @@ for(const [id,en,pl] of [
   ['flask','Fill it at a pot, a cow or water, or with a drink in your other hand.','Napełnij go z garnka, od krowy, wodą albo napojem z drugiej ręki.'],
   ['pour_out','Sneak and use to pour it out','Skradaj się i użyj, żeby wylać'],
   ['pot','%s • servings: %s/'+room,'%s • porcje: %s/'+room],
+  ['pizza','Put it down and eat it piece by piece','Postaw ją i jedz po kawałku'],
 ])text('message.'+ns+'.'+id,en,pl);
 for(const [id,en,pl] of [['milk_bucket','Milk','Mleko'],['water_bottle','Water','Woda'],['honey_bottle','Honey','Miód']])text('drink.'+ns+'.'+id,en,pl);
 text('itemGroup.'+ns+'.kitchen','Food & Festivities','Jedzenie i święta');
@@ -268,6 +325,9 @@ for(const [id,en,pl] of [
   ['sunflower','Harvest a sunflower','Zbierz słonecznik'],['fishing','Try fishing','Spróbuj łowienia'],
   ['oak','Look under oak trees','Szukaj pod dębami'],['village','Check village farms','Sprawdź pola w wiosce'],
   ['recipes','Check the recipe book','Sprawdź księgę receptur'],
+  ['savanna','Cut grass in a savanna','Ścinaj trawę na sawannie'],['plains','Cut grass on plains','Ścinaj trawę na równinach'],
+  ['taiga','Cut grass in a taiga','Ścinaj trawę w tajdze'],['forest','Cut grass in a forest','Ścinaj trawę w lesie'],
+  ['acacia','Break acacia leaves','Zniszcz liście akacji'],
 ])text('journal.'+ns+'.'+id,en,pl);
 for(const [locale,entries] of Object.entries(lang))json(a+'lang/'+locale,entries);
 
@@ -299,6 +359,7 @@ const optionalFish={
   carp_feast:['christmas_carp','rainbow_trout','iced_crucian'],
   burbot_soup:['burbot','wolffish','silver_herring'],
 };
+const layout=parts=>'&['+parts.map(([id,x,y,z])=>'('+quote(id)+','+[x,y,z].join(',')+')').join(',')+']';
 const recipes=stationRecipes.map(r=>{
   if(!kitchenStations.includes(r.station))throw Error('Unknown station '+r.station+' for '+r.id);
   // Only actual stacks qualify. The menu skips alternatives absent from the registry.
@@ -323,6 +384,13 @@ write('src/generated.rs','use super::Recipe;\n'+
   'pub const DISHES: &[(&str, bool)] = &['+dishes.map(id=>'('+quote(id)+', '+([...foods,...polarFoods].find(food=>food.id===id).style==='bowl')+')').join(', ')+'];\n'+
   '/// What is hot when somebody pours it.\n'+
   'pub const HOT: &[&str] = &'+quote([...dishes.filter(id=>id!=='snatcher_juice').map(key),...fromGame.slice(2)])+';\n'+
-  'pub const PALM: &[(&str,i32,i32,i32)] = &['+palmLayout.map(([id,x,y,z])=>'('+quote(key(id))+','+[x,y,z].join(',')+')').join(',')+'];\n');
+  'pub const PALM: &[(&str,i32,i32,i32)] = '+layout(palmLayout.map(([id,...at])=>[key(id),...at]))+';\n'+
+  'pub const LEMON_TREE: &[(&str,i32,i32,i32)] = '+layout(grownTree)+';\n'+
+  '/// The pieces of a whole pizza, and what each of them gives.\n'+
+  'pub const PIZZA: (i32, i32, f32) = ('+[pizza.pieces,pizza.nutrition].join(', ')+', '+pizza.saturation.toFixed(1)+');\n');
 for(const [tool,values] of Object.entries(mineable))json('data/minecraft/tags/block/mineable/'+tool,{replace:false,values});
+json('data/minecraft/tags/block/leaves',{replace:false,values:[key('lemon_leaves')]});
+json('data/minecraft/tags/item/leaves',{replace:false,values:[key('lemon_leaves')]});
+// Dry farmland under a crop stays farmland.
+json('data/minecraft/tags/block/maintains_farmland',{replace:false,values:[...crops,'tomato','corn','cabbage','strawberry'].map(key)});
 console.log(tab.length+' creative entries, '+(foods.length+polarFoods.length)+' foods, '+recipes.length+' station recipes');

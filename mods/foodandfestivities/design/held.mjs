@@ -87,6 +87,6 @@ export function heldDishes({put,json}){
     stands[id]=show(id,JSON.parse(bytes),polarFoods.find(food=>food.id===id)??{id});
   }
   for(const {id} of polarFoods)use(id,stands[id]);
-  use('expedition_flask',stands.expedition_flask);
+  for(const id of ['expedition_flask','pizza'])use(id,stands[id]);
   return standing;
 }

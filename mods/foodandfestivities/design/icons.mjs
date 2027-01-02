@@ -1,6 +1,8 @@
 // The icons of Food & Festivities: dishes, drinks, sweets and what they are made of. Blocks show their model instead.
 import { sheet } from '../../../shared/ui/draw.mjs';
+import { icons as fields } from './fields.mjs';
 const { icons, icon } = sheet();
+Object.assign(icons, fields);
 export { icons };
 
 /* ----------------------------------------------------------- in a bowl */

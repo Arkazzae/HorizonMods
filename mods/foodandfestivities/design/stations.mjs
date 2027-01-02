@@ -177,6 +177,30 @@ tile('pot_borscht', '75142a 8c1a2c b02b3c c93b4c f3e3d6 d9b9ae 5f8a35', `
 1122222261
 0111111110
 `);
+tile('pot_tomato_soup', '8c1d10 c63a1c ea6a34 f9a877 d9a33c ffe69a 5f9a35', `
+0111111110
+1122222211
+1223322461
+1222332221
+1245222221
+1222226221
+1622233221
+1222223321
+1122452211
+0111111110
+`);
+tile('pot_bigos', '6a3f14 9a6222 c98d36 ecc878 7a2418 b8492f e5876a 5f8a35', `
+0111111110
+1123215211
+1322164321
+1251223211
+1217322251
+1322512321
+1123216421
+1262232211
+1133172311
+0111111110
+`);
 tile('pot_burbot_soup', 'c08a38 dba046 f0c676 f8ecd0 d96a1c cfa98a 5f8a35', `
 0111111110
 1122232211
@@ -338,6 +362,7 @@ export const room = 8;
 export const dishes = [
   'borscht', 'hot_cocoa', 'dried_fruit_compote', 'sulfur_tea', 'burbot_soup',
   'glacier_chowder', 'echo_blossom_tea', 'snatcher_juice', 'foragers_soup', 'burrower_broth',
+  'tomato_soup', 'bigos',
 ];
 /** Two servings raise the surface by a pixel, and a full pot ends a pixel below its rim. */
 export const surface = (servings) => 1 + Math.ceil(servings / 2);

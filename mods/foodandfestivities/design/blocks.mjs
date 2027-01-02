@@ -1,4 +1,5 @@
 import {garden} from './garden.mjs';
+import {models as fields,tiles as fieldTiles} from './fields.mjs';
 // Each tile is 16 pixels across. Face UVs are measured in sixteenths of a block.
 const tiles={};
 function tile(name,palette,rows){
@@ -31,6 +32,7 @@ tile('fruit','4f2417 7c2914 a53a12 ca5210 ec7717 ffaa22 ffd862',[
   '5342342534342253','4242232423231142','3231121322121132','2120010211010021',
   '5665654556645456','4554543445534345','3443432334423234','2332321223312123',
 ]);
+Object.assign(tiles,fieldTiles);
 export {tiles};
 
 function cube(x,y,z,w,h,d,material,overrides={}){
@@ -66,12 +68,12 @@ for(const [x,z] of [[0,1],[1,0],[0,-1],[-1,0]]){
   if(z!==1)palmLayout.push(['leaves',3*x,6,3*z],['leaves',3*x,5,3*z],['leaves',4*x,5,4*z]);
   if(x)palmLayout.push(['leaves',2*x,6,x],['leaves',2*x,5,x]);
 }
-export const blocks=Object.fromEntries(Object.entries({trunk,leaves,cluster,...garden(cube,tiles)}).map(([id,elements])=>{
+export const blocks=Object.fromEntries(Object.entries({trunk,leaves,cluster,...garden(cube,tiles),...fields}).map(([id,elements])=>{
   const textures={};
   for(const e of elements)for(const {texture} of Object.values(e.faces)){
     const name=texture.slice(1);
     textures[name]='foodandfestivities:block/'+name;
   }
   textures.particle=Object.values(textures)[0];
-  return [id,{textures,elements}];
+  return [id,{...fields[id]?{render_type:'minecraft:cutout'}:{},textures,elements}];
 }));

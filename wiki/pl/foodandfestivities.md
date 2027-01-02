@@ -1,6 +1,7 @@
-<!-- intro c384c92b -->
-Natywny mod do Horizon z 44 potrawami i napojami, stołem kuchennym, piecem
-z miedzianym garnkiem, termosem, dziennikiem smakosza, uprawami i palmą daktylową. Zainstaluj go na hoście i u każdego gracza. Otwórz zakładkę
+<!-- intro bbfc71e7 -->
+Natywny mod do Horizon z 58 potrawami i napojami, stołem kuchennym, piecem
+z miedzianym garnkiem, termosem, dziennikiem smakosza, ośmioma uprawami, drzewkiem cytrynowym
+i palmą daktylową. Zainstaluj go na hoście i u każdego gracza. Otwórz zakładkę
 **Jedzenie i święta** w ekwipunku trybu kreatywnego albo wytwórz wyposażenie w trybie przetrwania.
 
 ![Garnek barszczu bulgocze na piecu obok stołu kuchennego, pod oknem o zmierzchu](../../docs/foodandfestivities.webp)
@@ -65,6 +66,28 @@ Oba przepisy przyjmują surowego dorsza lub łososia. Po gotowaniu wiadro do cie
 
 Przepisy z miską zużywają jedną na porcję. Do zup potrzebujesz jej dopiero wtedy,
 gdy nabierasz porcję [z garnka](#the-copper-pot). Odzyskasz ją, gdy skończysz jeść.
+
+<!-- dishes-from-the-garden 2c3eed4c -->
+## Dania z ogrodu
+
+Wszystko tutaj powstaje z [upraw z tego modu](#growing-ingredients) i ze składników
+z samej gry.
+
+| Danie | Stacja | Składniki | Warto wiedzieć |
+| --- | --- | --- | --- |
+| Pomidorowa | Piec, gotowanie | 3 pomidory, pszenica, marchewka | +20 ciepła |
+| Bigos | Piec, gotowanie | 2 kapusty, pieczony schab, grzyb | Bardzo syci, +30 ciepła |
+| Gołąbki | Piec, pieczenie | Kapusta, ryż, pieczony schab, pomidor, miska | Bardzo sycą |
+| Ryż z truskawkami | Stół | Ryż, 2 truskawki, mleko, miska | |
+| Pizza | Piec, pieczenie | 3 pszenice, 2 pomidory, mleko | Cztery kawałki dla wszystkich przy stole |
+| Pieczona kukurydza | Piec, pieczenie | Kukurydza | |
+| Popcorn | Piec, smażenie | Kukurydza, miska | Zjadasz go dwa razy szybciej |
+| Koktajl truskawkowy | Stół | 2 truskawki, mleko, cukier, szklana butelka | Chłodzi w upale |
+| Lemoniada | Stół | 2 cytryny, cukier, butelka wody | Chłodzi w upale |
+
+Pomidorowa i bigos zostają [w garnku](#the-copper-pot). Pizzę postaw i kliknij, żeby zjeść
+kawałek, tak jak przy cieście. Całą możesz zniszczyć i zabrać z powrotem. Grzanie
+i chłodzenie działa z modem [Weatherfront](../weatherfront).
 
 <!-- polar-kitchen 7e433425 -->
 ## Kuchnia polarna
@@ -192,14 +215,27 @@ z zawartością. Bez niego zostają w świecie i nic z nich nie ginie, ale się 
 Inny mod może dodać swoje schowki tagiem bloków `c:kitchen_storage`. Taki blok musi mieć
 block entity i standardowe capability `ITEMS`.
 
-<!-- growing-ingredients d1371192 -->
+<!-- growing-ingredients 6db9cb00 -->
 ### Uprawa składników
 
-Ananasy i pestki słonecznika sadź na polu uprawnym. Użyj mączki kostnej albo poczekaj,
-aż urosną. Dojrzewają w tempie pszenicy, więc pomaga im mokra ziemia i sadzenie różnych
-roślin w rzędach. Nad słonecznikiem zostaw wolny drugi blok. Z zebranego kwiatu wytworzysz
-cztery pestki. Sadzonkę palmy daktylowej posadź na piasku, z miejscem na drzewo wysokie
-na osiem bloków. Zniszcz kiść, żeby zebrać daktyle.
+Plon jest zarazem nasionem: sadzisz to, co zbierzesz. Użyj mączki kostnej albo poczekaj,
+aż urośnie. Uprawy dojrzewają w tempie pszenicy, więc pomaga im mokra ziemia i sadzenie
+różnych roślin w rzędach.
+
+| Roślina | Gdzie | Zbiór |
+| --- | --- | --- |
+| Pomidor | Pole uprawne, dwa bloki wysokości | Kliknij dojrzały krzak, a zerwiesz 1–3 pomidory. Owocuje dalej. |
+| Truskawka | Pole uprawne | Kliknij dojrzałą roślinę, a zerwiesz 2 lub 3 truskawki. Owocuje dalej. |
+| Kukurydza | Pole uprawne, dwa bloki wysokości | Zniszcz ją, a dostaniesz 2–4 kolby |
+| Kapusta | Pole uprawne | Zniszcz ją, a dostaniesz 2 lub 3 główki |
+| Ananas | Pole uprawne | Zniszcz go, a dostaniesz 2 ananasy |
+| Słonecznik | Pole uprawne, dwa bloki wysokości | Zniszcz go i przerób kwiat na cztery pestki |
+| Ryż | Ziemia lub błoto pod jednym blokiem stojącej wody, nad wodą powietrze | Zniszcz go, a dostaniesz 3–5 garści |
+| Cytryna | Trawa lub ziemia, z miejscem na drzewko wysokie i szerokie na pięć bloków | Kliknij liście z dojrzałymi cytrynami, a zerwiesz 1 lub 2. Potem znów kwitną. |
+| Palma daktylowa | Piasek, z miejscem na drzewo wysokie na osiem bloków | Zniszcz kiść, żeby zebrać daktyle |
+
+Liście cytryny opadają, gdy zetniesz pień. Nożycami zabierzesz je w całości. Mączka
+kostna działa na wszystkie te rośliny, tylko nie na cytryny, które jeszcze kwitną.
 
 ![Kwitnące słoneczniki nad rzędami dojrzałych ananasów w porannym słońcu](../../docs/foodandfestivities-garden.webp)
 
@@ -210,6 +246,14 @@ na osiem bloków. Zniszcz kiść, żeby zebrać daktyle.
 | Paproć | Mięta | 1 na 4 |
 | Kaktus | Kaktus beczkowaty | 1 na 4 |
 | Uschnięty krzak | Sadzonka palmy daktylowej | 1 na 12 |
+| Liście akacji | Cytryna | 1 na 30 |
+| Trawa lub paproć na sawannie | Pomidor | 1 na 20 |
+| Trawa na równinach lub łące | Kukurydza | 1 na 20 |
+| Trawa lub paproć w tajdze | Kapusta | 1 na 20 |
+| Trawa lub paproć w lesie | Truskawka | 1 na 20 |
+| Trawa na bagnach | Ryż | 1 na 20 |
+
+Nożyce zabierają trawę i liście akacji bez dodatkowego łupu.
 
 Cukierek bez końca znajdziesz w trybie kreatywnym. Dania są gotowe od razu. Wyglądają
 płasko, tak jak jedzenie w samej grze. Włącz paczkę zasobów
