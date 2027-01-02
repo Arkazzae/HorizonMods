@@ -37,6 +37,11 @@ const LONG: [(&str, f32); 2] = [("whale", 1.3), ("leviathan", 1.8)];
 fn long(model: &Model) -> Option<f32> {
     LONG.iter().find(|(id, _)| *id == model.id).map(|(_, middle)| *middle)
 }
+/// Which of them an entity of this kind is.
+fn long_kind(kind: &str) -> Option<&'static str> {
+    let own = kind.strip_prefix(MOD_ID)?.strip_prefix(':')?;
+    LONG.iter().find(|(id, _)| *id == own).map(|(id, _)| *id)
+}
 
 /// What a mob does and wears, for everybody who sees it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -202,6 +207,7 @@ struct Stage {
 #[derive(Clone, Copy)]
 struct Body {
     mob: u32,
+    model: &'static str,
     /// Where the mob was a tick ago and where it is.
     at: [[f64; 3]; 2],
     yaw: f32,
@@ -326,6 +332,7 @@ pub fn client_tick(host: &dyn ClientHost) {
 
 fn body(host: &dyn ClientHost, mob: u32, old: Option<&Body>) -> Option<Body> {
     let entity = host.entity(mob)?;
+    let model = long_kind(&entity.kind(host)?.id(host).to_string())?;
     let now = entity.position(host)?;
     let level = host.client_session().client_level()?;
     let light = |layer: LightLayer| {
@@ -335,6 +342,7 @@ fn body(host: &dyn ClientHost, mob: u32, old: Option<&Body>) -> Option<Body> {
     };
     Some(Body {
         mob,
+        model,
         at: [old.filter(|old| old.mob == mob).map_or(now, |old| old.at[1]), now],
         yaw: entity.rotation(host)?[0],
         light: light(LightLayer::Sky) | light(LightLayer::Block) << 8,
@@ -344,10 +352,13 @@ fn body(host: &dyn ClientHost, mob: u32, old: Option<&Body>) -> Option<Body> {
 /// Draws a long mob in place of its display. Belongs to `render_non_living_pre`, which it cancels then.
 #[allow(dead_code)]
 pub fn draw_body(event: &mut RenderNonLivingPreEvent<'_>) -> Flow {
-    if event.kind != "minecraft:item_display" || !stage().bodies.contains_key(&event.entity.id) {
+    if event.kind != "minecraft:item_display" {
         return Flow::Continue;
     }
-    let Some(renderer) = LONG_ONE.get() else {
+    let Some(model) = stage().bodies.get(&event.entity.id).map(|body| body.model) else {
+        return Flow::Continue;
+    };
+    let Some(renderer) = renderer(model) else {
         return Flow::Continue;
     };
     if let Err(error) = renderer.submit(event.entity, event.draw) {
@@ -355,7 +366,10 @@ pub fn draw_body(event: &mut RenderNonLivingPreEvent<'_>) -> Flow {
     }
     Flow::Cancel
 }
-static LONG_ONE: OnceLock<Arc<MobRenderer>> = OnceLock::new();
+static RENDERERS: LazyLock<Vec<Arc<MobRenderer>>> = LazyLock::new(|| MODELS.iter().map(|model| Arc::new(MobRenderer::new(model, 1.))).collect());
+fn renderer(model: &str) -> Option<&'static MobRenderer> {
+    RENDERERS.iter().find(|renderer| renderer.puppet.model.id == model).map(|renderer| &**renderer)
+}
 
 /// Where a long mob has come from, the newest place first. Its spine, the bones `s1`, `s2` and so on, lies along it.
 #[derive(Default)]
@@ -450,13 +464,8 @@ pub fn hunter(prey: u32) -> Option<(u32, Look)> {
 
 /// Belongs to `register_entity_renderers`.
 pub fn register(event: &mut RegisterEntityRenderersEvent<'_>) {
-    for &model in &MODELS {
-        let id = format!("{MOD_ID}:{}", model.id);
-        let renderer = Arc::new(MobRenderer::new(model, 1.0));
-        if long(model).is_some() {
-            let _ = LONG_ONE.set(renderer.clone());
-        }
-        event.renderers.register(id, renderer);
+    for renderer in RENDERERS.iter() {
+        event.renderers.register(format!("{MOD_ID}:{}", renderer.puppet.model.id), renderer.clone());
     }
 }
 
@@ -1102,6 +1111,14 @@ fn multiply(a: u32, b: u32) -> u32 {
         .sum()
 }
 
+#[test]
+fn every_long_mob_is_drawn_as_itself() {
+    for (id, _) in LONG {
+        let model = long_kind(&format!("{MOD_ID}:{id}")).unwrap();
+        assert_eq!(renderer(model).unwrap().puppet.model.id, id);
+    }
+    assert_eq!(long_kind("minecraft:whale"), None);
+}
 #[test]
 fn a_spine_lies_where_the_head_has_been() {
     let mut trail = Trail::default();
