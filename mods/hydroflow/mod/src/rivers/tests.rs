@@ -179,6 +179,112 @@ fn water_runs_down_every_step() {
     assert!(steps > 40, "only {steps} steps");
 }
 
+/// The same land with three times the rain, so with wide rivers.
+struct Wet(Hills);
+
+impl Land for Wet {
+    fn ground(&self, x: i32, z: i32) -> f32 {
+        self.0.ground(x, z)
+    }
+    fn water(&self, x: i32, z: i32) -> Option<i32> {
+        self.0.water(x, z)
+    }
+    fn rain(&self, _: i32, _: i32) -> f32 {
+        3.
+    }
+}
+
+#[test]
+fn higher_water_ends_at_the_edge_of_its_step() {
+    let (mut steps, mut shelves) = (0, 0);
+    for seed in 1..6 {
+        let plan = Plan::new(seed, [0, 0], &Wet(Hills(seed)));
+        let mut seen: Vec<plan::Brink> = Vec::new();
+        for piece in &plan.pieces {
+            let Some(brink) = piece.brink.filter(|brink| !seen.contains(brink)) else { continue };
+            seen.push(brink);
+            steps += 1;
+            let far = (brink.half * 2. + 4.) as i32;
+            let middle = brink.at.map(|v| v.round() as i32);
+            let beyond = (-far..=far)
+                .flat_map(|z| (-far..=far).map(move |x| [middle[0] + x, middle[1] + z]))
+                .filter(|&[x, z]| brink.past(x as f32, z as f32) > 2. + 0.3 * brink.half)
+                .filter(|&[x, z]| plan.shape(x, z).and_then(|here| here.water) == Some(piece.level))
+                .count();
+            // Another arm of the river may run there on the same level.
+            shelves += usize::from(beyond > 6);
+        }
+    }
+    assert!(steps > 100, "only {steps} steps");
+    assert!(shelves * 32 < steps, "{shelves} of {steps} steps have a shelf around them");
+}
+
+#[test]
+fn banks_hold_the_water_that_runs_down_a_step() {
+    let (mut runs, mut open) = (0, 0);
+    for seed in 1..3 {
+        let land = Wet(Hills(seed));
+        let plan = Plan::new(seed, [0, 0], &land);
+        let mut shape = |x: i32, z: i32| plan.shape(x, z);
+        let mut seen = std::collections::HashSet::new();
+        for piece in plan.pieces.iter().filter(|piece| piece.brink.is_some()).step_by(3) {
+            let far = piece.half[1] as i32 + 2;
+            let middle = piece.to.map(|v| v.round() as i32);
+            for [x, z] in (-far..=far).flat_map(|z| (-far..=far).map(move |x| [middle[0] + x, middle[1] + z])) {
+                if !seen.insert([x, z]) {
+                    continue;
+                }
+                let Some(level) = plan.shape(x, z).and_then(|here| here.water) else { continue };
+                let top = super::water::column(&mut shape, x, z).last().unwrap().y;
+                if top == level {
+                    continue;
+                }
+                runs += 1;
+                open += [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]
+                    .into_iter()
+                    .filter(|&[x, z]| {
+                        let raw = land.ground(x, z);
+                        let ground = plan.column(x, z, raw).map_or(raw.floor() as i32, |side| side.ground);
+                        plan.shape(x, z).is_none_or(|side| side.water.is_none()) && raw >= 62. && ground < top
+                    })
+                    .count();
+            }
+        }
+    }
+    assert!(runs > 3000, "only {runs} columns of running water");
+    assert!(open * 1000 < runs, "{open} open sides beside {runs} columns of running water");
+}
+
+#[test]
+fn a_cave_cannot_drain_a_stream() {
+    let mut kept = 0;
+    for seed in [1, 2, 4] {
+        let plan = Plan::new(seed, [0, 0], &Wet(Hills(seed)));
+        let mut shape = |x: i32, z: i32| plan.shape(x, z);
+        for piece in plan.pieces.iter().step_by(40) {
+            let middle = piece.to.map(|v| v.round() as i32);
+            let far = piece.half[1] as i32 + 2;
+            for [x, z] in (-far..=far).flat_map(|z| (-far..=far).map(move |x| [middle[0] + x, middle[1] + z])) {
+                let Some(here) = shape(x, z).filter(|here| here.water.is_some() && here.dam > f32::MIN) else { continue };
+                let (bed, level) = (here.cut as i32, here.water.unwrap());
+                assert!(walls(&mut shape, x, z).contains(&bed), "seed {seed}: no bed at {x} {z}");
+                for [a, b] in [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]] {
+                    // Where the next stream needs no bank the land itself is high enough.
+                    if shape(a, b).is_none_or(|side| side.dam == f32::MIN) {
+                        continue;
+                    }
+                    let (wet, walls) = (column(&mut shape, a, b), walls(&mut shape, a, b));
+                    for y in bed + 1..=level {
+                        assert!(wet.iter().any(|cell| cell.y == y) || walls.contains(&y), "seed {seed}: {x} {y} {z} is open to {a} {b}");
+                        kept += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(kept > 1000, "only {kept}");
+}
+
 #[test]
 fn running_water_ends_with_its_source() {
     let seed = SEEDS[0];

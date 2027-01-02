@@ -1,6 +1,6 @@
 //! The blocks of water in one column of a stream. Still water fills the bed. Where the next piece of the stream lies lower,
 //! the water runs down in a slope or falls.
-use super::{Patch, shapes};
+use super::{Patch, Shape, shapes};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,19 +21,41 @@ pub struct Cell {
 const SLOPE: i32 = 4;
 
 pub fn cells(seed: i64, x: i32, z: i32) -> Vec<Cell> {
+    column(&mut around(seed), x, z)
+}
+
+/// Shapes of columns that lie close together.
+pub fn around(seed: i64) -> impl FnMut(i32, i32) -> Option<Shape> {
     let mut patches: Vec<([i32; 2], Option<Arc<Patch>>)> = Vec::new();
-    let mut shape = |x: i32, z: i32| {
+    move |x, z| {
         let chunk = [x >> 4, z >> 4];
         let found = patches.iter().position(|(at, _)| *at == chunk).unwrap_or_else(|| {
             patches.push((chunk, shapes(seed, chunk[0], chunk[1])));
             patches.len() - 1
         });
         patches[found].1.as_ref().and_then(|patch| patch.at(x, z)).copied()
-    };
-    column(&mut shape, x, z)
+    }
 }
 
-pub(super) fn column(shape: &mut impl FnMut(i32, i32) -> Option<super::Shape>, x: i32, z: i32) -> Vec<Cell> {
+/// The blocks of a column that have to be ground, from below, or water would run out of its bed. Caves are dug after the
+/// valleys, through the bed of a stream as well as behind its waterfalls.
+pub fn walls(shape: &mut impl FnMut(i32, i32) -> Option<Shape>, x: i32, z: i32) -> Vec<i32> {
+    let Some(here) = shape(x, z) else { return Vec::new() };
+    // Without a bank the land is as it was, and may lie lower than the water.
+    let firm = here.dam.round() as i32;
+    let mut blocks: Vec<i32> = if here.water.is_some() { vec![firm.saturating_sub(1), firm] } else { Vec::new() };
+    for [x, z] in [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]] {
+        if let Some((level, bed)) = shape(x, z).and_then(|side| Some((side.water?, side.cut as i32))) {
+            blocks.extend(bed + 1..=level + 1);
+        }
+    }
+    blocks.retain(|&y| y <= firm && here.dam > f32::MIN);
+    blocks.sort_unstable();
+    blocks.dedup();
+    blocks
+}
+
+pub fn column(shape: &mut impl FnMut(i32, i32) -> Option<Shape>, x: i32, z: i32) -> Vec<Cell> {
     let Some((level, bed)) = shape(x, z).and_then(|here| Some((here.water?, here.cut as i32))) else { return Vec::new() };
     let mut cells: Vec<Cell> = (bed + 1..=level).map(|y| Cell { y, water: Water::Still }).collect();
     // The nearest higher water, along the water.

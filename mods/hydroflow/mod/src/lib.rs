@@ -232,7 +232,12 @@ impl Hooks for Hydroflow {
 
     fn fluid_tick(&self, host: &dyn LevelHost, event: &mut FluidTickEvent<'_>) -> Flow {
         let [x, y, z] = [event.pos.x, event.pos.y, event.pos.z];
-        let water = |at| host.fluid_state(at).filter(|fluid| fluid.amount > 0).map(|fluid| (fluid.amount, fluid.source));
+        // A stream also runs on from under its ice.
+        let ice = |at| host.block_state(at).and_then(|state| host.state_block(state)).is_some_and(|name| name == "minecraft:ice");
+        let water = |at| match host.fluid_state(at).filter(|fluid| fluid.amount > 0) {
+            Some(fluid) => Some((fluid.amount, fluid.source)),
+            None => ice(at).then_some((8, true)),
+        };
         let ours = event.dimension == LevelDimension::Overworld
             && event.fluid.ends_with("water")
             && rivers::swift(x, y, z)

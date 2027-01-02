@@ -1,10 +1,12 @@
 //! Lays the water and the bed of the streams into a chunk whose valleys the terrain already has.
-use crate::rivers::{Water, cells, dice, shapes, share};
+use crate::rivers::{Water, around, column, dice, shapes, share, walls};
 use mod_api::{BlockKey, BlockState, BlockUpdateFlags, FeatureContext, FeatureError, FeatureType, Registrar};
 
 pub struct Stream {
     air: BlockKey,
     water: BlockKey,
+    lava: BlockKey,
+    stone: BlockKey,
     gravel: BlockKey,
     sand: BlockKey,
     clay: BlockKey,
@@ -17,6 +19,8 @@ impl Stream {
         Self {
             air: key("air"),
             water: key("water"),
+            lava: key("lava"),
+            stone: key("stone"),
             gravel: key("gravel"),
             sand: key("sand"),
             clay: key("clay"),
@@ -50,13 +54,23 @@ impl FeatureType for Stream {
         let still = context.state(self.water);
         let levels: [BlockState; 9] = std::array::from_fn(|i| context.state_with(self.water, &[("level", &i.to_string())]));
         let soft = self.soft.map(|key| context.state(key));
-        let [gravel, sand, clay] = [self.gravel, self.sand, self.clay].map(|key| context.state(key));
+        let [gravel, sand, clay, stone] = [self.gravel, self.sand, self.clay, self.stone].map(|key| context.state(key));
+        let lava = context.state(self.lava).block();
+        let mut near = around(seed);
         for z in cz * 16..cz * 16 + 16 {
             for x in cx * 16..cx * 16 + 16 {
                 let Some(shape) = patch.at(x, z).copied() else { continue };
                 let bed = shape.cut as i32;
+                // A cave has opened the bed or a bank.
+                for y in walls(&mut near, x, z) {
+                    if context.block([x, y, z]).is_some_and(|block| context.is_air(block) || block.block() == lava) {
+                        let held = context.block([x, y - 1, z]).is_some_and(|block| !context.is_air(block));
+                        let bare = held && shape.water.is_none() && y == shape.dam.round() as i32;
+                        context.set_block([x, y, z], if bare { gravel } else { stone }, flags);
+                    }
+                }
                 if let Some(level) = shape.water {
-                    let cells = cells(seed, x, z);
+                    let cells = column(&mut near, x, z);
                     for cell in &cells {
                         let state = match cell.water {
                             Water::Still => still,

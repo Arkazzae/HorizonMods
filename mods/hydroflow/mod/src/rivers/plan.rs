@@ -36,6 +36,27 @@ pub struct Piece {
     pub speed: f32,
     /// Runs over land, so its bed and its banks have to hold the water. Out in the sea there is no need.
     pub bank: bool,
+    /// Where the water drops to the next level. None of this piece lies beyond.
+    pub brink: Option<Brink>,
+    /// The water of a low step still runs down along this piece, one block higher than its own.
+    pub chute: bool,
+}
+
+/// The edge of a step: its middle, the way the water goes there and half its width.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Brink {
+    pub at: [f32; 2],
+    pub way: [f32; 2],
+    pub half: f32,
+}
+
+impl Brink {
+    /// Blocks past the edge, which is a shallow bow with its middle upstream.
+    pub fn past(&self, x: f32, z: f32) -> f32 {
+        let off = [x - self.at[0], z - self.at[1]];
+        let aside = (off[0] * self.way[1] - off[1] * self.way[0]) / self.half;
+        off[0] * self.way[0] + off[1] * self.way[1] + 0.3 * self.half * (1. - aside * aside).max(0.)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -178,6 +199,8 @@ impl Plan {
             end = nodes[end].next as usize;
         }
         let sea = nodes[end].outlet;
+        let first = self.pieces.len();
+        let mut before = None;
         for i in 0..chain.len() - 1 {
             let (here, next) = (&nodes[chain[i]], &nodes[chain[i + 1]]);
             let goal = if next.outlet == i32::MIN { next.level } else { next.outlet };
@@ -195,18 +218,33 @@ impl Plan {
                 let wide = half + (wanted - half) * 0.3;
                 let length = (to[0] - at[0]).hypot(to[1] - at[1]).max(0.01);
                 let way = [(to[0] - at[0]) / length, (to[1] - at[1]) / length];
+                if level > below {
+                    // The edge halves the angle of the bend it lies in.
+                    let [x, z] = before.map_or(way, |before: [f32; 2]| [before[0] + way[0], before[1] + way[1]]);
+                    let brink = Brink { at, way: [x, z].map(|w| w / x.hypot(z).max(0.01)), half };
+                    // The round ends of the last pieces would reach past it, and stand around the lower water like a shelf.
+                    // So would the pool of a fall close above, which may even lie beyond it.
+                    for piece in self.pieces[first..].iter_mut().rev().take(12).filter(|piece| piece.brink.is_none()) {
+                        let gap = (piece.to[0] - at[0]).hypot(piece.to[1] - at[1]);
+                        if gap < piece.half[1].max(half) + if piece.speed > 0. { 3. } else { 2. * half + 4. } {
+                            piece.brink = Some(brink);
+                        }
+                    }
+                }
+                let chute = level - below == 1;
+                before = Some(way);
                 if level - below >= FALL {
                     self.falls.push(Fall { at, way, top: level, foot: below, half });
                     // Falling water digs a pool.
                     let pool = (half + 1. + (level - below) as f32 * 0.16).min(6.5);
                     let middle = [0, 1].map(|a| at[a] + way[a] * (half + pool - 0.5));
                     let bank = below > sea || land.water(middle[0].round() as i32, middle[1].round() as i32).is_none();
-                    self.pieces.push(Piece { from: middle, to: middle, half: [pool; 2], level: below, speed: 0., bank });
+                    self.pieces.push(Piece { from: middle, to: middle, half: [pool; 2], level: below, speed: 0., bank, brink: None, chute: false });
                 }
                 level = below;
                 let speed = (0.55 + 5. * slope.max(0.)).min(2.5);
                 let bank = level > sea || land.water(to[0].round() as i32, to[1].round() as i32).is_none();
-                self.pieces.push(Piece { from: at, to, half: [half, wide], level, speed, bank });
+                self.pieces.push(Piece { from: at, to, half: [half, wide], level, speed, bank, brink: None, chute });
                 (at, half) = (to, wide);
             }
         }

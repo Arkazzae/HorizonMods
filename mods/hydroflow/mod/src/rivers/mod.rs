@@ -16,7 +16,7 @@ pub use carve::{Column, Shape};
 pub use current::{Map, WORDS};
 pub use plan::{Fall, Plan};
 pub use plates::{PLATE, plate_of};
-pub use water::{Cell, Water, cells, fed};
+pub use water::{Cell, Water, around, cells, column, fed, walls};
 pub use world::{Patch, Survey, belongs, close, flow, know, open, shapes, swift, want};
 
 /// The land before any stream was cut into it.
