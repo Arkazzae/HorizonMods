@@ -229,7 +229,10 @@ fn screened(position: vec3<f32>, normal: vec3<f32>, soft: f32, base: Source) -> 
     let weight = max(light.a, 0.0001);
     let hue = horizon_decode(light.rgb / weight);
     let turned = lamp_shape(dot(normal, dir.xyz) / weight, soft);
-    let refine = take * max(1.0 - base.share, shadow) * smoothstep(0.0, 0.25, visible);
+    // The world list also knows the emitters this map leaves out, such as an
+    // enchanting table. Drop their colour only once lamps are mostly hidden.
+    let hidden = smoothstep(0.0, 0.5, dir.w / max(total, 0.0001));
+    let refine = take * max(1.0 - base.share, hidden) * smoothstep(0.0, 0.25, visible);
     return Source(mix(base.color, hue, refine), base.level,
         mix(base.turned, turned, refine), max(base.share, take), tracked * shadow * (1.0 - visible), take,
         level_in_sight(probe, base.level, light, dir, tracked));

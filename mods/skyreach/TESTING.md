@@ -2967,6 +2967,10 @@ through the middle of a block of ice or snow that stands behind a thin layer.
 At night, a lantern behind a row of cobblestone walls should still cast a full
 shadow.
 
+Put an enchanting table between the lectern and a stonecutter in the same room.
+Its violet light should mix evenly with that of the lantern. No yellow patches
+should show on the wall around its neighbours.
+
 ## Cold nights, foliage and local precipitation
 
 With seed 24, a clear sky, time 17900 and the HUD hidden, look straight
