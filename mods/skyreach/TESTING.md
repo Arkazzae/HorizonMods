@@ -1647,6 +1647,14 @@ Repeat with RT on and off.
 python3 mods/skyreach/shaders/tools/check_moving_shadows.py /path/to/shots
 ```
 
+### Particles in the shade
+
+At time 12300 stand in the shade of a tree and run
+`particle minecraft:dust{color:[1.0,1.0,1.0],scale:1.5} ~ ~ ~4 1 0.4 1 0 90 force`.
+The motes should be as dim and blue as the ground around them. In the sun they
+should be bright and warm. Repeat with **Shadows** off: they should be bright
+in both places.
+
 ### Lamp regression
 
 Use a disposable world on seed 24, the default shader settings, ray tracing
