@@ -36,7 +36,10 @@ fn tree_cell(
         || (species == "oak"
             && matches!(
                 name,
-                "minecraft:azalea_leaves" | "minecraft:flowering_azalea_leaves"
+                "minecraft:azalea_leaves"
+                    | "minecraft:flowering_azalea_leaves"
+                    // The lemon tree has a trunk of oak.
+                    | "foodandfestivities:lemon_leaves"
             )))
         && property("persistent", "false")
     {

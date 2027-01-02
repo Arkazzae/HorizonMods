@@ -4,8 +4,12 @@ fn ripe(name: &str, age: Option<&str>) -> bool {
     match name {
         "minecraft:wheat" | "minecraft:carrots" | "minecraft:potatoes" => age == Some("7"),
         "minecraft:beetroots" | "minecraft:nether_wart" => age == Some("3"),
-        // The field crops of Food & Festivities.
-        "foodandfestivities:pineapple" | "foodandfestivities:sunflower_seeds" => age == Some("3"),
+        // The crops of Food & Festivities. Tomatoes and strawberries bear again, so a hoe leaves them alone.
+        "foodandfestivities:pineapple"
+        | "foodandfestivities:sunflower_seeds"
+        | "foodandfestivities:corn"
+        | "foodandfestivities:cabbage"
+        | "foodandfestivities:rice" => age == Some("3"),
         _ => false,
     }
 }
@@ -57,10 +61,16 @@ mod tests {
             "minecraft:nether_wart",
             "foodandfestivities:pineapple",
             "foodandfestivities:sunflower_seeds",
+            "foodandfestivities:corn",
+            "foodandfestivities:cabbage",
+            "foodandfestivities:rice",
         ] {
             assert!(ripe(id, Some("3")));
             assert!(!ripe(id, Some("2")));
         }
         assert!(!ripe("minecraft:melon_stem", Some("7")));
+        for bears_again in ["tomato", "strawberry"] {
+            assert!(!ripe(&format!("foodandfestivities:{bears_again}"), Some("3")));
+        }
     }
 }
