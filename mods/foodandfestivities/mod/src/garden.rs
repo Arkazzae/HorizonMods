@@ -132,6 +132,54 @@ fn grow(level: &mut dyn LevelWriteHost, pos: BlockPos, state: BlockState) {
     }
     level.set_block([x, y, z], lower, flags);
 }
+/// Our crops have three steps to ripen and wheat has seven. They take as long together.
+const STEPS: i32 = 3;
+const WHEAT_STEPS: i32 = 7;
+/// A sapling of the game passes two steps, each with one chance in seven.
+const SAPLING_ODDS: i32 = 14;
+/// The ground and the neighbours of a crop, with the crop itself in the middle.
+type Patch<T> = [[T; 3]; 3];
+/// How well a crop grows, by the game's rule for wheat. Wet farmland helps. The same crop on all sides or at a corner halves it.
+fn speed(soil: Patch<f32>, same: Patch<bool>) -> f32 {
+    let around: f32 = soil.iter().flatten().sum::<f32>() - soil[1][1];
+    let speed = 1. + soil[1][1] + around / 4.;
+    let rows = same[0][1] || same[2][1];
+    let columns = same[1][0] || same[1][2];
+    let corners = same[0][0] || same[0][2] || same[2][0] || same[2][2];
+    if rows && columns || corners { speed / 2. } else { speed }
+}
+/// Wheat takes a step in one random tick out of this many.
+fn wait(speed: f32) -> i32 {
+    (25. / speed) as i32 + 1
+}
+fn patch<T>(look: impl Fn(i32, i32) -> T) -> Patch<T> {
+    [-1, 0, 1].map(|dx| [-1, 0, 1].map(|dz| look(dx, dz)))
+}
+/// Whether this random tick makes the plant grow.
+fn due(level: &mut dyn LevelWriteHost, BlockPos { x, y, z }: BlockPos, state: BlockState) -> bool {
+    let (odds, of) = if level.state_block(state) == Some(SAPLING) {
+        (1, SAPLING_ODDS)
+    } else {
+        let soil = patch(|dx, dz| {
+            let Some(ground) = level.block_state([x + dx, y - 1, z + dz]) else {
+                return 0.;
+            };
+            match (level.state_block(ground), level.state_property(ground, "moisture")) {
+                (Some("minecraft:farmland"), None | Some("0")) => 1.,
+                (Some("minecraft:farmland"), _) => 3.,
+                _ => 0.,
+            }
+        });
+        let same = patch(|dx, dz| at(level, [x + dx, y, z + dz]) == level.state_block(state));
+        (STEPS, wait(speed(soil, same)) * WHEAT_STEPS)
+    };
+    let Some(mut random) = level.random() else {
+        return false;
+    };
+    let lucky = random.next_int_bound(of).is_ok_and(|n| n < odds);
+    level.set_random(random);
+    lucky
+}
 struct Plant;
 #[mod_api::horizon_part]
 impl BlockPart for Plant {
@@ -169,7 +217,10 @@ impl BlockPart for Plant {
     }
     fn random_tick(&self, level: &mut dyn LevelWriteHost, e: &mut RandomTickEvent) -> Flow {
         let p = e.pos;
-        if level.raw_brightness([p.x, p.y, p.z], 0) >= 9 {
+        if level.raw_brightness([p.x, p.y, p.z], 0) >= 9
+            && ready(level, p, e.state)
+            && due(level, p, e.state)
+        {
             grow(level, p, e.state)
         }
         Flow::Cancel
@@ -187,5 +238,42 @@ impl BlockPart for Plant {
     }
     fn perform_bonemeal(&self, level: &mut dyn LevelWriteHost, e: &mut PerformBonemealEvent) {
         grow(level, e.pos, e.state);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const ALONE: Patch<bool> = [[false, false, false], [false, true, false], [false; 3]];
+
+    #[test]
+    fn crops_grow_by_the_rule_for_wheat() {
+        let wet = [[3.; 3]; 3];
+        assert_eq!(wait(speed(wet, ALONE)), 3);
+        // Dry ground is slower, and so is a lone wet tile. A lone dry one is the slowest.
+        assert_eq!(wait(speed([[1.; 3]; 3], ALONE)), 7);
+        assert_eq!(wait(speed([[0.; 3], [0., 3., 0.], [0.; 3]], ALONE)), 7);
+        assert_eq!(wait(speed([[0.; 3], [0., 1., 0.], [0.; 3]], ALONE)), 13);
+        // Rows of one crop are fine, a full field is not.
+        let mut row = ALONE;
+        row[0][1] = true;
+        row[2][1] = true;
+        assert_eq!(wait(speed(wet, row)), 3);
+        assert_eq!(wait(speed(wet, [[true; 3]; 3])), 6);
+        let mut corner = ALONE;
+        corner[0][2] = true;
+        assert_eq!(wait(speed(wet, corner)), 6);
+    }
+
+    #[test]
+    fn three_steps_take_as_long_as_the_seven_of_wheat() {
+        let ticks = |steps: i32, odds: i32, of: i32| f64::from(steps * of) / f64::from(odds);
+        for pace in [3, 6, 7, 13] {
+            let ours = ticks(STEPS, STEPS, pace * WHEAT_STEPS);
+            assert!((ours - ticks(WHEAT_STEPS, 1, pace)).abs() < 1e-9);
+        }
+        // A random tick comes every 68 seconds on average, so the best field needs about 24 minutes.
+        let minutes = ticks(STEPS, STEPS, 3 * WHEAT_STEPS) * (4096. / 3. / 20.) / 60.;
+        assert!((23. ..25.).contains(&minutes), "{minutes}");
     }
 }

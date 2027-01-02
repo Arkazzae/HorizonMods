@@ -192,11 +192,12 @@ z zawartością. Bez niego zostają w świecie i nic z nich nie ginie, ale się 
 Inny mod może dodać swoje schowki tagiem bloków `c:kitchen_storage`. Taki blok musi mieć
 block entity i standardowe capability `ITEMS`.
 
-<!-- growing-ingredients 1d312d26 -->
+<!-- growing-ingredients d1371192 -->
 ### Uprawa składników
 
 Ananasy i pestki słonecznika sadź na polu uprawnym. Użyj mączki kostnej albo poczekaj,
-aż urosną. Nad słonecznikiem zostaw wolny drugi blok. Z zebranego kwiatu wytworzysz
+aż urosną. Dojrzewają w tempie pszenicy, więc pomaga im mokra ziemia i sadzenie różnych
+roślin w rzędach. Nad słonecznikiem zostaw wolny drugi blok. Z zebranego kwiatu wytworzysz
 cztery pestki. Sadzonkę palmy daktylowej posadź na piasku, z miejscem na drzewo wysokie
 na osiem bloków. Zniszcz kiść, żeby zebrać daktyle.
 

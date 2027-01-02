@@ -191,7 +191,8 @@ needs a block entity and the standard `ITEMS` capability.
 ### Growing ingredients
 
 Plant pineapples and sunflower seeds on farmland. Use bone meal or
-wait for growth. Leave a second block free above sunflowers. Craft the
+wait for growth. They ripen as fast as wheat, so wet farmland and rows of
+different crops help. Leave a second block free above sunflowers. Craft the
 harvested flower into four seeds. Plant a date palm sapling on sand
 with room for an eight-block tree. Break a cluster for dates.
 
