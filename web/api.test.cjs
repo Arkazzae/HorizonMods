@@ -47,6 +47,15 @@ test('widgets use clear names and never expose the file format', () => {
   assert.equal(project.widget('title/worlds').caption('pl_pl'), 'Wyjdź z gry');
 });
 
+test('a button can open the key bindings outside the pause menu', () => {
+  const project = FrostUI.create();
+  for (const screen of ['title', 'submenu']) {
+    const ref = project.add(screen, { type: 'button', action: 'keys' });
+    assert.equal(project.widget(ref).caption('pl_pl'), 'Przypisane klawisze…');
+  }
+  assert.throws(() => project.add('pause', { type: 'button', action: 'keys' }), { name: 'FrostError' });
+});
+
 test('a refused change names the field and leaves the project alone', () => {
   const project = FrostUI.create();
   const before = JSON.stringify(project);

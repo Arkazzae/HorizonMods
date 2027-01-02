@@ -234,7 +234,7 @@ Mods that add to each other list their companions under **Works with** on the
 same page. Hover over one to see what it adds and where to install it. A pop-up
 names missing companions once, soon after you join a world.
 
-- Open [Frost UI’s layout editor](web/index.html) locally or use [Studio](mods/frostui/README.md#live-java-preview) for a live Java preview. In either menu, **F9** reloads the layout and **F8** toggles the original screen.
+- Open [Frost UI’s layout editor](web/index.html) locally or use [Studio](mods/frostui/README.md#live-java-preview) for a live Java preview. In either menu, **F9** reloads the layout and **F8** toggles the original screen. In a world **F7** opens the [keyboard with all key bindings](mods/frostui/README.md#key-bindings).
 - Press **J** for the [food journal](mods/foodandfestivities#food-journal).
 - Select **Skyreach** in **Options → Video Settings → Shaders → Shader Packs**.
 - Press **H** for the [Voxtrail mixer](mods/voxtrail#controls). The host sets the [voice port](mods/voxtrail#voice-port) separately.

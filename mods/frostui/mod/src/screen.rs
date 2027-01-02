@@ -58,6 +58,7 @@ impl Page {
             (Self::Pause, _) => return None,
             (Self::Title, "language") => Action::OptionsPage("language"),
             (Self::Title, "accessibility") => Action::OptionsPage("accessibility"),
+            (_, "keys") => Action::OptionsPage("key_binds"),
             // These buttons are owned by the title screen. Horizon exposes
             // no request for either flow, so let the game handle the choice.
             (Self::Title, "friends" | "realms") => Action::Vanilla,
@@ -581,7 +582,7 @@ pub fn key(host: &dyn ClientHost, event: &ScreenKeyPressedPreEvent<'_>) -> Flow 
     let Some(root) = Page::from(event.screen.id) else {
         return Flow::Continue;
     };
-    if event.key == "key.keyboard.f9" {
+    if crate::keys::is(host, "reload", event) {
         let mut state = screens();
         if !state.enabled {
             return Flow::Continue;
@@ -593,7 +594,7 @@ pub fn key(host: &dyn ClientHost, event: &ScreenKeyPressedPreEvent<'_>) -> Flow 
         }
         return Flow::Cancel;
     }
-    if event.key == "key.keyboard.f8" {
+    if crate::keys::is(host, "original", event) {
         let mut state = screens();
         let cfg = layout::current();
         if !state.enabled || root.stock(&cfg) || root.widgets(&cfg).is_empty() {
@@ -749,6 +750,16 @@ mod tests {
             assert_eq!(Page::Pause.button(&item, &cfg), None);
             assert_eq!(Page::Submenu.button(&item, &cfg), None);
         }
+    }
+
+    #[test]
+    fn the_keyboard_opens_from_the_title_and_its_submenu() {
+        let cfg = fixture();
+        for page in [Page::Title, Page::Submenu] {
+            let keys = page.action("keys", &cfg);
+            assert_eq!(keys, Some(Action::OptionsPage("key_binds")));
+        }
+        assert_eq!(Page::Pause.action("keys", &cfg), None);
     }
 
     #[derive(Default)]

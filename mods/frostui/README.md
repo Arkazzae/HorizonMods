@@ -39,9 +39,9 @@ tab and never enter a project.
 - An untouched Vanilla title or pause menu stays with the game, marked
   **Original**. After an edit Frost UI draws it with Horizon's current resource
   pack and font. Horizon's edition sprite says Rust Edition, so the Java Edition
-  subtitle uses the game font. The version follows the host. Language and
-  Accessibility open settings. Friends and Realms return to the original menu
-  because Horizon has no direct actions for those pages.
+  subtitle uses the game font. The version follows the host. Language,
+  Accessibility and Key Binds open settings. Friends and Realms return to the
+  original menu because Horizon has no direct actions for those pages.
 - Editing the **Submenu** adds a **More** link to the title if needed. **Back**
   and **Esc** return to the title.
 - A splash can show the game's own line or yours. Extra lines join a random
@@ -125,6 +125,32 @@ Scroll, drag, or press the arrow keys, **Page Up**, **Page Down**, **Home** and
 **End** to move along the tree. The button in the corner and **F8** switch
 between the spruce and the game's own tabs. Without Frost UI the same tree is
 one of those tabs.
+
+## Key bindings
+
+**Options → Controls → Key Binds** shows a whole keyboard with the mouse
+buttons next to it. Light keys do something, dark ones are free, and yellow ones
+do two things at once. Press or click a key to list its actions. A free key asks
+which action to put on it.
+
+- Click an action in the list, then press its new key, click it on the picture or
+  use a mouse button. **Esc** unbinds the action and a click elsewhere cancels.
+- Actions of mods also take Shift, Ctrl and Alt together with a key. Those of the
+  game take one key.
+- When another action already listens to the new key, **Swap** gives it the old
+  one. If that would only move the conflict elsewhere, **Unbind it** leaves the
+  other action without a key.
+- The tabs show conflicts, changed keys and actions without a key. Search finds
+  an action, its category or its key, with or without accents. **Ctrl+F** starts
+  a search.
+- The arrow next to a changed action restores its default and **Defaults** restores
+  all of them. **Undo** or **Ctrl+Z** takes back any change, one at a time.
+
+**List** brings back the game's own list and **Keyboard** there returns to the
+picture. In a world **F7** opens and closes the same keyboard. That key, **F8**
+and **F9** are under **Frost UI** in the list and can be changed like any other.
+For a button that opens this page, choose the action **Key Binds...** in the
+editor. It works in the title menu and the submenu.
 
 ## Layout and build
 

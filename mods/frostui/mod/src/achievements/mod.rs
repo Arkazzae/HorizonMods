@@ -42,11 +42,10 @@ impl Words {
 fn key_of(text: &str) -> String {
     format!("frostui.achievements.{text}")
 }
-pub fn setup(host: &dyn ClientHost) {
-    for (locale, polish) in [("pl_pl", true), ("en_us", false)] {
-        let texts = TEXTS.map(|(key, pl, en)| (key_of(key), if polish { pl } else { en }.into()));
-        host.set_translations(locale, &texts);
-    }
+pub fn texts(polish: bool) -> impl Iterator<Item = (String, String)> {
+    TEXTS
+        .into_iter()
+        .map(move |(key, pl, en)| (key_of(key), if polish { pl } else { en }.into()))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -262,7 +261,7 @@ pub fn key(host: &dyn ClientHost, event: &ScreenKeyPressedPreEvent<'_>) -> Flow 
         return Flow::Continue;
     }
     // The same key brings back the game's title and pause screens.
-    if event.key == "key.keyboard.f8" {
+    if crate::keys::is(host, "original", event) {
         if !event.repeat {
             let now = !state.stock;
             stock(&mut state, host, now)

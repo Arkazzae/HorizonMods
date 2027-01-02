@@ -111,11 +111,22 @@ fn default_volume() -> u8 {
 const EXTRA_LANGS: &[&str] = &["de_de", "fr_fr", "es_es", "ja_jp"];
 const LOCALE: &str = "frostui.locale";
 
+/// Hands the game every text of Frost UI. A second call for a language would drop what the first
+/// one gave, so the other parts only list theirs.
 pub fn setup(host: &dyn ClientHost) {
-    // At the title the game language is exposed through translations.
     for &locale in EXTRA_LANGS.iter().chain(["pl_pl", "en_us"].iter()) {
-        host.set_translations(locale, &[(LOCALE.into(), locale.into())]);
+        host.set_translations(locale, &texts(locale));
     }
+}
+fn texts(locale: &str) -> Vec<(String, String)> {
+    // At the title the game language is exposed through translations.
+    let mut all = vec![(LOCALE.into(), locale.into())];
+    if ["pl_pl", "en_us"].contains(&locale) {
+        let polish = locale == "pl_pl";
+        all.extend(crate::achievements::texts(polish));
+        all.extend(crate::keys::texts(polish))
+    }
+    all
 }
 
 fn game_key(action: &str) -> Option<&'static str> {
@@ -126,6 +137,7 @@ fn game_key(action: &str) -> Option<&'static str> {
         "friends" => "gui.friends.open",
         "language" => "options.language",
         "accessibility" => "options.accessibility",
+        "keys" => "controls.keybinds",
         "copyright" => "title.credits",
         "create" => "selectWorld.create",
         "options" => "menu.options",
@@ -212,13 +224,14 @@ fn parse(bytes: &[u8]) -> Result<Layout, String> {
         "accessibility",
         "create",
         "mods",
+        "keys",
         "options",
         "quit",
         "vanilla",
         "submenu",
     ][..];
     let submenu_actions = &[
-        "worlds", "servers", "create", "mods", "options", "quit", "vanilla", "back",
+        "worlds", "servers", "create", "mods", "keys", "options", "quit", "vanilla", "back",
     ][..];
     for (page, widgets, actions) in [
         ("title", &cfg.title, title_actions),
@@ -328,6 +341,18 @@ pub fn current() -> Arc<Layout> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_part_of_the_mod_keeps_its_texts() {
+        for (locale, done) in [("pl_pl", "Cofnij"), ("en_us", "Undo")] {
+            let all = texts(locale);
+            let get = |key: &str| all.iter().find(|t| t.0 == key).map(|t| &*t.1);
+            assert_eq!(get("frostui.locale"), Some(locale));
+            assert_eq!(get("frostui.keys.undo"), Some(done));
+            assert!(all.iter().any(|t| t.0.starts_with("frostui.achievements.")));
+        }
+        assert_eq!(texts("de_de").len(), 1);
+    }
     #[test]
     fn same_safe_area_in_portrait_and_widescreen() {
         let layout = parse(DEFAULTS).unwrap();

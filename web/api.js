@@ -28,7 +28,7 @@
     ja_jp: '日本語',
   });
   const localeKeys = Object.keys(locales);
-  const shared = ['worlds', 'servers', 'create', 'options', 'quit', 'mods', 'vanilla'];
+  const shared = ['worlds', 'servers', 'create', 'options', 'keys', 'quit', 'mods', 'vanilla'];
   const actions = Object.freeze({
     title: [...shared, 'submenu', 'realms', 'friends', 'language', 'accessibility'],
     submenu: [...shared, 'back'],

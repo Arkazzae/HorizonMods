@@ -3,7 +3,7 @@ Mod z menu i HUD-em, tylko dla gracza, do [wskazanej wersji Horizon](../../READM
 Nowa instalacja zaczyna od wyglądu Vanilla. Istniejące pliki układu zostają nietknięte.
 Włącz **Śnieg**, a w menu zacznie padać i da się go rozgarniać.
 
-<!-- start-in-the-editor 22488dec -->
+<!-- start-in-the-editor c42f8d01 -->
 ## Zacznij w edytorze
 
 Otwórz [web/index.html](../../web/index.html) w Chrome, Edge lub Firefoksie.
@@ -40,9 +40,9 @@ panoramy. Paczki zostają w karcie przeglądarki i nigdy nie trafiają do projek
   i ma ono oznaczenie **Oryginał**. Po zmianie rysuje je Frost UI z bieżącą
   paczką zasobów i czcionką Horizon. Obrazek z nazwą edycji w Horizon mówi „Rust
   Edition”, dlatego podtytuł „Java Edition” jest pisany czcionką gry. Numer
-  wersji podaje gra. Język i Ułatwienia dostępu otwierają ustawienia. Znajomi
-  i Realms wracają do oryginalnego menu, bo Horizon nie ma bezpośrednich akcji
-  dla tych stron.
+  wersji podaje gra. Język, Ułatwienia dostępu i Przypisane klawisze otwierają
+  ustawienia. Znajomi i Realms wracają do oryginalnego menu, bo Horizon nie ma
+  bezpośrednich akcji dla tych stron.
 - Zmiana **Podmenu** dodaje w razie potrzeby odnośnik **Więcej...** do menu
   głównego. **Wstecz** i **Esc** wracają do menu głównego.
 - Hasło może być z gry albo twoje. Dodatkowe linijki trafiają do losowania,
@@ -109,3 +109,32 @@ Przewijaj, przeciągaj albo użyj strzałek, **Page Up**, **Page Down**, **Home*
 i **End**, żeby poruszać się po drzewie. Przycisk w rogu i **F8** przełączają
 między świerkiem a zwykłymi kartami gry. Bez Frost UI to samo drzewo jest jedną
 z tych kart.
+
+<!-- key-bindings ba7e8235 -->
+## Klawisze
+
+**Ustawienia → Sterowanie → Przypisane klawisze** pokazują całą klawiaturę,
+a obok niej przyciski myszy. Jasne klawisze coś robią, ciemne są wolne, a żółte
+robią dwie rzeczy naraz. Naciśnij albo kliknij klawisz, a zobaczysz listę jego
+akcji. Przy wolnym klawiszu wybierzesz akcję, którą ma dostać.
+
+- Kliknij akcję na liście, a potem naciśnij jej nowy klawisz, kliknij go na
+  rysunku albo użyj przycisku myszy. **Esc** odpina akcję od klawisza,
+  a kliknięcie obok anuluje wybór.
+- Akcje z modów przyjmują też klawisz razem z Shiftem, Ctrl i Altem. Akcje samej
+  gry przyjmują jeden klawisz.
+- Gdy nowego klawisza słucha już inna akcja, **Zamień** daje jej stary klawisz.
+  Jeśli przeniosłoby to tylko kolizję w inne miejsce, **Odepnij** zostawia
+  tamtą akcję bez klawisza.
+- Karty pokazują kolizje, zmienione klawisze i akcje bez klawisza. Wyszukiwarka
+  znajduje akcję, jej kategorię albo klawisz, z polskimi znakami i bez nich.
+  **Ctrl+F** zaczyna szukanie.
+- Strzałka obok zmienionej akcji przywraca jej domyślny klawisz, a **Domyślne**
+  przywracają wszystkie. **Cofnij** albo **Ctrl+Z** cofa każdą zmianę, po
+  jednej.
+
+**Lista** włącza zwykłą listę gry, a **Klawiatura** na tej liście wraca do
+rysunku. W świecie tę samą klawiaturę otwiera i zamyka **F7**. Ten klawisz,
+**F8** i **F9** są na liście w części **Frost UI** i zmienisz je jak każdy inny.
+Jeśli chcesz mieć przycisk, który otwiera tę stronę, wybierz w edytorze akcję
+**Przypisane klawisze…**. Działa w menu głównym i w podmenu.
